@@ -25,7 +25,27 @@ PREVIEW = {
 			"items": {
 				"type": "object",
 				"required": ["fieldname", "new"],
-				"properties": {"fieldname": _STRING, "label": _NULLABLE_STRING, "old": {}, "new": {}},
+				"properties": {
+					"fieldname": _STRING,
+					"label": _NULLABLE_STRING,
+					"old": {},
+					"new": {},
+					"sources": {
+						"type": "array",
+						"description": "Verified records the proposed value is based on (CC-118). "
+						"The server builds each label and link.",
+						"items": {
+							"type": "object",
+							"required": ["doctype", "name", "label", "link"],
+							"properties": {
+								"doctype": _STRING,
+								"name": _STRING,
+								"label": _STRING,
+								"link": _STRING,
+							},
+						},
+					},
+				},
 			},
 		},
 		"details": {
@@ -252,6 +272,21 @@ BY_TOOL = {
 	"plt_get_doctype_schema": DOCTYPE_SCHEMA,
 	"plt_list_documents": LIST_DOCUMENTS,
 	"plt_get_document": GET_DOCUMENT,
+	"plt_summarize_field": {
+		"type": "object",
+		"required": ["summary", *_PROVENANCE_KEYS],
+		"properties": {"summary": _STRING, **_PROVENANCE},
+	},
+	"plt_translate_field": {
+		"type": "object",
+		"required": ["translation", "target_language", "placeholders", *_PROVENANCE_KEYS],
+		"properties": {
+			"translation": _STRING,
+			"target_language": _STRING,
+			"placeholders": {"type": "array", "items": _STRING},
+			**_PROVENANCE,
+		},
+	},
 	"plt_run_report": RUN_REPORT,
 	"plt_get_proposal": PROPOSAL_STATE,
 }

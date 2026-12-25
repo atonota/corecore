@@ -29,6 +29,8 @@ def logout_current_session() -> dict:
 	sid, user = frappe.session.sid, frappe.session.user
 	if helpers.is_session_id(keycloak_sid):
 		sign_in.forget_keycloak_session(keycloak_sid, sid)
+		# CC-07: the back-channel token that follows closes nothing on other devices.
+		sign_in.remember_local_sign_out(keycloak_sid)
 	# The renewed refresh token and the check state must not outlive the session (G-163).
 	keycloak_session.forget(sid)
 	frappe.local.login_manager.logout()
@@ -112,7 +114,10 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 		sign_in.forget_keycloak_session(sid)
 
 	subject = claims.get("sub")
-	if closed == 0 and isinstance(subject, str) and subject:
+	# CC-07: when this site already signed out the session of this `sid`, the token ends only that
+	# session. The `sub` fallback is for a lost index, not for the member's other devices.
+	known_sign_out = helpers.is_session_id(sid) and sign_in.signed_out_locally(sid)
+	if closed == 0 and not known_sign_out and isinstance(subject, str) and subject:
 		user = frappe.db.get_value(
 			"PLT Identity Link", {"issuer": settings.issuer, "subject": subject}, "user"
 		)

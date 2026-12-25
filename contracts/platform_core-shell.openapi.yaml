@@ -40,7 +40,7 @@
       "get": {
         "operationId": "validateMobilePolicy",
         "summary": "Validate site metadata policy as a System Manager",
-        "description": "Checks the site's mobile metadata and field privacy settings. Returns whether the settings are valid and lists any configuration errors.",
+        "description": "Checks the site's mobile metadata, field privacy and field read purpose settings. Returns whether the settings are valid and lists any configuration errors.",
         "responses": {
           "200": {
             "description": "Policy validation result.",
@@ -287,7 +287,7 @@
       "get": {
         "operationId": "getSharedSchema",
         "summary": "Read the shared schema of a DocType",
-        "description": "Uses the same DocType read and field permission checks as getDocType. Returns a fixed-key definition object: the DocType name and its visible fields in DocType order. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -311,6 +311,19 @@
                 "mobile"
               ],
               "default": "web"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "Read purpose checked against the field policy separately from record access: display for screen views or export for external exports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "export"
+              ],
+              "default": "display"
             }
           },
           {
@@ -347,6 +360,7 @@
                       "description": "Fixed-key definition object.",
                       "required": [
                         "doctype",
+                        "schema_version",
                         "fields"
                       ],
                       "additionalProperties": false,
@@ -354,6 +368,11 @@
                         "doctype": {
                           "type": "string",
                           "description": "DocType name."
+                        },
+                        "schema_version": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$",
+                          "description": "SHA-256 token of the stored field structure in DocType order. It is the same for every user. Labels and descriptions are not part of it. The form sends it to saveCollectionRecord as schema_version (CC-85)."
                         },
                         "fields": {
                           "type": "array",
@@ -390,6 +409,7 @@
                 "example": {
                   "message": {
                     "doctype": "Sample Record",
+                    "schema_version": "5f2c0e8a9b7d4c3e1a6f0b2d8e4c7a9f1b3d5e7c9a0b2c4d6e8f0a1b3c5d7e9f",
                     "fields": [
                       {
                         "fieldname": "title",
@@ -416,12 +436,166 @@
         }
       }
     },
+    "/api/method/platform_core.api.meta.validate_required": {
+      "post": {
+        "operationId": "validateRequiredFields",
+        "summary": "Check the required fields of a form without saving",
+        "description": "CC-79. Uses the same DocType read and field permission checks as getDocType. The required flag of each visible field comes from the DocType definition. A missing value, null and text that holds only spaces count as empty. Hidden fields, layout fields and child tables are not checked. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "values"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Exact DocType name."
+                  },
+                  "values": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 100,
+                    "description": "Form values by field name. Each value is a string, number, boolean or null. A form-encoded request sends this object as JSON text.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "mobile"
+                    ],
+                    "default": "web",
+                    "description": "Public shell requests use web. A request parameter cannot widen scope."
+                  }
+                }
+              },
+              "example": {
+                "doctype": "Sample Record",
+                "values": {
+                  "title": "   "
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Check result for the current user. Nothing is saved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "doctype",
+                        "valid",
+                        "errors"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "valid": {
+                          "type": "boolean",
+                          "description": "True when every checked required field has a value."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "One entry for each empty required field, in DocType order.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "fieldname",
+                              "label",
+                              "message"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "fieldname": {
+                                "type": "string",
+                                "description": "Name of the required field."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Translated label, or the field name when the field has no label."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Translated message that names the field."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "valid": false,
+                    "errors": [
+                      {
+                        "fieldname": "title",
+                        "label": "Title",
+                        "message": "Title is required."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The values are not a JSON object of plain values."
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.get_doctype": {
       "get": {
         "operationId": "getDocType",
         "x-max-response-bytes": 262144,
         "summary": "Read an effective DocType definition",
-        "description": "Checks DocType read permission and filters fields for the current user. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Checks DocType read permission and filters fields for the current user and the requested read purpose from the field policy. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -454,6 +628,19 @@
                 "mobile"
               ],
               "default": "web"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "Read purpose checked against the field policy separately from record access: display for screen views or export for external exports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "export"
+              ],
+              "default": "display"
             }
           },
           {

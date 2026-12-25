@@ -6,7 +6,7 @@ The plan decision (AJA-18) is kept in ``policy/plans.json``:
 - Starter costs 49 US dollars a month. Growth costs 199 US dollars a month. These are the prices
   of the sign-in product, decided on 2 December 2026 (G-166, AJA-5993).
 - Enterprise has no price. The screen text source is "Contact us for pricing."; the Turkish screen
-  says "Fiyat için bize ulaşın" (translation file). A person opens an Enterprise tenant, so a
+  uses the translation catalog. A person opens an Enterprise tenant, so a
   customer cannot choose it here.
 - Prices are kept in US dollars only. The lira amount belongs to the rate task (AJA-581).
 

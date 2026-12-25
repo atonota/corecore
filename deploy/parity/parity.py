@@ -81,7 +81,7 @@ def hosts():
         "ATONOTA_ENV": ENV,
         "ATONOTA_BASE_HOST": base,
         "ATONOTA_ID_BASE_HOST": id_base,
-        "ATONOTA_ID_HOST": f"login.{id_base}",
+        "ATONOTA_ID_HOST": f"pass.{id_base}",
         "ATONOTA_ID_API_HOST": f"api.{id_base}",
         "ATONOTA_PRESS_HOST": f"press.{base}",
         "ATONOTA_TENANT_ZONE": f"app.{base}",
@@ -137,6 +137,8 @@ def site_settings(site, secret):
         "host_name": lambda: f"https://{site}",
         "kimlik_deletion_hmac_key": lambda: secret(48),
         "mobile_cursor_key": lambda: secret(48),
+        # G-51: at most two PDFs render at once, the same value as production.
+        "chromium_max_concurrent": lambda: "2",
     }
     made_up = {}
     for entry in settings.parse_list(LISTS / "tenant-site.production.env.example"):
@@ -203,7 +205,7 @@ def compose(*arguments, check=True, capture=False, text_input=None, extra=None):
 def run_python(service, code, *arguments, extra=None):
     """Run code with the bench Python inside a running service; the code goes in on stdin."""
     names = [argument for name in (extra or {}) for argument in ("-e", name)]
-    finished = compose("exec", "-T", *names, service, "/home/frappe/frappe-bench/env/bin/python",
+    finished = compose("exec", "-T", "--user", "frappe", *names, service, "/home/frappe/frappe-bench/env/bin/python",
                      "-I", "-", *arguments, capture=True, text_input=code, extra=extra)
     return finished.stdout
 
@@ -328,7 +330,9 @@ def up():
     if docker("network", "inspect", network, check=False).returncode != 0:
         docker("network", "create", network)
     compose("up", "--detach", "--wait", "--wait-timeout", "600",
-            "tenant-db", "tenant-redis-cache", "tenant-redis-queue")
+            "tenant-db", "tenant-redis-cache", "tenant-redis-queue", "mailpit")
+    # Resolve the local identity hostname before starting the tenant processes.
+    compose("up", "--detach", "--no-deps", "caddy")
     for site in sites():
         if not site_exists(site):
             create_site(site)

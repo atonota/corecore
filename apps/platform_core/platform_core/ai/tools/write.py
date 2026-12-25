@@ -21,15 +21,25 @@ RESERVED_KEYS = frozenset(
 )
 
 
+SOURCES_DESCRIPTION = (
+	"Optional. The records the proposal is based on (CC-118). Each item names the proposed field, "
+	"and the record by doctype and name, as the read tools returned it. It may add the label it saw. "
+	"The server checks each record and shows its own label and link. A source that cannot be "
+	"verified refuses the proposal. Do not send links."
+)
+
+
 class CreateDocumentArguments(ToolArguments):
 	doctype: str = Field(min_length=1, max_length=140)
 	data: dict[str, Any]
+	sources: list[dict[str, Any]] | None = Field(default=None, description=SOURCES_DESCRIPTION)
 
 
 class UpdateDocumentArguments(ToolArguments):
 	doctype: str = Field(min_length=1, max_length=140)
 	name: str = Field(min_length=1, max_length=140)
 	data: dict[str, Any]
+	sources: list[dict[str, Any]] | None = Field(default=None, description=SOURCES_DESCRIPTION)
 
 
 class DocumentTargetArguments(ToolArguments):
@@ -74,6 +84,7 @@ def check_data(meta, data: dict[str, Any], *, doc=None, allow_name: bool = False
 	if not data:
 		raise ToolDenied("invalid_arguments", _("data must name at least one field.", context=CONTEXT))
 	can_write = fields.writable(meta)
+	option_service = fields.select_option_service()
 	for key, value in data.items():
 		if key == "name" and allow_name and meta.autoname == "prompt":
 			continue
@@ -89,6 +100,9 @@ def check_data(meta, data: dict[str, Any], *, doc=None, allow_name: bool = False
 				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(key)
 			)
 		fields.check_not_masked(field, value)
+		option_service.check_write_option(meta.name, field, value)
+		if field.fieldtype == "Date" and value not in (None, ""):
+			data[key] = fields.DateProposal(frappe.get_system_settings).normalize(value)
 		if field.fieldtype in ("Table", "Table MultiSelect"):
 			_check_rows(meta, field, value, doc)
 
@@ -109,6 +123,7 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 		)
 	child_meta = frappe.get_meta(field.options)
 	can_write = fields.writable(child_meta, parenttype=meta.name)
+	option_service = fields.select_option_service()
 	own_rows = {row.name for row in (doc.get(field.fieldname) or [])} if doc is not None else set()
 	seen = set()
 	for row in rows:
@@ -141,14 +156,68 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 			if "name" not in row:
 				# A new row has no stored value to keep. The marker would be written as data.
 				fields.check_not_masked(child_field, row[key])
+			option_service.check_write_option(child_meta.name, child_field, row[key])
+			if child_field.fieldtype == "Date" and row[key] not in (None, ""):
+				row[key] = fields.DateProposal(frappe.get_system_settings).normalize(row[key])
 			if child_field.fieldtype in ("Table", "Table MultiSelect"):
 				raise ToolDenied(
 					"invalid_arguments", _("Rows cannot carry their own tables.", context=CONTEXT)
 				)
 
 
-def _spec(action: str, summary: str, doctype: str, doc=None, changes: list | None = None) -> dict:
-	return {
+def drafted(meta, submitted: dict[str, Any]) -> dict[str, Any]:
+	"""The values to write, with each number at the field's exact scale (CC-112).
+
+	A value with more decimals than the field keeps is refused here. Saving it would round it.
+	Child rows are drafted against their own definition.
+	"""
+	drafted_values = fields.number_drafts(meta, submitted)
+	for key, rows in drafted_values.items():
+		field = meta.get_field(key)
+		if field is not None and field.fieldtype in ("Table", "Table MultiSelect") and isinstance(rows, list):
+			child_meta = frappe.get_meta(field.options)
+			drafted_values[key] = [
+				fields.number_drafts(child_meta, row) if isinstance(row, dict) else row for row in rows
+			]
+	return drafted_values
+
+
+def with_sources(changes: list[dict], sources: Any) -> list[dict]:
+	"""Add the verified sources of each proposed field to its change (CC-118).
+
+	The sources are only shown to the human. They are never written to the record.
+	"""
+	verified = fields.suggestion_source_verifier().verify(
+		{change["fieldname"] for change in changes}, sources
+	)
+	return [
+		{**change, "sources": verified[change["fieldname"]]} if change["fieldname"] in verified else change
+		for change in changes
+	]
+
+
+def _select_option_details(meta, changes_map: dict[str, Any]) -> dict[str, Any] | None:
+	option_service = fields.select_option_service()
+	resolved_options: dict[str, dict[str, str]] = {}
+	for key, submitted in changes_map.items():
+		target_field = meta.get_field(key)
+		if target_field is None:
+			continue
+		matched = option_service.check_write_option(meta.name, target_field, submitted)
+		if matched is not None:
+			resolved_options[key] = {"code": matched.code, "label": matched.label}
+	return {"options": resolved_options} if resolved_options else None
+
+
+def _spec(
+	action: str,
+	summary: str,
+	doctype: str,
+	doc=None,
+	changes: list | None = None,
+	details: dict[str, Any] | None = None,
+) -> dict:
+	spec = {
 		"action": action,
 		"summary": summary,
 		"changes": changes or [],
@@ -156,6 +225,9 @@ def _spec(action: str, summary: str, doctype: str, doc=None, changes: list | Non
 		"target_name": doc.name if doc is not None else None,
 		"target_version": str(doc.modified) if doc is not None else None,
 	}
+	if details is not None:
+		spec["details"] = details
+	return spec
 
 
 def _load(doctype: str, name: str, ptype: str, expected_version: str | None = None):
@@ -175,25 +247,31 @@ def _load(doctype: str, name: str, ptype: str, expected_version: str | None = No
 # --- create ---
 
 
-def preview_create(doctype: str, data: dict[str, Any]) -> dict:
+def preview_create(doctype: str, data: dict[str, Any], sources: list | None = None) -> dict:
 	meta = writable_meta(doctype)
 	if not frappe.has_permission(doctype, "create"):
 		raise ToolDenied("permission", _("You may not create {0}.", context=CONTEXT).format(doctype))
 	check_data(meta, data, allow_name=True)
 	changes = [
 		{"fieldname": key, "label": getattr(meta.get_field(key), "label", None), "old": None, "new": value}
-		for key, value in data.items()
+		for key, value in drafted(meta, data).items()
 	]
-	return _spec("create", f"Create a new {doctype}", doctype, changes=changes)
+	return _spec(
+		"create",
+		f"Create a new {doctype}",
+		doctype,
+		changes=with_sources(changes, sources),
+		details=_select_option_details(meta, data),
+	)
 
 
-def prepare_create(doctype: str, data: dict[str, Any]) -> tuple:
-	"""Pre-check for a create. Calls no Frappe document method."""
+def prepare_create(doctype: str, data: dict[str, Any], sources: list | None = None) -> tuple:
+	"""Pre-check for a create. Calls no Frappe document method. Sources are never written."""
 	meta = writable_meta(doctype)
 	if not frappe.has_permission(doctype, "create"):
 		raise ToolDenied("permission", _("You may not create {0}.", context=CONTEXT).format(doctype))
 	check_data(meta, data, allow_name=True)
-	return doctype, data
+	return doctype, drafted(meta, data)
 
 
 def write_create(prepared: tuple) -> dict:
@@ -247,10 +325,10 @@ def shown_value(meta, key: str, submitted: Any) -> Any:
 	return masking.mask_value(submitted) if fields.is_personal(field) else submitted
 
 
-def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
+def preview_update(doctype: str, name: str, data: dict[str, Any], sources: list | None = None) -> dict:
 	meta, doc = _load(doctype, name, "write")
 	check_data(meta, data, doc=doc)
-	kept = restore_masked(meta, doc, data)
+	kept = drafted(meta, restore_masked(meta, doc, data))
 	can_read = fields.readable(meta)
 	changes = [
 		{
@@ -261,7 +339,14 @@ def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
 		}
 		for key, value in kept.items()
 	]
-	return _spec("update", f"Update {doctype} {name}", doctype, doc, changes)
+	return _spec(
+		"update",
+		f"Update {doctype} {name}",
+		doctype,
+		doc,
+		with_sources(changes, sources),
+		details=_select_option_details(meta, kept),
+	)
 
 
 def _old_value(meta, doc, key: str) -> Any:
@@ -278,12 +363,19 @@ def _old_value(meta, doc, key: str) -> Any:
 
 
 def prepare_update(
-	doctype: str, name: str, data: dict[str, Any], expected_version: str | None = None
+	doctype: str,
+	name: str,
+	data: dict[str, Any],
+	expected_version: str | None = None,
+	sources: list | None = None,
 ) -> tuple:
-	"""Pre-check for an update: lock the row, re-check permission, version and every field."""
+	"""Pre-check for an update: lock the row, re-check permission, version and every field.
+
+	The sources were checked again by the approval preview. They are never written.
+	"""
 	meta, doc = _load(doctype, name, "write", expected_version)
 	check_data(meta, data, doc=doc)
-	return doc, restore_masked(meta, doc, data)
+	return doc, drafted(meta, restore_masked(meta, doc, data))
 
 
 def write_update(prepared: tuple) -> dict:

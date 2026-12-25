@@ -153,6 +153,28 @@ class TestAccessEndpoints(AccessRuleTestCase):
 				self.assertEqual(response.status_code, 403)
 				self.assertNotIn("message", response.json)
 
+	def test_list_ai_action_logs_guest_denied(self):
+		response = self.api(self.anonymous(), "GET", "list_ai_action_logs", query={"target_doctype": DOCTYPE})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_ai_action_logs_foreign_data_denied(self):
+		"""An employee reads no log row, not even the rows of its own record."""
+		client = self.login(EMPLOYEE_1)
+
+		for query in (
+			{},
+			{"target_doctype": DOCTYPE},
+			{"target_doctype": DOCTYPE, "target_name": self.records[EMPLOYEE_1]},
+			{"target_doctype": DOCTYPE, "target_name": self.records[EMPLOYEE_2]},
+		):
+			with self.subTest(query=query):
+				response = self.api(client, "GET", "list_ai_action_logs", query=query)
+
+				self.assertEqual(response.status_code, 403)
+				self.assertNotIn("message", response.json)
+
 
 # The record type is governed by the access rule engine. A role without a rule reads nothing,
 # so the System Manager cannot share these records. HR reads every record and has the share
@@ -390,3 +412,79 @@ class TestRecordLinks(AccessRuleTestCase):
 			self.anonymous(), "request_record_access", doctype=DOCTYPE, name=self.records[EMPLOYEE_2]
 		)
 		self.assertEqual(response.status_code, 403)
+
+
+class TestFileDownloadLinks(AccessRuleTestCase):
+	"""CC-189: a temporary download address opens a private file of a record the member may read."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.files = {}
+		for user in (EMPLOYEE_1, EMPLOYEE_2):
+			name = cls.records[user]
+			file = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": f"cc189-{name}.txt",
+					"attached_to_doctype": DOCTYPE,
+					"attached_to_name": name,
+					"is_private": 1,
+					"content": f"cc189 file of {name}".encode(),
+				}
+			).insert()
+			cls.files[user] = file.name
+		# Committed on purpose: the request uses another connection.
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+		for file_name in cls.files.values():
+			frappe.delete_doc("File", file_name, force=True)
+		# Committed on purpose: other connections must see this.
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+		super().tearDownClass()
+
+	def create_link(self, client, file_name):
+		return self.api(client, "POST", "create_file_download_link", body={"file": file_name})
+
+	def token_of(self, response):
+		self.assertEqual(response.status_code, 200)
+		return response.json["message"]["path"].split("?token=", 1)[1]
+
+	def download(self, client, token):
+		return self.api(client, "GET", "download_file", query={"token": token})
+
+	def test_create_file_download_link_guest_denied(self):
+		response = self.create_link(self.anonymous(), self.files[EMPLOYEE_1])
+		self.assertEqual(response.status_code, 403)
+
+	def test_create_file_download_link_foreign_data_denied(self):
+		reader = self.login(EMPLOYEE_1)
+		foreign = self.create_link(reader, self.files[EMPLOYEE_2])
+		missing = self.create_link(reader, "missing-file")
+		self.assertEqual(foreign.status_code, 403)
+		self.assertEqual(missing.status_code, 403)
+		self.assertNotIn("message", foreign.json)
+		self.assertEqual(foreign.json.get("exc_type"), missing.json.get("exc_type"))
+
+	def test_download_file_guest_denied(self):
+		token = self.token_of(self.create_link(self.login(EMPLOYEE_1), self.files[EMPLOYEE_1]))
+		response = self.download(self.anonymous(), token)
+		self.assertEqual(response.status_code, 403)
+
+	def test_download_file_foreign_data_denied(self):
+		token = self.token_of(self.create_link(self.login(SHARER), self.files[EMPLOYEE_2]))
+		reader = self.login(EMPLOYEE_1)
+		self.assertEqual(self.download(reader, token).status_code, 403)
+		self.assertEqual(self.download(reader, "a" * 20 + "." + "b" * 43).status_code, 403)
+
+	def test_member_reads_own_file_through_the_address(self):
+		reader = self.login(EMPLOYEE_1)
+		token = self.token_of(self.create_link(reader, self.files[EMPLOYEE_1]))
+		response = self.download(reader, token)
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.get_data(), f"cc189 file of {self.records[EMPLOYEE_1]}".encode())
+		self.assertEqual(response.headers["Cache-Control"], "private, no-store")

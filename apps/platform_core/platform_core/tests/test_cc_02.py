@@ -49,7 +49,10 @@ class _Site:
 			raise exc(message)
 
 		self.frappe = Obj(
-			flags=Obj(in_install=False, in_migrate=False, in_import=False, in_patch=False),
+			flags=Obj(in_install=False, in_migrate=False, in_import=False, in_patch=False, mute_messages=False),
+			# CC-02 checks existence. The user here can read every record. CC-81 tests read permission.
+			session=Obj(user="cc02.user@example.test"),
+			has_permission=lambda doctype, ptype="read", doc=None, user=None: True,
 			get_meta=self.metas.__getitem__,
 			db=Obj(exists=lambda doctype, name: name if name in self.tables.get(doctype, {}) else None),
 			LinkValidationError=LinkError,

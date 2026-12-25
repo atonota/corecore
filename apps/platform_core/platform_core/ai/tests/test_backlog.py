@@ -82,7 +82,7 @@ class TestTimesAndProvenance(AiTestCase):
 class TestSessionStatus(AiTestCase):
 	def test_expired_session_gets_401_and_no_session_gets_403(self):
 		client = self.login(USER_A)
-		sid = client.get_cookie("sid").value
+		sid = client.get_cookie("sid", domain=self.site).value
 		self.age_session(sid, "2020-01-01 00:00:00")
 
 		expired = self.human(client, "GET", "list_proposals")

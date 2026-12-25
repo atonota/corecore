@@ -1,7 +1,7 @@
-"""Çalışan Keycloak ile belirteç ve realm testleri.
+"""Token and realm tests against a running Keycloak.
 
-Beklenen değerler docs/sozlesmeler.md 2. bölümünden alındı. Testler bin/kc-dev.sh test ile çalışır.
-Keycloak yoksa testler atlanır ve not_run sayılır.
+The expected values come from section 2 of docs/sozlesmeler.md. The tests run with bin/kc-dev.sh test.
+Without Keycloak the tests are skipped and count as not_run.
 """
 
 import base64
@@ -55,14 +55,14 @@ class ServiceTokenTest(unittest.TestCase):
         self.assertNotIn("realm-management", body.get("resource_access", {}))
         self.assertNotIn("account", body.get("resource_access", {}))
         self.assertEqual(audiences(body), ["site-tenant1"])
-        # Gerçek giriş yolu: Admin API bu belirteci reddetmeli (D-6).
+        # Real entry path: the Admin API must reject this token (D-6).
         response = admin("/users?max=1", request_body["access_token"])
         # Contract section 2 accepts either authorization rejection.
         self.assertIn(response.status, (401, 403), safe_detail(response))
 
     def test_admin_permission_requires_separate_scope(self):
-        # Keycloak 26.8 Admin API'si belirteçte kc-admin-api kapsamını ve Admin API hedefini ister
-        # (Upgrading Guide, "Admin REST API audience"). Roller admin-api kapsamından gelir.
+        # The Keycloak 26.8 Admin API needs the kc-admin-api scope and the Admin API audience in the token
+        # (Upgrading Guide, "Admin REST API audience"). The roles come from the admin-api scope.
         request_body = self.token("identity-sync", "ATONOTA_IDENTITY_SYNC_SECRET", "admin-api kc-admin-api")
         body = jwt_payload(request_body["access_token"])
         roles = set(body["resource_access"]["realm-management"]["roles"])
@@ -84,8 +84,8 @@ class ServiceTokenTest(unittest.TestCase):
             admin(f"/users/{u['id']}", admin_token, method="DELETE")
         created = admin("/users", token, method="POST", body={"username": user, "email": user, "enabled": True})
         self.assertEqual(created.status, 201, safe_detail(created))
-        kuruluslar = admin("/organizations?search=deneme-kurulus&exact=true", admin_token).json()
-        for k in kuruluslar:
+        organizations = admin("/organizations?search=deneme-kurulus&exact=true", admin_token).json()
+        for k in organizations:
             admin(f"/organizations/{k['id']}", admin_token, method="DELETE")
         organization_response = admin("/organizations", token, method="POST",
                         body={"name": "deneme-kurulus", "alias": "deneme-kurulus", "domains": [{"name": "deneme-kurulus.example.test"}]})
@@ -107,8 +107,8 @@ class ServiceTokenTest(unittest.TestCase):
     def test_press_service_accepts_only_tenant_scope(self):
         request_body = self.token("press-service", "ATONOTA_PRESS_SERVICE_SECRET", "aud-site-tenant1")
         self.assertEqual(jwt_payload(request_body["access_token"])["aud"], "site-tenant1")
-        # Sözleşme: aud-press kapsamını yalnız identity-sync kullanır. press-service hiçbir yolla
-        # press hedefli belirteç alamaz. Keycloak 26.8.2 isteği invalid_scope ile reddeder.
+        # Contract: only identity-sync uses the aud-press scope. press-service cannot get a token
+        # aimed at press by any route. Keycloak 26.8.2 rejects the request with invalid_scope.
         response = client_token("press-service", get_environment_value("ATONOTA_PRESS_SERVICE_SECRET"), "aud-press")
         self.assertEqual(safe_detail(response), "HTTP 400 invalid_scope")
 
@@ -131,7 +131,7 @@ class RealmSettingsTest(unittest.TestCase):
         assert response.status == 200, safe_detail(response)
         cls.realm = response.json()
 
-    def test_marka_dil_tema(self):
+    def test_brand_locale_and_theme(self):
         r = self.realm
         self.assertEqual(r["displayName"], get_environment_value("IDENTITY_BRAND_NAME"))
         # Review 1, minor finding 2: the passkey window shows the brand, not the "${...}" placeholder.
@@ -140,7 +140,8 @@ class RealmSettingsTest(unittest.TestCase):
         self.assertEqual(r["defaultLocale"], "en")
         self.assertEqual(set(r["supportedLocales"]), {"tr", "en"})
         self.assertEqual(r["loginTheme"], "identity")
-        self.assertEqual(r["emailTheme"], "identity")
+        # AJA-4511: the email theme comes from the Keycloakify archive.
+        self.assertEqual(r["emailTheme"], "atonota")
 
     def test_account_console_receives_roles_without_full_scope(self):
         console = admin("/clients?clientId=account-console", self.admin_token).json()[0]
@@ -172,11 +173,11 @@ class RealmSettingsTest(unittest.TestCase):
     def test_totp_and_passkey_enabled(self):
         self.assertEqual(self.realm["otpPolicyType"], "totp")
         self.assertTrue(self.realm["webAuthnPolicyPasswordlessPasskeysEnabled"])
-        eylemler = {e["alias"]: e for e in admin("/authentication/required-actions", self.admin_token).json()}
-        self.assertTrue(eylemler["CONFIGURE_TOTP"]["enabled"])
-        self.assertTrue(eylemler["webauthn-register-passwordless"]["enabled"])
-        yurutmeler = admin("/authentication/flows/browser/executions", self.admin_token).json()
-        otp = [y for y in yurutmeler if y.get("providerId") == "auth-otp-form"]
+        required_actions = {e["alias"]: e for e in admin("/authentication/required-actions", self.admin_token).json()}
+        self.assertTrue(required_actions["CONFIGURE_TOTP"]["enabled"])
+        self.assertTrue(required_actions["webauthn-register-passwordless"]["enabled"])
+        executions = admin("/authentication/flows/browser/executions", self.admin_token).json()
+        otp = [y for y in executions if y.get("providerId") == "auth-otp-form"]
         self.assertEqual(len(otp), 1)
         self.assertEqual(otp[0]["requirement"], "ALTERNATIVE")
 
@@ -229,7 +230,7 @@ class RealmSettingsTest(unittest.TestCase):
         self.assertEqual(self.realm["defaultSignatureAlgorithm"], "RS256")
 
     def test_anonymous_client_registration_is_disabled(self):
-        # G-144: anonim dinamik istemci kaydı kapalı kalır. Gerçek uçla denenir (D-6).
+        # G-144: anonymous dynamic client registration stays off. Tested against the real endpoint (D-6).
         response = request(
             "POST",
             f"{get_environment_value('KC_PUBLIC_URL')}/realms/platform/clients-registrations/default",

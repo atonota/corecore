@@ -16,11 +16,24 @@ x-tenant: &tenant
     - tenant-sites:/home/frappe/frappe-bench/sites
     - tenant-logs:/home/frappe/frappe-bench/logs
     - /srv/atonota/web/${ATONOTA_ENV:?}:/srv/panel:ro
-  environment:
+  environment: &tenant-environment
     # The /panel page reads the current web bundle's Vite manifest (E-3). "current" is a relative
     # link inside the mount, so a web release switches the panel without restarting Frappe.
     ATONOTA_PANEL_MANIFEST: /srv/panel/current/.vite/manifest.json
   networks: [internal]
+
+# The entrypoint configures only this container's network namespace, then drops every capability.
+x-tenant-egress: &tenant-egress
+  <<: *tenant
+  user: root
+  cap_drop: [ALL]
+  cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP]
+  security_opt: ["no-new-privileges:true"]
+  entrypoint: ["/usr/local/bin/python3", "-I", "/usr/local/lib/tenant-egress.py", "start"]
+  environment:
+    <<: *tenant-environment
+    ATONOTA_TENANT_SITES: "${ATONOTA_TENANT_SITES:?}"
+    TENANT_EGRESS_PDF: "${ATONOTA_IMAGE_PDF_RENDERER:+1}"
 
 # Press runs on the same MariaDB server as the tenants (its own database and user, created by
 # "bench new-site" in the first install steps). It has its own Redis, because both benches live in
@@ -103,7 +116,7 @@ services:
   # Bu hesap kota uygulamaz. Bellek varsayımları ve sayılar yük altında ölçülmelidir.
   # Ayrıntı ve kabul adımları `docs/dagitim/ortamlar.md` belgesindedir.
   tenant-web:
-    <<: *tenant
+    <<: *tenant-egress
     # --forwarded-allow-ips: nginx runs in the frontend container and sends X-Forwarded-Proto.
     # Without the option gunicorn keeps http and Frappe writes the sid cookie without Secure
     # (G-13). Other containers on the same networks also reach this port. The boundary is that the
@@ -138,12 +151,13 @@ services:
     networks: [internal, pdf-render]
 
   tenant-socket:
-    <<: *tenant
+    <<: *tenant-egress
+    networks: [internal]
     command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
     depends_on: [tenant-web]
 
   tenant-worker:
-    <<: *tenant
+    <<: *tenant-egress
     # G-50 doğrulanmadı. Geçici öneri bir süreçtir. Üç kuyruk adı üç süreç anlamına gelmez.
     # Press açıksa iki kuyruk servisi toplam iki süreçtir. Bellek hesabı yukarıdadır.
     command: ["bench", "worker", "--queue", "short,default,long"]
@@ -155,7 +169,8 @@ services:
   # 26 November 2026 (D-16). The DevOps lead turns it on with COMPOSE_PROFILES=scheduler.
   # Its resource reserve is above. This proposal changes no activation.
   tenant-scheduler:
-    <<: *tenant
+    <<: *tenant-egress
+    networks: [internal]
     profiles: [scheduler]
     command: ["bench", "schedule"]
     depends_on: [tenant-web]

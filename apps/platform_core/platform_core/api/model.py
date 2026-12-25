@@ -38,6 +38,8 @@ class CompletionResult(TypedDict):
 	usage: TokenUsage
 	model: str
 	api: str
+	template_id: NotRequired[str]
+	template_version: NotRequired[int]
 
 
 class ResolvedUsage(TypedDict):
@@ -68,6 +70,7 @@ class ClearedCredential(TypedDict):
 class ErrorResponse(TypedDict):
 	error: str
 	fields: NotRequired[list[str]]
+	retry_after: NotRequired[int]
 
 
 class CatalogField(TypedDict):
@@ -158,8 +161,18 @@ def _respond(call, *args, allow_api_key=False):
 		if getattr(frappe.local, "request", None) is not None:
 			frappe.db.rollback(chain=True)
 		frappe.local.response.http_status_code = failure.status
+		body = {"error": failure.code}
 		fields = getattr(failure, "fields", None)
-		return {"error": failure.code, "fields": fields} if fields else {"error": failure.code}
+		if fields:
+			body["fields"] = fields
+		retry_after = getattr(failure, "retry_after", None)
+		if retry_after:
+			# A temporary outage stays visible: the caller learns when to try again (CC-147).
+			body["retry_after"] = retry_after
+			headers = getattr(frappe.local, "response_headers", None)
+			if headers is not None:
+				headers["Retry-After"] = str(retry_after)
+		return body
 
 
 @frappe.whitelist(methods=["POST"])
@@ -190,9 +203,26 @@ def complete(
 	tools: list[OfferedTool] | None = None,
 	schema: dict[str, object] | None = None,
 	limit: int = 1024,
+	template_id: str | None = None,
+	template_version: int | None = None,
+	template_variables: dict[str, str] | None = None,
 ) -> CompletionResult | ErrorResponse:
 	"""Generate a response through one tenant route. Provider use may incur a charge."""
-	return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
+	if template_id is None and template_version is None and template_variables is None:
+		return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
+	return _respond(
+		lambda: api.complete(
+			route,
+			messages,
+			tools,
+			schema,
+			limit,
+			template_id=template_id,
+			template_version=template_version,
+			template_variables=template_variables,
+		),
+		allow_api_key=True,
+	)
 
 
 # Gateway operations check manager permissions and record access in the service layer.

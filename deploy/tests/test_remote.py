@@ -245,7 +245,7 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-current"), f"releases/backend-{commit(1)[:12]}-b1")
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
         site = (self.root / "edge" / "sites" / "alpha.caddy").read_text()
-        self.assertIn(f"\nlogin.alpha.{IDENTITY_DOMAIN} {{", site)
+        self.assertIn(f"\npass.alpha.{IDENTITY_DOMAIN} {{", site)
         self.assertIn(f"{SITE} {{", site)
         self.assertIn("reverse_proxy alpha-keycloak:8080", site)
         self.assertNotIn("__", site)
@@ -910,6 +910,15 @@ class RemoteScripts(unittest.TestCase):
         status = self.run_remote("alpha", "status", "backend")
         self.assertEqual(status.returncode, 0, status.stderr)
         self.assertEqual(status.stdout.strip(), f"backend-{commit(1)[:12]}-b1")
+        probe_start = self.index("exec -T tenant-web /home/frappe/frappe-bench/env/bin/python -I -c")
+        self.assertGreater(self.index(f" {SITE}", start=probe_start), probe_start)
+
+    def test_status_fails_when_tenant_app_cannot_answer_ping(self):
+        self.first_install()
+        status = self.run_remote("alpha", "status", "backend", FAKE_FAIL="/api/method/ping")
+        self.assertNotEqual(status.returncode, 0, status.stdout)
+        self.assertIn("did not return pong", status.stderr)
+        self.assertEqual(status.stdout, "")
 
     def test_web_release_switches_links_and_rolls_back(self):
         first, first_bundle = self.web(1)

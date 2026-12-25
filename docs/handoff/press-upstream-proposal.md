@@ -9,7 +9,7 @@ Ajanlar öneriyi göndermez. Karar O-57 kaydındadır.
 ## Önerinin parçaları
 
 Öneri iki dosyadan oluşur.
-İki dosya da `backend/docs/upstream/press-python314/` klasöründedir.
+İki dosya da `docs/upstream/press-python314/` klasöründedir.
 
 - `0001-python-313-frappe-16-imports.patch` dosyası yama dizisidir. İçinde üç commit vardır.
 - `pull-request.md` dosyası İngilizce açıklama metnidir. Başlık ve gövde bu dosyadadır.
@@ -30,7 +30,7 @@ Etiketin commit kodu `7a4384d5eec9f0f0dce4124e9dd48b106e51222f` şeklindedir.
 Deneme yerel bilgisayarda yapıldı. Komut şudur:
 
 ```bash
-git -C <press-v0.154.1-klasoru> apply --check -v backend/docs/upstream/press-python314/0001-python-313-frappe-16-imports.patch
+git -C <press-v0.154.1-klasoru> apply --check -v docs/upstream/press-python314/0001-python-313-frappe-16-imports.patch
 ```
 
 Komut dört dosyayı denetledi ve 0 koduyla çıktı.

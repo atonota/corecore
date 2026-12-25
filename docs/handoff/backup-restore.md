@@ -68,13 +68,53 @@ Dosya adı şifreleme kanıtı değildir. Betik bu yüzden dosyanın içini okur
 Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortamda ölçüldü.
 
 1. **Ayar kapalıdır.** Hiçbir kod `encrypt_backup` ayarını açmaz. Yeni sitede yedek şifresiz kalır.
+   Güncel durum şudur: `platform_core` uygulaması ayarı kurulumda ve her geçişten sonra açar.
+   Eski bir sitede ayar ilk geçişten sonra açılır.
 2. **`-` ile başlayan anahtar yedeği şifresiz bırakır.** Frappe anahtarı GnuPG'ye komut parçası olarak verir.
    GnuPG, `-` ile başlayan anahtarı seçenek sanar ve durur.
    Frappe bu durumda dosyayı şifresiz bırakır. Dosyanın adında yine `-enc` yazar. Komut yine "başarılı" der.
    Frappe'nin ürettiği her 64 anahtardan biri `-` ile başlar.
+   Güncel durum şudur: `platform_core` uygulaması ayarı açmadan önce siteye anahtar yazar.
+   Uygulamanın yazdığı anahtar `-` ile başlamaz.
+   Uygulama yeni anahtarı yazarken hiçbir ileti göstermez.
+   DevOps sorumlusu ilk kurulumdan ya da ilk geçişten hemen sonra anahtarı gizli kasaya kaydeder.
+   Anahtar kaydedilmeden site diski kaybolursa o günden sonraki şifreli yedekler açılmaz.
+   Uygulama yalnız eksik anahtarı oluşturur. Anahtar tireyle başlarsa işlem durur. Mevcut anahtar korunur.
+   Uygulama anahtarı sitenin kendi `site_config.json` dosyasında arar.
+   Sitenin anahtarı yoksa ve `common_site_config.json` dosyası anahtar veriyorsa uygulama durur.
+   Uygulama bu durumda anahtar yazmaz ve ayarı açmaz. Hata iletisi anahtarı göstermez.
+   DevOps sorumlusu ortak dosyadaki anahtarı kaldırmadan önce iki iş yapar:
+   1. DevOps sorumlusu anahtarı gizli kasaya kaydeder.
+   2. DevOps sorumlusu bu anahtarı kullanan siteleri bulur. Bu anahtarla şifrelenmiş saklanan yedekleri de bulur.
+      Bu yedekler yalnız bu anahtarla açılır.
+   DevOps sorumlusu bu anahtarı hiçbir sitenin `site_config.json` dosyasına kopyalamaz.
+   İki site aynı anahtarı taşırsa bir sitenin anahtarı öteki sitenin yedeğini açar.
+   `deploy/remote/restore` bir yedeği yalnız sitenin güncel anahtarıyla açar.
+   Durmuş sürüm `rollback --restore-backup` gerektirebilir. DevOps sorumlusu o geri dönüşü anahtarı kaldırmadan önce yapar.
+   DevOps sorumlusu sonra şu beş işi sırayla yapar:
+   1. DevOps sorumlusu anahtarı ortak dosyadan kaldırır.
+   2. Bir sitenin kendi dosyası bu anahtarın kopyasını taşıyorsa DevOps sorumlusu o kopyayı da kaldırır.
+   3. DevOps sorumlusu bu sitelerin her birinde geçişi yeniden çalıştırır.
+      Uygulama her siteye ayrı bir yeni anahtar yazar.
+   4. DevOps sorumlusu her yeni anahtarı gizli kasaya kaydeder.
+   5. DevOps sorumlusu G-49 canlı denemesini koşar. Deneme aynı anahtarı taşıyan her siteyi bulgu olarak yazar.
+   Eski yedekler yalnız kasadaki eski anahtarla açılır.
+   Eski anahtarla geri yükleme `deploy/remote/restore` betiğinde henüz yoktur.
+   Sitenin anahtarı yedek aracının yazdığı biçimde değilse uygulama yine durur ve anahtara dokunmaz.
+   Bu biçim, URL güvenli base64 ile yazılmış 32 rastgele bayttır.
+   Yedek komutu başka biçimdeki anahtarı bütün olarak almayabilir.
+   O zaman yedek şifresiz kalabilir ya da başka bir metinle açılabilir.
+   DevOps sorumlusu önce bu anahtarı gizli kasaya kaydeder, çünkü saklanan bir yedek bu anahtarı gerektirebilir.
+   DevOps sorumlusu sonra yerine bu biçimde bir anahtar yazar ya da anahtarı kaldırır.
+   Anahtar kaldırılırsa sonraki geçiş yeni anahtar yazar.
+   Boş ya da yanlış (`false`) değer eksik anahtar sayılır. Uygulama bu değerin yerine yeni anahtar yazar.
 3. **Geri yükleme betikleri şifreli dosya adını tanımaz.** `deploy/remote/restore` ve `deploy/restore_drill.py`
    yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
    Güncel durum şudur: iki betik de adında `-enc` geçen dosyayı bulur.
+   `deploy/remote/restore` bu dosyayı geri yüklemede kullanır.
+   `deploy/restore_drill.py` bu dosyayı bulunca durur, çünkü tatbikat anahtar vermez.
+   `platform_core` kurulu sitede ayar açıktır. Bu yüzden tatbikat böyle bir sitede durur.
+   Tatbikata anahtar vermek G-37 işidir.
    Şifreli yedekle geri yükleme canlıya eş ortamda henüz denenmedi.
 
 Bu üç eksik kapanmadan betik alpha ortamında `PASS` vermez.
@@ -252,6 +292,31 @@ Araç notu sildikten sonra notu yeniden arar.
 Sonuç dosyası `marker_removed` alanını yalnız not bulunmazsa `true` yazar.
 Frappe silinen not için kaynak sitede bir `Deleted Document` kaydı tutar.
 Deneme bu kaydı silmez. Bu yüzden deneme kaynak sitede bu tek izi bırakır.
+İşaret notunun bir eki de vardır. Ek, nota bağlı gizli bir dosyadır.
+Frappe silinen ek için de bir `Deleted Document` kaydı tutar.
+
+### Boş deneme sitesi
+
+Araç her yazmadan önce hedef siteyi okur.
+Hedefte not, dosya ya da fazladan kullanıcı varsa araç durur.
+Fazladan kullanıcı, Administrator ve Guest dışındaki kullanıcıdır.
+Bu durumda araç hiçbir siteye yazmaz.
+
+Geliştirici var olan bir deneme sitesini `--target` ile seçebilir.
+Sitenin adı `restore-drill-` ile başlar ve `.localhost` ile biter.
+Geliştirici yalnız ön kontrolü de koşabilir:
+
+```bash
+python3.14 -B deploy/restore_drill.py --target restore-drill-bos.localhost --preflight-only --result on-kontrol.json
+```
+
+Ön kontrol hiçbir siteye yazmaz. Sonuç dosyasında `written` alanı `false` olur.
+Hedef boşsa çıkış kodu 0 olur. Hedef doluysa çıkış kodu 1 olur.
+
+Geri yüklemeden sonra araç notu yeni sitede açar.
+Araç ekin yeni sitedeki baytlarını okur.
+Araç bu baytların özetini kaynaktaki özetle karşılaştırır.
+Özet farklıysa deneme düşer.
 
 ## Sunucuda geri yükleme denemesi
 

@@ -28,6 +28,7 @@ EXPORT_DOCTYPE = "Shell Export Test"
 ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
 LIST_PATH = "/api/method/platform_core.api.collection.list_records"
+SAVE_PATH = "/api/method/platform_core.api.collection.save_record"
 OWN_ORGANIZATION = "Shell Export Org A"
 OTHER_ORGANIZATION = "Shell Export Org B"
 HIDDEN_VALUE = "hidden-value-7c1e"
@@ -66,8 +67,8 @@ class TestCollectionSummary(ShellHTTPFixture):
 					},
 				],
 				permissions=[
-					{"role": "Kabuk Test Reader", "read": 1},
-					{"role": "Kabuk Test Privileged", "read": 1},
+					{"role": "Kabuk Test Reader", "read": 1, "write": 0},
+					{"role": "Kabuk Test Privileged", "read": 1, "write": 1},
 					{"role": "Kabuk Test Privileged", "read": 1, "permlevel": 1},
 				],
 			).insert()
@@ -263,8 +264,8 @@ class TestListExport(ShellHTTPFixture):
 					},
 				],
 				permissions=[
-					{"role": "Kabuk Test Reader", "read": 1},
-					{"role": "Kabuk Test Privileged", "read": 1},
+					{"role": "Kabuk Test Reader", "read": 1, "write": 0},
+					{"role": "Kabuk Test Privileged", "read": 1, "write": 1},
 					{"role": "Kabuk Test Privileged", "read": 1, "permlevel": 1},
 				],
 			).insert()
@@ -345,7 +346,11 @@ class TestListExport(ShellHTTPFixture):
 		self.assertIn("attachment", headers["Content-Disposition"])
 		self.assertEqual(headers.get("X-Export-Truncated"), "0")
 		rows = self.table(body)
-		self.assertEqual(rows[0], ["ID", "Title", "Organization"])
+		language = frappe.db.get_value("User", READER, "language") or frappe.db.get_single_value(
+			"System Settings", "language"
+		)
+		expected_id = "Kimlik" if language == "tr" else frappe._("ID", lang=language, context="shell.list_export")
+		self.assertEqual(rows[0], [expected_id, "Title", "Organization"])
 
 	def test_export_list_foreign_data_denied(self):
 		status, _unused_headers, body = self.export(self.reader_sid)
@@ -502,6 +507,54 @@ class TestListExport(ShellHTTPFixture):
 		status, response = self.list_records(None)
 		self.assertEqual(status, 403, response)
 		self.assertNotIn("Own first", json.dumps(response))
+
+	def save_record(self, sid, title, values):
+		"""Send the versioned save of CC-34 for the row with this title."""
+		name, version = frappe.db.get_value(EXPORT_DOCTYPE, {"title": title}, ["name", "modified"])
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		status, _unused_headers, body = self.request(
+			SAVE_PATH,
+			sid,
+			method="POST",
+			data={
+				"doctype": EXPORT_DOCTYPE,
+				"name": name,
+				"version": str(version),
+				"values": json.dumps(values),
+			},
+			headers=headers,
+		)
+		return status, body, name
+
+	def test_save_record_guest_denied(self):
+		status, body, name = self.save_record(None, "Own first", {"bucket": "Z"})
+		self.assertEqual(status, 403, body)
+		self.assertNotIn(b"Own first", body)
+		self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "bucket"), "A")
+
+	def test_save_record_writer_own_organization(self):
+		status, body, name = self.save_record(self.privileged_sid, "Own first", {"bucket": "A"})
+		self.assertEqual(status, 200, body)
+		self.assertEqual(json.loads(body)["message"]["name"], name)
+
+	def test_save_record_foreign_data_denied(self):
+		# The reader has no write right. The other organization's row is outside the record rule too.
+		for sid, title in (
+			(self.reader_sid, "Own first"),
+			(self.reader_sid, "Other organization row"),
+			(self.privileged_sid, "Other organization row"),
+		):
+			with self.subTest(title=title, writer=sid == self.privileged_sid):
+				status, body, name = self.save_record(sid, title, {"bucket": "Z"})
+				self.assertEqual(status, 403, body)
+				self.assertNotIn(b"current_version", body)
+				self.assertNotIn(OTHER_ORGANIZATION.encode(), body)
+				frappe.db.rollback()
+				self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "bucket"), "A")
 
 	def test_invalid_parameters_are_refused(self):
 		for overrides in (

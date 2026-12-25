@@ -15,6 +15,8 @@ from platform_core.identity.tests import test_user_admin as ua
 
 ENDPOINT = "/api/method/platform_core.api.identity.list_identities"
 DISABLED_USER = "reconciliation.disabled@example.test"
+# CC-69: the normalized address that the company address endpoint tests reserve.
+COMPANY_ADDRESS = "cc69-ret-adresi"
 
 
 class TestListIdentities(FrappeAPITestCase):
@@ -136,7 +138,10 @@ class TestListIdentities(FrappeAPITestCase):
 
 
 class TestUserAdminEndpoints(ua.TenantUsersCase):
-	"""G-98: the three endpoints of the panel refuse a guest and data outside the tenant (AJA-890)."""
+	"""G-98: the three endpoints of the panel refuse a guest and data outside the tenant (AJA-890).
+
+	The company address endpoint (CC-69) is here too. It needs the same signed-in people.
+	"""
 
 	def guest(self):
 		return get_test_client(use_cookies=True)
@@ -198,6 +203,55 @@ class TestUserAdminEndpoints(ua.TenantUsersCase):
 		self.assertEqual(plain_user.status_code, 403)
 		self.assertNotIn("message", plain_user.json)
 		self.assertEqual(fake.calls, [])
+
+	# --- CC-69: the company address endpoint. Only the System Manager reserves an address. ---
+
+	def reserve(self, client, application: str, address: str = COMPANY_ADDRESS):
+		return self.send(
+			client, ua.API + "reserve_company_address", {"application": application, "address": address}
+		)
+
+	def forget_company_address(self):
+		frappe.db.delete("PLT Company Address", {"name": COMPANY_ADDRESS})
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+
+	def test_reserve_company_address_guest_denied(self):
+		self.addCleanup(self.forget_company_address)
+
+		response = self.reserve(self.guest(), "cc69-misafir")
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+		self.assertFalse(frappe.db.exists("PLT Company Address", COMPANY_ADDRESS))
+
+	def test_reserve_company_address_foreign_data_denied(self):
+		"""Only the System Manager reserves. A held address never moves to another application."""
+		self.addCleanup(self.forget_company_address)
+		for user in (ua.HOLDER, ua.MEMBER):
+			with self.subTest(user=user):
+				response = self.reserve(self.login(user), "cc69-yabanci")
+
+				self.assertEqual(response.status_code, 403)
+				self.assertNotIn("message", response.json)
+				self.assertFalse(frappe.db.exists("PLT Company Address", COMPANY_ADDRESS))
+
+		system_manager = self.login(ua.SYSTEM_MANAGER_USER)
+		first = self.reserve(system_manager, "cc69-ilk", "CC69 Ret Adresi")
+		replay = self.reserve(system_manager, "cc69-ilk")
+		other = self.reserve(system_manager, "cc69-ikinci", "cc69_ret_adresi")
+
+		self.assertEqual(first.status_code, 200, first.data[:300])
+		self.assertEqual(
+			first.json["message"], {"address": COMPANY_ADDRESS, "application": "cc69-ilk", "replayed": False}
+		)
+		self.assertEqual(replay.status_code, 200, replay.data[:300])
+		self.assertTrue(replay.json["message"]["replayed"])
+		self.assertEqual(other.status_code, 409, other.data[:300])
+		self.assertEqual(other.json.get("exc_type"), "CompanyAddressTaken")
+		self.assertNotIn("message", other.json)
+		self.assertEqual(
+			frappe.db.get_value("PLT Company Address", COMPANY_ADDRESS, "application"), "cc69-ilk"
+		)
 
 	def test_unauthorized_caller_with_an_unknown_field_gets_403(self):
 		"""AJA-2941: the role check comes before the field check. An extra field does not turn 403 into 400."""

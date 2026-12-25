@@ -1,6 +1,6 @@
 # Kimlik modülü
 
-Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belirtecini doğrular. identity-sync için kullanıcı uçlarını verir. Sahibi platform-core-kimlik işidir. Uçların sözleşmesi `backend/contracts/platform_core-identity.openapi.yaml` dosyasındadır.
+Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belirtecini doğrular. identity-sync için kullanıcı uçlarını verir. Sahibi platform-core-kimlik işidir. Uçların sözleşmesi `contracts/platform_core-identity.openapi.yaml` dosyasındadır.
 
 ## Dosyalar
 
@@ -29,7 +29,7 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 | `doctype/plt_verification_notice/` | Dış doğrulama bildirimi. Sağlayıcının olay numarası tekildir. Ham belge ve yüz verisi tutulmaz. |
 | `doctype/plt_verification_case/` | Doğrulama vakası. En yeni denemeyi ve o denemenin sonucunu tutar. |
 | `doctype/platform_identity_link/` | Kimlik bağı kaydı. `issuer` ve `subject` çifti tekildir. |
-| `doctype/platform_identity_deletion/` | Silme kaydı. Ham kimliği değil, `(iss, sub)` çiftinin özetini tutar. |
+| `doctype/plt_identity_deletion/` | Silme kaydı. Ham kimliği değil, `(iss, sub)` çiftinin özetini tutar. |
 | `../www/login.py`, `../www/login.html` | Kiracının `/login` sayfası. |
 | `../public/kimlik/` | Giriş sayfasının CSS, betik ve yazı tipi dosyaları. |
 | `tests/e2e/` | Giriş sayfasının Chromium ve WebKit tarayıcı testleri. |
@@ -51,7 +51,7 @@ Sistem yöneticisi rolü olan kişi yalnız `admin` düzeyiyle oturum açar. Bu 
 2. Değer `admin` değilse oturum açılmaz. Giriş `acr_values=admin` ile yeniden başlar.
 3. İkinci denemede de değer `admin` değilse giriş reddedilir.
 
-Dönüş ucu `acr` ve `auth_time` değerini oturum kaydına yazar. `step_up.py` bu değerleri okur. Hassas işlem 300 saniyeden eski girişle çalışmaz. Liste ve ret yanıtı `backend/docs/contracts.md` dosyasının "Hassas işlemler" bölümündedir.
+Dönüş ucu `acr` ve `auth_time` değerini oturum kaydına yazar. `step_up.py` bu değerleri okur. Hassas işlem 300 saniyeden eski girişle çalışmaz. Liste ve ret yanıtı `docs/contracts.md` dosyasının "Hassas işlemler" bölümündedir.
 
 ## Keycloak oturumunu sorma
 
@@ -99,8 +99,8 @@ Ayarlar `site_config.json` dosyasında durur. Sır depoya girmez.
 | `mcp_oauth_client_ids` | Dış MCP erişiminde | İzin verilen açık Keycloak istemcilerinin kimlik listesi. |
 | `mcp_oauth_introspection_secret` | Dış MCP erişiminde | Keycloak belirtecini denetleyen istemcinin sırrı. Yalnız site ayarında saklanır. |
 | `mobile_identity_sync_url` | Giriş ürünü okumasında | identity-sync kök adresi. Adres HTTPS olmalıdır. Telefon oturumu kapatma da bu adresi kullanır. |
-| `keycloak_organization_id` | Kullanıcı davetinde | Kiracının Keycloak kuruluş kimliği. Davet ucu bu değeri identity-sync servisine gönderir. Değer istekten gelmez. Değer boşsa davet ucu 503 döner. |
-| `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `backend/brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
+| `keycloak_organization_id` | Kullanıcı davetinde | Kiracının Keycloak kuruluş kimliği. Davet ucu bu değeri identity-sync servisine gönderir. Değer istekten gelmez. Değer boşsa davet ucu 503 döner. Değer, oturumdaki şirket üyeliği denetiminde de kullanılır (CC-10). Değer boşsa üyelik denetlenmez. |
+| `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
 | `platform_panel_url` | Evet | Girişten ve çıkıştan sonra dönülen adres |
 | `identity_keycloak_only` | Hayır | `1` ise Frappe'nin yerel giriş yolları kapanır |
 | `identity_service_azp` | Hayır | Servis belirtecinde izinli `azp` listesi. Varsayılan `["identity-sync"]` |
@@ -227,6 +227,7 @@ Geçmiş verisini destek kaydına veya günlüğe kopyalamayın. Sorunu izlemek 
 
 - Çıkış adresinde `id_token_hint` yoktur. Kimlik belirteci girişten sonra saklanmaz. Keycloak çıkış onay ekranı gösterebilir.
 - Arka kanal çıkışında `sid` eşleşmezse `sub` yedeği devreye girer. Yedek yalnız belirteçten önce açılmış oturumları kapatır.
+- Site oturumu kendi çıkış ucuyla kapatırsa aynı `sid` için `sub` yedeği çalışmaz. Böylece üyenin öteki cihazları açık kalır (CC-07).
 - Kimlik servis belirteci beş kimlik ucunda ve `revoke_user_installations` ucunda geçerlidir.
 - `list_identities` yalnız identity-sync belirtecini kabul eder. Her sayfa en çok 500 kimlik döner.
 - Her satır kimliği veren sunucuyu, kullanıcı kimliğini ve hesabın açık olup olmadığını içerir.

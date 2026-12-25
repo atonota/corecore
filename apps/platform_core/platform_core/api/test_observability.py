@@ -14,10 +14,14 @@ from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 
+from platform_core.observability import response_time
+
 ENDPOINT = "/api/method/platform_core.api.observability.collect_rum"
+RESPONSE_TIMES_ENDPOINT = "/api/method/platform_core.api.observability.get_response_times"
 STORE = "platform_core.observability.rum.store"
 OWNER = "rum-owner@example.test"
 OTHER = "rum-other@example.test"
+COMPANY_ADMIN = "rum-company-admin@example.test"
 OWNER_ROUTE = "/panel/owner-only-page/:name"
 OTHER_ROUTE = "/panel/other-page"
 # A beacon may not say who sent it or which tenant it belongs to.
@@ -31,26 +35,32 @@ class TestRumCollectionPoint(IntegrationTestCase):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		cls.password = secrets.token_urlsafe(30)
-		for email in (OWNER, OTHER):
+		for email, user_type in (
+			(OWNER, "Website User"),
+			(OTHER, "Website User"),
+			(COMPANY_ADMIN, "System User"),
+		):
 			if frappe.db.exists("User", email):
 				frappe.delete_doc("User", email, force=True)
-			frappe.get_doc(
+			account = frappe.get_doc(
 				{
 					"doctype": "User",
 					"email": email,
 					"first_name": "Sample",
-					"user_type": "Website User",
+					"user_type": user_type,
 					"send_welcome_email": 0,
 					"new_password": cls.password,
 				}
 			).insert()
+			if email == COMPANY_ADMIN:
+				account.add_roles("System Manager")
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()
 
 	@classmethod
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
-		for email in (OWNER, OTHER):
+		for email in (OWNER, OTHER, COMPANY_ADMIN):
 			if frappe.db.exists("User", email):
 				frappe.delete_doc("User", email, force=True)
 		frappe.db.commit()
@@ -171,3 +181,47 @@ class TestRumCollectionPoint(IntegrationTestCase):
 				}
 			],
 		)
+
+	def read_response_times(self, client, query_string=None):
+		kwargs = {
+			"path": RESPONSE_TIMES_ENDPOINT,
+			"method": "GET",
+			"headers": {"Accept": "application/json"},
+		}
+		if query_string is not None:
+			kwargs["query_string"] = query_string
+		return make_request(client.open, args=(), kwargs=kwargs, site=frappe.local.site)
+
+	def test_get_response_times_guest_denied(self):
+		"""Guests cannot read company response-time measurements."""
+		response = self.read_response_times(self.anonymous())
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("durations_ms", response.get_data(as_text=True))
+
+	def test_get_response_times_foreign_data_denied(self):
+		"""Only a company administrator reads the active company's summary; foreign selectors get 403."""
+		active_company = response_time.FrappeObservabilityRuntime().current_company()
+		response_time.default_tracker().clear(active_company)
+		response_time.default_tracker().clear("foreign-company.example.test")
+		self.addCleanup(response_time.default_tracker().clear, active_company)
+		self.addCleanup(response_time.default_tracker().clear, "foreign-company.example.test")
+		response_time.default_tracker().record_duration("foreign-company.example.test", 950.0)
+
+		member_response = self.read_response_times(self.login(OTHER))
+		self.assertEqual(member_response.status_code, 403)
+
+		admin_client = self.login(COMPANY_ADMIN)
+		for selector in ("company", "organization", "site", "tenant"):
+			with self.subTest(selector=selector):
+				denied = self.read_response_times(
+					admin_client,
+					query_string={selector: "foreign-company.example.test"},
+				)
+				self.assertEqual(denied.status_code, 403)
+
+		own_response = self.read_response_times(admin_client)
+		self.assertEqual(own_response.status_code, 200)
+		summary = own_response.json["message"]
+		self.assertEqual(summary["company"], active_company)
+		self.assertNotIn(950.0, summary["durations_ms"])
+		self.assertNotIn("foreign-company.example.test", own_response.get_data(as_text=True))

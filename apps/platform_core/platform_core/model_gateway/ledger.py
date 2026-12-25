@@ -113,7 +113,19 @@ def api_quota(api, conservative_tokens):
 
 
 def begin(
-	route, api, account, provider, model, *, cost, tokens, file_job=None, chunk_index=None, session_id=None
+	route,
+	api,
+	account,
+	provider,
+	model,
+	*,
+	cost,
+	tokens,
+	file_job=None,
+	chunk_index=None,
+	session_id=None,
+	template_id=None,
+	template_version=None,
 ):
 	# This internal audit writer only inserts fields assembled from authorized records.
 	# No caller can supply values directly or grant creation rights to their REST identity.
@@ -138,6 +150,8 @@ def begin(
 			"reserved_tokens": tokens,
 			"file_job": file_job,
 			"chunk_index": chunk_index,
+			"template_id": template_id,
+			"template_version": template_version,
 		}
 	)
 	log.db_insert()

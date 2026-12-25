@@ -4,6 +4,8 @@ Subject,Kalıcı kullanıcı kimliği,PTR Identity Link
 Permanent user identifier assigned by the issuer.,Kimlik sunucusu bu kalıcı değeri kullanıcıya verir.,PTR Identity Link
 User,Kullanıcı,PTR Identity Link
 Press user associated with this Keycloak identity.,Bu Keycloak kimliği bu Press kullanıcısına bağlıdır.,PTR Identity Link
+Last Token Issued At,Son belirteç zamanı,PTR Identity Link
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Bu bağa uygulanan en yeni doğrulanmış kimlik belirtecinin zamanı (iat, Unix saniyesi). Daha eski belirteçle giriş reddedilir. Böylece eski belirteç yeni belirtecin kaldırdığı rolü geri getiremez.",PTR Identity Link
 Identity Link,Kimlik bağı,PTR Keycloak Session
 Verified identity associated with the session.,Bu oturum doğrulanmış kimlik bağına aittir.,PTR Keycloak Session
 Keycloak Session ID,Keycloak oturum kimliği,PTR Keycloak Session
@@ -95,6 +97,7 @@ Verify your identity,Kimliğinizi doğrulayın,press_tr
 Request deletion of your own Press account.,Kendi Press hesabınızın silinmesini isteyin.,press_tr.openapi
 Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.,Keycloak kimliği yeniden doğrular. Kullanıcı onaylarsa Press geri alınamaz silme isteğini gönderir. Aynı oturum son 300 saniyede doğrulanmış olmalıdır. Keycloak saati en çok 5 saniye geride olabilir. Faturalar değişmez.,press_tr.openapi
 Send false to start reauthentication and true to confirm deletion.,Yeniden doğrulamayı başlatmak için false gönderin. Silmeyi onaylamak için true gönderin.,press_tr.openapi
+Session CSRF token sent with the neutral header.,Yansız başlıkla birlikte gönderilen oturum istek koruma belirteci.,press_tr.openapi
 Returns a Keycloak login URL or the latest known deletion request state.,Keycloak giriş adresini veya silme isteğinin bilinen son durumunu döndürür.,press_tr.openapi
 Press timed out reading the Identity Sync response or Identity Sync reported an unknown outcome. The same account can be retried safely.,Press yanıtı alamadı veya Identity Sync sonucu bilemedi. Aynı hesap için istek tekrar gönderilebilir.,press_tr.openapi
 Frappe rejected the browser request or its CSRF token.,Frappe tarayıcı isteğini veya istek koruma belirtecini kabul etmedi.,press_tr.openapi
@@ -160,6 +163,8 @@ Preview an invitation to your own team and e-mail the invited address.,Kendi tak
 The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,Identity Sync servisinden gelen davet önizlemesinin özeti. Adresin hesabı olsa da olmasa da yanıt aynı biçimdedir.,press_tr.openapi
 The email address is invalid or disposable.,E-posta adresi geçersiz ya da geçici.,press_tr.openapi
 "The invitation service, the https platform_panel_url or the Keycloak organization of the team is not configured. Press sends no e-mail.","Davet servisi, https platform_panel_url adresi ya da takımın Keycloak kuruluşu yapılandırılmamış. Press e-posta göndermez.",press_tr.openapi
+Operator access is denied.,Personel erişimi reddedildi.,press_tr
+Financial changes require a billing operator.,Mali kayıtları yalnız fatura görevlisi değiştirebilir.,press_tr
 Send the title of a role of this team.,Bu takımın bir rolünün adını gönderin.,press_tr
 "Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.",Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
 The role is not a role of the organization's team. Press adds no user or member.,Bu rol kuruluşun takımına ait değil. Press kullanıcı ve üye eklemez.,press_tr.openapi
@@ -347,6 +352,41 @@ Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,pres
 A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
 Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
 The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi
+Press MCP is not enabled.,Press MCP açık değil.,press_tr
+Only the MCP service account may use this server.,Bu sunucuyu yalnız MCP servis hesabı kullanabilir.,press_tr
+The MCP service account is disabled.,MCP servis hesabı devre dışı.,press_tr
+The MCP service account must be a System User.,MCP servis hesabının türü “System User” olmalıdır.,press_tr
+The MCP service account needs the System Manager role.,MCP servis hesabının “System Manager” rolü olmalıdır.,press_tr
+This network may not use the MCP server.,Bu ağ MCP sunucusunu kullanamaz.,press_tr
+Enter a valid record name.,Geçerli bir kayıt adı yazın.,press_tr
+{0} {1} was not found.,{0} {1} bulunamadı.,press_tr
+The plan does not belong to this app.,Bu plan bu uygulamaya ait değil.,press_tr
+The subscription is not for a Marketplace app.,Bu abonelik bir Marketplace uygulaması için değil.,press_tr
+The plan is disabled.,Bu plan kapalı.,press_tr
+The app is not published.,Bu uygulama yayında değil.,press_tr
+The subscription is disabled.,Bu abonelik kapalı.,press_tr
+MCP call history rows cannot be edited.,MCP çağrı geçmişindeki satırlar düzenlenemez.,press_tr
+MCP call history rows cannot be deleted.,MCP çağrı geçmişindeki satırlar silinemez.,press_tr
+History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,press_tr MCP sunucusuna gelen çağrıların geçmişi. Her araç çağrısı bir satır ekler. Reddedilen her istek de bir satır ekler. Satırlar hiç düzenlenmez.,PTR MCP Call
+Tool,Araç,PTR MCP Call
+Name of the MCP tool. A refused request is written as handler.,MCP aracının adı. Reddedilen istek “handler” adıyla yazılır.,PTR MCP Call
+Status,Durum,PTR MCP Call
+Preview: nothing changed. Done: the tool ran. Failed: the tool raised an error. Refused: the request was not allowed.,“Preview” durumunda hiçbir şey değişmedi. “Done” durumunda araç çalıştı. “Failed” durumunda araç hata verdi. “Refused” durumunda isteğe izin verilmedi.,PTR MCP Call
+User,Kullanıcı,PTR MCP Call
+Account that sent the request. Empty when a customer account was refused.,İsteği gönderen hesap. Reddedilen hesap müşteri hesabıysa alan boştur.,PTR MCP Call
+Request IP,İstek IP adresi,PTR MCP Call
+Address the request came from. Empty when a customer account was refused.,İsteğin geldiği adres. Reddedilen hesap müşteri hesabıysa alan boştur.,PTR MCP Call
+Arguments,Bağımsız değişkenler,PTR MCP Call
+"Tool arguments as JSON, cut at 2000 characters.",Aracın bağımsız değişkenleri JSON biçimindedir. Metin 2000 karakterde kesilir.,PTR MCP Call
+Error,Hata,PTR MCP Call
+Error or refusal reason. Empty when the call succeeded.,Hata ya da ret nedeni. Çağrı başarılıysa alan boştur.,PTR MCP Call
+Commercial MCP server of press_tr.,press_tr'nin ticari MCP sunucusu.,press_tr.openapi
+"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Akışlı HTTP ile çalışan bir MCP sunucusudur. Uygulamalar, planlar, faturalar ve agent işleri için sekiz araç sunar. Sunucuyu yalnız ayarlı servis hesabı çağırabilir. İstek yalnız izinli bir ağdan gelebilir. Siteyi ya da faturayı değiştiren araç “confirm” doğru değilse yalnız önizleme döndürür. Her çağrı ve reddedilen her istek PTR MCP Call geçmişine yazılır.",press_tr.openapi
+A JSON-RPC 2.0 MCP request.,Bir JSON-RPC 2.0 MCP isteği.,press_tr.openapi
+The JSON-RPC result of the MCP request.,MCP isteğinin JSON-RPC sonucu.,press_tr.openapi
+"Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP kapalı, çağıran servis hesabı değil ya da ağa izin yok.",press_tr.openapi
+Guest access is denied.,Misafirler bu işlemi yapamaz.,press_tr.openapi
+"The API key and secret of the separate MCP service account, sent as a Frappe token.",Ayrı MCP servis hesabının API anahtarı ve gizli değeri. İkisi Frappe token biçiminde gönderilir.,press_tr.openapi
 Enter a price with at most two decimal places.,En çok iki ondalık basamağı olan bir fiyat yazın.,press_tr
 Create a new plan to change its price.,Fiyatı değiştirmek için yeni bir plan açın.,press_tr
 You cannot change the price start date.,Fiyatın başlangıç tarihini değiştiremezsiniz.,press_tr
@@ -390,3 +430,67 @@ This address has no page. Check the address and try again.,Bu adreste sayfa yok.
 Something went wrong,Bir sorun çıktı,press_tr
 The page could not be shown. Try again later.,Sayfa gösterilemedi. Biraz sonra yeniden deneyin.,press_tr
 Message,İleti,press_tr
+Open one company site for one setup request of your team.,Ekibiniz için bir kurulum isteğiyle tek şirket sitesi açın.,press_tr.openapi
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler.",press_tr.openapi
+The site of this request number. replayed is true when an earlier request opened the site.,Bu istek numarasının sitesi. Siteyi önceki bir istek açtıysa replayed değeri true olur.,press_tr.openapi
+The Idempotency-Key header is missing or is not a lowercase UUID 4.,Idempotency-Key başlığı yok ya da küçük harfli bir UUID 4 değil.,press_tr.openapi
+The first request with this number still runs. Ask again with the same number after 2 seconds.,Bu numarayla gelen ilk istek sürüyor. 2 saniye sonra aynı numarayla yeniden sorun.,press_tr.openapi
+The company name is empty or longer than 140 characters.,Şirket adı boş ya da 140 karakterden uzun.,press_tr.openapi
+The same request number came with another company name. Press opened no site.,Aynı istek numarası başka bir şirket adıyla geldi. Press site açmadı.,press_tr.openapi
+The company site setup is not configured.,Şirket sitesi kurulumu ayarlanmamış.,press_tr.openapi
+Show the setup steps of one setup request of your team.,Ekibinizin bir kurulum başvurusunun adımlarını gösterin.,press_tr.openapi
+"CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.","CC-70. Ekip sahibi ya da ekip yöneticisi önceki kurulum başvurusunun numarasını gönderir. Press başarıyla biten son adımı ve şu anki adımı döndürür. Site adı yalnız kurulum bitince gelir. Başka ekibin numarası, bilinmeyen numarayla aynı 404 yanıtını alır. Böylece hiçbir kurulum ayrıntısı paylaşılmaz. Bu uç hiçbir kaydı değiştirmez.",press_tr.openapi
+"The steps of this request. step is the number of current_step, from 1 to step_count.",Bu başvurunun adımları. step değeri current_step adımının sırasıdır. Değer 1 ile step_count arasındadır.,press_tr.openapi
+Only when status is Done.,Yalnız status değeri Done olunca gelir.,press_tr.openapi
+A human Press session of the team owner or a team admin is required. Other query fields are refused too.,Ekip sahibinin ya da ekip yöneticisinin insan Press oturumu gerekir. Başka sorgu alanları da reddedilir.,press_tr.openapi
+The team has no setup request with this number. A number of another team gets the same answer.,Ekibin bu numarayla kurulum başvurusu yok. Başka ekibin numarası da aynı yanıtı alır.,press_tr.openapi
+Processing,İşleniyor,press_tr
+Company site setup is not configured.,Şirket sitesi kurulumu ayarlanmamış.,press_tr
+Enter the company name.,Şirket adını yazın.,press_tr
+One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.,Bir ekibin tek şirket sitesi kurulum isteği (CC-04). Tekrar gelen istek bu kaydı bulur ve aynı siteyi alır.,PTR Site Setup Request
+Team,Ekip,PTR Site Setup Request
+Team that sent the setup request. The request number is valid only together with this team.,Kurulum isteğini gönderen ekip. İstek numarası yalnız bu ekiple birlikte geçerlidir.,PTR Site Setup Request
+Request ID,İstek numarası,PTR Site Setup Request
+Request number from the Idempotency-Key header. A lowercase UUID 4.,Idempotency-Key başlığından gelen istek numarası. Küçük harfli bir UUID 4 değeridir.,PTR Site Setup Request
+Company Name,Şirket adı,PTR Site Setup Request
+Company name of the first request. The same number with another name is refused.,İlk isteğin şirket adı. Aynı numara başka adla gelirse istek reddedilir.,PTR Site Setup Request
+Status,Durum,PTR Site Setup Request
+Processing while the site opens. Done after the setup service returned the site.,Site açılırken Processing olur. Kurulum hizmeti siteyi döndürünce Done olur.,PTR Site Setup Request
+Last Step,Son adım,PTR Site Setup Request
+Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,Kurulumun başarıyla biten son adımı (CC-70). Ekip sahibi bu adımı ilerleme ucunda görür.,PTR Site Setup Request
+Attempt ID,Deneme kimliği,PTR Site Setup Request
+Token of the request that holds the setup now. Only this request may finish it.,Kurulumu şu an tutan isteğin kimliği. Kurulumu yalnız bu istek bitirebilir.,PTR Site Setup Request
+Lock Expires At,Kilit bitiş zamanı,PTR Site Setup Request
+After this time another request may take over a setup that stopped midway.,Bu zamandan sonra yarıda kalan kurulumu başka bir istek devralabilir.,PTR Site Setup Request
+Site,Site,PTR Site Setup Request
+Site that the setup service opened for this request.,Kurulum hizmetinin bu istek için açtığı site.,PTR Site Setup Request
+Another request is opening this site. Try again.,Bu site şu anda açılıyor. Yeniden deneyin.,press_tr
+Only the owner of this site's company can become its first admin.,Bu sitenin ilk yöneticisi yalnız sitenin şirket sahibi olabilir.,press_tr
+You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
+Row {0}: Hour must be between 0 and 23,Satır {0}: Saat 0 ile 23 arasında olmalı.,press_tr
+Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün seçin.,press_tr
+Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
+"The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
+"This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr
+Request Saved,Başvuru kaydedildi,press_tr
+Site Ordered,Site istendi,press_tr
+Setup Finished,Kurulum bitti,press_tr
+This setup request was not found.,Bu kurulum başvurusu bulunamadı.,press_tr
+We received your payment of {0} TRY. Your plan is active for one month.,{0} TL ödemenizi aldık. Planınız bir ay boyunca açık.,press_tr
+This plan cannot be paid online.,Bu plan internetten ödenemez.,press_tr
+Plan,Plan,PTR Iyzico Payment Record
+Plan this payment buys. Empty for a credit payment.,Bu ödemeyle alınan plan. Kredi ödemesinde boş kalır.,PTR Iyzico Payment Record
+One paid plan period of a team. One payment gives one period.,Bir takımın ödenmiş bir plan dönemi. Bir ödeme bir dönem verir.,PTR Subscription Period
+Team,Takım,PTR Subscription Period
+Team whose plan is active in this period.,Planı bu dönemde açık olan takım.,PTR Subscription Period
+Plan,Plan,PTR Subscription Period
+Plan that is active in this period.,Bu dönemde açık olan plan.,PTR Subscription Period
+Payment Record,Ödeme Kaydı,PTR Subscription Period
+Payment that bought this period. One payment gives one period.,Bu dönemi alan ödeme. Bir ödeme bir dönem verir.,PTR Subscription Period
+Payment ID,Ödeme Kimliği,PTR Subscription Period
+iyzico transaction identifier of the payment. It is unique.,Ödemenin iyzico işlem kimliği. Bu kimlik tekildir.,PTR Subscription Period
+Period Start,Dönem Başlangıcı,PTR Subscription Period
+First day of the period.,Dönemin ilk günü.,PTR Subscription Period
+Period End,Dönem Sonu,PTR Subscription Period
+Last day of the period.,Dönemin son günü.,PTR Subscription Period
+This share link is no longer valid.,Bu paylaşım bağlantısı artık geçerli değil.,press_tr

@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "autoname": "UUID",
+ "description": "Stores versioned prompt templates and their publication state for the model gateway.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "template_id",
+  "version",
+  "status",
+  "message_role",
+  "prompt_content"
+ ],
+ "fields": [
+  {
+   "description": "Stable identifier shared across versions of one prompt template.",
+   "fieldname": "template_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Template ID",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Positive integer version number of this prompt template.",
+   "fieldname": "version",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Template Version",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "default": "draft",
+   "description": "Controls whether the gateway may use this template version in live requests.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Publication Status",
+   "options": "draft\npublished\narchived",
+   "reqd": 1
+  },
+  {
+   "default": "system",
+   "description": "Message role assigned when the rendered prompt enters the model request.",
+   "fieldname": "message_role",
+   "fieldtype": "Select",
+   "label": "Message Role",
+   "options": "system\nuser",
+   "reqd": 1
+  },
+  {
+   "description": "Prompt text with optional braced variable placeholders.",
+   "fieldname": "prompt_content",
+   "fieldtype": "Text",
+   "label": "Prompt Content",
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "module": "Model Gateway",
+ "name": "PLT AI Prompt Template",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "PLT AI Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "show_title_field_in_link": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "template_id"
+}

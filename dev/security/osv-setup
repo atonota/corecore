@@ -63,5 +63,6 @@ for ecosystem in PyPI npm; do
     curl -fsSLo "$tmp_db" "https://osv-vulnerabilities.storage.googleapis.com/$ecosystem/all.zip"
     mv "$tmp_db" "$folder/all.zip"
 done
-"$scanner" --version | head -1
+# Read the complete version output. Early pipe closure can terminate the scanner with SIGPIPE.
+"$scanner" --version
 printf 'osv-setup: scanner %s, database %s\n' "$scanner" "$db"

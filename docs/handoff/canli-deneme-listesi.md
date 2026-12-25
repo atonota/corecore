@@ -16,7 +16,7 @@ Belgede üç liste var:
 
 1. Üretimde yalnız Keycloak girişi (AJA-419).
 2. G-13 panel oturumu ve anlık olay.
-3. AtonotA Login giriş adresi `login.idpass.dev`.
+3. idpass giriş adresi `pass.idpass.dev`.
 
 Kodu ve yerel testleri ekip bitirdi. Canlı denemeyi DevOps sorumlusu yapar. Bu belgeyi yazan ajan sunucuya bağlanmadı.
 
@@ -31,21 +31,21 @@ Kodu ve yerel testleri ekip bitirdi. Canlı denemeyi DevOps sorumlusu yapar. Bu 
 
 ### Ortak adlar
 
-Prod adları `backend/deploy/environments/prod.env` dosyasındadır:
+Prod adları `deploy/environments/prod.env` dosyasındadır:
 
 | Ad | Değer |
 | --- | --- |
 | Sunucu takma adı (SSH) | `atonota-prod` |
-| Giriş adresi | `login.idpass.dev` |
+| Giriş adresi | `pass.idpass.dev` |
 | Press adresi | `press.atonota.net` |
 | İlk kiracı sitesi | `demo.app.atonota.net` |
 | Press anahtarı | `ATONOTA_PRESS_ENABLED=0` |
 
-rc ortamında platform adları `rc.atonota.net` tabanıyla kurulur. Kimlik adları `rc.idpass.dev` tabanıyla kurulur. Örneğin giriş adresi `login.rc.idpass.dev` olur. Harita `backend/docs/dagitim/ortamlar.md` dosyasındadır.
+rc ortamında platform adları `rc.atonota.net` tabanıyla kurulur. Kimlik adları `rc.idpass.dev` tabanıyla kurulur. Örneğin giriş adresi `pass.rc.idpass.dev` olur. Harita `docs/dagitim/ortamlar.md` dosyasındadır.
 
 ### Sunucuda bench komutu
 
-Kiracı sitesinde `bench` komutu kapsayıcının içinde çalışır. Komutun biçimi `backend/deploy/remote/common.sh` içindeki `stack` işlevinden gelir.
+Kiracı sitesinde `bench` komutu kapsayıcının içinde çalışır. Komutun biçimi `deploy/remote/common.sh` içindeki `stack` işlevinden gelir.
 
 Önce sunucuda şu kısaltmayı tanımlayın:
 
@@ -149,7 +149,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 ### Bugünkü durum
 
-- G-13 görev panosunda "Sürüyor" durumundadır. Kod kanıtı `backend/deploy/tests/test_panel_session.py` dosyasıdır.
+- G-13 görev panosunda "Sürüyor" durumundadır. Kod kanıtı `deploy/tests/test_panel_session.py` dosyasıdır.
 - Canlı madde açıktır. Panel adresinde oturum çerezi ve anlık olay denenmedi.
 - Panel ayrı bir `panel.` adında değildir. Panel her kiracının `/panel` yoludur. Kaynak `ortamlar.md` dosyasıdır.
 - Press rc ve prod'da kapalıdır (`ATONOTA_PRESS_ENABLED=0`, engel E-2). Bu yüzden Press tarafının canlı denemesi bugün yapılamaz.
@@ -191,45 +191,45 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
    - Komut: bilinmiyor. Press açılmadan deneme yapılamaz.
    - Kabul: `not_run` yazın. Press açılınca aynı 1. ile 3. adımlar `press.` adında Tailscale ağından denenir.
 
-## 3. Liste: AtonotA Login `login.idpass.dev`
+## 3. Liste: idpass `pass.idpass.dev`
 
 ### Bugünkü durum
 
-- AtonotA Login Keycloak üzerinde çalışır. Kod `backend/identity/atonota_login/` klasöründedir.
+- AtonotA Login Keycloak üzerinde çalışır. Kod `identity/atonota_login/` klasöründedir.
 - Açık kayıtlar `google`, `apple` ve `linkedin` kayıtlarıdır. `facebook` ve `x` kayıtları kapalıdır (`"active": false`).
-- Platform panellerinin işi `backend/docs/handoff/atonota-login-platforms.md` belgesindedir.
+- Platform panellerinin işi `docs/handoff/atonota-login-platforms.md` belgesindedir.
 - Gerçek platform hesapları henüz yoktur. Kaynak görev panosunun notudur.
 - Google, Apple ve LinkedIn geliştirici hesaplarını hesap sorumlusu açar. Bu karar 26 Kasım 2026 Perşembe günü verildi.
 
 ### DNS satırı (alan adı sorumlusu)
 
 1. Giriş adresinin DNS kaydını açın.
-   - Ayar: `idpass.dev` bölgesinde `login` adı. Kayıt türü A kaydıdır. Değer `atonota-prod` sunucusunun genel IP adresidir. Aynı değerle `api` adı da açılır. `api` adı kimlik geçidinin adresidir.
+   - Ayar: `idpass.dev` bölgesinde `pass` adı. Kayıt türü A kaydıdır. Değer `atonota-prod` sunucusunun genel IP adresidir. Aynı değerle `api` adı da açılır. `api` adı kimlik geçidinin adresidir.
    - Komut: DevOps sorumlusu IP adresini alan adı sorumlusuna yazar. Alan adı sorumlusu kaydı `idpass.dev` bölgesine girer. IP adresi depoya yazılmaz.
-   - Kabul: `dig +short login.idpass.dev A` komutu sunucunun IP adresini döner.
+   - Kabul: `dig +short pass.idpass.dev A` komutu sunucunun IP adresini döner.
    - IPv6: IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
 
 2. rc için aynı kaydı açın.
-   - Ayar: `idpass.dev` bölgesinde `login.rc` ve `api.rc` adları. Değer prod kaydındaki IP adresiyle aynıdır. rc ve prod aynı sunucuda çalışır.
+   - Ayar: `idpass.dev` bölgesinde `pass.rc` ve `api.rc` adları. Değer prod kaydındaki IP adresiyle aynıdır. rc ve prod aynı sunucuda çalışır.
    - Komut: Alan adı sorumlusu kaydı `idpass.dev` bölgesine girer. IP adresi bilinmiyor.
-   - Kabul: `dig +short login.rc.idpass.dev A` komutu rc sunucusunun IP adresini döner.
+   - Kabul: `dig +short pass.rc.idpass.dev A` komutu rc sunucusunun IP adresini döner.
 
 ### Deneme adımları (DevOps sorumlusu)
 
 3. Sertifikayı ve keşif belgesini deneyin.
    - Ayar: DNS kaydı açık olmalı. Prod dağıtımı yapılmış olmalı.
-   - Komut: `curl --fail -s https://login.idpass.dev/realms/platform/.well-known/openid-configuration`
-   - Kabul: `curl` sertifika hatası vermez. Yanıttaki `issuer` değeri `https://login.idpass.dev/realms/platform` olur. Kaynak `ortamlar.md` "Kabul ölçütleri" bölümüdür.
+   - Komut: `curl --fail -s https://pass.idpass.dev/realms/platform/.well-known/openid-configuration`
+   - Kabul: `curl` sertifika hatası vermez. Yanıttaki `issuer` değeri `https://pass.idpass.dev/realms/platform` olur. Kaynak `ortamlar.md` "Kabul ölçütleri" bölümüdür.
 
 4. Yönetici konsolunun kapalı olduğunu deneyin.
    - Ayar: yok.
-   - Komut: `curl -s -o /dev/null -w '%{http_code}\n' https://login.idpass.dev/admin/` ve `curl -s -o /dev/null -w '%{http_code}\n' https://login.idpass.dev/realms/master/`
+   - Komut: `curl -s -o /dev/null -w '%{http_code}\n' https://pass.idpass.dev/admin/` ve `curl -s -o /dev/null -w '%{http_code}\n' https://pass.idpass.dev/realms/master/`
    - Kabul: iki yanıt da `404` olur. Kaynak `site.caddy.template` dosyasıdır.
 
 5. Platform dönüş adreslerini alın.
    - Ayar: yok.
-   - Komut: `backend/identity/atonota_login/bin/atonota-login redirects --env prod`
-   - Kabul: komut her platform için bir adres yazar. Örnek `https://login.idpass.dev/realms/platform/broker/google/endpoint` olur.
+   - Komut: `identity/atonota_login/bin/atonota-login redirects --env prod`
+   - Kabul: komut her platform için bir adres yazar. Örnek `https://pass.idpass.dev/realms/platform/broker/google/endpoint` olur.
 
 6. Platform panellerine dönüş adresini yazın.
    - Ayar: her platform için ayrı prod istemcisi açılır. Adımlar `atonota-login-platforms.md` belgesindedir.
@@ -238,18 +238,18 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 7. Platformları Keycloak'ta açın.
    - Ayar: `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD` ve platform değişkenleri ortamda dolu olmalı. Keycloak yeni değerlerle başlatılmış olmalı.
-   - Komut: `KC_PUBLIC_URL=https://login.idpass.dev backend/identity/atonota_login/bin/atonota-login apply --from-env --remote-host login.idpass.dev`
+   - Komut: `KC_PUBLIC_URL=https://pass.idpass.dev identity/atonota_login/bin/atonota-login apply --from-env --remote-host pass.idpass.dev`
    - Kabul: komut hatasız biter. Komut hiçbir sırrı ekrana yazmaz. Bu komut onaylı değişikliktir.
 
 8. Giriş sayfasındaki düğmeleri sayın.
    - Ayar: 7. adım bitmiş olmalı.
    - Komut: tarayıcıda `https://demo.app.atonota.net/login` adresini açın. Marka düğmesine basın.
-   - Kabul: tarayıcı `login.idpass.dev` adresine gider. Sayfada yalnız değeri dolu ve açık platformların düğmesi görünür. `facebook` ve `x` düğmesi görünmez.
+   - Kabul: tarayıcı `pass.idpass.dev` adresine gider. Sayfada yalnız değeri dolu ve açık platformların düğmesi görünür. `facebook` ve `x` düğmesi görünmez.
 
 9. Bir platformla girişi deneyin.
    - Ayar: en az bir platformun değerleri dolu olmalı. Örneğin `google`.
    - Komut: 8. adımdaki sayfada platform düğmesine basın. Platformda girin.
-   - Kabul: tarayıcı önce platformun kendi adresine gider. Örneğin Google için `accounts.google.com` adresine gider. Sonra `login.idpass.dev` adresine döner. En sonda kiracının paneli açılır.
+   - Kabul: tarayıcı önce platformun kendi adresine gider. Örneğin Google için `accounts.google.com` adresine gider. Sonra `pass.idpass.dev` adresine döner. En sonda kiracının paneli açılır.
 
 10. Kayıtsız dönüş adresinin reddedildiğini görün.
     - Ayar: yok.
@@ -258,7 +258,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 11. Sağlık betiğini koşun.
     - Ayar: Jenkins'in prod anahtarları hazır olmalı.
-    - Komut: `backend/deploy/bin/health prod <paket klasörü>`
+    - Komut: `deploy/bin/health prod <paket klasörü>`
     - Kabul: betik hatasız biter. Press denetimi `not_run` yazar, çünkü `ATONOTA_PRESS_ENABLED=0` değeridir.
 
 ## Teslim

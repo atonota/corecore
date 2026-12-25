@@ -202,9 +202,15 @@ paths:
       description: >
         Returns 403 when AI is disabled on this site.
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
-        and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
+        company spending limit, and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
-        Returns 400 unsupported_capability when no provider of the route supports the tools or the schema of the request. Such a provider is never started.
+        Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started.
+        A request with an image goes only to a model whose capabilities include vision.
+        When template_id is provided, the gateway pins a published prompt template version for the entire operation, returns template_id and template_version in the response, and rejects unpublished drafts with 400 template_not_published before dispatch.
+        When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint
+        whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used.
+        Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region.
+        Returns 503 region_policy_invalid when ai_data_regions is not a non-empty list of region codes.
       operationId: completeModelRequest
       security:
         - session: []
@@ -1000,6 +1006,10 @@ components:
             message: {error: gateway_busy}
     Unavailable:
       description: Gateway or provider unavailable
+      headers:
+        Retry-After:
+          description: Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Sent only when no target may be tried right now.
+          schema: {type: integer, minimum: 1}
       content:
         application/json:
           schema:
@@ -1128,15 +1138,20 @@ components:
                 error:
                   type: string
                   enum: [invalid_request, invalid_route, invalid_target, invalid_cost, invalid_currency, currency_mismatch,
-                    invalid_note, output_limit_exceeds_deadline, authentication_required, data_policy_denied,
+                    invalid_note, turn_output_limit_exceeded, output_limit_exceeds_deadline, authentication_required, data_policy_denied,
                     transaction_active, attempt_in_progress, attempt_already_settled, quota_exceeded, gateway_busy,
                     endpoint_unavailable, gateway_unavailable, provider_unavailable, provider_timeout, preview_required, preview_invalid,
                     unknown_provider, invalid_fields, catalog_unavailable, unsupported_file, job_not_planned,
-                    chunk_not_found, chunk_not_failed, unsupported_capability]
+                    chunk_not_found, chunk_not_failed, unsupported_capability,
+                    region_unavailable, region_policy_invalid, template_not_published]
                 fields:
                   type: array
                   description: Names of the connection fields that failed validation
                   items: {type: string}
+                retry_after:
+                  type: integer
+                  minimum: 1
+                  description: Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Present only when no target may be tried right now.
         - type: object
           required: [exc_type]
           properties:
@@ -1163,7 +1178,33 @@ components:
               role:
                 enum: [system, user, assistant]
               content:
-                type: string
+                description: >
+                  Text, or a list of text and image parts. Only a user message may carry an image.
+                  An image request goes only to a model whose capabilities include vision.
+                  An image cannot be masked, so a masked route never sends it to an external provider.
+                oneOf:
+                  - type: string
+                  - type: array
+                    minItems: 1
+                    maxItems: 16
+                    items:
+                      oneOf:
+                        - type: object
+                          additionalProperties: false
+                          required: [type, text]
+                          properties:
+                            type: {enum: [text]}
+                            text: {type: string}
+                        - type: object
+                          additionalProperties: false
+                          required: [type, media_type, data]
+                          properties:
+                            type: {enum: [image]}
+                            media_type: {enum: [image/png, image/jpeg, image/webp, image/gif]}
+                            data:
+                              type: string
+                              contentEncoding: base64
+                              description: Base64 image bytes
         tools:
           type: array
           maxItems: 12
@@ -1191,6 +1232,22 @@ components:
           maximum: 16384
           default: 1024
           description: Maximum output tokens. The gateway rejects limits that exceed the model speed and route deadline.
+        template_id:
+          type: string
+          minLength: 1
+          maxLength: 140
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,139}$'
+          description: Optional prompt template identifier. Resolves and pins a published template version for this operation.
+        template_version:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Optional explicit published version of template_id. Unpublished draft versions are rejected.
+        template_variables:
+          type: object
+          additionalProperties:
+            type: string
+          description: Variable bindings substituted into braced placeholders of the pinned prompt template.
     Result:
       type: object
       required: [text, tool_calls, usage, model, api]
@@ -1223,6 +1280,13 @@ components:
           type: string
         api:
           type: string
+        template_id:
+          type: string
+          description: Prompt template identifier pinned for this completion when a template was used.
+        template_version:
+          type: integer
+          minimum: 1
+          description: Published prompt template version pinned and executed for this completion.
     FieldDefinition:
       type: object
       additionalProperties: false

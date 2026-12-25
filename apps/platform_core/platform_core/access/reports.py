@@ -28,7 +28,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from platform_core.access import rules
+from platform_core.access import data_package, files, rules
 
 ADMIN_ROLE = "System Manager"
 PREPARED_REPORT = "Prepared Report"
@@ -294,6 +294,7 @@ def switch_off_governed_auto_email_reports() -> None:
 	if not governed:
 		return
 	# System maintenance over every record, not a read for a user (exception to G-3).
+	# list-limit: every enabled report must be checked. Two short fields per row are read.
 	rows = frappe.get_all(
 		AUTO_EMAIL_REPORT,
 		filters={"enabled": 1},
@@ -372,6 +373,12 @@ class GuardedFile:
 
 	def is_downloadable(self):
 		if self._is_closed_prepared_report():
+			return False
+		# A data package opens only for the admin who asked for it (CC-46).
+		if not data_package.requester_allows_read(self):
+			return False
+		# Frappe's check lets the owner and share holders skip the record. Ask the record first (CC-35).
+		if not files.record_allows_read(self):
 			return False
 		return super().is_downloadable()
 

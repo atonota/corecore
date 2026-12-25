@@ -6,18 +6,32 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
 from time import monotonic, time
+from types import SimpleNamespace
 from uuid import UUID
 
 import frappe
-from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, routing
+from platform_core.model_gateway import (
+	adapters,
+	credentials,
+	ledger,
+	plan_quota,
+	policy,
+	prompt_templates,
+	providers,
+	residency,
+	response_cache,
+	routing,
+	spending_limit,
+)
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
 COOLDOWN = 60
+FAILURE_THRESHOLD = 3
+SERVICE_FAILURES = {"upstream", "timeout", "connect_failed"}
 MAX_ROUTE_SECONDS = 60
 FINALIZATION_SECONDS = 0.5
 LOCK_SECONDS = 10
@@ -56,17 +70,12 @@ class Target:
 
 	def endpoint(self):
 		kind, addresses, oauth_addresses = policy.connection_policy(self.base_url, self.oauth_url)
-		secret = (
-			get_decrypted_password("PLT AI API", self.api.name, "api_key", raise_exception=False)
-			if self.api.auth_type != "none"
-			else ""
-		)
 		return adapters.Endpoint(
 			self.api.name,
 			self.provider.adapter,
 			self.base_url,
 			self.api.auth_type,
-			secret or "",
+			credentials.for_connection(self.api),
 			self.oauth_url,
 			self.api.oauth_client_id or "",
 			kind=kind,
@@ -123,7 +132,9 @@ def _selection_rows(doctype, names, fields):
 		return {}
 	return {
 		_record_key(row.name): row
-		for row in frappe.get_all(doctype, filters={"name": ["in", names]}, fields=["name", *fields])
+		for row in frappe.get_all(
+			doctype, filters={"name": ["in", names]}, fields=["name", *fields], limit=len(names)
+		)
 	}
 
 
@@ -180,6 +191,33 @@ def _cache_key(api):
 	return frappe.cache.make_key("model_gateway:cooldown:" + api)
 
 
+def _retry_after(targets):
+	"""Return the seconds until the first waiting target may be tried again.
+
+	A target waits for the provider's cooldown (CC-147) and for its stopped model
+	circuit (CC-151). With both, the later end counts. None means a target may be
+	tried right now, so no wait time is known.
+	"""
+	now = time()
+	waits = []
+	for target in targets:
+		if not target.active:
+			continue
+		cooldown = float(frappe.cache.get(_cache_key(target.api.name)) or 0)
+		circuit = ModelCircuit(frappe.cache, routing.Candidate(target.api.name, target.model.name))
+		stopped = circuit.stopped_until()
+		deadline = max(cooldown, stopped)
+		if deadline <= now:
+			return None
+		waits.append(deadline - now)
+	return max(1, ceil(min(waits))) if waits else None
+
+
+def _unavailable(targets):
+	# A temporary outage tells the user when to try again (CC-147).
+	return Denied(503, "provider_unavailable", retry_after=_retry_after(targets))
+
+
 def _choose(targets, route, request):
 	available, choices = {}, []
 	for target in targets:
@@ -207,7 +245,9 @@ def _choose(targets, route, request):
 		choices,
 		now=time(),
 		mode=route.selection_mode if route else "priority",
-		required=frozenset(_json(route.required_capabilities)) if route else frozenset(),
+		# The input types of the request add their own needs to the route's needs (CC-145).
+		required=(frozenset(_json(route.required_capabilities)) if route else frozenset())
+		| providers.input_capabilities(request),
 		seed=secrets.randbits(64),
 	)
 	return [(choice, available[(choice.api, choice.model)]) for choice in sorted_choices]
@@ -240,7 +280,7 @@ def _provider_class(target, provider_class):
 	)
 
 
-def _attempt(candidate, target, request, timeout, deadline, log, provider_class=None):
+def _attempt(candidate, target, request, timeout, deadline, log, provider_class=None, *, capped=False):
 	started = monotonic()
 	outcome = "not_sent"
 	usage = None
@@ -287,10 +327,11 @@ def _attempt(candidate, target, request, timeout, deadline, log, provider_class=
 		decision = routing.on_failure(candidate, code, now=time(), cooldown_seconds=COOLDOWN)
 		if not decision.candidate.enabled:
 			_set_health(target.api.name, "auth_failed")
-		elif decision.candidate.cooldown_until:
+		elif code == "rate_limit":
 			_set_health(target.api.name, "unhealthy")
 			frappe.cache.set(_cache_key(target.api.name), decision.candidate.cooldown_until, ex=COOLDOWN)
-		retry = retry_allowed(code, capped=target.account.has_monthly_budget)
+		account = getattr(target, "account", None)
+		retry = retry_allowed(code, capped=bool(getattr(account, "has_monthly_budget", False) or capped))
 		if code == "timeout" and not retry:
 			raise Denied(503, "provider_timeout") from None
 		return None, retry and decision.try_next, code
@@ -323,6 +364,59 @@ def scoped_lock(scope, identity, *, timeout=LOCK_SECONDS):
 		raise Denied(503, "gateway_unavailable") from None
 
 
+class ModelCircuit:
+	"""Share consecutive failures across workers without holding a lock during I/O."""
+
+	def __init__(self, cache, candidate):
+		self.cache = cache
+		self.identity = json.dumps([candidate.api, candidate.model])
+		self.key = cache.make_key("model_gateway:circuit:" + self.identity)
+		self.probe_until = 0
+
+	def _state(self):
+		raw = self.cache.get(self.key)
+		return json.loads(raw) if raw else (0, 0)
+
+	def _save(self, failures, until):
+		self.cache.set(self.key, json.dumps([failures, until]), ex=STALE_ATTEMPT_SECONDS * 2)
+
+	def stopped_until(self):
+		"""Return when the stopped model may be tried again, or 0 when it is not stopped."""
+		_failures, until = self._state()
+		return float(until) if until and until > time() else 0
+
+	def admit(self):
+		_failures, until = self._state()
+		if not until:
+			return True
+		if until > time():
+			return False
+		with scoped_lock("circuit_lock", self.identity):
+			failures, until = self._state()
+			if not until:
+				return True
+			if until > time():
+				return False
+			# A crashed worker must not leave the model permanently closed.
+			self.probe_until = time() + STALE_ATTEMPT_SECONDS
+			self._save(failures, self.probe_until)
+			return True
+
+	def finish(self, code):
+		with scoped_lock("circuit_lock", self.identity):
+			failures, until = self._state()
+			# A late response cannot clear a newer cooldown or another worker's probe.
+			if until != self.probe_until:
+				return
+			if code == "not_sent":
+				self._save(failures, time())
+			elif code in SERVICE_FAILURES:
+				failures += 1
+				self._save(failures, time() + COOLDOWN if failures >= FAILURE_THRESHOLD else 0)
+			elif failures:
+				self.cache.delete(self.key)
+
+
 def lock_row(doctype, name, fields):
 	# Build a locking read without loading DocType metadata. On MariaDB,
 	# a consistent read before the locks would establish an old snapshot.
@@ -339,16 +433,22 @@ def lock_row(doctype, name, fields):
 	return rows[0]
 
 
-def _reserve(route, target, request, tag=None, session=None):
+def _reserve(
+	route, target, request, tag=None, session=None, spending_limiter=None, *, pinned_template=None
+):
+	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	input_tokens = input_token_bound(target.model, request)
 	tokens = input_tokens + request.limit
 	cost = ledger.price(target.model, input_tokens, request.limit)
 	user = frappe.session.user
 	# SQL row locks fence the accounting transaction even if a cache lease expires.
 	# Keep their order stable and release them before any provider call.
-	# The plan quota is site-wide, so its check needs one lock for the whole site (G-92).
+	# The plan quota and company spending limit are site-wide, so each takes a site lock.
 	plan_lock = scoped_lock("plan", frappe.local.site) if plan_quota.applies() else nullcontext()
-	with scoped_lock("account", target.account.name), scoped_lock("user", user), plan_lock:
+	spending_lock = (
+		scoped_lock("spending", frappe.local.site) if limiter.applies() else nullcontext()
+	)
+	with scoped_lock("account", target.account.name), scoped_lock("user", user), plan_lock, spending_lock:
 		frappe.db.commit()  # nosemgrep
 		try:
 			account = lock_row(
@@ -378,6 +478,7 @@ def _reserve(route, target, request, tag=None, session=None):
 			if not ledger.api_quota(api, tokens) or not ledger.site_quota(user):
 				raise Denied(429, "quota_exceeded")
 			plan_quota.reserve(tokens)
+			limiter.authorize(cost, getattr(target.model, "cost_currency", None))
 			return ledger.begin(
 				route.name if route else None,
 				api,
@@ -389,19 +490,45 @@ def _reserve(route, target, request, tag=None, session=None):
 				file_job=tag.job if tag else None,
 				chunk_index=tag.index if tag else None,
 				session_id=session,
+				template_id=pinned_template.template_id if pinned_template else None,
+				template_version=pinned_template.version if pinned_template else None,
 			)
 		except Exception:
 			frappe.db.rollback()
 			raise
 
 
-def _dispatch(route, targets, request, deadline, tag=None, session=None, provider_class=None):
+def _dispatch(
+	route,
+	targets,
+	request,
+	deadline,
+	tag=None,
+	session=None,
+	provider_class=None,
+	spending_limiter=None,
+	*,
+	pinned_template=None,
+):
+	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
+	company_capped = limiter.applies()
+	if company_capped:
+		limiter.policy()
 	# Leave time for the usage write and the HTTP response after provider I/O.
 	provider_deadline = deadline - FINALIZATION_SECONDS
 	failed_apis = set()
 	# A 429 is an account limit: the request moves to another account.
 	limited_accounts = set()
 	last_denial = None
+	# Only endpoints in a region the company chose may receive the request (CC-128).
+	# With none left the request is refused. It never falls back to another region.
+	regions = residency.RegionPolicy()
+	allowed_regions = regions.allowed()
+	targets = regions.restrict(targets)
+	needed = providers.input_capabilities(request)
+	# No model of the route reads this input type, so the request is not sent at all.
+	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
+		raise Denied(400, "unsupported_capability")
 	for candidate, target in _choose(targets, route, request):
 		if target.api.name in failed_apis or (limited_accounts and target.account.name in limited_accounts):
 			continue
@@ -410,6 +537,11 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 		except (Denied, frappe.PermissionError) as failure:
 			last_denial = failure
 			continue
+		# The fresh read can show another endpoint. Check its region again.
+		if allowed_regions is not None and not regions.permits(current.base_url, allowed_regions):
+			last_denial = Denied(503, "region_unavailable")
+			continue
+		circuit = None
 		try:
 			choices = _choose([current], route, request)
 			if not choices:
@@ -424,25 +556,52 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 				last_denial = Denied(400, "unsupported_capability")
 				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
-			log = _reserve(route, current, outbound, tag, session)
-			result, retry, code = _attempt(
-				candidate, current, outbound, timeout, provider_deadline, log, provider_class
+			circuit = ModelCircuit(frappe.cache, candidate)
+			if not circuit.admit():
+				continue
+			reserve_options = {}
+			if spending_limiter is not None:
+				reserve_options["spending_limiter"] = limiter
+			if pinned_template is not None:
+				reserve_options["pinned_template"] = pinned_template
+			log = _reserve(route, current, outbound, tag, session, **reserve_options)
+			result, retry, code = (
+				_attempt(
+					candidate,
+					current,
+					outbound,
+					timeout,
+					provider_deadline,
+					log,
+					provider_class,
+					capped=True,
+				)
+				if company_capped
+				else _attempt(
+					candidate, current, outbound, timeout, provider_deadline, log, provider_class
+				)
 			)
 		except Denied as failure:
-			if failure.code in {"gateway_unavailable", "provider_timeout"}:
+			if circuit and failure.code == "provider_timeout":
+				circuit.finish("timeout")
+			elif circuit and circuit.probe_until:
+				circuit.finish("not_sent")
+			if failure.code in {"data_policy_denied", "gateway_unavailable", "provider_timeout"}:
 				raise
 			last_denial = failure
 			continue
+		# Never retry a completed request if updating its circuit fails.
+		circuit.finish(code)
 		if result is not None:
-			return result
+			return pinned_template.stamp_response(result) if pinned_template is not None else result
 		if not retry:
-			raise Denied(503, "provider_unavailable")
+			raise _unavailable(targets)
 		failed_apis.add(target.api.name)
 		if code == "rate_limit":
 			limited_accounts.add(current.account.name)
 	if last_denial:
 		raise last_denial
-	raise Denied(503, "provider_unavailable")
+	raise _unavailable(targets)
 
 
 def _require_clean_transaction():
@@ -451,33 +610,128 @@ def _require_clean_transaction():
 		raise Denied(409, "transaction_active")
 
 
+def required_connection():
+	"""Return the site's required (API, model) pair, or None when the site has none (CC-153)."""
+	settings = frappe.db.get_singles_dict("PLT AI Settings")
+	api, model = settings.get("required_api"), settings.get("required_model")
+	if not api and not model:
+		return None
+	# A half or broken setting never opens the way to other connections.
+	if not (_valid_name(api) and _valid_name(model)):
+		raise Denied(503, "provider_unavailable")
+	return api, model
+
+
+def _required_targets(required):
+	try:
+		return _route_targets([SimpleNamespace(api=required[0], model=required[1])])
+	except (Denied, frappe.PermissionError):
+		raise Denied(503, "provider_unavailable") from None
+
+
 def route_targets(route):
-	"""Return an authorized route and its targets without contacting a provider."""
+	"""Return an authorized route and its targets without contacting a provider.
+
+	When the site has a required connection, it is the only target of every route.
+	The route still decides who may call and which data policy applies.
+	"""
 	route = _document("PLT AI Route", route)
 	policy.require_route(route)
+	required = required_connection()
+	if required:
+		return route, _required_targets(required)
 	if len(route.targets) > MAX_TARGETS:
 		raise Denied(400, "invalid_route")
 	return route, _route_targets(route.targets)
 
 
-def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, provider_class=None):
+def _turn_setting(key, minimum, maximum):
+	configured = frappe.conf.get(key, maximum)
+	if type(configured) is not int or not minimum <= configured <= maximum:
+		raise Denied(503, "gateway_unavailable")
+	return configured
+
+
+def complete(
+	route,
+	messages,
+	tools=None,
+	schema=None,
+	limit=1024,
+	*,
+	tag=None,
+	provider_class=None,
+	spending_limiter=None,
+	template_id=None,
+	template_version=None,
+	template_variables=None,
+	template_service=None,
+):
 	"""Complete a request on a route.
 
 	provider_class replaces the configured provider class. It must be a
 	providers.ModelProvider subclass. Without it each target uses its adapter.
 	"""
-	deadline = monotonic() + MAX_ROUTE_SECONDS
+	started = monotonic()
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
+	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
 	request = policy.parse(messages, tools, schema, limit)
+	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
+	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
+	output_cap = _turn_setting("model_gateway_turn_output_limit", 1, policy.MAX_OUTPUT)
+	if request.limit > output_cap:
+		raise Denied(400, "turn_output_limit_exceeded")
+	deadline = started + turn_seconds
 	route, targets = route_targets(route)
+	pinned = None
+	if template_id is not None:
+		resolver = (
+			prompt_templates.for_current_site() if template_service is None else template_service
+		)
+		pinned = resolver.pin(
+			template_id,
+			version=template_version,
+			variables=template_variables,
+		)
+		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
+	# The answer is reused only after the route check, for the same company and access (CC-152).
+	# A large file chunk always reaches the provider, so its usage log stays complete.
+	slot = None if tag else response_cache.Slot(route, request, provider_class)
 	try:
-		return _dispatch(
-			route, targets, request, deadline, tag, session=session, provider_class=provider_class
-		)
+		cached = slot.read() if slot else None
+		if cached is not None:
+			# The cached text depends only on the sent messages. The template stamp
+			# describes this request, so it is set again here (CC-150, CC-152).
+			cached.pop("template_id", None)
+			cached.pop("template_version", None)
+			return pinned.stamp_response(cached) if pinned is not None else cached
+		dispatch_options = {}
+		if spending_limiter is not None:
+			dispatch_options["spending_limiter"] = spending_limiter
+		if pinned is not None:
+			dispatch_options["pinned_template"] = pinned
+		if not dispatch_options:
+			answer = _dispatch(
+				route, targets, request, deadline, tag, session=session, provider_class=provider_class
+			)
+		else:
+			answer = _dispatch(
+				route,
+				targets,
+				request,
+				deadline,
+				tag,
+				session=session,
+				provider_class=provider_class,
+				**dispatch_options,
+			)
+		if slot:
+			slot.write(answer)
+		return answer
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
@@ -492,6 +746,10 @@ def test_api(api, model):
 	policy.require_user(managers_only=True)
 	require_enabled()
 	_require_clean_transaction()
+	required = required_connection()
+	# A manager cannot test another connection while the site requires its own (CC-153).
+	if required and (api, model) != required:
+		raise frappe.PermissionError
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)
 	try:

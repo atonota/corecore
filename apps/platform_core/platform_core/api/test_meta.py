@@ -62,6 +62,39 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		status, _unused_headers, _unused_body = self.shared_schema(self.reader_sid, doctype=PROTECTED_DOCTYPE)
 		self.assertEqual(status, 403)
 
+	def required_check(self, sid, *, doctype=DOCTYPE, values=None):
+		"""Send the CC-79 required field check. The check saves nothing."""
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		return self.request(
+			"/api/method/platform_core.api.meta.validate_required",
+			sid,
+			method="POST",
+			data={"doctype": doctype, "values": json.dumps(values or {"title": "   "})},
+			headers=headers,
+		)
+
+	def test_validate_required_guest_denied(self):
+		records = frappe.db.count(DOCTYPE)
+		status, _unused_headers, _unused_body = self.required_check(self.reader_sid)
+		self.assertEqual(status, 200)
+		status, _unused_headers, body = self.required_check(None)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"errors", body)
+		self.assertEqual(frappe.db.count(DOCTYPE), records)
+
+	def test_validate_required_foreign_data_denied(self):
+		status, headers, body = self.required_check(self.reader_sid, values={"private_note": "   "})
+		self.assertEqual(status, 200)
+		self.assertEqual(headers["Cache-Control"], "private, no-store")
+		self.assertNotIn(b"private_note", body)
+		status, _unused_headers, body = self.required_check(self.reader_sid, doctype=PROTECTED_DOCTYPE)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"errors", body)
+
 	def test_website_and_desk_users_get_different_fields_and_etags(self):
 		low_status, low_headers, low_body = self.metadata(self.reader_sid)
 		high_status, high_headers, high_body = self.metadata(self.desk_sid)

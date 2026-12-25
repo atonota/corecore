@@ -438,17 +438,159 @@ body {
   padding-inline-start: var(--at-space-lg);
 }
 
+/* ---------- Second-step blocks: choices, recovery codes, setup steps and terms ---------- */
+
+.at-subtitle {
+  margin: 0;
+  font-size: var(--at-font-h3);
+  font-weight: var(--at-font-weight-lg);
+  line-height: var(--at-line-height-tight);
+}
+
+.at-note-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  margin: 0;
+  padding: var(--at-space-sm) var(--at-space-md);
+  border-radius: var(--at-radius);
+  background: var(--at-color-warn-tint);
+}
+
+.at-note-box p {
+  margin: 0;
+}
+
+.at-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+}
+
+.at-steps p {
+  margin: 0 0 var(--at-space-xxs);
+}
+
+.at-qr {
+  display: block;
+  max-inline-size: 100%;
+  height: auto;
+  padding: var(--at-space-xs);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-elevated);
+}
+
+.at-secret {
+  display: block;
+  padding: var(--at-space-xs) var(--at-space-sm);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+  font-family: var(--at-font-code);
+  font-size: var(--at-font-body);
+  overflow-wrap: break-word;
+}
+
+.at-recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--at-space-xs) var(--at-space-md);
+  margin: 0;
+  padding: var(--at-space-md) var(--at-space-md) var(--at-space-md) var(--at-space-xl);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+  font-family: var(--at-font-code);
+  font-size: var(--at-font-body);
+}
+
+.at-recovery-codes li {
+  white-space: nowrap;
+}
+
+.at-choice-list,
+.at-passkey-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.at-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--at-space-xxs);
+  inline-size: 100%;
+  min-block-size: var(--at-control-h-lg);
+  padding: var(--at-space-sm) var(--at-space-md);
+  border: 0;
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-button);
+  color: var(--at-color-text);
+  font: inherit;
+  font-size: var(--at-font-body);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--at-motion-duration-fast) var(--at-motion-easing-standard);
+}
+
+.at-choice:hover {
+  background: var(--at-color-bg-button-hover);
+}
+
+.at-choice[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.at-choice-title {
+  font-weight: var(--at-font-weight-lg);
+}
+
+.at-choice-help {
+  color: var(--at-color-text-quiet);
+}
+
+.at-passkey-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+  padding: var(--at-space-sm) var(--at-space-md);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+}
+
+.at-terms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+  overflow-wrap: break-word;
+}
+
+.at-terms p {
+  margin: 0;
+}
+
+.at-textarea {
+  min-block-size: calc(var(--at-control-h-lg) * 2);
+  padding: var(--at-space-xs) var(--at-space-sm);
+  resize: vertical;
+}
+
 /* ---------- Keyboard focus ----------
  * Focus mode starts off. Only Tab and Shift+Tab turn it on (focus.ts). Pointer and touch turn it off.
  * Without the script (no data-at-js) :focus-visible still shows the line.
  */
 
-:is(a, button, input, [tabindex]):focus,
-:is(a, button, input, [tabindex]):focus-visible {
+:is(a, button, input, textarea, [tabindex]):focus,
+:is(a, button, input, textarea, [tabindex]):focus-visible {
   outline: none;
 }
 
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(.at-input, .at-button):focus-visible {
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(.at-input, .at-button, .at-choice):focus-visible {
   box-shadow: var(--at-focus-bar);
 }
 
@@ -462,7 +604,46 @@ body {
 
 /* The one narrow exception: forced colours with keyboard focus mode on. */
 @media (forced-colors: active) {
-  :is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(a, button, input, [tabindex]):focus-visible {
+  :is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(a, button, input, textarea, [tabindex]):focus-visible {
     outline: 2px solid CanvasText;
   }
+}
+
+/* ---------- Sign-out choices (AJA-4508, G-163) ----------
+ * Each choice is its own block: a small heading, one sentence and one action.
+ * Space and a surface tone set the blocks apart. There is no border.
+ */
+
+.at-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.at-scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+}
+
+.at-scope-title {
+  margin: 0;
+  font-size: var(--at-font-h3);
+  font-weight: var(--at-font-weight-lg);
+  line-height: var(--at-line-height-tight);
+}
+
+/* On the block surface a plain button would vanish. It takes the card surface instead. */
+.at-scope .at-button:not([data-primary]) {
+  background: var(--at-color-bg-panel);
+}
+
+.at-scope .at-button:not([data-primary]):hover {
+  background: var(--at-color-bg-button-hover);
 }

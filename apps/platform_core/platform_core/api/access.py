@@ -8,7 +8,15 @@ from frappe import _
 from frappe.permissions import is_system_user
 from frappe.rate_limiter import rate_limit
 
-from platform_core.access import explain, field_level, permission_log, record_links, tenant_admin
+from platform_core.access import (
+	ai_action_log,
+	explain,
+	field_level,
+	files,
+	permission_log,
+	record_links,
+	tenant_admin,
+)
 from platform_core.identity import step_up
 
 
@@ -111,8 +119,46 @@ def revoke_record_link(link_id: str) -> dict:
 	return record_links.revoke(link_id)
 
 
+# The access service checks the session user against the record of the file (CC-189).
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def create_file_download_link(file: str) -> dict:
+	"""Make a download address for a private file. The address works for one minute."""
+	return files.issue_download_link(file)
+
+
+# The address is checked on every read: signature, end time, member, record and permission.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+def download_file(token: str):
+	"""Send the file of a temporary download address. The response is the file itself."""
+	return files.open_download_link(token)
+
+
 # The service stores a private request. It returns no record data and grants no permission.
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=10, seconds=60, user_based=True, ip_based=False, methods=["POST"])
 def request_record_access(token: str | None = None, doctype: str = "", name: str = "") -> dict:
 	return record_links.request_access(token, doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_ai_action_logs(
+	target_doctype: object = None,
+	target_name: object = None,
+	decision: object = None,
+	start: object = 0,
+	page_length: object = None,
+) -> dict:
+	"""A page of AI Action Log rows, the newest first (G-64).
+
+	“System Manager” and “Tenant Admin” only. Unknown query fields are refused.
+	"""
+	tenant_admin.require_manager()
+	frappe.get_doc("User", frappe.session.user).check_permission("read")
+	known = {"target_doctype", "target_name", "decision", "start", "page_length", "cmd"}
+	unknown = sorted(set(frappe.form_dict) - known)
+	if unknown:
+		frappe.throw(
+			_("Unknown field: {0}", context="platform_core.access").format(", ".join(unknown)),
+			permission_log.InvalidInput,
+		)
+	return ai_action_log.list_ai_action_logs(target_doctype, target_name, decision, start, page_length)

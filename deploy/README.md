@@ -6,7 +6,7 @@ Bu klasördeki kod henüz gerçek sunucuda çalışmadı.
 
 ## Marka ayarı
 
-Ürün adı ve kök alan adı `backend/brand.env` dosyasından gelir.
+Ürün adı ve kök alan adı `brand.env` dosyasından gelir.
 Dosya yalnız `PRODUCT_NAME` ve `BRAND_DOMAIN` anahtarlarını taşır.
 Bu dosyaya gizli bilgi yazmayın.
 
@@ -19,7 +19,7 @@ Adresler ana adres, giriş adresi, Press adresi, kiracı bölgesi ve örnek kira
 Çözülen ayarı şu komut gösterir:
 
 ```sh
-python3 -I backend/deploy/release.py env-show alpha
+python3 -I deploy/release.py env-show alpha
 ```
 
 `pack-deploy`, çözülen değerleri sürüm paketine yazar.
@@ -44,7 +44,7 @@ DevOps sorumlusu farkın nedenini incelemelidir.
 Marka denetimini şu komutla çalıştırın:
 
 ```sh
-python3 -I -m unittest discover -s backend/deploy/tests -p test_brand.py -v
+python3 -I -m unittest discover -s deploy/tests -p test_brand.py -v
 ```
 
 Dağıtım komutları Python 3.9 ve sonrasını destekler.
@@ -245,7 +245,7 @@ Bu testler `caddy` ve `wget` programlarını ya da kap aracını ister. CI'da bi
 Testleri depo kökünde şu komutla çalıştırın:
 
 ```sh
-python3 -I -m unittest discover -s backend/deploy/tests
+python3 -I -m unittest discover -s deploy/tests
 ```
 
 Sunucu betiği testleri yalnız Linux'ta koşar. macOS'ta bu testler atlanır. GitHub'daki PR kapısı Linux'ta koşar.
@@ -253,7 +253,7 @@ Sunucu betiği testleri yalnız Linux'ta koşar. macOS'ta bu testler atlanır. G
 Betikleri `shellcheck` ile denetleyin:
 
 ```sh
-shellcheck -x -P backend/deploy/bin:backend/deploy/remote backend/deploy/bin/* backend/deploy/remote/*
+shellcheck -x -P deploy/bin:deploy/remote deploy/bin/* deploy/remote/*
 ```
 
 ## Kurallar
@@ -272,3 +272,25 @@ shellcheck -x -P backend/deploy/bin:backend/deploy/remote backend/deploy/bin/* b
 - Otomatik geri dönüşe başarısız paketin kimliğini verin: `--failed <paket kimliği>`. Sağlıklı paket geri alınmaz.
 - Paket kendi commit'inin dağıtım dosyalarını taşır. Derleme işi `release.py pack-deploy` komutunu çalıştırır. `bin/deploy` sunucuya yalnız bu kopyayı gönderir.
 - Yarım kalan taşımada aynı paketi yeniden taşımayın. Taşımayı elle bitirin ve `resume` eylemini kullanın. Ya da `rollback-restore` seçin.
+
+## Kiracı sunucusunun dış bağlantıları
+
+Kiracı uygulaması yalnız izin verilen adreslere bağlanır. Kural, uygulama başlamadan yüklenir.
+Kural yüklenemezse uygulama başlamaz.
+
+- Uygulama kimlik adresini mevcut site ayarından alır.
+- Uygulama kimlik servisine TCP 443 kapısından bağlanır.
+- E-posta için `TENANT_EGRESS_SMTP_HOST` ve `TENANT_EGRESS_SMTP_PORT` alanlarını doldurun.
+- İki alan da boşsa e-posta çıkışı kapalı kalır.
+- MariaDB, Redis ve açık olan PDF aracı için iç bağlantılar korunur.
+- Uygulama, adresleri çözmek için iç DNS hizmetini kullanır.
+
+Kural, başlangıçta bulunan IPv4 adreslerine ve bağlantı kapılarına izin verir.
+Aynı IP adresini ve bağlantı kapısını kullanan iki alan adı aynı izni alır.
+Adres değişirse kiracı uygulaması kaplarını yeniden başlatın.
+PDF aracını sonradan açarsanız web ve kuyruk kaplarını yeniden başlatın.
+Kimlik izni site ayarına güvenir. Site ayarına yazma yetkisi olan kişi bu izni değiştirebilir.
+E-posta ayarı dosyada değişirse kiracı uygulaması kaplarını yeniden oluşturun.
+
+Yerel üretim benzeri ortamda testten önce yeni kiracı imajını hazırlayın.
+İmajı yerelde sabitlemek için `python3 -I deploy/parity/parity.py build --pin` komutunu kullanın.

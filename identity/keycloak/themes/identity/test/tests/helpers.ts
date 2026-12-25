@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
-// Ortam değerleri bin/theme-dev.sh betiğinin ürettiği .env dosyasından gelir.
+// Environment values come from the .env file written by bin/theme-dev.sh.
 const envPath = fileURLToPath(new URL('../.env', pathToFileURL(__filename)));
 const env = Object.fromEntries(
   readFileSync(envPath, 'utf8')
@@ -19,6 +19,12 @@ export const REALM = 'theme-test';
 export const ACCOUNT_DELETION_URL: string = env.IDENTITY_ACCOUNT_DELETION_URL ?? '';
 /** Brand name of the test environment. It comes from the IDENTITY_BRAND_NAME variable, never from the theme. */
 export const BRAND: string = env.IDENTITY_BRAND_NAME ?? '';
+/**
+ * Login theme of the test realm (AJA-4507). It comes from the IDENTITY_LOGIN_THEME variable.
+ * "identity" is the current theme. "atonota" is the new theme of decision note 0021.
+ * bin/theme-dev.sh sets it in the test realm. The realms that the tests create get it here.
+ */
+export const LOGIN_THEME: string = env.IDENTITY_LOGIN_THEME ?? 'identity';
 /**
  * Reads a secret test value. The value comes from the environment or from the .env file that
  * bin/theme-dev.sh writes. The repository holds no test secret. The value is never printed.
@@ -76,7 +82,7 @@ type UserOptions = {
   realm?: string;
 };
 
-/** Uydurma bir kullanıcı açar. E-posta alanı `ornek.test` ayrılmış deneme alanıdır. */
+/** Creates a made-up user. The email domain `ornek.test` is a reserved test domain. */
 export async function createUser(options: UserOptions = {}): Promise<string> {
   const email = `deneme-${randomUUID().slice(0, 12)}@ornek.test`;
   const credentials: Record<string, unknown>[] = [{ type: 'password', value: PASSWORD, temporary: false }];
@@ -89,7 +95,7 @@ export async function createUser(options: UserOptions = {}): Promise<string> {
     });
   }
   if (options.webauthn) {
-    // Yalnız ekranı göstermek için uydurma bir güvenlik anahtarı kaydı. Bu kayıtla giriş yapılamaz.
+    // A made-up security key record, only for showing the screen. It cannot be used to sign in.
     credentials.push({
       type: 'webauthn',
       userLabel: 'Deneme anahtarı',
@@ -124,7 +130,7 @@ export async function createUser(options: UserOptions = {}): Promise<string> {
   return email;
 }
 
-/** Giriş akışında güvenlik anahtarı adımını açar. Yalnız deneme realm'ini değiştirir. */
+/** Turns on the security key step in the login flow. Changes only the test realm. */
 export async function enableWebAuthnSecondFactor(): Promise<void> {
   const executions = (await (await admin('/authentication/flows/browser/executions')).json()) as {
     id: string;
@@ -141,7 +147,7 @@ export async function enableWebAuthnSecondFactor(): Promise<void> {
   if (!res.ok) throw new Error(`Akış değişmedi: ${res.status}`);
 }
 
-/** RFC 6238 tek kullanımlık kodu. Anahtar düz metindir (Keycloak kaydındaki değer). */
+/** RFC 6238 one-time code. The key is plain text (the value in the Keycloak record). */
 export function totp(secret: string | Buffer = TOTP_SECRET, at = Date.now()): string {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
@@ -163,7 +169,7 @@ export function base32Decode(text: string): Buffer {
   return Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2)));
 }
 
-/** Giriş ekranını açar. Hesap konsolu istemcisi PKCE ister, bu yüzden sabit bir sınama değeri verilir. */
+/** Opens the login screen. The account console client requires PKCE, so a fixed challenge value is given. */
 export function loginUrl(locale?: string, realm = REALM, server = KC): string {
   const params = new URLSearchParams({
     client_id: 'account-console',
@@ -201,7 +207,7 @@ export async function submitPassword(page: Page, email: string, password = PASSW
 
 export type Screen = { name: string; open: (page: Page) => Promise<void> };
 
-/** Görev kapsamındaki ekranlar: giriş, kayıt, parola sıfırlama, TOTP ve passkey. */
+/** Screens in the task scope: login, registration, password reset, TOTP and passkey. */
 export const screens: Screen[] = [
   { name: 'sign-in', open: (page) => openLogin(page) },
   {
@@ -291,11 +297,16 @@ export const screens: Screen[] = [
       const email = await createUser({ webauthn: true });
       await openLogin(page);
       await submitPassword(page, email);
+      // The sign-in page has its own passkey button with the same id (Keycloak's passkeys.ftl).
+      // WebKit can send the form after the click has returned, so that button is still on screen here.
+      // The step waits for the passkey page itself and for its "load" event (AJA-5908).
+      await expect(page.locator('body[data-page-id="login-webauthn-authenticate"]')).toBeAttached({ timeout: 20_000 });
+      await page.waitForLoadState('load');
       await expect(page.locator('#authenticateWebAuthnButton')).toBeVisible();
     },
   },
   {
-    // Kullanıcının hem doğrulama uygulaması hem güvenlik anahtarı vardır. "Başka bir yol" seçenek listesini açar.
+    // The user has both an authenticator app and a security key. The "try another way" link (`doTryAnotherWay`) opens the option list.
     name: 'sign-in-method',
     open: async (page) => {
       await enableWebAuthnSecondFactor();
@@ -318,7 +329,7 @@ export const screens: Screen[] = [
   {
     name: 'passkey-error',
     open: async (page) => {
-      // Tarayıcının anahtar penceresi testte açılamaz. Ret yanıtı burada taklit edilir.
+      // The browser key window cannot open in a test. The refusal is simulated here.
       await page.addInitScript(() => {
         const reject = () => Promise.reject(new DOMException('Deneme reddi', 'NotAllowedError'));
         Object.defineProperty(navigator, 'credentials', { value: { create: reject, get: reject } });
@@ -458,7 +469,7 @@ export async function ensureMisconfiguredRealm(): Promise<void> {
     const created = await fetch(`${KC}/admin/realms`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ ...source, realm: MISCONFIGURED_REALM }),
+      body: JSON.stringify({ ...source, realm: MISCONFIGURED_REALM, loginTheme: LOGIN_THEME }),
     });
     // Another worker may have created the realm a moment ago. That answers 409. The realm must exist afterwards.
     if (!created.ok && created.status !== 409) throw new Error(`Could not create ${MISCONFIGURED_REALM}: ${created.status} ${await created.text()}`);
@@ -540,8 +551,8 @@ export async function ensureFeaturesRealm(realm = FEATURES_REALM): Promise<void>
         method: 'POST',
         headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
         // Keycloak replaces ${...} placeholders only when it imports a realm file at start. This realm is created
-        // through the API, so the brand name is filled in here.
-        body: JSON.stringify({ ...base, ...features.realm, realm, displayName: BRAND }),
+        // through the API, so the brand name and the login theme are filled in here.
+        body: JSON.stringify({ ...base, ...features.realm, realm, displayName: BRAND, loginTheme: LOGIN_THEME }),
       });
     },
   );

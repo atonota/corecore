@@ -21,7 +21,7 @@ except ImportError:
 	frappe = None
 	IntegrationTestCase = unittest.TestCase
 
-LINK = "Reseller Customer Link"
+LINK = "PLT Reseller Customer Link"
 API = "/api/method/platform_core.api.reseller.list_customers"
 FAKE_LOGIN_TEXT = "Sahte-Parola-6867-bayi!"
 RESELLER = "pr.bayi.6867@example.test"
@@ -131,6 +131,9 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 			{"start": "x"},
 			{"start": "2147483648"},
 			{"start": "1.2"},
+			{"start": "+1"},
+			{"page_length": "1_0"},
+			{"start": " 1 "},
 		):
 			with self.subTest(query=query):
 				response = self.get(query)
@@ -138,6 +141,6 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 				self.assertNotIn(OWN[0].encode(), response.data)
 
 	def test_the_link_table_has_the_index_of_the_list_query(self):
-		rows = frappe.db.sql("SHOW INDEX FROM `tabReseller Customer Link` WHERE Key_name = %s", INDEX, as_dict=True)
+		rows = frappe.db.sql("SHOW INDEX FROM `tabPLT Reseller Customer Link` WHERE Key_name = %s", INDEX, as_dict=True)
 		columns = [row.Column_name for row in sorted(rows, key=lambda row: row.Seq_in_index)]
 		self.assertEqual(columns, ["reseller_tenant", "customer_tenant"])

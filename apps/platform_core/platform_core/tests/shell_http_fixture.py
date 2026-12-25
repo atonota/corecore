@@ -1,11 +1,10 @@
-"""HTTP acceptance tests on a dedicated test-kabuk.localhost site only.
+"""HTTP acceptance tests on a dedicated test-shell.localhost site only.
 
-Set KABUK_TEST_SITE=test-kabuk.localhost explicitly and run the local bench web process first. Fixtures use synthetic accounts.
+Set PLT_SHELL_TEST_SITE=test-shell.localhost explicitly and run the local bench web process first. Fixtures use synthetic accounts.
 The tests commit fixtures because real HTTP requests use separate transactions.
 """
 
 import http.client
-import json
 import os
 import secrets
 import unittest
@@ -30,9 +29,9 @@ class ShellHTTPFixture(unittest.TestCase):
 	def setUpClass(cls):
 		cls.site = os.environ.get("PLT_SHELL_TEST_SITE")
 		if not cls.site:
-			raise unittest.SkipTest("Set KABUK_TEST_SITE explicitly to run shell HTTP tests.")
+			raise unittest.SkipTest("Set PLT_SHELL_TEST_SITE explicitly to run shell HTTP tests.")
 		if cls.site != SITE:
-			raise RuntimeError("Use the isolated test-kabuk.localhost site.")
+			raise RuntimeError("Use the isolated test-shell.localhost site.")
 		if getattr(frappe.local, "site", None):
 			raise RuntimeError("Start shell HTTP tests in a separate process with no active Frappe site.")
 		frappe.init(site=cls.site, sites_path=os.getcwd())

@@ -10,7 +10,7 @@ Bu belge Press'in üretim imajını anlatır. Belge 23 Kasım 2026 Pazartesi gü
 
 ## İmajın içi
 
-İmajı `backend/deploy/images/press.Dockerfile` dosyası derler. İmaj şunları taşır:
+İmajı `deploy/images/press.Dockerfile` dosyası derler. İmaj şunları taşır:
 
 | Parça | Sürüm | Nasıl doğrulanır |
 | --- | --- | --- |
@@ -19,8 +19,8 @@ Bu belge Press'in üretim imajını anlatır. Belge 23 Kasım 2026 Pazartesi gü
 | Python | 3.14.10 | Taban imajdan gelir. |
 | Press | v0.154.1 | Derleme commit kodunu denetler: `7a4384d5eec9f0f0dce4124e9dd48b106e51222f`. |
 | frappe-mcp | `b5c9730d18401c85d4b3ea68d20e2ba6f2bb7e7c` | Derleme commit kodunu denetler. |
-| `press_tr` | Depodaki kod | `backend/apps/press_tr` klasöründen kopyalanır. |
-| `oidc_verify` | Depodaki kod | `backend/libs/oidc_verify` klasöründen kurulur. |
+| `press_tr` | Depodaki kod | `apps/press_tr` klasöründen kopyalanır. |
+| `oidc_verify` | Depodaki kod | `libs/oidc_verify` klasöründen kurulur. |
 
 İmajda site verisi yoktur. `site_config.json` dosyası ve sırlar da yoktur. Bu dosyalar sunucudaki birimde ve sır dosyasında durur.
 
@@ -28,7 +28,7 @@ Bu belge Press'in üretim imajını anlatır. Belge 23 Kasım 2026 Pazartesi gü
 
 ## Yama dizisi
 
-Press v0.154.1, Python 3.14 ve Frappe 16 ile yamasız açılmaz. Bu yüzden imaj beş yama uygular. Yamalar `backend/deploy/images/press-patches/` klasöründedir.
+Press v0.154.1, Python 3.14 ve Frappe 16 ile yamasız açılmaz. Bu yüzden imaj beş yama uygular. Yamalar `deploy/images/press-patches/` klasöründedir.
 
 Derleme her yamadan önce `git apply --check` çalıştırır. Bir yama tutmazsa derleme durur. Çalışan kapta kod değiştirilmez. Bu kural proje kaydındaki O-52 kararıdır.
 
@@ -62,9 +62,9 @@ Karar gerekçesi şudur: sunucular için tek mimari yeterlidir. Yalnız arm64'ü
 
 ### Açık taraması
 
-Güvenlik kapısı kilidi OSV-Scanner 2.7.1 ile tarar. OSV-Scanner, paket sürümlerini açık veritabanıyla karşılaştıran bir araçtır. Komut `backend/dev/security/scans.py press-lock` olur. `backend/dev/bin/security-audit` bu komutu çalıştırır. Açık bulunursa kapı düşer. Araç ya da veritabanı yoksa kapı yine düşer.
+Güvenlik kapısı kilidi OSV-Scanner 2.7.1 ile tarar. OSV-Scanner, paket sürümlerini açık veritabanıyla karşılaştıran bir araçtır. Komut `dev/security/scans.py press-lock` olur. `dev/bin/security-audit` bu komutu çalıştırır. Açık bulunursa kapı düşer. Araç ya da veritabanı yoksa kapı yine düşer.
 
-Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanını `backend/dev/security/osv-setup` betiği indirir. Bu betik ağ ister. Veritabanı en çok yedi gün eski olabilir. Bu yüzden betiği en az haftada bir çalıştırın.
+Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanını `dev/security/osv-setup` betiği indirir. Bu betik ağ ister. Veritabanı en çok yedi gün eski olabilir. Bu yüzden betiği en az haftada bir çalıştırın.
 
 23 Kasım 2026 Pazartesi günü ilk tarama eski kilitte 4 pakette 8 açık buldu. Yapılanlar şunlardır:
 
@@ -89,7 +89,7 @@ Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıld�
 - 23 açık, imajdaki kodun kullanmadığı kilit türlerindedir. İmajdaki kod yalnız `FileLock` türünü kullanır.
 - 1 açık `FileLock` türündedir. Kimliği GHSA-386w-3w6q-9c53 olur. Saldırı için ikinci bir yerel hesap gerekir. Kapsayıcıda tek hesap vardır.
 
-İstisnalar `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Her açığın karar kaydı `backend/dev/security/advisories/records/` klasöründedir. İstisnaların bitiş tarihi 5 Ocak 2027 Salı günüdür. O gün kapı yeniden düşer.
+İstisnalar `dev/security/osv-exceptions-press.toml` dosyasındadır. Her açığın karar kaydı `dev/security/advisories/records/` klasöründedir. İstisnaların bitiş tarihi 5 Ocak 2027 Salı günüdür. O gün kapı yeniden düşer.
 
 Frappe `filelock` 4.3 sürümüne izin verince DevOps sorumlusu temel imajı yükseltir. Sonra 30 istisnayı ve kilitteki eski sürümü kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnaları yakalar.
 
@@ -104,7 +104,7 @@ Karar 22 Aralık 2026 Salı günü alındı. Gerekçe şudur:
 - Frappe, ERPNext, Press ve bu depodaki uygulamalar `ImageMath` modülünü kullanmaz.
 - Bu yüzden açığın yolu imajda çalışmaz.
 
-İstisna `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Karar kaydı `backend/dev/security/advisories/records/GHSA-rr9w-vmjp-9cg9.json` dosyasındadır. İstisnanın bitiş tarihi 22 Ocak 2027 Cuma günüdür. O gün kapı yeniden düşer.
+İstisna `dev/security/osv-exceptions-press.toml` dosyasındadır. Karar kaydı `dev/security/advisories/records/GHSA-rr9w-vmjp-9cg9.json` dosyasındadır. İstisnanın bitiş tarihi 22 Ocak 2027 Cuma günüdür. O gün kapı yeniden düşer.
 
 Düzeltilmiş `Pillow` sürümü çıkınca DevOps sorumlusu kilitteki sürümü yükseltir. Sonra istisnayı kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnayı yakalar.
 
@@ -125,7 +125,7 @@ frappe-mcp artık bakımı bırakılmış bir pakettir. Frappe 16'nın kendi MCP
 
 ## Servisler
 
-`backend/deploy/compose/stack.yaml` dosyası Press'i altı servisle çalıştırır:
+`deploy/compose/stack.yaml` dosyası Press'i altı servisle çalıştırır:
 
 | Servis | Görevi |
 | --- | --- |

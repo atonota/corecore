@@ -42,7 +42,7 @@ JWT, imzalı alanlar taşıyan bir erişim biçimidir.
 Mevcut aracı izni rastgele üretilir. Sunucu iznin özetini ve süresini saklar.
 Bu dal aracı izninin biçimini değiştirmez.
 
-İmzalı izin denetimi `backend/libs/oidc_verify/` kitaplığındadır.
+İmzalı izin denetimi `libs/oidc_verify/` kitaplığındadır.
 Bu kitaplık imzayı, süreyi, sağlayıcıyı ve tek hedefi denetler.
 MCP kullanıcı eşlemesi `identity/mcp_tokens.py` dosyasındadır.
 Bu yol her istekte izin veren sunucuya iptal durumunu sorar.
@@ -86,16 +86,16 @@ Ortak kapı kilidi bu koşularda AJA-82 görevindeydi.
 
 | Komut | Yerel sonuç |
 | --- | --- |
-| `backend/dev/bin/module-boundaries` | `pass` |
-| `UV_OFFLINE=1 backend/dev/bin/security-audit` | `pass` |
-| `backend/dev/bin/ai-readiness` | `pass` |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/tests` | `pass`. 111 test koşuldu. 2 test atlandı. |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/naming/tests` | `pass`. 68 test geçti. |
+| `dev/bin/module-boundaries` | `pass` |
+| `UV_OFFLINE=1 dev/bin/security-audit` | `pass` |
+| `dev/bin/ai-readiness` | `pass` |
+| `~/.local/bin/python3.14 -B -m unittest discover -s dev/tests` | `pass`. 111 test koşuldu. 2 test atlandı. |
+| `~/.local/bin/python3.14 -B -m unittest discover -s dev/naming/tests` | `pass`. 68 test geçti. |
 | `~/.local/bin/python3.14 -B -m unittest discover -s packages/press-ai/tests` | `pass`. 180 test koşuldu. 1 test atlandı. |
 | `~/.local/bin/python3.14 -I packages/press-ai/server.py check-contract` | `pass`. 0 hata bulundu. |
-| `uv run --no-project --offline --python 3.14 --with PyJWT==2.15.1 --with cryptography==50.0.2 python -B -m unittest discover -s backend/libs/oidc_verify/tests` | `pass`. 110 test koşuldu. 6 test atlandı. |
+| `uv run --no-project --offline --python 3.14 --with PyJWT==2.15.1 --with cryptography==50.0.2 python -B -m unittest discover -s libs/oidc_verify/tests` | `pass`. 110 test koşuldu. 6 test atlandı. |
 
-Son komutta `PYTHONPATH=backend/libs/oidc_verify/src` kullanıldı.
+Son komutta `PYTHONPATH=libs/oidc_verify/src` kullanıldı.
 Kılavuz sırası ve site haritası denetlenmedi. Bu girdiler verilmedi.
 Gerçek çalışma sürümü Python 3.14.10 olarak gözlendi.
 İmza testleri PyJWT 2.15.1 ve cryptography 50.0.2 kullandı.
