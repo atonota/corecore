@@ -140,6 +140,9 @@ paths:
         The server applies DocType rights, user permissions, record rules and the given
         filters, exactly as in the panel list. A filter can only narrow the rows.
         A DocType whose record check has no matching list condition answers 403.
+        When `platform_subscriptions.<app>.exports` names a capability code for the DocType,
+        the site plan must list that code in its features (CC-166). Otherwise, or when the
+        plan cannot be read, the request answers 403 before any row is read.
         Columns are the record id, the title field and the in_list_view fields unless
         `fields` names them. Hidden, password, masked and higher permission level fields
         are never exported. Naming such a field in fields, filters or sort answers 403.

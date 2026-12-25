@@ -12,6 +12,7 @@ Settings live in Frappe defaults. They need no new DocType field:
 """
 
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -35,6 +36,10 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Capital letters whose small letter differs from the Unicode default in a language (CC-158).
+# Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
+DOTTED_I_CASE = {"İ": "i", "I": "ı"}
+SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
 
 
 def get_locale(user: str) -> dict:
@@ -90,6 +95,27 @@ def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
 		return Decimal(digits)
 	except InvalidOperation as error:
 		raise ValueError("The number is not in the language's format.") from error
+
+
+def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
+	"""Search form of a text: small letters by the language's case rule (CC-158).
+
+	In Turkish the dotted capital I becomes i and the dotless capital I becomes the dotless i. A
+	language without its own rule uses the Unicode default. Composed and decomposed forms of a letter give the same result.
+	"""
+	if not isinstance(raw_text, str):
+		raise ValueError("The search text must be text.")
+	parsed = parse_language_tag(language_tag)
+	rule = SEARCH_CASE_RULES.get(parsed[1], {}) if parsed else {}
+	text = unicodedata.normalize("NFC", raw_text)
+	for capital, small in rule.items():
+		text = text.replace(capital, small)
+	return unicodedata.normalize("NFC", text.casefold())
+
+
+def search_text_matches(query, title, language_tag: str = "tr-TR") -> bool:
+	"""True when the query is found in the title. Both texts pass the same case rule (CC-158)."""
+	return fold_search_text(query, language_tag).strip() in fold_search_text(title, language_tag)
 
 
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
