@@ -18,6 +18,7 @@ _CENT = Decimal("0.01")
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
 _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
+_APPLIED_EVENT_PREFIX = f"{_CACHE_PREFIX}:applied_event"
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
@@ -36,11 +37,54 @@ def _cache_key(app: str, generation: str) -> str:
 
 
 def subscription_update_hook() -> None:
-	"""Invalidate the site snapshot after a trusted subscription/configuration change."""
+	"""Invalidate the site snapshot after a trusted subscription/configuration change.
+
+	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
+	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
+	"""
 	previous = _generation()
 	frappe.cache.set_value(_GENERATION_KEY, uuid4().hex)
 	for app in _settings():
 		frappe.cache.delete_value(_cache_key(app, previous))
+	events = frappe.conf.get("platform_plan_events") or {}
+	if isinstance(events, dict):
+		for app, event in events.items():
+			apply_plan_event(app, event)
+
+
+def _event_version(event) -> tuple[str, int] | None:
+	if not isinstance(event, dict):
+		return None
+	plan = event.get("plan")
+	version = event.get("version")
+	if not isinstance(plan, str) or not plan or type(version) is not int or version < 1:
+		return None
+	return plan, version
+
+
+def apply_plan_event(app: str, event) -> bool:
+	"""Apply a trusted Press plan event when its version is newer than the applied one.
+
+	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
+	Trusted server code only. Press is still read again when the snapshot expires.
+	"""
+	parsed = _event_version(event)
+	if parsed is None or app not in _settings():
+		return False
+	plan, version = parsed
+	key = f"{_APPLIED_EVENT_PREFIX}:{app}"
+	applied = frappe.cache.get_value(key, use_local_cache=False)
+	if isinstance(applied, dict) and type(applied.get("version")) is int and version <= applied["version"]:
+		return False
+	frappe.cache.set_value(key, {"plan": plan, "version": version})
+	frappe.cache.set_value(_cache_key(app, _generation()), (plan, True, False), expires_in_sec=CACHE_SECONDS)
+	return True
+
+
+def applied_plan_version(app: str) -> int | None:
+	"""Return the version of the last plan event applied for this site and app."""
+	applied = frappe.cache.get_value(f"{_APPLIED_EVENT_PREFIX}:{app}", use_local_cache=False)
+	return applied.get("version") if isinstance(applied, dict) else None
 
 
 def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
@@ -129,6 +173,18 @@ def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
 		return True
 
 
+def _capabilities(plan_rules) -> frozenset[str]:
+	"""Read the plan's capability codes. Only a list of non-empty strings counts.
+
+	A text value would match by substring ("report_export" in "report_export_old"), so any other
+	shape grants no capability.
+	"""
+	features = plan_rules.get("features") if isinstance(plan_rules, dict) else None
+	if not isinstance(features, (list, tuple)):
+		return frozenset()
+	return frozenset(code for code in features if isinstance(code, str) and code)
+
+
 def _decision(app: str, feature: str, operation: str) -> dict:
 	settings = _settings().get(app)
 	installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
@@ -140,7 +196,7 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 	# A cached plan cannot grant access after suspension or a rejected subscription key.
-	entitled = bool(enabled and subscribed and plan_rules and feature in plan_rules.get("features", ()))
+	entitled = bool(enabled and subscribed and feature in _capabilities(plan_rules))
 
 	# Export still needs the application's ordinary session and record checks.
 	operations = {
@@ -205,6 +261,22 @@ def guard_document(doc, method=None, *args, **kwargs) -> None:
 			raise frappe.PermissionError(
 				frappe._("This application is read-only. Upgrade the plan to change records.")
 			)
+
+
+def require_export(doctype: str) -> None:
+	"""Refuse a list export when the plan lacks the export capability of the record type (CC-166).
+
+	`platform_subscriptions.<app>.exports` maps a record type to its capability code. A record type
+	without such a rule is not gated here. Record rules stay with the export itself (G-70).
+	An export is a read, so a read-only plan that holds the capability may still export.
+	"""
+	for app, settings in _settings().items():
+		exports = settings.get("exports") if isinstance(settings, dict) else None
+		capability = exports.get(doctype) if isinstance(exports, dict) else None
+		if capability is None:
+			continue
+		if not isinstance(capability, str) or not has_feature(app, capability, operation="read"):
+			raise frappe.PermissionError(frappe._("Your plan does not include this export."))
 
 
 # Only the current site's plan and application flags are exposed.
