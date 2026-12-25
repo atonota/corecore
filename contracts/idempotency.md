@@ -276,6 +276,12 @@ Toplu işlemde her satırın kendi anahtarı vardır. Satır anahtarı, işin an
 
 Örnek şöyledir. 100 satırlık bir işte 3 satır hata verdi. Sunucu 97 satırın sonucunu saklar. Yeniden deneme yalnız 3 hatalı satırı işler. 97 sonuç değişmez.
 
+Bir dosyanın satırları içe alınırken satır anahtarı dosyadan türer. Anahtar `<dosya anahtarı>:<satır numarası>` biçimindedir. Satır numarası 1'den başlar ve dosyadaki sırayı izler. Örneğin `notlar.csv:2` ikinci satırın anahtarıdır. Bu işi `platform_core.idempotency.file_import` modülündeki `FileRowImport` sınıfı yapar.
+
+Sunucu her satırın sonucunu oluşan kayıtla birlikte saklar. İş yarıda kesilirse biten satırların sonucu kalır. Sunucu kesintide işin kilidini bırakır. İstemci aynı anahtarla yeniden gönderince sunucu yalnız eksik satırları işler. Örneğin 3 satırlık iş 1. satırdan sonra kesildi. Yeniden denemede sunucu 2. ve 3. satırı işler. Toplam 3 kayıt oluşur.
+
+Biten dosya aynı anahtarla yeniden gelirse sunucu yeni kayıt açmaz. Yanıt ilk sonuçları gösterir.
+
 Dosya parçasında anahtar üç bilgiden oluşur: dosyanın anahtarı, parçanın sırası ve parçanın SHA-256 özeti. Aynı parça iki kez gelirse sunucu bir kez yazar. Parçalar birleşince tek bir ek oluşur.
 
 ## 12. Uzun iş
