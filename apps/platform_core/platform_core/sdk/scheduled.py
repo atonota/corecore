@@ -69,7 +69,7 @@ class Outcome:
 	"""`ran` is false when another runner holds the period or already finished it."""
 
 	ran: bool
-	value: Any = None
+	result_value: Any = None
 
 
 class Lease:
@@ -127,12 +127,12 @@ class ScheduledJobRunner:
 		if lease is None:
 			return Outcome(ran=False)
 		try:
-			value = func()
+			job_result = func()
 		except BaseException:
 			lease.release()
 			raise
 		lease.finish()
-		return Outcome(ran=True, value=value)
+		return Outcome(ran=True, result_value=job_result)
 
 
 def default_runner() -> ScheduledJobRunner:
@@ -167,7 +167,7 @@ def single_runner(
 					period_seconds=period_seconds,
 					lease_seconds=lease_seconds or period_seconds,
 				)
-				.value
+				.result_value
 			)
 
 		return wrapper

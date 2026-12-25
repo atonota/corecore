@@ -27,11 +27,11 @@ class MemoryLockStore:
 		self._values: dict[str, tuple[str, float]] = {}
 
 	def _alive(self, key):
-		item = self._values.get(key)
-		if item is not None and item[1] <= self._clock():
+		entry = self._values.get(key)
+		if entry is not None and entry[1] <= self._clock():
 			del self._values[key]
 			return None
-		return item
+		return entry
 
 	def acquire(self, key, token, ttl):
 		with self._guard:
@@ -42,8 +42,8 @@ class MemoryLockStore:
 
 	def release(self, key, token):
 		with self._guard:
-			item = self._alive(key)
-			if item is not None and item[0] == token:
+			entry = self._alive(key)
+			if entry is not None and entry[0] == token:
 				del self._values[key]
 
 	def mark(self, key, ttl):
@@ -56,8 +56,8 @@ class MemoryLockStore:
 
 	def expires_at(self, key):
 		with self._guard:
-			item = self._alive(key)
-			return None if item is None else item[1]
+			entry = self._alive(key)
+			return None if entry is None else entry[1]
 
 
 class Clock:
@@ -70,7 +70,7 @@ class Clock:
 
 class TestCC186SingleRunner(unittest.TestCase):
 	def test_cc_186_a_two_runners_at_the_same_time_start_the_job_once(self):
-		# 10 Ocak 2026 Cumartesi, 03:00 UTC. Sample period, no real data.
+		# Saturday 10 January 2026, 03:00 UTC. Sample period, no real data.
 		clock = Clock(1768014000)
 		store = MemoryLockStore(clock)
 		starts = []
@@ -100,7 +100,7 @@ class TestCC186SingleRunner(unittest.TestCase):
 			thread.start()
 		# The runner that did not get the lock returns at once with None.
 		pause = threading.Event()
-		for _ in range(500):
+		for _attempt in range(500):
 			if len(results) == 1:
 				break
 			pause.wait(0.01)
@@ -119,7 +119,7 @@ class TestCC186SingleRunner(unittest.TestCase):
 		self.assertEqual(len(starts), 2)
 
 	def test_cc_186_b_lock_of_a_stopped_runner_does_not_stay_forever(self):
-		# 20 Şubat 2026 Cuma, 12:00 UTC. Separate sample period and store.
+		# Friday 20 February 2026, 12:00 UTC. Separate sample period and store.
 		clock = Clock(1771588800)
 		store = MemoryLockStore(clock)
 		starts = []
