@@ -15,9 +15,12 @@
   "tool_class",
   "target_doctype",
   "target_name",
+  "target_field",
   "args_hash",
   "decision",
   "deny_reason",
+  "reject_reason",
+  "model_version",
   "proposal",
   "approval_state",
   "result",
@@ -101,6 +104,13 @@
    "search_index": 1
   },
   {
+   "description": "Id of the field a field decision was about. The field value is not stored.",
+   "fieldname": "target_field",
+   "fieldtype": "Data",
+   "label": "Target Field",
+   "read_only": 1
+  },
+  {
    "description": "SHA-256 of the call arguments. The arguments themselves are not stored.",
    "fieldname": "args_hash",
    "fieldtype": "Data",
@@ -122,6 +132,21 @@
    "fieldname": "deny_reason",
    "fieldtype": "Data",
    "label": "Deny Reason",
+   "read_only": 1
+  },
+  {
+   "description": "Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.",
+   "fieldname": "reject_reason",
+   "fieldtype": "Select",
+   "label": "Reject Reason",
+   "options": "\nincorrect\nnot_needed\nunsafe\npersonal_data\nother\nunspecified",
+   "read_only": 1
+  },
+  {
+   "description": "Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.",
+   "fieldname": "model_version",
+   "fieldtype": "Data",
+   "label": "Model Version",
    "read_only": 1
   },
   {
@@ -174,7 +199,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 12:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "AI",
  "name": "PLT AI Action Log",
