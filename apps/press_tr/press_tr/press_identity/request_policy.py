@@ -87,6 +87,8 @@ CUSTOMER_METHODS = (
 	"press_tr.api.team.invite",
 	# CC-04: a team owner or team admin opens a company site with a request number.
 	"press_tr.api.site_setup.request_company_site",
+	# CC-70: the same team owner or admin reads the steps of the own request.
+	"press_tr.api.site_setup.company_site_progress",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -106,6 +108,7 @@ PUBLIC_NAMES = {
 	"team.invite": "press_tr.api.team.invite",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
+	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 }
 
 

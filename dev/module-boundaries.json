@@ -151,10 +151,13 @@
       "platform_core.shell.app_modules.LocalModuleDispatcher",
       "platform_core.shell.app_modules.ModuleCommand",
       "platform_core.shell.app_modules.ModuleSettings",
+      "platform_core.shell.app_modules.ModuleFields",
       "platform_core.shell.app_modules.ModuleSetup",
       "platform_core.shell.app_modules.SetupLedger",
       "platform_core.shell.app_modules.closed_modules",
       "platform_core.shell.app_modules.set_state",
+      "platform_core.shell.approved_extensions.ApprovedExtensions",
+      "platform_core.shell.approved_extensions.approved_extensions",
       "platform_core.shell.core_compatibility.CoreCompatibility",
       "platform_core.shell.core_compatibility.core_compatibility",
       "platform_core.shell.http.require_session"

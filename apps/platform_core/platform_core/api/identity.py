@@ -160,3 +160,19 @@ def invite_user(
 	user_admin.require_manager()
 	_only("email", "first_name", "last_name", "dry_run", "preview_digest")
 	return user_admin.invite_user(email, first_name, last_name, dry_run, preview_digest)
+
+
+# --- company address of an application (CC-69). Only the “System Manager” calls it. ---
+
+
+@frappe.whitelist(methods=["POST"])
+def reserve_company_address(application: object = None, address: object = None) -> dict:
+	"""Reserves the normalized company address for one application (CC-69). System Manager only.
+
+	The same application asking again gets the same reply. Another application gets 409.
+	"""
+	from platform_core.identity.company_address import CompanyAddresses, FrappeAddressStore
+
+	frappe.only_for("System Manager")
+	_only("application", "address")
+	return CompanyAddresses(FrappeAddressStore()).reserve(application=application, address=address)

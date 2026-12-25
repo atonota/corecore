@@ -37,6 +37,10 @@ class ValidationError(Exception):
 	http_status_code = 417
 
 
+class DoesNotExistError(ValidationError):
+	http_status_code = 404
+
+
 class PermissionError_(Exception):
 	http_status_code = 403
 
@@ -127,6 +131,7 @@ class FakeSetupService:
 def fake_frappe(db):
 	frappe = types.ModuleType("frappe")
 	frappe.ValidationError = ValidationError
+	frappe.DoesNotExistError = DoesNotExistError
 	frappe.PermissionError = PermissionError_
 	frappe.DuplicateEntryError = DuplicateEntryError
 	frappe.conf = Row()

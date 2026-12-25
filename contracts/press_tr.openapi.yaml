@@ -822,6 +822,77 @@ paths:
           description: The same request number came with another company name. Press opened no site.
         "503":
           description: The company site setup is not configured.
+  /api/method/press_tr.api.site_setup.company_site_progress:
+    get:
+      x-frappe-original: [site_setup.progress]
+      operationId: getCompanySiteProgress
+      summary: Show the setup steps of one setup request of your team.
+      description: CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: request_id
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      responses:
+        "200":
+          description: The steps of this request. step is the number of current_step, from 1 to step_count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [request_id, status, last_step, current_step, step, step_count, steps]
+                    properties:
+                      request_id:
+                        type: string
+                      status:
+                        type: string
+                        enum: [Processing, Done]
+                      last_step:
+                        type: string
+                        enum: [Request Saved, Site Ordered, Setup Finished]
+                      current_step:
+                        type: string
+                        enum: [Request Saved, Site Ordered, Setup Finished]
+                      step:
+                        type: integer
+                        minimum: 1
+                      step_count:
+                        type: integer
+                        minimum: 1
+                      steps:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, label, done]
+                          properties:
+                            name:
+                              type: string
+                            label:
+                              type: string
+                            done:
+                              type: boolean
+                      site:
+                        type: string
+                        description: Only when status is Done.
+        "403":
+          description: A human Press session of the team owner or a team admin is required. Other query fields are refused too.
+        "404":
+          description: The team has no setup request with this number. A number of another team gets the same answer.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions

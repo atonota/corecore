@@ -19,6 +19,12 @@ are never given. This module refuses a profile with a desk role before the save.
 
 CC-33: a tenant always keeps one active “Tenant Admin”. A role change that takes the role from the
 last enabled holder is refused, so the tenant is never left without a person who manages its users.
+
+CC-203: a “Tenant Admin” gives only rights that the admin holds. The rights of a role are its
+DocPerm rows, or its Custom DocPerm rows for a DocType that has them (Frappe `get_valid_perms`).
+Every right of the profile roles must be a right of the admin's roles on the same DocType and level.
+A right the admin holds only on own records covers only the same owner-only right. A System Manager
+and the Administrator are not limited by this rule.
 """
 
 import re
@@ -48,6 +54,23 @@ MAX_EMAIL = 254
 _EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]{1,189}")
 _RESOURCE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
+# The rights of a permission row (Frappe `permissions.std_rights`).
+RIGHTS = (
+	"select",
+	"read",
+	"write",
+	"create",
+	"delete",
+	"submit",
+	"cancel",
+	"amend",
+	"print",
+	"email",
+	"report",
+	"import",
+	"export",
+	"share",
+)
 
 
 class InvitationChanged(frappe.ValidationError):
@@ -148,11 +171,52 @@ def _keep_last_tenant_admin(user: str, roles_after: set[str]) -> None:
 	)
 
 
+def _rights(roles: set[str]) -> set[tuple[str, int, str, int]]:
+	"""The rights of the roles: (DocType, level, right, owner only), as Frappe `get_valid_perms` reads them."""
+	if not roles:
+		return set()
+	fields = ["parent", "permlevel", "if_owner", *RIGHTS]
+	filters = {"role": ("in", sorted(roles)), "docstatus": 0}
+	# Permission rows are system data (exception to G-3). The caller was checked before.
+	# list-limit: every permission row of the roles, so no right is missed.
+	custom = frappe.get_all("Custom DocPerm", filters=filters, fields=fields, limit=0)
+	# list-limit: the DocTypes with own permission rows, one name each.
+	replaced = set(frappe.get_all("Custom DocPerm", pluck="parent", distinct=True, limit=0))
+	# list-limit: every standard permission row of the roles.
+	standard = frappe.get_all("DocPerm", filters=filters, fields=fields, limit=0)
+	rows = [*custom, *(row for row in standard if row.parent not in replaced)]
+	return {
+		(row.parent, int(row.permlevel or 0), right, int(bool(row.if_owner)))
+		for row in rows
+		for right in RIGHTS
+		if getattr(row, right, 0)
+	}
+
+
+def _require_held_rights(roles: set[str]) -> None:
+	"""Refuses roles that give a right the “Tenant Admin” lacks (CC-203). A System Manager is not limited."""
+	caller = frappe.session.user
+	held_roles = set(frappe.get_roles())
+	if caller == "Administrator" or "System Manager" in held_roles:
+		return
+	held = _rights(held_roles)
+	for doctype, level, right, owner_only in sorted(_rights(roles - held_roles)):
+		if (doctype, level, right, 0) in held or (owner_only and (doctype, level, right, 1) in held):
+			continue
+		_deny(
+			_(
+				"You can give only rights you hold. The {0} right on {1} is not yours.",
+				context="platform_core.identity",
+			).format(right, doctype)
+		)
+
+
 def set_user_role_profiles(user: object, role_profiles: object) -> dict:
 	"""Gives a tenant user exactly these role profiles. The user's roles follow the profiles.
 
 	Frappe keeps the roles when the list is empty: only the profile links go. A non-empty list
 	replaces the roles with the roles of the profiles. The last active “Tenant Admin” keeps the role.
+	A “Tenant Admin” gives only rights the admin holds (CC-203).
 	"""
 	require_manager()
 	names = _profile_names(role_profiles)
@@ -184,6 +248,7 @@ def set_user_role_profiles(user: object, role_profiles: object) -> dict:
 				desk[0]
 			)
 		)
+	_require_held_rights(roles)
 	if names:
 		_keep_last_tenant_admin(user, roles)
 	doc = frappe.get_doc("User", user)
