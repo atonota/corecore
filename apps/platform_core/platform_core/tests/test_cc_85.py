@@ -176,9 +176,9 @@ class FakeDoc:
 		self.__dict__.update(values)
 
 	def save(self):
-		for key, value in self.__dict__.items():
+		for key, field_value in self.__dict__.items():
 			if not key.startswith("_") and key not in {"doctype", "name", "modified"}:
-				self._table.values[key] = value
+				self._table.values[key] = field_value
 		self._table.modified = self._table.modified + timedelta(seconds=5)
 		self._table.saves += 1
 		self.modified = self._table.modified
