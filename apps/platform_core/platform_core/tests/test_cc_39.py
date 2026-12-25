@@ -153,10 +153,10 @@ class MemberLimitOnPlanChangeTest(unittest.TestCase):
 	def test_cc_39_a_two_members_keep_their_membership_and_the_plan_change_is_accepted(self):
 		self.end_membership(MEMBERS[2])
 
-		result = self.subscription.select_plan(APP, TARGET_PLAN)
+		decision = self.subscription.select_plan(APP, TARGET_PLAN)
 
 		self.assertEqual(
-			result,
+			decision,
 			{
 				"accepted": True,
 				"plan": TARGET_PLAN,
@@ -190,10 +190,10 @@ class MemberLimitOnPlanChangeTest(unittest.TestCase):
 		self.assertEqual(self.active_users(), sorted(MEMBERS))
 
 	def test_plan_without_a_member_limit_is_accepted(self):
-		result = self.subscription.select_plan(APP, "trial")
-		self.assertTrue(result["accepted"])
-		self.assertIsNone(result["member_limit"])
-		self.assertEqual(result["active_members"], 3)
+		decision = self.subscription.select_plan(APP, "trial")
+		self.assertTrue(decision["accepted"])
+		self.assertIsNone(decision["member_limit"])
+		self.assertEqual(decision["active_members"], 3)
 
 	def test_unknown_plan_is_refused(self):
 		with self.assertRaises(PlanChangeRefusedError):
