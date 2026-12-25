@@ -10,12 +10,12 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import frappe
-from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
 from platform_core.model_gateway import (
 	adapters,
+	credentials,
 	ledger,
 	plan_quota,
 	policy,
@@ -67,17 +67,12 @@ class Target:
 
 	def endpoint(self):
 		kind, addresses, oauth_addresses = policy.connection_policy(self.base_url, self.oauth_url)
-		secret = (
-			get_decrypted_password("PLT AI API", self.api.name, "api_key", raise_exception=False)
-			if self.api.auth_type != "none"
-			else ""
-		)
 		return adapters.Endpoint(
 			self.api.name,
 			self.provider.adapter,
 			self.base_url,
 			self.api.auth_type,
-			secret or "",
+			credentials.for_connection(self.api),
 			self.oauth_url,
 			self.api.oauth_client_id or "",
 			kind=kind,
