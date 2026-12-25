@@ -87,7 +87,7 @@ class PlanRightCase(unittest.TestCase):
 			"secret_key": "key",
 		}
 
-	def pay(self):
+	def start_plan_payment(self):
 		form = self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(PRICE), plan=PLAN)
 		body = notification(form["token"], form["conversation_id"])
 		self.fake.request.body = json.dumps(body).encode()
@@ -99,7 +99,7 @@ class SuccessfulPaymentOpensTheRight(PlanRightCase):
 	"""CC-P174-A: a successful payment notice makes the tenant see the new plan and its last day."""
 
 	def test_successful_payment_returns_new_plan_and_last_day(self):
-		form, webhook = self.pay()
+		form, webhook = self.start_plan_payment()
 
 		self.assertEqual(webhook(), {"processed": True, "replayed": False})
 
@@ -123,7 +123,7 @@ class FailedRightKeepsPaymentOpen(PlanRightCase):
 	"""CC-P174-B: when the right cannot be opened, the "Your plan is active" email is not sent."""
 
 	def test_failed_right_sends_no_plan_active_email(self):
-		form, webhook = self.pay()
+		form, webhook = self.start_plan_payment()
 		entitlement = self.entitlement
 
 		with (
@@ -141,7 +141,7 @@ class FailedRightKeepsPaymentOpen(PlanRightCase):
 		self.assertEqual(self.renewal.get_subscription_info("key")["plan"], "press-tr-trial")
 
 	def test_notice_after_failure_opens_the_right_once(self):
-		_form, webhook = self.pay()
+		_form, webhook = self.start_plan_payment()
 		entitlement = self.entitlement
 		with (
 			patch.object(entitlement, "grant", side_effect=RuntimeError("right store is down")),
