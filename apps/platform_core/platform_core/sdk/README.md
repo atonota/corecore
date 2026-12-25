@@ -72,3 +72,15 @@ Sunucu her kararda yetkiyi ve alan kuralını yeniden denetler. Kayıt öneriden
 Örneğin sınır on birimdir. Altı birimlik bir yükleme henüz bitmedi. Aynı anda gelen ikinci altı birimlik yükleme reddedilir. Hizmet bu durumda `StorageQuotaExceededError` hatası verir.
 
 Varsayılan sayaç sitenin Redis önbelleğinde durur. Sitenin bütün sunucu süreçleri bu sayacı paylaşır. Testler `MemoryUsage` sayacını kurucuya verir.
+
+## Dosyadan alan değeri önerisi
+
+`suggest_from_file(doc, "end_date", file_name)` kullanıcının okuyabildiği bir dosyadan tek alan değeri önerir. Alan düzenlenebilir olmalı ve `sdk_ai_fields` listesinde bulunmalıdır. Alan türü metin, sayı ya da tarih olmalıdır.
+
+Sunucu kullanıcının dosyayı okuma iznini Frappe'ye sorar. Frappe izni dosya sahibine, paylaşıma ve dosyanın ekli olduğu kayda göre verir. Paylaşımı kaldırılmış dosyada izin yoktur. Bu durumda dosya okunmaz ve çıkarıcı çalışmaz.
+
+Çıkarıcıyı kurulu bir uygulama sağlar. Uygulama, çıkarıcının yolunu `ai_file_extractors` kancasına yazar. Site bu yollardan birini `ai_file_extractor` ayarıyla seçer. Listede olmayan çıkarıcı çalışmaz.
+
+Sunucu çıkarıcının yanıtından yalnız `value` ve `page` değerlerini alır. Yanıttaki öteki bilgiler atılır. Değer alanın türüne uymazsa öneri boş döner. Örneğin tarih `2026-11-13` biçiminde olmalıdır.
+
+Yanıt `{"type": "file-suggestion", "field": "end_date", "suggestions": [{"value": "2026-11-13", "source": {"file": "...", "page": 2}}]}` biçimindedir. Sunucu yanıtı vermeden önce izinleri yeniden denetler. Bu kod kaydı değiştirmez ve dosya içeriğini günlüğe yazmaz. Kullanıcı öneriyi onaylarsa mevcut öneri akışı kaydı yazar.

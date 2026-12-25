@@ -147,6 +147,15 @@ class FieldPolicy:
 		return {"field": name, "editable": bool(editable), "mode": "suggest" if suggest else "manual"}
 
 
+def _ai_fields(kind: str) -> frozenset[str]:
+	"""Fields the site opened to AI suggestions with `sdk_ai_fields`."""
+	import frappe
+
+	config = frappe.conf.get("sdk_ai_fields") or {}
+	allowed = config.get(kind, []) if isinstance(config, dict) else []
+	return frozenset(name for name in allowed if isinstance(name, str)) if isinstance(allowed, list) else frozenset()
+
+
 def schema(doc) -> list[dict]:
 	"""Read permissions from the server document, never from the client."""
 	import frappe
@@ -161,10 +170,7 @@ def schema(doc) -> list[dict]:
 	if policy.is_closed_by_app(kind) or policy.is_framework_doctype(meta) or meta.istable:
 		return []
 	writable = fields.writable(meta) if frappe.has_permission(kind, ptype="write", doc=doc) else set()
-	config = frappe.conf.get("sdk_ai_fields") or {}
-	allowed = config.get(kind, []) if isinstance(config, dict) else []
-	rules = FieldPolicy(frozenset(fields.readable(meta)), frozenset(writable),
-		frozenset(allowed) if isinstance(allowed, list) else frozenset())
+	rules = FieldPolicy(frozenset(fields.readable(meta)), frozenset(writable), _ai_fields(kind))
 	option_factory = getattr(fields, "select_option_service", None)
 	option_service = option_factory() if callable(option_factory) else None
 	nodes = []
@@ -374,3 +380,68 @@ def complete(doc, fieldname: str, text: str, cursor: int, completer=None) -> dic
 	if suggestion is None or not _suggestable(doc, fieldname):
 		return empty
 	return dict(empty, suggestions=[suggestion])
+
+
+def site_file_extractor():
+	"""The site's extractor, or None when the site chose none or chose one no app permits.
+
+	An installed app permits an extractor by listing its path in the `ai_file_extractors` hook.
+	The site picks one of them with `ai_file_extractor` in its configuration.
+	"""
+	import frappe
+
+	path = (getattr(frappe, "conf", None) or {}).get("ai_file_extractor")
+	if not isinstance(path, str) or not path.strip():
+		return None
+	if path not in (frappe.get_hooks("ai_file_extractors") or []):
+		return None
+	extractor = frappe.get_attr(path)
+	return extractor if callable(extractor) else None
+
+
+def _file_suggestable(doc, fieldname: str) -> bool:
+	from platform_core.ai import fields
+
+	if fieldname not in _ai_fields(doc.doctype):
+		return False
+	field = fields.get_meta(doc.doctype).get_field(fieldname)
+	if field is None or field.fieldtype not in fields.FILE_SUGGESTION_TYPES:
+		return False
+	return any(node["field"] == fieldname and node["editable"] for node in schema(doc))
+
+
+def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> dict:
+	"""Suggest one field value from a file the user may read. The record is not changed.
+
+	The field must be editable and open to AI suggestions. The user must be able to read the
+	file. Otherwise the file is not read and the extractor does not run. The answer names the
+	source page. The user approves it, and the existing suggestion flow saves it.
+	"""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	empty = {"type": "file-suggestion", "field": fieldname, "suggestions": []}
+	if not isinstance(fieldname, str) or not _file_suggestable(doc, fieldname):
+		raise PermissionError("Field is closed to suggestions")
+	try:
+		attachment = fields.readable_attachment(file_name)
+	except ToolDenied:
+		raise PermissionError("File is not readable") from None
+	extractor = extractor if extractor is not None else site_file_extractor()
+	if extractor is None:
+		return empty
+	field = fields.get_meta(doc.doctype).get_field(fieldname)
+	suggestion = fields.FileValueExtractionService(extractor).suggest(field, attachment)
+	# Check access again after extraction. Permissions and shares may change while it runs.
+	if (
+		suggestion is None
+		or not _file_suggestable(doc, fieldname)
+		or not fields.attachment_readable(file_name)
+	):
+		return empty
+	return dict(
+		empty,
+		suggestions=[
+			{"value": suggestion.suggested, "source": {"file": attachment.name, "page": suggestion.page}}
+		],
+	)

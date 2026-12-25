@@ -1705,3 +1705,144 @@ def site_completer():
 	"""The production completer, or None when the site has no completion route."""
 	route = (getattr(frappe, "conf", None) or {}).get("ai_text_completion_route")
 	return GatewayCompleter(route) if isinstance(route, str) and route.strip() else None
+
+
+# CC-116: suggest one field value from a file attached to the record.
+FILE_SUGGESTION_TYPES = frozenset({"Data", "Small Text", "Int", "Float", "Currency", "Date", "Datetime"})
+# Frappe stores a Data field in varchar(140) unless the field sets its own length.
+_FILE_TEXT_LENGTHS = {"Data": 140, "Small Text": 4096}
+
+
+@dataclass(frozen=True, slots=True)
+class FileExtractionRequest:
+	"""What a permitted extractor receives: the target field and the file content only."""
+
+	fieldname: str
+	fieldtype: str
+	file_name: str
+	content: bytes | str
+
+
+@dataclass(frozen=True, slots=True)
+class FileValueSuggestion:
+	"""One value for the target field and the page of the file it came from."""
+
+	field: str
+	suggested: Any
+	page: int
+
+
+def _file_denied(file_name: object) -> ToolDenied:
+	return ToolDenied(
+		"file_not_permitted",
+		_("You may not read file {0}.", context=CONTEXT).format(
+			file_name if isinstance(file_name, str) else ""
+		),
+	)
+
+
+def attachment_readable(file_name: object) -> bool:
+	"""Whether the user may read the file now."""
+	try:
+		readable_attachment(file_name)
+	except ToolDenied:
+		return False
+	return True
+
+
+def readable_attachment(file_name: object):
+	"""Return the File document if the user may read it now.
+
+	Frappe's File permission covers the owner, shares and the record the file is attached to.
+	A file whose share was removed fails here, before its content is read.
+	"""
+	if not isinstance(file_name, str) or not file_name.strip():
+		raise _file_denied(file_name)
+	try:
+		file_doc = frappe.get_doc("File", file_name)
+	except frappe.DoesNotExistError:
+		frappe.clear_messages()
+		raise _file_denied(file_name) from None
+	if (
+		bool(getattr(file_doc, "is_folder", 0))
+		or frappe.has_permission("File", ptype="read", doc=file_doc) is not True
+	):
+		raise _file_denied(file_name)
+	return file_doc
+
+
+def _file_value(field, candidate: Any) -> Any:
+	"""The value in the field's own form, or None when it does not fit the field."""
+	from datetime import date, datetime
+	from math import isfinite
+
+	fieldtype = getattr(field, "fieldtype", None)
+	if fieldtype == "Date":
+		if not isinstance(candidate, str):
+			return None
+		try:
+			return date.fromisoformat(candidate.strip()).isoformat()
+		except ValueError:
+			return None
+	if fieldtype == "Datetime":
+		if not isinstance(candidate, str):
+			return None
+		try:
+			return datetime.fromisoformat(candidate.strip()).strftime("%Y-%m-%d %H:%M:%S")
+		except ValueError:
+			return None
+	if fieldtype == "Int":
+		return candidate if type(candidate) is int else None
+	if fieldtype in ("Float", "Currency"):
+		return candidate if type(candidate) in (int, float) and isfinite(candidate) else None
+	if fieldtype in _FILE_TEXT_LENGTHS:
+		if not isinstance(candidate, str) or not candidate.strip():
+			return None
+		declared = getattr(field, "length", 0)
+		limit = _FILE_TEXT_LENGTHS[fieldtype]
+		if type(declared) is int and 0 < declared:
+			limit = min(declared, limit)
+		if len(candidate) > limit or (fieldtype == "Data" and any(ch in candidate for ch in "\r\n")):
+			return None
+		if any(ord(ch) < 32 and ch not in "\r\n\t" for ch in candidate):
+			return None
+		return candidate
+	return None
+
+
+class FileValueExtractionService:
+	"""Ask a permitted extractor for one field value. The service never writes the record.
+
+	Only the target value and its page are taken from the extractor's answer. Everything else
+	in the answer is dropped. File content and values are never logged.
+	"""
+
+	def __init__(self, extractor):
+		if not callable(extractor):
+			raise TypeError("FileValueExtractionService requires a callable extractor.")
+		self._extractor = extractor
+
+	def suggest(self, field, file_doc) -> FileValueSuggestion | None:
+		fieldtype = getattr(field, "fieldtype", None)
+		fieldname = getattr(field, "fieldname", None)
+		if fieldtype not in FILE_SUGGESTION_TYPES or not isinstance(fieldname, str):
+			raise ToolDenied(
+				"field_not_permitted",
+				_("Field {0} does not take file suggestions.", context=CONTEXT).format(fieldname or ""),
+			)
+		request = FileExtractionRequest(
+			fieldname, fieldtype, getattr(file_doc, "file_name", "") or "", file_doc.get_content()
+		)
+		try:
+			answer = self._extractor(request)
+		except TimeoutError:
+			return None
+		if not isinstance(answer, dict):
+			return None
+		page = answer.get("page")
+		if type(page) is not int or page < 1:
+			return None
+		field_value = _file_value(field, answer.get("value"))
+		if field_value is None:
+			return None
+		return FileValueSuggestion(fieldname, field_value, page)
