@@ -113,6 +113,8 @@ after_install = [
 	"platform_core.record_identity.ensure",
 	# G-97: initial single records and Tenant Admin permissions for PLT Tenant Settings and PLT Tenant Branding.
 	"platform_core.shell.tenant_settings_setup.ensure",
+	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
+	"platform_core.subscription.assign_free_plan",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
