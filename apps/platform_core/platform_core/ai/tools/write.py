@@ -91,6 +91,8 @@ def check_data(meta, data: dict[str, Any], *, doc=None, allow_name: bool = False
 			)
 		fields.check_not_masked(field, value)
 		option_service.check_write_option(meta.name, field, value)
+		if field.fieldtype == "Date" and value not in (None, ""):
+			data[key] = fields.DateProposal(frappe.get_system_settings).normalize(value)
 		if field.fieldtype in ("Table", "Table MultiSelect"):
 			_check_rows(meta, field, value, doc)
 
@@ -145,6 +147,8 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 				# A new row has no stored value to keep. The marker would be written as data.
 				fields.check_not_masked(child_field, row[key])
 			option_service.check_write_option(child_meta.name, child_field, row[key])
+			if child_field.fieldtype == "Date" and row[key] not in (None, ""):
+				row[key] = fields.DateProposal(frappe.get_system_settings).normalize(row[key])
 			if child_field.fieldtype in ("Table", "Table MultiSelect"):
 				raise ToolDenied(
 					"invalid_arguments", _("Rows cannot carry their own tables.", context=CONTEXT)

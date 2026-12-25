@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 import json
 from typing import TYPE_CHECKING, Any
@@ -98,6 +99,39 @@ DEFAULT_FIELD_TYPE_RULES: dict[str, FieldTypeRule] = {
 	**dict.fromkeys(("Attach", "Attach Image"), _ATTACHMENT_RULE),
 	"Password": _SECRET_RULE,
 }
+
+
+class DateProposal:
+	"""Interpret complete dates using the active site's numeric order or Turkish month names."""
+
+	_months = "OCAK ŞUBAT MART NİSAN MAYIS HAZİRAN TEMMUZ AĞUSTOS EYLÜL EKİM KASIM ARALIK".split()
+
+	def __init__(self, settings):
+		self.date_format = settings("date_format") or "dd.mm.yyyy"
+
+	def normalize(self, submitted_date: object) -> str:
+		if isinstance(submitted_date, str):
+			text = submitted_date.strip()
+			try:
+				if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+					return date.fromisoformat(text).isoformat()
+				if match := re.fullmatch(r"([0-9]{1,2})\s+([^\s]+)\s+([0-9]{4})", text):
+					day, month, year = match.groups()
+					name = month.replace("i", "İ").upper()
+					return date(int(year), self._months.index(name) + 1, int(day)).isoformat()
+				order = re.split(r"[./-]", self.date_format.lower())
+				if sorted(order) == ["dd", "mm", "yyyy"]:
+					pattern = re.escape(self.date_format.lower()).replace("yyyy", "([0-9]{4})")
+					pattern = pattern.replace("dd", "([0-9]{1,2})").replace("mm", "([0-9]{1,2})")
+					if match := re.fullmatch(pattern, text):
+						parts = dict(zip(order, map(int, match.groups()), strict=True))
+						return date(parts["yyyy"], parts["mm"], parts["dd"]).isoformat()
+			except ValueError:
+				pass
+		raise ToolDenied(
+			"invalid_arguments",
+			_("Please correct the date. Enter a valid day, month and year.", context=CONTEXT),
+		)
 
 
 class FieldTypeClassifier:

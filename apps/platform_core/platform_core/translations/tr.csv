@@ -1437,3 +1437,4 @@ Access from this network is not allowed for this company.,Bu şirkete bu ağdan 
 Plan quota exceeded for this action.,Bu işlem için kota sınırı doldu.,
 Field {0} does not take text suggestions.,{0} alanı metin önerisi almaz.,platform_core.ai
 Invalid text or cursor.,Metin ya da imleç konumu geçersiz.,platform_core.ai
+"Please correct the date. Enter a valid day, month and year.","Tarihi düzeltin. Geçerli bir gün, ay ve yıl girin.",platform_core.ai
