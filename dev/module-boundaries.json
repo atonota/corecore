@@ -21,7 +21,8 @@
       "platform_core.privacy"
     ],
     "platform_core.access": [
-      "platform_core.identity"
+      "platform_core.identity",
+      "platform_core.idempotency"
     ],
     "platform_core.mobile": [
       "platform_core.identity"
@@ -104,7 +105,8 @@
       "platform_core.idempotency.core",
       "platform_core.idempotency.bulk",
       "platform_core.idempotency.company_queue",
-      "platform_core.idempotency.file_import"
+      "platform_core.idempotency.file_import",
+      "platform_core.idempotency.write_guard"
     ],
     "platform_core.conversation": [
       "platform_core.conversation"
@@ -146,6 +148,11 @@
   "scoped_imports": {
     "platform_core.api.app_modules": [
       "platform_core.ai.registry.app_tool_references",
+      "platform_core.idempotency.write_guard.WriteIdempotencyService",
+      "platform_core.idempotency.write_guard.has_idempotency_header",
+      "platform_core.idempotency.write_guard.merged_request_payload",
+      "platform_core.idempotency.write_guard.read_idempotency_header",
+      "platform_core.idempotency.write_guard.site_write_idempotency_service",
       "platform_core.shell.app_modules.AppManifestService",
       "platform_core.shell.app_modules.SystemClock",
       "platform_core.shell.app_modules.InstalledModule",
