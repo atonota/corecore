@@ -3,6 +3,7 @@
 import math
 import re
 import sys
+import time
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -259,17 +260,68 @@ class ModuleCommand:
 		object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
 
 
+# CC-66: every module call has its own time budget. A module declares a budget per action in
+# milliseconds in `app_module_action_time_budgets`, for example `{"list_tags": 50}`.
+# A missing or invalid value gets the default. The budget of one call is never shared with another call.
+TIME_BUDGET_HOOK = "app_module_action_time_budgets"
+DEFAULT_TIME_BUDGET_MS = 2000
+MAX_TIME_BUDGET_MS = 10000
+
+
+class MonotonicClock:
+	"""Production clock for time budgets. It never goes back when the system time changes."""
+
+	def seconds(self) -> float:
+		return time.monotonic()
+
+
+class ModuleTimeBudgetExceeded(frappe.ValidationError):
+	"""A module action ran longer than its budget. Its answer is not used."""
+
+	http_status_code = 504
+
+
+def time_budget_seconds(app: str, action: str, get_hooks=None) -> float:
+	"""Return the time budget of one module action in seconds."""
+	declared = (get_hooks or frappe.get_hooks)(TIME_BUDGET_HOOK, app_name=app)
+	milliseconds = declared.get(action) if isinstance(declared, dict) else None
+	if isinstance(milliseconds, list):
+		milliseconds = milliseconds[-1] if milliseconds else None
+	if type(milliseconds) is not int or not 0 < milliseconds <= MAX_TIME_BUDGET_MS:
+		milliseconds = DEFAULT_TIME_BUDGET_MS
+	return milliseconds / 1000
+
+
 class LocalModuleDispatcher:
-	"""Run the registered handler of a module directly. No HTTP request leaves the server."""
+	"""Run the registered handler of a module directly. No HTTP request leaves the server.
+
+	Each run starts its own time budget with the clock from the constructor.
+	"""
+
+	def __init__(self, clock: MonotonicClock) -> None:
+		if clock is None or not callable(getattr(clock, "seconds", None)):
+			raise MissingClockError("LocalModuleDispatcher needs a clock with a seconds() method.")
+		self._clock = clock
 
 	def check_permission(self, command: ModuleCommand):
 		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
 		return InstalledModule(command.module).check_permission("call", command.action, command.version)
 
 	def run(self, module_action, command: ModuleCommand):
-		"""Call the checked handler directly with the command's values."""
+		"""Call the checked handler directly with the command's values, within the action's budget."""
 		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
-		return module_action(**frappe.get_newargs(module_action, dict(command.params)))
+		arguments = frappe.get_newargs(module_action, dict(command.params))
+		return self.within_budget(command.module, command.action, partial(module_action, **arguments))
+
+	def within_budget(self, app: str, action: str, function):
+		"""Run one call with its own budget. Refuse the answer when the call ran over the budget."""
+		budget = time_budget_seconds(app, action)
+		started = self._clock.seconds()
+		answer = function()
+		if self._clock.seconds() - started > budget:
+			# The late answer is dropped. The raised error makes Frappe roll back the request's writes.
+			raise ModuleTimeBudgetExceeded(_("The module did not answer within its time budget."))
+		return answer
 
 	def dispatch(self, command: ModuleCommand):
 		"""Check and run one command in this process. Server code of a module may call this too."""
