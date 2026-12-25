@@ -39,6 +39,9 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Sign and minor-unit digits of a currency (CC-156). A code without a row is refused.
+# An unknown code is never shown as lira.
+CURRENCY_SIGNS = {"TRY": ("₺", 2), "EUR": ("€", 2), "GBP": ("£", 2)}
 # Order of day, month and year in a written date, and the mark between them (CC-160).
 DATE_FORMATS = {"tr": ("dmy", ".")}
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
@@ -788,6 +791,35 @@ def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
 		return date(parts["y"], parts["m"], parts["d"])
 	except ValueError as error:
 		raise ValueError("This day does not exist in the calendar.") from error
+
+
+def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> str:
+	"""Show an amount in the language's number format with its own currency sign (CC-156).
+
+	The amount and the currency code arrive separately. In Turkish 1250.05 TRY is "₺1.250,05",
+	the same pattern as `Intl.NumberFormat("tr-TR", {style: "currency"})`. The minor unit always
+	has its full digits, so 1250.5 becomes "₺1.250,50". An unknown code raises ValueError.
+	The amount is never rounded: more digits than the minor unit, or a float, raise ValueError.
+	"""
+	parsed = parse_language_tag(language_tag)
+	marks = NUMBER_MARKS.get(parsed[1]) if parsed else None
+	if marks is None:
+		raise ValueError("No number format for this language.")
+	currency = CURRENCY_SIGNS.get(currency_code) if isinstance(currency_code, str) else None
+	if currency is None:
+		raise ValueError("The currency code is unknown.")
+	if isinstance(amount, bool) or not isinstance(amount, Decimal | int):
+		raise ValueError("The amount must be a Decimal or an integer.")
+	exact = Decimal(amount)
+	if not exact.is_finite():
+		raise ValueError("The amount must be a finite number.")
+	sign, digits = currency
+	minor = Decimal(1).scaleb(-digits)
+	if exact.quantize(minor) != exact:
+		raise ValueError("The amount has more digits than the currency's minor unit.")
+	whole, fraction = f"{abs(exact):.{digits}f}".split(".")
+	grouped = f"{int(whole):,}".replace(",", marks[0])
+	return f"{'-' if exact < 0 else ''}{sign}{grouped}{marks[1]}{fraction}"
 
 
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
