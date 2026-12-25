@@ -17,6 +17,7 @@ apart. All people and records are made up.
 import csv
 import io
 import json
+import secrets
 from decimal import Decimal
 
 import frappe
@@ -30,7 +31,8 @@ from platform_core.shell import list_export
 DOCTYPE = "CC194 Export Sample"
 ROLE = "CC194 Export Reader"
 USER = "cc194.okuyucu@example.test"
-PASSWORD = "Sahte-Parola-194-dx!"
+# A made-up password for each run. The test user exists only on the test site.
+PASSWORD = f"Sahte-{secrets.token_hex(8)}-Dx!"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
 
 NORMAL_TITLE = "Normal title"
