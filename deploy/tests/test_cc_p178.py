@@ -137,7 +137,7 @@ class StandInMariaDbTrialDatabase:
         self._rows = []
         self._next_id = 1
 
-    def take_base_backup(self) -> tuple[str, int]:
+    def capture_logical_dump(self) -> tuple[str, int]:
         if not self._database_exists:
             raise binlog_backup.BinlogBackupError("Trial database does not exist")
         self._base_snapshot = list(self._rows)

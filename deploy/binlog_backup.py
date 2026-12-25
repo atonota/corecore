@@ -110,7 +110,7 @@ class BinlogDatabase(Protocol):
 class TrialDatabase(BinlogDatabase, Protocol):
     def current_time(self) -> datetime: ...
     def setup_trial_schema(self) -> None: ...
-    def take_base_backup(self) -> tuple[str, int]: ...
+    def capture_logical_dump(self) -> tuple[str, int]: ...
     def write_record(self, body: str, recorded_at: datetime) -> None: ...
     def drop_database(self) -> None: ...
     def restore_and_replay_until(
@@ -363,7 +363,10 @@ class BinlogShipper:
     def ship(self, env: str) -> dict[str, object]:
         validate_env_name(env)
         self._prepare_state_dir()
-        logs = [validate_binlog_name(item) for item in self._database.rotate_and_list_logs()]
+        logs = [
+            validate_binlog_name(log_entry)
+            for log_entry in self._database.rotate_and_list_logs()
+        ]
         if len(logs) < 2:
             raise BinlogBackupError("Database reported no sealed binary log after rotation")
 
@@ -653,7 +656,7 @@ class DockerMariaDbTrialDatabase:
     def setup_trial_schema(self) -> None:
         self._sql(SETUP_TRIAL_SQL)
 
-    def take_base_backup(self) -> tuple[str, int]:
+    def capture_logical_dump(self) -> tuple[str, int]:
         header = self._shell(DUMP_BASE_SCRIPT)
         matched = re.search(r"MASTER_LOG_FILE='([^']+)',\s*MASTER_LOG_POS=(\d+)", header)
         if not matched:
@@ -762,7 +765,7 @@ class PointInTimeRecoveryDrill:
             raise BinlogBackupError("Timestamps must satisfy before_time < target_time < after_time")
 
         self._database.setup_trial_schema()
-        base_file, base_pos = self._database.take_base_backup()
+        backup_file, backup_pos = self._database.capture_logical_dump()
 
         self._database.write_record(before_record, resolved_before)
         first_ship = self._shipper.ship(env)
@@ -781,9 +784,9 @@ class PointInTimeRecoveryDrill:
                 log_name = validate_binlog_name(filename[: -len(".gpg")])
                 available[log_name] = key
 
-        ordered_names = sorted(name for name in available if name >= base_file)
-        if not ordered_names or ordered_names[0] != base_file:
-            raise BinlogBackupError("Base backup binary log is missing from offsite storage")
+        ordered_names = sorted(name for name in available if name >= backup_file)
+        if not ordered_names or ordered_names[0] != backup_file:
+            raise BinlogBackupError("Logical backup binary log is missing from offsite storage")
 
         decrypted_logs: list[tuple[str, bytes]] = []
         for log_name in ordered_names:
@@ -793,7 +796,7 @@ class PointInTimeRecoveryDrill:
             decrypted_logs.append((log_name, plaintext))
 
         self._database.restore_and_replay_until(
-            start_pos=base_pos,
+            start_pos=backup_pos,
             stop_datetime=resolved_target,
             binary_logs=decrypted_logs,
         )
@@ -807,7 +810,7 @@ class PointInTimeRecoveryDrill:
             "env": env,
             "status": "pass" if passed else "fail",
             "started_at": require_aware_utc(self._clock()).isoformat(timespec="seconds"),
-            "base_position": f"{base_file}:{base_pos}",
+            "base_position": f"{backup_file}:{backup_pos}",
             "before_time": resolved_before.isoformat(timespec="seconds"),
             "target_time": resolved_target.isoformat(timespec="seconds"),
             "after_time": resolved_after.isoformat(timespec="seconds"),
