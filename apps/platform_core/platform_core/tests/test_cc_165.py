@@ -34,7 +34,7 @@ class SiteSandbox:
 			session=SimpleNamespace(user="owner@example.test"),
 			cache=SimpleNamespace(
 				get_value=lambda key, **options: self.entries.get(key),
-				set_value=lambda key, value, **options: self.entries.__setitem__(key, value),
+				set_value=lambda key, snapshot, **options: self.entries.__setitem__(key, snapshot),
 				delete_value=lambda key: self.entries.pop(key, None),
 			),
 			get_installed_apps=Mock(return_value=["frappe", "platform_core", "example"]),
@@ -61,10 +61,10 @@ class SiteSandbox:
 			},
 		)
 
-	def update_site_config(self, key, value, validate=True):
+	def update_site_config(self, key, setting, validate=True):
 		# The real call writes site_config.json; the sandbox keeps the file in memory.
-		self.writes.append((key, value))
-		self.config[key] = value
+		self.writes.append((key, setting))
+		self.config[key] = setting
 
 	def open_site(self):
 		with self.modules():
