@@ -147,6 +147,23 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 				)
 
 
+def drafted(meta, submitted: dict[str, Any]) -> dict[str, Any]:
+	"""The values to write, with each number at the field's exact scale (CC-112).
+
+	A value with more decimals than the field keeps is refused here. Saving it would round it.
+	Child rows are drafted against their own definition.
+	"""
+	drafted_values = fields.number_drafts(meta, submitted)
+	for key, rows in drafted_values.items():
+		field = meta.get_field(key)
+		if field is not None and field.fieldtype in ("Table", "Table MultiSelect") and isinstance(rows, list):
+			child_meta = frappe.get_meta(field.options)
+			drafted_values[key] = [
+				fields.number_drafts(child_meta, row) if isinstance(row, dict) else row for row in rows
+			]
+	return drafted_values
+
+
 def _spec(action: str, summary: str, doctype: str, doc=None, changes: list | None = None) -> dict:
 	return {
 		"action": action,
@@ -182,7 +199,7 @@ def preview_create(doctype: str, data: dict[str, Any]) -> dict:
 	check_data(meta, data, allow_name=True)
 	changes = [
 		{"fieldname": key, "label": getattr(meta.get_field(key), "label", None), "old": None, "new": value}
-		for key, value in data.items()
+		for key, value in drafted(meta, data).items()
 	]
 	return _spec("create", f"Create a new {doctype}", doctype, changes=changes)
 
@@ -193,7 +210,7 @@ def prepare_create(doctype: str, data: dict[str, Any]) -> tuple:
 	if not frappe.has_permission(doctype, "create"):
 		raise ToolDenied("permission", _("You may not create {0}.", context=CONTEXT).format(doctype))
 	check_data(meta, data, allow_name=True)
-	return doctype, data
+	return doctype, drafted(meta, data)
 
 
 def write_create(prepared: tuple) -> dict:
@@ -250,7 +267,7 @@ def shown_value(meta, key: str, submitted: Any) -> Any:
 def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
 	meta, doc = _load(doctype, name, "write")
 	check_data(meta, data, doc=doc)
-	kept = restore_masked(meta, doc, data)
+	kept = drafted(meta, restore_masked(meta, doc, data))
 	can_read = fields.readable(meta)
 	changes = [
 		{
@@ -283,7 +300,7 @@ def prepare_update(
 	"""Pre-check for an update: lock the row, re-check permission, version and every field."""
 	meta, doc = _load(doctype, name, "write", expected_version)
 	check_data(meta, data, doc=doc)
-	return doc, restore_masked(meta, doc, data)
+	return doc, drafted(meta, restore_masked(meta, doc, data))
 
 
 def write_update(prepared: tuple) -> dict:
