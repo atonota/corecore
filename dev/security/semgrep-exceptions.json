@@ -304,7 +304,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "fd751d6bb338910b528d33c865783458fd834a667264330c2c9984441d61c10e",
-      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files. CC-75 added set_company_status above the panel endpoints, so their lines moved by 11.",
+      "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
