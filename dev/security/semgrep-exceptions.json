@@ -50,7 +50,7 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
+  "sha256": "fa10317e2c6a01d35193046e40913c3173dd092c414bca561f0f59db9e3c2b32",
   "reviewNote": "25 Aralık 2026 Cuma günü destek iznini denetleyen kodu inceledim. Bilet tek kullanımlık kalır. Press her istekte siteyi ve izni denetler. İptal bilgisi yalnız ilgili oturuma döner. Bulgu listesi değişmedi.",
   "findings": [
     {
@@ -303,7 +303,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "fd751d6bb338910b528d33c865783458fd834a667264330c2c9984441d61c10e",
+      "sha256": "01abd73863bd53c349225d2e04c11616d5004065883192641761b16613a6a738",
       "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
       "findings": [
         {
@@ -375,13 +375,13 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 135,
+          "line": 146,
           "reason": "Refuses unknown fields, then delegates to user_admin.set_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 146,
+          "line": 157,
           "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
         },
         {
@@ -609,7 +609,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 168,
+          "line": 190,
           "reason": "frappe.only_for refuses everyone but System Manager and Administrator before any other step (CC-69). Unknown body fields are refused next. The endpoint writes only one PLT Company Address record and creates no site."
         },
         {
@@ -617,42 +617,6 @@
           "path": "apps/platform_core/platform_core/identity/company_address.py",
           "line": 69,
           "reason": "Inserts one PLT Company Address. Its only caller is reserve_company_address, which allows only System Manager through frappe.only_for (CC-69). The address is normalized and checked before the insert. The DocType grants only read, so the insert must skip the role check. The record is never edited."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 23,
-          "reason": "Lets only a System User or a “Tenant Admin” call it and checks DocType read permission (G-62). explain() refuses another user's explanation unless the caller is a System Manager."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 36,
-          "reason": "Checks DocType read permission before returning the session user’s access summary."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 62,
-          "reason": "Delegates to tenant_admin.list_role_permissions, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 68,
-          "reason": "Delegates to tenant_admin.set_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 81,
-          "reason": "Delegates to tenant_admin.remove_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 87,
-          "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
         },
         {
           "rule": "frappe-ignore-permissions",
@@ -663,43 +627,43 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 157,
+          "line": 168,
           "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 25,
+          "line": 26,
           "reason": "Lets only a System User or a “Tenant Admin” call it and checks DocType read permission (G-62). explain() refuses another user's explanation unless the caller is a System Manager."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 38,
+          "line": 39,
           "reason": "Checks DocType read permission before returning the session user’s access summary."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 64,
+          "line": 65,
           "reason": "Delegates to tenant_admin.list_role_permissions, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 70,
+          "line": 71,
           "reason": "Delegates to tenant_admin.set_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 83,
+          "line": 84,
           "reason": "Delegates to tenant_admin.remove_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 99,
+          "line": 100,
           "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
         },
         {
@@ -723,7 +687,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/subscription.py",
-          "line": 282,
+          "line": 2037,
           "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
         },
         {
