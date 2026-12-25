@@ -16,9 +16,12 @@ recipient give a fixed Message-Id. When the Email Queue already holds that Messa
 """
 
 import hashlib
+from collections.abc import Iterable
 from datetime import date
 
 import frappe
+
+from platform_core.identity import site_membership
 
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
@@ -89,17 +92,58 @@ def message_id(event_key: str, recipient: str) -> str:
 	return f"notification-{digest}@{frappe.local.site}"
 
 
-def send_notification(*, recipient: str, event_key: str, notification: dict, args: dict) -> bool:
-	"""Queue the notification email in the recipient's language. Return False when it was already sent."""
+class NotificationAccess:
+	"""Check each candidate against the current site and the event record."""
+
+	def __init__(self, memberships, db, has_permission):
+		self.memberships = memberships
+		self.db = db
+		self.has_permission = has_permission
+
+	def allows(self, recipient: str, doctype: str, name: str) -> bool:
+		organization = self.memberships.site_organization()
+		if not organization or not doctype.strip() or not name.strip():
+			return False
+		if not self.memberships.active_membership(recipient, organization):
+			return False
+		if not self.db.get_value("User", recipient, "enabled"):
+			return False
+		try:
+			return bool(self.has_permission(doctype, "read", doc=name, user=recipient))
+		except frappe.DoesNotExistError:
+			frappe.clear_last_message()
+			return False
+
+
+def send_event_notifications(
+	*, candidates: Iterable[str], doctype: str, name: str, event_key: str, notification: dict, args: dict
+) -> int:
+	"""Queue one message per eligible user in the event's audience."""
+	return sum(
+		send_notification(
+			recipient=user, event_key=event_key, notification=notification, args=args, record=(doctype, name)
+		)
+		for user in dict.fromkeys(candidates)
+	)
+
+
+def send_notification(
+	*, recipient: str, event_key: str, notification: dict, args: dict, record: tuple[str, str] | None = None
+) -> bool:
+	"""Company sites require a record. Keep unscoped mail for sites without a company."""
+	if record is not None:
+		access = NotificationAccess(site_membership, frappe.db, frappe.has_permission)
+		if not access.allows(recipient, *record):
+			return False
+	elif site_membership.site_organization():
+		return False
 	if not event_key or not event_key.strip():
 		frappe.throw(frappe._("An event key is required.", context=TRANSLATION_CONTEXT))
 	email_id = message_id(event_key.strip(), recipient)
 	if frappe.db.exists("Email Queue", {"message_id": email_id}):
 		return False
 	locale = recipient_locale(recipient)
-	values = {
-		key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()
-	}
+	values = {key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()}
 	subject = frappe._(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 	message = frappe._(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)
 	frappe.sendmail(
