@@ -4,7 +4,8 @@ import math
 import re
 import sys
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import partial
@@ -371,6 +372,25 @@ class ModuleSetup:
 		return {"module": app, "steps": [{"id": step_id, "status": status} for step_id, status in results]}
 
 
+@contextmanager
+def _core_owns_transaction() -> Iterator[None]:
+	"""Turn module commits and rollbacks into no-ops while module code runs.
+
+	CC-65: module code often calls frappe.db.commit() after each row. Such a commit would keep the
+	first rows of a failed run. Frappe's Database.commit and Database.rollback do nothing while
+	_disable_transaction_control is above zero (frappe/database/database.py, commit and rollback).
+	Frappe uses the same counter for document hooks (frappe/model/document.py).
+	The core then stores the rows and the success record together or drops both.
+	A DDL statement still commits on its own in MariaDB. An entry must not change the schema.
+	"""
+	database = frappe.db
+	database._disable_transaction_control = getattr(database, "_disable_transaction_control", 0) + 1
+	try:
+		yield
+	finally:
+		database._disable_transaction_control -= 1
+
+
 def _run_once(app: str, entries: Callable[[str], list[tuple[str, str]]], ledger: SetupLedger) -> list[tuple[str, str]]:
 	"""Run each entry of an open module once. An entry with a success record is skipped."""
 	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed() or app in closed_modules():
@@ -391,7 +411,8 @@ def _run_once(app: str, entries: Callable[[str], list[tuple[str, str]]], ledger:
 				results.append((entry_id, "skipped"))
 				continue
 			try:
-				function()
+				with _core_owns_transaction():
+					function()
 				ledger.mark_done(app, entry_id)
 				ledger.commit()
 			except BaseException:
