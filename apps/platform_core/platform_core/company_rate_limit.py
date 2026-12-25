@@ -83,10 +83,10 @@ def configured_limit(default: int) -> int:
 	if isinstance(configured, bool):
 		return default
 	try:
-		value = int(configured)
+		configured_count = int(configured)
 	except (TypeError, ValueError):
 		return default
-	return value if value > 0 else default
+	return configured_count if configured_count > 0 else default
 
 
 def verified_company() -> str:
