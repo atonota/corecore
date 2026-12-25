@@ -57,11 +57,13 @@ class _Database:
 		return True
 
 	def count(self, doctype, filters=None):
-		assert doctype == MEMBERSHIP, doctype
+		if doctype != MEMBERSHIP:
+			raise LookupError(f"The stand-in database has no {doctype} records.")
 		return sum(1 for row in self.memberships if self._matches(row, filters or {}))
 
 	def exists(self, doctype, filters):
-		assert doctype == MEMBERSHIP, doctype
+		if doctype != MEMBERSHIP:
+			raise LookupError(f"The stand-in database has no {doctype} records.")
 		return next((row["name"] for row in self.memberships if self._matches(row, filters)), None)
 
 

@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
+      "sha256": "ebafd7e28758a47e135a57830b80a9d538b63fee0c07492e9276164461e64ffd",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
@@ -569,6 +569,12 @@
           "path": "apps/platform_core/platform_core/shell/list_view.py",
           "line": 113,
           "reason": "G-70 save path behind api/list_view.py. Guests are refused, the user is always frappe.session.user, the caller must read the DocType through shell.metadata.get_doctype, and the view is validated by list_view_rules. Users hold no direct right on PLT Saved List View, so the insert of the caller's own view skips the DocType check."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/subscription.py",
+          "line": 282,
+          "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
         },
         {
           "rule": "frappe-ignore-permissions",
