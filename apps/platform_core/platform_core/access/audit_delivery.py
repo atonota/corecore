@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Ordered, at-least-once delivery of the current site's Permission Log."""
 
 import json

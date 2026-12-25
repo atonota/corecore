@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Exercise the POST handler with an isolated site and a recording HTTPS transport."""
 
 import runpy
