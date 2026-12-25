@@ -4,7 +4,8 @@
 Each company has its own Frappe site. The site setting `keycloak_organization_id` names the company of
 the site. A `PLT Organization Membership` record holds a user's membership of one company (G-160).
 
-1. Sign-in writes the active membership record of the site's company into the session data.
+1. Sign-in opens a session only when the verified user has an active membership record of the site's
+   company (`may_open_session`, CC-22). Sign-in never creates a membership. Then sign-in writes the active membership record of the site's company into the session data.
 2. `session_policy.before_request` checks the membership again on every request. The session ends with
    401 `SessionExpired` when the user has no active membership of the site's company.
 3. When a membership ends or its record is deleted, `close_membership` voids the saved permissions of
@@ -45,6 +46,21 @@ def active_membership(user: str | None, organization: str, exclude: str | None =
 		filters["name"] = ("!=", exclude)
 	# Membership proof is system data. A member has no read right on the records (exception to G-3).
 	return frappe.db.exists(MEMBERSHIP_DOCTYPE, filters) or None
+
+
+def may_open_session(user: str | None) -> bool:
+	"""True when the verified `user` may open a session on this site (CC-22).
+
+	The user needs an active membership record of the site's company. An ended record or a record of
+	another company does not count. A site without a company setting checks no membership.
+	Administrator is never refused. The check only reads: it never creates a membership.
+	"""
+	if not user or user == "Guest":
+		return False
+	organization = site_organization()
+	if not organization or user in EXEMPT_USERS:
+		return True
+	return active_membership(user, organization) is not None
 
 
 def session_values(user: str | None) -> dict:

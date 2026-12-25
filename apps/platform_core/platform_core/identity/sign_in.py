@@ -27,6 +27,7 @@ from platform_core.identity import (
 	identity_provider,
 	keycloak_session,
 	session_policy,
+	site_membership,
 	site_settings,
 )
 from platform_core.identity.exceptions import (
@@ -227,6 +228,13 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 		frappe.db.commit()
 		frappe.local.cookie_manager.delete_cookie(_cookie_name())
 		return record.get("redirect_to") or settings.panel_url
+	if not site_membership.may_open_session(user):
+		# CC-22: the verified identity opens a session only with an active membership of this site's
+		# company. The sign-in never creates a membership. The refusal rolls back the new identity link.
+		raise SignInRefusedError(
+			403,
+			_("You have no active membership in this company.", context="platform_core.identity"),
+		)
 	needs_admin = is_admin(user)
 	decision = session_policy.check_fresh_authentication(user, claims, record)
 	if record.get("max_age") == 0 and not session_policy.fresh_for_attempt(claims, record):
