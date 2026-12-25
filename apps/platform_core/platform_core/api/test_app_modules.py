@@ -12,6 +12,7 @@ from platform_core import hooks
 from platform_core.api.app_modules import (
 	call,
 	call_action,
+	check_module_approval,
 	check_module_install,
 	get_manifest,
 	run_module_setup,
@@ -263,6 +264,43 @@ class TestAppModules(TestCase):
 			unwrap(check_module_install)("own_app")
 		check.assert_called_once_with("System Manager")
 		source.assert_not_called()
+
+	def test_check_module_approval_guest_denied(self):
+		guest = frappe._dict(user="Guest", sid="Guest")
+		with (
+			patch.object(frappe.local, "session", guest),
+			patch.object(frappe.local, "session_obj", guest, create=True),
+			patch.object(frappe.local, "request", SimpleNamespace(cookies={}), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch("platform_core.api.app_modules.approval_service") as service,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				unwrap(check_module_approval)("own_app")
+		service.assert_not_called()
+
+	def test_check_module_approval_foreign_data_denied(self):
+		# CC-67: a System Manager asks about an app that is not on this site's bench. Nothing is read.
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="admin@example.test"),
+			patch.object(frappe, "only_for"),
+			patch.object(frappe, "get_all_apps", return_value=["frappe", "platform_core", "own_app"]),
+			patch.object(frappe, "get_site_config") as config,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(check_module_approval)("foreign_app")
+		config.assert_not_called()
+
+	def test_member_cannot_check_a_module_approval(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "only_for", side_effect=frappe.PermissionError) as check,
+			patch.object(frappe, "get_site_config") as config,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(check_module_approval)("own_app")
+		check.assert_called_once_with("System Manager")
+		config.assert_not_called()
 
 	def test_call_action_foreign_data_denied(self):
 		with (
