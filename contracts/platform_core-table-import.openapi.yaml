@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: platform_core table import preview
+  version: 0.1.0
+  summary: Check a table file against the fields of a document type before an import (CC-193).
+  description: |
+    The endpoint reads the text of a table file and checks it. It writes no record.
+    The rule is in `apps/platform_core/platform_core/shell/table_import.py`.
+servers:
+  - url: /api/method
+paths:
+  /platform_core.api.table_import.preview_table:
+    post:
+      operationId: previewTable
+      summary: Check a table file before an import (CC-193).
+      description: |
+        Reads the text of a table file, for example a CSV file. Each column header is matched with a field
+        of the document type: the field label, the label in the session language or the field name.
+        Each cell is checked against the type of its field. The endpoint writes no record.
+
+        Row numbers count data rows. The first row under the header is row 1. Header errors use row 0.
+        A column is accepted only if the caller may write its field. A number in Turkish format such as
+        `1.234,50` and a date such as `13.11.2026` are accepted when the session language is Turkish.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctype, content]
+              properties:
+                doctype: {type: string, maxLength: 140, description: "Document type the rows are meant for."}
+                content:
+                  type: string
+                  maxLength: 2000000
+                  description: Text of the table file. The first row is the header. The delimiter is `,`, `;` or a tab.
+      responses:
+        "200":
+          description: The checked rows and the errors. Nothing is written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [doctype, columns, rows, errors, valid, written]
+                    properties:
+                      doctype: {type: string, description: "The document type that was checked."}
+                      columns:
+                        type: array
+                        description: Field name for each column in file order. `null` for a column that matches no field.
+                        items: {type: [string, "null"]}
+                      rows:
+                        type: array
+                        description: The rows without errors, with values converted to the field types.
+                        items:
+                          type: object
+                          required: [row, values]
+                          properties:
+                            row: {type: integer, minimum: 1, description: "Data row number."}
+                            values: {type: object, description: "Field name and converted value."}
+                      errors:
+                        type: array
+                        description: One item for each problem.
+                        items:
+                          type: object
+                          required: [row, column, message]
+                          properties:
+                            row: {type: integer, minimum: 0, description: "Data row number. 0 is the header row."}
+                            column: {type: [string, "null"], description: "Column header or field label."}
+                            message: {type: string, description: "Translated message for the user."}
+                      valid: {type: boolean, description: "True when there is no error. Only then may the rows be imported."}
+                      written: {type: integer, const: 0, description: "Number of records written. Always 0."}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The document type does not exist or the caller may not create records of it.
+        "417":
+          description: The content is not text or is longer than 2000000 characters.
+
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header.

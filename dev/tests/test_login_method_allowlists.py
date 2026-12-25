@@ -238,6 +238,9 @@ EXPECTED = {
     "platform_core.api.file_upload.upload_file_chunk": ADMIN,
     "platform_core.api.file_upload.get_file_upload_status": ADMIN,
     "platform_core.api.file_upload.complete_file_upload": ADMIN,
+    # CC-193 table import preview. A desk user with create permission on the type calls it.
+    # It writes nothing and stays off the Website User list.
+    "platform_core.api.table_import.preview_table": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
