@@ -172,6 +172,7 @@ Go to site home,Sitenin ana sayfasına gidin,shell.panel
 The panel files are not installed on this site.,Panelin dosyaları bu siteye kurulmamış.,shell.panel
 Turn on JavaScript to use the panel.,Paneli kullanmak için JavaScript'i açın.,shell.panel
 A valid metadata surface is required.,Tanım için geçerli bir kullanım alanı seçin.,shell.metadata
+{0} is required.,{0} alanını doldurun.,shell.metadata
 {0} must be an array of DocType names.,{0} ayarı kayıt türü adlarından oluşan bir liste olmalıdır.,shell.metadata
 {0} contains an unknown DocType: {1},{0} ayarı tanınmayan {1} kayıt türünü içeriyor.,shell.metadata
 shell_restricted_fields must map DocType names to field names.,shell_restricted_fields ayarında kayıt türlerini alan adlarıyla eşleştirin.,shell.metadata
@@ -942,6 +943,7 @@ Only a System Manager can give or change the role {0}.,{0} rolünü yalnız Syst
 A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,platform_core.identity
 No permission to manage users.,Kullanıcıları yönetme izniniz yok.,platform_core.identity
 "The tenant needs at least one active Tenant Admin. This change would remove the last one.",Şirketin en az bir etkin Kiracı Yöneticisi olmalı. Bu değişiklik son yöneticiyi kaldırır.,platform_core.identity
+You can give only rights you hold. The {0} right on {1} is not yours.,Yalnız sizde olan hakları verebilirsiniz. {1} üzerindeki {0} hakkı sizde yok.,platform_core.identity
 Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,platform_core.identity
 Role profile {0} not found.,{0} rol profili bulunamadı.,platform_core.identity
 The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,platform_core.identity
@@ -1367,6 +1369,7 @@ Field {0} is closed to summaries.,{0} alanı özete kapalı.,platform_core.ai
 The model returned no valid summary.,Model geçerli bir özet döndürmedi.,platform_core.ai
 The selection is outside the field.,Seçilen metin alanın dışında.,platform_core.ai
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
+This service account is not allowed to run this operation.,Bu hizmet hesabı bu işlemi çalıştıramaz.,platform_core.access
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
 PLT AI Prompt Template,Yapay Zekâ İstem Şablonu,
@@ -1397,3 +1400,33 @@ No translation route is configured.,Çeviri için model yolu ayarlanmadı.,platf
 The translation requested a tool.,Çeviri bir araç çalıştırmak istedi.,platform_core.ai
 The model returned no valid translation.,Model geçerli bir çeviri döndürmedi.,platform_core.ai
 The translation does not keep the variables of the text. It was not used.,Çeviri metindeki değişkenleri korumadı. Çeviri kullanılmadı.,platform_core.ai
+This company address is already reserved by another application.,Bu şirket adresi başka bir başvuruya ayrıldı.,platform_core.identity
+Company address is not valid.,Şirket adresi geçerli değil.,platform_core.identity
+PLT Company Address,Şirket adresi,PLT Company Address
+"One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.",Gelecekteki şirket sitesinin alt alan adı bir başvuruya ayrılır. Adres düzenlenmiş biçimde kayıt adı olur. Bu yüzden veritabanı aynı adresin ikinci kaydını kabul etmez. Bu kaydı yalnız reserve_company_address ucu yazar.,PLT Company Address
+Address,Adres,PLT Company Address
+"Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.","Düzenlenmiş alt alan adı. Örneğin acme-yazilim. Adres küçük harf, rakam ve tek tire içerir. Uzunluğu 3 ile 63 karakter arasındadır. Adres kaydın adıdır.",PLT Company Address
+Application,Başvuru,PLT Company Address
+Identifier of the application that holds the address. Only this application gets the address.,Adresi alan başvurunun kimliği. Adresi yalnız bu başvuru alır.,PLT Company Address
+Reserved At,Ayrılma zamanı,PLT Company Address
+Date and time when the address was reserved.,Adresin ayrıldığı tarih ve saat.,PLT Company Address
+This download address is not valid.,Bu indirme adresi geçerli değil.,
+This download address has expired.,Bu indirme adresinin süresi doldu.,
+The module cannot add the field {0} to {1}.,Modül {0} alanını {1} türüne ekleyemez.,platform_core.shell
+You do not have permission to download this invoice.,Bu faturayı indirme izniniz yok.,platform_core.invoices
+The invoice download parameters are invalid.,Fatura indirme parametreleri geçersiz.,platform_core.invoices
+Sign in is required to read response times.,Yanıt sürelerini okumak için oturum açılmalıdır.,
+This session belongs to another company site.,Bu oturum başka bir şirket sitesine ait.,
+Company response times belong only to the active company site.,Şirket yanıt süreleri yalnız etkin şirket sitesine aittir.,
+Response time query accepts no parameters.,Yanıt süresi sorgusu parametre kabul etmez.,
+Only a company administrator may read response times.,Yanıt sürelerini yalnız şirket yöneticisi okuyabilir.,
+No company site is active for this request.,Bu istek için etkin bir şirket sitesi yok.,
+Module {0} does not declare its version.,{0} modülü sürümünü bildirmiyor.,platform_core.shell
+Module {0} is not on the organisation's approved list.,{0} modülü kurumun onaylı listesinde yok.,platform_core.shell
+Version {1} of module {0} is not approved. Approved versions: {2}.,{0} modülünün {1} sürümü onaylı değil. Onaylı sürümler: {2}.,platform_core.shell
+The storage area of this organization is not set up correctly.,Bu kurumun depolama alanı doğru kurulmamış.,platform_core.file_storage
+The storage area of this organization has no connection.,Bu kurumun depolama alanına bağlantı yok.,platform_core.file_storage
+The file name cannot be stored.,Bu dosya adı kaydedilemez.,platform_core.file_storage
+The stored file could not be deleted.,Depodaki dosya silinemedi.,platform_core.file_storage
+This site is under maintenance. Try saving again after the maintenance window.,Site bakımda. Bakım süresi bitince yeniden kaydedin.,platform_core.maintenance_window
+Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai

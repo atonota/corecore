@@ -56,6 +56,7 @@ PRESS_ALIASES = {
     "team.invite": "press_tr.api.team.invite",
     # CC-04: the panel opens a company site through a neutral name.
     "site_setup.request": "press_tr.api.site_setup.request_company_site",
+    "site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

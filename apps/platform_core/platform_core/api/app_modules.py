@@ -2,8 +2,8 @@
 
 import frappe
 from frappe import _
-from frappe.utils import sbool
 from frappe.rate_limiter import rate_limit
+from frappe.utils import sbool
 
 from platform_core.ai.registry import app_tool_references
 from platform_core.sdk import Registry
@@ -12,6 +12,7 @@ from platform_core.shell.app_modules import (
 	InstalledModule,
 	LocalModuleDispatcher,
 	ModuleCommand,
+	ModuleFields,
 	ModuleSettings,
 	ModuleSetup,
 	SetupLedger,
@@ -19,6 +20,7 @@ from platform_core.shell.app_modules import (
 	closed_modules,
 	set_state,
 )
+from platform_core.shell.approved_extensions import ApprovedExtensions, approved_extensions
 from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
 
@@ -133,6 +135,22 @@ def check_module_install(module: str) -> dict:
 	return service.check(module)
 
 
+def approval_service() -> ApprovedExtensions:
+	"""Build the production approved list service."""
+	return approved_extensions()
+
+
+# CC-67: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def check_module_approval(module: str) -> dict:
+	"""Compare a module's code version with the organisation's approved list. Writes nothing."""
+	require_session()
+	service = approval_service()
+	service.check_permission(module)
+	return service.check(module)
+
+
 def module_setup() -> ModuleSetup:
 	"""Build the production setup service with the site database ledger."""
 	return ModuleSetup(SetupLedger())
@@ -156,3 +174,12 @@ def set_module_setting(module: str, key: str, setting_value: str | int | float |
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return ModuleSettings(module, frappe.local.site).set(key, setting_value)
+
+
+# CC-62: frappe.only_for limits this to the System Manager. It writes only the module's own fields.
+@frappe.whitelist(methods=["POST"])
+def register_module_fields(module: str) -> dict:
+	"""Merge the fields a module declares into the record types of the current site. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return ModuleFields(module).register()

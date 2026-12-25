@@ -55,8 +55,8 @@ class PressEdgePathTests(unittest.TestCase):
     def test_public_names_cover_the_notices(self):
         # The list must hold the two server-to-server notices, or the edge test below misses them.
         methods = set(public_names().values())
-        # CC-04 adds site_setup.request, the tenth public name.
-        self.assertEqual(len(methods), 10)
+        # CC-04 adds site_setup.request, the tenth public name. CC-70 adds site_setup.progress.
+        self.assertEqual(len(methods), 11)
         self.assertEqual(len([method for method in methods if method.startswith("press_tr.api.billing.")]), 1)
 
     def test_real_edge_opens_public_names_and_closes_internal_paths(self):

@@ -181,6 +181,11 @@ paths:
         The server turns the request into one typed module command first (CC-58).
         The registered handler then runs directly in the same server process.
         No HTTP request is sent to another server. An unknown action reaches no external server.
+        Module server code may queue a checked command with `LocalModuleDispatcher.enqueue` (CC-60).
+        The job record keeps the module id in its `module` argument. A closed module cannot queue a job.
+        The worker reads the module state from `site_config.json` again right before the job starts.
+        A job of a module that was closed while it waited is skipped and touches no record.
+        A job that a module queued directly with `frappe.enqueue` is refused by a `before_job` hook.
         The module's records live in the module's own doctypes. The core does not store them.
         A client may name a handler version in `version` (CC-180). The module declares its versions
         in the `app_module_action_versions` hook, for example
@@ -370,6 +375,81 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.check_module_approval:
+    get:
+      tags: [modules]
+      operationId: checkAppModuleApproval
+      summary: Compares a module's code version with the organisation's approved list (CC-67).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be an app on the bench of the site. Another name gets 403 and `PermissionError`.
+        The organisation keeps its list in the site config under `approved_extensions`.
+        The list maps a module name to its approved versions, for example `{"label_notes": ["1.0.0"]}`.
+        The server reads the module's `__version__` from its code on the bench.
+        The version is approved only when the list names the module and that exact version.
+        A site without `approved_extensions` has no list yet. Every module is approved there and `approved_versions` is `null`.
+        A value that is not a name-to-versions object approves no module.
+        The core apps `frappe` and `platform_core` are always approved.
+        The same check runs as a `before_app_install` hook in every install of a module.
+        An unapproved name or version stops the install there with 417 and `UnapprovedExtensionError`. The site gets no record of it.
+        The check also runs as a `before_migrate` hook for each installed module whose code version changed.
+        An unapproved new version stops the migration before patches and the doctype sync.
+        The site keeps its recorded version and the module stays open.
+        This endpoint only reads. It does not install and does not change the site.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: App name of the module on the bench, for example `label_notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The comparison. `message` is present only when the version is not approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, version, approved_versions, approved]
+                    properties:
+                      module: {type: string}
+                      version: {type: [string, "null"], description: The `__version__` of the module's code. `null` when none can be read.}
+                      approved_versions:
+                        type: [array, "null"]
+                        items: {type: string}
+                        description: The approved versions of this module on the list. `null` when the site has no list.
+                      approved: {type: boolean}
+                      message: {type: string, description: Translated reason when the version is not approved.}
+              examples:
+                approved:
+                  value:
+                    message: {module: label_notes, version: 1.0.0, approved_versions: [1.0.0], approved: true}
+                unapproved:
+                  value:
+                    message:
+                      module: label_notes
+                      version: 2.0.0
+                      approved_versions: [1.0.0]
+                      approved: false
+                      message: "Version 2.0.0 of module label_notes is not approved. Approved versions: 1.0.0."
+        "403":
+          description: No session, no System Manager role, or the module is not an app on the bench. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.run_module_setup:
     post:
       tags: [modules]
@@ -438,6 +518,80 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "500":
           description: A step stopped with an error. Its writes are rolled back and no success record is written.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.register_module_fields:
+    post:
+      tags: [modules]
+      operationId: registerAppModuleFields
+      summary: Merges the fields a module adds into the record types of the current site (CC-62).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        A module declares its fields in the `app_module_fields` dict of its own `hooks.py`, for example
+        `app_module_fields = {"Note": [{"fieldname": "summary", "fieldtype": "Data", "label": "Summary"}]}`.
+        The server puts the module name in front of each field name. `summary` becomes `notes_summary`.
+        A name that already starts with the module name keeps it once.
+        The field joins the record type definition as an application "Custom Field".
+        A tenant cannot change or delete that field.
+        The server checks every declared field before it writes any of them. One invalid field stops the whole call.
+        A field whose full name or bare name equals a built-in field of the type is refused. The built-in type does not change.
+        A field needs a lowercase name and a label. Its type must be a plain type, for example `Data`, `Int` or `Select`.
+        A secret, code, link, table or file type is refused.
+        Allowed keys are `fieldname`, `fieldtype`, `label`, `description`, `options`, `insert_after`,
+        `reqd`, `default`, `read_only`, `in_list_view` and `in_standard_filter`. Other keys are refused.
+        The target type must be a business type that exists on the site. A single, child or password type is refused.
+        A type of `frappe` or `platform_core` is refused, so a module never changes the core.
+        A field the module already added stays as it is. The call can be repeated safely.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              fields:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The fields of the module, in the declared order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, fields]
+                    properties:
+                      module: {type: string}
+                      fields:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [doctype, field]
+                          properties:
+                            doctype: {type: string, description: Record type that holds the field.}
+                            field: {type: string, description: Full field name with the module name in front.}
+        "403":
+          description: No session, no System Manager role, or a closed, core or unknown module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: A declared field is invalid or uses the name of a built-in field. Nothing is written. The `exc_type` value is `ValidationError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

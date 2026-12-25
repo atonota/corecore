@@ -129,12 +129,20 @@ class FieldPolicy:
 	writable: frozenset[str]
 	allowed: frozenset[str]
 
-	def describe(self, field, sensitive: bool) -> dict | None:
+	def describe(self, field, sensitive: bool, choices: tuple[dict[str, str], ...] = ()) -> dict | None:
 		"""Return an authorised field descriptor without record values."""
 		name = field.fieldname
 		if not name or name not in self.readable or field.hidden or sensitive:
 			return None
 		editable = name in self.writable and not field.read_only
+		if field.fieldtype == "Select":
+			suggest = editable and name in self.allowed and bool(choices)
+			return {
+				"field": name,
+				"editable": bool(editable),
+				"mode": "suggest" if suggest else "manual",
+				"choices": [dict(choice) for choice in choices],
+			}
 		suggest = editable and name in self.allowed and field.fieldtype in SUGGEST_FIELD_TYPES
 		return {"field": name, "editable": bool(editable), "mode": "suggest" if suggest else "manual"}
 
@@ -157,9 +165,18 @@ def schema(doc) -> list[dict]:
 	allowed = config.get(kind, []) if isinstance(config, dict) else []
 	rules = FieldPolicy(frozenset(fields.readable(meta)), frozenset(writable),
 		frozenset(allowed) if isinstance(allowed, list) else frozenset())
+	option_factory = getattr(fields, "select_option_service", None)
+	option_service = option_factory() if callable(option_factory) else None
 	nodes = []
 	for field in meta.fields:
-		node = rules.describe(field, policy.is_secret_field(field) or fields.is_personal(field))
+		choices = ()
+		if field.fieldtype == "Select" and option_service is not None:
+			choices = tuple(opt.as_choice() for opt in option_service.current_options(kind, field))
+		node = rules.describe(
+			field,
+			policy.is_secret_field(field) or fields.is_personal(field),
+			choices,
+		)
 		if node:
 			nodes.append(node)
 	return nodes
@@ -196,6 +213,21 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 	if not isinstance(reply, dict):
 		raise ValueError("Geçersiz öneri")
 	keys = set(reply)
+	if keys == {"field", "option"}:
+		for node in schema(doc):
+			if node["field"] == reply["field"] and "choices" in node and node["mode"] == "suggest":
+				meta = fields.get_meta(doc.doctype)
+				target_field = meta.get_field(node["field"])
+				matched = fields.select_option_service().match(doc.doctype, target_field, reply["option"])
+				return {
+					"type": "option-preview",
+					"field": node["field"],
+					"option": matched.code,
+					"label": matched.label,
+					"choices": [dict(choice) for choice in node["choices"]],
+					"version": expected_version,
+				}
+		raise PermissionError("Field is closed to option suggestions")
 	if keys == {"field", "text"}:
 		text = reply["text"]
 		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
@@ -308,3 +340,11 @@ def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
 		"approval_required": True,
 		"version": version,
 	}
+
+
+def suggest_option(doc, fieldname: str, expected_version: str, *, hint: str = "", service=None) -> dict:
+	"""Suggest one Select option code from the field's current defined list without mutating doc."""
+	from platform_core.ai import fields
+
+	active_service = fields.select_option_service() if service is None else service
+	return active_service.suggest(doc, fieldname, expected_version, hint=hint)

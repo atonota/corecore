@@ -274,6 +274,8 @@ user_data_fields = [
 before_request = [
 	"press_tr.ansible_bridge.activate",
 	"press_tr.press_identity.request_policy.before_request",
+	# CC-31: a share link of a closed company shows no record.
+	"press_tr.press_identity.share_links.guard_share_link",
 ]
 before_job = ["press_tr.ansible_bridge.activate"]
 
@@ -347,6 +349,8 @@ override_whitelisted_methods = {
 	"team.invite": "press_tr.api.team.invite",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
+	# CC-70: the panel shows the setup progress through a neutral name.
+	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -360,6 +364,7 @@ ai_write_closed_doctypes = [
 	"PTR Iyzico Webhook Log",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
+	"PTR Subscription Period",
 ]
 
 fixtures = [

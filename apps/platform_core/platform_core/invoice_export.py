@@ -1,4 +1,4 @@
-"""Invoice export: identifiers leave as text, amounts leave as numbers (AJA-1760).
+"""Invoice export: identifiers leave as text, amounts leave as numbers (AJA-1760, CC-40).
 
 The input is the frozen invoice copy (`invoice`) of contracts/tax_result.openapi.json. An export
 is a read: it writes no record and needs no idempotency key.
@@ -14,18 +14,24 @@ language is not an input, so it can never change an amount.
 The currency has its own column. An amount cell never carries a currency sign.
 
 Amounts are decimal text and are copied, never recalculated. A float never takes part.
+
+Company invoice downloads (`InvoiceDownloadService`, CC-40) build on the same CSV and spreadsheet
+writers while verifying the site's company, the caller's download permission, and the invoice
+record's owner before any document is built.
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from html import escape
-from typing import Any
+from typing import Any, Protocol
 
 COLUMNS = (
 	"row_type",
@@ -41,10 +47,20 @@ COLUMNS = (
 	"gross",
 	"currency",
 )
+COMPANY_INVOICE_COLUMNS = (
+	"row_type",
+	"company",
+	"billing_period",
+	*COLUMNS[1:],
+)
 AMOUNT_COLUMNS = ("net", "tax", "gross")
 
 # file format -> (column delimiter, decimal separator)
 CSV_FORMATS = {"csv": (",", "."), "csv_semicolon": (";", ",")}
+EXPORT_FORMATS = ("csv", "csv_semicolon", "xlsx")
+XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CSV_CONTENT_TYPE = "text/csv; charset=utf-8"
+DENIED_MESSAGE = "You do not have permission to download this invoice."
 
 _AMOUNT = re.compile(r"-?\d+\.\d{2}")
 _RATE = re.compile(r"\d+(\.\d{1,4})?")
@@ -52,8 +68,93 @@ _RATE = re.compile(r"\d+(\.\d{1,4})?")
 _UNKNOWN_TAX_STATUSES = ("not_calculated", "service_unavailable")
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 # XML 1.0 allows no control character except tab, line feed and carriage return.
-_XML_FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
+_XML_FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 _ZIP_DATE = (1980, 1, 1, 0, 0, 0)
+_MAX_INVOICE_NUMBER_LENGTH = 140
+_SAFE_STEM = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+class InvoiceAccessDeniedError(PermissionError):
+	"""The caller is not authorized to download the requested company invoice."""
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadedInvoice:
+	"""Rendered invoice attachment ready to be sent to an authorized company."""
+
+	filename: str
+	content_type: str
+	content: bytes
+
+
+class InvoiceSiteContext(Protocol):
+	"""Server-side site context supplying the authenticated caller and site company."""
+
+	def current_user(self) -> str: ...
+
+	def current_company(self) -> str: ...
+
+	def current_site(self) -> str: ...
+
+
+class InvoiceDownloadAuthorizer(Protocol):
+	"""Server-side permission checks across company, user, and invoice record."""
+
+	def may_download(self, user: str, company: str) -> bool: ...
+
+	def may_read_record(
+		self,
+		user: str,
+		company: str,
+		site: str,
+		invoice_record: Mapping[str, Any],
+	) -> bool: ...
+
+
+class InvoiceRepository(Protocol):
+	"""Read-only source of issued company invoice records."""
+
+	def find_invoice(self, invoice_number: str) -> Mapping[str, Any] | None: ...
+
+
+class InMemoryInvoiceRepository:
+	"""Stores frozen copies of issued company invoices for isolated tests and local composition."""
+
+	def __init__(self, invoices: Sequence[Mapping[str, Any]] = ()) -> None:
+		self._records: dict[str, str] = {}
+		for entry in invoices:
+			number = _required_text(entry.get("invoice_number"), "invoice_number")
+			self._records[number] = json.dumps(dict(entry), sort_keys=True, ensure_ascii=False)
+
+	def find_invoice(self, invoice_number: str) -> dict[str, Any] | None:
+		stored = self._records.get(invoice_number)
+		if stored is None:
+			return None
+		return json.loads(stored)
+
+
+def _required_text(raw: Any, where: str) -> str:
+	if not isinstance(raw, str) or not raw.strip():
+		raise ValueError(f"{where}: non-empty text is required")
+	return raw.strip()
+
+
+def _billing_period(invoice_record: Mapping[str, Any]) -> str:
+	explicit = invoice_record.get("billing_period")
+	if isinstance(explicit, str) and explicit.strip():
+		return explicit.strip()
+	period_start = invoice_record.get("period_start")
+	period_end = invoice_record.get("period_end")
+	if isinstance(period_start, str) and period_start.strip() and isinstance(period_end, str) and period_end.strip():
+		return f"{period_start.strip()}..{period_end.strip()}"
+	raise ValueError("billing_period: non-empty billing period is required")
+
+
+def _company_identifier(invoice_record: Mapping[str, Any]) -> str:
+	owner = invoice_record.get("company")
+	if not isinstance(owner, str) or not owner.strip():
+		owner = invoice_record.get("organization")
+	return _required_text(owner, "company")
 
 
 def _amount(money: Mapping[str, Any] | None, currency: str, where: str) -> Decimal:
@@ -112,12 +213,25 @@ def _rows(invoice: Mapping[str, Any]) -> list[dict[str, str | Decimal | None]]:
 	return rows
 
 
+def _company_rows(invoice_record: Mapping[str, Any]) -> list[dict[str, str | Decimal | None]]:
+	company = _company_identifier(invoice_record)
+	billing_period = _billing_period(invoice_record)
+	return [
+		{**row, "company": company, "billing_period": billing_period}
+		for row in _rows(invoice_record)
+	]
+
+
 def _plain(number: Decimal) -> str:
 	return format(number, "f")
 
 
-def to_csv(invoice: Mapping[str, Any], *, file_format: str = "csv") -> str:
-	"""Return the invoice as CSV text. `file_format` picks the delimiter and the decimal separator."""
+def _write_csv(
+	rows: Sequence[Mapping[str, str | Decimal | None]],
+	columns: Sequence[str],
+	*,
+	file_format: str = "csv",
+) -> str:
 	if file_format not in CSV_FORMATS:
 		raise ValueError(f"unknown file format: {file_format!r}")
 	delimiter, decimal_separator = CSV_FORMATS[file_format]
@@ -132,10 +246,20 @@ def to_csv(invoice: Mapping[str, Any], *, file_format: str = "csv") -> str:
 
 	out = io.StringIO()
 	writer = csv.writer(out, delimiter=delimiter, lineterminator="\r\n")
-	writer.writerow(COLUMNS)
-	for row in _rows(invoice):
-		writer.writerow([cell(row.get(name)) for name in COLUMNS])
+	writer.writerow(columns)
+	for row in rows:
+		writer.writerow([cell(row.get(name)) for name in columns])
 	return out.getvalue()
+
+
+def to_csv(invoice: Mapping[str, Any], *, file_format: str = "csv") -> str:
+	"""Return the invoice as CSV text. `file_format` picks the delimiter and the decimal separator."""
+	return _write_csv(_rows(invoice), COLUMNS, file_format=file_format)
+
+
+def company_invoice_to_csv(invoice_record: Mapping[str, Any], *, file_format: str = "csv") -> str:
+	"""Return a company invoice record as CSV text carrying company, period, lines, and totals."""
+	return _write_csv(_company_rows(invoice_record), COMPANY_INVOICE_COLUMNS, file_format=file_format)
 
 
 def _column_letters(index: int) -> str:
@@ -203,14 +327,16 @@ _STATIC_PARTS = {
 }
 
 
-def to_xlsx(invoice: Mapping[str, Any]) -> bytes:
-	"""Return the invoice as a spreadsheet file. The same invoice gives the same bytes."""
-	table: list[Mapping[str, str | Decimal | None]] = [{name: name for name in COLUMNS}, *_rows(invoice)]
+def _write_xlsx(
+	rows: Sequence[Mapping[str, str | Decimal | None]],
+	columns: Sequence[str],
+) -> bytes:
+	table: list[Mapping[str, str | Decimal | None]] = [{name: name for name in columns}, *rows]
 	sheet_rows = []
 	for number, row in enumerate(table, start=1):
 		cells = "".join(
 			_sheet_cell(f"{_column_letters(index)}{number}", name, row.get(name))
-			for index, name in enumerate(COLUMNS, start=1)
+			for index, name in enumerate(columns, start=1)
 		)
 		sheet_rows.append(f'<row r="{number}">{cells}</row>')
 	sheet = f'{_HEAD}<worksheet xmlns="{_MAIN}"><sheetData>{"".join(sheet_rows)}</sheetData></worksheet>'
@@ -222,3 +348,77 @@ def to_xlsx(invoice: Mapping[str, Any]) -> bytes:
 			part.compress_type = zipfile.ZIP_DEFLATED
 			archive.writestr(part, body.encode("utf-8"))
 	return out.getvalue()
+
+
+def to_xlsx(invoice: Mapping[str, Any]) -> bytes:
+	"""Return the invoice as a spreadsheet file. The same invoice gives the same bytes."""
+	return _write_xlsx(_rows(invoice), COLUMNS)
+
+
+def company_invoice_to_xlsx(invoice_record: Mapping[str, Any]) -> bytes:
+	"""Return a company invoice record as a spreadsheet carrying company, period, lines, and totals."""
+	return _write_xlsx(_company_rows(invoice_record), COMPANY_INVOICE_COLUMNS)
+
+
+def _clean_invoice_number(invoice_number: str) -> str:
+	if not isinstance(invoice_number, str):
+		raise ValueError("invoice_number must be text")
+	cleaned = invoice_number.strip()
+	if (
+		not cleaned
+		or len(cleaned) > _MAX_INVOICE_NUMBER_LENGTH
+		or any(ord(character) < 32 or ord(character) == 127 for character in cleaned)
+	):
+		raise ValueError("invoice_number is invalid")
+	return cleaned
+
+
+class InvoiceDownloadService:
+	"""Verifies company, caller permission, and invoice ownership before building an export file."""
+
+	def __init__(
+		self,
+		*,
+		site_context: InvoiceSiteContext,
+		authorizer: InvoiceDownloadAuthorizer,
+		repository: InvoiceRepository,
+	) -> None:
+		self._site_context = site_context
+		self._authorizer = authorizer
+		self._repository = repository
+
+	def check_permission(self) -> tuple[str, str, str]:
+		"""Verify the signed-in caller and company download right on the current site."""
+		caller = self._site_context.current_user()
+		company = self._site_context.current_company()
+		site = self._site_context.current_site()
+		if self._authorizer.may_download(caller, company) is not True:
+			raise InvoiceAccessDeniedError(DENIED_MESSAGE)
+		return caller, company, site
+
+	def download(self, invoice_number: str, *, file_format: str = "csv") -> DownloadedInvoice:
+		"""Verify ownership of `invoice_number` and render the document for the authorized company."""
+		caller, company, site = self.check_permission()
+		cleaned_number = _clean_invoice_number(invoice_number)
+		if file_format not in EXPORT_FORMATS:
+			raise ValueError(f"unknown file format: {file_format!r}")
+
+		invoice_record = self._repository.find_invoice(cleaned_number)
+		if (
+			invoice_record is None
+			or self._authorizer.may_read_record(caller, company, site, invoice_record) is not True
+		):
+			raise InvoiceAccessDeniedError(DENIED_MESSAGE)
+
+		safe_stem = _SAFE_STEM.sub("-", cleaned_number).strip("-.") or "export"
+		if file_format == "xlsx":
+			return DownloadedInvoice(
+				filename=f"invoice-{safe_stem}.xlsx",
+				content_type=XLSX_CONTENT_TYPE,
+				content=company_invoice_to_xlsx(invoice_record),
+			)
+		return DownloadedInvoice(
+			filename=f"invoice-{safe_stem}.csv",
+			content_type=CSV_CONTENT_TYPE,
+			content=company_invoice_to_csv(invoice_record, file_format=file_format).encode("utf-8"),
+		)
