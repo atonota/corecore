@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from functools import wraps
+from hashlib import sha256
 from time import time
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -42,7 +43,7 @@ def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
 	frappe.db.after_commit.add(subscription_update_hook)
 
 
-def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
+def _press_info(app: str) -> dict | None:
 	base = frappe.conf.get("press_subscription_url")
 	secret = frappe.conf.get(f"sk_{app}")
 	if not base or not secret:
@@ -62,7 +63,7 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 		)
 		if response.status_code == 401:
 			# Press accepts the subscription key only while its Subscription is enabled.
-			return None, False, True
+			return {"enabled": 0, "plan": None}
 		if response.status_code != 200:
 			return None
 		payload = response.json()
@@ -83,7 +84,77 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 	enabled = subscription_info.get("enabled")
 	if not isinstance(plan, str) or not plan or enabled not in (0, 1):
 		return None
-	return plan, bool(enabled), not enabled
+	return subscription_info
+
+
+def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
+	info = _press_info(app)
+	if info is None:
+		return None
+	return info["plan"], bool(info["enabled"]), not info["enabled"]
+
+
+_PERIOD = "PLT Subscription Period"
+
+
+class _SubscriptionPeriods:
+	"""Store immutable Press periods in this site's database. Times are Unix seconds."""
+
+	def __init__(self, app, settings, db, get_doc, provider):
+		self.app = app
+		self.initial_end = settings["period_ends_at"]
+		self.db = db
+		self.get_doc = get_doc
+		self.provider = provider
+		self.key = sha256(f"{app}:{self.initial_end}".encode()).hexdigest()
+
+	def end(self):
+		if type(self.initial_end) is not int or self.initial_end <= 0:
+			return 0
+		return (
+			self.db.get_value(
+				_PERIOD, {"subscription_key": self.key}, "period_end", order_by="period_end desc"
+			)
+			or self.initial_end
+		)
+
+	def renew(self, period_id):
+		if not isinstance(period_id, str) or not period_id.strip() or len(period_id) > 140:
+			return
+		info = self.provider(self.app)
+		if not info or not info["enabled"] or info.get("period_id") != period_id:
+			return
+		start, end = info.get("period_start"), info.get("period_end")
+		if type(start) is not int or type(end) is not int or not 0 < start < end <= 253402300799:
+			return
+		if start != self.end():
+			return
+		name = sha256(f"{self.key}:{period_id}".encode()).hexdigest()
+		if self.db.get_value(_PERIOD, name, "name"):
+			return
+		# The primary key also handles two deliveries racing past the read.
+		self.get_doc(
+			{
+				"doctype": _PERIOD,
+				"name": name,
+				"subscription_key": self.key,
+				"period_id": period_id,
+				"period_end": end,
+			}
+		).db_insert(ignore_if_duplicate=True)
+
+
+def _periods(app, settings):
+	return _SubscriptionPeriods(app, settings, frappe.db, frappe.get_doc, _press_info)
+
+
+@frappe.whitelist(methods=["POST"])
+def renew_subscription(app: str, period_id: str) -> None:
+	"""Apply an operator-reported event. Only Press supplies the period boundaries."""
+	frappe.only_for("System Manager")
+	settings = _settings().get(app)
+	if settings and "period_ends_at" in settings and app in frappe.get_installed_apps(_ensure_on_bench=True):
+		_periods(app, settings).renew(period_id)
 
 
 def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
@@ -132,6 +203,8 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	settings = settings or {}
 	enabled = managed and settings.get("enabled") is True
 	plan_rules = settings.get("plans", {}).get(plan)
+	if managed and subscribed and "period_ends_at" in settings and time() >= _periods(app, settings).end():
+		subscribed = False
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 	# A cached plan cannot grant access after suspension or a rejected subscription key.
