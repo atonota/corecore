@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
+      "sha256": "4e678c233ecb0cf4543e95e7b545e0e7a80cbfe6faa35fc75b0c80997d03f968",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
@@ -641,6 +641,24 @@
           "path": "apps/platform_core/platform_core/identity/staff.py",
           "line": 132,
           "reason": "Saves the staff record. save_authorized writes only the staff record of a user that _reconcile resolved first: resolve_staff_user checks the verified OIDC claims, the exact issuer and subject prebinding and an enabled System User. Staff roles have no create or write right on this record."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 36,
+          "reason": "Server-side delivery helper, not an endpoint. It writes one Notification Log row for the named member (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 93,
+          "reason": "Refuses Guest, then marks a Notification Log row only when its for_user is the signed-in member. Another member's row and a missing row get the same refusal (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 102,
+          "reason": "Refuses Guest and counts only the signed-in member's own Notification Log rows (CC-191)."
         }
       ],
       "files": [
@@ -678,7 +696,8 @@
         "apps/platform_core/platform_core/shell/help_content.py",
         "apps/platform_core/platform_core/shell/list_view.py",
         "apps/platform_core/platform_core/shell/tour.py",
-        "apps/platform_core/platform_core/identity/staff.py"
+        "apps/platform_core/platform_core/identity/staff.py",
+        "apps/platform_core/platform_core/notification_inbox.py"
       ]
     }
   ]
