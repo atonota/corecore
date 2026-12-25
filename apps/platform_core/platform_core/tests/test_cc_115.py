@@ -253,8 +253,8 @@ class CC115CompanySite:
 			else:
 				reply_payload = "" if site.gateway_choice is None else str(site.gateway_choice)
 			return {
-				"api": "cc115-fixture-api",
-				"model": "cc115-fixture-model",
+				"api": "sample",
+				"model": "sample",
 				"text": reply_payload,
 				"tool_calls": [],
 				"usage": {"input": 12, "output": 4},
