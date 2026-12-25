@@ -101,9 +101,20 @@ paths:
         Every refused call gets 403 and `PermissionError`. The response does not say why.
         Only POST is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
         The action owns its data changes. This endpoint adds no change of its own.
+        When an `Idempotency-Key` header (lowercase UUID 4) is supplied, the server combines it with the company site,
+        account and module action, replays the first successful response on identical retries, and refuses a different
+        body under the same key with 422 `IdempotencyKeyReusedError`.
       x-yikici: false
       security:
         - frappeSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional lowercase UUID 4 key to deduplicate repeated write action calls.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
       requestBody:
         required: true
         content:
@@ -127,6 +138,10 @@ paths:
       responses:
         "200":
           description: The value the module action returned.
+          headers:
+            Idempotent-Replayed:
+              description: "`true` when the response is replayed from an earlier identical request."
+              schema: {type: string, enum: ["true"]}
           content:
             application/json:
               schema:
@@ -141,8 +156,23 @@ paths:
                     message:
                       - {name: NOTE-1}
                       - {name: NOTE-2}
+        "400":
+          description: The `Idempotency-Key` header is empty or is not a lowercase UUID 4. The `exc_type` value is `IdempotencyKeyMissingError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
           description: No session, a disabled or unknown module, an undeclared or private action, or a refused permission. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "409":
+          description: An earlier request with the same `Idempotency-Key` is still running. The `exc_type` value is `IdempotencyInProgressError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The same `Idempotency-Key` was sent with a different body. The `exc_type` value is `IdempotencyKeyReusedError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -191,10 +221,21 @@ paths:
         No handler runs then. The same permission and whitelist rules apply to each version's handler.
         A versioned call names the version it used in the `X-Module-Action-Version` response header.
         A call without `version` runs the handler from `app_module_actions` and sends no such header.
+        When an `Idempotency-Key` header (lowercase UUID 4) is supplied, the server combines it with the company site,
+        account and module action, replays the first successful response on identical retries, and refuses a different
+        body under the same key with 422 `IdempotencyKeyReusedError`.
         Only POST is accepted. The limit is 120 requests per minute per signed-in user.
       x-yikici: true
       security:
         - frappeSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional lowercase UUID 4 key to deduplicate repeated write action calls.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
       requestBody:
         required: true
         content:
@@ -226,19 +267,37 @@ paths:
             X-Module-Action-Version:
               description: The handler version that ran. Sent only when the request named a version.
               schema: {type: string}
+            Idempotent-Replayed:
+              description: "`true` when the response is replayed from an earlier identical request."
+              schema: {type: string, enum: ["true"]}
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   message: {description: Module-defined result.}
+        "400":
+          description: The `Idempotency-Key` header is empty or is not a lowercase UUID 4. The `exc_type` value is `IdempotencyKeyMissingError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
           description: No session, the module is closed, unknown or a core app, the action or the named version is not declared, or the user lacks the module permission of the action. The `exc_type` value is `PermissionError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+        "409":
+          description: An earlier request with the same `Idempotency-Key` is still running. The `exc_type` value is `IdempotencyInProgressError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "417":
           description: The `params` value is not an object. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The same `Idempotency-Key` was sent with a different body. The `exc_type` value is `IdempotencyKeyReusedError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

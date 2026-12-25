@@ -6,6 +6,13 @@ from frappe.utils import sbool
 from frappe.rate_limiter import rate_limit
 
 from platform_core.ai.registry import app_tool_references
+from platform_core.idempotency.write_guard import (
+	WriteIdempotencyService,
+	has_idempotency_header,
+	merged_request_payload,
+	read_idempotency_header,
+	site_write_idempotency_service,
+)
 from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
@@ -38,6 +45,19 @@ def manifest_service() -> AppManifestService:
 	return AppManifestService(SystemClock())
 
 
+def write_idempotency_service() -> WriteIdempotencyService:
+	"""Build the production write idempotency service for module action calls."""
+	return site_write_idempotency_service()
+
+
+def _active_account(session_user: object) -> str:
+	if isinstance(session_user, str) and session_user:
+		return session_user
+	current_session = getattr(frappe, "session", None)
+	fallback_user = getattr(current_session, "user", None)
+	return fallback_user if isinstance(fallback_user, str) else ""
+
+
 # require_session authenticates the site's session cookie. No record selector is accepted.
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
@@ -57,7 +77,7 @@ def get_manifest() -> dict:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
 def call_action(module: str, action: str):
 	"""Run one public action of an enabled module on the current site."""
-	require_session()
+	session_user = require_session()
 	if not isinstance(module, str) or not isinstance(action, str):
 		raise frappe.PermissionError
 	try:
@@ -65,7 +85,16 @@ def call_action(module: str, action: str):
 			raise frappe.PermissionError
 		registry = Registry.current()
 		method = registry.check_permission(module, action)
-		return method()
+		if not has_idempotency_header():
+			return method()
+		return write_idempotency_service().execute(
+			organization=frappe.local.site,
+			account=_active_account(session_user),
+			operation=f"platform_core.api.app_modules.call_action:{module}.{action}",
+			key=read_idempotency_header(),
+			payload=merged_request_payload({"module": module, "action": action}),
+			action=method,
+		)
 	except PermissionError as error:
 		raise frappe.PermissionError from error
 
@@ -100,12 +129,26 @@ def call(module: str, action: str, params: dict | str | None = None, version: st
 	"""Run an action of an open module on the current site.
 
 	With `version`, the handler the module declares for exactly that version runs (CC-180).
+	With an `Idempotency-Key` header, a repeated identical write runs once (CC-179).
 	"""
-	require_session()
+	session_user = require_session()
 	command = ModuleCommand(module, action, _params(params), version)
 	dispatcher = module_dispatcher()
 	module_action = dispatcher.check_permission(command)
-	reply = dispatcher.run(module_action, command)
+	if has_idempotency_header():
+		payload = {"module": command.module, "action": command.action, "params": dict(command.params)}
+		if command.version is not None:
+			payload["version"] = command.version
+		reply = write_idempotency_service().execute(
+			organization=frappe.local.site,
+			account=_active_account(session_user),
+			operation=f"platform_core.api.app_modules.call:{command.module}.{command.action}",
+			key=read_idempotency_header(),
+			payload=merged_request_payload(payload),
+			action=lambda: dispatcher.run(module_action, command),
+		)
+	else:
+		reply = dispatcher.run(module_action, command)
 	headers = getattr(frappe.local, "response_headers", None)
 	if command.version is not None and headers is not None:
 		headers[VERSION_HEADER] = command.version
