@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Verify deliveries independently at the receiver boundary."""
 
 import base64
