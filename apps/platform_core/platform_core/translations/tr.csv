@@ -1353,3 +1353,5 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+Field {0} does not take text suggestions.,{0} alanı metin önerisi almaz.,platform_core.ai
+Invalid text or cursor.,Metin ya da imleç konumu geçersiz.,platform_core.ai

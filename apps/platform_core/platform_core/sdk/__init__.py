@@ -172,3 +172,29 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		if node["mode"] == "suggest" and node["field"] == reply["field"]:
 			return {"type": "text-preview", "field": node["field"], "text": text, "version": expected_version}
 	raise PermissionError("Alan öneriye kapalı")
+
+
+def _suggestable(doc, fieldname) -> bool:
+	return any(node["field"] == fieldname and node["mode"] == "suggest" for node in schema(doc))
+
+
+def complete(doc, fieldname: str, text: str, cursor: int, completer=None) -> dict:
+	"""Suggest one completion at the cursor. The record is not changed here.
+
+	Only a field in suggest mode sends text to the model. The answer is a preview. The user
+	approves it, and the existing suggestion flow saves it.
+	"""
+	from platform_core.ai import fields
+
+	empty = {"type": "text-completion", "field": fieldname, "suggestions": []}
+	if not isinstance(fieldname, str) or not _suggestable(doc, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	field = fields.get_meta(doc.doctype).get_field(fieldname)
+	completer = completer if completer is not None else fields.site_completer()
+	if field is None or completer is None:
+		return empty
+	suggestion = fields.TextCompletionService(completer).suggest(field, text, cursor)
+	# Check access again after the model call. Permissions may change while it runs.
+	if suggestion is None or not _suggestable(doc, fieldname):
+		return empty
+	return dict(empty, suggestions=[suggestion])
