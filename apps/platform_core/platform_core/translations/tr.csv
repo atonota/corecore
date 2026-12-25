@@ -1474,3 +1474,9 @@ Membership is unavailable.,Şu anda üyelik açılamıyor.,platform_core.identit
 The membership limit has been reached.,Planda boş üyelik kalmadı.,platform_core.identity
 No active plan with a valid membership limit is available.,Üye sınırı geçerli olan etkin bir plan bulunamadı.,platform_core.identity
 The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,
+The number is not valid.,Sayı geçerli değil.,shell.number_bounds
+Choose a readable number field.,Okuyabildiğiniz bir sayı alanı seçin.,shell.number_bounds
+{0} must be at least {1}.,{0} en az {1} olmalı.,shell.number_bounds
+{0} must be at most {1}.,{0} en çok {1} olmalı.,shell.number_bounds
+{0} must be between {1} and {2}.,{0} {1} ile {2} arasında olmalı.,shell.number_bounds
+"The limits of {0} are not valid. Ask a System Manager to correct the field definition.","{0} alanının sınırları geçersiz. Alan tanımını düzeltmesi için bir sistem yöneticisine başvurun.",shell.number_bounds

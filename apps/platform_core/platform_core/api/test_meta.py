@@ -95,6 +95,66 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		self.assertEqual(status, 403)
 		self.assertNotIn(b"errors", body)
 
+	def number_limit_field(self, *, permlevel=0):
+		"""A temporary Int field with limits 0 and 10, set by Property Setters (CC-80)."""
+		from frappe.custom.doctype.custom_field.custom_field import create_custom_field
+		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+		frappe.set_user("Administrator")
+		fieldname = "limit_score" if not permlevel else "private_limit_score"
+		field = create_custom_field(
+			DOCTYPE,
+			{
+				"fieldname": fieldname,
+				"fieldtype": "Int",
+				"label": "Limit score",
+				"description": "A sample number with limits.",
+				"permlevel": permlevel,
+			},
+		)
+		self.addCleanup(self.delete_fixture, field)
+		for prop, limit in (("min_value", "0"), ("max_value", "10")):
+			setter = make_property_setter(DOCTYPE, fieldname, prop, limit, "Data")
+			self.addCleanup(self.delete_fixture, setter)
+		frappe.db.commit()
+		frappe.clear_cache(doctype=DOCTYPE)
+		return fieldname
+
+	def check_number(self, sid, fieldname, number):
+		query = urlencode({"doctype": DOCTYPE, "fieldname": fieldname, "number": number})
+		return self.request("/api/method/platform_core.api.meta.check_number?" + query, sid)
+
+	def test_check_number_guest_denied(self):
+		fieldname = self.number_limit_field()
+		status, headers, body = self.check_number(self.reader_sid, fieldname, "10")
+		self.assertEqual(status, 200)
+		self.assertEqual(
+			json.loads(body)["message"],
+			{
+				"doctype": DOCTYPE,
+				"fieldname": fieldname,
+				"value": 10,
+				"minimum": 0,
+				"maximum": 10,
+				"accepted": True,
+			},
+		)
+		self.assertEqual(headers["Cache-Control"], "private, no-store")
+		status, _unused_headers, body = self.check_number(None, fieldname, "10")
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"maximum", body)
+
+	def test_check_number_foreign_data_denied(self):
+		fieldname = self.number_limit_field(permlevel=1)
+		status, _unused_headers, body = self.check_number(self.desk_sid, fieldname, "11")
+		self.assertEqual(status, 200)
+		self.assertFalse(json.loads(body)["message"]["accepted"])
+		status, _unused_headers, body = self.check_number(self.reader_sid, fieldname, "11")
+		self.assertEqual(status, 417)
+		self.assertNotIn(b"maximum", body)
+		status, _unused_headers, _unused_body = self.check_number(self.reader_sid, "title", "1")
+		self.assertEqual(status, 417)
+
 	def test_website_and_desk_users_get_different_fields_and_etags(self):
 		low_status, low_headers, low_body = self.metadata(self.reader_sid)
 		high_status, high_headers, high_body = self.metadata(self.desk_sid)

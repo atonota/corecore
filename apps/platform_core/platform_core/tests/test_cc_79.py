@@ -63,6 +63,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.request_policy",
 			BootstrapQuery=object,
 			MetadataQuery=object,
+			NumberQuery=object,
 			RequiredCheckQuery=object,
 			validate_query=None,
 		),

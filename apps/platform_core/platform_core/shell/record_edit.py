@@ -21,6 +21,7 @@ import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
 from platform_core.audit_history import refuse_audit_history_update
+from platform_core.shell import number_bounds
 from platform_core.shell.error_response import error_response_service
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
@@ -147,6 +148,9 @@ def check_writable(
 			frappe._("You cannot change one of these fields.", context="shell.record_edit"),
 			frappe.PermissionError,
 		)
+	# CC-80: after the write check, so the limits of a field the member cannot change stay hidden.
+	for fieldname, field_value in values.items():
+		number_bounds.check_value(meta.get_field(fieldname), field_value)
 
 
 def unique_field(error: Exception, doctype: str, name: str, values: dict[str, Any]) -> str | None:

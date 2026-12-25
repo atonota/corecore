@@ -3,7 +3,7 @@
 from typing import Literal
 
 import frappe
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError as QueryValidationError
 
 FRAMEWORK_PARAMETERS = {"cmd", "_lang"}
@@ -23,6 +23,11 @@ class RequiredCheckQuery(MetadataQuery):
 	"""CC-79: the form values arrive as a JSON object, or as its text in a form-encoded request."""
 
 	values: dict | str
+
+
+class NumberQuery(MetadataQuery):
+	fieldname: str = Field(max_length=140)
+	number: str = Field(max_length=64)
 
 
 def validate_query(schema: type[BootstrapQuery]) -> None:

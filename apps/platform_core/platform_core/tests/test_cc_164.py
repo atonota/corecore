@@ -70,10 +70,11 @@ def _pydantic_stand_in() -> types.ModuleType:
 		pass
 
 	class FieldSpec:
-		def __init__(self, default=None, ge=None, le=None):
+		def __init__(self, default=None, ge=None, le=None, max_length=None):
 			self.default = default
 			self.ge = ge
 			self.le = le
+			self.max_length = max_length
 
 	class StringConstraints:
 		def __init__(self, strip_whitespace=False, min_length=None, max_length=None, pattern=None):
@@ -85,8 +86,8 @@ def _pydantic_stand_in() -> types.ModuleType:
 	def ConfigDict(**entries):
 		return dict(entries)
 
-	def Field(default=None, ge=None, le=None):
-		return FieldSpec(default=default, ge=ge, le=le)
+	def Field(default=None, ge=None, le=None, max_length=None):
+		return FieldSpec(default=default, ge=ge, le=le, max_length=max_length)
 
 	def _validate_annotated(raw_arg, annotation):
 		origin = typing.get_origin(annotation)

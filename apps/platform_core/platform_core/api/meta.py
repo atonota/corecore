@@ -3,6 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
+from platform_core.shell import number_bounds
 from platform_core.shell.http import conditional_response, require_session
 from platform_core.shell.metadata import check_required, compact_metadata, shared_schema
 from platform_core.shell.metadata import get_doctype as read_doctype
@@ -11,6 +12,7 @@ from platform_core.shell.record_edit import read_values
 from platform_core.shell.request_policy import (
 	BootstrapQuery,
 	MetadataQuery,
+	NumberQuery,
 	RequiredCheckQuery,
 	validate_query,
 )
@@ -50,6 +52,18 @@ def validate_required(doctype: str = "", values: dict | str | None = None, surfa
 	payload = read_doctype(doctype, user, surface=surface)
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	return check_required(payload, form_values)
+
+
+# CC-80: the shared metadata function authorizes the DocType and the field before the comparison.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=240, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def check_number(doctype: str = "", fieldname: str = "", number: str = "", surface: str = "web") -> dict:
+	"""Compare a value with the limits of a readable number field. The value is never written."""
+	user = require_session()
+	validate_query(NumberQuery)
+	payload = read_doctype(doctype, user, surface=surface)
+	frappe.local.response_headers["Cache-Control"] = "private, no-store"
+	return number_bounds.compare(payload, fieldname, number)
 
 
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
