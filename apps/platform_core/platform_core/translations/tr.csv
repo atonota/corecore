@@ -1378,3 +1378,4 @@ Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçen
 Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fazla istek gönderdi. {0} saniye sonra yeniden deneyin.,platform_core.company_rate_limit
 The module did not answer within its time budget.,Modül süre sınırı içinde yanıt vermedi.,platform_core.shell
 Access from this network is not allowed for this company.,Bu şirkete bu ağdan erişilemez.,platform_core.identity.network_policy
+Plan quota exceeded for this action.,Bu işlem için kota sınırı doldu.,
