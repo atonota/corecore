@@ -141,6 +141,14 @@ DROP = (
 # to volume..."). The command's own output begins after this start line.
 OUTPUT_START = "restore-drill-output-starts"
 START_THEN_RUN = 'printf "%s\\n" "$0"; exec "$@"'
+# CC-P177: the text for a command's standard input reaches the container in this variable, by
+# name only (docker compose run -e NAME takes the value from its own environment). printf is a
+# shell builtin, so the text never becomes an argument. The variable is unset before the command.
+STDIN_VARIABLE = "RESTORE_DRILL_STDIN"
+START_THEN_FEED = (
+    'printf "%s\\n" "$0"; printf "%s" "$RESTORE_DRILL_STDIN" | '
+    '{ unset RESTORE_DRILL_STDIN; exec "$@"; }'
+)
 
 # CC-P177: GnuPG reads the key from its standard input and writes the opened part to "$2".
 # A wrong key makes gpg exit with an error and leaves no output file.
@@ -173,19 +181,26 @@ class DrillError(Exception):
 def compose_runner(argv: list[str], stdin: str | None = None) -> str:
     """Run one command in a one-off tenant-web container and return its output.
 
-    The text of stdin goes to the command on its standard input. It is never printed.
+    The text of stdin goes to the command on its standard input. It is never printed and never
+    becomes an argument: it passes through the environment of docker compose for this call only.
     """
-    command = [
-        str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "tenant-web",
-        "sh", "-c", START_THEN_RUN, OUTPUT_START, *argv,
-    ]
+    if stdin is None:
+        command = [
+            str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "tenant-web",
+            "sh", "-c", START_THEN_RUN, OUTPUT_START, *argv,
+        ]
+    else:
+        os.environ[STDIN_VARIABLE] = stdin
+        command = [
+            str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "-e", STDIN_VARIABLE, "tenant-web",
+            "sh", "-c", START_THEN_FEED, OUTPUT_START, *argv,
+        ]
     try:
-        completed = subprocess.run(
-            command, capture_output=True, text=True, check=False,
-            input=stdin if stdin is not None else "",
-        )
+        completed = subprocess.run(command, capture_output=True, text=True, check=False)
     except OSError as error:
         raise DrillError(f"{' '.join(argv[:4])} could not start: {error}") from None
+    finally:
+        os.environ.pop(STDIN_VARIABLE, None)
     if completed.returncode != 0:
         tail = "\n".join(completed.stderr.strip().splitlines()[-5:])
         raise DrillError(f"{' '.join(argv[:4])} exited with {completed.returncode}: {tail}")
@@ -240,12 +255,12 @@ class Keyring:
         if status.st_mode & 0o077:
             raise DrillError(f"Only its owner may read the keyring {path} (mode 0600)")
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            settings = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise DrillError(f"The keyring {path} is not a JSON file") from None
-        if not isinstance(data, dict):
+        if not isinstance(settings, dict):
             raise DrillError(f"The keyring {path} is not a JSON object")
-        return cls(data.get("keys"), data.get("current"))
+        return cls(settings.get("keys"), settings.get("current"))
 
 
 def last_value(output: str) -> str | None:
@@ -811,7 +826,7 @@ class RestoreDrill:
         token: str | None = None,
         target: str | None = None,
         keyring: Keyring | None = None,
-        keep_backup: bool = False,
+        keep_backup_folder: bool = False,
     ) -> dict:
         run = self._runner
         now = self._clock
@@ -907,7 +922,7 @@ class RestoreDrill:
                 marker=marker, file_url=file_url, source_counts=source_counts,
             )
             # The record is written only after every part opened with its key version.
-            if keep_backup:
+            if keep_backup_folder:
                 record = backup_record(
                     token, site, report["started_at"], files, key_version, marker, file_url,
                     source_counts, report["checks"]["file_access"]["source"],
@@ -951,13 +966,13 @@ class RestoreDrill:
         report["status"] = "fail" if evaluate(report) else "pass"
         return report
 
-    def restore_kept_backup(
+    def restore_kept_folder(
         self,
         folder: str,
         *,
         keyring: Keyring | None = None,
         target: str | None = None,
-        keep_backup: bool = False,
+        keep_backup_folder: bool = False,
     ) -> dict:
         """Restore a backup kept by an earlier drill into a new trial site (CC-P177).
 
@@ -1012,7 +1027,7 @@ class RestoreDrill:
         report["recovery"] = timer.snapshot()
 
         def delete_backup_folder() -> bool:
-            if keep_backup or not restored:
+            if keep_backup_folder or not restored:
                 # A backup that did not restore stays for the next try.
                 report["kept_backup"] = folder
                 return False
@@ -1176,10 +1191,10 @@ def run_drill(
     target: str | None = None,
     target_seconds: int = DEFAULT_RECOVERY_TARGET_SECONDS,
     keyring: Keyring | None = None,
-    keep_backup: bool = False,
+    keep_backup_folder: bool = False,
 ) -> dict:
     return RestoreDrill(runner=run, clock=now, target_seconds=target_seconds).run(
-        site, token=token, target=target, keyring=keyring, keep_backup=keep_backup
+        site, token=token, target=target, keyring=keyring, keep_backup_folder=keep_backup_folder
     )
 
 
@@ -1249,12 +1264,12 @@ def main(
         if args.preflight_only:
             report = drill_service.preflight(args.target)
         elif args.from_backup:
-            report = drill_service.restore_kept_backup(
-                args.from_backup, keyring=keyring, target=args.target, keep_backup=args.keep_backup
+            report = drill_service.restore_kept_folder(
+                args.from_backup, keyring=keyring, target=args.target, keep_backup_folder=args.keep_backup
             )
         else:
             report = drill_service.run(
-                args.site, token=token, target=args.target, keyring=keyring, keep_backup=args.keep_backup
+                args.site, token=token, target=args.target, keyring=keyring, keep_backup_folder=args.keep_backup
             )
     except DrillError as error:
         print(f"restore drill refused: {error}", file=sys.stderr)

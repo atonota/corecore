@@ -20,6 +20,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -107,14 +108,14 @@ def write_keyring(folder, current, keys):
 def drill_cli(bench, *arguments):
     """Run the drill from its command line. Return the exit code, the report and the printed text."""
     with tempfile.TemporaryDirectory() as trial:
-        result = Path(trial) / "result.json"
+        result_path = Path(trial) / "result.json"
         out, errors = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(errors):
             code = restore_drill.main(
-                ["--site", SOURCE, "--result", str(result), *arguments],
+                ["--site", SOURCE, "--result", str(result_path), *arguments],
                 runner=bench, now=lambda: NOW, token=DRILL_ID,
             )
-        report = json.loads(result.read_text(encoding="utf-8")) if result.exists() else None
+        report = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else None
         return code, report, out.getvalue() + errors.getvalue()
 
 
@@ -212,8 +213,8 @@ class CcP177EncryptedRestoreTests(unittest.TestCase):
             drill_cli(bench, "--keyring", str(old_ring), "--keep-backup")
             bench.site_key = NEW_KEY
             old_ring.unlink()
-            only_new = write_keyring(trial, "k2", {"k2": NEW_KEY})
-            code, report, printed = drill_cli(bench, "--keyring", str(only_new), "--from-backup", FOLDER)
+            current_only_ring = write_keyring(trial, "k2", {"k2": NEW_KEY})
+            code, report, printed = drill_cli(bench, "--keyring", str(current_only_ring), "--from-backup", FOLDER)
 
         self.assertEqual(code, 1)
         self.assertIn("The keyring has no key of version k1", report["error"])
@@ -324,10 +325,46 @@ class CcP177KeyringTests(unittest.TestCase):
         self.assertNotIn(NEW_KEY, repr(keyring))
         self.assertEqual(keyring.versions, ["k1", "k2"])
 
+    def test_compose_runner_passes_the_key_by_variable_name_only(self):
+        seen = {}
+
+        def run_container(command, **options):
+            seen["command"] = list(command)
+            seen["value"] = os.environ.get(restore_drill.STDIN_VARIABLE)
+            seen["options"] = options
+            printed = "Linking fresh assets to volume...\n" + restore_drill.OUTPUT_START + "\n[GNUPG:] GOODMDC\n"
+            return restore_drill.subprocess.CompletedProcess(command, 0, printed, "")
+
+        with patch.object(restore_drill.subprocess, "run", side_effect=run_container):
+            output = restore_drill.compose_runner(["sh", "-c", restore_drill.OPEN_PART], stdin=OLD_KEY + "\n")
+        self.assertEqual(output, "[GNUPG:] GOODMDC\n")
+        # docker compose takes the value from its own environment; the argument holds the name only.
+        self.assertIn(["-e", restore_drill.STDIN_VARIABLE],
+                      [seen["command"][i:i + 2] for i in range(len(seen["command"]))])
+        self.assertIn(restore_drill.START_THEN_FEED, seen["command"])
+        self.assertNotIn(OLD_KEY, " ".join(seen["command"]))
+        self.assertNotIn("input", seen["options"])
+        self.assertEqual(seen["value"], OLD_KEY + "\n")
+        # The value lives in the environment only during the one call.
+        self.assertNotIn(restore_drill.STDIN_VARIABLE, os.environ)
+
+    def test_compose_runner_without_stdin_keeps_the_plain_command(self):
+        seen = {}
+
+        def run_container(command, **options):
+            seen["command"] = list(command)
+            printed = restore_drill.OUTPUT_START + "\n"
+            return restore_drill.subprocess.CompletedProcess(command, 0, printed, "")
+
+        with patch.object(restore_drill.subprocess, "run", side_effect=run_container):
+            restore_drill.compose_runner(["true"])
+        self.assertNotIn("-e", seen["command"])
+        self.assertIn(restore_drill.START_THEN_RUN, seen["command"])
+
     def test_from_backup_accepts_only_a_drill_folder(self):
         drill = restore_drill.RestoreDrill(runner=FakeBench(), clock=lambda: NOW)
         with self.assertRaisesRegex(restore_drill.DrillError, "kept drill backup"):
-            drill.restore_kept_backup("/home/frappe/frappe-bench/sites/tenant1.localhost")
+            drill.restore_kept_folder("/home/frappe/frappe-bench/sites/tenant1.localhost")
 
     def test_report_without_the_encryption_check_fails(self):
         bench = EncryptingBench(OLD_KEY)
@@ -346,7 +383,7 @@ class CcP177EvidenceTests(unittest.TestCase):
         path = restore_drill.REPOSITORY / "docs" / "evidence" / "cc-p177-encrypted-restore-drill.json"
         self.evidence = json.loads(path.read_text(encoding="utf-8"))
 
-    def test_encrypted_backup_restored_and_old_key_opened_the_old_backup(self):
+    def test_old_key_opened_the_backup_taken_before_the_key_change(self):
         first = self.evidence["CC-P177-A"]
         later = self.evidence["CC-P177-B"]["report"]
         for report in (first, later):

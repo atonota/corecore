@@ -85,3 +85,11 @@ Araç artık GnuPG'nin iki onayını ister. Onaylar `DECRYPTION_OKAY` ve `GOODMD
 Birinci onay parçanın açıldığını gösterir. İkinci onay parçanın bozulmadığını gösterir.
 Onay gelmezse araç parçayı kullanmaz.
 A denemesi bu denetimle `k3` anahtarıyla yeniden koşuldu. Deneme geçti.
+
+## Denetim sonrası deneme
+
+Araç anahtarı kapsayıcıya artık bir ortam değişkeniyle taşır.
+Komut satırı yalnız değişkenin adını taşır. Değişkenin adı `RESTORE_DRILL_STDIN` olur.
+Kapsayıcıdaki kabuk anahtarı GnuPG'nin standart girişine verir.
+Kabuk sonra değişkeni siler.
+A ve B denemeleri bu yolla `k3` anahtarıyla yeniden koşuldu. İki deneme de geçti.
