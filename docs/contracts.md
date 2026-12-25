@@ -1322,6 +1322,10 @@ Site yöneticisi modülün sürüm yükseltmelerini çalıştırır. Aynı çağ
 - Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden yükseltme bir kez çalışır.
 - Yükseltme hatayla durursa sunucu yükseltmenin yazdıklarını geri alır. Kayıt yazılmaz.
 - Sonraki çağrı yarıda kalan yükseltmeyi yeniden çalıştırır. Önceki başarılı yükseltmeler yeniden çalışmaz.
+- Yükseltmenin satırları ve sürüm kaydı tek işlemde saklanır (CC-65). Bu işlem birlikte saklanır ya da birlikte geri alınır.
+- Modülün kodu her satırdan sonra `frappe.db.commit()` çağırabilir. Modül kodu çalışırken sunucu bu çağrıyı yok sayar.
+- Örneğin yükseltme ikinci satırda durursa ilk satır eski değerinde kalır. Modülün sürümü de eski sürümde kalır.
+- Şema değiştiren SQL komutu MariaDB'de kendiliğinden kaydedilir. Bu yüzden yükseltme işlevi şema değiştirmemelidir.
 - Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
 
 ### Modül ayarlarını ayırma (CC-57)

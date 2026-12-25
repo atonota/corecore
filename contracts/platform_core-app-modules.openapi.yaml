@@ -694,6 +694,10 @@ paths:
         Two calls at the same time wait for each other under a site lock. The upgrade runs once.
         When an upgrade stops with an error, the server rolls back its writes and writes no record.
         The error is returned. The next call runs that upgrade again. Earlier successful upgrades stay done.
+        The rows an upgrade changes and its version record are stored in one transaction, or both are dropped (CC-65).
+        While the module code runs, its own commit and rollback calls do nothing. Only the server commits.
+        For example, when an upgrade stops on the second row, the first row and the module version stay unchanged.
+        A schema change commits on its own in MariaDB, so an upgrade function must not change the schema.
         A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
         Only POST is accepted. The call can be repeated safely, so no `Idempotency-Key` header is needed.
       x-yikici: false
