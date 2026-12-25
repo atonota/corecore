@@ -66,23 +66,23 @@ class FixtureCache:
 	def get(self, key):
 		return self.values.get(key)
 
-	def set(self, key, value, ex=None):
-		self.values[key] = value
+	def set(self, key, deadline, ex=None):
+		self.values[key] = deadline
 
 
 _MISSING = object()
 
 
 @contextmanager
-def _local_value(name, value):
+def _local_value(name, replacement):
 	"""Set one frappe.local value for a case and put the old state back.
 
 	patch.object(create=True) would delete a value frappe.local already had.
 	"""
 	previous = getattr(frappe.local, name, _MISSING)
-	setattr(frappe.local, name, value)
+	setattr(frappe.local, name, replacement)
 	try:
-		yield value
+		yield replacement
 	finally:
 		if previous is _MISSING:
 			delattr(frappe.local, name)
@@ -205,10 +205,10 @@ class ModelFailureTests(unittest.TestCase):
 		]
 		for error, code in cases:
 			with self.subTest(error=type(error).__name__, code=code):
-				result = providers.common_failure(error)
-				self.assertIsInstance(result, adapters.GatewayError)
-				self.assertEqual((result.code, str(result)), (code, code))
-				self.assertNotIn(SAMPLE_KEY, repr(result.args))
+				failure = providers.common_failure(error)
+				self.assertIsInstance(failure, adapters.GatewayError)
+				self.assertEqual((failure.code, str(failure)), (code, code))
+				self.assertNotIn(SAMPLE_KEY, repr(failure.args))
 
 
 if __name__ == "__main__":
