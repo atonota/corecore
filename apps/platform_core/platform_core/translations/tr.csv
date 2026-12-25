@@ -1361,3 +1361,4 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+This site is under maintenance. Try saving again after the maintenance window.,Site bakımda. Bakım süresi bitince yeniden kaydedin.,platform_core.maintenance_window

@@ -322,21 +322,33 @@ clear_cache = [
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
+	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
 		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
-		"before_validate": ["platform_core.subscription.guard_document"],
+		"before_validate": [
+			"platform_core.maintenance_window.guard_document",
+			"platform_core.subscription.guard_document",
+		],
 		"validate": [
 			"platform_core.html_sanitize.sanitize_rich_text",
 			# CC-02: a link must point to an existing record of the type in the field schema.
 			"platform_core.sdk.links.check_links",
 		],
-		"before_cancel": ["platform_core.subscription.guard_document"],
+		"before_cancel": [
+			"platform_core.maintenance_window.guard_document",
+			"platform_core.subscription.guard_document",
+		],
 		"before_update_after_submit": [
+			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
-		"before_rename": ["platform_core.subscription.guard_document"],
+		"before_rename": [
+			"platform_core.maintenance_window.guard_document",
+			"platform_core.subscription.guard_document",
+		],
+		"on_trash": ["platform_core.maintenance_window.guard_document"],
 	},
 	"User": {
 		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
