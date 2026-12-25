@@ -209,7 +209,9 @@ def _choose(targets, route, request):
 		choices,
 		now=time(),
 		mode=route.selection_mode if route else "priority",
-		required=frozenset(_json(route.required_capabilities)) if route else frozenset(),
+		# The input types of the request add their own needs to the route's needs (CC-145).
+		required=(frozenset(_json(route.required_capabilities)) if route else frozenset())
+		| providers.input_capabilities(request),
 		seed=secrets.randbits(64),
 	)
 	return [(choice, available[(choice.api, choice.model)]) for choice in sorted_choices]
@@ -404,6 +406,10 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 	# A 429 is an account limit: the request moves to another account.
 	limited_accounts = set()
 	last_denial = None
+	needed = providers.input_capabilities(request)
+	# No model of the route reads this input type, so the request is not sent at all.
+	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
+		raise Denied(400, "unsupported_capability")
 	for candidate, target in _choose(targets, route, request):
 		if target.api.name in failed_apis or (limited_accounts and target.account.name in limited_accounts):
 			continue

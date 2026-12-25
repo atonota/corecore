@@ -252,6 +252,11 @@ BY_TOOL = {
 	"plt_get_doctype_schema": DOCTYPE_SCHEMA,
 	"plt_list_documents": LIST_DOCUMENTS,
 	"plt_get_document": GET_DOCUMENT,
+	"plt_summarize_field": {
+		"type": "object",
+		"required": ["summary", *_PROVENANCE_KEYS],
+		"properties": {"summary": _STRING, **_PROVENANCE},
+	},
 	"plt_run_report": RUN_REPORT,
 	"plt_get_proposal": PROPOSAL_STATE,
 }
