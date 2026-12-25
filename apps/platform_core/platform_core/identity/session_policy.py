@@ -33,6 +33,9 @@
   writes the active membership record into the session data. `before_request` checks the membership
   again on every request. A session of a member whose membership ended or was deleted ends with 401
   `SessionExpired`. Memberships of other companies, and their sites, stay open.
+- A company may limit its site to its own networks (CC-205, `network_policy`). `before_request` checks the
+  client address that the server reports on every request of a signed-in user. A request from another
+  network gets 403 `PermissionError`. A forged forwarding header cannot change the address.
 """
 
 import re
@@ -41,7 +44,7 @@ import time
 import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
-from platform_core.identity import site_membership
+from platform_core.identity import network_policy, site_membership
 from platform_core.shell.api import forget_user_bootstrap
 from platform_core.site_guard import bind_current_session, verify_current_request
 
@@ -353,6 +356,8 @@ def before_request() -> None:
 		return
 	verify_current_request(after_auth=False)
 	sid, user = session.get("sid"), session.get("user")
+	# CC-205: a signed-in user reaches the site only from the company's networks, token identities too.
+	network_policy.enforce(request, user)
 	# Important finding 1 in the merge review: check cookie sessions even with an Authorization header.
 	# Token identities (service and mobile) carry no session record: their sid is "Guest", or the user
 	# name for Frappe API keys (frappe/auth.py validate_auth_via_api_keys).
