@@ -173,6 +173,22 @@ x-site-settings:
         active `PLT Organization Membership` record of this organization. When that membership ends or is
         deleted, the next request of the open session gets 401 and `SessionExpired`. Other companies' sites stay open.
         If it is empty, no membership is checked.
+    - key: enterprise_allowed_networks
+      example: ["198.51.100.0/24", "2001:db8:10::/48"]
+      required: false
+      note: |
+        The company's own networks as CIDR text (CC-205). It lives only on the server and never comes from the request.
+        Every request of a signed-in user, cookie or token, must come from one of these networks.
+        Another network gets 403 and `PermissionError`. The session stays open. Guest requests are not checked.
+        The client address is the TCP peer of the server. `frappe.local.request_ip`, `Forwarded` and `X-Real-IP` are never read.
+        If it is missing or empty, no network is checked. A value that cannot be read closes the site to every network.
+    - key: enterprise_trusted_proxies
+      example: ["10.20.0.5"]
+      required: false
+      note: |
+        Reverse proxy addresses or networks in front of the site (CC-205). Only when the TCP peer is one of them,
+        `X-Forwarded-For` is read from right to left. The first hop that is not a trusted proxy is the client.
+        Values left of that hop come from the client and are ignored. Never list a public client network here.
     - key: identity_brand_name
       example: <PRODUCT_NAME>
       required: true
