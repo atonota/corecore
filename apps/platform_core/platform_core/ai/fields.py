@@ -1559,3 +1559,115 @@ def offer_field_changes(doc, proposed_changes: dict[str, Any]) -> dict[str, Any]
 def decide_field_changes(doc, offer: dict[str, Any], accepted=(), rejected=()) -> dict[str, Any]:
 	"""Apply only the accepted changes of an offer. Rejected and undecided changes are not sent."""
 	return field_change_approval_service().decide(doc, offer, accepted=accepted, rejected=rejected)
+
+
+# CC-111: one completion suggestion for free text at the cursor.
+COMPLETION_CONTEXT_CHARS = 200
+# Frappe stores a Data field in varchar(140) unless the field sets its own length.
+DEFAULT_TEXT_LENGTHS = {"Data": 140, "Small Text": 4096, "Text": 4096}
+COMPLETION_FIELD_TYPES = frozenset(DEFAULT_TEXT_LENGTHS)
+
+
+@dataclass(frozen=True, slots=True)
+class CursorContext:
+	"""Text around the cursor that may go to the model, and the room left in the field."""
+
+	before: str
+	after: str
+	room: int
+
+
+class TextCompletionService:
+	"""Ask the model for one completion at the cursor. The service never writes the record.
+
+	The completer receives only the context window and the room left. It returns one string.
+	A suggestion that does not fit the field's length is dropped as a whole, so no overflowing
+	text can reach the record. Text values are never logged.
+	"""
+
+	def __init__(self, completer, window: int = COMPLETION_CONTEXT_CHARS):
+		if not callable(completer):
+			raise TypeError("TextCompletionService requires a callable completer.")
+		if type(window) is not int or window < 1:
+			raise ValueError("The context window must be a positive integer.")
+		self._completer = completer
+		self._window = window
+
+	@staticmethod
+	def max_length(field) -> int:
+		fieldtype = getattr(field, "fieldtype", None)
+		if fieldtype not in COMPLETION_FIELD_TYPES:
+			raise ToolDenied(
+				"field_not_permitted",
+				_("Field {0} does not take text suggestions.", context=CONTEXT).format(
+					getattr(field, "fieldname", "")
+				),
+			)
+		declared = getattr(field, "length", 0)
+		if type(declared) is int and 0 < declared:
+			return min(declared, DEFAULT_TEXT_LENGTHS[fieldtype])
+		return DEFAULT_TEXT_LENGTHS[fieldtype]
+
+	def context(self, text: str, cursor: int, max_length: int) -> CursorContext:
+		if not isinstance(text, str) or type(cursor) is not int or not 0 <= cursor <= len(text):
+			raise ToolDenied("invalid_arguments", _("Invalid text or cursor.", context=CONTEXT))
+		return CursorContext(
+			text[max(0, cursor - self._window) : cursor],
+			text[cursor : cursor + self._window],
+			max(0, max_length - len(text)),
+		)
+
+	def suggest(self, field, text: str, cursor: int) -> str | None:
+		"""Return one suggestion that fits the field, or None."""
+		window = self.context(text, cursor, self.max_length(field))
+		if window.room == 0 or not window.before.strip():
+			return None
+		try:
+			suggestion = self._completer(window)
+		except TimeoutError:
+			return None
+		if not isinstance(suggestion, str):
+			return None
+		suggestion = suggestion.rstrip()
+		if not suggestion.strip() or len(suggestion) > window.room:
+			return None
+		if getattr(field, "fieldtype", None) == "Data" and any(ch in suggestion for ch in "\r\n"):
+			return None
+		if any(ord(ch) < 32 and ch not in "\r\n\t" for ch in suggestion):
+			return None
+		return suggestion
+
+
+class GatewayCompleter:
+	"""Send the cursor context to the site's completion route on the model gateway."""
+
+	def __init__(self, route: str, complete=None):
+		if not isinstance(route, str) or not route.strip():
+			raise ValueError("A completion route is required.")
+		self._route = route
+		self._complete = complete
+
+	def __call__(self, window: CursorContext) -> str | None:
+		complete = self._complete
+		if complete is None:
+			from platform_core.model_gateway import api as gateway_api
+
+			complete = gateway_api.complete
+		system = (
+			"Continue the user's text at the cursor. Reply with only the missing words. "
+			f"Use at most {window.room} characters. Do not repeat the text."
+		)
+		user = f"<before>{window.before}</before><after>{window.after}</after>"
+		# A refused call raises the gateway's own error. Nothing reaches the record.
+		response = complete(
+			self._route,
+			[{"role": "system", "content": system}, {"role": "user", "content": user}],
+			limit=min(256, max(1, window.room)),
+		)
+		return response.get("text") if isinstance(response, dict) else None
+
+
+def site_completer():
+	"""The production completer, or None when the site has no completion route."""
+	route = (getattr(frappe, "conf", None) or {}).get("ai_text_completion_route")
+	return GatewayCompleter(route) if isinstance(route, str) and route.strip() else None
