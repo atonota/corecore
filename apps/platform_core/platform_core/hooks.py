@@ -214,6 +214,9 @@ website_user_allowed_methods = [
 	"platform_core.api.access.open_record_link",
 	"platform_core.api.access.revoke_record_link",
 	"platform_core.api.access.request_record_access",
+	# CC-189: the service checks the session user against the record of the file on every read.
+	"platform_core.api.access.create_file_download_link",
+	"platform_core.api.access.download_file",
 	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.

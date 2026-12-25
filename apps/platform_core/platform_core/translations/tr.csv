@@ -1386,3 +1386,5 @@ Application,Başvuru,PLT Company Address
 Identifier of the application that holds the address. Only this application gets the address.,Adresi alan başvurunun kimliği. Adresi yalnız bu başvuru alır.,PLT Company Address
 Reserved At,Ayrılma zamanı,PLT Company Address
 Date and time when the address was reserved.,Adresin ayrıldığı tarih ve saat.,PLT Company Address
+This download address is not valid.,Bu indirme adresi geçerli değil.,
+This download address has expired.,Bu indirme adresinin süresi doldu.,
