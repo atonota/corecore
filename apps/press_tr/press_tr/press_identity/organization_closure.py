@@ -50,9 +50,26 @@ def open_teams(user: str, *, exclude: frozenset[str] = frozenset()) -> set[str]:
 	return set(frappe.get_all("Team", filters={"name": ["in", sorted(teams)], "enabled": 1}, pluck="name"))
 
 
+def closed_teams(teams: set[str]) -> set[str]:
+	"""The teams that a CC-30 closure closed and that are still disabled.
+
+	Press disables a team for other reasons too, for example its own account disable flow. Those
+	teams have no closure record, so their people keep Press's own reactivation path.
+	"""
+	if not teams:
+		return set()
+	# list-limit: the closure records of one person's teams.
+	recorded = set(frappe.get_all(CLOSURE_DOCTYPE, filters={"team": ["in", sorted(teams)]}, pluck="team"))
+	if not recorded:
+		return set()
+	# list-limit: the teams of one person.
+	return set(frappe.get_all("Team", filters={"name": ["in", sorted(recorded)], "enabled": 0}, pluck="name"))
+
+
 def only_closed_teams(user: str) -> bool:
-	"""True when the person belongs to teams and every one of them is closed."""
-	return bool(user_teams(user)) and not open_teams(user)
+	"""True when the person belongs to teams and a closure closed every one of them."""
+	teams = user_teams(user)
+	return bool(teams) and closed_teams(teams) == teams
 
 
 def require_open_organization(user: str) -> None:
@@ -70,7 +87,7 @@ def guard_request() -> None:
 	if request is not None and request.path.rstrip("/") in LOGOUT_PATHS:
 		return
 	team = frappe.get_request_header(TEAM_HEADER)
-	if team and frappe.db.exists("Team", {"name": team, "enabled": 0}):
+	if isinstance(team, str) and team and closed_teams({team}):
 		deny()
 	if only_closed_teams(user):
 		deny()
@@ -79,24 +96,40 @@ def guard_request() -> None:
 class FrappeSessionStore:
 	"""Open Frappe sessions of one person and their Keycloak session mappings."""
 
-	def sids(self, user: str) -> list[str]:
-		sessions = frappe.qb.DocType("Sessions")
-		rows = frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user == user).run()
-		return [row[0] for row in rows]
+	PAGE_SIZE = 100
 
-	def revoke(self, sid: str, user: str) -> None:
-		from frappe.sessions import delete_session
+	def revoke_all(self, user: str) -> int:
+		"""Delete the person's sessions in the closure transaction.
 
-		delete_session(sid=sid, user=user, reason=CLOSURE_REASON)
+		frappe.sessions.delete_session commits after each session. That would commit the closure
+		halfway and release the Team lock. Like anonymization.close_account, this deletes the
+		rows in the open transaction and clears the session cache after the commit.
+		"""
+		from press_tr.press_identity.anonymization import clear_session_cache
+
+		table = frappe.qb.DocType("Sessions")
+		count = 0
+		while sessions := (
+			frappe.qb.from_(table)
+			.select(table.sid)
+			.where(table.user == user)
+			.orderby(table.sid)
+			.limit(self.PAGE_SIZE)
+			.run(pluck=True)
+		):
+			frappe.db.delete("Sessions", {"sid": ["in", sessions]})
+			frappe.db.after_commit.add(lambda sids=tuple(sessions): clear_session_cache(user, sids))
+			count += len(sessions)
+		frappe.db.after_commit.add(lambda: clear_session_cache(user, ()))
+		return count
 
 	def forget_mappings(self, user: str) -> None:
-		link = frappe.db.get_value("PTR Identity Link", {"user": user}, "name")
-		if not link:
-			return
-		for names in session_mapping_pages({"identity_link": link}):
-			for name in names:
-				# ignore-permissions: a verified identity-sync closure removes the internal session mappings of a person whose every organization is closed.
-				frappe.delete_doc(SESSION_MAPPING_DOCTYPE, name, ignore_permissions=True)
+		# list-limit: the identity links of one person.
+		for link in frappe.get_all("PTR Identity Link", filters={"user": user}, pluck="name"):
+			for names in session_mapping_pages({"identity_link": link}):
+				for name in names:
+					# ignore-permissions: a verified identity-sync closure removes the internal session mappings of a person whose every organization is closed.
+					frappe.delete_doc(SESSION_MAPPING_DOCTYPE, name, ignore_permissions=True)
 
 
 class OrganizationClosure:
@@ -108,6 +141,7 @@ class OrganizationClosure:
 
 	def close(self, team: str, organization_id: str) -> dict:
 		# Retention rules decide when data is deleted. A closure only stops access.
+		was_open = bool(frappe.db.get_value("Team", team, "enabled"))
 		frappe.db.set_value("Team", team, "enabled", 0)
 		revoked, kept = 0, 0
 		closed = frozenset({team})
@@ -117,19 +151,30 @@ class OrganizationClosure:
 				# team for that session, and guard_request refuses its header.
 				kept += 1
 				continue
-			for sid in self.sessions.sids(user):
-				self.sessions.revoke(sid, user)
-				revoked += 1
+			revoked += self.sessions.revoke_all(user)
 			self.sessions.forget_mappings(user)
-		return self.record(team, organization_id, revoked, kept)
+		return self.record(team, organization_id, revoked, kept, was_open=was_open)
 
-	def record(self, team: str, organization_id: str, revoked: int, kept: int) -> dict:
+	def record(self, team: str, organization_id: str, revoked: int, kept: int, *, was_open: bool) -> dict:
 		existing = frappe.db.get_value(
 			CLOSURE_DOCTYPE,
 			{"team": team},
 			["name", "revoked_session_count", "kept_member_count"],
 			as_dict=True,
 		)
+		if existing and was_open:
+			# The team was opened again after an earlier closure. This is a new closure.
+			frappe.db.set_value(
+				CLOSURE_DOCTYPE,
+				existing.name,
+				{
+					"organization_id": organization_id,
+					"closed_at": self.clock(),
+					"revoked_session_count": revoked,
+					"kept_member_count": kept,
+				},
+			)
+			return self.result(team, existing.name, revoked, kept, repeated=False)
 		if existing:
 			# A repeated event keeps the first record. It adds only sessions that it revoked now.
 			if revoked:

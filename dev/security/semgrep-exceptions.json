@@ -51,7 +51,7 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "0b5104d1e945868697aa4d71a7f6880b76f1c82b8313f03d32fefa2d2f1aa61f",
+  "sha256": "5b1c43bf183d1c06e7b6d12df3363718c71f3ec6ee4d12e75f0e5a37fbfae877",
   "reviewNote": "25 Aralık 2026. CC-30 kurum kapanışı eklendi. api/auth.py, api/identity.py, hooks.py, service.py ve yeni organization_closure.py yeniden incelendi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
@@ -225,13 +225,13 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 262,
+      "line": 265,
       "reason": "Validates the Identity Sync service identity and issuer before anonymization."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 288,
+      "line": 291,
       "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
@@ -297,13 +297,13 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
-      "line": 99,
-      "reason": "A verified Identity Sync closure removes only the internal Keycloak session mappings of a person whose every organization is closed (CC-30). PTR Keycloak Session has no DocType permissions."
+      "line": 132,
+      "reason": "A verified Identity Sync closure removes only the internal Keycloak session mappings of a person whose every organization is closed (CC-30). PTR Keycloak Session has no DocType permissions. Sessions rows are deleted in the same transaction and the cache is cleared after commit."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
-      "line": 154,
+      "line": 199,
       "reason": "A verified Identity Sync closure writes the internal closure record of the team it closed (CC-30). Only System Manager can read the record."
     }
   ],

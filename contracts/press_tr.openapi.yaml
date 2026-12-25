@@ -341,7 +341,7 @@ paths:
     post:
       operationId: closeOrganization
       summary: Stop access for a closed Keycloak organization.
-      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
       security:
         - identitySync: []
       requestBody:
@@ -406,6 +406,8 @@ paths:
                             description: True when an earlier event already recorded this closure.
         "403":
           description: Service identity or organization identifier was rejected.
+        "409":
+          description: Another request is updating this organization. Retry the same request.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.identity.list_identities:

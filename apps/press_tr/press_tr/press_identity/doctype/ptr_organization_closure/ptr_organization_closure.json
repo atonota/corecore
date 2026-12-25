@@ -31,18 +31,16 @@
    "label": "Organization ID",
    "length": 255,
    "read_only": 1,
-   "reqd": 1,
-   "set_only_once": 1
+   "reqd": 1
   },
   {
-   "description": "Time when Press closed the team.",
+   "description": "Time of the latest closure of the team.",
    "fieldname": "closed_at",
    "fieldtype": "Datetime",
    "in_list_view": 1,
    "label": "Closed At",
    "read_only": 1,
-   "reqd": 1,
-   "set_only_once": 1
+   "reqd": 1
   },
   {
    "description": "Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.",

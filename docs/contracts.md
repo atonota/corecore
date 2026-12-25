@@ -569,6 +569,9 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
   - Kapalı kurumun üyesi yeniden giriş yaparsa Press girişi reddeder.
   - Press sonucu “PTR Organization Closure” kaydına yazar. Aynı olay yeniden gelirse ikinci kayıt açılmaz.
   - Takım bulunamazsa Press 200 döner. Yanıtta `team` boş, `closed` yanlış olur.
+  - Kurum yeniden açılıp sonra kapanırsa Press aynı kaydı günceller.
+  - Press takımı başka bir nedenle kapatmış olabilir. Örneğin hesap sahibi hesabını kapatmıştır. Kapanış kaydı olmayan takım kapanmış kurum sayılmaz.
+  - Başka bir istek aynı kurumu güncelliyorsa Press 409 döner. identity-sync aynı isteği yeniden gönderir.
 
 ### Press kullanıcısını anonim yapma
 

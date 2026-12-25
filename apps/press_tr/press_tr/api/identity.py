@@ -256,7 +256,10 @@ def close_organization(issuer: str, organization_id: Any = None) -> dict[str, An
 	doc = lock_team(organization_id)
 	if doc is None:
 		return {"team": None, "closed": False}
-	return OrganizationClosure().close(doc.name, organization_id)
+	try:
+		return OrganizationClosure().close(doc.name, organization_id)
+	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+		raise Conflict(_("Another request is updating this organization. Try again.", context="press_tr"))
 
 
 @frappe.whitelist(methods=["POST"])

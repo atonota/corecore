@@ -29,6 +29,14 @@ class PermissionDenied(Exception):
 	pass
 
 
+class Conflict(Exception):
+	pass
+
+
+class Deadlock(Exception):
+	pass
+
+
 class FakePress:
 	"""Teams, members, sessions and closure records of one Press site."""
 
@@ -49,6 +57,7 @@ class FakePress:
 		self.mappings = {}
 		self.records = {}
 		self.revoked = []
+		self.clock_time = datetime(2026, 12, 25, 10, 0)
 
 	def sign_in(self, user, sid):
 		self.sessions[sid] = user
@@ -72,24 +81,50 @@ class FakePress:
 			return SimpleNamespace(**row) if row else None
 		raise AssertionError(doctype)
 
-	def set_value(self, doctype, name, field, value):
+	def set_value(self, doctype, name, field, value=None):
+		values = field if isinstance(field, dict) else {field: value}
+		if doctype == "Team" and self.teams[name].get("busy"):
+			# Another transaction holds the row. MariaDB gives up with a lock wait timeout.
+			raise Deadlock(name)
 		if doctype == "Team":
-			self.teams[name][field] = value
+			self.teams[name].update(values)
 		elif doctype == CLOSURE_DOCTYPE:
-			self.records[name][field] = value
+			self.records[name].update(values)
 		else:
 			raise AssertionError(doctype)
 
-	def exists(self, doctype, filters):
-		if doctype != "Team":
+	def delete(self, doctype, filters):
+		"""frappe.db.delete inside the open transaction."""
+		if doctype != "Sessions":
 			raise AssertionError(doctype)
-		team = self.teams.get(filters["name"])
-		return bool(team) and team["enabled"] == filters["enabled"]
+		operator, sids = filters["sid"]
+		if operator != "in":
+			raise AssertionError(operator)
+		for sid in sids:
+			del self.sessions[sid]
+			self.revoked.append(sid)
+
+	def commit(self):
+		callbacks, self.after_commit = self.after_commit, []
+		for callback in callbacks:
+			callback()
+
+	def mapping_pages(self, filters):
+		names = sorted(name for name, link in self.mappings.items() if link == filters["identity_link"])
+		if names:
+			yield names
+
+	def delete_doc(self, doctype, name, ignore_permissions=False):
+		if doctype != "PTR Keycloak Session" or not ignore_permissions:
+			raise AssertionError(doctype)
+		del self.mappings[name]
 
 	# frappe.get_all
 
 	def get_all(self, doctype, filters=None, pluck=None, **kwargs):
 		if doctype == "Team Member":
+			if filters.get("parenttype") != "Team":
+				raise AssertionError(filters)
 			if "parent" in filters:
 				return list(self.members.get(filters["parent"], []))
 			return [team for team, users in self.members.items() if filters["user"] in users]
@@ -98,6 +133,11 @@ class FakePress:
 				return [name for name, team in self.teams.items() if team["user"] == filters["user"]]
 			names = filters["name"][1]
 			return [name for name in names if self.teams[name]["enabled"] == filters["enabled"]]
+		if doctype == CLOSURE_DOCTYPE:
+			teams = filters["team"][1]
+			return [row["team"] for row in self.records.values() if row["team"] in teams]
+		if doctype == "PTR Identity Link":
+			return [self.links[filters["user"]]]
 		raise AssertionError(doctype)
 
 	def get_doc(self, doctype, name=None, for_update=False):
@@ -116,22 +156,53 @@ class FakePress:
 		raise AssertionError(doctype)
 
 
-class FakeSessionStore:
+class Column:
+	def __init__(self, name):
+		self.name = name
+
+	def __eq__(self, value):
+		return (self.name, value)
+
+	__hash__ = None
+
+
+class FakeQueryBuilder:
+	"""The few frappe.qb calls that read the Sessions table."""
+
 	def __init__(self, press):
 		self.press = press
 
-	def sids(self, user):
-		return sorted(sid for sid, owner in self.press.sessions.items() if owner == user)
+	def DocType(self, name):
+		if name != "Sessions":
+			raise AssertionError(name)
+		return SimpleNamespace(sid=Column("sid"), user=Column("user"))
 
-	def revoke(self, sid, user):
-		if self.press.sessions.pop(sid) != user:
-			raise AssertionError(f"session {sid} belongs to another user")
-		self.press.revoked.append(sid)
+	def from_(self, table):
+		press = self.press
 
-	def forget_mappings(self, user):
-		link = self.press.links[user]
-		for name in [name for name, owner in self.press.mappings.items() if owner == link]:
-			del self.press.mappings[name]
+		class Query:
+			user = None
+			size = None
+
+			def select(self, *columns):
+				return self
+
+			def where(self, condition):
+				self.user = condition[1]
+				return self
+
+			def orderby(self, *columns):
+				return self
+
+			def limit(self, size):
+				self.size = size
+				return self
+
+			def run(self, pluck=False):
+				sids = sorted(sid for sid, owner in press.sessions.items() if owner == self.user)
+				return sids[: self.size]
+
+		return Query()
 
 
 def load(name, path):
@@ -155,7 +226,7 @@ class OrganizationClosureTest(unittest.TestCase):
 		framework._ = lambda text, context=None: text
 		framework.PermissionError = PermissionDenied
 		framework.ValidationError = type("ValidationError", (Exception,), {})
-		framework.QueryDeadlockError = type("QueryDeadlockError", (Exception,), {})
+		framework.QueryDeadlockError = Deadlock
 		framework.QueryTimeoutError = type("QueryTimeoutError", (Exception,), {})
 
 		def throw(message, exception=framework.ValidationError, title=None):
@@ -167,13 +238,18 @@ class OrganizationClosureTest(unittest.TestCase):
 		framework.local = SimpleNamespace(flags=SimpleNamespace(press_identity_sync=True))
 		framework.request = SimpleNamespace(path="/api/method/press.api.site.all")
 		framework.get_request_header = lambda name, default=None: self.headers.get(name, default)
+		self.press.after_commit = []
+		self.cache_cleared = []
 		framework.db = SimpleNamespace(
 			get_value=self.press.get_value,
 			set_value=self.press.set_value,
-			exists=self.press.exists,
+			delete=self.press.delete,
+			after_commit=SimpleNamespace(add=lambda callback: self.press.after_commit.append(callback)),
 			transaction_writes=0,
 			rollback=lambda: None,
 		)
+		framework.delete_doc = self.press.delete_doc
+		framework.qb = FakeQueryBuilder(self.press)
 		framework.get_all = self.press.get_all
 		framework.get_doc = self.press.get_doc
 		self.framework = framework
@@ -197,19 +273,19 @@ class OrganizationClosureTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": framework,
-				"frappe.utils": stub("frappe.utils", now_datetime=lambda: datetime(2026, 12, 25, 10, 0)),
+				"frappe.utils": stub("frappe.utils", now_datetime=lambda: self.press.clock_time),
 				"frappe.query_builder": stub("frappe.query_builder"),
 				"frappe.query_builder.functions": stub("frappe.query_builder.functions", Cast=None),
 				"redis": stub("redis"),
 				"redis.exceptions": stub("redis.exceptions", LockNotOwnedError=Exception),
 				"werkzeug": stub("werkzeug"),
-				"werkzeug.exceptions": stub("werkzeug.exceptions", Conflict=Exception),
+				"werkzeug.exceptions": stub("werkzeug.exceptions", Conflict=Conflict),
 				"press_tr": stub("press_tr", __path__=[]),
 				"press_tr.press_identity": stub("press_tr.press_identity", __path__=[]),
 				"press_tr.press_identity.sessions": stub(
 					"press_tr.press_identity.sessions",
 					SESSION_MAPPING_DOCTYPE="PTR Keycloak Session",
-					session_mapping_pages=None,
+					session_mapping_pages=self.press.mapping_pages,
 				),
 				"press_tr.press_identity.accounts": stub(
 					"press_tr.press_identity.accounts", disable_user=None
@@ -217,6 +293,7 @@ class OrganizationClosureTest(unittest.TestCase):
 				"press_tr.press_identity.anonymization": stub(
 					"press_tr.press_identity.anonymization",
 					RECORD_PAGE_SIZE=100,
+					clear_session_cache=lambda user, sids: self.cache_cleared.append((user, sids)),
 					anonymize_linked_user=None,
 					iter_named_rows=None,
 				),
@@ -241,7 +318,6 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.closure = load(
 			"press_tr.press_identity.organization_closure", APP / "press_identity" / "organization_closure.py"
 		)
-		self.closure.FrappeSessionStore = lambda: FakeSessionStore(self.press)
 		self.identity_api = load("press_tr.api.identity", APP / "api" / "identity.py")
 
 	def close_event(self, organization_id):
@@ -249,7 +325,10 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.framework.session.user = "identity-sync@example.test"
 		self.framework.local.flags.press_identity_sync = True
 		try:
-			return self.identity_api.close_organization(issuer=ISSUER, organization_id=organization_id)
+			result = self.identity_api.close_organization(issuer=ISSUER, organization_id=organization_id)
+			# The request ends with a commit. Frappe then runs the after-commit callbacks.
+			self.press.commit()
+			return result
 		finally:
 			self.framework.local.flags.press_identity_sync = False
 
@@ -335,6 +414,46 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.sign_in("shared@example.test")
 		self.assertEqual(self.press.teams["team-b"]["enabled"], 1)
 		self.assertEqual([r["team"] for r in self.press.records.values()], ["team-a"])
+
+	def test_closure_deletes_sessions_in_its_transaction_and_clears_the_cache_after_commit(self):
+		self.framework.local.flags.press_identity_sync = True
+		self.identity_api.close_organization(issuer=ISSUER, organization_id="org-a")
+		# The rows are gone in the open transaction. The session cache waits for the commit.
+		self.assertNotIn("sid-owner-a", self.press.sessions)
+		self.assertEqual(self.cache_cleared, [])
+		self.press.commit()
+		self.assertIn(("owner-a@example.test", ("sid-owner-a",)), self.cache_cleared)
+		self.assertIn(("member-a@example.test", ("sid-member-a",)), self.cache_cleared)
+		self.assertFalse([user for user, _sids in self.cache_cleared if user == "owner-b@example.test"])
+
+	def test_team_disabled_by_press_for_another_reason_is_not_a_closure(self):
+		# Press's own account disable sets enabled = 0 without a closure record. The owner must
+		# still sign in to reach Press's reactivation flow.
+		self.press.teams["team-a"]["enabled"] = 0
+		self.sign_in("owner-a@example.test")
+		self.request_as("owner-a@example.test", "sid-owner-a", team="team-a")
+		self.assertIn("sid-owner-a", self.press.sessions)
+
+	def test_closure_after_a_reopen_updates_the_record(self):
+		self.close_event("org-a")
+		self.press.teams["team-a"]["enabled"] = 1
+		self.sign_in("owner-a@example.test")
+		self.press.clock_time = datetime(2026, 12, 26, 9, 0)
+		result = self.close_event("org-a")
+		self.assertFalse(result["repeated"])
+		self.assertEqual(result["revoked_sessions"], 1)
+		self.assertEqual(len(self.press.records), 1)
+		record = next(iter(self.press.records.values()))
+		self.assertEqual(record["revoked_session_count"], 1)
+		self.assertEqual(record["closed_at"], datetime(2026, 12, 26, 9, 0))
+		with self.assertRaises(PermissionDenied):
+			self.sign_in("owner-a@example.test")
+
+	def test_busy_organization_returns_conflict(self):
+		self.framework.local.flags.press_identity_sync = True
+		self.press.teams["team-a"]["busy"] = True
+		with self.assertRaises(Conflict):
+			self.identity_api.close_organization(issuer=ISSUER, organization_id="org-a")
 
 	def test_closure_event_needs_the_identity_sync_service(self):
 		self.framework.local.flags.press_identity_sync = False
