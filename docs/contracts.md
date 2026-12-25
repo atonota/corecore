@@ -1278,6 +1278,28 @@ Site yöneticisi modülün kurulum adımlarını çalıştırır. Aynı çağrı
 - Sonraki çağrı yarıda kalan adımı yeniden çalıştırır. Önceki başarılı adımlar yeniden çalışmaz.
 - Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
 
+### Modülün eklediği alanları kaydetme (CC-62)
+
+Site yöneticisi modülün eklediği alanları kaydeder. Alanlar ilgili kayıt türünün tanımına katılır.
+
+`POST /api/method/platform_core.api.app_modules.register_module_fields`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "etiket"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül alanlarını kendi `hooks.py` dosyasındaki `app_module_fields` sözlüğüne yazar.
+- Örneğin `app_module_fields = {"Note": [{"fieldname": "summary", "fieldtype": "Data", "label": "Summary"}]}` yazılır.
+- Sunucu alan adının önüne modül adını koyar. Örneğin `summary` alanı `etiket_summary` olur.
+- Alan kayıt türüne uygulama alanı olarak eklenir. Kiracı bu alanı değiştiremez ve silemez.
+- Sunucu önce bütün alanları denetler. Tek bir alan geçersizse hiçbir alan yazılmaz.
+- Alanın tam adı ya da yalın adı yerleşik bir alanla aynıysa çağrı reddedilir. Yerleşik tür değişmez.
+- Alanın küçük harfli bir adı ve bir etiketi olmalıdır.
+- Alan türü yalın bir tür olmalıdır. Örneğin `Data`, `Int` ya da `Select` kullanılır.
+- Sır, kod, bağlantı, tablo ve dosya türü reddedilir.
+- Hedef tür sitede bulunan bir iş türü olmalıdır. Tekil tür, alt tablo ve parola alanlı tür reddedilir.
+- `frappe` ve `platform_core` türleri reddedilir. Böylece modül çekirdeği değiştirmez.
+- Daha önce eklenen alan olduğu gibi kalır. Bu yüzden çağrı güvenle tekrarlanabilir.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
 ### Modül ayarlarını ayırma (CC-57)
 
 Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.

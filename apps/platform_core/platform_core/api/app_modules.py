@@ -12,6 +12,7 @@ from platform_core.shell.app_modules import (
 	InstalledModule,
 	LocalModuleDispatcher,
 	ModuleCommand,
+	ModuleFields,
 	ModuleSettings,
 	ModuleSetup,
 	SetupLedger,
@@ -156,3 +157,12 @@ def set_module_setting(module: str, key: str, setting_value: str | int | float |
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return ModuleSettings(module, frappe.local.site).set(key, setting_value)
+
+
+# CC-62: frappe.only_for limits this to the System Manager. It writes only the module's own fields.
+@frappe.whitelist(methods=["POST"])
+def register_module_fields(module: str) -> dict:
+	"""Merge the fields a module declares into the record types of the current site. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return ModuleFields(module).register()

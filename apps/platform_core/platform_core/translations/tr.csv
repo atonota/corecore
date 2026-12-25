@@ -1388,3 +1388,4 @@ Reserved At,Ayrılma zamanı,PLT Company Address
 Date and time when the address was reserved.,Adresin ayrıldığı tarih ve saat.,PLT Company Address
 This download address is not valid.,Bu indirme adresi geçerli değil.,
 This download address has expired.,Bu indirme adresinin süresi doldu.,
+The module cannot add the field {0} to {1}.,Modül {0} alanını {1} türüne ekleyemez.,platform_core.shell

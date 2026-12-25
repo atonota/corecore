@@ -1343,6 +1343,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-189 reads the file of a temporary download address; the signed address expires after one minute. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.register_module_fields",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-62). Merges the fields a module declares into business record types; a built-in field name is refused. No panel call."
     }
   ],
   "desk": [
