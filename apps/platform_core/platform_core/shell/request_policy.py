@@ -16,6 +16,13 @@ class BootstrapQuery(BaseModel):
 class MetadataQuery(BootstrapQuery):
 	doctype: str
 	surface: Literal["web", "mobile"] = "web"
+	purpose: Literal["display", "export"] = "display"
+
+
+class RequiredCheckQuery(MetadataQuery):
+	"""CC-79: the form values arrive as a JSON object, or as its text in a form-encoded request."""
+
+	values: dict | str
 
 
 def validate_query(schema: type[BootstrapQuery]) -> None:

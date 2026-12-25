@@ -772,7 +772,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
   - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
 
-- **O-78. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idp pass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
+- **O-78. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idpass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
   - Ayarın adı `IDENTITY_DOMAIN` olur. Değer kök alan adıdır, örneğin `idpass.dev`. Değerde `https://`, yol ve port olmaz.
   - Ayar `brand.env` dosyasında durur. Dosyada `PRODUCT_NAME`, `BRAND_DOMAIN` ve `IDENTITY_DOMAIN` bulunur. Varsayılan değer yoktur. Ayar yazılmazsa derleme durur.
   - Alan adı ortamın değil markanın bilgisidir. Bu yüzden ayar ortam dosyalarına yazılmaz. Ortam farkını `ATONOTA_HOST_LABEL` taşır.
@@ -849,6 +849,56 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Uç en çok 1.000.000 satır atlar. Daha derin istek 417 alır.
   - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karara verildi. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-85 oldu.
 
+- **O-86. Operatör kimliği ve personel girişi (AJA-98, AJA-2370).**
+  - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 başka karara verildi. O-63 ve O-64 numaraları da başka kararlara verildi. O-71 numarası da AJA-2436 taşımasında başka karara verildi. Karar 29 Kasım 2026 Pazar günü O-72 oldu. Ana dal O-72 ile O-74 numaralarını başka kararlara verdi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu. `main` dalı O-75 ile O-78 numaralarını başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+  - `main` dalı 3 Aralık 2026 Perşembe günü O-79 numarasını yapay zekâ aracının kimlik kararına verdi. Karar aynı gün O-80 oldu.
+  - `main` dalı O-80 numarasını hesap silmede çalışan adı kopyalarının temizliği kararına verdi. Karar 7 Aralık 2026 Pazartesi günü O-81 oldu.
+  - `main` dalı 6 Aralık 2026 Pazar günü O-81 numarasını HRMS TR menüsü kararına verdi. Karar 13 Aralık 2026 Pazar günü O-82 oldu.
+  - `main` dalı O-82 numarasını G-132 vekil kimlik kararına verdi. O-84 ve O-85 de başka kararlara gitti. Proje kaydına göre O-83 numarasını açık bir PR kullanıyor. Karar 23 Aralık 2026 Çarşamba günü O-86 oldu.
+
+
+SAFe System Architect, AJA-197 görevinde rol eşlemesini belirledi.
+Press insan hesapları, site ayarındaki kimlik bağıyla sınırlandırılır.
+Kod yalnız önceden hazırlanmış hesapları kullanır.
+İnsan hesabı ve servis hesabı aynı listede bulunamaz.
+Personel girişinin sahibi ilgili uygulamanın kimlik modülüdür.
+İki kimlik modülü birbirini çağırmaz.
+Yeni bağımlılık veya uygulama eklenmez.
+Press kancaları kişisel hesabı denetim kaydına yazar.
+Giriş kaydı, Keycloak görev rolünü de tutar.
+Kayıt, istek gövdesini ve gizli anahtarı içermez.
+
+Fatura rolü için özel izinler kurulumda ve güncellemede uygulanır.
+Normal kullanıcının doğrudan mali yazıları istek girişinde reddedilir.
+Press'in iç faturalama kodunun gerekli izinleri korunur.
+Kayıt olayında tüm yazıları reddeden kanca kullanılmaz.
+Böylece normal takım kaydı ve abonelik faturası bozulmaz.
+Gerçek çalışma kanıtı için hazırlık ortamındaki testler yine gerekir.
+
+Operasyon sitesi personel eşlemesi ayrı ayarla açılır.
+Varsayılan kiracı giriş akışı bu ayarı kullanmaz.
+Destek rolünün adı `Agent` olur. `HD Agent` bir kayıt türüdür.
+DevOps sorumlusu, Helpdesk sürümünü imaj kilidinde tam Git kaydıyla sabitler.
+Sürüm sabitlenene kadar personel girişi kapalı kalır.
+Destek rolü kaldırılınca görevli kaydı pasif olur.
+Son personel rolü kaldırılınca sistem giriş isteğini reddeder.
+Sistem önce yalnız bu yetki iptalini veritabanına kaydeder.
+Böylece giriş reddinin geri alma işlemi eski yetkiyi geri getirmez.
+Bu anda iş işlemi ve yeni oturum henüz başlamamıştır.
+Bu dar istisna iki kimlik dönüş yoluyla sınırlıdır.
+Diğer isteklerde erken veritabanı kaydına izin vermez.
+Hiçbir operatöre `System Manager` rolü verilmez.
+İki sınırlı yönetici rolü bu turda ek izin taşımaz.
+[Devir notu](docs/handoff/operator-identity.md) eşlemeyi, kanıtı ve kalan işleri açıklar.
+
+- **AJA-6687, bölüm 4. Giriş adresi `pass.` ile başlar.** Bu karar O-78'deki giriş adresi kuralının yerini alır.
+  - Giriş adresi prod ortamında `pass.idpass.dev` olur.
+  - Giriş adresi alpha ortamında `pass.alpha.idpass.dev` olur.
+  - Giriş adresi beta ortamında `pass.beta.idpass.dev` olur.
+  - Giriş adresi rc ortamında `pass.rc.idpass.dev` olur.
+  - Kimlik geçidinin prod adresi `api.idpass.dev` olarak kalır.
+  - Giriş adresini `ATONOTA_ID_HOST` ayarı taşır.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
@@ -863,7 +913,7 @@ Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bi
 | G-57: Kiracıda kullanıcı “System User” olur. | Son kullanıcı “Website User” olur. | D-5, O-3 |
 | G-80: Tema Keycloakify ile yapılır. | Tema Keycloak'ın kendi tema yapısıyla yapılır. | O-4 |
 | Rail 4: Saatlik yoklama ve gece mutabakatı | Zamanlanmış iş yok. Mutabakat elle başlar. | D-6, O-11 |
-| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login” (O-51). Giriş adresi `login.idpass.dev`, geçit adresi `api.idpass.dev` (O-78) | O-51, O-78 |
+| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “idpass” olur. Giriş adresi `pass.idpass.dev` olur. Geçit adresi `api.idpass.dev` olarak kalır. | O-78, AJA-6687 bölüm 4 |
 
 ## Değişmeyen sınırlar
 

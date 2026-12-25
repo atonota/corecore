@@ -16,6 +16,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
 | `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
+| `contracts/account_api.openapi.json` | hesap-api | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
@@ -29,8 +30,10 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
+| `contracts/platform_core-invoices.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
@@ -45,7 +48,7 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 - Kimlik ürününün adı `PRODUCT_NAME` ayarından gelir.
 - Düğme metni `<PRODUCT_NAME> ile oturum aç` olur.
 - Kimlik ürününün alan adı `IDENTITY_DOMAIN` ayarından gelir. Ayar `brand.env` dosyasındadır.
-- Giriş adresi üretimde `https://login.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://login.<ortam>.<IDENTITY_DOMAIN>` olur (Proje kaydı O-78).
+- Giriş adresi üretimde `https://pass.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://pass.<ortam>.<IDENTITY_DOMAIN>` olur (AJA-6687, bölüm 4).
 - Kimlik geçidinin adresi üretimde `https://api.<IDENTITY_DOMAIN>` olur. Öteki ortamlarda adres `https://api.<ortam>.<IDENTITY_DOMAIN>` olur. Geçit bugün her yola 404 verir.
 - Kod marka adını ve alan adını ayardan okur. Kodda sabit yazmayın.
 
@@ -243,6 +246,7 @@ Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
 | `platform_core.api.identity.provision` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da günceller. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `platform_core.api.identity.set_enabled` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da kapatır. |
 | `platform_core.api.identity.change_email` | POST | Servis belirteci, `azp=identity-sync` | E-postayı `rename_doc` ile değiştirir. |
+| `platform_core.api.identity.reserve_company_address` | POST | Oturum, yalnız “System Manager” | Şirket adresini tek başvuruya ayırır (CC-69). Ayrıntı aşağıdaki “Şirket adresini ayırma” bölümündedir. |
 | `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. Kiracı markasını da `branding` alanında döner. |
 | `platform_core.api.meta.get_doctype` | GET | Oturum | Kullanıcının görebildiği DocType tanımını döner. `ETag` başlığı taşır. |
 | `platform_core.api.mobile.revoke_user_installations` | POST | Servis belirteci, `azp=identity-sync` | Bir kullanıcının bütün telefon kurulumlarını iptal eder ve bildirim bağlarını siler (CK-7). Aynı istek iki kez gelirse aynı sonucu döner. Sahibi platform-core-mobil işidir. |
@@ -257,6 +261,29 @@ Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
 - Yönetici kurtarma yolu yalnız site ayarıyla açılır. Ayarı sunucuya erişen yönetici yazar. Yol README'de anlatılır.
 - `/panel` sayfası `platform_core/www/` altında durur. Sayfa CSRF belirtecini taşır (G-45). Sahibi platform-core-kabuk işidir.
 - Ayrı arayüz (`atonota-web`) belirteci sayfadan okumaz. Arayüz girişten sonra `get_csrf_token` ucunu çağırır. Arayüz dönen değeri her yazma isteğinde `X-Frappe-CSRF-Token` başlığıyla gönderir. Uç yalnız açık oturumla çalışır. Misafir 403 alır. Uç yalnız `GET` kabul eder. Oturumda belirteç yoksa uç `frappe.sessions.get_csrf_token()` ile üretir. Frappe belirteci yanıtın `message` alanına koyar. Yanıt `{"message": {"csrf_token": "<belirteç>"}}` biçimindedir. Süresi dolmuş oturumun çerezi 401 ve `SessionExpired` alır. Hiç çerez yoksa yanıt 403 olur. Bir oturumun ilk belirtecini yalnız bir istek üretir. Bu istek oturuma bağlı kısa bir Redis kilidi tutar. Bekleyen istek belirteci oturum kaydından okur. Böylece aynı oturumdaki iki sekme aynı belirteci alır. Yanıt `Cache-Control: private, no-store` taşır. Yanıtta `ETag` yoktur. Uç çapraz kökene izin vermez. `allow_cors` ayarı değişmez (G-45). `get_bootstrap` yanıtı belirteç taşımaz. O yanıt önbelleklenir.
+
+### Şirket adresini ayırma (CC-69)
+
+Şirket adresi, ileride açılacak şirket sitesinin alt alan adıdır. Örneğin `acme-yazilim` bir şirket adresidir. Başvuru, site açılmadan önce bir adres ister.
+
+Sunucu adresi önce düzenler:
+
+1. Baştaki ve sondaki boşluğu siler.
+2. Harfleri küçültür. Türkçe harfleri İngilizce harfe çevirir. Örneğin "ı" ve "İ" harfi "i" olur.
+3. Harfin üstündeki işareti siler. Örneğin "é" harfi "e" olur.
+4. Boşluğu, alt çizgiyi, uzun tireyi ve art arda gelen tireleri tek tireye çevirir.
+
+Sunucu başka bir ASCII dışı karakteri silmez. Bu karakter varsa adresi reddeder. Örneğin "Ωmega" adresi 400 yanıtı alır.
+
+Sonuçta yalnız küçük harf, rakam ve tire kalır. Uzunluk 3 ile 63 karakter arasındadır. Noktalı adres reddedilir. `www`, `api` ve `panel` gibi platform adları da reddedilir.
+
+Ayırma tek veritabanı işlemidir. Adres, `PLT Company Address` kaydının adıdır. Bu yüzden veritabanı aynı adres için ikinci kaydı kabul etmez.
+
+- İlk başvuru adresi alır.
+- Aynı başvuru yeniden sorarsa aynı yanıtı alır. Yanıtta `replayed` değeri `true` olur. Yeni kayıt yazılmaz.
+- Başka bir başvuru 409 ve `CompanyAddressTaken` alır. İlk ayırma değişmez.
+- Aynı anda gelen iki istekten yalnız biri adresi alır.
+- Bu uç site açmaz. Siteyi daha sonra site sağlayıcısı açar.
 
 ### Hassas işlemler (G-163)
 
@@ -470,6 +497,22 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - `api/shell.py` ve `api/meta.py` dosyaları platform-core-kabuk işinindir.
 - Uç dosyası ince kalır. İş kuralı modül klasöründe durur.
 
+### Hizmet hesabının işlem kapsamı (CC-176)
+
+Hizmet hesabı, bir programın API anahtarıyla kullandığı site kullanıcısıdır.
+
+- Site ayarı her hizmet hesabını `service_account_scopes` altında listeler. Örnek: `{"rapor@example.test": {"site": "a.example.test", "operations": ["ToDo:read"]}}`.
+- Denetim `platform_core.access.service_scope.check_request` kancasıdır. Kanca `auth_hooks` listesinde durur. Frappe kancayı API anahtarı kullanıcıyı bulduktan sonra çağırır.
+- Listede olmayan kullanıcı için hiçbir şey değişmez.
+- Kayıttaki `site` değeri o anki siteyle aynı olmalıdır. Başka sitenin kaydı hiçbir işlemi açmaz.
+- Kayıt isteğinin işlem kodu `<DocType>:<izin türü>` olur. Örneğin liste okuması `ToDo:read`, silme `ToDo:delete` olur. `/api/resource` ve `/api/v2/document` yolları aynı kodu verir.
+- Yöntem çağrısının işlem kodu, Frappe'nin çalıştıracağı yöntemin tam adıdır. Örneğin `frappe.client.delete` olur.
+- İşlem kodu listede yoksa istek çalışmadan 403 döner. Kodu çıkmayan istek de 403 alır.
+- Kayıt isteği `run_method`, `expand` ya da `expand_links` alanı taşırsa işlem kodu çıkmaz. Bu alanlar belge yöntemi çalıştırır ya da bağlı kayıtları okur.
+- İstekte adı geçen başka bir yöntemi çalıştıran yöntemler hiçbir zaman açılmaz. Örneğin `upload_file` ve `run_doc_method` böyledir.
+- Kanca, kullanıcıyı belirleyen bütün kimlik kancalarından sonra çalışmalıdır. Sonra kurulan bir uygulama kullanıcıyı kendi kancasında belirlerse `check_request` işlevini kendisi çağırır.
+- Bozuk kayıt hiçbir işlemi açmaz. Liste kullanıcının kendi kayıt izinlerini genişletmez.
+
 `provision` isteğinin alanları şunlardır:
 
 | Alan | Tür | Not |
@@ -578,6 +621,31 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Takım sahibi kapatılınca takım silinmez. Kuruluşa yeni üye eklenebilir. Sahipliği yönetici elle devreder. Sahibi kapalı takım için `ensure_team` 200 döner ve yanıtta `owner_disabled: true` taşır.
 - Kullanıcı Keycloak'ta kapatılınca ya da silinince Press kullanıcıyı da kapatır. Kullanıcının Press API anahtarları geçersiz olur.
 - Misafir istek sınırı istemcinin gerçek adresine bağlıdır. Üretimdeki ara sunucu `X-Forwarded-For` başlığının üzerine yazar. Ara sunucu ayarı depoda durur.
+
+### Operatör ve personel girişi (O-86)
+
+SA-1, SA-2 ve SA-3 için mevcut Keycloak dönüş uçları kullanılır.
+Yeni hesap açılmaz. Önceden bağlı kimlik gerekir.
+İnsan hesabı ve servis hesabı ayrı tutulur.
+Grup yolu `/platform-operator` olur.
+Roller doğrulanmış `realm_access.roles` alanından alınır.
+Press masasında yapılan kayıt bu rolleri ekleyemez. Kayıt rolleri yalnız koruyabilir ya da kaldırabilir.
+
+Press, genel mali yazma uçlarını kişisel fatura hesabıyla sınırlar.
+İç faturalama yolları kendi izin denetimini korur.
+Destek istekleri kişisel hesap adıyla kaydedilir.
+Yönetici başka bir hesap adına çalışırsa kayıt yöneticiyi `impersonated_by` alanına yazar.
+İstek gövdesi ve gizli anahtar denetim kaydına girmez.
+
+Operasyon sitesi personel girişini ayrı ayarla açar.
+Helpdesk sürümü sabitlenmemişse personel girişi reddedilir.
+İlk destek girişinde `HD Agent` kaydı açılır.
+Destek rolünün adı `Agent` olur.
+Son rol kaldırılırsa eski roller temizlenir. Giriş reddedilir.
+Temizlik, başarısız girişin geri almasıyla kaybolmaz.
+Yönetilen personel hesapları rol profili kullanamaz.
+Eski belirteç kaldırılan rolü geri getiremez. Kimlik bağı en yeni belirtecin `iat` değerini `last_token_iat` alanında tutar. Daha eski `iat` taşıyan giriş reddedilir (AJA-5483).
+[Devir notu](handoff/operator-identity.md) ayarları ve canlı kabul denemelerini açıklar.
 
 ## 7. `identity_sync`
 
@@ -705,6 +773,8 @@ Aşağıdaki tablo, Press TR ve Platform Core kayıtlarında kişisel verinin na
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
 | Platform Core yapay zekâ işlem kaydı (`PLT AI Action Log`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem IP adresini ve istemci bilgisini boşaltır. Karar, araç ve sonuç alanları denetim kaydı olarak kalır (G-56). |
+| Platform kayıtları (`PLT Tour Progress`, `PLT Terms Acceptance`, `PLT Organization Membership`, `PLT Identity Link`, `PLT Mobile Account State`, `PLT AI Usage Log`) | `user_data_fields` kancası kaydı kişinin alanıyla bulur. Kişisel veri indirme dosyası bu kayıtları gösterir. Hesap silme kaydı silmez. Sistem kayıttaki e-posta ve adı anonim değerle değiştirir (G-97). |
+| Dışarıda kalan platform kayıtları | Yapay zekâ işlem önerisi, kurumsal giriş istisnası, yardım konusu, mobil kurulum ve bayi müşteri isteği kancada yoktur. Nedenleri `dev/tests/test_platform_user_data_fields.py` dosyasında yazılıdır. Örneğin mobil kurulum canlı oturum kimliği taşır (G-97). |
 
 ## 9. Geliştirme ortamı
 
@@ -1172,12 +1242,117 @@ Modül işlemleri tek bir giriş ucundan geçer.
 - Portal kullanıcısı yalnız `website_user_allowed_methods` listesindeki işlevleri çağırır.
 - Sunucu işlevin tanımadığı değerleri atar. `ignore_permissions` ve `flags` değerlerini de atar.
 - Modül açıkken işlemi modülün kendi işlevi çalıştırır. Kayıt izinlerini bu işlev denetler.
+- Sunucu isteği önce türü belli bir komut nesnesine çevirir (CC-58).
+- Sonra modülün kayıtlı işlevini aynı sunucu sürecinde doğrudan çağırır.
+- Sunucu bu iş için başka bir sunucuya HTTP isteği göndermez.
+- Bilinmeyen işlem reddedilir. Bu durumda hiçbir dış sunucu çağrılmaz.
+- Modül bir işlemin iznini `app_module_action_permissions` sözlüğüne yazabilir (CC-61).
+- Örneğin `app_module_action_permissions = {"list_tags": "okuma"}` yazılır.
+- Sunucu modül adını izin adıyla birleştirir. Sonuç `etiket.okuma` olur.
+- Kullanıcının bu tam adla bir rolü olmalıdır. Rol yoksa sunucu `PermissionError` döndürür.
+- Modül başka modülün iznini yazamaz. Örneğin `etiket` modülündeki `belge.okuma` reddedilir.
+- İstek izin adını belirleyemez. Sunucu izni kancadan ve kullanıcının rollerinden okur.
+- İzin yazılmamış işlem için önceki kurallar geçerlidir.
 
 Kapalı modül başka yollardan da kapalıdır.
 
 - Sunucu kapalı modülün işlevine doğrudan gelen çağrıyı reddeder. Örneğin `/api/method/notlar.api.create` reddedilir.
 - Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
 - Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
+
+### Modül kurulumunu güvenle tekrarlama (CC-56)
+
+Site yöneticisi modülün kurulum adımlarını çalıştırır. Aynı çağrı tekrar gelirse başarılı adım yeniden çalışmaz.
+
+`POST /api/method/platform_core.api.app_modules.run_module_setup`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül kurulum adımlarını `app_module_setup_steps` sözlüğüne yazar.
+- Örneğin `app_module_setup_steps = {"default-tags": "notlar.setup.create_default_tags"}` yazılır.
+- Sözlüğün anahtarı adımın sabit kimliğidir. Sunucu kimliğin boşluklarını atar ve küçük harfe çevirir.
+- Adımın işlevi modülün kendi kodunda olmalıdır. Başka uygulamanın işlevi reddedilir.
+- Adım başarılı olunca sunucu bir başarı kaydı yazar. Kayıt sitenin veritabanında durur.
+- Başarı kaydı olan adım yeniden çalışmaz. Yanıtta bu adımın durumu `skipped` olur.
+- Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden adım bir kez çalışır.
+- Adım hatayla durursa sunucu adımın yazdıklarını geri alır. Başarı kaydı yazılmaz.
+- Sonraki çağrı yarıda kalan adımı yeniden çalıştırır. Önceki başarılı adımlar yeniden çalışmaz.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
+### Modülün eklediği alanları kaydetme (CC-62)
+
+Site yöneticisi modülün eklediği alanları kaydeder. Alanlar ilgili kayıt türünün tanımına katılır.
+
+`POST /api/method/platform_core.api.app_modules.register_module_fields`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "etiket"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül alanlarını kendi `hooks.py` dosyasındaki `app_module_fields` sözlüğüne yazar.
+- Örneğin `app_module_fields = {"Note": [{"fieldname": "summary", "fieldtype": "Data", "label": "Summary"}]}` yazılır.
+- Sunucu alan adının önüne modül adını koyar. Örneğin `summary` alanı `etiket_summary` olur.
+- Alan kayıt türüne uygulama alanı olarak eklenir. Kiracı bu alanı değiştiremez ve silemez.
+- Sunucu önce bütün alanları denetler. Tek bir alan geçersizse hiçbir alan yazılmaz.
+- Alanın tam adı ya da yalın adı yerleşik bir alanla aynıysa çağrı reddedilir. Yerleşik tür değişmez.
+- Alanın küçük harfli bir adı ve bir etiketi olmalıdır.
+- Alan türü yalın bir tür olmalıdır. Örneğin `Data`, `Int` ya da `Select` kullanılır.
+- Sır, kod, bağlantı, tablo ve dosya türü reddedilir.
+- Hedef tür sitede bulunan bir iş türü olmalıdır. Tekil tür, alt tablo ve parola alanlı tür reddedilir.
+- `frappe` ve `platform_core` türleri reddedilir. Böylece modül çekirdeği değiştirmez.
+- Daha önce eklenen alan olduğu gibi kalır. Bu yüzden çağrı güvenle tekrarlanabilir.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
+### Modül ayarlarını ayırma (CC-57)
+
+Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.
+
+Modül ayar adlarını ve varsayılan değerlerini kendi `hooks.py` dosyasına yazar.
+Örneğin `app_module_settings = {"color": "#111111"}` yazılır.
+
+Modülün kodu ayarı şöyle okur: `module_settings().get("color")`.
+
+- `module_settings` işlevi `platform_core.shell.app_modules` dosyasındadır.
+- İşlev modülü, çağıran kodun paket adından bulur. Modül başka modülün adını veremez.
+- Kurulu olmayan, kapalı ya da çekirdek uygulama okuyamaz. Sunucu `PermissionError` döndürür.
+- Modül bir adı tanımlamadıysa okuma `None` döndürür. Başka modülün varsayılanı verilmez.
+
+Site yöneticisi bir ayarı şu uçla değiştirir.
+
+`POST /api/method/platform_core.api.app_modules.set_module_setting`
+
+- İstek `module`, `key` ve `setting_value` alanlarını taşır.
+- Örneğin `{"module": "notlar", "key": "color", "setting_value": "#aa0000"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Sunucu yalnız modülün tanımladığı adı kabul eder. Başka ad `ValidationError` alır.
+- Değer en çok 140 karakterlik metin, sayı, doğru, yanlış ya da boş olur.
+- Sunucu değeri sitenin `site_config.json` dosyasına yazar. Ana anahtar `app_module_settings` olur.
+- Kayıt anahtarı site ve modül adını taşır. Örneğin `alfa.example:notlar:color` yazılır.
+- Sunucu başka sitenin anahtarını okumaz.
+- Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
+
+### Modül olayını kayıt kesinleşince yayınlama (CC-59)
+
+Modül bir işi bitirince olay yayınlar. Örneğin etiket modülü "tag_added" olayını yayınlar.
+
+Modülün kodu olayı şöyle yayınlar: `publish_module_event("tag_added", {"record": "NOTE-0001"})`.
+
+- `publish_module_event` işlevi `platform_core.shell.app_modules` dosyasındadır.
+- İşlev modülü, çağıran kodun paket adından bulur. Modül başka modülün adıyla olay yayınlayamaz.
+- Kurulu olmayan, kapalı ya da çekirdek uygulama olay yayınlayamaz. Sunucu `PermissionError` döndürür.
+- Olay adı küçük harfle başlar. Ad yalnız küçük harf, rakam ve alt çizgi taşır.
+- Olay verisi bir nesnedir. Dinleyici veriyi değiştiremez.
+
+Sunucu olayı işlem süresince bellekte tutar. İşlem, veritabanı kaydının kesinleşmesini bekleyen iş birimidir.
+
+- Kayıt kesinleşirse sunucu olayı her dinleyiciye bir kez iletir.
+- Kayıt geri alınırsa sunucu olayı siler. Dinleyiciye olay ulaşmaz.
+- Bir kayıt noktasına geri dönmek olayı silmez. Bu durumda dış işlemin sonucu geçerlidir.
+
+Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
+Örneğin `module_event_listeners = {"etiket.tag_added": "rapor.events.on_tag_added"}` yazılır.
+
+- Dinleyici yolu dinleyen modülün kendi adıyla başlamalıdır. Başka uygulamanın işlevi atlanır.
+- Kapalı modülün dinleyicisi olay almaz.
+- Bir dinleyici hata verirse sunucu hatayı kaydeder. Sonra sıradaki dinleyiciye geçer.
 
 ## 13. Dil ve bildirim
 

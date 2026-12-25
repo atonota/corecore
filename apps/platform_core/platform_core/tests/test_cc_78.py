@@ -46,10 +46,13 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe": frappe,
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"frappe.model": _module(
-			"frappe.model", NO_VALUE_FIELDS=("Section Break", "Column Break", "Tab Break")
+			"frappe.model",
+			NO_VALUE_FIELDS=("Section Break", "Column Break", "Tab Break"),
+			get_permitted_fields=None,
 		),
 		"frappe.permissions": _module("frappe.permissions", has_permission=None, is_system_user=None),
 		"platform_core.api": api,
+		"platform_core.version_check": _module("platform_core.version_check", update_with_version=None),
 		"platform_core.shell.http": _module(
 			"platform_core.shell.http", conditional_response=None, require_session=None
 		),
@@ -58,6 +61,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.request_policy",
 			BootstrapQuery=object,
 			MetadataQuery=object,
+			RequiredCheckQuery=object,
 			validate_query=None,
 		),
 	}
@@ -134,6 +138,8 @@ class SchemaEndpointCase(unittest.TestCase):
 			patch.object(metadata, "verified_mobile_request", return_value=False),
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
+			# Label translation has its own test (CC-159). Here labels keep their source text.
+			patch.object(metadata, "label_translator", return_value=lambda text, **_kwargs: text),
 		):
 			return meta_api.get_schema(doctype=meta.name)
 
@@ -155,13 +161,16 @@ class TestCC78(SchemaEndpointCase):
 			schema,
 			{
 				"doctype": "CC78 Two Field Sample",
+				"schema_version": schema["schema_version"],
 				"fields": [
 					{"fieldname": "title", "fieldtype": "Data", "label": "Title"},
 					{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount"},
 				],
 			},
 		)
-		self.assertEqual(list(schema), ["doctype", "fields"])
+		# CC-85 added the schema version to the fixed keys.
+		self.assertEqual(list(schema), ["doctype", "schema_version", "fields"])
+		self.assertRegex(schema["schema_version"], r"^[0-9a-f]{64}$")
 		for field in schema["fields"]:
 			self.assertEqual(list(field), ["fieldname", "fieldtype", "label"])
 		self.assertEqual(self.headers.get("Cache-Control"), "private, no-store")

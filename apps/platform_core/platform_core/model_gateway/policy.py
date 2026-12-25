@@ -1,5 +1,6 @@
 """Validate model input and apply the tenant's outbound data policy."""
 
+import binascii
 import json
 import re
 from dataclasses import dataclass
@@ -14,6 +15,10 @@ MAX_OUTPUT = 16_384
 MANAGERS = {"PLT AI Manager", "System Manager"}
 ROLES = {"user", "assistant", "system"}
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
+# Message content is text, or a list of text and image parts (CC-145).
+IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
+MAX_PARTS = 16
+BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
 
 
 def _mask_metadata(value):
@@ -32,11 +37,68 @@ def _mask_metadata(value):
 	return value
 
 
+def _base64(encoded):
+	if not (isinstance(encoded, str) and encoded and len(encoded) % 4 == 0 and BASE64.fullmatch(encoded)):
+		return False
+	try:
+		binascii.a2b_base64(encoded, strict_mode=True)
+	except binascii.Error:
+		return False
+	return True
+
+
+def _valid_part(part, role):
+	if not isinstance(part, dict):
+		return False
+	if part.get("type") == "text":
+		return set(part) == {"type", "text"} and isinstance(part["text"], str)
+	if part.get("type") == "image":
+		# Only the user sends an image. An image is inline data, never a URL to fetch.
+		return (
+			role == "user"
+			and set(part) == {"type", "media_type", "data"}
+			and part["media_type"] in IMAGE_TYPES
+			and _base64(part["data"])
+		)
+	return False
+
+
+def _valid_content(content, role):
+	if isinstance(content, str):
+		return True
+	return (
+		role != "system"
+		and isinstance(content, list)
+		and 1 <= len(content) <= MAX_PARTS
+		and all(_valid_part(part, role) for part in content)
+	)
+
+
+def has_image(messages):
+	"""Return True when a message carries an image part."""
+	if not isinstance(messages, list):
+		return False
+	return any(
+		isinstance(message, dict)
+		and isinstance(message.get("content"), list)
+		and any(isinstance(part, dict) and part.get("type") == "image" for part in message["content"])
+		for message in messages
+	)
+
+
+def _masked_content(content):
+	if isinstance(content, str):
+		return mask_text(content)
+	return [{**part, "text": mask_text(part["text"])} for part in content]
+
+
 class Denied(Exception):
-	def __init__(self, status, code):
+	def __init__(self, status, code, *, retry_after=None):
 		super().__init__(code)
 		self.status = status
 		self.code = code
+		# Seconds until a provider may answer again. None when no wait is known (CC-147).
+		self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -47,8 +109,11 @@ class Request:
 	limit: int
 
 	def masked(self):
+		# Masking works on text only. An image cannot be masked, so it never leaves masked.
+		if has_image(self.messages):
+			raise Denied(403, "data_policy_denied")
 		return Request(
-			[{**message, "content": mask_text(message["content"])} for message in self.messages],
+			[{**message, "content": _masked_content(message["content"])} for message in self.messages],
 			_mask_metadata(self.tools),
 			_mask_metadata(self.schema),
 			self.limit,
@@ -73,7 +138,7 @@ def parse(messages, tools, schema, limit):
 			or set(message) != {"role", "content"}
 			or not isinstance(message["role"], str)
 			or message["role"] not in ROLES
-			or not isinstance(message["content"], str)
+			or not _valid_content(message["content"], message["role"])
 		):
 			raise Denied(400, "invalid_request")
 	for tool in tools:

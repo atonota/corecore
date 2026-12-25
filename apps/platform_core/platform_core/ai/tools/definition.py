@@ -128,4 +128,7 @@ def _field_schema(
 		"readable": field.fieldname in can_read,
 		"writable": field.fieldname in can_write and not field.read_only,
 	}
+	if field.fieldtype == "Date" and "propose" in assigned.capabilities:
+		date_format = fields.DateProposal(frappe.get_system_settings).date_format
+		result["description"] = f"{field.description or ''} Date format: {date_format}.".strip()
 	return {key: value for key, value in result.items() if value is not None}

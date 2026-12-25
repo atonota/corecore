@@ -9,16 +9,26 @@ Settings live in Frappe defaults. They need no new DocType field:
 - The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
 - The interface language comes from `User.language`, then from `System Settings.language`.
 - The time zone comes from `User.time_zone`, then from the site time zone.
+
+A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
+
+Labels shown to a user are translated into the user's language, then the company's language
+(CC-159). A label without a translation shows its readable source title, never a raw key.
 """
 
 import re
+import unicodedata
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 import frappe
-from frappe.utils import get_system_timezone
 
 from platform_core.market_gate import open_markets
+from platform_core.time_values import instant_payload
 
 # Decision 44: British English when the user and the tenant have no language.
 DEFAULT_LANGUAGE_TAG = "en-GB"
@@ -35,6 +45,847 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Country names that a site may store instead of the two-letter code (CC-162).
+COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
+# Sign and minor-unit digits of a currency (CC-156). A code without a row is refused.
+# An unknown code is never shown as lira.
+CURRENCY_SIGNS = {"TRY": ("₺", 2), "EUR": ("€", 2), "GBP": ("£", 2)}
+# Order of day, month and year in a written date, and the mark between them (CC-160).
+DATE_FORMATS = {"tr": ("dmy", ".")}
+# Source text is written in British English, so an English reader sees the source (Decision 44).
+SOURCE_LANGUAGE = "en"
+# A translation key such as "platform_core.label.due_date". A readable title has spaces or capitals.
+TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
+# Capital letters whose small letter differs from the Unicode default in a language (CC-158).
+# Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
+DOTTED_I_CASE = {"İ": "i", "I": "ı"}
+SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
+TURKISH_ALPHABET = "0123456789abcçdefgğhıijklmnoöpqrsştuüvwxyz"
+TURKISH_LETTER_RANK = {letter: rank for rank, letter in enumerate(TURKISH_ALPHABET)}
+TURKISH_CIRCUMFLEX = str.maketrans({"â": "a", "î": "i", "û": "u"})
+DEFAULT_DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
+DEFAULT_DISTRICT_CATALOGUE_APP = "tr_localization"
+ADDRESS_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
+MAX_ADDRESS_CATALOGUE_ROWS = 2000
+
+
+def _turkish_sort_key(place_name: str) -> tuple[tuple[int, int], ...]:
+	folded = fold_search_text(place_name, "tr-TR").translate(TURKISH_CIRCUMFLEX)
+	return tuple((TURKISH_LETTER_RANK.get(letter, len(TURKISH_ALPHABET)), ord(letter)) for letter in folded)
+
+
+def _clean_place_name(raw_place: object) -> str:
+	if not isinstance(raw_place, str):
+		raise ValueError("The place name must be text.")
+	return unicodedata.normalize("NFC", raw_place.strip())
+
+
+def _same_place_name(first_place: str | None, second_place: str | None) -> bool:
+	if not first_place or not second_place:
+		return not first_place and not second_place
+	return fold_search_text(first_place, "tr-TR") == fold_search_text(second_place, "tr-TR")
+
+
+def _match_catalogue_entry(candidate: str, choices: Sequence[str]) -> str | None:
+	cleaned = _clean_place_name(candidate)
+	if not cleaned:
+		return None
+	folded = fold_search_text(cleaned, "tr-TR")
+	for choice in choices:
+		if fold_search_text(choice, "tr-TR") == folded:
+			return choice
+	return None
+
+
+@dataclass(frozen=True, slots=True)
+class ProvinceDistrictState:
+	"""Linked province, loaded district options and active district choice (CC-161)."""
+
+	province: str | None
+	districts: tuple[str, ...]
+	district: str | None = None
+
+	@property
+	def choices(self) -> tuple[dict[str, str], ...]:
+		return tuple({"value": district_name, "label": district_name} for district_name in self.districts)
+
+	def can_select(self, candidate_district: object) -> bool:
+		if not isinstance(candidate_district, str) or not candidate_district.strip():
+			return False
+		return _match_catalogue_entry(candidate_district, self.districts) is not None
+
+
+class AddressCatalogueProvider(Protocol):
+	"""Service that reads enabled districts of a province from the local address catalogue."""
+
+	def districts_for(self, province: str, *, user: str | None = None) -> Sequence[str]: ...
+
+
+class SiteAddressCatalogueProvider:
+	"""Read enabled province and district pairs from the current site's installed catalogue (CC-161)."""
+
+	def __init__(
+		self,
+		doctype: str = DEFAULT_DISTRICT_CATALOGUE_DOCTYPE,
+		*,
+		app_name: str = DEFAULT_DISTRICT_CATALOGUE_APP,
+	) -> None:
+		if not isinstance(doctype, str) or not doctype.strip():
+			raise TypeError("SiteAddressCatalogueProvider doctype must be a non-empty string.")
+		if not isinstance(app_name, str) or not app_name.strip():
+			raise TypeError("SiteAddressCatalogueProvider app_name must be a non-empty string.")
+		self._doctype = doctype.strip()
+		self._app_name = app_name.strip()
+
+	def _site_conf(self):
+		site_conf = getattr(frappe, "conf", None)
+		if hasattr(site_conf, "get"):
+			return site_conf
+		local_ctx = getattr(frappe, "local", None)
+		local_conf = getattr(local_ctx, "conf", None)
+		return local_conf if hasattr(local_conf, "get") else None
+
+	def _is_module_closed(self) -> bool:
+		site_conf = self._site_conf()
+		closed = site_conf.get("closed_app_modules") if site_conf is not None else None
+		return isinstance(closed, list) and self._app_name in closed
+
+	def has_catalogue_doctype(self) -> bool:
+		if self._is_module_closed():
+			return False
+		db = getattr(frappe, "db", None)
+		if db is None or not hasattr(db, "exists"):
+			return False
+		return bool(db.exists("DocType", self._doctype))
+
+	def is_catalogue_ready(self) -> bool:
+		if not self.has_catalogue_doctype():
+			return False
+		site_conf = self._site_conf()
+		if self._doctype == DEFAULT_DISTRICT_CATALOGUE_DOCTYPE and (
+			site_conf is None or site_conf.get(ADDRESS_CATALOGUE_READY_KEY) is not True
+		):
+			return False
+		return bool(frappe.db.exists(self._doctype, {"enabled": 1}))
+
+	@staticmethod
+	def _collect_matching_rows(
+		rows: Sequence[Any], cleaned_province: str
+	) -> tuple[str | None, tuple[str, ...]]:
+		canonical_province: str | None = None
+		districts: list[str] = []
+		seen_folded: set[str] = set()
+		for row in rows:
+			row_province = row.get("province") if isinstance(row, Mapping) else getattr(row, "province", None)
+			row_district = row.get("district") if isinstance(row, Mapping) else getattr(row, "district", None)
+			if not isinstance(row_province, str) or not isinstance(row_district, str):
+				continue
+			cleaned_row_province = _clean_place_name(row_province)
+			if not _same_place_name(cleaned_row_province, cleaned_province):
+				continue
+			cleaned_district = _clean_place_name(row_district)
+			if not cleaned_district:
+				continue
+			if canonical_province is None:
+				canonical_province = cleaned_row_province
+			folded_district = fold_search_text(cleaned_district, "tr-TR")
+			if folded_district in seen_folded:
+				continue
+			seen_folded.add(folded_district)
+			districts.append(cleaned_district)
+		districts.sort(key=_turkish_sort_key)
+		return canonical_province, tuple(districts)
+
+	def resolve_province_districts(
+		self, province: str, *, user: str | None = None
+	) -> tuple[str | None, tuple[str, ...]]:
+		cleaned_province = _clean_place_name(province)
+		if not cleaned_province:
+			return None, ()
+		active_user = user or getattr(getattr(frappe, "session", None), "user", None)
+		if not active_user or active_user == "Guest":
+			raise frappe.PermissionError(frappe._("Permission denied"))
+		if not self.has_catalogue_doctype():
+			return None, ()
+		if not frappe.has_permission(self._doctype, "read", user=active_user):
+			raise frappe.PermissionError(frappe._("Permission denied"))
+		rows = frappe.get_list(
+			self._doctype,
+			filters={"province": cleaned_province, "enabled": 1},
+			fields=["province", "district"],
+			order_by="district asc, name asc",
+			limit_page_length=MAX_ADDRESS_CATALOGUE_ROWS,
+			user=active_user,
+		)
+		canonical_province, districts = self._collect_matching_rows(rows, cleaned_province)
+		if not districts:
+			fallback_rows = frappe.get_list(
+				self._doctype,
+				filters={"enabled": 1},
+				fields=["province", "district"],
+				order_by="district asc, name asc",
+				limit_page_length=MAX_ADDRESS_CATALOGUE_ROWS,
+				user=active_user,
+			)
+			canonical_province, districts = self._collect_matching_rows(fallback_rows, cleaned_province)
+		return canonical_province, districts
+
+	def districts_for(self, province: str, *, user: str | None = None) -> tuple[str, ...]:
+		return self.resolve_province_districts(province, user=user)[1]
+
+
+class ProvinceDistrictSelector:
+	"""Link province and district selection using a constructor-injected catalogue provider (CC-161)."""
+
+	def __init__(self, catalogue_provider: AddressCatalogueProvider | None = None) -> None:
+		if catalogue_provider is not None and not callable(
+			getattr(catalogue_provider, "districts_for", None)
+		):
+			raise TypeError(
+				"ProvinceDistrictSelector needs a catalogue_provider with a districts_for() method."
+			)
+		self._catalogue_provider = (
+			SiteAddressCatalogueProvider() if catalogue_provider is None else catalogue_provider
+		)
+		self._custom_provider = catalogue_provider is not None
+
+	def is_catalogue_active(self) -> bool:
+		ready_check = getattr(self._catalogue_provider, "is_catalogue_ready", None)
+		if callable(ready_check):
+			return bool(ready_check())
+		return self._custom_provider
+
+	@staticmethod
+	def _normalise_districts(raw_districts: Sequence[str]) -> tuple[str, ...]:
+		districts: list[str] = []
+		seen_folded: set[str] = set()
+		for entry in raw_districts:
+			cleaned_district = _clean_place_name(entry)
+			if not cleaned_district:
+				continue
+			folded_district = fold_search_text(cleaned_district, "tr-TR")
+			if folded_district in seen_folded:
+				continue
+			seen_folded.add(folded_district)
+			districts.append(cleaned_district)
+		districts.sort(key=_turkish_sort_key)
+		return tuple(districts)
+
+	def districts_for(self, province: object, *, user: str | None = None) -> tuple[str, ...]:
+		if province is None:
+			return ()
+		cleaned_province = _clean_place_name(province)
+		if not cleaned_province:
+			return ()
+		raw_districts = self._catalogue_provider.districts_for(cleaned_province, user=user)
+		return self._normalise_districts(raw_districts)
+
+	def change_province(
+		self,
+		province: object,
+		*,
+		previous: ProvinceDistrictState | None = None,
+		user: str | None = None,
+	) -> ProvinceDistrictState:
+		if previous is not None and not isinstance(previous, ProvinceDistrictState):
+			raise TypeError("previous must be a ProvinceDistrictState or None.")
+		if province is None:
+			return ProvinceDistrictState(province=None, districts=(), district=None)
+		cleaned_province = _clean_place_name(province)
+		if not cleaned_province:
+			return ProvinceDistrictState(province=None, districts=(), district=None)
+		resolver = getattr(self._catalogue_provider, "resolve_province_districts", None)
+		if callable(resolver):
+			canonical_province, raw_districts = resolver(cleaned_province, user=user)
+			resolved_province = canonical_province or cleaned_province
+			loaded_districts = self._normalise_districts(raw_districts)
+		else:
+			resolved_province = cleaned_province
+			loaded_districts = self.districts_for(cleaned_province, user=user)
+		retained_district = None
+		if (
+			previous is not None
+			and previous.province is not None
+			and _same_place_name(previous.province, resolved_province)
+			and previous.district
+		):
+			retained_district = _match_catalogue_entry(previous.district, loaded_districts)
+		return ProvinceDistrictState(
+			province=resolved_province,
+			districts=loaded_districts,
+			district=retained_district,
+		)
+
+	def select_district(
+		self,
+		current: ProvinceDistrictState | str,
+		district: object,
+		*,
+		user: str | None = None,
+	) -> ProvinceDistrictState:
+		if isinstance(current, ProvinceDistrictState):
+			state = current
+		elif isinstance(current, str):
+			state = self.change_province(current, user=user)
+		else:
+			raise TypeError("current must be a ProvinceDistrictState or a province name.")
+		if not state.province:
+			raise ValueError("Select a province before choosing a district.")
+		cleaned_district = _clean_place_name(district)
+		if not cleaned_district:
+			raise ValueError("The district name must not be empty.")
+		matched_district = _match_catalogue_entry(cleaned_district, state.districts)
+		if matched_district is None:
+			raise ValueError("The selected district does not belong to the selected province.")
+		return ProvinceDistrictState(
+			province=state.province,
+			districts=state.districts,
+			district=matched_district,
+		)
+
+
+SENSITIVITY_CONFIG_KEY = "shell_field_sensitivity"
+SENSITIVITY_HOOK_NAME = "shell_field_sensitivity"
+DEFAULT_VISIBLE_TAIL_DIGITS = 2
+MAX_VISIBLE_TAIL_DIGITS = 4
+AUTONAME_FIELD_PART = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+SENSITIVITY_RULE_KEYS = frozenset(
+	{"visible_tail_digits", "unmasked_roles", "mask_in_export", "export_tail_digits"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class FieldSensitivityRule:
+	"""Sensitivity rule for one DocType field in interactive views and exports (CC-164)."""
+
+	visible_tail_digits: int = DEFAULT_VISIBLE_TAIL_DIGITS
+	unmasked_roles: frozenset[str] = frozenset()
+	mask_in_export: bool = True
+	export_tail_digits: int | None = None
+
+	def __post_init__(self) -> None:
+		if type(self.visible_tail_digits) is not int or not (
+			0 <= self.visible_tail_digits <= MAX_VISIBLE_TAIL_DIGITS
+		):
+			raise ValueError("visible_tail_digits must be an integer between 0 and 4.")
+		if not isinstance(self.unmasked_roles, frozenset) or not all(
+			isinstance(role_name, str) and role_name.strip() for role_name in self.unmasked_roles
+		):
+			raise ValueError("unmasked_roles must be a frozenset of non-empty role names.")
+		if type(self.mask_in_export) is not bool:
+			raise ValueError("mask_in_export must be a boolean.")
+		if self.export_tail_digits is not None and (
+			type(self.export_tail_digits) is not int
+			or not (0 <= self.export_tail_digits <= self.visible_tail_digits)
+		):
+			raise ValueError("export_tail_digits must be between 0 and visible_tail_digits.")
+
+	def effective_export_tail_digits(self) -> int:
+		return self.visible_tail_digits if self.export_tail_digits is None else self.export_tail_digits
+
+
+CLOSED_SENSITIVITY_RULE = FieldSensitivityRule(visible_tail_digits=0)
+
+
+class FieldSensitivityPolicy(Protocol):
+	"""Service that resolves the sensitivity rule of a DocType field."""
+
+	def rule_for(self, doctype: str, fieldname: str) -> FieldSensitivityRule | None: ...
+
+
+class RoleReader(Protocol):
+	"""Service that returns the effective server roles of a user on the current site."""
+
+	def roles_for(self, user: str) -> frozenset[str]: ...
+
+
+class SessionRoleReader:
+	"""Read the effective roles of a user on the current company site."""
+
+	def __init__(self, roles_loader: Callable[[str], Iterable[str]] | None = None) -> None:
+		if roles_loader is not None and not callable(roles_loader):
+			raise TypeError("SessionRoleReader roles_loader must be callable.")
+		self._roles_loader = roles_loader
+
+	def roles_for(self, user: str) -> frozenset[str]:
+		if not isinstance(user, str) or not user.strip() or user == "Guest":
+			return frozenset()
+		loader = self._roles_loader or getattr(frappe, "get_roles", None)
+		if not callable(loader):
+			return frozenset()
+		loaded_roles = loader(user) or ()
+		return frozenset(
+			role_name for role_name in loaded_roles if isinstance(role_name, str) and role_name.strip()
+		)
+
+
+def _parse_sensitivity_spec(field_spec: object) -> FieldSensitivityRule | None:
+	if field_spec is False or field_spec is None:
+		return None
+	if field_spec is True:
+		return FieldSensitivityRule()
+	if isinstance(field_spec, FieldSensitivityRule):
+		return field_spec
+	if type(field_spec) is int:
+		if 0 <= field_spec <= MAX_VISIBLE_TAIL_DIGITS:
+			return FieldSensitivityRule(visible_tail_digits=field_spec)
+		return CLOSED_SENSITIVITY_RULE
+	if isinstance(field_spec, Mapping):
+		if set(field_spec) - SENSITIVITY_RULE_KEYS:
+			return CLOSED_SENSITIVITY_RULE
+		tail_digits = field_spec.get("visible_tail_digits", DEFAULT_VISIBLE_TAIL_DIGITS)
+		raw_roles = field_spec.get("unmasked_roles", ())
+		mask_export = field_spec.get("mask_in_export", True)
+		export_digits = field_spec.get("export_tail_digits", None)
+		if not isinstance(raw_roles, (list, tuple, set, frozenset)) or not all(
+			isinstance(role_name, str) and role_name.strip() for role_name in raw_roles
+		):
+			return CLOSED_SENSITIVITY_RULE
+		try:
+			return FieldSensitivityRule(
+				visible_tail_digits=tail_digits,
+				unmasked_roles=frozenset(raw_roles),
+				mask_in_export=mask_export,
+				export_tail_digits=export_digits,
+			)
+		except ValueError:
+			return CLOSED_SENSITIVITY_RULE
+	return CLOSED_SENSITIVITY_RULE
+
+
+def _resolve_doctype_entry(
+	doctype_policy: object, fieldname: str
+) -> tuple[bool, FieldSensitivityRule | None]:
+	if isinstance(doctype_policy, (list, tuple, set, frozenset)):
+		if not all(isinstance(entry_name, str) and entry_name for entry_name in doctype_policy):
+			return True, CLOSED_SENSITIVITY_RULE
+		if fieldname in doctype_policy:
+			return True, FieldSensitivityRule()
+		return False, None
+	if isinstance(doctype_policy, Mapping):
+		if fieldname not in doctype_policy:
+			return False, None
+		return True, _parse_sensitivity_spec(doctype_policy[fieldname])
+	return True, CLOSED_SENSITIVITY_RULE
+
+
+def _resolve_policy_mapping(
+	policy_map: Mapping[str, Any], doctype: str, fieldname: str
+) -> tuple[bool, FieldSensitivityRule | None]:
+	if not isinstance(doctype, str) or not doctype or not isinstance(fieldname, str) or not fieldname:
+		return False, None
+	if doctype in policy_map:
+		matched, resolved_rule = _resolve_doctype_entry(policy_map[doctype], fieldname)
+		if matched:
+			return True, resolved_rule
+	if "*" in policy_map:
+		return _resolve_doctype_entry(policy_map["*"], fieldname)
+	return False, None
+
+
+class StaticFieldSensitivityPolicy:
+	"""In-memory field sensitivity policy built from a static rule mapping (CC-164)."""
+
+	def __init__(self, rules: Mapping[str, Any]) -> None:
+		if not isinstance(rules, Mapping):
+			raise TypeError("StaticFieldSensitivityPolicy rules must be a mapping.")
+		self._rules = dict(rules)
+
+	def rule_for(self, doctype: str, fieldname: str) -> FieldSensitivityRule | None:
+		return _resolve_policy_mapping(self._rules, doctype, fieldname)[1]
+
+
+class SiteFieldSensitivityPolicy:
+	"""Read field sensitivity rules from site settings and enabled site modules (CC-164)."""
+
+	def __init__(self, config_reader: Callable[[], Any] | None = None) -> None:
+		if config_reader is not None and not callable(config_reader):
+			raise TypeError("SiteFieldSensitivityPolicy config_reader must be callable.")
+		self._config_reader = config_reader
+
+	def _read_site_policy(self) -> Any:
+		if self._config_reader is not None:
+			return self._config_reader()
+		site_conf = getattr(frappe, "conf", None)
+		if hasattr(site_conf, "get"):
+			return site_conf.get(SENSITIVITY_CONFIG_KEY)
+		return None
+
+	def _read_enabled_module_policies(self) -> list[Mapping[str, Any]]:
+		if self._config_reader is not None:
+			return []
+		site_conf = getattr(frappe, "conf", None)
+		enabled_apps = site_conf.get("sdk_enabled_apps") if hasattr(site_conf, "get") else None
+		if not isinstance(enabled_apps, list) or not enabled_apps:
+			return []
+		get_installed = getattr(frappe, "get_installed_apps", None)
+		get_hooks = getattr(frappe, "get_hooks", None)
+		if not callable(get_installed) or not callable(get_hooks):
+			return []
+		active_apps = sorted(
+			app_name
+			for app_name in (set(get_installed() or ()) & set(enabled_apps))
+			if isinstance(app_name, str) and app_name
+		)
+		hook_maps: list[Mapping[str, Any]] = []
+		for app_name in active_apps:
+			declared = get_hooks(SENSITIVITY_HOOK_NAME, app_name=app_name)
+			if isinstance(declared, Mapping):
+				hook_maps.append(declared)
+			elif isinstance(declared, (list, tuple)):
+				hook_maps.extend(entry for entry in declared if isinstance(entry, Mapping))
+		return hook_maps
+
+	def rule_for(self, doctype: str, fieldname: str) -> FieldSensitivityRule | None:
+		if not isinstance(doctype, str) or not doctype or not isinstance(fieldname, str) or not fieldname:
+			return None
+		site_policy = self._read_site_policy()
+		if site_policy is not None:
+			if not isinstance(site_policy, Mapping):
+				return CLOSED_SENSITIVITY_RULE
+			matched, site_rule = _resolve_policy_mapping(site_policy, doctype, fieldname)
+			if matched:
+				return site_rule
+		for module_policy in self._read_enabled_module_policies():
+			matched, module_rule = _resolve_policy_mapping(module_policy, doctype, fieldname)
+			if matched:
+				return module_rule
+		return None
+
+
+class IdentityTailFormatter:
+	"""Format sensitive identity text so only permitted trailing digits stay visible (CC-164)."""
+
+	def __init__(self, mask_char: str = "*") -> None:
+		if (
+			not isinstance(mask_char, str)
+			or len(mask_char) != 1
+			or mask_char.isalnum()
+			or mask_char.isspace()
+		):
+			raise ValueError("mask_char must be one non-alphanumeric symbol.")
+		self._mask_char = mask_char
+
+	@property
+	def mask_char(self) -> str:
+		return self._mask_char
+
+	def has_mask(self, candidate: object) -> bool:
+		return isinstance(candidate, str) and self._mask_char in candidate
+
+	def mask(self, raw_identity: object, visible_tail_digits: int = DEFAULT_VISIBLE_TAIL_DIGITS) -> object:
+		if type(visible_tail_digits) is not int or not (
+			0 <= visible_tail_digits <= MAX_VISIBLE_TAIL_DIGITS
+		):
+			raise ValueError("visible_tail_digits must be an integer between 0 and 4.")
+		if raw_identity is None:
+			return None
+		if isinstance(raw_identity, bool):
+			return self._mask_char * 4
+		trimmed = str(raw_identity).strip()
+		if not trimmed:
+			return ""
+		alnum_chars = [character for character in trimmed if character.isalnum()]
+		if not alnum_chars:
+			return self._mask_char * len(trimmed)
+		if visible_tail_digits == 0 or len(alnum_chars) <= visible_tail_digits:
+			return self._mask_char * len(alnum_chars)
+		hidden_length = len(alnum_chars) - visible_tail_digits
+		tail = "".join(alnum_chars[-visible_tail_digits:])
+		return (self._mask_char * hidden_length) + tail
+
+
+def autoname_source_fields(autoname: str | None) -> tuple[str, list[str]]:
+	"""Extract the naming mode and referenced DocType field names from an autoname string."""
+	cleaned_rule = (autoname or "").strip()
+	if cleaned_rule.startswith("field:"):
+		source_field = cleaned_rule.removeprefix("field:").strip()
+		return ("field", [source_field]) if source_field else ("", [])
+	if cleaned_rule.startswith("format:"):
+		return ("format", AUTONAME_FIELD_PART.findall(cleaned_rule))
+	return ("", [])
+
+
+class IdentityViewMasker:
+	"""Mask sensitive identity fields in views and exports using constructor-injected services (CC-164)."""
+
+	def __init__(
+		self,
+		policy: FieldSensitivityPolicy | None = None,
+		role_reader: RoleReader | None = None,
+		formatter: IdentityTailFormatter | None = None,
+	) -> None:
+		if policy is not None and not callable(getattr(policy, "rule_for", None)):
+			raise TypeError("IdentityViewMasker requires a policy with rule_for(doctype, fieldname).")
+		if role_reader is not None and not callable(getattr(role_reader, "roles_for", None)):
+			raise TypeError("IdentityViewMasker requires a role_reader with roles_for(user).")
+		if formatter is not None and not callable(getattr(formatter, "mask", None)):
+			raise TypeError("IdentityViewMasker requires a formatter with mask(raw_identity, digits).")
+		self._policy = SiteFieldSensitivityPolicy() if policy is None else policy
+		self._role_reader = SessionRoleReader() if role_reader is None else role_reader
+		self._formatter = IdentityTailFormatter() if formatter is None else formatter
+
+	def rule_for(self, doctype: str, fieldname: str) -> FieldSensitivityRule | None:
+		return self._policy.rule_for(doctype, fieldname)
+
+	def is_masked_placeholder(self, candidate: object) -> bool:
+		return self._formatter.has_mask(candidate)
+
+	def should_mask_in_view(self, doctype: str, fieldname: str, user: str) -> bool:
+		rule = self.rule_for(doctype, fieldname)
+		if rule is None:
+			return False
+		if not isinstance(user, str) or not user.strip() or user == "Guest":
+			return True
+		if user == "Administrator":
+			return False
+		if not rule.unmasked_roles:
+			return True
+		return not bool(rule.unmasked_roles & self._role_reader.roles_for(user))
+
+	def should_mask_in_export(self, doctype: str, fieldname: str, user: str) -> bool:
+		rule = self.rule_for(doctype, fieldname)
+		if rule is None:
+			return False
+		if rule.mask_in_export:
+			return True
+		return self.should_mask_in_view(doctype, fieldname, user)
+
+	def mask_field_for_view(self, doctype: str, fieldname: str, raw_cell: object, user: str) -> object:
+		rule = self.rule_for(doctype, fieldname)
+		if rule is None or not self.should_mask_in_view(doctype, fieldname, user):
+			return raw_cell
+		return self._formatter.mask(raw_cell, rule.visible_tail_digits)
+
+	def mask_field_for_export(self, doctype: str, fieldname: str, raw_cell: object, user: str) -> object:
+		rule = self.rule_for(doctype, fieldname)
+		if rule is None or not self.should_mask_in_export(doctype, fieldname, user):
+			return raw_cell
+		return self._formatter.mask(raw_cell, rule.effective_export_tail_digits())
+
+	def masked_fields_for_view(self, doctype: str, fieldnames: Iterable[str], user: str) -> set[str]:
+		return {name for name in fieldnames if self.should_mask_in_view(doctype, name, user)}
+
+	def masked_fields_for_export(self, doctype: str, fieldnames: Iterable[str], user: str) -> set[str]:
+		return {name for name in fieldnames if self.should_mask_in_export(doctype, name, user)}
+
+	def name_exposes_masked_view_field(self, doctype: str, autoname: str | None, user: str) -> bool:
+		_rule_kind, parts = autoname_source_fields(autoname)
+		return any(self.should_mask_in_view(doctype, part, user) for part in parts)
+
+	def mask_row_for_view(
+		self,
+		doctype: str,
+		row_record: Mapping[str, Any],
+		user: str,
+		*,
+		autoname: str | None = None,
+	) -> dict[str, Any]:
+		masked_row = {
+			fieldname: self.mask_field_for_view(doctype, fieldname, cell_entry, user)
+			for fieldname, cell_entry in row_record.items()
+		}
+		if "name" in masked_row:
+			rule_kind, parts = autoname_source_fields(autoname)
+			if rule_kind == "field" and len(parts) == 1 and self.should_mask_in_view(doctype, parts[0], user):
+				masked_row["name"] = self.mask_field_for_view(doctype, parts[0], masked_row["name"], user)
+			elif rule_kind == "format" and any(
+				self.should_mask_in_view(doctype, part, user) for part in parts
+			):
+				masked_row["name"] = self._formatter.mask(masked_row["name"], 0)
+		return type(row_record)(masked_row) if isinstance(row_record, dict) else masked_row
+
+
+def mask_identity_for_view(
+	raw_identity: object, visible_tail_digits: int = DEFAULT_VISIBLE_TAIL_DIGITS
+) -> object:
+	"""Mask an identity text so only `visible_tail_digits` trailing characters remain visible (CC-164)."""
+	return IdentityTailFormatter().mask(raw_identity, visible_tail_digits)
+
+
+@dataclass(frozen=True, slots=True)
+class StandardizedPhoneNumber:
+	"""Canonical E.164 stored value kept separate from its human-readable display text (CC-162)."""
+
+	region: str
+	country_code: str
+	national_number: str
+	standard: str
+	display: str
+
+
+@dataclass(frozen=True, slots=True)
+class PhoneRegionRule:
+	"""Numbering rule of one region for local and international phone numbers (CC-162)."""
+
+	region: str
+	country_code: str
+	international_prefix: str
+	trunk_prefix: str
+	national_length: int
+	national_pattern: re.Pattern[str]
+	display_groups: tuple[int, ...]
+
+	def format_display(self, national_number: str) -> str:
+		parts = []
+		cursor = 0
+		for width in self.display_groups:
+			parts.append(national_number[cursor : cursor + width])
+			cursor += width
+		if cursor < len(national_number):
+			parts.append(national_number[cursor:])
+		return f"+{self.country_code} " + " ".join(parts)
+
+
+TURKEY_PHONE_RULE = PhoneRegionRule(
+	region="TR",
+	country_code="90",
+	international_prefix="00",
+	trunk_prefix="0",
+	national_length=10,
+	national_pattern=re.compile(r"^(?:[2-5][0-9]{2}|800|850)[0-9]{7}$", re.ASCII),
+	display_groups=(3, 3, 2, 2),
+)
+PHONE_REGION_RULES: dict[str, PhoneRegionRule] = {"TR": TURKEY_PHONE_RULE}
+
+
+class RegionReader(Protocol):
+	"""Service that resolves the phone region of a session or tenant."""
+
+	def region_for(self, user: str | None = None) -> str | None: ...
+
+
+class SessionRegionReader:
+	"""Read the active phone region from user and tenant settings without coupling to UI language."""
+
+	def region_for(self, user: str | None = None) -> str | None:
+		active_user = user or getattr(getattr(frappe, "session", None), "user", None)
+		db = getattr(frappe, "db", None)
+		if db is not None and hasattr(db, "get_default"):
+			if active_user:
+				if user_market := _code(db.get_default("market", active_user), COUNTRY):
+					return user_market
+			if billing_country := _code(db.get_default("billing_country"), COUNTRY):
+				return billing_country
+			if tenant_market := _code(db.get_default("market", TENANT), COUNTRY):
+				return tenant_market
+		if db is not None:
+			raw_country = (
+				db.get_single_value("System Settings", "country") if hasattr(db, "get_single_value") else None
+			)
+			if not raw_country and hasattr(db, "get_default"):
+				raw_country = db.get_default("country")
+			if isinstance(raw_country, str):
+				cleaned_country = raw_country.strip()
+				if cleaned_country in COUNTRY_NAMES:
+					return COUNTRY_NAMES[cleaned_country]
+				if country_code := _code(cleaned_country, COUNTRY):
+					return country_code
+			for raw_language in (
+				db.get_value("User", active_user, "language")
+				if active_user and hasattr(db, "get_value")
+				else None,
+				db.get_single_value("System Settings", "language")
+				if hasattr(db, "get_single_value")
+				else None,
+			):
+				if (parsed := parse_language_tag(raw_language)) and parsed[2]:
+					return parsed[2]
+		markets = open_markets()
+		if len(markets) == 1:
+			return markets[0]
+		if active_user and db is not None:
+			return _language(active_user)[2]
+		return None
+
+
+class PhoneNumberParser:
+	"""Parse phone text for an explicit region without inventing missing digits (CC-162)."""
+
+	def __init__(self, rules: Mapping[str, PhoneRegionRule] | None = None) -> None:
+		if rules is not None and not isinstance(rules, Mapping):
+			raise TypeError("PhoneNumberParser rules must be a mapping.")
+		source_rules = PHONE_REGION_RULES if rules is None else rules
+		self._rules = dict(source_rules)
+		self._by_country_code = {rule.country_code: rule for rule in self._rules.values()}
+
+	def parse(self, raw_phone: object, region: object = None) -> StandardizedPhoneNumber:
+		region_code = _resolve_phone_region(region)
+		has_plus, digits = _extract_phone_digits(raw_phone)
+		if has_plus:
+			rule, national_digits = self._split_country_code(digits)
+		else:
+			rule = self._rules.get(region_code) if region_code else None
+			if rule is None:
+				raise ValueError("No phone rule for this region.")
+			if rule.international_prefix and digits.startswith(rule.international_prefix):
+				after_prefix = digits[len(rule.international_prefix) :]
+				rule, national_digits = self._split_country_code(after_prefix)
+			elif rule.trunk_prefix and digits.startswith(rule.trunk_prefix):
+				national_digits = digits[len(rule.trunk_prefix) :]
+			else:
+				national_digits = digits
+		if len(national_digits) != rule.national_length or not rule.national_pattern.fullmatch(
+			national_digits
+		):
+			raise ValueError("The phone number is incomplete or invalid for this region.")
+		return StandardizedPhoneNumber(
+			region=rule.region,
+			country_code=rule.country_code,
+			national_number=national_digits,
+			standard=f"+{rule.country_code}{national_digits}",
+			display=rule.format_display(national_digits),
+		)
+
+	def _split_country_code(self, digits: str) -> tuple[PhoneRegionRule, str]:
+		for code, rule in self._by_country_code.items():
+			if digits.startswith(code):
+				return rule, digits[len(code) :]
+		raise ValueError("Unsupported phone country code.")
+
+
+class PhoneStandardizer:
+	"""Standardize phone numbers using constructor-injected parser and region services (CC-162)."""
+
+	def __init__(
+		self,
+		parser: PhoneNumberParser | None = None,
+		region_reader: RegionReader | None = None,
+	) -> None:
+		if parser is not None and not callable(getattr(parser, "parse", None)):
+			raise TypeError("PhoneStandardizer needs a parser with a parse() method.")
+		if region_reader is not None and not callable(getattr(region_reader, "region_for", None)):
+			raise TypeError("PhoneStandardizer needs a region_reader with a region_for() method.")
+		self._parser = PhoneNumberParser() if parser is None else parser
+		self._region_reader = SessionRegionReader() if region_reader is None else region_reader
+
+	def standardize(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> StandardizedPhoneNumber:
+		resolved_region = self._region_reader.region_for(user) if region is None else region
+		return self._parser.parse(raw_phone, resolved_region)
+
+	def for_storage(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).standard
+
+	def for_display(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).display
 
 
 def get_locale(user: str) -> dict:
@@ -55,6 +906,15 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 	}
+
+
+def show_instant(instant, user: str) -> dict[str, str]:
+	"""Show one stored instant in the user's time zone (CC-157). Reads only.
+
+	`at` is the stored UTC instant and never changes with the user. `at_local` is the wall time in
+	the user's zone, such as 2027-01-02T01:30:00+03:00 in Europe/Istanbul for 2027-01-01T22:30Z.
+	"""
+	return instant_payload(instant, _time_zone(user))
 
 
 def set_measurement_system(user: str, system: str) -> None:
@@ -92,6 +952,176 @@ def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
 		raise ValueError("The number is not in the language's format.") from error
 
 
+def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
+	"""Search form of a text: small letters by the language's case rule (CC-158).
+
+	In Turkish the dotted capital I becomes i and the dotless capital I becomes the dotless i. A
+	language without its own rule uses the Unicode default. Composed and decomposed forms of a letter give the same result.
+	"""
+	if not isinstance(raw_text, str):
+		raise ValueError("The search text must be text.")
+	parsed = parse_language_tag(language_tag)
+	rule = SEARCH_CASE_RULES.get(parsed[1], {}) if parsed else {}
+	text = unicodedata.normalize("NFC", raw_text)
+	for capital, small in rule.items():
+		text = text.replace(capital, small)
+	return unicodedata.normalize("NFC", text.casefold())
+
+
+def search_text_matches(query, title, language_tag: str = "tr-TR") -> bool:
+	"""True when the query is found in the title. Both texts pass the same case rule (CC-158)."""
+	return fold_search_text(query, language_tag).strip() in fold_search_text(title, language_tag)
+
+
+def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
+	"""Read date text written in the language's order as a calendar date (CC-160).
+
+	In Turkish the day comes first, then the month, then a four digit year: "29.02.2028".
+	The day must exist in that month of that year. "29.02.2027" raises ValueError. It never
+	rolls over to 1 March.
+	"""
+	parsed = parse_language_tag(language_tag)
+	date_format = DATE_FORMATS.get(parsed[1]) if parsed else None
+	if date_format is None:
+		raise ValueError("No date format for this language.")
+	if not isinstance(raw_text, str):
+		raise ValueError("The date must be text.")
+	order, mark = date_format
+	separator = re.escape(mark)
+	pattern = rf"([0-9]{{1,2}}){separator}([0-9]{{1,2}}){separator}([0-9]{{4}})"
+	match = re.fullmatch(pattern, raw_text.strip(), re.ASCII)
+	if not match:
+		raise ValueError("The date is not in the language's format.")
+	parts = dict(zip(order, (int(digits) for digits in match.groups()), strict=True))
+	try:
+		return date(parts["y"], parts["m"], parts["d"])
+	except ValueError as error:
+		raise ValueError("This day does not exist in the calendar.") from error
+
+
+def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> str:
+	"""Show an amount in the language's number format with its own currency sign (CC-156).
+
+	The amount and the currency code arrive separately. In Turkish 1250.05 TRY is "₺1.250,05",
+	the same pattern as `Intl.NumberFormat("tr-TR", {style: "currency"})`. The minor unit always
+	has its full digits, so 1250.5 becomes "₺1.250,50". An unknown code raises ValueError.
+	The amount is never rounded: more digits than the minor unit, or a float, raise ValueError.
+	"""
+	parsed = parse_language_tag(language_tag)
+	marks = NUMBER_MARKS.get(parsed[1]) if parsed else None
+	if marks is None:
+		raise ValueError("No number format for this language.")
+	currency = CURRENCY_SIGNS.get(currency_code) if isinstance(currency_code, str) else None
+	if currency is None:
+		raise ValueError("The currency code is unknown.")
+	if isinstance(amount, bool) or not isinstance(amount, Decimal | int):
+		raise ValueError("The amount must be a Decimal or an integer.")
+	exact = Decimal(amount)
+	if not exact.is_finite():
+		raise ValueError("The amount must be a finite number.")
+	sign, digits = currency
+	minor = Decimal(1).scaleb(-digits)
+	if exact.quantize(minor) != exact:
+		raise ValueError("The amount has more digits than the currency's minor unit.")
+	whole, fraction = f"{abs(exact):.{digits}f}".split(".")
+	grouped = f"{int(whole):,}".replace(",", marks[0])
+	return f"{'-' if exact < 0 else ''}{sign}{grouped}{marks[1]}{fraction}"
+
+
+def label_translator(user: str):
+	"""Return a function that translates a label for the user (CC-159).
+
+	The user's language comes first, then the company's language. An English language ends the
+	search, because the source text is English. A missing translation gives the readable source
+	title. A label that is a raw translation key gives `fallback_title` instead of the key.
+	"""
+	languages = _label_languages(user)
+
+	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
+		if not isinstance(source, str) or not source.strip():
+			return source
+		readable = (fallback_title or _key_title(source)) if is_translation_key(source) else source
+		for language in languages:
+			if language.split("-")[0] == SOURCE_LANGUAGE:
+				break
+			catalog = get_all_translations(language) or {}
+			for lookup in ((f"{source}:{context}",) if context else ()) + (source,):
+				translated = catalog.get(lookup)
+				if isinstance(translated, str) and translated.strip() and not is_translation_key(translated):
+					return translated
+		return readable
+
+	return translate
+
+
+def get_all_translations(language: str) -> dict:
+	"""Frappe's translation catalogue for one language (CC-159).
+
+	Frappe is imported on use, as in `_time_zone`, so stand-in tests can load this module.
+	"""
+	from frappe.translate import get_all_translations as frappe_translations
+
+	return frappe_translations(language)
+
+
+def is_translation_key(text) -> bool:
+	"""Tell whether the text is a raw translation key rather than words for a reader."""
+	return isinstance(text, str) and bool(TRANSLATION_KEY.match(text.strip()))
+
+
+def parse_locale_phone(raw_phone: object, region: str = "TR") -> StandardizedPhoneNumber:
+	"""Parse phone text for `region` into separate canonical storage and display forms (CC-162)."""
+	return PhoneNumberParser().parse(raw_phone, region)
+
+
+def _extract_phone_digits(raw_phone: object) -> tuple[bool, str]:
+	if not isinstance(raw_phone, str):
+		raise ValueError("The phone number must be text.")
+	trimmed = raw_phone.strip()
+	if not trimmed:
+		raise ValueError("The phone number must not be empty.")
+	has_plus = trimmed.startswith("+")
+	body = trimmed[1:].strip() if has_plus else trimmed
+	if not body or body[0] in ".-" or body[-1] in ".-":
+		raise ValueError("The phone number is malformed.")
+	in_parens = False
+	group_digits = 0
+	digits_list: list[str] = []
+	for char in body:
+		if char.isascii() and char.isdigit():
+			digits_list.append(char)
+			if in_parens:
+				group_digits += 1
+		elif char == "(":
+			if in_parens:
+				raise ValueError("Nested parentheses are not valid in a phone number.")
+			in_parens = True
+			group_digits = 0
+		elif char == ")":
+			if not in_parens or group_digits == 0:
+				raise ValueError("Unbalanced parentheses in the phone number.")
+			in_parens = False
+		elif char in " .-":
+			continue
+		else:
+			raise ValueError("The phone number contains invalid characters.")
+	if in_parens or not digits_list:
+		raise ValueError("The phone number is malformed.")
+	return has_plus, "".join(digits_list)
+
+
+def _resolve_phone_region(region: object) -> str | None:
+	if region is None:
+		return None
+	if not isinstance(region, str) or not region.strip():
+		raise ValueError("Invalid phone region.")
+	if country := _code(region, COUNTRY):
+		return country
+	if (parsed := parse_language_tag(region)) and parsed[2]:
+		return parsed[2]
+	raise ValueError("Invalid phone region.")
+
+
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
 	"""Split a language tag such as en-GB or en-gb into the tag, language and region."""
 	if not isinstance(raw_tag, str) or not raw_tag.strip():
@@ -117,7 +1147,36 @@ def _language(user: str) -> tuple[str, str, str | None]:
 	return parse_language_tag(DEFAULT_LANGUAGE_TAG)
 
 
+def _label_languages(user: str) -> list[str]:
+	"""Frappe language codes to try, each followed by its root such as "tr" for "tr-TR".
+
+	A language the request names with `_lang` comes first, as in Frappe. Then the user's language,
+	then the company's language from System Settings.
+	"""
+	form = getattr(frappe.local, "form_dict", None) or {}
+	codes = []
+	for raw_language in (
+		form.get("_lang"),
+		frappe.db.get_value("User", user, "language"),
+		frappe.db.get_single_value("System Settings", "language"),
+	):
+		if parse_language_tag(raw_language) is None:
+			continue
+		code = raw_language.strip()
+		for candidate in (code, code.split("-")[0].lower()):
+			if candidate not in codes:
+				codes.append(candidate)
+	return codes
+
+
+def _key_title(key: str) -> str:
+	"""Readable title from the last part of a raw key, such as "Due Date" for "label.due_date"."""
+	return key.strip().rsplit(".", 1)[-1].replace("_", " ").strip().title()
+
+
 def _time_zone(user: str) -> str:
+	from frappe.utils import get_system_timezone
+
 	site = get_system_timezone()
 	for candidate_zone in (frappe.db.get_value("User", user, "time_zone"), site):
 		if _valid_time_zone(candidate_zone):

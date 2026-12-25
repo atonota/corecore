@@ -13,6 +13,12 @@ class PLTTermsAcceptance(Document):
 				frappe.PermissionError,
 			)
 
+	def before_rename(self, *args, **kwargs) -> None:
+		frappe.throw(
+			_("A terms acceptance cannot be changed.", context="platform_core.identity"),
+			frappe.PermissionError,
+		)
+
 	def on_trash(self) -> None:
 		frappe.throw(
 			_("A terms acceptance cannot be deleted.", context="platform_core.identity"),

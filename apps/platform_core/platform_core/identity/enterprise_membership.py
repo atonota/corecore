@@ -25,6 +25,9 @@ The module also holds the organisation membership (design AJA-361):
 - `PLT Organization Sign-in Policy` holds one record per organisation. It may require corporate sign-in.
 - `required_realm_roles(user)` names the Keycloak realm roles the membership needs. The sync step
   writes them to a file and `atonota-login apply` gives and takes them.
+- A membership that ends or is deleted closes access to that company only (CC-10). The record events
+  call `site_membership.close_membership` and `site_membership.membership_deleted`. Every request
+  checks the membership again.
 """
 
 from __future__ import annotations
@@ -113,6 +116,7 @@ def check_or_throw(function, record: dict) -> dict:
 
 def _effective(filters: dict) -> list:
 	"""Approved grants and revocations, newest first. A request waiting for approval does not count."""
+	# list-limit: the whole chain is needed to find the current record. A manager adds each row.
 	rows = frappe.get_all(
 		DOCTYPE,
 		filters=filters,
@@ -337,6 +341,7 @@ def active_organizations(user: str) -> list[str]:
 	if not user or user == "Guest":
 		return []
 	# Membership proof is system data. A member has no read right on the records (exception to G-3).
+	# list-limit: the role check needs every active membership of one user. A manager adds each one.
 	return frappe.get_all(
 		MEMBERSHIP_DOCTYPE,
 		filters={"user": user, "status": ACTIVE},
@@ -366,6 +371,7 @@ def realm_roles_by_user() -> dict[str, list[str]]:
 	"""
 	# The export reads every membership as system data. The export command checks the caller's
 	# role (exception to G-3).
+	# list-limit: the export must hold every active member. A cut list would take roles away.
 	memberships = frappe.get_all(
 		MEMBERSHIP_DOCTYPE,
 		filters={"status": ACTIVE},
@@ -375,6 +381,7 @@ def realm_roles_by_user() -> dict[str, list[str]]:
 	if not organizations:
 		return {}
 	# The sign-in policies are system data, read for the same export (exception to G-3).
+	# list-limit: one policy per organisation. A cut list would drop a required sign-in role.
 	required = set(
 		frappe.get_all(
 			POLICY_DOCTYPE,
@@ -395,6 +402,7 @@ def membership_before_insert(doc) -> None:
 
 
 def membership_validate(doc) -> None:
+	before = None
 	if not doc.is_new():
 		before = doc.get_doc_before_save()
 		if before is not None and (before.added_by or "") != (doc.added_by or ""):
@@ -404,6 +412,8 @@ def membership_validate(doc) -> None:
 			)
 	if doc.status != ACTIVE:
 		return
+	if before is None or before.status != ACTIVE or before.organization != doc.organization:
+		_require_membership_place(doc.organization)
 	# BORC(mvp): the one-active-membership rule is checked only here. Two records opened at the same
 	# time can both pass, and the database has no unique constraint. The debt is in the technical
 	# debt table of PROJECT-RECORD.md (AJA-368).
@@ -424,3 +434,46 @@ def membership_validate(doc) -> None:
 			).format(other),
 			frappe.ValidationError,
 		)
+
+
+def _require_membership_place(organization: str) -> None:
+	from platform_core.identity import site_membership
+
+	if organization != site_membership.site_organization():
+		return
+
+	from platform_core import subscription
+
+	limit = subscription.membership_limit()
+	if limit is None:
+		return
+	# Each site has its own database. Lock a stable row even for the first membership.
+	# Frappe holds it through the document write. A locking read sees the latest
+	# committed members even if the request already established a repeatable-read snapshot.
+	if not frappe.db.get_value("DocType", MEMBERSHIP_DOCTYPE, "name", for_update=True):
+		frappe.throw(
+			_("Membership is unavailable.", context="platform_core.identity"), frappe.ValidationError
+		)
+	members = frappe.db.get_values(
+		MEMBERSHIP_DOCTYPE, {"organization": organization, "status": ACTIVE}, ["name"], for_update=True
+	)
+	if len(members) >= limit:
+		frappe.throw(
+			_("The membership limit has been reached.", context="platform_core.identity"),
+			frappe.ValidationError,
+		)
+
+
+def membership_on_update(doc) -> None:
+	# CC-10: an ended membership voids the saved permissions of the member in that company.
+	if doc.status != ACTIVE:
+		from platform_core.identity import site_membership
+
+		site_membership.close_membership(doc)
+
+
+def membership_on_trash(doc) -> None:
+	# CC-10: a deleted membership stays ended and voids the saved permissions. Other memberships stay.
+	from platform_core.identity import site_membership
+
+	site_membership.membership_deleted(doc)

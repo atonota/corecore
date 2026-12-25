@@ -235,7 +235,15 @@ class HookRegistrationTests(unittest.TestCase):
         ]
         self.assertEqual(len(assigned), 1)
         classes = ast.literal_eval(assigned[0])["File"]
-        self.assertEqual(classes, ["platform_core.access.reports.GuardedFile", GUARD])
+        # CC-197 adds the storage selection after the guard. The guard still runs before it.
+        self.assertEqual(
+            classes,
+            [
+                "platform_core.access.reports.GuardedFile",
+                GUARD,
+                "platform_core.file_storage.TenantStorageFile",
+            ],
+        )
 
 
 if __name__ == "__main__":

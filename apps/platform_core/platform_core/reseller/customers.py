@@ -9,8 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, validate_email_address
 
-LINK = "Reseller Customer Link"
-REQUEST = "Reseller Customer Request"
+LINK = "PLT Reseller Customer Link"
+REQUEST = "PLT Reseller Customer Request"
 RESELLER_ADMIN = "Reseller Admin"
 RESELLER_ASSISTANT = "Reseller Assistant"
 PLATFORM_OPERATOR = "Platform Operator"
@@ -53,6 +53,7 @@ def list_customers(start: object = 0, page_length: object = MAX_PAGE_LENGTH) -> 
 		MAX_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
 	)
 	# ignore-permissions: reseller roles have no DocType permission on Reseller Customer Link; query is scoped to the serving reseller tenant.
+	# list-limit: one reseller's customer links. Server paging is the task of G-150.
 	rows = frappe.get_all(
 		LINK,
 		filters={"reseller_tenant": reseller_tenant()},

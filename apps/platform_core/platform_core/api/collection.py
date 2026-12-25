@@ -1,4 +1,4 @@
-"""HTTP entry points for collection summaries, list pages and list exports."""
+"""HTTP entry points for collection summaries, list pages, list exports and versioned record saves."""
 
 import frappe
 from frappe.rate_limiter import rate_limit
@@ -7,6 +7,8 @@ from platform_core.shell.collection import read_list, read_list_query, read_quer
 from platform_core.shell.http import require_session
 from platform_core.shell.list_export import export_list as write_export
 from platform_core.shell.list_export import read_query as read_export_query
+from platform_core.shell.record_edit import save_record as save_versioned_record
+from platform_core.subscription import require_export
 
 
 # read_summary applies DocType and field permissions before the permission-aware list query.
@@ -24,7 +26,10 @@ def group_summary() -> dict:
 def export_list() -> None:
 	"""Answer a CSV file of the visible list rows. Hidden and password fields never enter it."""
 	user = require_session()
-	write_export(read_export_query(), user)
+	query = read_export_query()
+	# CC-166: the plan must hold the export capability before any row is read.
+	require_export(query.doctype)
+	write_export(query, user)
 
 
 # read_list checks DocType, parent record and field permissions, then calls frappe.get_list (O-85).
@@ -34,3 +39,14 @@ def list_records() -> list[dict]:
 	"""Return one page of at most 20 readable rows."""
 	user = require_session()
 	return read_list(read_list_query(), user)
+
+
+# CC-34: update_with_version locks the record and checks the write right; record_edit checks field rights.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def save_record() -> dict:
+	"""Save a form only when it holds the latest version. An old form gets HTTP 409 and saves nothing."""
+	user = require_session()
+	if not frappe.has_permission("User", "read", doc=user, user=user):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	return save_versioned_record(user)

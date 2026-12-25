@@ -101,9 +101,26 @@ paths:
         Every refused call gets 403 and `PermissionError`. The response does not say why.
         Only POST is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
         The action owns its data changes. This endpoint adds no change of its own.
+        Each call has its own time budget (CC-66). The module declares it per action in milliseconds
+        in the `app_module_action_time_budgets` hook, for example `{"list_tags": 50}`.
+        The value must be a whole number from 1 to 10000. A missing or invalid value means 2000 milliseconds.
+        The server measures the action with a monotonic clock. A late answer is not returned.
+        The request gets 504 and `ModuleTimeBudgetExceeded`, and Frappe rolls back the request's writes.
+        One call's time never counts against another call, even when one module calls another.
+        When an `Idempotency-Key` header (lowercase UUID 4) is supplied, the server combines it with the company site,
+        account and module action, replays the first successful response on identical retries, and refuses a different
+        body under the same key with 422 `IdempotencyKeyReusedError`.
       x-yikici: false
       security:
         - frappeSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional lowercase UUID 4 key to deduplicate repeated write action calls.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
       requestBody:
         required: true
         content:
@@ -127,6 +144,10 @@ paths:
       responses:
         "200":
           description: The value the module action returned.
+          headers:
+            Idempotent-Replayed:
+              description: "`true` when the response is replayed from an earlier identical request."
+              schema: {type: string, enum: ["true"]}
           content:
             application/json:
               schema:
@@ -141,13 +162,33 @@ paths:
                     message:
                       - {name: NOTE-1}
                       - {name: NOTE-2}
+        "400":
+          description: The `Idempotency-Key` header is empty or is not a lowercase UUID 4. The `exc_type` value is `IdempotencyKeyMissingError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
           description: No session, a disabled or unknown module, an undeclared or private action, or a refused permission. The `exc_type` value is `PermissionError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+        "409":
+          description: An earlier request with the same `Idempotency-Key` is still running. The `exc_type` value is `IdempotencyInProgressError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The same `Idempotency-Key` was sent with a different body. The `exc_type` value is `IdempotencyKeyReusedError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "504":
+          description: The action ran longer than its time budget (CC-66). Its answer is dropped. The `exc_type` value is `ModuleTimeBudgetExceeded`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -172,11 +213,51 @@ paths:
         `/api/method/notes.api.create` gets 403, and no new record of the module's doctypes is inserted.
         Install, migrate and patch runs may still write the module's doctypes.
         The module's own function runs the action and checks the record permissions of the session user.
+        A module may declare a permission per action in the `app_module_action_permissions` hook (CC-61),
+        for example `{"list_tags": "okuma"}`. The server joins the module name and that name: "etiket.okuma".
+        The session user needs a role with exactly this full name. Otherwise the call gets 403.
+        A declared name of another module, such as "belge.okuma" in the "etiket" module, gets 403 too.
+        The request cannot name a permission. The server reads it from the hook and the user's roles.
+        An action without a declared permission keeps the earlier rules.
+        The server turns the request into one typed module command first (CC-58).
+        The registered handler then runs directly in the same server process.
+        No HTTP request is sent to another server. An unknown action reaches no external server.
+        Module server code may queue a checked command with `LocalModuleDispatcher.enqueue` (CC-60).
+        The job record keeps the module id in its `module` argument. A closed module cannot queue a job.
+        The worker reads the module state from `site_config.json` again right before the job starts.
+        A job of a module that was closed while it waited is skipped and touches no record.
+        A job that a module queued directly with `frappe.enqueue` is refused by a `before_job` hook.
         The module's records live in the module's own doctypes. The core does not store them.
+        A client may name a handler version in `version` (CC-180). The module declares its versions
+        in the `app_module_action_versions` hook, for example
+        `{"list_tags": {"1": "etiket.api.list_tags_v1", "2": "etiket.api.list_tags_v2"}}`.
+        The server runs the handler of exactly that version name. There is no near match and no default.
+        So an old client that sends "1" keeps the fields of the first version.
+        An unknown version, or a version path into another app, gets 403 and `PermissionError`.
+        No handler runs then. The same permission and whitelist rules apply to each version's handler.
+        A versioned call names the version it used in the `X-Module-Action-Version` response header.
+        A call without `version` runs the handler from `app_module_actions` and sends no such header.
+        When an `Idempotency-Key` header (lowercase UUID 4) is supplied, the server combines it with the company site,
+        account and module action, replays the first successful response on identical retries, and refuses a different
+        body under the same key with 422 `IdempotencyKeyReusedError`.
         Only POST is accepted. The limit is 120 requests per minute per signed-in user.
+        Each call has its own time budget (CC-66). The module declares it per action in milliseconds
+        in the `app_module_action_time_budgets` hook, for example `{"list_tags": 50}`.
+        The value must be a whole number from 1 to 10000. A missing or invalid value means 2000 milliseconds.
+        The server measures the action with a monotonic clock. A late answer is not returned.
+        The request gets 504 and `ModuleTimeBudgetExceeded`, and Frappe rolls back the request's writes.
+        One call's time never counts against another call, even when one module calls another.
       x-yikici: true
       security:
         - frappeSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional lowercase UUID 4 key to deduplicate repeated write action calls.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
       requestBody:
         required: true
         content:
@@ -192,20 +273,43 @@ paths:
                   type: object
                   description: Keyword arguments for the module's function. A JSON string of an object is accepted too.
                   additionalProperties: true
+                version:
+                  type: string
+                  pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+                  description: Version name from the module's `app_module_action_versions` hook. It must match exactly.
             examples:
               create:
                 value: {module: notes, action: create, params: {title: First note}}
+              firstVersion:
+                value: {module: etiket, action: list_tags, params: {record: NOTE-0001}, version: "1"}
       responses:
         "200":
           description: The value the module's function returned, in the `message` field.
+          headers:
+            X-Module-Action-Version:
+              description: The handler version that ran. Sent only when the request named a version.
+              schema: {type: string}
+            Idempotent-Replayed:
+              description: "`true` when the response is replayed from an earlier identical request."
+              schema: {type: string, enum: ["true"]}
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   message: {description: Module-defined result.}
+        "400":
+          description: The `Idempotency-Key` header is empty or is not a lowercase UUID 4. The `exc_type` value is `IdempotencyKeyMissingError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
-          description: No session, the module is closed, unknown or a core app, or the action is not declared. The `exc_type` value is `PermissionError`.
+          description: No session, the module is closed, unknown or a core app, the action or the named version is not declared, or the user lacks the module permission of the action. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "409":
+          description: An earlier request with the same `Idempotency-Key` is still running. The `exc_type` value is `IdempotencyInProgressError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -214,8 +318,18 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The same `Idempotency-Key` was sent with a different body. The `exc_type` value is `IdempotencyKeyReusedError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           description: The signed-in user sent more than 120 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "504":
+          description: The action ran longer than its time budget (CC-66). Its answer is dropped. The `exc_type` value is `ModuleTimeBudgetExceeded`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -273,6 +387,359 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "417":
           description: The `enabled` value is not true or false. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.check_module_install:
+    get:
+      tags: [modules]
+      operationId: checkAppModuleInstall
+      summary: Compares a module's supported core versions with the site's core before install (CC-55).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be an app on the bench of the site. Another name gets 403 and `PermissionError`.
+        The server reads the module's `pyproject.toml`. The range is `[tool.bench.frappe-dependencies] frappe`.
+        The server compares the range with the running core version, for example `16.2.0`.
+        A module without a readable range is not compatible.
+        The same check runs as a `before_app_install` hook in every install of a module.
+        Frappe calls the hook before it adds module definitions or syncs doctypes.
+        An incompatible module stops there with 417 and `IncompatibleModuleError`. The site gets no record of it.
+        This endpoint only reads. It does not install and does not change the site.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: App name of the module on the bench, for example `notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The comparison. `message` is present only when the module is not compatible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, core_version, supported_range, compatible]
+                    properties:
+                      module: {type: string}
+                      core_version: {type: string, description: The running core version of the site.}
+                      supported_range: {type: [string, "null"], description: The range the module declares. `null` when none can be read.}
+                      compatible: {type: boolean}
+                      message: {type: string, description: Translated reason when the module is not compatible.}
+              examples:
+                compatible:
+                  value:
+                    message: {module: notes, core_version: 16.2.0, supported_range: ">=16.0.0,<17.0.0", compatible: true}
+                incompatible:
+                  value:
+                    message:
+                      module: legacy_notes
+                      core_version: 16.2.0
+                      supported_range: ">=15.0.0,<16.0.0"
+                      compatible: false
+                      message: "Module legacy_notes works only with core versions >=15.0.0,<16.0.0. This site's core version is 16.2.0."
+        "403":
+          description: No session, no System Manager role, or the module is not an app on the bench. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.check_module_approval:
+    get:
+      tags: [modules]
+      operationId: checkAppModuleApproval
+      summary: Compares a module's code version with the organisation's approved list (CC-67).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be an app on the bench of the site. Another name gets 403 and `PermissionError`.
+        The organisation keeps its list in the site config under `approved_extensions`.
+        The list maps a module name to its approved versions, for example `{"label_notes": ["1.0.0"]}`.
+        The server reads the module's `__version__` from its code on the bench.
+        The version is approved only when the list names the module and that exact version.
+        A site without `approved_extensions` has no list yet. Every module is approved there and `approved_versions` is `null`.
+        A value that is not a name-to-versions object approves no module.
+        The core apps `frappe` and `platform_core` are always approved.
+        The same check runs as a `before_app_install` hook in every install of a module.
+        An unapproved name or version stops the install there with 417 and `UnapprovedExtensionError`. The site gets no record of it.
+        The check also runs as a `before_migrate` hook for each installed module whose code version changed.
+        An unapproved new version stops the migration before patches and the doctype sync.
+        The site keeps its recorded version and the module stays open.
+        This endpoint only reads. It does not install and does not change the site.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: App name of the module on the bench, for example `label_notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The comparison. `message` is present only when the version is not approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, version, approved_versions, approved]
+                    properties:
+                      module: {type: string}
+                      version: {type: [string, "null"], description: The `__version__` of the module's code. `null` when none can be read.}
+                      approved_versions:
+                        type: [array, "null"]
+                        items: {type: string}
+                        description: The approved versions of this module on the list. `null` when the site has no list.
+                      approved: {type: boolean}
+                      message: {type: string, description: Translated reason when the version is not approved.}
+              examples:
+                approved:
+                  value:
+                    message: {module: label_notes, version: 1.0.0, approved_versions: [1.0.0], approved: true}
+                unapproved:
+                  value:
+                    message:
+                      module: label_notes
+                      version: 2.0.0
+                      approved_versions: [1.0.0]
+                      approved: false
+                      message: "Version 2.0.0 of module label_notes is not approved. Approved versions: 1.0.0."
+        "403":
+          description: No session, no System Manager role, or the module is not an app on the bench. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.run_module_setup:
+    post:
+      tags: [modules]
+      operationId: runAppModuleSetup
+      summary: Runs the setup steps of a module on the current site. Each step runs once (CC-56).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module declares its steps in the `app_module_setup_steps` hook, for example
+        `app_module_setup_steps = {"default-tags": "notes.setup.create_default_tags"}`.
+        The key is the fixed id of the step. The server trims it and writes it in lower case.
+        The step function must belong to the module itself. A step of another app is refused.
+        After a step succeeds, the server writes one success record for it in the site database.
+        A step with a success record does not run again. The response marks it `skipped`.
+        Two calls at the same time wait for each other under a site lock. The step runs once.
+        When a step stops with an error, the server rolls back its writes and writes no success record.
+        The error is returned. The next call runs that step again. Earlier successful steps stay done.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted. The call can be repeated safely, so no `Idempotency-Key` header is needed.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              setup:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The result of each declared step, in the declared order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, steps]
+                    properties:
+                      module: {type: string}
+                      steps:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [id, status]
+                          properties:
+                            id: {type: string, description: Fixed id of the step.}
+                            status:
+                              type: string
+                              enum: [ran, skipped]
+                              description: "`ran` means the step ran now. `skipped` means it had already succeeded."
+        "403":
+          description: No session, no System Manager role, a closed, core or unknown module, or a step outside the module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "500":
+          description: A step stopped with an error. Its writes are rolled back and no success record is written.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.register_module_fields:
+    post:
+      tags: [modules]
+      operationId: registerAppModuleFields
+      summary: Merges the fields a module adds into the record types of the current site (CC-62).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        A module declares its fields in the `app_module_fields` dict of its own `hooks.py`, for example
+        `app_module_fields = {"Note": [{"fieldname": "summary", "fieldtype": "Data", "label": "Summary"}]}`.
+        The server puts the module name in front of each field name. `summary` becomes `notes_summary`.
+        A name that already starts with the module name keeps it once.
+        The field joins the record type definition as an application "Custom Field".
+        A tenant cannot change or delete that field.
+        The server checks every declared field before it writes any of them. One invalid field stops the whole call.
+        A field whose full name or bare name equals a built-in field of the type is refused. The built-in type does not change.
+        A field needs a lowercase name and a label. Its type must be a plain type, for example `Data`, `Int` or `Select`.
+        A secret, code, link, table or file type is refused.
+        Allowed keys are `fieldname`, `fieldtype`, `label`, `description`, `options`, `insert_after`,
+        `reqd`, `default`, `read_only`, `in_list_view` and `in_standard_filter`. Other keys are refused.
+        The target type must be a business type that exists on the site. A single, child or password type is refused.
+        A type of `frappe` or `platform_core` is refused, so a module never changes the core.
+        A field the module already added stays as it is. The call can be repeated safely.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              fields:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The fields of the module, in the declared order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, fields]
+                    properties:
+                      module: {type: string}
+                      fields:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [doctype, field]
+                          properties:
+                            doctype: {type: string, description: Record type that holds the field.}
+                            field: {type: string, description: Full field name with the module name in front.}
+        "403":
+          description: No session, no System Manager role, or a closed, core or unknown module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: A declared field is invalid or uses the name of a built-in field. Nothing is written. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.set_module_setting:
+    post:
+      tags: [modules]
+      operationId: setAppModuleSetting
+      summary: Stores one setting of one module on the current site (CC-57).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        A module declares its setting names and defaults in the `app_module_settings` dict of its own `hooks.py`.
+        The server accepts only a name that this module declares. A name of another module is refused.
+        The server writes the value to the `app_module_settings` object of the site's `site_config.json`.
+        The stored key carries the site and the module name, for example `alfa.example:notes:color`.
+        So two modules may use the same name. Each module reads only its own value.
+        A module reads its settings with `platform_core.shell.app_modules.module_settings()`.
+        That function finds the module from the calling code. It never returns another module's default.
+        `frappe` and `platform_core` have no settings here. An app that is not installed is refused.
+        Only POST is accepted.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module, key, setting_value]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+                key: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$", description: Setting name that the module declares.}
+                setting_value:
+                  description: New value. Text of at most 140 characters, a number, true, false or null.
+                  oneOf:
+                    - {type: string, maxLength: 140}
+                    - {type: number}
+                    - {type: boolean}
+                    - {type: "null"}
+            examples:
+              color:
+                value: {module: notes, key: color, setting_value: "#aa0000"}
+      responses:
+        "200":
+          description: The stored setting.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, key, value]
+                    properties:
+                      module: {type: string}
+                      key: {type: string}
+                      value: {description: The stored value.}
+        "403":
+          description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The module does not declare this name, or the value is not a short plain value. The `exc_type` value is `ValidationError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

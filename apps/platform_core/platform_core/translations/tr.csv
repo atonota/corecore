@@ -172,6 +172,7 @@ Go to site home,Sitenin ana sayfasına gidin,shell.panel
 The panel files are not installed on this site.,Panelin dosyaları bu siteye kurulmamış.,shell.panel
 Turn on JavaScript to use the panel.,Paneli kullanmak için JavaScript'i açın.,shell.panel
 A valid metadata surface is required.,Tanım için geçerli bir kullanım alanı seçin.,shell.metadata
+{0} is required.,{0} alanını doldurun.,shell.metadata
 {0} must be an array of DocType names.,{0} ayarı kayıt türü adlarından oluşan bir liste olmalıdır.,shell.metadata
 {0} contains an unknown DocType: {1},{0} ayarı tanınmayan {1} kayıt türünü içeriyor.,shell.metadata
 shell_restricted_fields must map DocType names to field names.,shell_restricted_fields ayarında kayıt türlerini alan adlarıyla eşleştirin.,shell.metadata
@@ -484,22 +485,24 @@ Links one identity at the identity provider (issuer and subject) to one Frappe u
 "Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.",Belirtecin iss alanındaki kimlik sunucusu adresi. Örnek: https://idp.example.test/realms/platform. Kullanıcı kimliğiyle birlikte tekildir.,PLT Identity Link
 Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,Kimlik sunucusundaki değişmeyen kullanıcı kimliği (sub alanı). Verenle birlikte tekildir. E-posta değişince bu değer değişmez.,PLT Identity Link
 The Frappe user this identity signs in as. One user has at most one link.,Bu kimliğin oturum açtığı Frappe kullanıcısı. Bir kullanıcının en çok bir bağı olur.,PLT Identity Link
+Last Token Issued At,Son belirteç zamanı,PLT Identity Link
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Bu bağa uygulanan en yeni doğrulanmış kimlik belirtecinin zamanı (iat, Unix saniyesi). Daha eski belirteçle giriş reddedilir. Böylece eski belirteç yeni belirtecin kaldırdığı rolü geri getiremez.",PLT Identity Link
 The deletion key is not configured: {0},Silme anahtarı kurulu değil: {0},platform_core.identity
 This identity was deleted and cannot be used again.,Bu kimlik silindi ve yeniden kullanılamaz.,platform_core.identity
-Platform Identity Deletion,Kimlik Silme Kaydı,
-Identity Hash,Kimlik özeti,Platform Identity Deletion
-State,Durum,Platform Identity Deletion
-User,Kullanıcı,Platform Identity Deletion
-Deleted At,Silinme zamanı,Platform Identity Deletion
-Shared Titles,Paylaşılan başlıklar,Platform Identity Deletion
-Disabled,Kapatıldı,Platform Identity Deletion
-Anonymized,Anonim yapıldı,Platform Identity Deletion
-"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",Platform Identity Deletion
-"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özeti 64 onaltılık karakterden oluşur. Anahtar site ayarından gelir. Ham çift saklanmaz.",Platform Identity Deletion
-"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",Platform Identity Deletion
-Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,Platform Identity Deletion
-When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,Platform Identity Deletion
-"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Sistem, silinen kişinin başka kayıtla paylaştığı başlıkların HMAC-SHA256 özetlerini saklar. Her satırda bir özet bulunur. Sistem başlığın kendisini saklamaz. Diğer kayıt daha sonra silinse de sistem bu başlıkları paylaşılmış sayar (AJA-6071).",Platform Identity Deletion
+PLT Identity Deletion,Kimlik Silme Kaydı,
+Identity Hash,Kimlik özeti,PLT Identity Deletion
+State,Durum,PLT Identity Deletion
+User,Kullanıcı,PLT Identity Deletion
+Deleted At,Silinme zamanı,PLT Identity Deletion
+Shared Titles,Paylaşılan başlıklar,PLT Identity Deletion
+Disabled,Kapatıldı,PLT Identity Deletion
+Anonymized,Anonim yapıldı,PLT Identity Deletion
+"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",PLT Identity Deletion
+"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özeti 64 onaltılık karakterden oluşur. Anahtar site ayarından gelir. Ham çift saklanmaz.",PLT Identity Deletion
+"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",PLT Identity Deletion
+Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,PLT Identity Deletion
+When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,PLT Identity Deletion
+"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Sistem, silinen kişinin başka kayıtla paylaştığı başlıkların HMAC-SHA256 özetlerini saklar. Her satırda bir özet bulunur. Sistem başlığın kendisini saklamaz. Diğer kayıt daha sonra silinse de sistem bu başlıkları paylaşılmış sayar (AJA-6071).",PLT Identity Deletion
 Unknown field: {0},Bilinmeyen alan: {0},platform_core.identity
 The identity endpoint failed.,Kimlik ucu başarısız oldu.,platform_core.identity
 The requested method could not be resolved.,İstenen yöntem bulunamadı.,shell.request
@@ -939,6 +942,8 @@ The role has no permission row at this level.,Rolün bu düzeyde izin satırı y
 Only a System Manager can give or change the role {0}.,{0} rolünü yalnız System Manager verebilir ve değiştirebilir.,
 A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,platform_core.identity
 No permission to manage users.,Kullanıcıları yönetme izniniz yok.,platform_core.identity
+"The tenant needs at least one active Tenant Admin. This change would remove the last one.",Şirketin en az bir etkin Kiracı Yöneticisi olmalı. Bu değişiklik son yöneticiyi kaldırır.,platform_core.identity
+You can give only rights you hold. The {0} right on {1} is not yours.,Yalnız sizde olan hakları verebilirsiniz. {1} üzerindeki {0} hakkı sizde yok.,platform_core.identity
 Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,platform_core.identity
 Role profile {0} not found.,{0} rol profili bulunamadı.,platform_core.identity
 The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,platform_core.identity
@@ -953,20 +958,20 @@ role_profiles must be a list of role profile names.,role_profiles alanı rol pro
 {0} must be a name.,{0} alanı bir ad olmalıdır.,
 {0} must be a text of at most {1} characters.,{0} alanı en çok {1} karakterlik bir metin olmalıdır.,platform_core.identity
 {0} must be a whole number in range.,{0} alanı izin verilen aralıkta bir tam sayı olmalıdır.,
-Reseller Customer Link,Bayi Müşteri Bağı,
-Reseller Customer Request,Bayi Müşteri İsteği,
+PLT Reseller Customer Link,Bayi Müşteri Bağı,
+PLT Reseller Customer Request,Bayi Müşteri İsteği,
 Platform Operator,Platform Operatörü,
 Reseller Tenant,Bayi kiracısı,
 Customer Tenant,Müşteri kiracısı,
 Customer Name,Müşteri adı,
-Site Status,Site durumu,Reseller Customer Link
-Pending,Bekliyor,Reseller Customer Link
-Active,Etkin,Reseller Customer Link
-Suspended,Durduruldu,Reseller Customer Link
+Site Status,Site durumu,PLT Reseller Customer Link
+Pending,Bekliyor,PLT Reseller Customer Link
+Active,Etkin,PLT Reseller Customer Link
+Suspended,Durduruldu,PLT Reseller Customer Link
 Contact Email,İletişim e-postası,
-Status,Durum,Reseller Customer Request
-Pending,Bekliyor,Reseller Customer Request
-Approved,Onaylandı,Reseller Customer Request
+Status,Durum,PLT Reseller Customer Request
+Pending,Bekliyor,PLT Reseller Customer Request
+Approved,Onaylandı,PLT Reseller Customer Request
 Requested By,İsteyen,
 Approved By,Onaylayan,
 Approved On,Onay zamanı,
@@ -1037,6 +1042,7 @@ A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.
 Record,Kayıt,shell.record_preview
 Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
 This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
+Your plan does not include this export.,Planınız bu dışa aktarımı içermiyor.,
 Log in to check feature access.,Bu işlem için giriş yapın.,
 Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
 You cannot read this app's records.,Bu uygulamayı okuma izniniz yok.,
@@ -1098,6 +1104,7 @@ The sample rate must be above 0 and at most 1.,Örnekleme oranı 0'dan büyük o
 The navigation type is not known.,Gezinme türü tanınmıyor.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Staff access is denied.,Personel erişimi reddedildi.,platform_core.identity
 Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
 Enter the name or the company title.,Adı ya da şirket unvanını yazın.,platform_core.billing_identity
 Choose the billing country.,Fatura ülkesini seçin.,platform_core.billing_identity
@@ -1227,6 +1234,8 @@ Record ID,Kayıt Kimliği,
 The record ID cannot be changed.,Kayıt kimliği değiştirilemez.,
 "Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.",Bu kaydın rastgele ve kalıcı kimliğidir. Bağlantılar kayıt adı yerine bu kimliği kullanır. Kayıt adı kişisel veri taşıyabilir. Sistem kimliği bir kez verir. Kimlik sonra değişmez.,
 Record not found.,Kayıt bulunamadı.,
+"This document loads a file from an address that is not allowed, so the PDF was not created.","Bu belge izin verilmeyen bir adresten dosya yüklüyor. Bu yüzden PDF oluşturulmadı.",
+PDF not created,PDF oluşturulmadı,
 Only the platform team edits application help. Edit tenant help instead.,Uygulama yardımını yalnız platform ekibi düzenler. Kiracı yardımını düzenleyin.,
 Send the help topic to review before you publish it.,Yardım konusunu yayımlamadan önce incelemeye gönderin.,
 Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Log
@@ -1236,14 +1245,36 @@ PLT AI Settings,Yapay Zekâ Ayarları,
 AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI Settings
 Disable AI,Yapay zekâyı kapat,PLT AI Settings
 Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
+Required Connection,Zorunlu Bağlantı,PLT AI Settings
+Required Model,Zorunlu Model,PLT AI Settings
+Send every model request of this site to this connection. Other connections are never used.,Bu sitedeki her model isteği bu bağlantıya gider. Başka bağlantı kullanılmaz.,PLT AI Settings
+The model used on the required connection.,Zorunlu bağlantıda kullanılan model.,PLT AI Settings
+"Choose both the required connection and its model, or leave both empty.","Zorunlu bağlantıyı ve modelini birlikte seçin. İsterseniz ikisini de boş bırakın.",platform_core.model_gateway
+The required model does not belong to the provider of the required connection.,Zorunlu model bu bağlantının sağlayıcısına ait değil.,platform_core.model_gateway
 AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway
 The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai
+PLT Discovery State,Keşif Durumu,PLT Discovery State
+"State of one user for one discovery suggestion. The discovery engine counts the days the suggestion was shown, and records whether the user dismissed it or did the suggested task. Users change it only through the discovery API.","Bir kullanıcının bir keşif önerisindeki durumu. Keşif motoru önerinin gösterildiği günleri sayar. Kullanıcının öneriyi kapatıp kapatmadığını da kaydeder. Kullanıcının önerilen işi yapıp yapmadığını da kaydeder. Kullanıcılar bu kaydı yalnız keşif arayüzüyle değiştirir.",PLT Discovery State
+User,Kullanıcı,PLT Discovery State
+Rule ID,Kural Kimliği,PLT Discovery State
+Impressions,Gösterim Günü,PLT Discovery State
+Last Shown On,Son Gösterim Tarihi,PLT Discovery State
+Dismissed,Kapatıldı,PLT Discovery State
+Completed,Yapıldı,PLT Discovery State
+"User who owns this state. The record is deleted with the user.","Bu durumun sahibi olan kullanıcı. Kullanıcı silinince kayıt da silinir.",PLT Discovery State
+"Identifier of the discovery rule an application declared. Example: define-leave-types.","Bir uygulamanın bildirdiği keşif kuralının kimliği. Örnek: define-leave-types.",PLT Discovery State
+"Number of different days the suggestion was shown to the user. The suggestion stops after the limit.","Önerinin kullanıcıya gösterildiği farklı günlerin sayısı. Sınır dolunca öneri artık gösterilmez.",PLT Discovery State
+"Last day the suggestion was shown to the user.","Önerinin kullanıcıya son gösterildiği gün.",PLT Discovery State
+"The user closed the suggestion. It is never shown to this user again.","Kullanıcı öneriyi kapattı. Öneri bu kullanıcıya bir daha gösterilmez.",PLT Discovery State
+"The user did the suggested task after seeing the suggestion. This counts as an activation.","Kullanıcı öneriyi gördükten sonra önerilen işi yaptı. Bu iş etkinleşme sayılır.",PLT Discovery State
+The suggestion is not valid.,Öneri geçerli değil.,shell.discovery
 The plan of this site does not include AI use.,Bu sitenin planı yapay zekâ kullanımını kapsamıyor.,platform_core.model_gateway
-"{0}: {1} could not be found in {2}.","{0}: {1}, {2} içinde bulunamadı.",platform_core.sdk
+"{0}: the linked record could not be found in {1}.","{0}: Bağlı kayıt {1} içinde bulunamadı.",platform_core.sdk
 The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini göndermedi.,platform_core.identity
 The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız bir kimlik gönderdi.,platform_core.identity
 The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
 This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
+You have no active membership in this company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 This request is not valid for this site.,Bu istek bu site için geçerli değil.,platform_core.site_guard
 OAuth Client ID,OAuth İstemci Kimliği,PLT AI API
 Weight,Ağırlık,PLT AI API
@@ -1285,6 +1316,161 @@ Case ID,Vaka Kimliği,PLT Verification Notice
 Event ID,Olay Kimliği,PLT Verification Notice
 Outcome,Sonuç,PLT Verification Notice
 The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüne uymuyor.,
+The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,
 This module is not available.,Bu modül kullanılamıyor.,platform_core.shell
 Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platform_core.api
 The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
+A suspicious instruction was found in the tool arguments. The call was stopped.,Araç girdisinde şüpheli bir talimat var. Sunucu çağrıyı durdurdu.,platform_core.ai
+The record save parameters are invalid.,Kaydetme değerleri geçersiz.,shell.record_edit
+This value is already in use. Enter a different value.,Bu değer başka bir kayıtta kullanılıyor. Farklı bir değer girin.,shell.record_edit
+You cannot change one of these fields.,Bu alanlardan birini değiştiremezsiniz.,shell.record_edit
+Another member changed this record after you opened it. Open the latest version and save again.,Siz açtıktan sonra başka bir üye bu kaydı değiştirdi. Kaydın son halini açın ve yeniden kaydedin.,shell.record_edit
+The form changed after you opened it. Refresh the form. Your entries are kept.,Siz açtıktan sonra form değişti. Formu yenileyin. Yazdıklarınız korunur.,shell.record_edit
+PLT SaaS Connection,SaaS Bağlantısı,
+"Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Bir SaaS sahibinin kimlik ürünündeki bağlantı kaydıdır (karar notu 0024, 3. özellik). Kayıt Panel yolu anahtarını tutar. Kayıt bu yolu kullanabilecek panellerin istemci kimliklerini de tutar. Her SaaS sahibi için tek kayıt vardır. Paneller bu değerlerin kopyasını tutmaz. Buradaki hiçbir ayar Hesabım sayfalarını kapatmaz.",PLT SaaS Connection
+SaaS Owner,SaaS Sahibi,PLT SaaS Connection
+"Keycloak organisation id of the SaaS owner, the firm that connects the identity product to its product. The same value as in PLT Organization Membership. One record per SaaS owner. It cannot be changed after the record is created.","SaaS sahibinin Keycloak kuruluş kimliğidir. SaaS sahibi, kimlik ürününü kendi ürününe bağlayan firmadır. Değer PLT Organization Membership kaydındakiyle aynıdır. Her SaaS sahibi için tek kayıt vardır. Kayıt açıldıktan sonra değer değişmez.",PLT SaaS Connection
+Panel Path Enabled,Panel Yolu Açık,PLT SaaS Connection
+Panel path switch. Off: only the My account pages manage the account. On: the listed panels may also call the account API for the signed-in user. Starts off.,Panel yolu anahtarıdır. Anahtar kapalıysa hesabı yalnız Hesabım sayfaları yönetir. Anahtar açıksa listedeki paneller de giriş yapan kullanıcı için hesap API'sini çağırabilir. Anahtar kapalı başlar.,PLT SaaS Connection
+Allowed Panel Client IDs,İzinli Panel İstemci Kimlikleri,PLT SaaS Connection
+JSON list of the client ids of the panels that may use the panel path. Starts as an empty list. Removing a client id closes the panel path for that panel.,Panel yolunu kullanabilecek panellerin istemci kimlikleridir. Değer bir JSON listesidir. Liste boş başlar. Bir istemci kimliği listeden çıkarılırsa o panelin panel yolu kapanır.,PLT SaaS Connection
+Allowed panel client ids must be a list of texts.,İzinli panel istemci kimlikleri bir metin listesi olmalıdır.,platform_core.identity
+Each allowed panel client id must be a non-empty text.,Her izinli panel istemci kimliği boş olmayan bir metin olmalıdır.,platform_core.identity
+SaaS owner is required.,SaaS sahibi gereklidir.,platform_core.identity
+PLT Role Change,Rol değişikliği,PLT Role Change
+One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.,Bu şirketin sitesinde bir üyenin rollerinde kaydedilen bir değişiklik. Kullanıcı kaydı kaydedilince sistem bunu yazar. Kimse bunu değiştirmez ve silmez. Kayıtta oturum anahtarı bulunmaz.,PLT Role Change
+Organization,Kuruluş,PLT Role Change
+Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.,Sitenin şirketinin Keycloak kuruluş kimliği. Bu değer keycloak_organization_id site ayarından gelir. Sitede şirket ayarı yoksa alan boş kalır.,PLT Role Change
+Site,Site,PLT Role Change
+Name of the Frappe site where the roles changed.,Rollerin değiştiği Frappe sitesinin adı.,PLT Role Change
+Member,Üye,PLT Role Change
+The member whose roles changed.,Rolleri değişen üye.,PLT Role Change
+Changed By,Değiştiren,PLT Role Change
+The user who saved the change.,Değişikliği kaydeden kullanıcı.,PLT Role Change
+Changed At,Değişiklik zamanı,PLT Role Change
+Date and time when the change was saved.,Değişikliğin kaydedildiği tarih ve saat.,PLT Role Change
+Old Roles,Eski roller,PLT Role Change
+"The member's roles before the change, one role on each line. Empty for a new member.",Değişiklikten önceki roller. Her satırda bir rol bulunur. Yeni üyede alan boş kalır.,PLT Role Change
+New Roles,Yeni roller,PLT Role Change
+"The member's roles after the change, one role on each line.",Değişiklikten sonraki roller. Her satırda bir rol bulunur.,PLT Role Change
+Added Roles,Eklenen roller,PLT Role Change
+"Roles the change gave, one role on each line.",Değişiklikle verilen roller. Her satırda bir rol bulunur.,PLT Role Change
+Removed Roles,Kaldırılan roller,PLT Role Change
+"Roles the change took away, one role on each line.",Değişiklikle geri alınan roller. Her satırda bir rol bulunur.,PLT Role Change
+Only a private file address can be requested.,Yalnız özel dosya adresi istenebilir.,platform_core.access
+"The request must name a member, not Administrator.","İstek bir üyeyi adlandırmalı, Administrator olamaz.",platform_core.access
+The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access
+Module {0} works only with core versions {1}. This site's core version is {2}.,{0} modülü yalnız {1} çekirdek sürümleriyle çalışır. Bu sitenin çekirdek sürümü {2}.,platform_core.shell
+Module {0} does not declare which core versions it supports.,{0} modülü hangi çekirdek sürümleriyle çalıştığını bildirmiyor.,platform_core.shell
+This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
+"The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
+The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
+Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+Field {0} is closed to summaries.,{0} alanı özete kapalı.,platform_core.ai
+The model returned no valid summary.,Model geçerli bir özet döndürmedi.,platform_core.ai
+The selection is outside the field.,Seçilen metin alanın dışında.,platform_core.ai
+Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
+This service account is not allowed to run this operation.,Bu hizmet hesabı bu işlemi çalıştıramaz.,platform_core.access
+Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
+Invalid document.,Geçersiz kayıt.,platform_core.ai
+PLT AI Prompt Template,Yapay Zekâ İstem Şablonu,
+Stores versioned prompt templates and their publication state for the model gateway.,Model geçidi için sürümlü istem şablonlarını ve yayın durumlarını saklar.,PLT AI Prompt Template
+Template ID,Şablon Kimliği,PLT AI Prompt Template
+Stable identifier shared across versions of one prompt template.,Bir istem şablonunun sürümleri arasında paylaşılan sabit kimlik.,PLT AI Prompt Template
+Template Version,Şablon Sürümü,PLT AI Prompt Template
+Positive integer version number of this prompt template.,Bu istem şablonunun pozitif tam sayı sürüm numarası.,PLT AI Prompt Template
+Publication Status,Yayın Durumu,PLT AI Prompt Template
+Controls whether the gateway may use this template version in live requests.,Geçidin canlı isteklerde bu şablon sürümünü kullanıp kullanamayacağını belirler.,PLT AI Prompt Template
+Message Role,İleti Rolü,PLT AI Prompt Template
+Message role assigned when the rendered prompt enters the model request.,Üretilen istem model isteğine girdiğinde atanan ileti rolü.,PLT AI Prompt Template
+Prompt Content,İstem İçeriği,PLT AI Prompt Template
+Prompt text with optional braced variable placeholders.,İsteğe bağlı süslü parantezli değişken yer tutucuları içeren istem metni.,PLT AI Prompt Template
+Enter a valid prompt template identifier.,Geçerli bir istem şablonu kimliği girin.,PLT AI Prompt Template
+Prompt template version must be at least 1.,İstem şablonu sürümü en az 1 olmalıdır.,PLT AI Prompt Template
+Select a valid prompt template status.,Geçerli bir istem şablonu durumu seçin.,PLT AI Prompt Template
+Select a valid prompt template message role.,Geçerli bir istem şablonu ileti rolü seçin.,PLT AI Prompt Template
+Enter prompt template content.,İstem şablonu içeriğini girin.,PLT AI Prompt Template
+This prompt template version already exists.,Bu istem şablonu sürümü zaten var.,PLT AI Prompt Template
+A published prompt template version cannot be modified.,Yayınlanmış bir istem şablonu sürümü değiştirilemez.,PLT AI Prompt Template
+Template ID,Şablon Kimliği,PLT AI Usage Log
+"Prompt template identifier pinned for this attempt, if any.",Varsa bu deneme için sabitlenen istem şablonu kimliği.,PLT AI Usage Log
+Template Version,Şablon Sürümü,PLT AI Usage Log
+"Published prompt template version pinned for this attempt, if any.",Varsa bu deneme için sabitlenen yayınlanmış istem şablonu sürümü.,PLT AI Usage Log
+Field translation is not permitted.,Bu alan çevrilemez.,platform_core.ai
+No translation route is configured.,Çeviri için model yolu ayarlanmadı.,platform_core.ai
+The translation requested a tool.,Çeviri bir araç çalıştırmak istedi.,platform_core.ai
+The model returned no valid translation.,Model geçerli bir çeviri döndürmedi.,platform_core.ai
+The translation does not keep the variables of the text. It was not used.,Çeviri metindeki değişkenleri korumadı. Çeviri kullanılmadı.,platform_core.ai
+This company address is already reserved by another application.,Bu şirket adresi başka bir başvuruya ayrıldı.,platform_core.identity
+Company address is not valid.,Şirket adresi geçerli değil.,platform_core.identity
+PLT Company Address,Şirket adresi,PLT Company Address
+"One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.",Gelecekteki şirket sitesinin alt alan adı bir başvuruya ayrılır. Adres düzenlenmiş biçimde kayıt adı olur. Bu yüzden veritabanı aynı adresin ikinci kaydını kabul etmez. Bu kaydı yalnız reserve_company_address ucu yazar.,PLT Company Address
+Address,Adres,PLT Company Address
+"Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.","Düzenlenmiş alt alan adı. Örneğin acme-yazilim. Adres küçük harf, rakam ve tek tire içerir. Uzunluğu 3 ile 63 karakter arasındadır. Adres kaydın adıdır.",PLT Company Address
+Application,Başvuru,PLT Company Address
+Identifier of the application that holds the address. Only this application gets the address.,Adresi alan başvurunun kimliği. Adresi yalnız bu başvuru alır.,PLT Company Address
+Reserved At,Ayrılma zamanı,PLT Company Address
+Date and time when the address was reserved.,Adresin ayrıldığı tarih ve saat.,PLT Company Address
+This download address is not valid.,Bu indirme adresi geçerli değil.,
+This download address has expired.,Bu indirme adresinin süresi doldu.,
+The module cannot add the field {0} to {1}.,Modül {0} alanını {1} türüne ekleyemez.,platform_core.shell
+You do not have permission to download this invoice.,Bu faturayı indirme izniniz yok.,platform_core.invoices
+The invoice download parameters are invalid.,Fatura indirme parametreleri geçersiz.,platform_core.invoices
+Sign in is required to read response times.,Yanıt sürelerini okumak için oturum açılmalıdır.,
+This session belongs to another company site.,Bu oturum başka bir şirket sitesine ait.,
+Company response times belong only to the active company site.,Şirket yanıt süreleri yalnız etkin şirket sitesine aittir.,
+Response time query accepts no parameters.,Yanıt süresi sorgusu parametre kabul etmez.,
+Only a company administrator may read response times.,Yanıt sürelerini yalnız şirket yöneticisi okuyabilir.,
+No company site is active for this request.,Bu istek için etkin bir şirket sitesi yok.,
+Module {0} does not declare its version.,{0} modülü sürümünü bildirmiyor.,platform_core.shell
+Module {0} is not on the organisation's approved list.,{0} modülü kurumun onaylı listesinde yok.,platform_core.shell
+Version {1} of module {0} is not approved. Approved versions: {2}.,{0} modülünün {1} sürümü onaylı değil. Onaylı sürümler: {2}.,platform_core.shell
+The storage area of this organization is not set up correctly.,Bu kurumun depolama alanı doğru kurulmamış.,platform_core.file_storage
+The storage area of this organization has no connection.,Bu kurumun depolama alanına bağlantı yok.,platform_core.file_storage
+The file name cannot be stored.,Bu dosya adı kaydedilemez.,platform_core.file_storage
+The stored file could not be deleted.,Depodaki dosya silinemedi.,platform_core.file_storage
+This site is under maintenance. Try saving again after the maintenance window.,Site bakımda. Bakım süresi bitince yeniden kaydedin.,platform_core.maintenance_window
+Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai
+Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fazla istek gönderdi. {0} saniye sonra yeniden deneyin.,platform_core.company_rate_limit
+The module did not answer within its time budget.,Modül süre sınırı içinde yanıt vermedi.,platform_core.shell
+Access from this network is not allowed for this company.,Bu şirkete bu ağdan erişilemez.,platform_core.identity.network_policy
+Plan quota exceeded for this action.,Bu işlem için kota sınırı doldu.,
+Enter a valid date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde geçerli bir tarih girin.,platform_core.shell
+Correct the highlighted fields and try again.,İşaretlenen alanları düzeltip yeniden deneyin.,platform_core.shell
+A valid read purpose is required.,Okuma işlemi için geçerli bir amaç seçin.,shell.metadata
+shell_field_purposes must map DocType names to field purpose rules.,shell_field_purposes ayarında kayıt türlerini alan amaç kurallarıyla eşleştirin.,shell.metadata
+shell_field_purposes contains an unknown DocType: {0},shell_field_purposes ayarı tanınmayan {0} kayıt türünü içeriyor.,shell.metadata
+shell_field_purposes entry for {0} must map field names to purpose lists.,shell_field_purposes ayarında {0} için alan adlarını amaç listeleriyle eşleştirin.,shell.metadata
+shell_field_purposes contains an unknown field: {0}.{1},shell_field_purposes ayarı tanınmayan {0}.{1} alanını içeriyor.,shell.metadata
+shell_field_purposes entry for {0}.{1} must list valid read purposes.,shell_field_purposes ayarında {0}.{1} için geçerli okuma amaçlarını listeleyin.,shell.metadata
+Audit event fields must be valid text.,Denetim olayı alanları geçerli metin olmalıdır.,platform_core.audit
+Audit history requires an active company site.,Denetim geçmişi etkin bir şirket sitesi gerektirir.,platform_core.audit
+Sign in to record an audit event.,Denetim olayı kaydetmek için oturum açın.,platform_core.audit
+Session belongs to another company site.,Oturum başka bir şirket sitesine ait.,platform_core.audit
+Audit actor must match the authenticated session user.,Denetim kaydının kullanıcısı doğrulanmış oturum kullanıcısıyla eşleşmelidir.,platform_core.audit
+Audit history records are append-only and cannot be modified.,Denetim geçmişi kayıtlarına yalnız ekleme yapılır ve sonradan değiştirilemez.,platform_core.audit
+Audit history records are append-only and cannot be deleted.,Denetim geçmişi kayıtlarına yalnız ekleme yapılır ve silinemez.,platform_core.audit
+Field {0} does not take text suggestions.,{0} alanı metin önerisi almaz.,platform_core.ai
+Invalid text or cursor.,Metin ya da imleç konumu geçersiz.,platform_core.ai
+"Please correct the date. Enter a valid day, month and year.","Tarihi düzeltin. Geçerli bir gün, ay ve yıl girin.",platform_core.ai
+You may not read file {0}.,{0} dosyasını okuma izniniz yok.,platform_core.ai
+Field {0} does not take file suggestions.,{0} alanı dosyadan öneri almaz.,platform_core.ai
+"A cited source could not be verified. Cite only records you read with the read tools.","Gösterilen kaynak doğrulanamadı. Yalnız okuma araçlarıyla okuduğunuz kayıtları kaynak gösterin.",platform_core.ai
+Invalid table cell.,Geçersiz tablo hücresi.,platform_core.ai
+The table row no longer exists.,Tablo satırı artık yok.,platform_core.ai
+Field {0} has no valid confidence threshold.,{0} alanı için geçerli bir güven eşiği yok.,platform_core.ai
+The extraction input is too long.,Çıkarım girdisi çok uzun.,platform_core.ai
+The model returned no valid extraction.,Model geçerli bir çıkarım döndürmedi.,platform_core.ai
+Target Field,Hedef alan,PLT AI Action Log
+Id of the field a field decision was about. The field value is not stored.,Alan kararının ilgili olduğu alanın kimliği. Alanın değeri saklanmaz.,PLT AI Action Log
+Reject Reason,Reddetme nedeni,PLT AI Action Log
+"Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.","Kullanıcının model önerisini neden reddettiğini söyleyen sabit kod. Örneğin incorrect ya da personal_data. Serbest metin saklanmaz.",PLT AI Action Log
+Model Version,Model sürümü,PLT AI Action Log
+Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.,"Model geçidinin öneri için bildirdiği model kimliği. unknown, geçidin kimlik bildirmediğini gösterir.",PLT AI Action Log
+The model version is not valid.,Model sürümü geçerli değil.,platform_core.ai
+Give a reject reason only for a rejected field.,Reddetme nedenini yalnız reddedilen alan için verin.,platform_core.ai
+The reject reason is not valid.,Reddetme nedeni geçerli değil.,platform_core.ai
+Membership is unavailable.,Şu anda üyelik açılamıyor.,platform_core.identity
+The membership limit has been reached.,Planda boş üyelik kalmadı.,platform_core.identity
+No active plan with a valid membership limit is available.,Üye sınırı geçerli olan etkin bir plan bulunamadı.,platform_core.identity
+The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,

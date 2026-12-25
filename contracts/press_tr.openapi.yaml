@@ -491,10 +491,11 @@ paths:
         - pressSession: []
       parameters:
         - in: header
-          name: X-Frappe-CSRF-Token
+          name: X-CSRF-Token
           required: true
           schema:
             type: string
+            minLength: 1
       requestBody:
         required: true
         content:
@@ -507,6 +508,10 @@ paths:
                 confirm:
                   type: boolean
                   description: Send false to start reauthentication and true to confirm deletion.
+                csrf_token:
+                  type: string
+                  minLength: 1
+                  description: Session CSRF token sent with the neutral header.
       responses:
         "200":
           description: Returns a Keycloak login URL or the latest known deletion request state.
@@ -847,6 +852,142 @@ paths:
           description: The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.
         "429":
           description: The user reached the invitation key limit. Press added no member.
+  /api/method/press_tr.api.site_setup.request_company_site:
+    post:
+      x-frappe-original: [site_setup.request]
+      operationId: requestCompanySite
+      summary: Open one company site for one setup request of your team.
+      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [company_name]
+              properties:
+                company_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: The site of this request number. replayed is true when an earlier request opened the site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [request_id, site, replayed]
+                    properties:
+                      request_id:
+                        type: string
+                      site:
+                        type: string
+                      replayed:
+                        type: boolean
+        "400":
+          description: The Idempotency-Key header is missing or is not a lowercase UUID 4.
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "409":
+          description: The first request with this number still runs. Ask again with the same number after 2 seconds.
+        "417":
+          description: The company name is empty or longer than 140 characters.
+        "422":
+          description: The same request number came with another company name. Press opened no site.
+        "503":
+          description: The company site setup is not configured.
+  /api/method/press_tr.api.site_setup.company_site_progress:
+    get:
+      x-frappe-original: [site_setup.progress]
+      operationId: getCompanySiteProgress
+      summary: Show the setup steps of one setup request of your team.
+      description: CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: request_id
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      responses:
+        "200":
+          description: The steps of this request. step is the number of current_step, from 1 to step_count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [request_id, status, last_step, current_step, step, step_count, steps]
+                    properties:
+                      request_id:
+                        type: string
+                      status:
+                        type: string
+                        enum: [Processing, Done]
+                      last_step:
+                        type: string
+                        enum: [Request Saved, Site Ordered, Setup Finished]
+                      current_step:
+                        type: string
+                        enum: [Request Saved, Site Ordered, Setup Finished]
+                      step:
+                        type: integer
+                        minimum: 1
+                      step_count:
+                        type: integer
+                        minimum: 1
+                      steps:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, label, done]
+                          properties:
+                            name:
+                              type: string
+                            label:
+                              type: string
+                            done:
+                              type: boolean
+                      site:
+                        type: string
+                        description: Only when status is Done.
+        "403":
+          description: A human Press session of the team owner or a team admin is required. Other query fields are refused too.
+        "404":
+          description: The team has no setup request with this number. A number of another team gets the same answer.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions
@@ -883,8 +1024,34 @@ paths:
                         type: boolean
         "403":
           description: The caller does not have permission to apply panel settings.
+  /api/method/press_tr.mcp.serve_request:
+    post:
+      operationId: pressTrMcp
+      summary: Commercial MCP server of press_tr.
+      description: Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.
+      security:
+        - mcpServiceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: A JSON-RPC 2.0 MCP request.
+      responses:
+        "200":
+          description: The JSON-RPC result of the MCP request.
+        "401":
+          description: Press MCP is off, the caller is not the service account, or the network is not allowed.
+        "403":
+          description: Guest access is denied.
 components:
   securitySchemes:
+    mcpServiceToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: The API key and secret of the separate MCP service account, sent as a Frappe token.
     pressSession:
       type: apiKey
       in: cookie

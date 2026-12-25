@@ -1,4 +1,4 @@
-# Backend CI: runs the twelve backend gates on every pull request and on every push to main.
+# Backend CI: runs the thirteen backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -10,11 +10,14 @@
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
 #   8. contract           press-ai check-contract, the OpenAPI tests, the customization schema tests
-#                         that need no Frappe bench, and the command list rules of deploy/jenkins
+#                         that need no Frappe bench, the command list rules of deploy/jenkins and
+#                         the account API tests with its forbidden-field contract test (AJA-5859)
 #   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
-#  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px; every
+#                         theme test when a Keycloak or Keycloakify version line changes (AJA-4514)
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
+#  13. press-install      package and install the three Press app trees
 #
 # "platform_core tests" and "tr_localization tests" build a Frappe bench. Jenkins keeps running them.
 #
@@ -178,6 +181,13 @@ jobs:
           python-version: '3.14'
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
+      - name: Tenant outbound network test
+        run: |
+          command -v nft || sudo apt-get install -y nftables
+          sudo unshare --net sh -ec '
+            ip link set lo up
+            TENANT_EGRESS_NETNS_TEST=1 /usr/bin/python3 -I -m unittest discover -s deploy/tests -p test_tenant_egress_live.py
+          '
 
   # e2e/tests Python tests (AJA-5641). They replace docker and curl with fake scripts, so they need
   # no Docker daemon. Two kinds skip by design and print "skipped" in the verbose log:
@@ -245,6 +255,10 @@ jobs:
       # validators installed above (AJA-6802).
       - name: Command list rules
         run: python3.14 -B -m unittest discover -s deploy/jenkins/tests -v
+      # The account API (AJA-5859) uses only the standard library. Its contract test fails when the
+      # contract or a reply carries a password hash, a secret, a recovery code or a session token.
+      - name: Account API tests
+        run: python3.14 -B -m unittest discover -s identity/account_api/tests -t identity/account_api -v
 
   # Decision 0021, P2: Node, Maven and JDK 21 run only inside the "theme-build" stage of the Keycloak
   # Dockerfile. Base images are pinned by digest there. The script builds the "prod" target, which runs
@@ -261,6 +275,8 @@ jobs:
           python-version: '3.14'
       - name: Theme image file tests
         run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py
+      - name: Theme version change tests
+        run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_version_change.py
       - name: Keycloak documentation test
         run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_standards_audit.py -k test_files_and_extensions_are_documented
       - name: Build theme archive and Keycloak image
@@ -268,7 +284,81 @@ jobs:
 
   # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
   # Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  # Decision 0021, P10 (AJA-4514): when a Keycloak or Keycloakify version line changes, the job also
+  # runs every theme test in every project. identity/keycloak/bin/theme_version_change.py decides.
+  # An unreadable base commit counts as a change. The G-144 upgrade checklist names this run.
   theme-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
+      DOCKER_CONTEXT: default
+    defaults:
+      run:
+        working-directory: identity/keycloak/themes/identity/test
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          # The version check reads the base commit, so the clone needs the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install theme test packages
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium webkit
+      - name: Start theme test environment
+        run: |
+          bin/theme-dev.sh build
+          bin/theme-dev.sh up
+      - name: Theme tests
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-tests
+        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+      - name: Theme test scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash "$GITHUB_WORKSPACE/identity/keycloak/bin/theme_scope.sh" "$BASE_SHA"
+      - name: All theme tests after a version change
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-all
+        run: |
+          case "$THEME_SCOPE" in
+            full)
+              npx --no-install playwright test
+              ;;
+            standard) echo "No Keycloak or Keycloakify version line changed." ;;
+            *) echo "::error::Unknown theme test scope: '$THEME_SCOPE'"; exit 1 ;;
+          esac
+      - name: Theme screenshots
+        env:
+          VISUAL: '1'
+          PLAYWRIGHT_HTML_REPORT: playwright-report-screenshots
+        run: npx --no-install playwright test visual --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --output=test-results-visual
+      - name: Upload theme report and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: theme-tests
+          path: |
+            identity/keycloak/themes/identity/test/playwright-report-tests/
+            identity/keycloak/themes/identity/test/playwright-report-screenshots/
+            identity/keycloak/themes/identity/test/playwright-report-all/
+            identity/keycloak/themes/identity/test/reference/*-320/
+            identity/keycloak/themes/identity/test/reference/*-1366/
+          retention-days: 14
+      - name: Stop theme test environment
+        if: always()
+        run: bin/theme-dev.sh down
+
+  # AJA-4507, step P3 of decision note 0021: the theme tests run against the new login theme on the
+  # real server (Keycloak 26.8.2 of the test image). The server trace test and the XSS tests gate it.
+  # The other theme tests select the theme with IDENTITY_LOGIN_THEME too. Many of them still read ids
+  # of the current theme or open pages that P4 to P6 write. They join this gate when those steps land.
+  # Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  new-theme-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -288,29 +378,23 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium webkit
-      - name: Start theme test environment
+      - name: Start theme test environment with the new theme
+        env:
+          IDENTITY_LOGIN_THEME: atonota
         run: |
           bin/theme-dev.sh build
           bin/theme-dev.sh up
-      - name: Theme tests
+      - name: Server trace and XSS tests
         env:
-          PLAYWRIGHT_HTML_REPORT: playwright-report-tests
-        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
-      - name: Theme screenshots
-        env:
-          VISUAL: '1'
-          PLAYWRIGHT_HTML_REPORT: playwright-report-screenshots
-        run: npx --no-install playwright test visual --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --output=test-results-visual
-      - name: Upload theme report and screenshots
+          PLAYWRIGHT_HTML_REPORT: playwright-report-new-theme
+        run: npx --no-install playwright test server-trace security --grep "XSS|server trace" --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+      - name: Upload new theme reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: theme-tests
+          name: new-theme-tests
           path: |
-            identity/keycloak/themes/identity/test/playwright-report-tests/
-            identity/keycloak/themes/identity/test/playwright-report-screenshots/
-            identity/keycloak/themes/identity/test/reference/*-320/
-            identity/keycloak/themes/identity/test/reference/*-1366/
+            identity/keycloak/themes/identity/test/playwright-report-new-theme/
           retention-days: 14
       - name: Stop theme test environment
         if: always()
@@ -353,6 +437,51 @@ jobs:
           path: identity/keycloak/keycloakify/playwright-report/
           retention-days: 14
 
+  press-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CORE_SOURCE: a652520b3cca1687eac4882176ab601694c970d7
+      WEB_SOURCE: fb024120bd2272e4374e11ff1adb7ef417dcf621
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          repository: atonota/corecore-web
+          ref: ${{ env.WEB_SOURCE }}
+          path: press-web
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Test Press packer
+        run: python3.14 -B -I -m unittest discover -s deploy/press/tests
+      - name: Build pinned panel
+        working-directory: press-web
+        env:
+          ATONOTA_BASE: /panel/
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Pack and install Press apps
+        run: |
+          deploy/press/pack --core-commit "$CORE_SOURCE" --web-commit "$WEB_SOURCE" \
+            --panel-dist press-web/dist --output "$RUNNER_TEMP/press-trees"
+          for app in tr_localization platform_core hrms_tr; do
+            echo "Installing $app"
+            python3.14 -m venv "$RUNNER_TEMP/press-$app"
+            pip="$RUNNER_TEMP/press-$app/bin/pip"
+            "$pip" --isolated install "$RUNNER_TEMP/press-trees/$app"
+            "$pip" --isolated check
+            "$pip" --isolated freeze
+          done
+
   build-and-test:
     name: build-and-test
     if: always()
@@ -368,7 +497,9 @@ jobs:
       - contract
       - keycloak-theme
       - theme-tests
+      - new-theme-tests
       - login-screens
+      - press-install
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

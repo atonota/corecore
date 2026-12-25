@@ -467,6 +467,77 @@ paths:
         "403":
           description: A guest request, or the caller has neither of the two manager roles.
 
+  /platform_core.api.access.list_ai_action_logs:
+    get:
+      tags: [role-permissions]
+      operationId: listAiActionLogs
+      summary: Returns a page of AI Action Log rows, the newest first (G-64).
+      description: |
+        The AI access layer writes one “PLT AI Action Log” row for each step of an AI call
+        and for each denial. The endpoint reads these rows. It changes no record.
+
+        Only the “System Manager” and “Tenant Admin” roles call this endpoint.
+        The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
+        Every other caller gets 403. The document route of the type stays closed
+        to the “Tenant Admin” role.
+        The page leaves out the conversation digest, the client text and the argument hash.
+        An unknown query field gets 400.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: target_doctype
+          in: query
+          required: false
+          description: Only rows about this document type. For example `Leave Application`.
+          schema: {type: string, maxLength: 140}
+        - name: target_name
+          in: query
+          required: false
+          description: Only rows about this record.
+          schema: {type: string, maxLength: 140}
+        - name: decision
+          in: query
+          required: false
+          description: Only rows with this decision.
+          schema: {type: string, enum: [allowed, denied, error]}
+        - name: start
+          in: query
+          required: false
+          description: The number of rows to skip.
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: page_length
+          in: query
+          required: false
+          description: The number of rows in the page.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [logs, start, page_length, has_more]
+                    properties:
+                      logs:
+                        type: array
+                        items: {$ref: "#/components/schemas/AIActionLogRow"}
+                      start: {type: integer}
+                      page_length: {type: integer}
+                      has_more:
+                        type: boolean
+                        description: True when a next page exists.
+        "400":
+          description: A query field is unknown, a value is not allowed, or a number is out of range.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller has neither of the two manager roles.
+
   /platform_core.api.access.set_role_permission:
     post:
       tags: [role-permissions]
@@ -921,9 +992,21 @@ paths:
     post:
       operationId: createRecordLink
       summary: Create a private record link.
-      description: The caller needs read and share permission on the record. The link expires after seven days and grants no access.
+      description: |
+        The caller needs read and share permission on the record. The link expires after seven days and grants no access.
+        When the client sends an `Idempotency-Key` header (lowercase UUID 4), the key is combined with the company site,
+        account and operation. An identical repeat returns the first successful link without creating a second link,
+        and reusing the same key with a different body returns 422 `IdempotencyKeyReusedError`.
       security:
         - frappeSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional lowercase UUID 4 key to deduplicate repeated link creation requests.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
       requestBody:
         required: true
         content:
@@ -936,7 +1019,11 @@ paths:
                 name: {type: string, description: "Target record name."}
       responses:
         "200":
-          description: The private link was created.
+          description: The private link was created or replayed from the first successful request.
+          headers:
+            Idempotent-Replayed:
+              description: "`true` when the response is replayed from an earlier identical request."
+              schema: {type: string, enum: ["true"]}
           content:
             application/json:
               schema:
@@ -949,6 +1036,8 @@ paths:
                     properties:
                       id: {type: string, description: "Link identifier used for revocation."}
                       path: {type: string, description: "Relative link with the private token in the URL fragment."}
+        "400":
+          description: The `Idempotency-Key` header is empty or is not a lowercase UUID 4 (`IdempotencyKeyMissingError`).
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
@@ -966,6 +1055,10 @@ paths:
                     required: [status]
                     properties:
                       status: {type: string, const: "unavailable"}
+        "409":
+          description: An earlier request with the same `Idempotency-Key` is still running (`IdempotencyInProgressError`).
+        "422":
+          description: The same `Idempotency-Key` was sent with a different body (`IdempotencyKeyReusedError`).
 
   /platform_core.api.access.open_record_link:
     post:
@@ -1117,6 +1210,76 @@ paths:
           description: Guest request. The caller has no session.
         "429":
           description: The caller exceeded ten requests per minute.
+
+  /platform_core.api.access.create_file_download_link:
+    post:
+      operationId: createFileDownloadLink
+      summary: Create a temporary download address for a private file (CC-189).
+      description: >-
+        The caller needs read permission on the private file and on the record the file is attached to.
+        The address belongs to the caller, the file and that record. It works for 60 seconds.
+        The server stores nothing. The site key signs the address.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, maxLength: 140, description: "Name of the File document. The file must be private and attached to a record."}
+      responses:
+        "200":
+          description: The temporary download address was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [path, expires_at, expires_in]
+                    properties:
+                      path: {type: string, description: "Relative address of `download_file` with the signed token in the query."}
+                      expires_at: {type: integer, description: "End time as Unix seconds. At this second the address is closed."}
+                      expires_in: {type: integer, const: 60, description: "Lifetime of the address in seconds."}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: >-
+            Guest request, unknown file, public file, file without a record, or the caller may not read the record.
+            The answer is the same in every case, so it does not show whether the file exists.
+
+  /platform_core.api.access.download_file:
+    get:
+      operationId: downloadFile
+      summary: Read the file of a temporary download address (CC-189).
+      description: >-
+        Every read checks the signature, the end time, the member, the record of the file and the record permission again.
+        At the end time and later the address cannot be used again. A changed address breaks the signature.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: Signed token from the `path` of `create_file_download_link`.
+          schema: {type: string, maxLength: 1068}
+      responses:
+        "200":
+          description: The file content. The response carries `Cache-Control private, no-store` and `Referrer-Policy no-referrer`.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: >-
+            The address is changed, expired, made for another member or another site, the file left its record,
+            or the caller may no longer read the record.
 
 x-replaced-endpoints:
   description: |
@@ -1299,6 +1462,27 @@ components:
         changes:
           type: object
           description: The changed fields, as `from` and `to` values.
+    AIActionLogRow:
+      type: object
+      additionalProperties: false
+      required: [name, created_at, user, stage, tool, tool_class, target_doctype, target_name, decision, deny_reason, approval_state, result, version, ip]
+      properties:
+        name: {type: string}
+        created_at: {type: string, description: The time of the step in the site's time zone.}
+        user: {type: [string, "null"], description: The user the AI acted for.}
+        stage: {type: string, enum: [call, preview, approve, reject, execute, resolve, revert, auth]}
+        tool: {type: [string, "null"], description: The AI tool that was called.}
+        tool_class: {type: [string, "null"], enum: [definition, read, write, flow, admin, app, null]}
+        target_doctype: {type: [string, "null"], description: The document type the step is about.}
+        target_name: {type: [string, "null"], description: The record the step is about.}
+        decision: {type: string, enum: [allowed, denied, error]}
+        deny_reason: {type: [string, "null"], description: The reason code of a denial.}
+        approval_state: {type: [string, "null"], description: The approval state of the proposal.}
+        result: {type: [string, "null"], enum: [unknown, succeeded, failed, null]}
+        version:
+          type: [string, "null"]
+          description: The Version record of the change, when the step changed a record.
+        ip: {type: [string, "null"], description: The IP address of the request.}
     RolePermissionRow:
       type: object
       description: A permission row. Each right is 0 or 1.

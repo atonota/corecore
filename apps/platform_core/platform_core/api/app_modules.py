@@ -2,24 +2,63 @@
 
 import frappe
 from frappe import _
-from frappe.utils import sbool
 from frappe.rate_limiter import rate_limit
+from frappe.utils import sbool
 
 from platform_core.ai.registry import app_tool_references
+from platform_core.idempotency.write_guard import (
+	WriteIdempotencyService,
+	has_idempotency_header,
+	merged_request_payload,
+	read_idempotency_header,
+	site_write_idempotency_service,
+)
 from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
+	LocalModuleDispatcher,
+	MonotonicClock,
+	ModuleCommand,
+	ModuleFields,
+	ModuleSettings,
+	ModuleSetup,
+	SetupLedger,
 	SystemClock,
 	closed_modules,
 	set_state,
 )
+from platform_core.shell.approved_extensions import ApprovedExtensions, approved_extensions
+from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
+
+
+def compatibility_service() -> CoreCompatibility:
+	"""Build the production core compatibility service."""
+	return core_compatibility()
+
+
+def module_dispatcher() -> LocalModuleDispatcher:
+	"""Build the production dispatcher. It runs module handlers in this process with a time budget."""
+	return LocalModuleDispatcher(MonotonicClock())
 
 
 def manifest_service() -> AppManifestService:
 	"""Build the production manifest service with the real system clock."""
 	return AppManifestService(SystemClock())
+
+
+def write_idempotency_service() -> WriteIdempotencyService:
+	"""Build the production write idempotency service for module action calls."""
+	return site_write_idempotency_service()
+
+
+def _active_account(session_user: object) -> str:
+	if isinstance(session_user, str) and session_user:
+		return session_user
+	current_session = getattr(frappe, "session", None)
+	fallback_user = getattr(current_session, "user", None)
+	return fallback_user if isinstance(fallback_user, str) else ""
 
 
 # require_session authenticates the site's session cookie. No record selector is accepted.
@@ -41,7 +80,7 @@ def get_manifest() -> dict:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
 def call_action(module: str, action: str):
 	"""Run one public action of an enabled module on the current site."""
-	require_session()
+	session_user = require_session()
 	if not isinstance(module, str) or not isinstance(action, str):
 		raise frappe.PermissionError
 	try:
@@ -49,7 +88,18 @@ def call_action(module: str, action: str):
 			raise frappe.PermissionError
 		registry = Registry.current()
 		method = registry.check_permission(module, action)
-		return method()
+		app = module.partition(".")[0]
+		if not has_idempotency_header():
+			# CC-66: an SDK module action gets its own time budget too.
+			return module_dispatcher().within_budget(app, action, method)
+		return write_idempotency_service().execute(
+			organization=frappe.local.site,
+			account=_active_account(session_user),
+			operation=f"platform_core.api.app_modules.call_action:{module}.{action}",
+			key=read_idempotency_header(),
+			payload=merged_request_payload({"module": module, "action": action}),
+			action=lambda: module_dispatcher().within_budget(app, action, method),
+		)
 	except PermissionError as error:
 		raise frappe.PermissionError from error
 
@@ -71,16 +121,43 @@ def _flag(enabled: bool | int | str) -> bool:
 	frappe.throw(_("The enabled value must be true or false."), frappe.ValidationError)
 
 
+# CC-180: the response names the handler version that ran, so a client can see which form it got.
+VERSION_HEADER = "X-Module-Action-Version"
+
+
 # CC-53: every module call passes this entry. A closed module is refused before its code runs.
+# CC-58: the request becomes a typed command. The registered handler runs in this process.
 # The module's own handler checks the session user against its records.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["POST"])
-def call(module: str, action: str, params: dict | str | None = None):
-	"""Run an action of an open module on the current site."""
-	require_session()
-	target = InstalledModule(module)
-	function = target.check_permission("call", action)
-	return frappe.call(function, **_params(params))
+def call(module: str, action: str, params: dict | str | None = None, version: str | None = None):
+	"""Run an action of an open module on the current site.
+
+	With `version`, the handler the module declares for exactly that version runs (CC-180).
+	With an `Idempotency-Key` header, a repeated identical write runs once (CC-179).
+	"""
+	session_user = require_session()
+	command = ModuleCommand(module, action, _params(params), version)
+	dispatcher = module_dispatcher()
+	module_action = dispatcher.check_permission(command)
+	if has_idempotency_header():
+		payload = {"module": command.module, "action": command.action, "params": dict(command.params)}
+		if command.version is not None:
+			payload["version"] = command.version
+		reply = write_idempotency_service().execute(
+			organization=frappe.local.site,
+			account=_active_account(session_user),
+			operation=f"platform_core.api.app_modules.call:{command.module}.{command.action}",
+			key=read_idempotency_header(),
+			payload=merged_request_payload(payload),
+			action=lambda: dispatcher.run(module_action, command),
+		)
+	else:
+		reply = dispatcher.run(module_action, command)
+	headers = getattr(frappe.local, "response_headers", None)
+	if command.version is not None and headers is not None:
+		headers[VERSION_HEADER] = command.version
+	return reply
 
 
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.
@@ -91,3 +168,64 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return set_state(module, _flag(enabled))
+
+
+# CC-55: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def check_module_install(module: str) -> dict:
+	"""Compare a module's supported core range with this site's core before install. Writes nothing."""
+	require_session()
+	service = compatibility_service()
+	service.check_permission(module)
+	return service.check(module)
+
+
+def approval_service() -> ApprovedExtensions:
+	"""Build the production approved list service."""
+	return approved_extensions()
+
+
+# CC-67: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def check_module_approval(module: str) -> dict:
+	"""Compare a module's code version with the organisation's approved list. Writes nothing."""
+	require_session()
+	service = approval_service()
+	service.check_permission(module)
+	return service.check(module)
+
+
+def module_setup() -> ModuleSetup:
+	"""Build the production setup service with the site database ledger."""
+	return ModuleSetup(SetupLedger())
+
+
+# CC-56: frappe.only_for limits this to the System Manager. A step that already succeeded is skipped.
+@frappe.whitelist(methods=["POST"])
+def run_module_setup(module: str) -> dict:
+	"""Run the setup steps of a module on the current site. Each step runs once. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return module_setup().run(module)
+
+
+# CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
+# setting_value has no default. A request without it fails before anything is stored. An explicit null is a value.
+@frappe.whitelist(methods=["POST"])
+def set_module_setting(module: str, key: str, setting_value: str | int | float | bool | None) -> dict:
+	"""Store one declared setting of a module on the current site. System Manager only."""
+	require_session()
+	target = InstalledModule(module)
+	target.check_permission("configure")
+	return ModuleSettings(module, frappe.local.site).set(key, setting_value)
+
+
+# CC-62: frappe.only_for limits this to the System Manager. It writes only the module's own fields.
+@frappe.whitelist(methods=["POST"])
+def register_module_fields(module: str) -> dict:
+	"""Merge the fields a module declares into the record types of the current site. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return ModuleFields(module).register()

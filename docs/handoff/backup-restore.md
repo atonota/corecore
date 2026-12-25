@@ -292,6 +292,31 @@ Araç notu sildikten sonra notu yeniden arar.
 Sonuç dosyası `marker_removed` alanını yalnız not bulunmazsa `true` yazar.
 Frappe silinen not için kaynak sitede bir `Deleted Document` kaydı tutar.
 Deneme bu kaydı silmez. Bu yüzden deneme kaynak sitede bu tek izi bırakır.
+İşaret notunun bir eki de vardır. Ek, nota bağlı gizli bir dosyadır.
+Frappe silinen ek için de bir `Deleted Document` kaydı tutar.
+
+### Boş deneme sitesi
+
+Araç her yazmadan önce hedef siteyi okur.
+Hedefte not, dosya ya da fazladan kullanıcı varsa araç durur.
+Fazladan kullanıcı, Administrator ve Guest dışındaki kullanıcıdır.
+Bu durumda araç hiçbir siteye yazmaz.
+
+Geliştirici var olan bir deneme sitesini `--target` ile seçebilir.
+Sitenin adı `restore-drill-` ile başlar ve `.localhost` ile biter.
+Geliştirici yalnız ön kontrolü de koşabilir:
+
+```bash
+python3.14 -B deploy/restore_drill.py --target restore-drill-bos.localhost --preflight-only --result on-kontrol.json
+```
+
+Ön kontrol hiçbir siteye yazmaz. Sonuç dosyasında `written` alanı `false` olur.
+Hedef boşsa çıkış kodu 0 olur. Hedef doluysa çıkış kodu 1 olur.
+
+Geri yüklemeden sonra araç notu yeni sitede açar.
+Araç ekin yeni sitedeki baytlarını okur.
+Araç bu baytların özetini kaynaktaki özetle karşılaştırır.
+Özet farklıysa deneme düşer.
 
 ## Sunucuda geri yükleme denemesi
 

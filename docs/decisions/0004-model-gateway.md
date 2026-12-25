@@ -39,6 +39,7 @@ Alt tablo erişimini bağlı olduğu üst kayıttan alır.
 | `PLT AI API` | 1 | PLT AI Manager, System Manager | write |
 | `PLT AI Model` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Provider` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
+| `PLT AI Prompt Template` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Route` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Settings` | 0 | System Manager | create, read, write |
 | `PLT AI Usage Log` | 0 | PLT AI Manager, System Manager | read |
@@ -151,7 +152,28 @@ Geçit okuma süresini model hızına ve çıktı sınırına göre hesaplar.
 Hız belirtilmezse geçit saniyede 30 token kullanır.
 Süreye sığmayan çağrı bütçeden pay ayırmadan reddedilir.
 Geçit bir yol için en çok 60 saniye ayırır.
+Kiracı ayarındaki `model_gateway_turn_max_seconds` sınırı 15 ile 60 saniye arasında belirler.
+Kiracı ayarındaki `model_gateway_turn_output_limit` yanıtın token sınırını düşürebilir.
+Token, modelin saydığı metin parçasıdır.
+Geçit bu sınırı aşan isteği sağlayıcıya göndermeden reddeder.
+Ayarlar boş bırakılırsa geçit mevcut üst sınırları kullanır.
+Ayar varsa geçit pozitif bir tam sayı bekler.
+Geçit geçersiz ayarla çağrı başlatmaz.
 Deneme ortamı `bench serve` kullanır. Temel imaj Gunicorn için 120 saniye ayırır.
+
+### Yanıt önbelleği (CC-152)
+
+Yanıt önbelleği varsayılan olarak kapalıdır.
+Yönetici önbelleği `model_gateway_response_cache_seconds` ayarıyla açar.
+Ayar 1 ile 3600 saniye arasında bir tam sayıdır.
+Geçersiz ayar önbelleği kapalı tutar.
+Geçit önbelleği yalnız yol yetkisini denetledikten sonra okur.
+Önbellek anahtarında site, kullanıcı ve şirket bulunur.
+Anahtarda kullanıcının erişim sürümü de bulunur.
+Erişim sürümü rollerden, şirketten ve yol kurallarından hesaplanır.
+Rol, şirket ya da yol kuralı değişince erişim sürümü de değişir.
+Bu durumda geçit kullanıcının eski girdilerini siler. Sonra sağlayıcıya yeni istek gönderir.
+Büyük dosya parçaları önbelleğe girmez. Her parça kendi kullanım kaydını yazar.
 
 Yönetici, `model_gateway_endpoints` ayarına tam bağlantı adresini ekler.
 Yönetici kendi hizmeti için `local`, dış hizmet için `external` seçer.
@@ -241,3 +263,10 @@ Sağlayıcı tanımları `model_gateway/provider_catalog.json` dosyasındadır. 
 Canlı deneme model listesini okur. Bu istek token harcamaz. Bu yüzden deneme kullanım kaydına satır yazmaz. Sonuç `PLT AI API` kaydının `connection_status` alanına yazılır.
 
 Büyük dosya sağlayıcıya bütün olarak gönderilmez. Sunucu dosyayı metne çevirir ve parçalara böler. Sağlayıcının dosya API'si bu aşamada kullanılmaz. Neden şudur: İkili dosya örtülemez ve dosya tek hesaba bağlanır.
+
+### Mevcut kota kapsamı
+
+Geçit dakika başına istek sayısını kullanıcı için sınırlar.
+Geçit sağlayıcı bağlantısında dakika başına istek ve token sayısını sınırlar.
+Aylık sağlayıcı hesabı bütçesi kullanıcıların toplam harcamasını sayar.
+Takım oranı ve ürün planı için ayrı bir AI kotası yoktur.

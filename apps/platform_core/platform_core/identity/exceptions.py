@@ -121,3 +121,9 @@ class LastSignInMethod(frappe.ValidationError):
 	"""The link is the user's last way to sign in. identity-sync kept it (AJA-473)."""
 
 	http_status_code = 409
+
+
+class CompanyAddressTaken(frappe.ValidationError):
+	"""CC-69: another application already holds this company address."""
+
+	http_status_code = 409

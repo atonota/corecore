@@ -13,16 +13,30 @@ import frappe
 from frappe.database.database import savepoint
 from frappe.utils import get_datetime, now_datetime
 
+from platform_core.audit_history import AuditEvent, append_audit_event
+from platform_core.idempotency.write_guard import (
+	WriteIdempotencyService,
+	has_idempotency_header,
+	merged_request_payload,
+	read_idempotency_header,
+	site_write_idempotency_service,
+)
 from platform_core.site_guard import verify_current_request
 
 LINK = "PLT Record Link"
 REQUEST = "PLT Record Access Request"
+CREATE_OPERATION = "platform_core.api.access.create_record_link"
 LIFETIME = timedelta(days=7)
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
 ID_SHAPE = re.compile(r"[a-f0-9]{32}")
 
 
-def _reply(status_code, **payload):
+def write_idempotency_service() -> WriteIdempotencyService:
+	"""Build the production write idempotency service for record link creation."""
+	return site_write_idempotency_service()
+
+
+def _set_reply_headers(status_code: int) -> None:
 	frappe.local.response_headers.update(
 		{
 			"Cache-Control": "private, no-store",
@@ -32,6 +46,10 @@ def _reply(status_code, **payload):
 		}
 	)
 	frappe.response["http_status_code"] = status_code
+
+
+def _reply(status_code, **payload):
+	_set_reply_headers(status_code)
 	return payload
 
 
@@ -77,25 +95,19 @@ def _can_share(doc, user):
 
 
 def _audit(event, reference_type, reference_name, user):
-	# The event contains only the internal link or request ID.
-	frappe.get_doc(
-		doctype="Activity Log",
-		name=uuid4().hex,
-		reference_doctype=reference_type,
-		reference_name=reference_name,
-		subject=event,
-		status="Success",
-		user=user,
-		communication_date=now_datetime(),
-	).db_insert()
+	# The event contains only the internal link or request ID and appends through AuditHistory.
+	append_audit_event(
+		AuditEvent(
+			subject=event,
+			reference_doctype=reference_type,
+			reference_name=reference_name,
+		),
+		actor=user,
+		runtime=frappe,
+	)
 
 
-def create(doctype, name):
-	verify_current_request(after_auth=True)
-	user = frappe.session.user
-	target = _target(doctype, name)
-	if not _can_share(target, user):
-		return _reply(404, status="unavailable")
+def _insert_link(target, user: str) -> dict:
 	token = secrets.token_urlsafe(32)
 	link_id = uuid4().hex
 	# The target's read and share checks authorize this internal row.
@@ -112,7 +124,26 @@ def create(doctype, name):
 	return _reply(200, id=link_id, path=f"/panel/share#{token}")
 
 
-def _by_token(token, *, lock=False):
+def create(doctype, name):
+	verify_current_request(after_auth=True)
+	user = frappe.session.user
+	target = _target(doctype, name)
+	if not _can_share(target, user):
+		return _reply(404, status="unavailable")
+	if not has_idempotency_header():
+		return _insert_link(target, user)
+	_set_reply_headers(200)
+	return write_idempotency_service().execute(
+		organization=frappe.local.site,
+		account=user,
+		operation=CREATE_OPERATION,
+		key=read_idempotency_header(),
+		payload=merged_request_payload({"doctype": doctype, "name": name}),
+		action=lambda: _insert_link(target, user),
+	)
+
+
+def _by_token(token):
 	if not TOKEN_SHAPE.fullmatch(token):
 		return None
 	# The token finds an internal row. The caller checks record permissions before exposing the target.
@@ -121,7 +152,9 @@ def _by_token(token, *, lock=False):
 		{"token_hash": sha256(token.encode("ascii")).hexdigest()},
 		["name", "target_type", "target_name", "target_created_at", "expires_at", "revoked_at"],
 		as_dict=True,
-		for_update=lock,
+		# Read the current revocation state even if this request already has an older snapshot.
+		for_update=True,
+		cache=False,
 	)
 
 
@@ -160,6 +193,7 @@ def revoke(link_id):
 		# Only the creator or a current sharer can revoke. The row stays locked through the audit insert.
 		frappe.db.set_value(LINK, link_id, "revoked_at", now_datetime())
 		_audit("Record link revoked", LINK, link_id, user)
+	frappe.clear_document_cache(LINK, link_id)
 	return _reply(200, status="revoked")
 
 
@@ -168,7 +202,7 @@ def request_access(token, doctype, name):
 	user = frappe.session.user
 	link = None
 	if token is not None:
-		link = _by_token(token, lock=True)
+		link = _by_token(token)
 		if not link or _gone(link):
 			return _reply(202, status="received")
 	target = _link_target(link) if link else _target(doctype, name)

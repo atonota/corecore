@@ -6,9 +6,9 @@ Run: python3 -B -m unittest discover -s apps/platform_core/platform_core/identit
 
 import csv
 import importlib.util
-import re
 import io
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -61,8 +61,10 @@ class TenantSupportSessionTest(unittest.TestCase):
 		framework.conf = {
 			"support_press_url": "https://press.internal.test",
 			"support_session_user": SUPPORT_USER,
+			"support_session_records": {"consent-1": {"doctype": "ToDo", "name": "TASK-1"}},
 		}
 		framework.cache = FakeCache()
+		framework.logger = Mock()
 		framework.session = SimpleNamespace(user="Guest", sid="Guest")
 		framework.local = SimpleNamespace(site=SITE, request=SimpleNamespace(path="/app", method="GET"))
 
@@ -120,9 +122,65 @@ class TenantSupportSessionTest(unittest.TestCase):
 		self.allow_redeem()
 		return self.module.start(TICKET)
 
-	def next_request(self):
-		self.framework.local.request = SimpleNamespace(path="/app/todo", method="GET")
+	def next_request(self, path="/api/resource/ToDo/TASK-1", method="GET"):
+		self.framework.local.request = SimpleNamespace(path=path, method=method)
 		return self.module.check_request()
+
+	def test_minute_nine_allows_only_the_approved_record_for_read(self):
+		self.allow_redeem(expires_in=600)
+		self.module.start(TICKET)
+		self.clock[0] += 540
+		self.allow_check(expires_in=60)
+		self.assertIsNone(self.next_request())
+		with self.assertRaises(PermissionError):
+			self.next_request("/api/resource/ToDo/TASK-2")
+		with self.assertRaises(PermissionError):
+			self.next_request(method="PUT")
+		with self.assertRaises(PermissionError):
+			self.next_request("/api/resource/ToDo")
+		self.framework.conf["support_session_records"].clear()
+		with self.assertRaises(PermissionError):
+			self.next_request()
+		self.sessions.delete_session.assert_not_called()
+
+	def test_exact_deadline_closes_open_session_with_expiry_reason(self):
+		self.allow_redeem(expires_in=600)
+		self.module.start(TICKET)
+		self.clock[0] += 540
+		self.allow_check(expires_in=60)
+		self.next_request()
+		self.clock[0] += 60
+		with self.assertRaises(PermissionError):
+			self.next_request()
+		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent expired")
+		self.assertNotIn("plt_support_session:sid:sid-1", self.framework.cache.values)
+
+	def test_expiry_reason_survives_credential_cache_eviction(self):
+		self.allow_redeem(expires_in=600)
+		self.module.start(TICKET)
+		self.clock[0] += 600
+		self.framework.cache.delete_value("plt_support_session:sid:sid-1")
+		with self.assertRaises(PermissionError):
+			self.next_request()
+		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent expired")
+		self.framework.logger.return_value.info.assert_called_once_with(
+			"%s for %s", "Support consent expired", SUPPORT_USER
+		)
+
+	def test_deadline_passed_while_waiting_for_press_denies_read(self):
+		self.allow_redeem(expires_in=600)
+		self.module.start(TICKET)
+		self.clock[0] += 599
+		self.allow_check(expires_in=1)
+
+		def delayed_reply(request, timeout):
+			self.clock[0] += 1
+			return self.press_reply(request, timeout)
+
+		self.press.side_effect = delayed_reply
+		with self.assertRaises(PermissionError):
+			self.next_request()
+		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent expired")
 
 	# 1: a valid consent opens a limited session for this site.
 	def test_valid_ticket_opens_a_session_for_the_support_user(self):
