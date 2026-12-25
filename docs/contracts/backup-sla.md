@@ -60,6 +60,16 @@ Son yerel denemenin sonucu `docs/evidence/g37-restore-drill.json` dosyasındadı
 Araç yalnız `tenant1.localhost` ve `test-*.localhost` sitelerini kabul eder.
 Araç sunucuya bağlanmaz. Araç zamanlanmış iş kurmaz.
 
+### Kurtarma süresinin ölçümü (CC-202)
+
+Deneme, geçici deneme sitesindeki kurtarma süresini ölçer.
+
+- Ölçüm yeni deneme sitesi kurulmadan hemen önce başlar. Rapordaki `recovery.started_at` alanı bu anı tutar.
+- Hazır olma anı yalnız bütün bütünlük kontrolleri geçince yazılır. Rapordaki `recovery.ready_at` alanı bu anı tutar.
+- Hedef süre `--recovery-target-seconds` seçeneğiyle saniye olarak verilir. Varsayılan değer 300 saniyedir.
+- Rapor geçen süreyi ve hedef süreyle farkı kaydeder. Süre hedefi aşarsa deneme başarısız olur.
+- Bir bütünlük kontrolü eksik kalırsa ya da başarısız olursa `ready_at` yazılmaz ve erken başarı bildirilmez.
+
 ## Açık kalan sunucu işi
 
 Yerel deneme sunucudaki yedeğin kanıtı değildir.

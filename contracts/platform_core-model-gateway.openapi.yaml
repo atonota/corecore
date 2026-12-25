@@ -207,6 +207,10 @@ paths:
         Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started.
         A request with an image goes only to a model whose capabilities include vision.
         When template_id is provided, the gateway pins a published prompt template version for the entire operation, returns template_id and template_version in the response, and rejects unpublished drafts with 400 template_not_published before dispatch.
+        When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint
+        whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used.
+        Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region.
+        Returns 503 region_policy_invalid when ai_data_regions is not a non-empty list of region codes.
       operationId: completeModelRequest
       security:
         - session: []
@@ -1134,7 +1138,8 @@ components:
                     transaction_active, attempt_in_progress, attempt_already_settled, quota_exceeded, gateway_busy,
                     endpoint_unavailable, gateway_unavailable, provider_unavailable, provider_timeout, preview_required, preview_invalid,
                     unknown_provider, invalid_fields, catalog_unavailable, unsupported_file, job_not_planned,
-                    chunk_not_found, chunk_not_failed, unsupported_capability, template_not_published]
+                    chunk_not_found, chunk_not_failed, unsupported_capability,
+                    region_unavailable, region_policy_invalid, template_not_published]
                 fields:
                   type: array
                   description: Names of the connection fields that failed validation
