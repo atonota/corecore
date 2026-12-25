@@ -83,6 +83,13 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. Yedek betiğinin `rclone` çıktısını okuyun.
 2. Object Storage erişimini denetleyin. Erişim bilgisini hiçbir yere yazmayın.
 
+### `BinlogBackupStalled`
+
+1. `deploy/remote/binlog-backup` çıktısını okuyun.
+2. `tenant-db` ikili günlük durumunu ve şifreleme anahtarını denetleyin.
+3. Object Storage erişimini denetleyin. Erişim bilgisini hiçbir yere yazmayın.
+4. Sorunu giderdikten sonra `deploy/remote/binlog-backup` komutunu çalıştırın.
+
 ### `DiskWillFillSoon`
 
 1. Diskin dolma hızını grafikte okuyun.

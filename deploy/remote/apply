@@ -258,7 +258,7 @@ if [[ "$resume" == 0 ]]; then
     cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
     cp "$incoming/$env.env" "$folder/host.env"
     install -d -m 0750 "$folder/bin"
-    cp "$here"/{common.sh,apply,backup,identity-backup,restore,status,rollback,settings.py,site-probe.py} "$folder/bin/"
+    cp "$here"/{common.sh,apply,backup,identity-backup,binlog-backup,restore,status,rollback,settings.py,site-probe.py} "$folder/bin/"
     install -d -m 0750 "$folder/settings"
     cp "$incoming"/*.production.env.example "$folder/settings/"
 

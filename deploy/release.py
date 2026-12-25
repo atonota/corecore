@@ -406,6 +406,7 @@ NEEDED = (
     "remote/common.sh",
     "remote/backup",
     "remote/identity-backup",
+    "remote/binlog-backup",
     "remote/restore",
     "remote/status",
     "remote/rollback",
@@ -419,6 +420,7 @@ NEEDED = (
 # rollback. So check_deploy needs them only when an environment file of the release asks for
 # the edge behind the proxy of the server.
 IDENTITY_HA_FILES = ("remote/identity-backup", "settings/keycloak-db-replica.production.env.example")
+BINLOG_BACKUP_FILES = ("remote/binlog-backup",)
 
 INNER_EDGE_FILES = (
     "compose/edge.loopback.yaml",
@@ -479,7 +481,11 @@ def check_deploy(release_folder):
         raise ReleaseError(f"the release has no deploy files ({listing_path}); build it again")
     listing = read_json(listing_path)
     files = listing.get("files", {})
-    missing = [name for name in NEEDED if name not in files and name not in IDENTITY_HA_FILES]
+    missing = [
+        name
+        for name in NEEDED
+        if name not in files and name not in IDENTITY_HA_FILES and name not in BINLOG_BACKUP_FILES
+    ]
     if missing:
         raise ReleaseError(f"deploy files are not listed: {', '.join(missing)}")
     for name, digest in files.items():
@@ -505,6 +511,10 @@ def check_deploy(release_folder):
         missing = [name for name in IDENTITY_HA_FILES if name not in files]
         if missing:
             raise ReleaseError(f"identity HA deploy files are not listed: {', '.join(missing)}")
+    if "--log-bin=" in (folder / "compose/stack.yaml").read_text(encoding="utf-8"):
+        missing = [name for name in BINLOG_BACKUP_FILES if name not in files]
+        if missing:
+            raise ReleaseError(f"binlog backup deploy files are not listed: {', '.join(missing)}")
     manifest = read_json(Path(release_folder) / "release.json")
     # A backend release and its deploy files come from one commit. A web release comes from the
     # atonota-web repository; its deploy files come from this repository at build time.
