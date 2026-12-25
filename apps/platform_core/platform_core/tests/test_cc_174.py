@@ -52,15 +52,15 @@ class RolloutSandbox:
 			session=SimpleNamespace(user="cc174.kullanici@example.test"),
 			cache=SimpleNamespace(
 				get_value=lambda cache_key, **options: self.entries.get((self.frappe.local.site, cache_key)),
-				set_value=lambda cache_key, value, **options: self.entries.__setitem__(
-					(self.frappe.local.site, cache_key), value
+				set_value=lambda cache_key, snapshot, **options: self.entries.__setitem__(
+					(self.frappe.local.site, cache_key), snapshot
 				),
 				delete_value=lambda cache_key: self.entries.pop((self.frappe.local.site, cache_key), None),
 			),
 			get_installed_apps=Mock(return_value=["example"]),
 			PermissionError=PermissionDeniedError,
 			has_permission=Mock(return_value=True),
-			throw=lambda message, exception: (_ for _ in ()).throw(exception(message)),
+			throw=self._throw,
 			_=str,
 			whitelist=lambda **options: lambda function: function,
 		)
@@ -84,6 +84,10 @@ class RolloutSandbox:
 			return "new report"
 
 		self.report = report
+
+	@staticmethod
+	def _throw(message, exception):
+		raise exception(message)
 
 	def _press_reply(self, url, json, timeout, allow_redirects):
 		message = {
