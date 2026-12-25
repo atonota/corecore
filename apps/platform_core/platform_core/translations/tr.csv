@@ -1361,3 +1361,10 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Audit event fields must be valid text.,Denetim olayı alanları geçerli metin olmalıdır.,platform_core.audit
+Audit history requires an active company site.,Denetim geçmişi etkin bir şirket sitesi gerektirir.,platform_core.audit
+Sign in to record an audit event.,Denetim olayı kaydetmek için oturum açın.,platform_core.audit
+Session belongs to another company site.,Oturum başka bir şirket sitesine ait.,platform_core.audit
+Audit actor must match the authenticated session user.,Denetim kaydının kullanıcısı doğrulanmış oturum kullanıcısıyla eşleşmelidir.,platform_core.audit
+Audit history records are append-only and cannot be modified.,Denetim geçmişi kayıtlarına yalnız ekleme yapılır ve sonradan değiştirilemez.,platform_core.audit
+Audit history records are append-only and cannot be deleted.,Denetim geçmişi kayıtlarına yalnız ekleme yapılır ve silinemez.,platform_core.audit

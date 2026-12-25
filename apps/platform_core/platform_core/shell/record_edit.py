@@ -13,6 +13,7 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core.audit_history import refuse_audit_history_update
 from platform_core.version_check import update_with_version
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -97,6 +98,7 @@ def save_record(user: str) -> dict[str, str]:
 	name = short_text(form.get("name"), MAX_NAME_LENGTH)
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
+	refuse_audit_history_update(doctype, runtime=frappe)
 	check_writable(doctype, user, values)
 	try:
 		return update_with_version(

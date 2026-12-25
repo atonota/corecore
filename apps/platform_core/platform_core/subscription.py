@@ -198,12 +198,30 @@ def require_feature(app: str, feature: str, *, operation: str = "write"):
 	return decorate
 
 
+def _enforce_audit_immutability(doc, method=None) -> None:
+	try:
+		from platform_core.audit_history import enforce_append_only_audit
+	except ModuleNotFoundError:
+		import importlib.util
+		from pathlib import Path
+
+		audit_spec = importlib.util.spec_from_file_location(
+			"platform_core_audit_history", Path(__file__).with_name("audit_history.py")
+		)
+		audit_module = importlib.util.module_from_spec(audit_spec)
+		audit_spec.loader.exec_module(audit_module)
+		enforce_append_only_audit = audit_module.enforce_append_only_audit
+	enforce_append_only_audit(doc, method, runtime=frappe)
+
+
 def guard_document(doc, method=None, *args, **kwargs) -> None:
 	"""Refuse a record write while the record type's application is not writable.
 
 	`platform_subscriptions.<app>.doctypes` maps a record type to its feature. Deletion is not
 	gated: retention jobs and personal data erasure must work in a read-only application.
 	"""
+	# CC-204: audit history records are append-only on every write, cancel and rename event.
+	_enforce_audit_immutability(doc, method)
 	if any(getattr(frappe.flags, flag, False) for flag in _MAINTENANCE_FLAGS):
 		return
 	for app, settings in _settings().items():

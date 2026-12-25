@@ -13,6 +13,7 @@ import frappe
 from frappe.database.database import savepoint
 from frappe.utils import get_datetime, now_datetime
 
+from platform_core.audit_history import AuditEvent, append_audit_event
 from platform_core.site_guard import verify_current_request
 
 LINK = "PLT Record Link"
@@ -77,17 +78,15 @@ def _can_share(doc, user):
 
 
 def _audit(event, reference_type, reference_name, user):
-	# The event contains only the internal link or request ID.
-	frappe.get_doc(
-		doctype="Activity Log",
-		name=uuid4().hex,
-		reference_doctype=reference_type,
-		reference_name=reference_name,
-		subject=event,
-		status="Success",
-		user=user,
-		communication_date=now_datetime(),
-	).db_insert()
+	# The event contains only the internal link or request ID and appends through AuditHistory.
+	append_audit_event(
+		AuditEvent(
+			subject=event,
+			reference_doctype=reference_type,
+			reference_name=reference_name,
+		),
+		actor=user,
+	)
 
 
 def create(doctype, name):
