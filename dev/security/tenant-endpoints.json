@@ -327,6 +327,15 @@
       "evidence": "System Manager only (CC-56). Runs the setup steps of a module once; a step with a success record is skipped. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.run_module_upgrade",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-64). Runs the version upgrades of a module once; an upgrade with a record for its module and version is skipped. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.set_module_setting",
       "methods": [
         "POST"

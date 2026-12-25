@@ -23,8 +23,10 @@ from platform_core.shell.app_modules import (
 	ModuleFields,
 	ModuleSettings,
 	ModuleSetup,
+	ModuleUpgrade,
 	SetupLedger,
 	SystemClock,
+	UpgradeLedger,
 	closed_modules,
 	set_state,
 )
@@ -209,6 +211,20 @@ def run_module_setup(module: str) -> dict:
 	require_session()
 	InstalledModule(module).check_permission("configure")
 	return module_setup().run(module)
+
+
+def module_upgrade() -> ModuleUpgrade:
+	"""Build the production upgrade service with its own site database ledger."""
+	return ModuleUpgrade(UpgradeLedger())
+
+
+# CC-64: frappe.only_for limits this to the System Manager. An upgrade with a record is skipped.
+@frappe.whitelist(methods=["POST"])
+def run_module_upgrade(module: str) -> dict:
+	"""Run the version upgrades of a module on the current site. Each runs once. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return module_upgrade().run(module)
 
 
 # CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.

@@ -1301,6 +1301,29 @@ Site yöneticisi modülün eklediği alanları kaydeder. Alanlar ilgili kayıt t
 - Daha önce eklenen alan olduğu gibi kalır. Bu yüzden çağrı güvenle tekrarlanabilir.
 - Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
 
+### Modül yükseltmesini güvenle tekrarlama (CC-64)
+
+Site yöneticisi modülün sürüm yükseltmelerini çalıştırır. Aynı çağrı tekrar gelirse biten yükseltme yeniden çalışmaz.
+
+`POST /api/method/platform_core.api.app_modules.run_module_upgrade`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül yükseltmelerini `app_module_upgrades` sözlüğüne yazar.
+- Örneğin `app_module_upgrades = {"2": "notlar.upgrades.move_title"}` yazılır.
+- Sözlüğün anahtarı yükseltmenin vardığı sürümdür. Sürüm noktayla ayrılmış en çok dört sayıdır.
+- Sunucu yükseltmeleri sürüm sırasıyla çalıştırır. Örneğin "2", "3.1" ve "10" bu sırayla çalışır.
+- "2" ile "2.0" aynı sürümdür. Modül ikisini birlikte yazarsa sunucu isteği reddeder.
+- Yükseltmenin işlevi modülün kendi kodunda olmalıdır. Başka uygulamanın işlevi reddedilir.
+- Yükseltme başarılı olunca sunucu bir kayıt yazar. Kayıt modülü ve sürümü taşır. Örneğin `notlar:2` yazılır.
+- Kaydı olan yükseltme yeniden çalışmaz. Yanıtta bu yükseltmenin durumu `skipped` olur.
+- Bu yüzden bir değer iki kez dönüştürülmez. Örneğin lira değeri bir kez kuruşa çevrilir.
+- Yükseltme kayıtları kurulum kayıtlarından ayrıdır.
+- Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden yükseltme bir kez çalışır.
+- Yükseltme hatayla durursa sunucu yükseltmenin yazdıklarını geri alır. Kayıt yazılmaz.
+- Sonraki çağrı yarıda kalan yükseltmeyi yeniden çalıştırır. Önceki başarılı yükseltmeler yeniden çalışmaz.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
 ### Modül ayarlarını ayırma (CC-57)
 
 Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.
