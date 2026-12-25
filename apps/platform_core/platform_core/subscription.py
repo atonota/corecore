@@ -13,6 +13,7 @@ import requests
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
 _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
+_APPLIED_EVENT_PREFIX = f"{_CACHE_PREFIX}:applied_event"
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
@@ -31,11 +32,54 @@ def _cache_key(app: str, generation: str) -> str:
 
 
 def subscription_update_hook() -> None:
-	"""Invalidate the site snapshot after a trusted subscription/configuration change."""
+	"""Invalidate the site snapshot after a trusted subscription/configuration change.
+
+	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
+	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
+	"""
 	previous = _generation()
 	frappe.cache.set_value(_GENERATION_KEY, uuid4().hex)
 	for app in _settings():
 		frappe.cache.delete_value(_cache_key(app, previous))
+	events = frappe.conf.get("platform_plan_events") or {}
+	if isinstance(events, dict):
+		for app, event in events.items():
+			apply_plan_event(app, event)
+
+
+def _event_version(event) -> tuple[str, int] | None:
+	if not isinstance(event, dict):
+		return None
+	plan = event.get("plan")
+	version = event.get("version")
+	if not isinstance(plan, str) or not plan or type(version) is not int or version < 1:
+		return None
+	return plan, version
+
+
+def apply_plan_event(app: str, event) -> bool:
+	"""Apply a trusted Press plan event when its version is newer than the applied one.
+
+	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
+	Trusted server code only. Press is still read again when the snapshot expires.
+	"""
+	parsed = _event_version(event)
+	if parsed is None or app not in _settings():
+		return False
+	plan, version = parsed
+	key = f"{_APPLIED_EVENT_PREFIX}:{app}"
+	applied = frappe.cache.get_value(key, use_local_cache=False)
+	if isinstance(applied, dict) and type(applied.get("version")) is int and version <= applied["version"]:
+		return False
+	frappe.cache.set_value(key, {"plan": plan, "version": version})
+	frappe.cache.set_value(_cache_key(app, _generation()), (plan, True, False), expires_in_sec=CACHE_SECONDS)
+	return True
+
+
+def applied_plan_version(app: str) -> int | None:
+	"""Return the version of the last plan event applied for this site and app."""
+	applied = frappe.cache.get_value(f"{_APPLIED_EVENT_PREFIX}:{app}", use_local_cache=False)
+	return applied.get("version") if isinstance(applied, dict) else None
 
 
 def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
@@ -66,7 +110,7 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 		if response.status_code != 200:
 			return None
 		payload = response.json()
-	except (requests.RequestException, ValueError):
+	except requests.RequestException, ValueError:
 		return None
 
 	subscription_info = payload.get("message") if isinstance(payload, dict) else None
@@ -120,7 +164,7 @@ def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
 		if expiry_time.tzinfo is None:
 			expiry_time = expiry_time.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone()))
 		return time() >= expiry_time.timestamp()
-	except (TypeError, ValueError, OverflowError, ZoneInfoNotFoundError):
+	except TypeError, ValueError, OverflowError, ZoneInfoNotFoundError:
 		return True
 
 
