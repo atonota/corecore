@@ -69,10 +69,10 @@ class TestCC197TenantFileStorage(IntegrationTestCase):
 		real_get_hooks = frappe.get_hooks
 
 		def get_hooks(hook=None, *args, **kwargs):
-			value = real_get_hooks(hook, *args, **kwargs)
+			found = real_get_hooks(hook, *args, **kwargs)
 			if hook == file_storage.HOOK:
-				return {**(value or {}), SAMPLE_BACKEND: [SAMPLE_PATH]}
-			return value
+				return {**(found or {}), SAMPLE_BACKEND: [SAMPLE_PATH]}
+			return found
 
 		hooks = patch.object(frappe, "get_hooks", side_effect=get_hooks)
 		hooks.start()
@@ -90,8 +90,8 @@ class TestCC197TenantFileStorage(IntegrationTestCase):
 		frappe.db.commit()
 		super().tearDown()
 
-	def select_storage(self, value):
-		update_site_config(file_storage.SETTING, value)
+	def select_storage(self, setting):
+		update_site_config(file_storage.SETTING, setting)
 
 	def token_user(self):
 		email = f"cc197-{frappe.generate_hash(length=8)}@example.test"

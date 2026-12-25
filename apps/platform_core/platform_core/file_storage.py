@@ -90,12 +90,12 @@ def unavailable(message: str) -> StorageUnavailableError:
 def organization_setting() -> dict | None:
 	"""The `file_storage` value of this site's own configuration, or `None`."""
 	path = os.path.join(frappe.local.site_path, "site_config.json")
-	value = frappe.get_file_json(path).get(SETTING) if os.path.exists(path) else None
-	if value in (None, "", {}):
+	setting = frappe.get_file_json(path).get(SETTING) if os.path.exists(path) else None
+	if setting in (None, "", {}):
 		return None
-	if not isinstance(value, dict) or not isinstance(value.get("backend"), str):
+	if not isinstance(setting, dict) or not isinstance(setting.get("backend"), str):
 		raise unavailable(_("The storage area of this organization is not set up correctly."))
-	return value
+	return setting
 
 
 def registered_backends() -> dict[str, str]:
