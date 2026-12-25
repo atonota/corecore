@@ -1361,6 +1361,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.subscription.renew_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "System Manager only. An operator reports the period through the subscription API. No browser caller is required."
     }
   ],
   "desk": [
