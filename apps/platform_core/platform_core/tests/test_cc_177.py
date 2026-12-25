@@ -53,7 +53,9 @@ class RecordLinkTest(unittest.TestCase):
 			"frappe.permissions": Mock(),
 			"frappe.rate_limiter": SimpleNamespace(rate_limit=_decorator),
 			"frappe.database.database": Mock(),
-			"frappe.utils": SimpleNamespace(now_datetime=lambda: now, get_datetime=lambda value: value),
+			"frappe.utils": SimpleNamespace(
+				now_datetime=lambda: now, get_datetime=lambda timestamp: timestamp
+			),
 			"platform_core.site_guard": Mock(),
 			"platform_core.identity": Mock(),
 		}
@@ -71,13 +73,13 @@ class RecordLinkTest(unittest.TestCase):
 			return self.cached[self.row.name]
 		return copy(self.row if for_update else self.snapshot)
 
-	def _write(self, doctype, name, field, value):
+	def _write(self, doctype, name, field, revoked_at):
 		self.assertEqual((doctype, name, field), ("PLT Record Link", self.row.name, "revoked_at"))
-		self.row.revoked_at = value
+		self.row.revoked_at = revoked_at
 
 	def test_cc_177_a_active_key_allows_scoped_read(self):
-		result = self.api.open_record_link(self.token)
-		self.assertEqual(result, {"doctype": "Test Record", "name": "cc-177"})
+		opened_record = self.api.open_record_link(self.token)
+		self.assertEqual(opened_record, {"doctype": "Test Record", "name": "cc-177"})
 		self.target.has_permission.assert_called_once_with("read", user=self.row.owner)
 
 	def test_cc_177_b_same_request_after_revocation_is_gone(self):
