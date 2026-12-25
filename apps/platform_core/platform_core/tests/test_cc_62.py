@@ -125,10 +125,10 @@ class TestModuleFields(TestCase):
 			}
 		)
 
-		result = site.request(module="etiket")
+		registered = site.request(module="etiket")
 
 		self.assertEqual(
-			result, {"module": "etiket", "fields": [{"doctype": "Note", "field": "etiket_summary"}]}
+			registered, {"module": "etiket", "fields": [{"doctype": "Note", "field": "etiket_summary"}]}
 		)
 		meta = site.types["Note"]
 		added = meta.get_field("etiket_summary")
