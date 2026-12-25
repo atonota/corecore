@@ -560,3 +560,26 @@ Name of the company (Press Team) to clean.,Temizlenecek şirketin (Press Team) a
 The company and the names of the removed records.,Şirket ve kaldırılan kayıtların adlarıdır.,press_tr.openapi
 The caller cannot run System Manager maintenance or has no write permission on the company.,Çağıran kişi Sistem Yöneticisi bakımını çalıştıramaz ya da şirkette yazma yetkisi yoktur.,press_tr.openapi
 The company name is missing.,Şirket adı eksiktir.,press_tr.openapi
+This organization is closed.,Bu kurum kapalı.,press_tr
+Records the result of an organization closure (CC-30). The team and its data stay. Only access stops.,Kurum kapanışının sonucunu kaydeder (CC-30). Takım ve verileri kalır. Yalnız erişim durur.,PTR Organization Closure
+Team,Takım,PTR Organization Closure
+Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organization Closure
+Organization ID,Kurum Kimliği,PTR Organization Closure
+Keycloak organization identifier sent with the closure event.,Kapanış olayıyla gelen Keycloak kurum kimliği.,PTR Organization Closure
+Closed At,Kapanış Zamanı,PTR Organization Closure
+Time of the latest closure of the team.,Takımın son kapanış zamanı.,PTR Organization Closure
+Revoked Sessions,Kapatılan Oturumlar,PTR Organization Closure
+Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,Kapanışın kapattığı Press oturumu sayısı. Tekrarlanan olay kendi kapattığı oturumları ekler.,PTR Organization Closure
+Members With Another Open Organization,Başka Açık Kurumu Olan Üyeler,PTR Organization Closure
+Number of members who kept their sessions because they belong to another open organization.,Başka bir açık kuruma üye olduğu için oturumu açık kalan üye sayısı.,PTR Organization Closure
+Stop access for a closed Keycloak organization.,Kapanan Keycloak kurumunun erişimini durdurun.,press_tr.openapi
+"CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.","CC-30. Press eşlenen takımı kapatır. Bütün takımları kapalı olan kişinin yeni girişini reddeder. Bu kişinin açık Press oturumlarını kapatır. Başka açık takıma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz. Takım, üyeler ve kayıtlar silinmez. Sonuç bir kez “PTR Organization Closure” kaydına yazılır. Aynı olay yeniden gelirse aynı kayıt döner. Press yalnız o arada açılan oturumları kapatır. Kurum yeniden açılıp kapanırsa Press aynı kaydı günceller. Press'in başka bir nedenle kapattığı takım kapanmış kurum sayılmaz.",press_tr.openapi
+Keycloak organization identifier of the closed organization.,Kapanan kurumun Keycloak kurum kimliği.,press_tr.openapi
+"The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","Kurum kapanır. Aynı istek yeniden gelirse de sonuç aynıdır. Kuruma bağlı takım yoksa `team` boş, `closed` yanlış olur.",press_tr.openapi
+Press team of the closed organization.,Kapanan kurumun Press takımı.,press_tr.openapi
+Name of the PTR Organization Closure record.,“PTR Organization Closure” kaydının adı.,press_tr.openapi
+Press sessions revoked by this call.,Bu çağrının kapattığı Press oturumları.,press_tr.openapi
+Members who keep their session for another open team.,Başka bir açık takım için oturumu açık kalan üyeler.,press_tr.openapi
+True when an earlier event already recorded this closure.,Önceki bir olay bu kapanışı kaydettiyse doğru olur.,press_tr.openapi
+Service identity or organization identifier was rejected.,Press servis kimliğini veya kurum kimliğini reddetti.,press_tr.openapi
+Another request is updating this organization. Retry the same request.,Başka bir istek bu kurumu güncelliyor. Aynı isteği yeniden gönderin.,press_tr.openapi

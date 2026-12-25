@@ -13,6 +13,7 @@ from press_tr.press_identity.anonymization import RECORD_PAGE_SIZE, anonymize_li
 from press_tr.press_identity.identity import IDENTITY_LINK, as_press_user, bind_identity, create_team, find_identity
 from press_tr.press_identity.oidc import claim, reject
 from press_tr.press_identity.oidc import issuer as configured_issuer
+from press_tr.press_identity.organization_closure import OrganizationClosure
 from press_tr.press_identity.service import require_service
 
 IDENTITY_PAGE_SIZE = 500
@@ -245,6 +246,20 @@ def remove_memberships(teams, user: str, *, allow_owner: bool = False) -> None:
 			# This authorized service operation does not open a user session.
 			with as_press_user(team.user, allow_disabled=True):
 				team.remove_team_member(user)
+
+
+@frappe.whitelist(methods=["POST"])
+def close_organization(issuer: str, organization_id: Any = None) -> dict[str, Any]:
+	"""CC-30: identity-sync reports that a Keycloak organization is closed."""
+	require_service(issuer)
+	organization_id = claim({"organization_id": organization_id}, "organization_id")
+	doc = lock_team(organization_id)
+	if doc is None:
+		return {"team": None, "closed": False}
+	try:
+		return OrganizationClosure().close(doc.name, organization_id)
+	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+		raise Conflict(_("Another request is updating this organization. Try again.", context="press_tr"))
 
 
 @frappe.whitelist(methods=["POST"])

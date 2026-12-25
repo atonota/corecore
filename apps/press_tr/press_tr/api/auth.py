@@ -14,6 +14,7 @@ from werkzeug.exceptions import Conflict
 from press_tr.api import rate_limit_namespace
 from press_tr.press_identity.deletion import ACCOUNT_DELETION_PAGE, record_reauthentication
 from press_tr.press_identity.identity import bind_identity, ensure_personal_team, remember_press_session
+from press_tr.press_identity.organization_closure import require_open_organization
 from press_tr.press_identity.trial_signup import pending_product
 from press_tr.press_identity.oidc import (
 	callback_url,
@@ -176,6 +177,8 @@ def keycloak_callback(state: str | None = None, code: str | None = None) -> None
 		if link is None:
 			link = bind_identity(claims)
 			ensure_personal_team(link.user)
+			# CC-30: a person whose every organization is closed gets no new session.
+			require_open_organization(link.user)
 	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
 		raise Conflict(_("Concurrent account update. Start sign-in again.", context="press_tr"))
 	except (frappe.DuplicateEntryError, frappe.UniqueValidationError):

@@ -573,6 +573,7 @@ Tarayıcının çağırdığı dört ucun açık bir adı vardır (AJA-5417). Ke
 | `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `press_tr.api.identity.remove_team_member` | POST | Servis belirteci, `azp=identity-sync` | Üyeliği kaldırır. |
+| `press_tr.api.identity.close_organization` | POST | Servis belirteci, `azp=identity-sync` | Kurumu kapatır. Yeni girişi ve açık oturumları durdurur. Sonucu kaydeder (CC-30). |
 | `press_tr.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Press kullanıcısını kapatır, API anahtarlarını geçersiz kılar ve kişiyi gösteren alanları anonim yapar. Fatura gibi iş kayıtları silinmez. |
 
 ### Kuruluş ile takım eşlemesi
@@ -602,6 +603,16 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - `keycloak_org_id` alanı boş takımlara `remove_team_member` dokunmaz. Bu takımlar Keycloak dışında elle açılmıştır.
 - Aynı `remove_team_member` isteği iki kez gelirse ikinci istek de 200 döner ve bir şey değiştirmez.
 - Takım adı istekte gelmez. Takım adını Press üretir.
+- `close_organization` isteği `issuer` ve `organization_id` alanlarını taşır (CC-30).
+  - Press kurumun takımını kapatır (`enabled = 0`). Takım, üyeler ve kayıtlar silinmez.
+  - Başka açık kurumu olmayan üyelerin Press oturumları kapanır.
+  - Başka açık kuruma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz.
+  - Kapalı kurumun üyesi yeniden giriş yaparsa Press girişi reddeder.
+  - Press sonucu “PTR Organization Closure” kaydına yazar. Aynı olay yeniden gelirse ikinci kayıt açılmaz.
+  - Takım bulunamazsa Press 200 döner. Yanıtta `team` boş, `closed` yanlış olur.
+  - Kurum yeniden açılıp sonra kapanırsa Press aynı kaydı günceller.
+  - Press takımı başka bir nedenle kapatmış olabilir. Örneğin hesap sahibi hesabını kapatmıştır. Kapanış kaydı olmayan takım kapanmış kurum sayılmaz.
+  - Başka bir istek aynı kurumu güncelliyorsa Press 409 döner. identity-sync aynı isteği yeniden gönderir.
 
 ### Press kullanıcısını anonim yapma
 

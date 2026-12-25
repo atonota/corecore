@@ -1905,6 +1905,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.identity.close_organization",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/identity.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.identity.remove_team_member",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/identity.py",

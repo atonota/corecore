@@ -337,6 +337,79 @@ paths:
           description: Service identity or owner removal was rejected.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.identity.close_organization:
+    post:
+      operationId: closeOrganization
+      summary: Stop access for a closed Keycloak organization.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
+      security:
+        - identitySync: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issuer, organization_id]
+              properties:
+                issuer:
+                  type: string
+                  format: uri
+                organization_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: '\S'
+                  description: Keycloak organization identifier of the closed organization.
+      responses:
+        "200":
+          description: The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required: [team, closed]
+                        properties:
+                          team:
+                            type: "null"
+                          closed:
+                            const: false
+                      - type: object
+                        additionalProperties: false
+                        required: [team, closed, closure, revoked_sessions, kept_members, repeated]
+                        properties:
+                          team:
+                            type: string
+                            description: Press team of the closed organization.
+                          closed:
+                            const: true
+                          closure:
+                            type: string
+                            description: Name of the PTR Organization Closure record.
+                          revoked_sessions:
+                            type: integer
+                            minimum: 0
+                            description: Press sessions revoked by this call.
+                          kept_members:
+                            type: integer
+                            minimum: 0
+                            description: Members who keep their session for another open team.
+                          repeated:
+                            type: boolean
+                            description: True when an earlier event already recorded this closure.
+        "403":
+          description: Service identity or organization identifier was rejected.
+        "409":
+          description: Another request is updating this organization. Retry the same request.
+        "503":
+          description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.identity.list_identities:
     get:
       operationId: listIdentities
