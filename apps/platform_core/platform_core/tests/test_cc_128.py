@@ -36,7 +36,6 @@ def _target(api, model, base_url, priority):
 			modified="fixture",
 			base_url=base_url,
 			auth_type="none",
-			oauth_token_url="",
 		),
 		SimpleNamespace(name="fixture-account", enabled=1, has_monthly_budget=0, currency="USD"),
 		SimpleNamespace(name="fixture-provider", enabled=1, adapter="fixture", default_url=""),

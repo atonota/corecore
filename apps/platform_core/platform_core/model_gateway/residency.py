@@ -22,18 +22,23 @@ ENDPOINTS_KEY = "model_gateway_endpoints"
 MAX_REGION_LENGTH = 64
 
 
-def _region(value):
-	"""Return a normalized region code, or None when the value is not one."""
-	if not isinstance(value, str):
+def _region(code):
+	"""Return a normalized region code, or None when the entry is not one."""
+	if not isinstance(code, str):
 		return None
-	cleaned = value.strip().lower()
+	cleaned = code.strip().lower()
 	if not cleaned or len(cleaned) > MAX_REGION_LENGTH or not cleaned.isascii():
 		return None
 	return cleaned
 
 
 def _site_config(key):
-	return frappe.conf.get(key)
+	# Each key is read by its literal name, so the deployment settings scan can list it.
+	if key == POLICY_KEY:
+		return frappe.conf.get("ai_data_regions")
+	if key == ENDPOINTS_KEY:
+		return frappe.conf.get("model_gateway_endpoints")
+	return None
 
 
 class RegionPolicy:
