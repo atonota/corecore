@@ -836,6 +836,10 @@ class TestCC146CompanySpendingLimit(unittest.TestCase):
 		status_code, payload = arena.call_complete_http(output_limit=3000)
 
 		self.assertEqual(status_code, 503, payload)
+		# Both targets now cool down, so the answer also says when to try again (CC-147).
+		retry_after = payload.pop("retry_after", None)
+		self.assertIsInstance(retry_after, int, payload)
+		self.assertGreaterEqual(retry_after, 1)
 		self.assertEqual(payload, {"error": "provider_unavailable"})
 		# Both route targets reserved 4 units while attempting, and each refunded all 4 on failure.
 		self.assertEqual(SampleCompanyProvider.observed_available, [Decimal("6"), Decimal("6")])

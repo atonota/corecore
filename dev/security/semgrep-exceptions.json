@@ -50,7 +50,7 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
+  "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
   "reviewNote": "CC-31: hooks.py gained one before_request entry for press_tr.press_identity.share_links.guard_share_link. Semgrep with dev/security/fixtures/rules.yaml found nothing in hooks.py or share_links.py. Existing findings keep the same rules, lines and reasons. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
@@ -303,7 +303,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
+      "sha256": "fd751d6bb338910b528d33c865783458fd834a667264330c2c9984441d61c10e",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {

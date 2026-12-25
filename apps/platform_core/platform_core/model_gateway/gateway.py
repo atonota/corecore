@@ -10,18 +10,19 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import frappe
-from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
 from platform_core.model_gateway import (
 	adapters,
+	credentials,
 	ledger,
 	plan_quota,
 	policy,
 	prompt_templates,
 	providers,
 	residency,
+	response_cache,
 	routing,
 	spending_limit,
 )
@@ -67,17 +68,12 @@ class Target:
 
 	def endpoint(self):
 		kind, addresses, oauth_addresses = policy.connection_policy(self.base_url, self.oauth_url)
-		secret = (
-			get_decrypted_password("PLT AI API", self.api.name, "api_key", raise_exception=False)
-			if self.api.auth_type != "none"
-			else ""
-		)
 		return adapters.Endpoint(
 			self.api.name,
 			self.provider.adapter,
 			self.base_url,
 			self.api.auth_type,
-			secret or "",
+			credentials.for_connection(self.api),
 			self.oauth_url,
 			self.api.oauth_client_id or "",
 			kind=kind,
@@ -191,6 +187,28 @@ def _route_targets(items):
 
 def _cache_key(api):
 	return frappe.cache.make_key("model_gateway:cooldown:" + api)
+
+
+def _retry_after(targets):
+	"""Return the seconds until the first cooling target may be tried again.
+
+	None means no target waits for a cooldown, so no wait time is known.
+	"""
+	now = time()
+	waits = []
+	for target in targets:
+		if not target.active:
+			continue
+		deadline = float(frappe.cache.get(_cache_key(target.api.name)) or 0)
+		if deadline <= now:
+			return None
+		waits.append(deadline - now)
+	return max(1, ceil(min(waits))) if waits else None
+
+
+def _unavailable(targets):
+	# A temporary outage tells the user when to try again (CC-147).
+	return Denied(503, "provider_unavailable", retry_after=_retry_after(targets))
 
 
 def _choose(targets, route, request):
@@ -507,13 +525,13 @@ def _dispatch(
 		if result is not None:
 			return pinned_template.stamp_response(result) if pinned_template is not None else result
 		if not retry:
-			raise Denied(503, "provider_unavailable")
+			raise _unavailable(targets)
 		failed_apis.add(target.api.name)
 		if code == "rate_limit":
 			limited_accounts.add(current.account.name)
 	if last_denial:
 		raise last_denial
-	raise Denied(503, "provider_unavailable")
+	raise _unavailable(targets)
 
 
 def _require_clean_transaction():
@@ -610,26 +628,40 @@ def complete(
 		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
+	# The answer is reused only after the route check, for the same company and access (CC-152).
+	# A large file chunk always reaches the provider, so its usage log stays complete.
+	slot = None if tag else response_cache.Slot(route, request, provider_class)
 	try:
+		cached = slot.read() if slot else None
+		if cached is not None:
+			# The cached text depends only on the sent messages. The template stamp
+			# describes this request, so it is set again here (CC-150, CC-152).
+			cached.pop("template_id", None)
+			cached.pop("template_version", None)
+			return pinned.stamp_response(cached) if pinned is not None else cached
 		dispatch_options = {}
 		if spending_limiter is not None:
 			dispatch_options["spending_limiter"] = spending_limiter
 		if pinned is not None:
 			dispatch_options["pinned_template"] = pinned
 		if not dispatch_options:
-			return _dispatch(
+			answer = _dispatch(
 				route, targets, request, deadline, tag, session=session, provider_class=provider_class
 			)
-		return _dispatch(
-			route,
-			targets,
-			request,
-			deadline,
-			tag,
-			session=session,
-			provider_class=provider_class,
-			**dispatch_options,
-		)
+		else:
+			answer = _dispatch(
+				route,
+				targets,
+				request,
+				deadline,
+				tag,
+				session=session,
+				provider_class=provider_class,
+				**dispatch_options,
+			)
+		if slot:
+			slot.write(answer)
+		return answer
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
