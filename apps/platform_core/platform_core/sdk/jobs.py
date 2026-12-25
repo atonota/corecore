@@ -28,8 +28,8 @@ def _frappe():
 	return frappe
 
 
-def _clean_site(value) -> str:
-	return value.strip() if isinstance(value, str) else ""
+def _clean_site(raw_site) -> str:
+	return raw_site.strip() if isinstance(raw_site, str) else ""
 
 
 class SiteJobs:

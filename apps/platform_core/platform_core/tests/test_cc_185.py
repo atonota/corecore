@@ -64,7 +64,7 @@ def run_queue_in_one_worker(frappe, entries):
 	frappe.local = SimpleNamespace()
 	results = []
 	for method, kwargs in entries:
-		job = {key: value for key, value in kwargs.items() if not key.startswith("_")}
+		job = {key: field for key, field in kwargs.items() if not key.startswith("_")}
 		for name in ("queue", "timeout", "enqueue_after_commit"):
 			job.pop(name, None)
 		try:
@@ -86,7 +86,7 @@ class TestCC185SiteContextInBackgroundJobs(unittest.TestCase):
 			frappe.open_request("b.cc-185.localhost")
 			jobs.enqueue(f"{__name__}.record_site", note="B")
 
-			self.assertEqual([method for method, _ in frappe.queue], [jobs.RUNNER] * 2)
+			self.assertEqual([entry[0] for entry in frappe.queue], [jobs.RUNNER] * 2)
 			frappe.events.clear()
 			results = run_queue_in_one_worker(frappe, frappe.queue)
 
