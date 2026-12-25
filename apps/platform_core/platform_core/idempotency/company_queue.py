@@ -24,9 +24,9 @@ class CompanyJobQueue:
 	"""Starts each job when a slot is free and its company is under the company limit."""
 
 	def __init__(self, *, slots: int, per_company: int, start: Callable[[str, str], None]):
-		for name, value in (("slots", slots), ("per_company", per_company)):
-			if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-				raise ValueError(f"{name} must be a positive whole number.")
+		for setting, limit in (("slots", slots), ("per_company", per_company)):
+			if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+				raise ValueError(f"{setting} must be a positive whole number.")
 		self._slots = slots
 		self._per_company = per_company
 		self._start = start
@@ -41,7 +41,7 @@ class CompanyJobQueue:
 		if not isinstance(job_id, str) or not job_id:
 			raise ValueError("job_id is required.")
 		with self._lock:
-			if job_id in self._running or any(waiting_id == job_id for waiting_id, _ in self._waiting):
+			if job_id in self._running or any(entry[0] == job_id for entry in self._waiting):
 				raise ValueError("job_id is already in the queue.")
 			if not self._can_start(company):
 				self._waiting.append((job_id, company))
