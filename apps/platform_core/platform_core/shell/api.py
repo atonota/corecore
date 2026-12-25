@@ -21,6 +21,7 @@ from platform_core.shell.session_locale import (
 	parse_locale_date,
 	parse_locale_number,
 	search_text_matches,
+	show_instant,
 )
 
 __all__ = [
@@ -45,4 +46,5 @@ __all__ = [
 	"parse_locale_date",
 	"parse_locale_number",
 	"search_text_matches",
+	"show_instant",
 ]

@@ -9,6 +9,8 @@ Settings live in Frappe defaults. They need no new DocType field:
 - The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
 - The interface language comes from `User.language`, then from `System Settings.language`.
 - The time zone comes from `User.time_zone`, then from the site time zone.
+
+A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 """
 
 import re
@@ -23,6 +25,7 @@ from zoneinfo import ZoneInfo
 import frappe
 
 from platform_core.market_gate import open_markets
+from platform_core.time_values import instant_payload
 
 # Decision 44: British English when the user and the tenant have no language.
 DEFAULT_LANGUAGE_TAG = "en-GB"
@@ -709,6 +712,15 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 	}
+
+
+def show_instant(instant, user: str) -> dict[str, str]:
+	"""Show one stored instant in the user's time zone (CC-157). Reads only.
+
+	`at` is the stored UTC instant and never changes with the user. `at_local` is the wall time in
+	the user's zone, such as 2027-01-02T01:30:00+03:00 in Europe/Istanbul for 2027-01-01T22:30Z.
+	"""
+	return instant_payload(instant, _time_zone(user))
 
 
 def set_measurement_system(user: str, system: str) -> None:
