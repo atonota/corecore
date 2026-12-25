@@ -36,6 +36,11 @@ class _PermissionError(Exception):
 	pass
 
 
+def _expect_notification_log(doctype: str) -> None:
+	if doctype != NOTIFICATION_LOG:
+		raise AssertionError(f"unexpected doctype {doctype}")
+
+
 class Cc191Arena:
 	"""Isolated cc-191 test arena. It holds Notification Log rows in memory and sends nothing."""
 
@@ -78,18 +83,18 @@ class Cc191Arena:
 			return _Doc(**values)
 
 		def get_value(doctype, name, fields, as_dict=False):
-			assert doctype == NOTIFICATION_LOG
+			_expect_notification_log(doctype)
 			row = arena.rows.get(name)
 			if row is None:
 				return None
 			return SimpleNamespace(**{field: row.get(field) for field in fields})
 
 		def set_value(doctype, name, field, new_value, update_modified=True):
-			assert doctype == NOTIFICATION_LOG
+			_expect_notification_log(doctype)
 			arena.rows[name][field] = new_value
 
 		def count(doctype, filters):
-			assert doctype == NOTIFICATION_LOG
+			_expect_notification_log(doctype)
 			return sum(
 				1
 				for row in arena.rows.values()
