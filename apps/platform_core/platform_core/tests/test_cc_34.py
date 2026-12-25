@@ -92,6 +92,10 @@ FIRST_MEMBER = "cc34-first@example.test"
 SECOND_MEMBER = "cc34-second@example.test"
 
 
+class UniqueValidationError(Exception):
+	pass
+
+
 class Field(SimpleNamespace):
 	def get(self, key, default=None):
 		return getattr(self, key, default)
@@ -183,6 +187,7 @@ class Session:
 			_=lambda text, context=None: text,
 			throw=throw,
 			PermissionError=PermissionError,
+			UniqueValidationError=UniqueValidationError,
 		)
 		with (
 			patch.object(collection_api, "require_session", return_value=self.user),
