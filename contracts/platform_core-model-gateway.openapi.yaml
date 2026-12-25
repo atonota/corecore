@@ -202,7 +202,7 @@ paths:
       description: >
         Returns 403 when AI is disabled on this site.
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
-        and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
+        company spending limit, and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
         Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started.
         A request with an image goes only to a model whose capabilities include vision.

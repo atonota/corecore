@@ -14,7 +14,16 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, residency, routing
+from platform_core.model_gateway import (
+	adapters,
+	ledger,
+	plan_quota,
+	policy,
+	providers,
+	residency,
+	routing,
+	spending_limit,
+)
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -245,7 +254,7 @@ def _provider_class(target, provider_class):
 	)
 
 
-def _attempt(candidate, target, request, timeout, deadline, log, provider_class=None):
+def _attempt(candidate, target, request, timeout, deadline, log, provider_class=None, *, capped=False):
 	started = monotonic()
 	outcome = "not_sent"
 	usage = None
@@ -295,7 +304,8 @@ def _attempt(candidate, target, request, timeout, deadline, log, provider_class=
 		elif decision.candidate.cooldown_until:
 			_set_health(target.api.name, "unhealthy")
 			frappe.cache.set(_cache_key(target.api.name), decision.candidate.cooldown_until, ex=COOLDOWN)
-		retry = retry_allowed(code, capped=target.account.has_monthly_budget)
+		account = getattr(target, "account", None)
+		retry = retry_allowed(code, capped=bool(getattr(account, "has_monthly_budget", False) or capped))
 		if code == "timeout" and not retry:
 			raise Denied(503, "provider_timeout") from None
 		return None, retry and decision.try_next, code
@@ -344,16 +354,20 @@ def lock_row(doctype, name, fields):
 	return rows[0]
 
 
-def _reserve(route, target, request, tag=None, session=None):
+def _reserve(route, target, request, tag=None, session=None, spending_limiter=None):
+	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	input_tokens = input_token_bound(target.model, request)
 	tokens = input_tokens + request.limit
 	cost = ledger.price(target.model, input_tokens, request.limit)
 	user = frappe.session.user
 	# SQL row locks fence the accounting transaction even if a cache lease expires.
 	# Keep their order stable and release them before any provider call.
-	# The plan quota is site-wide, so its check needs one lock for the whole site (G-92).
+	# The plan quota and company spending limit are site-wide, so each takes a site lock.
 	plan_lock = scoped_lock("plan", frappe.local.site) if plan_quota.applies() else nullcontext()
-	with scoped_lock("account", target.account.name), scoped_lock("user", user), plan_lock:
+	spending_lock = (
+		scoped_lock("spending", frappe.local.site) if limiter.applies() else nullcontext()
+	)
+	with scoped_lock("account", target.account.name), scoped_lock("user", user), plan_lock, spending_lock:
 		frappe.db.commit()  # nosemgrep
 		try:
 			account = lock_row(
@@ -383,6 +397,7 @@ def _reserve(route, target, request, tag=None, session=None):
 			if not ledger.api_quota(api, tokens) or not ledger.site_quota(user):
 				raise Denied(429, "quota_exceeded")
 			plan_quota.reserve(tokens)
+			limiter.authorize(cost, getattr(target.model, "cost_currency", None))
 			return ledger.begin(
 				route.name if route else None,
 				api,
@@ -400,7 +415,20 @@ def _reserve(route, target, request, tag=None, session=None):
 			raise
 
 
-def _dispatch(route, targets, request, deadline, tag=None, session=None, provider_class=None):
+def _dispatch(
+	route,
+	targets,
+	request,
+	deadline,
+	tag=None,
+	session=None,
+	provider_class=None,
+	spending_limiter=None,
+):
+	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
+	company_capped = limiter.applies()
+	if company_capped:
+		limiter.policy()
 	# Leave time for the usage write and the HTTP response after provider I/O.
 	provider_deadline = deadline - FINALIZATION_SECONDS
 	failed_apis = set()
@@ -442,9 +470,26 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 				last_denial = Denied(400, "unsupported_capability")
 				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
-			log = _reserve(route, current, outbound, tag, session)
-			result, retry, code = _attempt(
-				candidate, current, outbound, timeout, provider_deadline, log, provider_class
+			log = (
+				_reserve(route, current, outbound, tag, session)
+				if spending_limiter is None
+				else _reserve(route, current, outbound, tag, session, spending_limiter=limiter)
+			)
+			result, retry, code = (
+				_attempt(
+					candidate,
+					current,
+					outbound,
+					timeout,
+					provider_deadline,
+					log,
+					provider_class,
+					capped=True,
+				)
+				if company_capped
+				else _attempt(
+					candidate, current, outbound, timeout, provider_deadline, log, provider_class
+				)
 			)
 		except Denied as failure:
 			if failure.code in {"data_policy_denied", "gateway_unavailable", "provider_timeout"}:
@@ -511,7 +556,17 @@ def _turn_setting(key, minimum, maximum):
 	return configured
 
 
-def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, provider_class=None):
+def complete(
+	route,
+	messages,
+	tools=None,
+	schema=None,
+	limit=1024,
+	*,
+	tag=None,
+	provider_class=None,
+	spending_limiter=None,
+):
 	"""Complete a request on a route.
 
 	provider_class replaces the configured provider class. It must be a
@@ -532,8 +587,19 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, 
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	try:
+		if spending_limiter is None:
+			return _dispatch(
+				route, targets, request, deadline, tag, session=session, provider_class=provider_class
+			)
 		return _dispatch(
-			route, targets, request, deadline, tag, session=session, provider_class=provider_class
+			route,
+			targets,
+			request,
+			deadline,
+			tag,
+			session=session,
+			provider_class=provider_class,
+			spending_limiter=spending_limiter,
 		)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
