@@ -10,6 +10,8 @@ info:
     through override_whitelisted_methods, so the desk uses the same rule.
     Refusal texts use the translation context platform_core.notification.
 x-implementation-status: implemented
+security:
+  - session: []
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -79,3 +81,10 @@ paths:
                     minimum: 0
         '403':
           description: No session.
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Host-bound Frappe browser session cookie.

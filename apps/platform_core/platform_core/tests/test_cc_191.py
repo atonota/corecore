@@ -84,16 +84,16 @@ class Cc191Arena:
 				return None
 			return SimpleNamespace(**{field: row.get(field) for field in fields})
 
-		def set_value(doctype, name, field, value, update_modified=True):
+		def set_value(doctype, name, field, new_value, update_modified=True):
 			assert doctype == NOTIFICATION_LOG
-			arena.rows[name][field] = value
+			arena.rows[name][field] = new_value
 
 		def count(doctype, filters):
 			assert doctype == NOTIFICATION_LOG
 			return sum(
 				1
 				for row in arena.rows.values()
-				if all(row.get(key) == value for key, value in filters.items())
+				if all(row.get(key) == expected for key, expected in filters.items())
 			)
 
 		def sendmail(*args, **kwargs):
@@ -143,9 +143,9 @@ class TestCC191ASharedNotificationOfTwoMembers(unittest.TestCase):
 		before = self.arena.unread_count()
 		self.assertEqual(before, 1)
 
-		result = self.arena.mark_as_read(self.names[self.READER])
+		reply = self.arena.mark_as_read(self.names[self.READER])
 
-		self.assertEqual(result, {"unread": before - 1})
+		self.assertEqual(reply, {"unread": before - 1})
 		self.assertEqual(self.arena.unread_count(), before - 1)
 		self.assertTrue(getattr(self.arena.mark_as_read, "whitelisted", False))
 		self.assertEqual(self.arena.sent_messages, [])
