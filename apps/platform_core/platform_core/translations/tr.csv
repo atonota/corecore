@@ -1375,3 +1375,4 @@ The translation requested a tool.,Çeviri bir araç çalıştırmak istedi.,plat
 The model returned no valid translation.,Model geçerli bir çeviri döndürmedi.,platform_core.ai
 The translation does not keep the variables of the text. It was not used.,Çeviri metindeki değişkenleri korumadı. Çeviri kullanılmadı.,platform_core.ai
 Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai
+Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fazla istek gönderdi. {0} saniye sonra yeniden deneyin.,platform_core.company_rate_limit

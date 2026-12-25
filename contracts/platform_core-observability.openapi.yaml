@@ -68,7 +68,19 @@ paths:
             Frappe ValidationError. A field or value is invalid. An unsupported navigation_type
             value or a non-string value returns 417. No beacon is stored.
         '429':
-          description: Too many beacons from one address.
+          description: >-
+            Too many beacons from one address, or from one company in the current
+            60 second window (CC-42). Each company has its own counter. The counter key is
+            the company site that the site guard verified, never a client field. The default
+            company limit is 600 beacons; site_config key `company_request_limit` may change
+            it. A company over its limit gets a `Retry-After` header with the seconds until
+            its window ends. Other companies are not refused because of it.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 components:
   schemas:
     RumBeacon:
