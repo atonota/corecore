@@ -14,7 +14,7 @@ import importlib
 import importlib.util
 import json
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -22,7 +22,22 @@ from unittest.mock import patch
 APP_ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 30, 14, 0, 0)
 # Unique indexes the real DocTypes declare. The name is always unique.
-UNIQUE_INDEXES = {"PTR Iyzico Payment Record": (("team", "idempotency_key"), ("token",))}
+UNIQUE_INDEXES = {
+	"PTR Iyzico Payment Record": (("team", "idempotency_key"), ("token",)),
+	"PTR Subscription Period": (("payment_record",), ("payment_id",)),
+}
+
+
+def add_months(day, months):
+	"""Like ``frappe.utils.add_months``: the same day number, or the last day of a short month."""
+	month_index = day.month - 1 + months
+	year, month = day.year + month_index // 12, month_index % 12 + 1
+	for last in (31, 30, 29, 28):
+		try:
+			return day.replace(year=year, month=month, day=min(day.day, last))
+		except ValueError:
+			continue
+	raise AssertionError("no valid day")
 
 
 class Rejected(Exception):
@@ -231,7 +246,12 @@ class FakeFrappe:
 			rollback=self.rollback,
 			after_commit=self.after_commit,
 		)
-		frappe.utils = SimpleNamespace(now_datetime=lambda: NOW)
+		frappe.utils = SimpleNamespace(
+			now_datetime=lambda: NOW,
+			getdate=lambda day=None: day if isinstance(day, date) else NOW.date(),
+			add_months=add_months,
+			add_days=lambda day, days: day + timedelta(days=days),
+		)
 		frappe.ValidationError = FakeValidationError
 		frappe.PermissionError = PermissionError
 		frappe.DuplicateEntryError = FakeDuplicateEntryError
@@ -283,7 +303,13 @@ class FakeIyzico:
 				during()
 			self.counter += 1
 			token = f"token-{self.counter}"
-			self.forms[token] = {"conversationId": body["conversationId"], "paidPrice": body["paidPrice"]}
+			self.forms[token] = {
+				"conversationId": body["conversationId"],
+				"basketId": body["basketId"],
+				"paidPrice": body["paidPrice"],
+				"currency": body["currency"],
+				"itemIds": [line["id"] for line in body.get("basketItems", ())],
+			}
 			if self.lose_next_initialize:
 				self.lose_next_initialize = False
 				raise FakeTimeout("read timed out")
@@ -308,7 +334,9 @@ class FakeIyzico:
 					"paymentId": "pay-1",
 					"price": form["paidPrice"],
 					"paidPrice": form["paidPrice"],
-					"currency": "TRY",
+					"currency": form["currency"],
+					"basketId": form["basketId"],
+					"itemTransactions": [{"itemId": item_id} for item_id in form["itemIds"]],
 					"iyziCommissionRateAmount": "2.50",
 					"iyziCommissionFee": "0.25",
 				}

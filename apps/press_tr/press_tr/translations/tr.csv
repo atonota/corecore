@@ -476,3 +476,20 @@ Request Saved,Başvuru kaydedildi,press_tr
 Site Ordered,Site istendi,press_tr
 Setup Finished,Kurulum bitti,press_tr
 This setup request was not found.,Bu kurulum başvurusu bulunamadı.,press_tr
+We received your payment of {0} TRY. Your plan is active for one month.,{0} TL ödemenizi aldık. Planınız bir ay boyunca açık.,press_tr
+This plan cannot be paid online.,Bu plan internetten ödenemez.,press_tr
+Plan,Plan,PTR Iyzico Payment Record
+Plan this payment buys. Empty for a credit payment.,Bu ödemeyle alınan plan. Kredi ödemesinde boş kalır.,PTR Iyzico Payment Record
+One paid plan period of a team. One payment gives one period.,Bir takımın ödenmiş bir plan dönemi. Bir ödeme bir dönem verir.,PTR Subscription Period
+Team,Takım,PTR Subscription Period
+Team whose plan is active in this period.,Planı bu dönemde açık olan takım.,PTR Subscription Period
+Plan,Plan,PTR Subscription Period
+Plan that is active in this period.,Bu dönemde açık olan plan.,PTR Subscription Period
+Payment Record,Ödeme Kaydı,PTR Subscription Period
+Payment that bought this period. One payment gives one period.,Bu dönemi alan ödeme. Bir ödeme bir dönem verir.,PTR Subscription Period
+Payment ID,Ödeme Kimliği,PTR Subscription Period
+iyzico transaction identifier of the payment. It is unique.,Ödemenin iyzico işlem kimliği. Bu kimlik tekildir.,PTR Subscription Period
+Period Start,Dönem Başlangıcı,PTR Subscription Period
+First day of the period.,Dönemin ilk günü.,PTR Subscription Period
+Period End,Dönem Sonu,PTR Subscription Period
+Last day of the period.,Dönemin son günü.,PTR Subscription Period
