@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: MIT
+"""Keep model requests in the regions that the company chose (CC-128).
+
+The company policy lists the allowed regions in the site config key
+``ai_data_regions``. Each deployment-approved endpoint in
+``model_gateway_endpoints`` declares its region with a ``region`` entry.
+
+Without a company policy the gateway routes as before. With a policy, an
+endpoint is used only when its declared region is allowed. An endpoint
+without a region is never used. When no endpoint of the route is in an
+allowed region, the request is refused. It never falls back to another region.
+"""
+
+from collections.abc import Callable
+
+import frappe
+
+from platform_core.model_gateway.policy import Denied
+
+POLICY_KEY = "ai_data_regions"
+ENDPOINTS_KEY = "model_gateway_endpoints"
+MAX_REGION_LENGTH = 64
+
+
+def _region(value):
+	"""Return a normalized region code, or None when the value is not one."""
+	if not isinstance(value, str):
+		return None
+	cleaned = value.strip().lower()
+	if not cleaned or len(cleaned) > MAX_REGION_LENGTH or not cleaned.isascii():
+		return None
+	return cleaned
+
+
+def _site_config(key):
+	return frappe.conf.get(key)
+
+
+class RegionPolicy:
+	"""Resolve the company's allowed regions and the region of each endpoint."""
+
+	def __init__(self, config_reader: Callable[[str], object] | None = None):
+		if config_reader is not None and not callable(config_reader):
+			raise TypeError("RegionPolicy config_reader must be callable.")
+		self._read = config_reader or _site_config
+
+	def allowed(self):
+		"""Return the allowed regions, or None when the company set no policy."""
+		configured = self._read(POLICY_KEY)
+		if configured is None:
+			return None
+		if not isinstance(configured, (list, tuple)) or not configured:
+			raise Denied(503, "region_policy_invalid")
+		regions = [_region(entry) for entry in configured]
+		if any(region is None for region in regions):
+			raise Denied(503, "region_policy_invalid")
+		return frozenset(regions)
+
+	def region_of(self, url):
+		"""Return the declared region of an approved endpoint, or None."""
+		endpoints = self._read(ENDPOINTS_KEY)
+		if not isinstance(endpoints, dict) or not isinstance(url, str):
+			return None
+		setting = endpoints.get(url)
+		if not isinstance(setting, dict):
+			return None
+		return _region(setting.get("region"))
+
+	def permits(self, url, allowed=None):
+		"""Return True when a request may go to this endpoint."""
+		allowed = self.allowed() if allowed is None else allowed
+		if allowed is None:
+			return True
+		return self.region_of(url) in allowed
+
+	def restrict(self, targets):
+		"""Keep only the targets in an allowed region. Refuse when none is left."""
+		allowed = self.allowed()
+		if allowed is None:
+			return list(targets)
+		kept = [target for target in targets if self.permits(target.base_url, allowed)]
+		if not kept:
+			raise Denied(503, "region_unavailable")
+		return kept
