@@ -1446,3 +1446,12 @@ The table row no longer exists.,Tablo satırı artık yok.,platform_core.ai
 Field {0} has no valid confidence threshold.,{0} alanı için geçerli bir güven eşiği yok.,platform_core.ai
 The extraction input is too long.,Çıkarım girdisi çok uzun.,platform_core.ai
 The model returned no valid extraction.,Model geçerli bir çıkarım döndürmedi.,platform_core.ai
+Target Field,Hedef alan,PLT AI Action Log
+Id of the field a field decision was about. The field value is not stored.,Alan kararının ilgili olduğu alanın kimliği. Alanın değeri saklanmaz.,PLT AI Action Log
+Reject Reason,Reddetme nedeni,PLT AI Action Log
+"Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.","Kullanıcının model önerisini neden reddettiğini söyleyen sabit kod. Örneğin incorrect ya da personal_data. Serbest metin saklanmaz.",PLT AI Action Log
+Model Version,Model sürümü,PLT AI Action Log
+Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.,"Model geçidinin öneri için bildirdiği model kimliği. unknown, geçidin kimlik bildirmediğini gösterir.",PLT AI Action Log
+The model version is not valid.,Model sürümü geçerli değil.,platform_core.ai
+Give a reject reason only for a rejected field.,Reddetme nedenini yalnız reddedilen alan için verin.,platform_core.ai
+The reject reason is not valid.,Reddetme nedeni geçerli değil.,platform_core.ai

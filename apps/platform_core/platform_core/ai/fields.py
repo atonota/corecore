@@ -1556,6 +1556,35 @@ CHANGE_STATUSES = frozenset({CHANGE_PENDING, CHANGE_ACCEPTED, CHANGE_REJECTED})
 MAX_CHANGE_FIELDS = 50
 MAX_CHANGE_TEXT = 4096
 SCALAR_CHANGE_CATEGORIES = frozenset({"text", "number", "boolean", "choice", "temporal", "reference"})
+# A reject reason is a fixed code. Free text could carry content, so it is never accepted.
+REJECT_REASONS = frozenset({"incorrect", "not_needed", "unsafe", "personal_data", "other"})
+REJECT_REASON_UNSPECIFIED = "unspecified"
+MODEL_VERSION_UNKNOWN = "unknown"
+# A model version is a short identifier from the model gateway, never message content.
+MODEL_VERSION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,139}")
+FIELD_CHANGE_TOOL = "field_change"
+
+
+def record_field_decision(entry: dict[str, Any]) -> str:
+	"""Write one field decision to the "AI Action Log". Return the log row name.
+
+	The row keeps only permitted information: record, field id, decision type, reject reason
+	code and model version. The proposed value and its digest are never written.
+	"""
+	from platform_core.ai import access
+
+	accepted = entry["status"] == CHANGE_ACCEPTED
+	return access.record(
+		"approve" if accepted else "reject",
+		decision="allowed",
+		tool=FIELD_CHANGE_TOOL,
+		tool_class="write",
+		target_doctype=entry["doctype"],
+		target_name=entry["name"],
+		target_field=entry["field"],
+		reject_reason=None if accepted else entry["reject_reason"],
+		model_version=entry["model_version"],
+	)
 
 
 def save_field_changes(doctype: str, name: str, changes: dict[str, Any], expected_version: str) -> str:
@@ -1582,30 +1611,48 @@ class FieldChangeApprovalService:
 	Changes are kept apart by field id. An offer never changes the record. A decision sends one
 	update request with the accepted changes only. Changes left out of the decision stay pending.
 	When nothing is accepted, no update request is made. Field values are never logged.
+	Every accepted or rejected field gets one audit row with its decision, reject reason code
+	and model version. Pending fields get no audit row.
 	"""
 
-	def __init__(self, policies: FieldPolicyService, record_writer: Callable[..., str]):
+	def __init__(
+		self,
+		policies: FieldPolicyService,
+		record_writer: Callable[..., str],
+		decision_recorder: Callable[[dict[str, Any]], str],
+	):
 		if policies is None or not callable(getattr(policies, "assign", None)):
 			raise TypeError("FieldChangeApprovalService requires a field policy service.")
 		if not callable(record_writer):
 			raise TypeError("FieldChangeApprovalService requires a callable record writer.")
+		if not callable(decision_recorder):
+			raise TypeError("FieldChangeApprovalService requires a callable decision recorder.")
 		self._policies = policies
 		self._record_writer = record_writer
+		self._decision_recorder = decision_recorder
 
-	def offer(self, doc, proposed_changes: dict[str, Any]) -> dict[str, Any]:
+	def offer(self, doc, proposed_changes: dict[str, Any], model_version: Any = None) -> dict[str, Any]:
 		if not isinstance(proposed_changes, dict) or not 0 < len(proposed_changes) <= MAX_CHANGE_FIELDS:
 			raise ToolDenied("invalid_arguments", _("Send between 1 and 50 field changes.", context=CONTEXT))
+		version_id = self._model_version(MODEL_VERSION_UNKNOWN if model_version is None else model_version)
 		meta = self._check_record(doc)
 		changes = []
 		for fieldname, proposed in proposed_changes.items():
 			self._check_change(meta, fieldname, proposed)
 			changes.append({"field": fieldname, "proposed": proposed, "status": CHANGE_PENDING})
-		return {"doctype": meta.name, "version": str(doc.modified), "changes": changes}
+		return {
+			"doctype": meta.name,
+			"version": str(doc.modified),
+			"model_version": version_id,
+			"changes": changes,
+		}
 
-	def decide(self, doc, offer: dict[str, Any], accepted=(), rejected=()) -> dict[str, Any]:
+	def decide(self, doc, offer: dict[str, Any], accepted=(), rejected=(), reasons=None) -> dict[str, Any]:
 		offered = self._offered_changes(offer)
+		model_version = self._model_version(offer.get("model_version", MODEL_VERSION_UNKNOWN))
 		accepted_ids = self._field_ids(accepted)
 		rejected_ids = self._field_ids(rejected)
+		reject_reasons = self._reject_reasons(reasons, rejected_ids)
 		if accepted_ids & rejected_ids:
 			raise ToolDenied(
 				"invalid_arguments", _("A field cannot be accepted and rejected together.", context=CONTEXT)
@@ -1626,15 +1673,55 @@ class FieldChangeApprovalService:
 			selected = {fieldname: offered[fieldname] for fieldname in offered if fieldname in accepted_ids}
 			version = self._record_writer(meta.name, doc.name, selected, version)
 		decided = []
+		audit = []
 		for fieldname, proposed in offered.items():
+			change = {"field": fieldname, "proposed": proposed}
 			if fieldname in accepted_ids:
-				status = CHANGE_ACCEPTED
+				change["status"] = CHANGE_ACCEPTED
 			elif fieldname in rejected_ids:
-				status = CHANGE_REJECTED
+				change["status"] = CHANGE_REJECTED
+				change["reject_reason"] = reject_reasons[fieldname]
 			else:
-				status = CHANGE_PENDING
-			decided.append({"field": fieldname, "proposed": proposed, "status": status})
-		return {"doctype": meta.name, "version": version, "changes": decided}
+				change["status"] = CHANGE_PENDING
+			decided.append(change)
+			if change["status"] != CHANGE_PENDING:
+				audit.append(
+					self._decision_recorder(
+						{
+							"doctype": meta.name,
+							"name": doc.name,
+							"field": fieldname,
+							"status": change["status"],
+							"reject_reason": change.get("reject_reason"),
+							"model_version": model_version,
+						}
+					)
+				)
+		return {
+			"doctype": meta.name,
+			"version": version,
+			"model_version": model_version,
+			"changes": decided,
+			"audit": audit,
+		}
+
+	@staticmethod
+	def _model_version(candidate: Any) -> str:
+		if not isinstance(candidate, str) or not MODEL_VERSION_PATTERN.fullmatch(candidate):
+			raise ToolDenied("invalid_arguments", _("The model version is not valid.", context=CONTEXT))
+		return candidate
+
+	@staticmethod
+	def _reject_reasons(reasons: Any, rejected_ids: set[str]) -> dict[str, str]:
+		if reasons is None:
+			reasons = {}
+		if not isinstance(reasons, dict) or not set(reasons) <= rejected_ids:
+			raise ToolDenied(
+				"invalid_arguments", _("Give a reject reason only for a rejected field.", context=CONTEXT)
+			)
+		if not all(isinstance(code, str) and code in REJECT_REASONS for code in reasons.values()):
+			raise ToolDenied("invalid_arguments", _("The reject reason is not valid.", context=CONTEXT))
+		return {fieldname: reasons.get(fieldname, REJECT_REASON_UNSPECIFIED) for fieldname in rejected_ids}
 
 	@staticmethod
 	def _field_ids(fieldnames) -> set[str]:
@@ -1725,17 +1812,28 @@ class FieldChangeApprovalService:
 
 def field_change_approval_service() -> FieldChangeApprovalService:
 	"""Build the production selective approval service with its injected collaborators."""
-	return FieldChangeApprovalService(field_policy_service(), save_field_changes)
+	return FieldChangeApprovalService(field_policy_service(), save_field_changes, record_field_decision)
 
 
-def offer_field_changes(doc, proposed_changes: dict[str, Any]) -> dict[str, Any]:
-	"""Offer model changes for several fields. Every change waits for the user's decision."""
-	return field_change_approval_service().offer(doc, proposed_changes)
+def offer_field_changes(doc, proposed_changes: dict[str, Any], model_version: Any = None) -> dict[str, Any]:
+	"""Offer model changes for several fields. Every change waits for the user's decision.
+
+	`model_version` is the model id the gateway reported. A missing value is kept as "unknown".
+	"""
+	return field_change_approval_service().offer(doc, proposed_changes, model_version=model_version)
 
 
-def decide_field_changes(doc, offer: dict[str, Any], accepted=(), rejected=()) -> dict[str, Any]:
-	"""Apply only the accepted changes of an offer. Rejected and undecided changes are not sent."""
-	return field_change_approval_service().decide(doc, offer, accepted=accepted, rejected=rejected)
+def decide_field_changes(
+	doc, offer: dict[str, Any], accepted=(), rejected=(), reasons=None
+) -> dict[str, Any]:
+	"""Apply only the accepted changes of an offer. Rejected and undecided changes are not sent.
+
+	`reasons` maps a rejected field id to a fixed reject reason code. Each decided field gets one
+	audit row without its value.
+	"""
+	return field_change_approval_service().decide(
+		doc, offer, accepted=accepted, rejected=rejected, reasons=reasons
+	)
 
 
 # CC-111: one completion suggestion for free text at the cursor.

@@ -113,6 +113,8 @@ class _Sandbox:
 		)
 		self.saved = []
 		self.loaded = []
+		# CC-129 writes one audit row per decided field. The rows are kept here, apart from the record.
+		self.audited = []
 		self.doc.save = self._save
 		self.frappe = Obj(
 			session=Obj(user=user),
@@ -133,11 +135,16 @@ class _Sandbox:
 		self.saved.append({key: getattr(self.doc, key) for key in SUGGESTIONS})
 		self.doc.modified = "2026-12-25 09:05:00.000000"
 
+	def _audit(self, entry):
+		self.audited.append(entry)
+		return f"cc124-log-{len(self.audited)}"
+
 	def _run(self, call):
 		with ExitStack() as stack:
 			stack.enter_context(patch.object(fields, "frappe", self.frappe))
 			stack.enter_context(patch.dict(sys.modules, {"frappe": self.frappe}))
 			stack.enter_context(patch.object(fields, "_", _translate))
+			stack.enter_context(patch.object(fields, "record_field_decision", self._audit))
 			stack.enter_context(unittest.TestCase().assertNoLogs(level="DEBUG"))
 			return call()
 
