@@ -1,0 +1,105 @@
+{
+ "autoname": "hash",
+ "description": "A single-use invitation link to one team for one email address (CC-08). It keeps the SHA-256 digest of the link key, never the key.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "email",
+  "key_digest",
+  "status",
+  "used_by",
+  "used_at",
+  "cancelled_by",
+  "cancelled_at"
+ ],
+ "fields": [
+  {
+   "description": "Team that the invited person joins.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Invited email address in lower case. Only a signed-in user with this verified address can use the link.",
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "length": 254,
+   "options": "Email",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.",
+   "fieldname": "key_digest",
+   "fieldtype": "Data",
+   "label": "Key Digest",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "default": "Pending",
+   "description": "Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Pending\nUsed\nCancelled",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "User who joined the team with this invitation.",
+   "fieldname": "used_by",
+   "fieldtype": "Link",
+   "label": "Used By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Time when the invited person joined the team.",
+   "fieldname": "used_at",
+   "fieldtype": "Datetime",
+   "label": "Used At",
+   "read_only": 1
+  },
+  {
+   "description": "Team owner or team admin who cancelled this invitation.",
+   "fieldname": "cancelled_by",
+   "fieldtype": "Link",
+   "label": "Cancelled By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Time when the invitation was cancelled.",
+   "fieldname": "cancelled_at",
+   "fieldtype": "Datetime",
+   "label": "Cancelled At",
+   "read_only": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Team Invitation",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "track_changes": 0
+}

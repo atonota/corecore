@@ -131,6 +131,12 @@ EXPECTED = {
     # G-79: a signed-in team owner or team admin starts a trial or previews an invitation.
     "press_tr.api.trial.start": PANEL,
     "press_tr.api.team.invite": PANEL,
+    # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+    "press_tr.api.team.create_invitation": PANEL,
+    "press_tr.api.team.accept_invitation": PANEL,
+    # CC-32: a team admin lists the invitations and cancels a pending one.
+    "press_tr.api.team.list_invitations": PANEL,
+    "press_tr.api.team.cancel_invitation": PANEL,
     # CC-04: a signed-in team owner or team admin opens a company site.
     "press_tr.api.site_setup.request_company_site": PANEL,
     # CC-70: the same owner or admin reads the steps of the own setup request.

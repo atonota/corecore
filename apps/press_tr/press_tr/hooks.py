@@ -347,6 +347,12 @@ override_whitelisted_methods = {
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
+	# CC-08: the single-use team invitation link.
+	"team.create_invitation": "press_tr.api.team.create_invitation",
+	"team.accept_invitation": "press_tr.api.team.accept_invitation",
+	# CC-32: a team admin lists the invitations and cancels a pending one.
+	"team.list_invitations": "press_tr.api.team.list_invitations",
+	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	# CC-70: the panel shows the setup progress through a neutral name.
@@ -362,6 +368,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
 	"PTR Subscription Period",

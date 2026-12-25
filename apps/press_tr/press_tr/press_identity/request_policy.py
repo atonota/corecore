@@ -85,6 +85,12 @@ CUSTOMER_METHODS = (
 	ACCOUNT_METHOD,
 	"press_tr.api.trial.start",
 	"press_tr.api.team.invite",
+	# CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+	"press_tr.api.team.create_invitation",
+	"press_tr.api.team.accept_invitation",
+	# CC-32: a team admin lists the invitations of the own team and cancels a pending one.
+	"press_tr.api.team.list_invitations",
+	"press_tr.api.team.cancel_invitation",
 	# CC-04: a team owner or team admin opens a company site with a request number.
 	"press_tr.api.site_setup.request_company_site",
 	# CC-70: the same team owner or admin reads the steps of the own request.
@@ -106,6 +112,12 @@ PUBLIC_NAMES = {
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
+	# CC-08: both are in CUSTOMER_METHODS.
+	"team.create_invitation": "press_tr.api.team.create_invitation",
+	"team.accept_invitation": "press_tr.api.team.accept_invitation",
+	# CC-32: both are in CUSTOMER_METHODS.
+	"team.list_invitations": "press_tr.api.team.list_invitations",
+	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
