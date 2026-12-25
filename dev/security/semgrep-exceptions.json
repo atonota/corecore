@@ -50,8 +50,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "68bf6d30d234ec0aa2da53b1c4a04bc8168a7030b941f802e0882f3995182600",
+  "reviewNote": "25 Aralık 2026 (CC-47). hooks.py içinde ai_write_closed_doctypes listesine PTR Deletion History eklendi ve request_policy.py içinde ADMIN_METHOD listesine üç CC-47 geçmiş ucu eklendi. Yeni uçlar şirket ve kayıt izinlerini doğrudan denetlediği için yeni Semgrep bulgusu oluşmadı. Mevcut bulguların kuralları, satırları ve gerekçeleri değişmedi. Kaynak özeti semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

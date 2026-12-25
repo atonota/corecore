@@ -464,3 +464,38 @@ Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün se
 Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
 "The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
 "This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr
+"One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.","Bir kurumun geçmişindeki tek silme sonucu kaydı (CC-47). Yalnız işlem numarası, kurum, zaman ve silinen kayıt sayısı saklanır.",PTR Deletion History
+Team,Kurum,PTR Deletion History
+Company whose deletion history holds this entry. One company's history never shows another company's operations.,Silme geçmişi bu kaydı tutan kurum. Bir kurumun geçmişi başka kurumun işlemlerini göstermez.,PTR Deletion History
+Operation ID,İşlem Numarası,PTR Deletion History
+Identifier of the deletion operation. The same operation number is recorded once for one company.,Silme işleminin numarası. Aynı işlem numarası bir kurum için bir kez kaydedilir.,PTR Deletion History
+Deleted At,Silme Zamanı,PTR Deletion History
+Time when the deletion operation finished.,Silme işleminin tamamlandığı zaman.,PTR Deletion History
+Deleted Count,Silinen Kayıt Sayısı,PTR Deletion History
+Number of deleted records in this operation. Record contents are never stored.,Bu işlemde silinen kayıtların sayısı. Kayıt içerikleri saklanmaz.,PTR Deletion History
+"Send a valid deletion outcome with operation ID, company, time and count.","İşlem numarası, kurum, zaman ve sayı içeren geçerli bir silme sonucu gönderin.",press_tr
+The deletion outcome does not belong to the requested company.,Silme sonucu istenen kuruma ait değil.,press_tr
+Configure a deletion event source before syncing company history.,Kurum geçmişini eşitlemeden önce silme olay kaynağını ayarlayın.,press_tr
+This deletion operation number is already recorded with different details.,Bu silme işlem numarası başka ayrıntılarla zaten kaydedilmiş.,press_tr
+Choose the company whose deletion history you want to access.,Silme geçmişine erişmek istediğiniz kurumu seçin.,press_tr
+You do not have permission to write company deletion history.,Kurum silme geçmişine yazma yetkiniz yok.,press_tr
+You do not have permission to read company deletion history.,Kurum silme geçmişini okuma yetkiniz yok.,press_tr
+Record one completed deletion outcome in a company's history.,Tamamlanan bir silme sonucunu kurum geçmişine kaydedin.,press_tr.openapi
+"A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.","Sistem Yöneticisi bir kurum için tamamlanan silme sonucunu kaydeder (CC-47). Sunucu yalnız işlem numarasını, kurumu, tamamlanma zamanını ve silinen kayıt sayısını okur. Ek alanlar ve kayıt içerikleri atılır. Aynı işlem numarası aynı ayrıntılarla yeniden gönderildiğinde tek geçmiş satırı olduğu gibi kalır.",press_tr.openapi
+Name of the company (Press Team) whose deletion history receives the entry.,Silme geçmişine kayıt eklenecek kurumun (Press Team) adı.,press_tr.openapi
+Raw deletion outcome event from the deletion source. Extra fields are ignored.,Silme kaynağından gelen ham silme sonucu olayı. Ek alanlar yok sayılır.,press_tr.openapi
+"Sanitized history entry, creation flag and company total deleted count.","Arındırılmış geçmiş satırı, oluşturulma bayrağı ve kurumun toplam silinen kayıt sayısı.",press_tr.openapi
+"The caller lacks System Manager role, company write permission or history write permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum yazma izni veya geçmiş yazma izni yok.",press_tr.openapi
+The company name or the deletion outcome fields are missing or invalid.,Kurum adı veya silme sonucu alanları eksik ya da geçersiz.,press_tr.openapi
+The operation number is already recorded for this company with different details.,İşlem numarası bu kurum için başka ayrıntılarla zaten kaydedilmiş.,press_tr.openapi
+Sync completed deletion outcomes of one company from the event source.,Bir kurumun tamamlanan silme sonuçlarını olay kaynağından eşitleyin.,press_tr.openapi
+A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.,Sistem Yöneticisi bir kurumun tamamlanan silme sonuçlarını Identity Sync üzerinden çeker ve kayıt içeriklerini saklamadan her işlem numarasını bir kez yazar.,press_tr.openapi
+Recorded company deletion history entries and total deleted record count.,Kaydedilen kurum silme geçmişi satırları ve toplam silinen kayıt sayısı.,press_tr.openapi
+The company name or an upstream deletion outcome is invalid.,Kurum adı veya üst kaynaktan gelen silme sonucu geçersiz.,press_tr.openapi
+Identity Sync or Keycloak rejected the upstream outcome request.,Identity Sync veya Keycloak üst kaynak sonuç isteğini reddetti.,press_tr.openapi
+The deletion service configuration is missing.,Silme hizmeti ayarları eksik.,press_tr.openapi
+Read the deletion count history of one company.,Bir kurumun silinen kayıt sayısı geçmişini okuyun.,press_tr.openapi
+A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.,Kurumda ve PTR Deletion History kaydında okuma izni olan Sistem Yöneticisi kurumun silinen kayıt sayılarını ve toplamını okur. Kayıt içerikleri hiçbir zaman görünmez.,press_tr.openapi
+Name of the company (Press Team) whose deletion history is requested.,Silme geçmişi istenen kurumun (Press Team) adı.,press_tr.openapi
+"The caller lacks System Manager role, company read permission or history read permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum okuma izni veya geçmiş okuma izni yok.",press_tr.openapi
+The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.openapi

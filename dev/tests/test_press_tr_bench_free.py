@@ -13,6 +13,7 @@ BENCH_FREE_MODULES = (
     "test_backup_keys",
     "test_cc_13",
     "test_cc_05",
+    "test_cc_47",
     "test_exchange_rates",
     "test_invoice_email",
     "test_iyzico_webhook",

@@ -1,0 +1,74 @@
+{
+ "autoname": "Prompt",
+ "description": "One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "operation_id",
+  "deleted_at",
+  "deleted_count"
+ ],
+ "fields": [
+  {
+   "description": "Company whose deletion history holds this entry. One company's history never shows another company's operations.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Identifier of the deletion operation. The same operation number is recorded once for one company.",
+   "fieldname": "operation_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Operation ID",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Time when the deletion operation finished.",
+   "fieldname": "deleted_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Deleted At",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Number of deleted records in this operation. Record contents are never stored.",
+   "fieldname": "deleted_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Deleted Count",
+   "non_negative": 1,
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Deletion History",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 0
+}

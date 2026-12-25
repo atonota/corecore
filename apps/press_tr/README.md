@@ -70,6 +70,13 @@ see `docs/decisions/0018-press-ansible-python314.md`.
 A System Manager can run `press_tr.api.maintenance.cleanup_expired_sessions` with
 an authenticated POST to remove expired Press session mappings.
 
+CC-47: a System Manager with company permission can record or sync completed deletion
+outcomes for one company (`press_tr.api.deletion_history.record_deletion_outcome` and
+`press_tr.api.deletion_history.sync_deletion_history`) and read the company's deletion
+count history (`press_tr.api.deletion_history.get_deletion_history`). Only the operation
+number, company, timestamp and deleted count are stored in `PTR Deletion History`. Record
+contents are discarded, and each operation number is recorded once per company.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.
