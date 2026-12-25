@@ -89,5 +89,5 @@ class FileRowImport:
 			for stored in self.read_rows(**scope)
 			if stored["row_key"] in numbers
 		]
-		results.sort(key=lambda result: result["row_number"])
+		results.sort(key=lambda row_result: row_result["row_number"])
 		return {**state, "rows": results}

@@ -91,7 +91,7 @@ class _MemoryJobs:
 
 	def row_results(self, *, endpoint, key, organization, account):
 		job = self.jobs[(organization, account, endpoint, key)]
-		return [{"row_key": row_key, **result} for row_key, result in sorted(job["rows"].items())]
+		return [{"row_key": row_key, **stored} for row_key, stored in sorted(job["rows"].items())]
 
 
 class FileImportResumeTest(unittest.TestCase):
@@ -134,9 +134,9 @@ class FileImportResumeTest(unittest.TestCase):
 			import frappe
 
 			return frappe.get_doc({"doctype": "ToDo", "description": description}).insert()
-		item = _Record("ToDo", f"todo-{len(self.items) + 1}")
-		self.items.append((item.name, description))
-		return item
+		todo = _Record("ToDo", f"todo-{len(self.items) + 1}")
+		self.items.append((todo.name, description))
+		return todo
 
 	def items_made(self) -> list[str]:
 		if REAL_FRAPPE:
