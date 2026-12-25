@@ -121,7 +121,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		)
 		self.press = FakePressBilling(self.fake)
 
-	def pay(self, team, key, payment_status, reference):
+	def submit_payment(self, team, key, payment_status, reference):
 		"""Open the iyzico form, let iyzico answer, then post its signed notification."""
 		form = self.iyzico.start_checkout(team, key, Decimal("100.00"))
 		self.server.payment_status = payment_status
@@ -145,7 +145,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		)
 		self.fake.commit()
 
-		failed = self.pay("team-a", FIRST_KEY, "FAILURE", "ref-fail")
+		failed = self.submit_payment("team-a", FIRST_KEY, "FAILURE", "ref-fail")
 		self.press.run()
 
 		# The failed try is its own record. It charges nothing and leaves the debt open.
@@ -153,7 +153,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		self.assertEqual(self.charges("team-a"), [])
 		self.assertEqual(self.invoices("team-a")[debt]["status"], "Unpaid")
 
-		paid = self.pay("team-a", RETRY_KEY, "SUCCESS", "ref-retry")
+		paid = self.submit_payment("team-a", RETRY_KEY, "SUCCESS", "ref-retry")
 		self.press.run()
 
 		self.assertNotEqual(paid, failed)
@@ -182,7 +182,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		self.fake.commit()
 		before = self.invoices("team-b")
 
-		failed = self.pay("team-b", FIRST_KEY, "FAILURE", "ref-only-fail")
+		failed = self.submit_payment("team-b", FIRST_KEY, "FAILURE", "ref-only-fail")
 		# No job touches the subscription, so no period opens and none is cut short.
 		self.assertEqual(self.fake.jobs, [])
 		self.press.run()
