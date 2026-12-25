@@ -62,7 +62,7 @@ def purge(older_than_days: int = MIN_DAYS, dry_run: bool = True, selection: dict
 	stay. The gateway clears its usage rows itself. The result shows these counts in `sessions`.
 
 	`older_than_days` is the period of the action log. The period of proposals is fixed.
-	The usage log belongs to the model gateway, which applies its own 365 day rule.
+	The usage log belongs to the model gateway, which applies the site retention period (at least 365 days).
 	With `selection` exactly those records are deleted. Without it the records are chosen once,
 	here, and those are deleted. A record is never chosen a second time between count and delete.
 
@@ -234,7 +234,7 @@ def _preview_usage_logs() -> tuple[dict, list[str] | None]:
 	"""Ask the gateway which usage records one run would delete. Nothing is deleted.
 
 	The gateway owns the "AI Usage Log". Its function `purge_usage_logs(*, dry_run, names)` checks
-	the caller's permission itself and applies the 365 days of the project record, from the web
+	the caller's permission itself and applies the site retention period, from the web
 	and from the command line alike. The counting call returns the names it would delete.
 
 	Returns what a human reads and the chosen names. The first is `ok` with the counts,

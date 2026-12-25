@@ -182,12 +182,12 @@ class PreviewRequiredTests(unittest.TestCase):
 
 
 class TestUsageMaintenance(IntegrationTestCase):
-	def test_public_purge_uses_fixed_retention_and_returns_counts(self):
+	def test_public_purge_uses_site_retention_and_returns_counts(self):
 		now = now_datetime()
-		old = self._usage("success", now - timedelta(days=366))
-		recent = self._usage("success", now - timedelta(days=364))
-		pending = self._usage("pending", now - timedelta(days=366))
-		with patch.dict(frappe.conf, {"model_gateway_usage_retention_days": 36500}):
+		old = self._usage("success", now - timedelta(days=401))
+		recent = self._usage("success", now - timedelta(days=399))
+		pending = self._usage("pending", now - timedelta(days=401))
+		with patch.dict(frappe.conf, {"model_gateway_usage_retention_days": 400}):
 			self.assertEqual(
 				api.purge_usage_logs(dry_run=True), {"eligible": 1, "deleted": 0, "names": [old.name]}
 			)

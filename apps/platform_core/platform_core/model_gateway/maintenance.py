@@ -15,7 +15,7 @@ from platform_core.model_gateway.doctype.plt_ai_api.plt_ai_api import clear_api_
 
 RETENTION_DAYS = 365
 # Decision AJA-5650: the conversation digest of a usage record goes after this many days.
-# The record itself stays its 365 days. The period is fixed. No caller can pass another one.
+# The site can extend usage retention without extending the lifetime of the digest.
 SESSION_DAYS = 90
 DELETE_BATCH_SIZE = 500
 PREVIEW_TTL_SECONDS = 300
@@ -138,6 +138,19 @@ def _require_retention_manager():
 		raise frappe.PermissionError
 
 
+def _usage_retention_days():
+	if "model_gateway_usage_retention_days" not in frappe.conf:
+		return RETENTION_DAYS
+	days = frappe.conf["model_gateway_usage_retention_days"]
+	if isinstance(days, str) and re.fullmatch(r"[0-9]{1,5}", days):
+		days = int(days)
+	if type(days) is not int or not RETENTION_DAYS <= days <= 36_500:
+		raise frappe.ValidationError(
+			_("The retention period is between {0} and {1} days.").format(RETENTION_DAYS, 36_500)
+		)
+	return days
+
+
 def _retention_filters(cutoff):
 	return {
 		"attempted_at": ["<", cutoff],
@@ -151,7 +164,7 @@ def _load_purge_preview(token):
 	if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{64}", token):
 		raise policy.Denied(409, "preview_invalid")
 	preview = frappe.cache.get_value(_purge_preview_key(token), expires=True, use_local_cache=False)
-	if not preview or preview["user"] != frappe.session.user or preview["days"] != RETENTION_DAYS:
+	if not preview or preview["user"] != frappe.session.user or preview["days"] != _usage_retention_days():
 		raise policy.Denied(409, "preview_invalid")
 	return preview
 
@@ -162,7 +175,7 @@ def purge_usage_logs(*, dry_run: bool = False, names: list[str] | None = None) -
 	if type(dry_run) is not bool:
 		raise frappe.ValidationError(_("Expected a boolean dry_run value."))
 	now = now_datetime()
-	filters = _retention_filters(now - timedelta(days=RETENTION_DAYS))
+	filters = _retention_filters(now - timedelta(days=_usage_retention_days()))
 	if dry_run:
 		return {
 			"eligible": frappe.db.count(USAGE_LOG, filters),
@@ -215,7 +228,7 @@ def clear_usage_sessions(
 ) -> dict[str, int | list[str]]:
 	"""Preview usage records whose conversation digest is past 90 days, or clear the approved names.
 
-	Only `session_id` is emptied. The record stays until its own 365 days are over (AJA-5650).
+	Only `session_id` is emptied. The record stays until its site retention period ends (AJA-5650).
 	The preview skips the records the purge preview would delete: the delete removes them anyway.
 	The clear takes back exactly the previewed names. If one of them changed, nothing is cleared.
 	"""
@@ -225,7 +238,8 @@ def clear_usage_sessions(
 	now = now_datetime()
 	filters = _session_filters(now - timedelta(days=SESSION_DAYS))
 	if dry_run:
-		doomed = [row.name for row in _purge_batch(_retention_filters(now - timedelta(days=RETENTION_DAYS)))]
+		cutoff = now - timedelta(days=_usage_retention_days())
+		doomed = [row.name for row in _purge_batch(_retention_filters(cutoff))]
 		if doomed:
 			filters["name"] = ["not in", doomed]
 		return {
@@ -285,7 +299,8 @@ def purge_usage(dry_run=True, preview_token=None):
 	if type(dry_run) is not bool or (dry_run and preview_token is not None):
 		raise policy.Denied(400, "invalid_request")
 	if dry_run:
-		cutoff = now_datetime() - timedelta(days=RETENTION_DAYS)
+		days = _usage_retention_days()
+		cutoff = now_datetime() - timedelta(days=days)
 		filters = _retention_filters(cutoff)
 		batch = [(row.name, row.modified) for row in _purge_batch(filters)]
 		eligible = frappe.db.count(USAGE_LOG, filters)
@@ -293,7 +308,7 @@ def purge_usage(dry_run=True, preview_token=None):
 		preview_token = token_hex(32)
 		frappe.cache.set_value(
 			_purge_preview_key(preview_token),
-			{"user": frappe.session.user, "days": RETENTION_DAYS, "cutoff": cutoff, "batch": batch},
+			{"user": frappe.session.user, "days": days, "cutoff": cutoff, "batch": batch},
 			expires_in_sec=PREVIEW_TTL_SECONDS,
 		)
 	else:
