@@ -172,6 +172,11 @@ Go to site home,Sitenin ana sayfasına gidin,shell.panel
 The panel files are not installed on this site.,Panelin dosyaları bu siteye kurulmamış.,shell.panel
 Turn on JavaScript to use the panel.,Paneli kullanmak için JavaScript'i açın.,shell.panel
 A valid metadata surface is required.,Tanım için geçerli bir kullanım alanı seçin.,shell.metadata
+The calculation type {0} is registered twice or has no name.,{0} hesaplama türü iki kez kayıtlı ya da adı yok.,shell.calculation
+{0} is not a calculation handler.,{0} bir hesaplama işleyicisi değil.,shell.calculation
+The calculation type {0} is not registered.,{0} hesaplama türü kayıtlı değil.,shell.calculation
+The calculation for {0} has invalid source fields.,{0} hesabının kaynak alanları geçersiz.,shell.calculation
+Each source value must be a number.,Her kaynak değeri bir sayı olmalı.,shell.calculation
 {0} must be an array of DocType names.,{0} ayarı kayıt türü adlarından oluşan bir liste olmalıdır.,shell.metadata
 {0} contains an unknown DocType: {1},{0} ayarı tanınmayan {1} kayıt türünü içeriyor.,shell.metadata
 shell_restricted_fields must map DocType names to field names.,shell_restricted_fields ayarında kayıt türlerini alan adlarıyla eşleştirin.,shell.metadata

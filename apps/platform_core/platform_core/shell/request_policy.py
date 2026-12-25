@@ -18,6 +18,12 @@ class MetadataQuery(BootstrapQuery):
 	surface: Literal["web", "mobile"] = "web"
 
 
+class CalculationQuery(MetadataQuery):
+	"""CC-84: the form values arrive as a JSON object, or as its text in a form-encoded request."""
+
+	values: dict | str
+
+
 def validate_query(schema: type[BootstrapQuery]) -> None:
 	query = {key: value for key, value in frappe.form_dict.items() if key not in FRAMEWORK_PARAMETERS}
 	try:
