@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Platform Core collection API
   version: 0.1.0
-  description: Collection summaries, list pages, list exports, versioned record saves and child row order for the signed-in tenant user.
+  description: Collection summaries, list pages, list exports, versioned record saves, child row order and the organization delivery package for the signed-in tenant user.
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -642,6 +642,95 @@ paths:
                 exc_type: VersionConflictError
         '429':
           description: The account exceeded 60 reorders per 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: RateLimitExceededError
+  /platform_core.api.collection.organization_package:
+    post:
+      operationId: getOrganizationDeliveryPackage
+      summary: Answer one archive with the records and attachments of the site's organization
+      description: |
+        Each company has its own site. The `organization` value must equal the site's own
+        organization id (site setting `keycloak_organization_id`). Another value answers 403
+        and the message names no organization. Only a System Manager receives the package.
+        The archive holds every record of the DocTypes of the installed and enabled modules
+        and every stored File attached to these records. Files of another site are never read.
+        `manifest.json` lists the record and file counts per DocType, the totals and, for each
+        file, its package path, size and SHA-256 checksum. Records are in `records/<DocType>.json`
+        and files are in `files/<file id>/<file name>`. The archive is the reply itself: no
+        download link and no File record is created. Internal site backups and links to remote
+        files never enter the package.
+        A package is complete or it is not sent. Records and files are read with the caller's
+        rights, so the record rules apply. When the caller cannot read every record or
+        attachment, the reply is 403. Child table rows enter only with a parent record in the
+        package. A stored file that cannot be read, or attachments above 256 MiB in total,
+        answer 417 and nothing is sent.
+        The request accepts the current browser session cookie and its CSRF token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organization]
+              additionalProperties: false
+              properties:
+                organization:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Organization id of the requested package.
+            example:
+              organization: org-a
+      responses:
+        '200':
+          description: The ZIP archive of the organization.
+          headers:
+            Content-Disposition:
+              description: Attachment file name of the archive.
+              schema:
+                type: string
+              example: attachment; filename=org-a-delivery.zip
+            Cache-Control:
+              description: The archive is never stored on the way.
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: The supplied session has expired or is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: SessionExpired
+                session_expired: 1
+        '403':
+          description: Not a System Manager, another organization, a site without an organization, no read right on a module DocType, or a record or attachment hidden by a record rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: PermissionError
+        '417':
+          description: A stored file cannot be read, or the attachments exceed 256 MiB in total. Nothing was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: ValidationError
+        '429':
+          description: The account exceeded 5 packages per 3600 seconds.
           content:
             application/json:
               schema:

@@ -225,7 +225,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"requests": _build_module("requests", post=None, RequestException=OSError),
 		"platform_core.api": api_pkg,
 		"platform_core.shell.http": _build_module(
-			"platform_core.shell.http", conditional_response=None, require_session=None
+			"platform_core.shell.http", conditional_response=None, no_store=None, require_session=None
 		),
 		"platform_core.shell.cache": _build_module(
 			"platform_core.shell.cache",

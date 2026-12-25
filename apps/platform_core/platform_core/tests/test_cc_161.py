@@ -95,7 +95,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"redis": _module("redis"),
 		"redis.exceptions": _module("redis.exceptions", ConnectionError=OSError, TimeoutError=TimeoutError),
 		"platform_core.api": api_pkg,
-		"platform_core.shell.http": _module("platform_core.shell.http", require_session=None),
+		"platform_core.shell.http": _module("platform_core.shell.http", no_store=None, require_session=None),
 		"platform_core.shell.collection": _module(
 			"platform_core.shell.collection",
 			read_list=None,

@@ -62,7 +62,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			get_permitted_fields=None,
 		),
 		"platform_core.api": api,
-		"platform_core.shell.http": _module("platform_core.shell.http", require_session=None),
+		"platform_core.shell.http": _module("platform_core.shell.http", no_store=None, require_session=None),
 		"platform_core.shell.collection": _module(
 			"platform_core.shell.collection",
 			read_list=None,

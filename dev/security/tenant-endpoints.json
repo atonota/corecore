@@ -1433,6 +1433,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-84 read-only calculation from the source values without saving, after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.collection.organization_package",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-29 organization delivery package for a System Manager (contracts/platform_core-collection.openapi.yaml). No client call yet."
     }
   ],
   "desk": [

@@ -1485,3 +1485,4 @@ The calculation type {0} is registered twice or has no name.,{0} hesaplama tür�
 The calculation type {0} is not registered.,{0} hesaplama türü kayıtlı değil.,shell.calculation
 The calculation for {0} has invalid source fields.,{0} hesabının kaynak alanları geçersiz.,shell.calculation
 Each source value must be a number.,Her kaynak değeri bir sayı olmalı.,shell.calculation
+"The package cannot hold every record and attachment. Nothing was sent.",Paket bütün kayıtları ve ekleri içeremiyor. Hiçbir şey gönderilmedi.,platform_core.sdk.delivery

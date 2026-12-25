@@ -62,7 +62,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe.permissions": _module("frappe.permissions", has_permission=None, is_system_user=None),
 		"platform_core.api": api,
 		"platform_core.shell.http": _module(
-			"platform_core.shell.http", conditional_response=None, require_session=None
+			"platform_core.shell.http", conditional_response=None, no_store=None, require_session=None
 		),
 		"platform_core.shell.cache": _module("platform_core.shell.cache", permission_version=None),
 		"platform_core.shell.request_policy": _module(
