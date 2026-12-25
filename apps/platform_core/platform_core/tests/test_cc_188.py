@@ -97,13 +97,11 @@ def _stand_in_base_file(frappe_module, exception_class):
 			self.decode = bool(merged.get("decode", False))
 			self._content = b""
 			self.flags = SimpleNamespace(new_file=False)
-			self._is_new_record = True
+			self._unsaved_record = True
+			self.is_new = lambda: self._unsaved_record
 
 		def get(self, key: str, default=None):
 			return getattr(self, key, default)
-
-		def is_new(self) -> bool:
-			return self._is_new_record
 
 		@property
 		def is_remote_file(self) -> bool:
@@ -201,7 +199,7 @@ def _stand_in_base_file(frappe_module, exception_class):
 			self.name = self.name or f"FILE-{len(frappe_module._stored_rows) + 1:04d}"
 			self.before_insert()
 			self.validate()
-			self._is_new_record = False
+			self._unsaved_record = False
 			frappe_module._stored_rows.append(
 				{
 					"name": self.name,
