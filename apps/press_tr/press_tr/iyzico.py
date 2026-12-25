@@ -16,6 +16,11 @@ The rules come from ``contracts/idempotency.md`` section 8.
   caller sees "SUCCESS" and does nothing. The charge, the SA-11 fields and the ``processed`` flag
   are written in one transaction. The receipt email is queued in the same transaction, so a charge
   is never committed without its "Email Queue" record.
+- CC-17: a checkout may name a plan. The plan goes to iyzico as the only basket item. A plan
+  payment does not add credit. It writes one "PTR Subscription Period" for the team, the plan and
+  one period, in the same transaction as the charge. The period is unique per payment record and
+  per iyzico ``paymentId``. The team, the amount, the currency and the plan in iyzico's own answer
+  must match the payment record. Otherwise the payment goes to "Review" and gives nothing.
 
 Only the iyzico sandbox and live API addresses are allowed. Tests use a fake server.
 """
@@ -33,8 +38,13 @@ from decimal import Decimal, InvalidOperation
 import frappe
 import requests
 
+from press_tr import plans
+
 PAYMENT_DOCTYPE = "PTR Iyzico Payment Record"
 WEBHOOK_DOCTYPE = "PTR Iyzico Webhook Log"
+PERIOD_DOCTYPE = "PTR Subscription Period"
+# Press bills every press_tr plan monthly (plans._site_plan). One payment buys one month.
+PERIOD_MONTHS = 1
 SIGNATURE_HEADER = "X-IYZ-SIGNATURE-V3"
 SANDBOX_BASE_URL = "https://sandbox-api.iyzipay.com"
 ALLOWED_BASE_URLS = (SANDBOX_BASE_URL, "https://api.iyzipay.com")
@@ -141,16 +151,20 @@ def checkout_form(name):
 	}
 
 
-def start_checkout(team, idempotency_key, amount, details=None):
+def start_checkout(team, idempotency_key, amount, details=None, plan=None):
 	"""Open or reuse the payment record of this team and key, then return its iyzico form.
 
 	``details`` carries the iyzico buyer, address, basket and callback fields of the caller.
+	``plan`` names the press_tr plan this payment buys. Only a paid self service plan is allowed.
+	The caller gives the plan price in Turkish lira as ``amount``.
 	"""
 	if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
 		raise IdempotencyKeyMissingError(
 			frappe._("Something went wrong. Reload the page.", context="press_tr")
 		)
 	amount = money(amount)
+	if plan is not None and plan not in plans.plan_names(self_service=True, trial=False):
+		raise PaymentMismatchError(frappe._("This plan cannot be paid online.", context="press_tr"))
 	filters = {"team": team, "idempotency_key": idempotency_key}
 	name = find_payment(filters)
 	if name is None:
@@ -163,6 +177,7 @@ def start_checkout(team, idempotency_key, amount, details=None):
 					"idempotency_key": idempotency_key,
 					"amount": amount,
 					"currency": CURRENCY,
+					"plan": plan,
 					"status": "Pending",
 					"form_claim_until": NO_CLAIM,
 				}
@@ -174,7 +189,8 @@ def start_checkout(team, idempotency_key, amount, details=None):
 			# Another tab inserted the same key first. Use its record.
 			frappe.db.rollback()
 			name = find_payment(filters)
-	if money(frappe.db.get_value(PAYMENT_DOCTYPE, name, "amount")) != amount:
+	stored_plan = frappe.db.get_value(PAYMENT_DOCTYPE, name, "plan") or None
+	if money(frappe.db.get_value(PAYMENT_DOCTYPE, name, "amount")) != amount or stored_plan != plan:
 		raise IdempotencyKeyReusedError(
 			frappe._(
 				"This action was sent with different details. Reload the page and try again.",
@@ -198,6 +214,7 @@ def start_checkout(team, idempotency_key, amount, details=None):
 				"currency": CURRENCY,
 				"basketId": name,
 				"paymentGroup": "PRODUCT",
+				**({"basketItems": plan_basket(plan, amount)} if plan else {}),
 			},
 		)
 		if answer.get("conversationId") != name or not answer.get("token"):
@@ -215,6 +232,45 @@ def start_checkout(team, idempotency_key, amount, details=None):
 	)
 	frappe.db.commit()
 	return checkout_form(name)
+
+
+def plan_basket(plan, amount):
+	"""The iyzico basket of a plan payment: the plan is the only item and carries the whole price."""
+	return [
+		{
+			"id": plan,
+			"name": plan,
+			"category1": "Subscription",
+			"itemType": "VIRTUAL",
+			"price": str(amount),
+		}
+	]
+
+
+def answer_matches_plan(payment_answer, name, plan):
+	"""True when iyzico's answer is for this basket and holds only this plan."""
+	items = payment_answer.get("itemTransactions")
+	if payment_answer.get("basketId") != name or not isinstance(items, list):
+		return False
+	return [line.get("itemId") if isinstance(line, dict) else None for line in items] == [plan]
+
+
+def activate_period(payment, payment_id):
+	"""Write the one plan period of this payment. The caller holds the payment lock and commits."""
+	start = frappe.utils.getdate()
+	end = frappe.utils.add_days(frappe.utils.add_months(start, PERIOD_MONTHS), -1)
+	# ignore-permissions: runs inside settle_payment after iyzico's own answer matched the team, amount, currency and plan.
+	frappe.get_doc(
+		{
+			"doctype": PERIOD_DOCTYPE,
+			"team": payment.team,
+			"plan": payment.plan,
+			"payment_record": payment.name,
+			"payment_id": payment_id,
+			"period_start": start,
+			"period_end": end,
+		}
+	).insert(ignore_permissions=True)
 
 
 def take_form_claim(name):
@@ -310,13 +366,19 @@ def mark_processed(reference):
 		frappe.db.set_value(WEBHOOK_DOCTYPE, reference, "processed", 1)
 
 
-def send_receipt(user, amount):
+def send_receipt(user, amount, plan=None):
+	if plan:
+		message = frappe._(
+			"We received your payment of {0} TRY. Your plan is active for one month.", context="press_tr"
+		).format(amount)
+	else:
+		message = frappe._(
+			"We received your payment of {0} TRY. The credit is in your account.", context="press_tr"
+		).format(amount)
 	frappe.sendmail(
 		recipients=[user],
 		subject=frappe._("Payment received", context="press_tr"),
-		message=frappe._(
-			"We received your payment of {0} TRY. The credit is in your account.", context="press_tr"
-		).format(amount),
+		message=message,
 	)
 
 
@@ -347,7 +409,12 @@ def settle_payment(token, conversation_id, reference=None):
 			frappe.db.commit()
 			return "not-paid"
 		paid = money(payment_answer.get("paidPrice"))
-		if paid != money(payment.amount) or payment_answer.get("currency") != CURRENCY:
+		plan = payment.get("plan")
+		if (
+			paid != money(payment.amount)
+			or payment_answer.get("currency") != CURRENCY
+			or (plan and not answer_matches_plan(payment_answer, name, plan))
+		):
 			frappe.log_error(title="iyzico payment amount mismatch", message=name)
 			payment.status = "Review"
 			# ignore-permissions: the locked record moves to Review after iyzico's server side answer had another amount or currency.
@@ -371,12 +438,15 @@ def settle_payment(token, conversation_id, reference=None):
 			setattr(payment, field, field_value)
 		# ignore-permissions: the locked record is settled only after iyzico's server side answer said SUCCESS with the expected amount.
 		payment.save(ignore_permissions=True)
-		frappe.get_doc("Team", payment.team).allocate_credit_amount(
-			paid, source=CREDIT_SOURCE, remark=f"iyzico {name}"
-		)
+		if plan:
+			activate_period(payment, payment_answer.get("paymentId"))
+		else:
+			frappe.get_doc("Team", payment.team).allocate_credit_amount(
+				paid, source=CREDIT_SOURCE, remark=f"iyzico {name}"
+			)
 		mark_processed(reference)
 		# The Email Queue record is part of this transaction. A rollback removes it with the charge.
-		send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid)
+		send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid, plan)
 		frappe.db.commit()
 		return "charged"
 	except Exception:

@@ -1,0 +1,67 @@
+{
+ "actions": [],
+ "autoname": "field:address",
+ "creation": "2026-12-23 21:00:00.000000",
+ "description": "One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "address",
+  "application",
+  "reserved_at"
+ ],
+ "fields": [
+  {
+   "description": "Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.",
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Address",
+   "length": 63,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Identifier of the application that holds the address. Only this application gets the address.",
+   "fieldname": "application",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Application",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Date and time when the address was reserved.",
+   "fieldname": "reserved_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Reserved At",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Company Address",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "search_fields": "application",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "address"
+}

@@ -3,6 +3,7 @@ import json
 from uuid import uuid4
 
 ROUTE = "/api/method/press_tr.api.site_setup.request_company_site"
+PROGRESS_ROUTE = "/api/method/press_tr.api.site_setup.company_site_progress"
 
 
 class SiteSetupAccessTests:
@@ -23,3 +24,18 @@ class SiteSetupAccessTests:
 		# company site setup, so the endpoint answers 503 and opens no site.
 		body = json.dumps({"company_name": "Example Company"})
 		self.assertNotEqual(self.exchange("POST", ROUTE, headers, body)[0], 403)
+
+	def test_company_site_progress_guest_denied(self):
+		# CC-70: only a signed-in team owner or admin may see the setup steps.
+		route = f"{PROGRESS_ROUTE}?request_id={uuid4()}"
+		self.assertEqual(self.exchange("GET", route, {"Content-Type": "application/json"})[0], 403)
+
+	def test_company_site_progress_foreign_data_denied(self):
+		# The team comes from the session. A request that names another team or site is refused.
+		headers = self.customer_headers()
+		for foreign_field in ("team", "site"):
+			with self.subTest(foreign_field=foreign_field):
+				route = f"{PROGRESS_ROUTE}?request_id={uuid4()}&{foreign_field}={uuid4().hex}"
+				self.assertEqual(self.exchange("GET", route, headers)[0], 403)
+		# Without a foreign field the access check passes. The number is unknown, so the answer is 404.
+		self.assertEqual(self.exchange("GET", f"{PROGRESS_ROUTE}?request_id={uuid4()}", headers)[0], 404)

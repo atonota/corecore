@@ -1,22 +1,19 @@
-"""G-149: the `Server-Timing` header on signed-in tenant responses.
+"""G-149 and CC-25: `Server-Timing` header and per-company response-time tracking.
 
-The `before_request` hook starts the clock. The `after_request` hook adds `app;dur=<ms>`.
+The `before_request` hook starts the clock. The `after_request` hook adds `app;dur=<ms>`
+and records the measured duration under the active company's isolated tracker bucket.
 The header carries only the metric name and the duration. It has no description text,
 so it cannot leak a route, a query or a name. Grafana and the load trial read the same value.
 """
 
-import re
 from time import perf_counter
 
-import frappe
+from platform_core.observability import response_time
 
 HEADER = "Server-Timing"
-START_KEY = "plt_request_started"
-# The sign-in return answers on its internal name and on its public name (AJA-5417, hooks.py).
-SIGN_IN_PATH = re.compile(
-	r"/api/(?:v[12]/)?method/(?:login|platform_core\.api\.auth\.keycloak_callback|sign_in\.complete)/?"
-)
-SIGN_IN_COMMANDS = ("login", "platform_core.api.auth.keycloak_callback", "sign_in.complete")
+START_KEY = response_time.START_KEY
+SIGN_IN_PATH = response_time.SIGN_IN_PATH
+SIGN_IN_COMMANDS = tuple(sorted(response_time.SIGN_IN_COMMANDS))
 
 
 def format_server_timing(metrics: dict[str, float]) -> str:
@@ -27,19 +24,18 @@ def format_server_timing(metrics: dict[str, float]) -> str:
 
 def start_request_timer(clock=perf_counter) -> None:
 	"""Remember when the request reached the app. Frappe runs this first in `before_request`."""
-	setattr(frappe.local, START_KEY, clock())
+	response_time.default_tracker().start_request(clock=clock)
 
 
 def add_server_timing(response, request=None, clock=perf_counter) -> None:
 	"""Add the app duration after an authenticated request, excluding sign-in itself."""
-	started = getattr(frappe.local, START_KEY, None)
-	if response is None or started is None:
+	if response is None:
 		return
-	session = getattr(frappe.local, "session", None)
-	if getattr(session, "user", None) in (None, "", "Guest"):
+	request_path = getattr(request, "path", "") if request is not None else ""
+	duration_ms = response_time.default_tracker().finish_request(
+		request_path=request_path if isinstance(request_path, str) else "",
+		clock=clock,
+	)
+	if duration_ms is None:
 		return
-	# A successful sign-in can set an authenticated session before the response hook runs.
-	form_dict = getattr(frappe.local, "form_dict", None) or {}
-	if form_dict.get("cmd") in SIGN_IN_COMMANDS or (request and SIGN_IN_PATH.fullmatch(request.path)):
-		return
-	response.headers.add(HEADER, format_server_timing({"app": (clock() - started) * 1000}))
+	response.headers.add(HEADER, format_server_timing({"app": duration_ms}))

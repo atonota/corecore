@@ -8,6 +8,7 @@
   "request_id",
   "company_name",
   "status",
+  "last_step",
   "attempt_id",
   "lock_expires_at",
   "site"
@@ -54,6 +55,15 @@
    "options": "Processing\nDone",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "default": "Request Saved",
+   "description": "Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.",
+   "fieldname": "last_step",
+   "fieldtype": "Select",
+   "label": "Last Step",
+   "options": "Request Saved\nSite Ordered\nSetup Finished",
+   "read_only": 1
   },
   {
    "description": "Token of the request that holds the setup now. Only this request may finish it.",

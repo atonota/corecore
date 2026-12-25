@@ -104,6 +104,8 @@ EXPECTED = {
     "platform_core.api.identity.set_enabled": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
+    # CC-69 company address. Only the System Manager reserves an address for an application.
+    "platform_core.api.identity.reserve_company_address": ADMIN,
     # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).
     "platform_core.api.identity.invite_user": PANEL,
     "platform_core.api.identity.set_user_role_profiles": PANEL,
@@ -131,6 +133,8 @@ EXPECTED = {
     "press_tr.api.team.invite": PANEL,
     # CC-04: a signed-in team owner or team admin opens a company site.
     "press_tr.api.site_setup.request_company_site": PANEL,
+    # CC-70: the same owner or admin reads the steps of the own setup request.
+    "press_tr.api.site_setup.company_site_progress": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
@@ -162,6 +166,8 @@ EXPECTED = {
     "platform_core.api.ai.mcp_resource_metadata": PUBLIC,
     # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
     "platform_core.api.observability.collect_rum": PUBLIC,
+    # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
+    "platform_core.api.observability.get_response_times": PANEL,
     "platform_core.api.ai.issue_agent_token": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
     "platform_core.api.ai.list_second_approvals": PANEL,
@@ -191,10 +197,14 @@ EXPECTED = {
     "platform_core.api.app_modules.set_module_state": ADMIN,
     # CC-55 install check. `frappe.only_for("System Manager")` guards it. It writes nothing.
     "platform_core.api.app_modules.check_module_install": ADMIN,
+    # CC-67 approved list check. `frappe.only_for("System Manager")` guards it. It writes nothing.
+    "platform_core.api.app_modules.check_module_approval": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
     # CC-57 module settings. Only the System Manager stores a setting of a module.
     "platform_core.api.app_modules.set_module_setting": ADMIN,
+    # CC-62 module fields. Only the System Manager merges a module's fields into a record type.
+    "platform_core.api.app_modules.register_module_fields": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,
@@ -216,6 +226,8 @@ EXPECTED = {
     # G-70 saved list views. A signed-in panel account reads and changes only its own views.
     "platform_core.api.list_view.get_saved_views": PANEL,
     "platform_core.api.list_view.save_saved_view": PANEL,
+    # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
+    "platform_core.api.invoices.download_invoice": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

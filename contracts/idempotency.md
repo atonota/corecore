@@ -217,6 +217,17 @@ Yanıt kaybolabilir ya da iş sonucu gelmeyebilir. Bu durumda mutabakat işi öd
 
 Ödeme alınır ama kurulum başarısız olabilir. Bu durumda G-125'teki telafi adımları çalışır. Aynı uygulama için ikinci etkinleştirme reddedilir.
 
+Ödeme bir plan için de yapılabilir (CC-17). Bu durumda şu kurallar geçerlidir:
+
+1. Ödeme formu planı açan istekle açılır. Plan, iyzico sepetindeki tek üründür.
+2. Yalnız internetten satılan ücretli plan ödenebilir. Kurumsal plan ve deneme planı ödenemez.
+3. Aynı `Idempotency-Key` başka bir planla gelirse sunucu 422 kodu döner.
+4. Sunucu iyzico yanıtındaki tutarı, para birimini, sepeti ve planı ödeme kaydıyla karşılaştırır.
+5. Biri uyuşmazsa ödeme "Review" durumuna geçer. Takım plan dönemi almaz.
+6. Hepsi uyarsa sunucu bir "PTR Subscription Period" kaydı yazar. Bu kayıt takımı, planı ve bir aylık dönemi tutar.
+7. Sunucu bu kaydı ödemenin geçişiyle aynı veritabanı işleminde yazar. Plan ödemesi kredi eklemez.
+8. Dönem kaydı her ödeme kaydı ve her iyzico `paymentId` için tekildir. Aynı ödeme ikinci dönem vermez.
+
 SA-11 gereği fatura alanları geçişte bir kez yazılır. Bu alanlar `transaction_amount`, `transaction_net`, `transaction_fee`, `exchange_rate` ve `amount_paid` alanlarıdır. Tekrar bildirimi bu alanları yeniden yazmaz.
 
 ## 9. Banka havalesi
@@ -257,6 +268,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | planlanan |
 | Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
+| Şirket sitesi: kurulum adımlarını görme | `press_tr.api.site_setup.company_site_progress` | okuma | hayır | gerekmez | gerekmez | var |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Kullanıcı daveti: daveti geri alma | `press_tr.api.team.cancel_invitation` | hedef durum | hayır | gerekmez | gerekmez | planlanan |
 | Kullanıcı daveti: üyeyi çıkarma | `press_tr.api.identity.remove_team_member` | hedef durum | hayır | gerekmez | gerekmez | var |

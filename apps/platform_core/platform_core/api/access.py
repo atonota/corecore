@@ -8,7 +8,15 @@ from frappe import _
 from frappe.permissions import is_system_user
 from frappe.rate_limiter import rate_limit
 
-from platform_core.access import ai_action_log, explain, field_level, permission_log, record_links, tenant_admin
+from platform_core.access import (
+	ai_action_log,
+	explain,
+	field_level,
+	files,
+	permission_log,
+	record_links,
+	tenant_admin,
+)
 from platform_core.identity import step_up
 
 
@@ -109,6 +117,20 @@ def open_record_link(token: str) -> dict:
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 def revoke_record_link(link_id: str) -> dict:
 	return record_links.revoke(link_id)
+
+
+# The access service checks the session user against the record of the file (CC-189).
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def create_file_download_link(file: str) -> dict:
+	"""Make a download address for a private file. The address works for one minute."""
+	return files.issue_download_link(file)
+
+
+# The address is checked on every read: signature, end time, member, record and permission.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+def download_file(token: str):
+	"""Send the file of a temporary download address. The response is the file itself."""
+	return files.open_download_link(token)
 
 
 # The service stores a private request. It returns no record data and grants no permission.

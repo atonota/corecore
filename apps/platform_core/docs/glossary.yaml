@@ -75,6 +75,10 @@
   code: plt_ai_route
   doctype: PLT AI Route
   definition_tr: Bu kayıt model çağrısının nasıl yönlendirileceğini belirler.
+- term_tr: Yapay zekâ istem şablonu
+  code: plt_ai_prompt_template
+  doctype: PLT AI Prompt Template
+  definition_tr: Bu kayıt istem şablonunu kimliği, sürümü ve yayın durumuyla saklar.
 - term_tr: Site yapay zekâ ayarları
   code: plt_ai_settings
   doctype: PLT AI Settings
@@ -143,6 +147,10 @@
   code: plt_role_change
   doctype: PLT Role Change
   definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
+- term_tr: Şirket adresi
+  code: plt_company_address
+  doctype: PLT Company Address
+  definition_tr: Bu kayıt bir şirket adresinin hangi başvuruya ayrıldığını saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version
@@ -183,3 +191,7 @@
   code: plt_reseller_customer_request
   doctype: PLT Reseller Customer Request
   definition_tr: Bu kayıt bir bayinin yeni müşteri sitesi isteğini saklar.
+- term_tr: Abonelik dönemi
+  code: plt_subscription_period
+  doctype: PLT Subscription Period
+  definition_tr: Bu kayıt sağlayıcının doğruladığı dönemin kimliğini ve bitişini saklar.

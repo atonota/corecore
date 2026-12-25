@@ -13,6 +13,7 @@
   "idempotency_key",
   "amount",
   "currency",
+  "plan",
   "status",
   "token",
   "payment_page_url",
@@ -64,6 +65,14 @@
    "reqd": 1,
    "default": "TRY",
    "length": 3
+  },
+  {
+   "fieldname": "plan",
+   "label": "Plan",
+   "fieldtype": "Link",
+   "options": "Site Plan",
+   "description": "Plan this payment buys. Empty for a credit payment.",
+   "read_only": 1
   },
   {
    "fieldname": "status",
