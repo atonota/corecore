@@ -291,8 +291,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
-      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
+      "sha256": "cc9743c0365ded492ba98eef104de91bdb68b36e9191d4a3dfca64f1c61a7043",
+      "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",

@@ -6,11 +6,12 @@ The `auth_hooks` entry `service_token.validate` calls `authenticate_mobile_reque
 """
 
 import re
+from collections.abc import Sequence
 
 import frappe
 from frappe import _
 
-from platform_core.identity import helpers, jwks, site_settings
+from platform_core.identity import helpers, jwks, site_membership, site_settings, support_access
 from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTokenRejected
 from platform_core.identity.mcp_tokens import mcp_oauth_config, verify_mcp_token
 
@@ -125,3 +126,111 @@ def authenticate_mobile_request(token: str) -> None:
 
 def _refuse(message: str) -> None:
 	frappe.throw(message, ServiceTokenRejected)
+
+
+SUPPORT_READ_PTYPES = frozenset({None, "read", "select"})
+
+
+def _deny_support_access() -> None:
+	frappe.throw(
+		_("The support session is not authorized.", context="platform_core.identity"),
+		frappe.PermissionError,
+	)
+
+
+def support_access_service() -> support_access.SupportAccessService:
+	"""Construct `SupportAccessService` wired to the current Frappe site's services."""
+	context = support_access.FrappeTenantContext(
+		frappe,
+		active_membership_reader=site_membership.active_membership,
+	)
+	store = support_access.FrappeApprovalStore(getattr(frappe, "cache", None))
+	records = support_access.FrappeRecordReader(frappe)
+	return support_access.SupportAccessService(store=store, context=context, records=records)
+
+
+def is_support_operator(user: str | None) -> bool:
+	"""True when `user` is a configured support operator account on this tenant site."""
+	if not isinstance(user, str) or not user or user in {"Guest", "Administrator"}:
+		return False
+	context = support_access.FrappeTenantContext(
+		frappe,
+		active_membership_reader=site_membership.active_membership,
+	)
+	return context.is_eligible_operator(user)
+
+
+def request_support_access(
+	*,
+	operator: str,
+	reason: str,
+	scope: Sequence[object],
+	expires_at: float,
+) -> dict[str, object]:
+	"""Submit a record-scoped support access request for institution approval."""
+	try:
+		approval = support_access_service().submit_request(
+			operator=operator,
+			reason=reason,
+			scope=scope,
+			expires_at=expires_at,
+		)
+	except support_access.SupportAccessDeniedError:
+		_deny_support_access()
+	return approval.to_dict()
+
+
+def approve_support_access(approval_id: str) -> dict[str, object]:
+	"""Approve a pending support access request as an authorized institution approver."""
+	try:
+		approval = support_access_service().approve_request(approval_id)
+	except support_access.SupportAccessDeniedError:
+		_deny_support_access()
+	return approval.to_dict()
+
+
+def revoke_support_access(approval_id: str) -> dict[str, object]:
+	"""Revoke an active support access approval immediately."""
+	try:
+		approval = support_access_service().revoke_request(approval_id)
+	except support_access.SupportAccessDeniedError:
+		_deny_support_access()
+	return approval.to_dict()
+
+
+def open_support_record(
+	*,
+	doctype: str,
+	record_name: str,
+	approval_id: str | None = None,
+) -> dict[str, object]:
+	"""Open one record in read-only mode under an active institution support approval."""
+	try:
+		return support_access_service().open_record(
+			doctype=doctype,
+			record_name=record_name,
+			approval_id=approval_id,
+		)
+	except support_access.SupportAccessDeniedError:
+		_deny_support_access()
+
+
+def support_record_allowed(doc: object, ptype: str | None = None, user: str | None = None) -> bool:
+	"""True only when support operator `user` holds an active institution approval to read `doc`."""
+	if ptype not in SUPPORT_READ_PTYPES:
+		return False
+	doctype = getattr(doc, "doctype", None)
+	record_name = getattr(doc, "name", None)
+	if not isinstance(doctype, str) or not isinstance(record_name, str):
+		return False
+	return support_access_service().allows_record(
+		doctype=doctype,
+		record_name=record_name,
+		operation="read",
+		user=user,
+	)
+
+
+def support_allowed_record_names(doctype: str, user: str | None = None) -> tuple[str, ...]:
+	"""Record names of `doctype` covered by active institution approvals for support operator `user`."""
+	return support_access_service().allowed_record_names(doctype=doctype, user=user)
