@@ -1040,6 +1040,7 @@ A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.
 Record,Kayıt,shell.record_preview
 Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
 This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
+Your plan does not include this export.,Planınız bu dışa aktarımı içermiyor.,
 Log in to check feature access.,Bu işlem için giriş yapın.,
 Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
 You cannot read this app's records.,Bu uygulamayı okuma izniniz yok.,
@@ -1265,6 +1266,7 @@ The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini gö
 The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız bir kimlik gönderdi.,platform_core.identity
 The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
 This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
+You have no active membership in this company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 This request is not valid for this site.,Bu istek bu site için geçerli değil.,platform_core.site_guard
 OAuth Client ID,OAuth İstemci Kimliği,PLT AI API
 Weight,Ağırlık,PLT AI API
@@ -1354,6 +1356,9 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+Field {0} is closed to summaries.,{0} alanı özete kapalı.,platform_core.ai
+The model returned no valid summary.,Model geçerli bir özet döndürmedi.,platform_core.ai
+The selection is outside the field.,Seçilen metin alanın dışında.,platform_core.ai
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
