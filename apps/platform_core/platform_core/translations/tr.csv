@@ -1260,7 +1260,7 @@ Completed,Yapıldı,PLT Discovery State
 "The user did the suggested task after seeing the suggestion. This counts as an activation.","Kullanıcı öneriyi gördükten sonra önerilen işi yaptı. Bu iş etkinleşme sayılır.",PLT Discovery State
 The suggestion is not valid.,Öneri geçerli değil.,shell.discovery
 The plan of this site does not include AI use.,Bu sitenin planı yapay zekâ kullanımını kapsamıyor.,platform_core.model_gateway
-"{0}: {1} could not be found in {2}.","{0}: {1}, {2} içinde bulunamadı.",platform_core.sdk
+"{0}: the linked record could not be found in {1}.","{0}: Bağlı kayıt {1} içinde bulunamadı.",platform_core.sdk
 The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini göndermedi.,platform_core.identity
 The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız bir kimlik gönderdi.,platform_core.identity
 The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
