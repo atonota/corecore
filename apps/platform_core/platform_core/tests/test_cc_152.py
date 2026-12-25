@@ -80,8 +80,8 @@ class MemoryCache:
 	def get_value(self, key, *args, **kwargs):
 		return self.values.get(key)
 
-	def set_value(self, key, value, *args, **kwargs):
-		self.values[key] = value
+	def set_value(self, key, entry, *args, **kwargs):
+		self.values[key] = entry
 
 	def delete_keys(self, prefix):
 		for key in fnmatch.filter(list(self.values), prefix + "*"):

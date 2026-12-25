@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Reuse a model answer only for the same company and the same access (CC-152).
 
 The cache is off by default. The site turns it on with `model_gateway_response_cache_seconds`.
@@ -18,8 +19,8 @@ PREFIX = "model_gateway:response:"
 ROUTE_FIELDS = ("name", "enabled", "required_role", "data_policy", "modified")
 
 
-def _digest(value):
-	text = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
+def _digest(content):
+	text = json.dumps(content, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
 	return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -91,16 +92,16 @@ class Slot:
 			return None
 		if not (isinstance(entry, dict) and entry.get("version") == self.version):
 			return None
-		result = entry.get("result")
-		return dict(result) if isinstance(result, dict) else None
+		answer = entry.get("answer")
+		return dict(answer) if isinstance(answer, dict) else None
 
-	def write(self, result):
-		if not self.enabled or not isinstance(result, dict):
+	def write(self, answer):
+		if not self.enabled or not isinstance(answer, dict):
 			return
 		try:
 			frappe.cache.set_value(self.marker, self.version, expires_in_sec=self.seconds)
 			frappe.cache.set_value(
-				self.key, {"version": self.version, "result": dict(result)}, expires_in_sec=self.seconds
+				self.key, {"version": self.version, "answer": dict(answer)}, expires_in_sec=self.seconds
 			)
 		except RedisError:
 			pass
