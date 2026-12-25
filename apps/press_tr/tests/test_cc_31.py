@@ -101,10 +101,12 @@ class ShareLinkTest(unittest.TestCase):
 			hooks = own_request_hooks()
 			self.assertTrue(hooks, "before_request has no press_tr share link hook")
 			for hook in hooks:
-				module_name, _, function = hook.rpartition(".")
+				module_name, function = hook.rsplit(".", 1)
 				sys.modules.pop(module_name, None)
-				getattr(importlib.import_module(module_name), function)()
-			sys.modules.pop(module_name, None)
+				try:
+					getattr(importlib.import_module(module_name), function)()
+				finally:
+					sys.modules.pop(module_name, None)
 		doctype = form.get("doctype") or form.get("doc")
 		if isinstance(doctype, str) and doctype.startswith("{"):
 			document = json.loads(doctype)

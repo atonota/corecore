@@ -50,8 +50,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "8e10a8a24a5a8469384af5992e8440eb3debc45e3295bfbb4ed5db383c3b29bb",
+  "reviewNote": "CC-31: hooks.py gained one before_request entry for press_tr.press_identity.share_links.guard_share_link. Semgrep with dev/security/fixtures/rules.yaml found nothing in hooks.py or share_links.py. Existing findings keep the same rules, lines and reasons. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
