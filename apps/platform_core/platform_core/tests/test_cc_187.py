@@ -61,7 +61,12 @@ class TestAuditDelivery(unittest.TestCase):
 		self.send()
 		self.transport.request.reset_mock()
 		self.rows.append(
-			dict(event("c"), changes={"password": "private"}, changed_by="private", for_document="private")
+			dict(
+				event("c"),
+				changes={"email": "private@example.test"},
+				changed_by="private",
+				for_document="private",
+			)
 		)
 		self.assertEqual(self.send()["delivered"], 1)
 		self.transport.request.assert_called_once()
