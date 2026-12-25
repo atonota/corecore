@@ -1357,3 +1357,5 @@ Field {0} is closed to summaries.,{0} alanı özete kapalı.,platform_core.ai
 The model returned no valid summary.,Model geçerli bir özet döndürmedi.,platform_core.ai
 The selection is outside the field.,Seçilen metin alanın dışında.,platform_core.ai
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
+Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
+Invalid document.,Geçersiz kayıt.,platform_core.ai

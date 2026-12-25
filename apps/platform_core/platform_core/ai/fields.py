@@ -1,5 +1,6 @@
 """Work out which fields the user may read and write, assign per-field AI policies, and clean responses."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -603,3 +604,413 @@ class FieldSummaryService:
 def summarize_field(doc, fieldname: str, provider, selection: tuple[int, int] | None = None) -> dict[str, Any]:
 	"""Summarise the selected text of a multi-line field with the given model adapter."""
 	return FieldSummaryService(provider, field_policy_service()).summarize(doc, fieldname, selection)
+
+
+REFERENCE_FIELD_TYPES = ("Link", "Dynamic Link")
+REFERENCE_SCHEMA_TARGETS = frozenset({"DocType"})
+DEFAULT_CANDIDATE_LIMIT = 20
+MAX_REFERENCE_CONTEXT_CHARS = 280
+REFERENCE_ROUTE_CONFIG_KEY = "ai_reference_suggestion_route"
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceCandidate:
+	"""One accessible target record found on the current company site."""
+
+	record_id: str
+	label: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceSuggestion:
+	"""Server-validated record suggestion constrained to accessible candidates."""
+
+	fieldname: str
+	target_doctype: str
+	record_id: str
+	candidates: tuple[str, ...]
+
+
+def _read_doc_attribute(doc, fieldname: str) -> Any:
+	getter = getattr(doc, "get", None)
+	if callable(getter):
+		return getter(fieldname)
+	return getattr(doc, fieldname, None)
+
+
+def _find_meta_field(meta, fieldname: str):
+	finder = getattr(meta, "get_field", None)
+	if callable(finder):
+		return finder(fieldname)
+	return next(
+		(entry for entry in getattr(meta, "fields", ()) if getattr(entry, "fieldname", None) == fieldname),
+		None,
+	)
+
+
+def _can_read_target_record(target_doctype: str, record_id: str) -> bool:
+	flags = getattr(frappe, "flags", None)
+	previous_mute = getattr(flags, "mute_messages", False) if flags is not None else False
+	if flags is not None:
+		flags.mute_messages = True
+	try:
+		session = getattr(frappe, "session", None)
+		current_user = getattr(session, "user", None)
+		return bool(frappe.has_permission(target_doctype, "read", doc=record_id, user=current_user))
+	finally:
+		if flags is not None:
+			flags.mute_messages = previous_mute
+
+
+class ReferenceCandidateFinder:
+	"""Find accessible target records on the current site for a Link or Dynamic Link field."""
+
+	def __init__(self, field_policies: FieldPolicyService, max_candidates: int = DEFAULT_CANDIDATE_LIMIT):
+		if field_policies is None or not callable(getattr(field_policies, "allows_outbound", None)):
+			raise TypeError("ReferenceCandidateFinder requires a FieldPolicyService.")
+		if type(max_candidates) is not int or max_candidates < 1:
+			raise ValueError("max_candidates must be a positive integer.")
+		self.field_policies = field_policies
+		self.max_candidates = max_candidates
+
+	def resolve_target_doctype(self, doc, source_meta: "Meta", field) -> str | None:
+		fieldtype = getattr(field, "fieldtype", None)
+		if fieldtype not in REFERENCE_FIELD_TYPES:
+			raise ToolDenied(
+				"field_not_permitted",
+				_("Field {0} is not a reference field.", context=CONTEXT).format(
+					getattr(field, "fieldname", "")
+				),
+			)
+		options = getattr(field, "options", None)
+		if not isinstance(options, str) or not options.strip():
+			return None
+		if fieldtype == "Link":
+			target_doctype = options.strip()
+		else:
+			type_fieldname = options.strip()
+			if type_fieldname not in readable(source_meta):
+				return None
+			raw_target = _read_doc_attribute(doc, type_fieldname)
+			if not isinstance(raw_target, str) or not raw_target.strip():
+				return None
+			target_doctype = raw_target.strip()
+		if target_doctype in policy.READ_BLOCKED or target_doctype in REFERENCE_SCHEMA_TARGETS:
+			return None
+		return target_doctype
+
+	def find(self, doc, source_meta: "Meta", field) -> tuple[str | None, tuple[ReferenceCandidate, ...]]:
+		target_doctype = self.resolve_target_doctype(doc, source_meta, field)
+		if not target_doctype:
+			return None, ()
+		try:
+			target_meta = get_meta(target_doctype)
+		except ToolDenied:
+			return None, ()
+		if getattr(target_meta, "istable", False) or not frappe.has_permission(target_doctype, "read"):
+			return target_doctype, ()
+		if getattr(target_meta, "issingle", False):
+			if _can_read_target_record(target_doctype, target_doctype):
+				return target_doctype, (ReferenceCandidate(target_doctype),)
+			return target_doctype, ()
+
+		title_fieldname = getattr(target_meta, "title_field", None)
+		include_title = False
+		if isinstance(title_fieldname, str) and title_fieldname and title_fieldname != "name":
+			title_field = _find_meta_field(target_meta, title_fieldname)
+			if (
+				title_field is not None
+				and title_fieldname in readable(target_meta)
+				and not policy.is_secret_field(title_field)
+				and not is_personal(title_field)
+				and self.field_policies.allows_outbound(target_doctype, title_field)
+			):
+				include_title = True
+		wanted_fields = ["name", title_fieldname] if include_title else ["name"]
+		rows = frappe.get_list(
+			target_doctype,
+			fields=wanted_fields,
+			order_by="modified desc, name asc",
+			limit_page_length=self.max_candidates,
+		)
+		candidates: list[ReferenceCandidate] = []
+		seen_ids: set[str] = set()
+		for row in (rows or ())[: self.max_candidates]:
+			record_id = row.get("name") if isinstance(row, dict) else getattr(row, "name", None)
+			if not isinstance(record_id, str) or not record_id.strip() or record_id in seen_ids:
+				continue
+			if not _can_read_target_record(target_doctype, record_id):
+				continue
+			seen_ids.add(record_id)
+			label = ""
+			if include_title:
+				raw_label = (
+					row.get(title_fieldname)
+					if isinstance(row, dict)
+					else getattr(row, title_fieldname, None)
+				)
+				if isinstance(raw_label, str) and raw_label.strip():
+					label = raw_label.strip()[:MAX_REFERENCE_CONTEXT_CHARS]
+			candidates.append(ReferenceCandidate(record_id=record_id, label=label))
+		return target_doctype, tuple(candidates)
+
+
+class ReferenceSelector:
+	"""Interface for choosing one record identifier from server-approved candidates."""
+
+	def select(
+		self,
+		*,
+		doctype: str,
+		fieldname: str,
+		target_doctype: str,
+		candidates: tuple[ReferenceCandidate, ...],
+		context: dict[str, Any],
+	) -> str | None:
+		raise NotImplementedError
+
+
+class GatewayReferenceSelector(ReferenceSelector):
+	"""Ask the tenant model gateway to pick one record from the allowed candidate set."""
+
+	def __init__(self, route: str, complete_fn=None):
+		if not isinstance(route, str) or not route.strip():
+			raise ValueError("GatewayReferenceSelector requires a non-empty route.")
+		if complete_fn is not None and not callable(complete_fn):
+			raise TypeError("GatewayReferenceSelector complete_fn must be callable.")
+		self.route = route.strip()
+		self._complete_fn = complete_fn
+
+	def select(
+		self,
+		*,
+		doctype: str,
+		fieldname: str,
+		target_doctype: str,
+		candidates: tuple[ReferenceCandidate, ...],
+		context: dict[str, Any],
+	) -> str | None:
+		if not candidates:
+			return None
+		complete_fn = self._complete_fn
+		if complete_fn is None:
+			from platform_core.model_gateway import api as gateway_api
+
+			complete_fn = gateway_api.complete
+		allowed_ids = [candidate.record_id for candidate in candidates]
+		selection_schema = {
+			"type": "object",
+			"additionalProperties": False,
+			"required": ["record"],
+			"properties": {
+				"record": {
+					"type": "string",
+					"enum": allowed_ids,
+				}
+			},
+		}
+		candidate_entries = [
+			{"record": candidate.record_id, "label": candidate.label}
+			if candidate.label
+			else {"record": candidate.record_id}
+			for candidate in candidates
+		]
+		prompt_payload = json.dumps(
+			{
+				"doctype": doctype,
+				"field": fieldname,
+				"target_doctype": target_doctype,
+				"context": context,
+				"candidates": candidate_entries,
+			},
+			ensure_ascii=False,
+		)
+		messages = [
+			{
+				"role": "system",
+				"content": (
+					"Select the most suitable target record for the field strictly from the "
+					"provided candidates list. Reply with JSON matching the schema."
+				),
+			},
+			{"role": "user", "content": prompt_payload},
+		]
+		response = complete_fn(self.route, messages, schema=selection_schema, limit=128)
+		if not isinstance(response, dict):
+			return None
+		raw_text = response.get("text")
+		if not isinstance(raw_text, str) or not raw_text.strip():
+			return None
+		cleaned = raw_text.strip()
+		try:
+			parsed = json.loads(cleaned)
+		except ValueError:
+			return cleaned
+		if isinstance(parsed, dict):
+			chosen = parsed.get("record")
+			return chosen.strip() if isinstance(chosen, str) and chosen.strip() else None
+		if isinstance(parsed, str) and parsed.strip():
+			return parsed.strip()
+		return None
+
+
+class ReferenceSuggestionService:
+	"""Find accessible candidates on the server and constrain AI selection to those candidates."""
+
+	def __init__(
+		self,
+		field_policies: FieldPolicyService,
+		candidate_finder: ReferenceCandidateFinder,
+		selector: ReferenceSelector | None,
+	):
+		if field_policies is None or not callable(getattr(field_policies, "assign", None)):
+			raise TypeError("ReferenceSuggestionService requires a FieldPolicyService.")
+		if candidate_finder is None or not callable(getattr(candidate_finder, "find", None)):
+			raise TypeError("ReferenceSuggestionService requires a ReferenceCandidateFinder.")
+		if selector is not None and not callable(getattr(selector, "select", None)):
+			raise TypeError("ReferenceSuggestionService selector must define select(...).")
+		self.field_policies = field_policies
+		self.candidate_finder = candidate_finder
+		self.selector = selector
+
+	def _authorize_field(self, doc, fieldname: str) -> tuple[str, "Meta", Any]:
+		session_user = getattr(getattr(frappe, "session", None), "user", None)
+		if not session_user or session_user == "Guest":
+			raise ToolDenied("permission", _("Authentication required", context=CONTEXT))
+		doctype = getattr(doc, "doctype", None)
+		if not isinstance(doctype, str) or not doctype:
+			raise ToolDenied("invalid_arguments", _("Invalid document.", context=CONTEXT))
+		if doctype in policy.READ_BLOCKED | policy.WRITE_BLOCKED | policy.ADMIN_DOCTYPES:
+			raise ToolDenied(
+				"blocked_doctype",
+				_("DocType {0} is closed to AI write tools.", context=CONTEXT).format(doctype),
+			)
+		if not frappe.has_permission(doctype, ptype="read", doc=doc) or not frappe.has_permission(
+			doctype, ptype="write", doc=doc
+		):
+			raise ToolDenied(
+				"permission", _("You do not have permission for this action.", context=CONTEXT)
+			)
+		source_meta = get_meta(doctype)
+		if (
+			policy.is_closed_by_app(doctype)
+			or policy.is_framework_doctype(source_meta)
+			or getattr(source_meta, "istable", False)
+		):
+			raise ToolDenied(
+				"blocked_doctype",
+				_("DocType {0} is closed to AI write tools.", context=CONTEXT).format(doctype),
+			)
+		if not isinstance(fieldname, str) or not fieldname.isidentifier():
+			raise ToolDenied("invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(fieldname))
+		source_field = _find_meta_field(source_meta, fieldname)
+		if source_field is None:
+			raise ToolDenied("invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(fieldname))
+		if policy.is_secret_field(source_field):
+			raise ToolDenied("secret_field", _("Field {0} is secret.", context=CONTEXT).format(fieldname))
+		if getattr(source_field, "fieldtype", None) not in REFERENCE_FIELD_TYPES:
+			raise ToolDenied(
+				"field_not_permitted",
+				_("Field {0} is not a reference field.", context=CONTEXT).format(fieldname),
+			)
+		if (
+			bool(getattr(source_field, "hidden", False))
+			or bool(getattr(source_field, "read_only", False))
+			or is_personal(source_field)
+		):
+			raise ToolDenied(
+				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(fieldname)
+			)
+		assigned = self.field_policies.assign(
+			doctype,
+			source_field,
+			can_read_field=fieldname in readable(source_meta),
+			can_write_field=fieldname in writable(source_meta),
+			write_open=True,
+		)
+		if not assigned.outbound_allowed or "propose" not in assigned.capabilities:
+			raise ToolDenied(
+				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(fieldname)
+			)
+		return doctype, source_meta, source_field
+
+	def _outbound_context(self, doc, source_meta: "Meta", excluded_fieldname: str) -> dict[str, Any]:
+		allowed_fields = readable(source_meta) - set(STANDARD_FIELDS) - {excluded_fieldname}
+		context_fields: dict[str, Any] = {}
+		for entry in getattr(source_meta, "fields", ()):
+			entry_name = getattr(entry, "fieldname", None)
+			if (
+				not entry_name
+				or entry_name not in allowed_fields
+				or bool(getattr(entry, "hidden", False))
+				or policy.is_secret_field(entry)
+				or is_personal(entry)
+				or getattr(entry, "fieldtype", None)
+				in ("Table", "Table MultiSelect", "Attach", "Attach Image")
+			):
+				continue
+			raw_entry = _read_doc_attribute(doc, entry_name)
+			if raw_entry is None or raw_entry == "":
+				continue
+			if isinstance(raw_entry, str):
+				context_fields[entry_name] = raw_entry[:MAX_REFERENCE_CONTEXT_CHARS]
+			elif isinstance(raw_entry, (int, float, bool)):
+				context_fields[entry_name] = raw_entry
+		return context_fields
+
+	def accessible_candidates(
+		self, doc, fieldname: str
+	) -> tuple[str | None, tuple[ReferenceCandidate, ...]]:
+		_doctype, source_meta, source_field = self._authorize_field(doc, fieldname)
+		return self.candidate_finder.find(doc, source_meta, source_field)
+
+	def suggest(self, doc, fieldname: str) -> ReferenceSuggestion | None:
+		doctype, source_meta, source_field = self._authorize_field(doc, fieldname)
+		target_doctype, candidates = self.candidate_finder.find(doc, source_meta, source_field)
+		if not target_doctype or not candidates or self.selector is None:
+			return None
+		context_fields = self._outbound_context(doc, source_meta, fieldname)
+		try:
+			chosen = self.selector.select(
+				doctype=doctype,
+				fieldname=fieldname,
+				target_doctype=target_doctype,
+				candidates=candidates,
+				context=context_fields,
+			)
+		except TimeoutError:
+			return None
+		allowed_ids = tuple(candidate.record_id for candidate in candidates)
+		if not isinstance(chosen, str) or chosen not in allowed_ids:
+			return None
+		# Re-check permissions on both source field and target record after the model call.
+		self._authorize_field(doc, fieldname)
+		if not frappe.has_permission(target_doctype, "read") or not _can_read_target_record(
+			target_doctype, chosen
+		):
+			return None
+		return ReferenceSuggestion(
+			fieldname=fieldname,
+			target_doctype=target_doctype,
+			record_id=chosen,
+			candidates=allowed_ids,
+		)
+
+
+def site_reference_selector() -> GatewayReferenceSelector | None:
+	"""Return the site's configured gateway selector, or None when no route is set."""
+	site_conf = getattr(frappe, "conf", None)
+	route = site_conf.get(REFERENCE_ROUTE_CONFIG_KEY) if hasattr(site_conf, "get") else None
+	if isinstance(route, str) and route.strip():
+		return GatewayReferenceSelector(route)
+	return None
+
+
+def reference_suggestion_service(
+	selector: ReferenceSelector | None = None,
+) -> ReferenceSuggestionService:
+	"""Build the production reference suggestion service with its injected collaborators."""
+	policies = field_policy_service()
+	finder = ReferenceCandidateFinder(policies)
+	active_selector = site_reference_selector() if selector is None else selector
+	return ReferenceSuggestionService(policies, finder, active_selector)
