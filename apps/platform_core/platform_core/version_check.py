@@ -11,6 +11,8 @@ from typing import Any
 import frappe
 from frappe import _
 
+from platform_core.audit_history import refuse_audit_history_update
+
 
 class VersionConflictError(frappe.TimestampMismatchError):
 	"""The record changed after the client read it."""
@@ -51,6 +53,7 @@ def update_with_version(
 
 	`message` replaces the default conflict text, for example to tell the member what to do next.
 	"""
+	refuse_audit_history_update(doctype, runtime=frappe)
 	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("write")
 	check_version(doc, version, message)

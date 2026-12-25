@@ -20,6 +20,7 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core.audit_history import refuse_audit_history_update
 from platform_core.shell.error_response import error_response_service
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
@@ -345,6 +346,7 @@ def save_record(user: str, district_selector=None, phone_standardizer=None) -> d
 	name = short_text(form.get("name"), MAX_NAME_LENGTH)
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
+	refuse_audit_history_update(doctype, runtime=frappe)
 	sent_schema = form.get("schema_version")
 	if sent_schema is not None:
 		check_schema_version(doctype, name, user, short_text(sent_schema, MAX_SCHEMA_VERSION_LENGTH), values)

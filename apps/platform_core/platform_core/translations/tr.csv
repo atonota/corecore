@@ -1443,3 +1443,10 @@ shell_field_purposes contains an unknown DocType: {0},shell_field_purposes ayar�
 shell_field_purposes entry for {0} must map field names to purpose lists.,shell_field_purposes ayarında {0} için alan adlarını amaç listeleriyle eşleştirin.,shell.metadata
 shell_field_purposes contains an unknown field: {0}.{1},shell_field_purposes ayarı tanınmayan {0}.{1} alanını içeriyor.,shell.metadata
 shell_field_purposes entry for {0}.{1} must list valid read purposes.,shell_field_purposes ayarında {0}.{1} için geçerli okuma amaçlarını listeleyin.,shell.metadata
+Audit event fields must be valid text.,Denetim olayı alanları geçerli metin olmalıdır.,platform_core.audit
+Audit history requires an active company site.,Denetim geçmişi etkin bir şirket sitesi gerektirir.,platform_core.audit
+Sign in to record an audit event.,Denetim olayı kaydetmek için oturum açın.,platform_core.audit
+Session belongs to another company site.,Oturum başka bir şirket sitesine ait.,platform_core.audit
+Audit actor must match the authenticated session user.,Denetim kaydının kullanıcısı doğrulanmış oturum kullanıcısıyla eşleşmelidir.,platform_core.audit
+Audit history records are append-only and cannot be modified.,Denetim geçmişi kayıtlarına yalnız ekleme yapılır ve sonradan değiştirilemez.,platform_core.audit
+Audit history records are append-only and cannot be deleted.,Denetim geçmişi kayıtlarına yalnız ekleme yapılır ve silinemez.,platform_core.audit
