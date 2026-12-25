@@ -72,6 +72,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.list_export", export_list=None, read_query=None
 		),
 		"platform_core.shell.record_edit": _module("platform_core.shell.record_edit", save_record=None),
+		"platform_core.shell.row_order": _module("platform_core.shell.row_order", reorder_rows=None),
 	}
 
 
