@@ -71,8 +71,8 @@ class TestUniqueField(unittest.TestCase):
 			return collection_api.save_record()
 
 	def test_new_code_is_saved(self):
-		result = self.save("new")
-		self.assertEqual(result, {"name": "cc-87", "version": self.table.version()})
+		saved_record = self.save("new")
+		self.assertEqual(saved_record, {"name": "cc-87", "version": self.table.version()})
 		self.assertEqual(self.table.values["code"], "new")
 		self.assertEqual(self.response, {})
 
