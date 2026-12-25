@@ -14,6 +14,7 @@ from platform_core.api.app_modules import (
 	call_action,
 	check_module_install,
 	get_manifest,
+	register_module_fields,
 	run_module_setup,
 	set_module_setting,
 	set_module_state,
@@ -165,6 +166,11 @@ class TestAppModules(TestCase):
 			self._guest_denied(run_module_setup, "own_app")
 		setup.assert_not_called()
 
+	def test_register_module_fields_guest_denied(self):
+		with patch("platform_core.api.app_modules.ModuleFields") as fields:
+			self._guest_denied(register_module_fields, "own_app")
+		fields.assert_not_called()
+
 	def test_call_action_guest_denied(self):
 		self._guest_denied(call_action, "own.notes", "list_notes")
 
@@ -213,6 +219,16 @@ class TestAppModules(TestCase):
 		):
 			unwrap(run_module_setup)("foreign_app")
 		setup.assert_not_called()
+
+	def test_register_module_fields_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.ModuleFields") as fields,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(register_module_fields)("foreign_app")
+		fields.assert_not_called()
 
 	def test_member_cannot_close_an_installed_module(self):
 		with (
