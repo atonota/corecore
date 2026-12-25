@@ -41,7 +41,7 @@ import time
 import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
-from platform_core.identity import site_membership
+from platform_core.identity import company_status, site_membership
 from platform_core.shell.api import forget_user_bootstrap
 from platform_core.site_guard import bind_current_session, verify_current_request
 
@@ -81,6 +81,7 @@ SITE_FIELD = "platform_site"
 MEMBER_FIELD = "platform_member"
 SITE_MISMATCH = "Session of another site"
 MEMBERSHIP_ENDED = "Company membership ended"
+COMPANY_NOT_ACTIVE = "Company is suspended or closed"
 # Session data field with the Keycloak `auth_time` of the sign-in that opened the session.
 AUTH_TIME_FIELD = "keycloak_auth_time"
 AUTH_TIME_LEEWAY = 30
@@ -361,6 +362,10 @@ def before_request() -> None:
 	# CC-06: a session opened on another company's site ends before it can touch this site.
 	if not bound_to_site(session.get("data"), user):
 		end_session(sid, user, SITE_MISMATCH)
+	# CC-75: only an active company lets its members in. A suspended or closed company keeps them out.
+	company_open = company_status.service().access_open(frappe.local.site)
+	if user not in site_membership.EXEMPT_USERS and not company_open:
+		end_session(sid, user, COMPANY_NOT_ACTIVE)
 	# CC-10: the membership of this site's company is read again on every request.
 	if site_membership.membership_ended(user, session.get("data")):
 		end_session(sid, user, MEMBERSHIP_ENDED)

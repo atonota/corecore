@@ -102,6 +102,7 @@ EXPECTED = {
     "platform_core.api.identity.list_identities": SERVICE,
     "platform_core.api.identity.provision": SERVICE,
     "platform_core.api.identity.set_enabled": SERVICE,
+    "platform_core.api.identity.set_company_status": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
     # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).

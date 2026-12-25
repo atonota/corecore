@@ -1359,3 +1359,5 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
+The company is closed permanently and cannot be opened again.,Şirket kalıcı olarak kapatıldı. Şirket yeniden açılamaz.,platform_core.identity
