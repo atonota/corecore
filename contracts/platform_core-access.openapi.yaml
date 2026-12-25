@@ -1189,6 +1189,76 @@ paths:
         "429":
           description: The caller exceeded ten requests per minute.
 
+  /platform_core.api.access.create_file_download_link:
+    post:
+      operationId: createFileDownloadLink
+      summary: Create a temporary download address for a private file (CC-189).
+      description: >-
+        The caller needs read permission on the private file and on the record the file is attached to.
+        The address belongs to the caller, the file and that record. It works for 60 seconds.
+        The server stores nothing. The site key signs the address.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, maxLength: 140, description: "Name of the File document. The file must be private and attached to a record."}
+      responses:
+        "200":
+          description: The temporary download address was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [path, expires_at, expires_in]
+                    properties:
+                      path: {type: string, description: "Relative address of `download_file` with the signed token in the query."}
+                      expires_at: {type: integer, description: "End time as Unix seconds. At this second the address is closed."}
+                      expires_in: {type: integer, const: 60, description: "Lifetime of the address in seconds."}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: >-
+            Guest request, unknown file, public file, file without a record, or the caller may not read the record.
+            The answer is the same in every case, so it does not show whether the file exists.
+
+  /platform_core.api.access.download_file:
+    get:
+      operationId: downloadFile
+      summary: Read the file of a temporary download address (CC-189).
+      description: >-
+        Every read checks the signature, the end time, the member, the record of the file and the record permission again.
+        At the end time and later the address cannot be used again. A changed address breaks the signature.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: Signed token from the `path` of `create_file_download_link`.
+          schema: {type: string, maxLength: 1068}
+      responses:
+        "200":
+          description: The file content. The response carries `Cache-Control private, no-store` and `Referrer-Policy no-referrer`.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: >-
+            The address is changed, expired, made for another member or another site, the file left its record,
+            or the caller may no longer read the record.
+
 x-replaced-endpoints:
   description: |
     The engine puts its own function in place of four Frappe endpoints: the two search endpoints, link validation

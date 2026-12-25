@@ -8,7 +8,7 @@ In Frappe 16, access is denied if the `has_permission` hook returns `None`
 import frappe
 from pypika.terms import Criterion
 
-from platform_core.access import engine, files, reports, rules
+from platform_core.access import data_package, engine, files, reports, rules
 
 
 def has_permission(doc, ptype: str | None = None, user: str | None = None, debug: bool = False) -> bool:
@@ -29,9 +29,10 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None, debug
 	if (
 		doc.doctype == files.FILE
 		and rules.operation_of(ptype) == "read"
-		and not files.record_allows_read(doc, user)
+		and not (data_package.requester_allows_read(doc, user) and files.record_allows_read(doc, user))
 	):
 		# The file form, its preview and its content need read access on the record (CC-35).
+		# A data package opens only for the admin who asked for it (CC-46).
 		return False
 	if not rules.is_governed(doc.doctype):
 		return True

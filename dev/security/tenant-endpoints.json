@@ -1307,6 +1307,87 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "System Manager or Accounts Manager only (api/exchange.py). No panel or Desk caller found on 3 December 2026. docs/handoff/tr-localization.md has an operator call it by hand."
+    },
+    {
+      "route": "/api/method/platform_core.api.identity.reserve_company_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-69). Reserves one normalized company address for one application. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.meta.validate_required",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-79 required field check without saving, after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.create_file_download_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-189 temporary download address for a private record file. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.download_file",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-189 reads the file of a temporary download address; the signed address expires after one minute. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.register_module_fields",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-62). Merges the fields a module declares into business record types; a built-in field name is refused. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.invoices.download_invoice",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.subscription.renew_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "System Manager only. An operator reports the period through the subscription API. No browser caller is required."
+    },
+    {
+      "route": "/api/method/platform_core.api.observability.get_response_times",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Per-company server response-time summary of CC-25 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active company's calculated request durations."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.check_module_approval",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-67). Compares the module's code version with the organisation's approved list. Writes nothing. No panel call."
     }
   ],
   "desk": [
