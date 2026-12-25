@@ -4,7 +4,13 @@ the organization delivery package."""
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from platform_core.sdk.delivery import DeliveryPackage, SiteSource, package_file_name
+from platform_core.sdk.delivery import (
+	DeliveryPackage,
+	PackageIncompleteError,
+	PackageRefusedError,
+	SiteSource,
+	package_file_name,
+)
 from platform_core.shell.collection import read_list, read_list_query, read_query, read_summary
 from platform_core.shell.http import no_store, require_session
 from platform_core.shell.list_export import export_list as write_export
@@ -65,9 +71,14 @@ def organization_package(organization: str) -> None:
 		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
 	try:
 		content = DeliveryPackage(SiteSource(user)).build(organization)
-	except PermissionError:
+	except PackageRefusedError:
 		# The message never names the requested or the site's organization.
 		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	except PackageIncompleteError:
+		frappe.throw(
+			frappe._("The package cannot hold every record and attachment. Nothing was sent."),
+			frappe.ValidationError,
+		)
 	no_store()
 	frappe.local.response.filename = package_file_name(organization.strip())
 	frappe.local.response.filecontent = content

@@ -21,6 +21,8 @@ Frappe is not installed here. A small stand-in supplies only the framework bound
 product keeps its real package builder and its real site source.
 """
 
+import datetime
+import decimal
 import hashlib
 import importlib
 import io
@@ -77,8 +79,20 @@ class _Site:
 				_Row(name="CC29 Settings", module=MODULE, istable=0, issingle=1, is_virtual=0),
 				_Row(name=OTHER, module="Core", istable=0, issingle=0, is_virtual=0),
 			],
-			NOTE: [_Row(name=name, title=title) for name, title in notes.items()],
-			LINE: [_Row(name=f"{name}-1", parent=name, parenttype=NOTE, text="line") for name in notes],
+			NOTE: [
+				_Row(
+					name=name,
+					title=title,
+					creation=datetime.datetime(2026, 12, 21, 9, 30),
+					amount=decimal.Decimal("1250.50"),
+				)
+				for name, title in notes.items()
+			],
+			LINE: [
+				*(_Row(name=f"{name}-1", parent=name, parenttype=NOTE, text="line") for name in notes),
+				# A row of the shared child table under a DocType outside the enabled modules.
+				_Row(name=f"{organization}-foreign-1", parent=f"{organization}-other", parenttype=OTHER),
+			],
 			OTHER: [_Row(name=f"{organization}-other", title="not a module record")],
 			"File": [],
 		}
@@ -100,6 +114,9 @@ class _Site:
 				)
 			)
 		self.created = []
+		# Record rules of the signed-in user: DocType -> record names the user cannot read.
+		self.hidden = {}
+		self.denied_doctypes = set()
 
 	def get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None):
 		rows = [row for row in self.tables.get(doctype, []) if _matches(row, filters)]
@@ -110,13 +127,29 @@ class _Site:
 			return [_Row({name: row.get(name) for name in fields}) for row in rows]
 		return [_Row(row) for row in rows]
 
+	def get_list(self, doctype, filters=None, fields=None, pluck=None, order_by=None, user=None):
+		"""Like `frappe.get_list`: the user's record rules hide rows."""
+		hidden = self.hidden.get(doctype, set())
+		rows = [row for row in self.get_all(doctype, filters, fields, None, order_by)]
+		names = {row["name"] for row in self.tables.get(doctype, []) if row["name"] not in hidden}
+		if pluck:
+			return [
+				row[pluck]
+				for row in self.tables.get(doctype, [])
+				if row["name"] in names and _matches(row, filters)
+			]
+		return [row for row in rows if row.get("name") in names]
+
+	def count(self, doctype):
+		return len(self.tables.get(doctype, []))
+
 	def file_doc(self, name):
 		row = next(row for row in self.tables["File"] if row["name"] == name)
 		relative = row["file_url"].removeprefix("/private/files/")
 		path = self.folder / relative
 
 		def get_content(encodings=None):
-			raw = path.read_bytes()
+			raw = path.read_bytes()  # A missing file raises FileNotFoundError, like Frappe.
 			# Like Frappe, a text file is decoded unless the caller passes no encoding.
 			return raw if encodings == () else raw.decode("utf-8")
 
@@ -134,6 +167,7 @@ def _frappe_for(site: _Site, user: str, roles: set):
 
 	# Named like Frappe's own class, so the tests can compare the error by its name.
 	frappe.PermissionError = type("PermissionError", (Exception,), {})
+	frappe.ValidationError = type("ValidationError", (Exception,), {})
 
 	def throw(message, exc=Exception):
 		raise exc(message)
@@ -152,11 +186,15 @@ def _frappe_for(site: _Site, user: str, roles: set):
 	frappe.only_for = only_for
 	frappe.get_doc = get_doc
 	frappe.get_all = site.get_all
+	frappe.get_list = site.get_list
+	frappe.db = SimpleNamespace(count=site.count)
 	frappe.get_installed_apps = lambda: ["frappe", "platform_core", APP]
 	# The sample module declares no `sdk_modules` hook. Only its DocTypes take part.
 	vars(frappe).update(get_hooks=lambda name, app_name=None: [])
 	frappe.get_attr = lambda path: None
-	frappe.has_permission = lambda doctype, ptype="read", user=None, **kwargs: True
+	frappe.has_permission = lambda doctype, ptype="read", user=None, **kwargs: (
+		doctype not in site.denied_doctypes
+	)
 	frappe.whitelist = lambda **kwargs: (lambda function: function)
 
 	rate_limiter = types.ModuleType("frappe.rate_limiter")
@@ -253,7 +291,8 @@ class OrganizationPackageTest(unittest.TestCase):
 		archive, manifest = self.open_package(local)
 
 		source_notes = self.site_a.tables[NOTE]
-		source_lines = self.site_a.tables[LINE]
+		# The child rows of the A notes. The row under the unrelated DocType stays out.
+		source_lines = [row for row in self.site_a.tables[LINE] if row["parenttype"] == NOTE]
 		stored = [
 			row
 			for row in self.site_a.tables["File"]
@@ -272,6 +311,10 @@ class OrganizationPackageTest(unittest.TestCase):
 			self.assertEqual(len(rows), entry["record_count"])
 		notes = json.loads(archive.read(f"records/{NOTE}.json"))
 		self.assertEqual({row["name"] for row in notes}, {"NOTE-A-1", "NOTE-A-2", "NOTE-A-3"})
+		self.assertEqual(notes[0]["creation"], "2026-12-21 09:30:00")
+		self.assertEqual(notes[0]["amount"], "1250.50")
+		lines = json.loads(archive.read(f"records/{LINE}.json"))
+		self.assertEqual({row["parent"] for row in lines}, {"NOTE-A-1", "NOTE-A-2", "NOTE-A-3"})
 
 		self.assertEqual({entry["file_id"] for entry in manifest["files"]}, {"fa1", "fa2"})
 		for entry in manifest["files"]:
@@ -326,6 +369,29 @@ class OrganizationPackageTest(unittest.TestCase):
 		with self.assertRaises(Exception) as refused:
 			self.request_package(self.site_a, "")
 		self.assertEqual(type(refused.exception).__name__, "PermissionError")
+
+	def assert_refused(self, error_name="PermissionError"):
+		with self.assertRaises(Exception) as refused:
+			self.request_package(self.site_a, "cc29-org-a")
+		self.assertEqual(type(refused.exception).__name__, error_name)
+		self.assertNotIn("cc29-org", str(refused.exception))
+
+	def test_record_hidden_by_a_record_rule_refuses_the_package(self):
+		"""A package never leaves a record out silently. It is complete or it is refused."""
+		self.site_a.hidden[NOTE] = {"NOTE-A-2"}
+		self.assert_refused()
+
+	def test_attachment_hidden_by_the_file_rule_refuses_the_package(self):
+		self.site_a.hidden["File"] = {"fa2"}
+		self.assert_refused()
+
+	def test_module_doctype_without_read_right_refuses_the_package(self):
+		self.site_a.denied_doctypes.add(NOTE)
+		self.assert_refused()
+
+	def test_missing_stored_file_stops_the_package(self):
+		(self.site_a.folder / "fa2" / SAME_NAME).unlink()
+		self.assert_refused("ValidationError")
 
 
 if __name__ == "__main__":

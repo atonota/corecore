@@ -74,6 +74,10 @@ Paket açık modüllerin bütün kayıtlarını içerir. Bu kayıtlara bağlı v
 
 `manifest.json` dosyası paketin içerik listesidir. Bu dosyada her DocType için kayıt ve dosya sayısı yazar. Her dosyanın boyutu ve SHA-256 özeti de yazar. Özet, dosyanın değişmediğini gösteren kısa bir parmak izidir.
 
+Paket ya tam olur ya hiç gönderilmez. Sunucu kayıtları ve dosyaları çağıranın izinleriyle okur. Çağıran bir kaydı ya da dosyayı göremiyorsa sunucu 403 hatası döndürür. Alt tablo satırları yalnız üst kaydıyla birlikte pakete girer.
+
+Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB değerini aşarsa da aynı hata döner. Bu iki durumda hiçbir şey gönderilmez.
+
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.

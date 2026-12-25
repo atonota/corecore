@@ -499,6 +499,11 @@ paths:
         and files are in `files/<file id>/<file name>`. The archive is the reply itself: no
         download link and no File record is created. Internal site backups and links to remote
         files never enter the package.
+        A package is complete or it is not sent. Records and files are read with the caller's
+        rights, so the record rules apply. When the caller cannot read every record or
+        attachment, the reply is 403. Child table rows enter only with a parent record in the
+        package. A stored file that cannot be read, or attachments above 256 MiB in total,
+        answer 417 and nothing is sent.
         The request accepts the current browser session cookie and its CSRF token.
       requestBody:
         required: true
@@ -545,13 +550,21 @@ paths:
                 exc_type: SessionExpired
                 session_expired: 1
         '403':
-          description: Not a System Manager, another organization, a site without an organization, or no read right on a module DocType.
+          description: Not a System Manager, another organization, a site without an organization, no read right on a module DocType, or a record or attachment hidden by a record rule.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
                 exc_type: PermissionError
+        '417':
+          description: A stored file cannot be read, or the attachments exceed 256 MiB in total. Nothing was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: ValidationError
         '429':
           description: The account exceeded 5 packages per 3600 seconds.
           content:
