@@ -1307,6 +1307,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "System Manager or Accounts Manager only (api/exchange.py). No panel or Desk caller found on 3 December 2026. docs/handoff/tr-localization.md has an operator call it by hand."
+    },
+    {
+      "route": "/api/method/platform_core.api.identity.reserve_company_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-69). Reserves one normalized company address for one application. No panel call."
     }
   ],
   "desk": [

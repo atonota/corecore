@@ -245,6 +245,7 @@ Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
 | `platform_core.api.identity.provision` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da günceller. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `platform_core.api.identity.set_enabled` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da kapatır. |
 | `platform_core.api.identity.change_email` | POST | Servis belirteci, `azp=identity-sync` | E-postayı `rename_doc` ile değiştirir. |
+| `platform_core.api.identity.reserve_company_address` | POST | Oturum, yalnız “System Manager” | Şirket adresini tek başvuruya ayırır (CC-69). Ayrıntı aşağıdaki “Şirket adresini ayırma” bölümündedir. |
 | `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. Kiracı markasını da `branding` alanında döner. |
 | `platform_core.api.meta.get_doctype` | GET | Oturum | Kullanıcının görebildiği DocType tanımını döner. `ETag` başlığı taşır. |
 | `platform_core.api.mobile.revoke_user_installations` | POST | Servis belirteci, `azp=identity-sync` | Bir kullanıcının bütün telefon kurulumlarını iptal eder ve bildirim bağlarını siler (CK-7). Aynı istek iki kez gelirse aynı sonucu döner. Sahibi platform-core-mobil işidir. |
@@ -259,6 +260,29 @@ Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
 - Yönetici kurtarma yolu yalnız site ayarıyla açılır. Ayarı sunucuya erişen yönetici yazar. Yol README'de anlatılır.
 - `/panel` sayfası `platform_core/www/` altında durur. Sayfa CSRF belirtecini taşır (G-45). Sahibi platform-core-kabuk işidir.
 - Ayrı arayüz (`atonota-web`) belirteci sayfadan okumaz. Arayüz girişten sonra `get_csrf_token` ucunu çağırır. Arayüz dönen değeri her yazma isteğinde `X-Frappe-CSRF-Token` başlığıyla gönderir. Uç yalnız açık oturumla çalışır. Misafir 403 alır. Uç yalnız `GET` kabul eder. Oturumda belirteç yoksa uç `frappe.sessions.get_csrf_token()` ile üretir. Frappe belirteci yanıtın `message` alanına koyar. Yanıt `{"message": {"csrf_token": "<belirteç>"}}` biçimindedir. Süresi dolmuş oturumun çerezi 401 ve `SessionExpired` alır. Hiç çerez yoksa yanıt 403 olur. Bir oturumun ilk belirtecini yalnız bir istek üretir. Bu istek oturuma bağlı kısa bir Redis kilidi tutar. Bekleyen istek belirteci oturum kaydından okur. Böylece aynı oturumdaki iki sekme aynı belirteci alır. Yanıt `Cache-Control: private, no-store` taşır. Yanıtta `ETag` yoktur. Uç çapraz kökene izin vermez. `allow_cors` ayarı değişmez (G-45). `get_bootstrap` yanıtı belirteç taşımaz. O yanıt önbelleklenir.
+
+### Şirket adresini ayırma (CC-69)
+
+Şirket adresi, ileride açılacak şirket sitesinin alt alan adıdır. Örneğin `acme-yazilim` bir şirket adresidir. Başvuru, site açılmadan önce bir adres ister.
+
+Sunucu adresi önce düzenler:
+
+1. Baştaki ve sondaki boşluğu siler.
+2. Harfleri küçültür. Türkçe harfleri İngilizce harfe çevirir. Örneğin "ı" ve "İ" harfi "i" olur.
+3. Harfin üstündeki işareti siler. Örneğin "é" harfi "e" olur.
+4. Boşluğu, alt çizgiyi, uzun tireyi ve art arda gelen tireleri tek tireye çevirir.
+
+Sunucu başka bir ASCII dışı karakteri silmez. Bu karakter varsa adresi reddeder. Örneğin "Ωmega" adresi 400 yanıtı alır.
+
+Sonuçta yalnız küçük harf, rakam ve tire kalır. Uzunluk 3 ile 63 karakter arasındadır. Noktalı adres reddedilir. `www`, `api` ve `panel` gibi platform adları da reddedilir.
+
+Ayırma tek veritabanı işlemidir. Adres, `PLT Company Address` kaydının adıdır. Bu yüzden veritabanı aynı adres için ikinci kaydı kabul etmez.
+
+- İlk başvuru adresi alır.
+- Aynı başvuru yeniden sorarsa aynı yanıtı alır. Yanıtta `replayed` değeri `true` olur. Yeni kayıt yazılmaz.
+- Başka bir başvuru 409 ve `CompanyAddressTaken` alır. İlk ayırma değişmez.
+- Aynı anda gelen iki istekten yalnız biri adresi alır.
+- Bu uç site açmaz. Siteyi daha sonra site sağlayıcısı açar.
 
 ### Hassas işlemler (G-163)
 

@@ -143,6 +143,10 @@
   code: plt_role_change
   doctype: PLT Role Change
   definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
+- term_tr: Şirket adresi
+  code: plt_company_address
+  doctype: PLT Company Address
+  definition_tr: Bu kayıt bir şirket adresinin hangi başvuruya ayrıldığını saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version

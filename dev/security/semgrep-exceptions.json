@@ -641,6 +641,18 @@
           "path": "apps/platform_core/platform_core/identity/staff.py",
           "line": 132,
           "reason": "Saves the staff record. save_authorized writes only the staff record of a user that _reconcile resolved first: resolve_staff_user checks the verified OIDC claims, the exact issuer and subject prebinding and an enabled System User. Staff roles have no create or write right on this record."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/identity.py",
+          "line": 168,
+          "reason": "frappe.only_for refuses everyone but System Manager and Administrator before any other step (CC-69). Unknown body fields are refused next. The endpoint writes only one PLT Company Address record and creates no site."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/identity/company_address.py",
+          "line": 69,
+          "reason": "Inserts one PLT Company Address. Its only caller is reserve_company_address, which allows only System Manager through frappe.only_for (CC-69). The address is normalized and checked before the insert. The DocType grants only read, so the insert must skip the role check. The record is never edited."
         }
       ],
       "files": [
@@ -678,7 +690,8 @@
         "apps/platform_core/platform_core/shell/help_content.py",
         "apps/platform_core/platform_core/shell/list_view.py",
         "apps/platform_core/platform_core/shell/tour.py",
-        "apps/platform_core/platform_core/identity/staff.py"
+        "apps/platform_core/platform_core/identity/staff.py",
+        "apps/platform_core/platform_core/identity/company_address.py"
       ]
     }
   ]
