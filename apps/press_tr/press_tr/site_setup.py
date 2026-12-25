@@ -8,7 +8,11 @@ and commits it before the site exists. Then it asks the setup service for the si
 - The same number and the same company name return the first site again. No second site opens.
 - A request that comes while the first one still runs waits for the first site.
 - The same number with another company name is refused with 422.
-- When the setup fails, the server deletes the request, so a retry starts again.
+- The setup has two steps (CC-71). First Press opens the site. Then the initial site settings
+  are written. The server commits the site on the request as soon as the first step ends.
+- When the site step fails, the server deletes the request, so a retry starts again.
+- When the settings step fails, the request keeps its site and frees its lock. A retry with the
+  same number runs only the settings step. It opens no second site.
 
 CC-70: the request keeps its last successful step. The team owner or admin asks for the progress
 with the request number and sees the current step. A number of another team gets the same "not
@@ -76,6 +80,9 @@ class SiteService(Protocol):
 	def create_site(self, *, team: str, request_id: str, company_name: str) -> str:
 		"""Open the company site and return its name."""
 
+	def configure_site(self, *, site: str, team: str, request_id: str, company_name: str) -> None:
+		"""Write the initial settings of the opened site. Running it twice does no harm."""
+
 
 class SetupRequests:
 	"""The "PTR Site Setup Request" table. Each write is its own short committed transaction."""
@@ -112,19 +119,32 @@ class SetupRequests:
 			as_dict=True,
 		)
 
-	def take_over(self, name: str, attempt: str) -> bool:
-		"""Take a request whose lock ran out. The row lock lets only one request take it."""
+	def take_over(self, name: str, attempt: str) -> dict | None:
+		"""Take a request whose lock ran out. The row lock lets only one request take it.
+
+		Return the taken row. Its `site` is set when the site step finished earlier.
+		"""
 		frappe.db.rollback()
 		row = frappe.db.get_value(
-			REQUEST_DOCTYPE, name, ["status", "lock_expires_at"], as_dict=True, for_update=True
+			REQUEST_DOCTYPE, name, ["status", "lock_expires_at", "site"], as_dict=True, for_update=True
 		)
 		if not row or row.status != PROCESSING or get_datetime(row.lock_expires_at) > now_datetime():
 			frappe.db.rollback()
-			return False
+			return None
 		lock = add_to_date(now_datetime(), seconds=LOCK_SECONDS)
 		frappe.db.set_value(
 			REQUEST_DOCTYPE, name, {"attempt_id": attempt, "lock_expires_at": lock}, update_modified=False
 		)
+		frappe.db.commit()
+		return row
+
+	def mark_site(self, name: str, attempt: str, site: str) -> bool:
+		"""Commit the opened site, so the site step never runs again for this request."""
+		row = frappe.db.get_value(REQUEST_DOCTYPE, name, ["attempt_id"], as_dict=True, for_update=True)
+		if not row or row.attempt_id != attempt:
+			frappe.db.rollback()
+			return False
+		frappe.db.set_value(REQUEST_DOCTYPE, name, {"site": site}, update_modified=False)
 		frappe.db.commit()
 		return True
 
@@ -141,6 +161,18 @@ class SetupRequests:
 		frappe.db.set_value(REQUEST_DOCTYPE, name, {"last_step": step}, update_modified=False)
 		frappe.db.commit()
 		return True
+
+	def pause(self, name: str, attempt: str) -> None:
+		"""Free the lock after a failed settings step. The next request resumes at once."""
+		frappe.db.rollback()
+		row = frappe.db.get_value(
+			REQUEST_DOCTYPE, name, ["status", "attempt_id"], as_dict=True, for_update=True
+		)
+		if not row or row.attempt_id != attempt or row.status != PROCESSING:
+			frappe.db.rollback()
+			return
+		frappe.db.set_value(REQUEST_DOCTYPE, name, {"lock_expires_at": now_datetime()}, update_modified=False)
+		frappe.db.commit()
 
 	def finish(self, name: str, attempt: str, site: str) -> bool:
 		"""Write the site and mark the request Done, only while this attempt still holds it."""
@@ -195,20 +227,34 @@ class CompanySiteSetup:
 				)
 			if row.status == DONE:
 				return {"request_id": request_id, "site": row.site, "replayed": True}
-			if get_datetime(row.lock_expires_at) <= now_datetime() and self.requests.take_over(name, attempt):
-				return self._open(name, attempt, request_id, company_name, team)
+			if get_datetime(row.lock_expires_at) <= now_datetime():
+				taken = self.requests.take_over(name, attempt)
+				if taken:
+					return self._open(name, attempt, request_id, company_name, team, site=taken.site)
 			if time.monotonic() >= deadline:
 				frappe.throw(_("Processing", context="press_tr"), SiteSetupInProgressError)
 			time.sleep(POLL_SECONDS)
 
-	def _open(self, name: str, attempt: str, request_id: str, company_name: str, team: str) -> dict:
-		try:
-			site = self.sites.create_site(team=team, request_id=request_id, company_name=company_name)
-		except BaseException:
-			self.requests.release(name, attempt)
-			raise
+	def _open(
+		self, name: str, attempt: str, request_id: str, company_name: str, team: str, site: str | None = None
+	) -> dict:
+		"""Run the steps that are not done yet. A `site` from an earlier attempt skips the site step."""
+		if not site:
+			try:
+				site = self.sites.create_site(team=team, request_id=request_id, company_name=company_name)
+			except BaseException:
+				self.requests.release(name, attempt)
+				raise
+			if not self.requests.mark_site(name, attempt, site):
+				# Another request took the number over after the lock ran out. Its site is the result.
+				frappe.throw(_("Processing", context="press_tr"), SiteSetupInProgressError)
 		# The setup service accepted the site. If the worker stops now, the request shows this step.
 		self.requests.save_step(name, attempt, SITE_ORDERED)
+		try:
+			self.sites.configure_site(site=site, team=team, request_id=request_id, company_name=company_name)
+		except BaseException:
+			self.requests.pause(name, attempt)
+			raise
 		if not self.requests.finish(name, attempt, site):
 			# Another request took the number over after the lock ran out. Its site is the result.
 			frappe.throw(_("Processing", context="press_tr"), SiteSetupInProgressError)
@@ -251,7 +297,10 @@ class CompanySiteSetup:
 class PressSiteService:
 	"""Open the site through Press. `press_tr_company_site` in the site config holds the setup.
 
-	Example: {"group": "bench-0001", "plan": "tr-start", "cluster": "Default", "apps": ["frappe"]}
+	Example: {"group": "bench-0001", "plan": "tr-start", "cluster": "Default", "apps": ["frappe"],
+	"site_config": {"identity_brand_name": "Atonota"}}
+
+	`site_config` holds the initial settings of every new company site. The operator writes it.
 	"""
 
 	def create_site(self, *, team: str, request_id: str, company_name: str) -> str:
@@ -270,6 +319,16 @@ class PressSiteService:
 			}
 		)
 		return created["site"]
+
+	def configure_site(self, *, site: str, team: str, request_id: str, company_name: str) -> None:
+		setup = frappe.conf.get("press_tr_company_site")
+		config = setup.get("site_config") if isinstance(setup, dict) else None
+		if not config:
+			return
+		if not isinstance(config, dict):
+			raise ServiceUnavailable(_("Company site setup is not configured.", context="press_tr"))
+		# The values come from the operator's setup, not from the customer. Press queues an Agent job.
+		frappe.get_doc("Site", site).update_site_config(dict(config))
 
 
 def clean_company_name(company_name) -> str:

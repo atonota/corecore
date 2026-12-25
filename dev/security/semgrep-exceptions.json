@@ -54,7 +54,7 @@
     "apps/press_tr/press_tr/press_identity/team_invitations.py"
   ],
   "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
-  "reviewNote": "25 Aralık 2026. CC-32 dalı güncel ana dalla birleştirildi. Bulgu listeleri iki taraftan birleştirildi. CC-08 ve CC-32 davet uçlarının bulgu satırları semgrep 1.186.0 taramasıyla doğrulandı. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "reviewNote": "23 Aralık 2026. CC-71 site_setup.py dosyasını değiştirdi. Dosya yeniden incelendi. Yeni bulgu çıkmadı. SetupRequests.reserve satırı 74'ten 81'e kaydı. Yeni adımlar ignore_permissions kullanmaz. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -331,6 +331,12 @@
       "path": "apps/press_tr/press_tr/api/team.py",
       "line": 67,
       "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and only the invitation field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. TeamInvitations.cancel() locks the row only when it belongs to the session team and is Pending, then marks only that row Cancelled. An unknown, foreign, used or cancelled row gets the same 403 and writes nothing."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/site_setup.py",
+      "line": 81,
+      "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     }
   ],
   "additionalReviews": [

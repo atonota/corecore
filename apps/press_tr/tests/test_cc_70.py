@@ -95,6 +95,9 @@ class TemporarySiteProvider:
 		self.created.append(site)
 		return site
 
+	def configure_site(self, *, site, team, request_id, company_name):
+		"""The initial settings step of CC-71. The stand-in writes nothing."""
+
 
 class SetupProgressTest(unittest.TestCase):
 	def setUp(self):
