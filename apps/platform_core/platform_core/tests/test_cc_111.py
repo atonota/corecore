@@ -110,10 +110,10 @@ class CC111HalfSentenceTest(unittest.TestCase):
 		prefix = "Eski not. " * 40
 		text = prefix + "Toplantı yarın saat onda"
 		with self.assertNoLogs(level=logging.DEBUG):
-			result = self.site.complete(text, len(text))
+			answer = self.site.complete(text, len(text))
 
 		self.assertEqual(
-			result, {"type": "text-completion", "field": "summary", "suggestions": ["başlayacak."]}
+			answer, {"type": "text-completion", "field": "summary", "suggestions": ["başlayacak."]}
 		)
 		self.assertEqual(len(self.site.gateway_calls), 1)
 		route, messages, _limit = self.site.gateway_calls[0]
@@ -148,19 +148,19 @@ class CC111OverflowTest(unittest.TestCase):
 	def test_overflowing_suggestion_is_not_added(self):
 		text = "Toplantı yarın saat onda başlar"  # 31 characters, 9 left in the field
 		with self.assertNoLogs(level=logging.DEBUG):
-			result = self.site.complete(text, len(text))
+			answer = self.site.complete(text, len(text))
 
 		self.assertEqual(len(self.site.gateway_calls), 1)
-		self.assertEqual(result["suggestions"], [])
+		self.assertEqual(answer["suggestions"], [])
 		self.assertEqual(self.site.doc.summary, "Kayıtlı özet")
 		self.site.doc.save.assert_not_called()
 
 	def test_suggestion_at_the_limit_is_kept(self):
 		self.site.gateway_calls.clear()
 		text = "Toplantı yarın saat onda başlar"
-		result = self.site.sdk.complete(self.site.doc, "summary", text, len(text), lambda window: " ve biter")
+		answer = self.site.sdk.complete(self.site.doc, "summary", text, len(text), lambda window: " ve biter")
 		self.assertEqual(len(text) + len(" ve biter"), 40)
-		self.assertEqual(result["suggestions"], [" ve biter"])
+		self.assertEqual(answer["suggestions"], [" ve biter"])
 		self.assertEqual(self.site.doc.summary, "Kayıtlı özet")
 
 
