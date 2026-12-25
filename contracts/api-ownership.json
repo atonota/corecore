@@ -2240,6 +2240,18 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.subscription.payment_notice",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/subscription.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
     }
   ],
   "overrides": [

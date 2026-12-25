@@ -57,6 +57,8 @@ class SiteSandbox:
 			{
 				"frappe": self.frappe,
 				"frappe.installer": self.installer,
+				# CC-170: the payment notice endpoint is rate limited.
+				"frappe.rate_limiter": SimpleNamespace(rate_limit=lambda **options: lambda function: function),
 				"requests": SimpleNamespace(post=self.post, RequestException=OSError),
 			},
 		)

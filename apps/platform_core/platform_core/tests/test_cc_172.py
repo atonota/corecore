@@ -50,6 +50,10 @@ def _load_subscription():
 		frappe_stand_in._ = lambda message, *args, **kwargs: message
 		frappe_stand_in.whitelist = lambda **options: lambda function: function
 		missing_modules["frappe"] = frappe_stand_in
+		# CC-170: the payment notice endpoint is rate limited.
+		rate_limiter_stand_in = types.ModuleType("frappe.rate_limiter")
+		rate_limiter_stand_in.rate_limit = lambda **options: lambda function: function
+		missing_modules["frappe.rate_limiter"] = rate_limiter_stand_in
 	if "requests" not in sys.modules and importlib.util.find_spec("requests") is None:
 		requests_stand_in = types.ModuleType("requests")
 		requests_stand_in.RequestException = OSError

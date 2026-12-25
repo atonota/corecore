@@ -74,6 +74,8 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		),
 		"frappe.handler": _module("frappe.handler", is_valid_http_method=lambda *_a, **_k: True),
 		"frappe.installer": _module("frappe.installer", update_site_config=None),
+		# CC-170: the payment notice endpoint is rate limited.
+		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"frappe.permissions": _module("frappe.permissions", is_system_user=lambda: True),
 		"platform_core.shell.native_metadata": _module(
 			"platform_core.shell.native_metadata",

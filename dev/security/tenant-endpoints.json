@@ -1442,6 +1442,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "System Manager only (CC-67). Compares the module's code version with the organisation's approved list. Writes nothing. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.subscription.payment_notice",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "integration",
+      "evidence": "Press sends payment notices here. Press confirms each one through get_subscription_info (CC-170)."
     }
   ],
   "desk": [

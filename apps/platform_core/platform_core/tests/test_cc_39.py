@@ -114,9 +114,13 @@ class MemberLimitOnPlanChangeTest(unittest.TestCase):
 			self.add_membership(f"cc39-m{number}", user, COMPANY)
 		# A membership of another company never counts for this site.
 		self.add_membership("cc39-other", "cc39.outsider@example.test", OTHER_COMPANY)
-		saved = {name: sys.modules.get(name) for name in ("frappe", "requests")}
+		saved = {name: sys.modules.get(name) for name in ("frappe", "frappe.rate_limiter", "requests")}
 		self.addCleanup(self.restore_modules, saved)
 		sys.modules["frappe"] = self.frappe
+		# CC-170: the payment notice endpoint is rate limited.
+		sys.modules["frappe.rate_limiter"] = types.SimpleNamespace(
+			rate_limit=lambda **options: lambda function: function
+		)
 		# Press is not called in these tests. The plan check reads only the site configuration.
 		sys.modules["requests"] = types.SimpleNamespace(post=None, RequestException=OSError)
 		sys.path.insert(0, str(APP_ROOT))

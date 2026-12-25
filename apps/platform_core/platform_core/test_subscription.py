@@ -74,6 +74,9 @@ class SubscriptionTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": self.frappe,
+				"frappe.rate_limiter": SimpleNamespace(
+					rate_limit=lambda **options: lambda function: function
+				),
 				"requests": SimpleNamespace(post=self.post, RequestException=OSError),
 			},
 		):
@@ -231,6 +234,27 @@ class SubscriptionTest(unittest.TestCase):
 			self.gate.select_plan("example", "basic")
 		self.frappe.get_roles.assert_called_once_with("account@example.test")
 		self.frappe.db.count.assert_not_called()
+
+	def test_payment_notice_guest_denied(self):
+		# A guest sends a notice that Press does not confirm. The cached plan stays.
+		self.frappe.session.user = "Guest"
+		self.assertEqual(self.gate.plan_state("example")["plan"], "pro")
+		with self.assertRaises(self.gate.PaymentNoticeRejected) as rejected:
+			self.gate.payment_notice(app="example", plan="basic", enabled=1)
+		self.assertEqual(rejected.exception.http_status_code, 401)
+		self.response["plan"] = "basic"
+		self.assertEqual(self.gate.plan_state("example")["plan"], "pro")
+
+	def test_payment_notice_foreign_data_denied(self):
+		# Press answers for another site. That answer cannot confirm a notice on this site.
+		self.response["site"] = "another.example.test"
+		with self.assertRaises(self.gate.PaymentNoticeRejected):
+			self.gate.payment_notice(app="example", plan="pro", enabled=1)
+		# An app this site does not manage never sends a key to Press.
+		self.post.reset_mock()
+		with self.assertRaises(self.gate.PaymentNoticeRejected):
+			self.gate.payment_notice(app="different-app", plan="pro", enabled=1)
+		self.post.assert_not_called()
 
 	def test_press_reply_for_another_app_is_denied(self):
 		self.response["document_name"] = "different-app"
