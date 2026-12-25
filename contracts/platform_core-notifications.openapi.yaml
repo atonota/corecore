@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info:
+  title: Platform Core notification read state API
+  version: 0.1.0
+  description: >-
+    CC-191 contract. Frappe keeps one Notification Log row per member. The
+    for_user field holds the member. A notification for two members is two
+    rows. A member marks only their own row as read. The other member's row
+    and unread count do not change. Frappe's mark_as_read endpoint is replaced
+    through override_whitelisted_methods, so the desk uses the same rule.
+    Refusal texts use the translation context platform_core.notification.
+x-implementation-status: implemented
+security:
+  - session: []
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+paths:
+  /platform_core.notification_inbox.mark_as_read:
+    post:
+      x-frappe-original: [frappe.desk.doctype.notification_log.notification_log.mark_as_read]
+      operationId: markOwnNotificationAsRead
+      summary: Mark the signed-in member's own notification as read
+      description: >-
+        Frappe puts this function in place of
+        frappe.desk.doctype.notification_log.notification_log.mark_as_read, so
+        the desk and both names follow the same rule.
+        The row named by docname must belong to the signed-in member. A row of
+        another member and a missing row receive the same 403 refusal, so the
+        reply does not reveal whether the row exists. Marking an already read
+        row again changes nothing. A caller without a session receives 403.
+        While the site is read only the endpoint changes nothing and returns
+        no message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [docname]
+              properties:
+                docname:
+                  type: string
+                  description: Name of the member's own Notification Log row.
+      responses:
+        '200':
+          description: The row is read. The reply holds the member's new unread count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: object
+                    required: [unread]
+                    properties:
+                      unread:
+                        type: integer
+                        minimum: 0
+                        description: Unread notification count of the signed-in member.
+        '403':
+          description: No session, a row of another member or a missing row.
+  /platform_core.notification_inbox.unread_count:
+    get:
+      operationId: getOwnUnreadNotificationCount
+      summary: Unread notification count of the signed-in member
+      description: >-
+        Counts the signed-in member's Notification Log rows that are not read.
+        Rows of other members are never counted. A caller without a session
+        receives 403. The endpoint changes nothing.
+      responses:
+        '200':
+          description: The member's unread count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: integer
+                    minimum: 0
+        '403':
+          description: No session.
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Host-bound Frappe browser session cookie.

@@ -701,6 +701,24 @@
           "path": "apps/platform_core/platform_core/api/access.py",
           "line": 99,
           "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 36,
+          "reason": "Server-side delivery helper, not an endpoint. It writes one Notification Log row for the named member (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 93,
+          "reason": "Refuses Guest, then marks a Notification Log row only when its for_user is the signed-in member. Another member's row and a missing row get the same refusal (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 102,
+          "reason": "Refuses Guest and counts only the signed-in member's own Notification Log rows (CC-191)."
         }
       ],
       "files": [
@@ -739,7 +757,8 @@
         "apps/platform_core/platform_core/shell/list_view.py",
         "apps/platform_core/platform_core/shell/tour.py",
         "apps/platform_core/platform_core/identity/staff.py",
-        "apps/platform_core/platform_core/identity/company_address.py"
+        "apps/platform_core/platform_core/identity/company_address.py",
+        "apps/platform_core/platform_core/notification_inbox.py"
       ]
     }
   ]

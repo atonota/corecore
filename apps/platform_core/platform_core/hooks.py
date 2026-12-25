@@ -81,6 +81,8 @@ override_whitelisted_methods = {
 	# White label B4 (AJA-5417): the browser sees neutral names for the sign-in start and return.
 	"sign_in.start": "platform_core.api.auth.start_login",
 	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
+	# CC-191: a member marks only their own notification as read.
+	"frappe.desk.doctype.notification_log.notification_log.mark_as_read": "platform_core.notification_inbox.mark_as_read",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).

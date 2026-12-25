@@ -1318,6 +1318,24 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.notification_inbox.mark_as_read",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "override",
+      "evidence": "Target of override_whitelisted_methods in hooks.py (CC-191). Frappe Desk calls the original notification_log.mark_as_read path; only the member's own row is marked."
+    },
+    {
+      "route": "/api/method/platform_core.notification_inbox.unread_count",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-191 unread count of the signed-in member (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.subscription.feature_decision",
       "methods": [
         "GET"
