@@ -16,6 +16,8 @@ _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
+# CC-165: the site-local plan of an app that Press does not bill, keyed by app name.
+ASSIGNMENTS_KEY = "platform_plan_assignments"
 
 
 def _settings() -> dict:
@@ -86,7 +88,43 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 	return plan, bool(enabled), not enabled
 
 
+def _assigned_plan(app: str) -> str | None:
+	"""Return the site-local plan only while Press has no subscription key for the app."""
+	if frappe.conf.get(f"sk_{app}"):
+		return None
+	plan = (frappe.conf.get(ASSIGNMENTS_KEY) or {}).get(app)
+	return plan if isinstance(plan, str) and plan else None
+
+
+def assign_free_plan() -> dict:
+	"""Give each app without a plan its one free plan when the site opens (CC-165).
+
+	`platform_subscriptions.<app>.free_plan` names the free plan. It must be a key of `plans`.
+	A Press subscription key or an existing site-local assignment is never overwritten.
+	"""
+	assignments = dict(frappe.conf.get(ASSIGNMENTS_KEY) or {})
+	added = {}
+	for app, settings in _settings().items():
+		free_plan = (settings or {}).get("free_plan")
+		if not isinstance(free_plan, str) or free_plan not in (settings.get("plans") or {}):
+			continue
+		if frappe.conf.get(f"sk_{app}") or assignments.get(app):
+			continue
+		assignments[app] = free_plan
+		added[app] = free_plan
+	if added:
+		from frappe.installer import update_site_config
+
+		update_site_config(ASSIGNMENTS_KEY, assignments, validate=False)
+		frappe.conf[ASSIGNMENTS_KEY] = assignments
+		subscription_update_hook()
+	return added
+
+
 def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
+	assigned = _assigned_plan(app)
+	if assigned:
+		return assigned, True, False
 	generation = _generation()
 	key = _cache_key(app, generation)
 	snapshot = frappe.cache.get_value(key, expires=True, use_local_cache=False)
