@@ -309,6 +309,15 @@
       "evidence": "System Manager only (CC-55). Reads the module's supported core range before install. Writes nothing. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.check_module_approval",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-67). Compares the module's code version with the organisation's approved list. Writes nothing. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.set_module_state",
       "methods": [
         "POST"

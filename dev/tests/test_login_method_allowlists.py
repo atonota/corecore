@@ -191,6 +191,8 @@ EXPECTED = {
     "platform_core.api.app_modules.set_module_state": ADMIN,
     # CC-55 install check. `frappe.only_for("System Manager")` guards it. It writes nothing.
     "platform_core.api.app_modules.check_module_install": ADMIN,
+    # CC-67 approved list check. `frappe.only_for("System Manager")` guards it. It writes nothing.
+    "platform_core.api.app_modules.check_module_approval": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
     # CC-57 module settings. Only the System Manager stores a setting of a module.

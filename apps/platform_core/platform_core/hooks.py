@@ -81,7 +81,11 @@ override_whitelisted_methods = {
 # The access rule engine switches off Auto Email Reports on governed data in the same two hooks.
 # The AI access layer turns off Frappe's built-in MCP endpoint.
 # CC-55: a module that does not support this core version is refused before the install writes.
-before_app_install = ["platform_core.shell.core_compatibility.refuse_incompatible_install"]
+# CC-67: a module name or version that is not on the organisation's approved list is refused there too.
+before_app_install = [
+	"platform_core.shell.core_compatibility.refuse_incompatible_install",
+	"platform_core.shell.approved_extensions.refuse_unapproved_install",
+]
 
 after_install = [
 	"platform_core.identity.session_policy.apply",
@@ -102,7 +106,11 @@ after_install = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
-before_migrate = ["platform_core.net.frappe_egress.install"]
+# CC-67: a new module version that is not approved stops the migration, the current version stays.
+before_migrate = [
+	"platform_core.net.frappe_egress.install",
+	"platform_core.shell.approved_extensions.keep_approved_versions",
+]
 after_migrate = [
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",

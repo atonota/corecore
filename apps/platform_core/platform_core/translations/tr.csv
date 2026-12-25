@@ -1360,3 +1360,6 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Module {0} does not declare its version.,{0} modülü sürümünü bildirmiyor.,platform_core.shell
+Module {0} is not on the organisation's approved list.,{0} modülü kurumun onaylı listesinde yok.,platform_core.shell
+Version {1} of module {0} is not approved. Approved versions: {2}.,{0} modülünün {1} sürümü onaylı değil. Onaylı sürümler: {2}.,platform_core.shell
