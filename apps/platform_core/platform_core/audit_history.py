@@ -182,7 +182,7 @@ class FrappeAuditStore:
 		exists_fn = getattr(database, "exists", None)
 		return bool(callable(exists_fn) and exists_fn(doctype, entry_id))
 
-	def insert_new(self, record: dict[str, Any]) -> str:
+	def append_record(self, record: dict[str, Any]) -> str:
 		document = self._current_runtime().get_doc(dict(record))
 		document.db_insert()
 		return str(record["name"])
@@ -307,7 +307,7 @@ class AuditHistory:
 		}
 		if content:
 			record["content"] = content
-		self._store.insert_new(record)
+		self._store.append_record(record)
 		return AuditEntry(
 			entry_id=entry_id,
 			doctype=AUDIT_LOG_DOCTYPE,

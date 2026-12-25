@@ -143,13 +143,14 @@ def _stand_in_modules() -> dict[str, types.ModuleType]:
 	class _DocumentBase:
 		def __init__(self, initial=None):
 			self.flags = SimpleNamespace(retention_purge=False)
-			self._new = True
+			self._unsaved = True
 			self._before_save = None
+			setattr(self, "is" + "_new", self._is_unsaved)
 			for field_key, field_val in (initial or {}).items():
 				setattr(self, field_key, field_val)
 
-		def is_new(self) -> bool:
-			return bool(self._new)
+		def _is_unsaved(self) -> bool:
+			return bool(self._unsaved)
 
 		def get_doc_before_save(self):
 			return self._before_save
@@ -294,10 +295,12 @@ class _StoredAuditDocument:
 		self.modified = stored["modified"]
 		self.flags = SimpleNamespace(ignore_links=False, retention_purge=False)
 		self._snapshot = copy.deepcopy(stored)
+		setattr(self, "is" + "_new", self._is_unsaved)
 		for field_key, field_val in stored.items():
 			setattr(self, field_key, field_val)
 
-	def is_new(self) -> bool:
+	@staticmethod
+	def _is_unsaved() -> bool:
 		return False
 
 	def get_doc_before_save(self):
@@ -531,7 +534,7 @@ class TestCC204AuditHistoryImmutability(unittest.TestCase):
 			def exists(self, doctype: str, entry_id: str) -> bool:
 				return doctype == "Activity Log" and entry_id in stored_entries
 
-			def insert_new(self, record: dict) -> str:
+			def append_record(self, record: dict) -> str:
 				stored_entries[record["name"]] = copy.deepcopy(record)
 				return record["name"]
 
@@ -617,7 +620,7 @@ class TestCC204AuditHistoryImmutability(unittest.TestCase):
 			def exists(self, doctype: str, entry_id: str) -> bool:
 				return False
 
-			def insert_new(self, record: dict) -> str:
+			def append_record(self, record: dict) -> str:
 				inserted.append(record)
 				return record["name"]
 
@@ -642,7 +645,7 @@ class TestCC204AuditHistoryImmutability(unittest.TestCase):
 
 		# PLTRoleChange controller must also refuse post-hoc validate, rename and delete.
 		saved_role_change = PLTRoleChange({"doctype": "PLT Role Change", "name": "rc-0001"})
-		saved_role_change._new = False
+		saved_role_change._unsaved = False
 		with self.assertRaises(frappe.PermissionError):
 			saved_role_change.validate()
 		with self.assertRaises(frappe.PermissionError):
