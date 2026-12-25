@@ -48,9 +48,10 @@
     "libs/oidc_verify/src/oidc_verify/verification.py",
     "apps/press_tr/press_tr/api/site_setup.py",
     "apps/press_tr/press_tr/site_setup.py",
-    "apps/press_tr/press_tr/mcp/history.py"
+    "apps/press_tr/press_tr/mcp/history.py",
+    "apps/press_tr/press_tr/renewal.py"
   ],
-  "sha256": "d508b11e9bcea21ba397bb6683ee2adec0c99c21d9d43058c28ed1217095dded",
+  "sha256": "be95e3f987c7d76b1976383f0c69542b1747c71a9c234c2d8940d1c32752c11b",
   "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
@@ -286,6 +287,24 @@
       "path": "apps/press_tr/press_tr/mcp/history.py",
       "line": 64,
       "reason": "Inserts one PTR MCP Call history row. The history DocType gives no role create right, so only this server code adds a row. The user and address come from the current session, and only a System User is recorded."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 14,
+      "reason": "CC-20. The endpoint rejects guests. team_admin verifies human identity, CSRF, request fields and the owner or admin role. The locked Marketplace App subscription must belong to that session team."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 28,
+      "reason": "CC-20. Customers cannot edit Press Subscription records. After the locked team and app checks, only the last paid day is assigned, from the current team invoice. No caller-supplied date or plan is saved."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 32,
+      "reason": "CC-20. The private tenant endpoint rejects empty keys and extra fields. Press DeveloperApiHandler resolves an enabled subscription by its secret key. Only that subscription supplies the plan and deadline. The customer edge exposes no route to this method."
     }
   ],
   "additionalReviews": [

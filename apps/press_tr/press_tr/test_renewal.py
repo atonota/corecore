@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0
 """Exercise the Press endpoints and the daily billing entry point without a live site."""
 
-import importlib
+import importlib.util
 import sys
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
@@ -31,6 +32,8 @@ class RenewalTest(unittest.TestCase):
 			utils=SimpleNamespace(getdate=lambda day=None: day or self.now.date()),
 			get_doc=lambda *args, **kwargs: self.doc,
 			PermissionError=PermissionError,
+			form_dict={},
+			session=SimpleNamespace(user="owner"),
 		)
 		modules = {
 			"frappe": frappe,
@@ -41,7 +44,11 @@ class RenewalTest(unittest.TestCase):
 			),
 		}
 		self.enterContext(patch.dict(sys.modules, modules))
-		renewal = importlib.import_module("press_tr.renewal")
+		spec = importlib.util.spec_from_file_location(
+			"renewal_under_test", Path(__file__).with_name("renewal.py")
+		)
+		renewal = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(renewal)
 
 		self.api = renewal
 
@@ -78,8 +85,25 @@ class RenewalTest(unittest.TestCase):
 		self.assertEqual((self.doc.charges, self.doc.invoices), before)
 		self.assertFalse(self.doc.enabled)
 
-	def test_other_team_cannot_stop_renewal(self):
+	def test_stop_renewal_foreign_data_denied(self):
 		self.doc.team = "other"
 		with self.assertRaises(PermissionError):
 			self.api.stop_renewal("sub")
 		self.assertIsNone(self.doc.nonrenewal_period_end)
+
+	def test_stop_renewal_guest_denied(self):
+		self.api.frappe.session.user = "Guest"
+		with self.assertRaises(PermissionError):
+			self.api.stop_renewal("sub")
+		self.assertIsNone(self.doc.nonrenewal_period_end)
+
+	def test_get_subscription_info_guest_denied(self):
+		with self.assertRaises(PermissionError):
+			self.api.get_subscription_info("")
+		self.marketplace.get_subscription_info.assert_not_called()
+
+	def test_get_subscription_info_foreign_data_denied(self):
+		self.api.frappe.form_dict = {"site": "another.example.test"}
+		with self.assertRaises(PermissionError):
+			self.api.get_subscription_info("key")
+		self.marketplace.get_subscription_info.assert_not_called()

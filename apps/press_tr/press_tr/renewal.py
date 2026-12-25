@@ -13,6 +13,8 @@ from press_tr.press_identity.customer import team_admin
 
 @frappe.whitelist(methods=["POST"])
 def stop_renewal(subscription: str) -> dict:
+	if frappe.session.user == "Guest":
+		raise frappe.PermissionError
 	team = team_admin({"subscription"})
 	doc = frappe.get_doc("Subscription", subscription, for_update=True)
 	if doc.team != team.name or doc.document_type != "Marketplace App":
@@ -31,6 +33,8 @@ def stop_renewal(subscription: str) -> dict:
 @rate_limit(limit=1200, seconds=60)
 def get_subscription_info(secret_key: str) -> dict:
 	"""Extend the authenticated Press response without exposing the invoice or team."""
+	if not secret_key or set(frappe.form_dict) - {"cmd", "secret_key"}:
+		raise frappe.PermissionError
 	marketplace = DeveloperApiHandler(secret_key)
 	plan_status = marketplace.get_subscription_info()
 	last_day = marketplace.app_subscription_doc.nonrenewal_period_end
