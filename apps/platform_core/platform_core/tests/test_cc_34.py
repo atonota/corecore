@@ -54,6 +54,8 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 	return {
 		"frappe": frappe,
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
+		# collection imports the plan gate (CC-166), and the gate imports requests.
+		"requests": _module("requests", post=None, RequestException=OSError),
 		"frappe.model": _module(
 			"frappe.model",
 			NO_VALUE_FIELDS=("Section Break", "Column Break", "Tab Break", "HTML", "Button"),
