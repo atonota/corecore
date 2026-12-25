@@ -157,6 +157,8 @@ def _facade(form, *, user="owner@example.test", csrf="token-1"):
 	facade.conf = SimpleNamespace(
 		identity_sync_url="https://identity-sync.example.test", press_service_client_secret="client-secret"
 	)
+	# CC-48: the invitation e-mail links to the panel.
+	facade.conf.platform_panel_url = "https://panel.example.test"
 	# AJA-4834: the invitation preview has its own client and its own site config key.
 	setattr(facade.conf, PREVIEW_SETTING, PREVIEW_CLIENT_VALUE)
 	return facade
@@ -313,11 +315,12 @@ class TrialStartTest(unittest.TestCase):
 class TeamInviteTest(unittest.TestCase):
 	def setUp(self):
 		from press_tr.api import team
-		from press_tr.press_identity import customer, invitations
+		from press_tr.press_identity import customer, invitation_email, invitations
 
 		self.team = team
 		self.customer = customer
 		self.invitations = invitations
+		self.invitation_email = invitation_email
 
 	def response(self, status=200, body=None):
 		response = Mock(status_code=status)
@@ -361,6 +364,7 @@ class TeamInviteTest(unittest.TestCase):
 			patch.object(self.team, "frappe", facade),
 			patch.object(self.customer, "frappe", facade),
 			patch.object(self.invitations, "frappe", facade),
+			patch.object(self.invitation_email, "frappe", facade),
 			patch.object(self.team, "_", side_effect=translate),
 			patch.object(self.customer, "_", side_effect=translate),
 			patch.object(self.invitations, "_", side_effect=translate),
@@ -580,7 +584,9 @@ class TeamInviteTest(unittest.TestCase):
 		self.assertEqual(denied.exception.http_status_code, 429)
 		self.assertEqual(post.call_count, self.team.INVITE_LIMIT)
 		service_token.assert_not_called()
-		self.assertEqual(set(counters.lifetimes.values()), {self.team.INVITE_LIMIT_SECONDS})
+		# CC-48: the cache also keeps the temporary invitation links. Only the limit keys count here.
+		limit_lifetimes = {seconds for key, seconds in counters.lifetimes.items() if key.startswith("rl:")}
+		self.assertEqual(limit_lifetimes, {self.team.INVITE_LIMIT_SECONDS})
 
 	def test_limit_follows_the_user_and_not_the_ip_address(self):
 		counters, post = _Counters(), Mock(return_value=self.response())

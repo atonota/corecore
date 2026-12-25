@@ -26,6 +26,7 @@
     "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json",
     "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.py",
     "apps/press_tr/press_tr/press_identity/identity.py",
+    "apps/press_tr/press_tr/press_identity/invitation_email.py",
     "apps/press_tr/press_tr/press_identity/invitations.py",
     "apps/press_tr/press_tr/press_identity/machine_routes.py",
     "apps/press_tr/press_tr/press_identity/oidc.py",
@@ -55,8 +56,8 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "918c22ea668417c929d6178e9ed927f39f7d94fff9085fba1b3b57f79eb99f6d",
-  "reviewNote": "25 Aralık 2026 Cuma günü destek iznini denetleyen kodu inceledim. Bilet tek kullanımlık kalır. Press her istekte siteyi ve izni denetler. İptal bilgisi yalnız ilgili oturuma döner. Bulgu listesi değişmedi.",
+  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
+  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -265,19 +266,19 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 26,
-      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation. No application record is read or written here."
+      "line": 27,
+      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation and then queues one invitation e-mail to the invited address with a temporary cache token (CC-48). No membership is opened and no application record is read or written here."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 41,
+      "line": 46,
       "reason": "CC-08. team_admin() requires a signed-in human identity, a matching CSRF token and only the email field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. The call writes one PTR Team Invitation for that team only; the team comes from the session, never from the request."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 51,
+      "line": 56,
       "reason": "CC-08. signed_in_customer() requires a signed-in human identity with a Keycloak identity link, a matching CSRF token and only the key field. limit_user_requests() allows 20 keys an hour per signed-in user. TeamInvitations.accept() adds only the session user, and only when the locked invitation is Pending and its address is the verified email of the session user. Every refusal is the same 403 and writes nothing."
     },
     {
@@ -289,13 +290,13 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 59,
+      "line": 64,
       "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and no form field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. TeamInvitations.list() reads only the invitations of that team and returns no key and no key digest."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 67,
+      "line": 72,
       "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and only the invitation field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. TeamInvitations.cancel() locks the row only when it belongs to the session team and is Pending, then marks only that row Cancelled. An unknown, foreign, used or cancelled row gets the same 403 and writes nothing."
     },
     {

@@ -775,8 +775,8 @@ paths:
     post:
       x-frappe-original: [team.invite]
       operationId: inviteTeamMember
-      summary: Preview an invitation to your own team.
-      description: Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds.
+      summary: Preview an invitation to your own team and e-mail the invited address.
+      description: Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds. After a valid preview, Press queues one e-mail to the invited address only (CC-48). The e-mail carries the company name and a temporary platform_panel_url link with a random token. The token expires after 259200 seconds. Sending the e-mail opens no membership. A refused request queues no e-mail.
       security:
         - pressSession: []
       parameters:
@@ -829,7 +829,7 @@ paths:
         "502":
           description: Keycloak or Identity Sync did not accept the service request.
         "503":
-          description: The invitation service or the Keycloak organization of the team is not configured.
+          description: The invitation service, the https platform_panel_url or the Keycloak organization of the team is not configured. Press sends no e-mail.
   /api/method/press_tr.api.team.create_invitation:
     post:
       x-frappe-original: [team.create_invitation]
