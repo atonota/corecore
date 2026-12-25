@@ -51,7 +51,7 @@
     "apps/press_tr/press_tr/mcp/history.py"
   ],
   "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
-  "reviewNote": "CC-31: hooks.py gained one before_request entry for press_tr.press_identity.share_links.guard_share_link. Semgrep with dev/security/fixtures/rules.yaml found nothing in hooks.py or share_links.py. Existing findings keep the same rules, lines and reasons. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "reviewNote": "25 Aralık 2026 Cuma günü destek iznini denetleyen kodu inceledim. Bilet tek kullanımlık kalır. Press her istekte siteyi ve izni denetler. İptal bilgisi yalnız ilgili oturuma döner. Bulgu listesi değişmedi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
