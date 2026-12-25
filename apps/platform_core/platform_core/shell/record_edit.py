@@ -4,6 +4,11 @@
 The form sends the record's `modified` value as `version` (contracts/idempotency.md, section 7).
 `update_with_version` locks the record, checks the write right and compares the versions. An old
 form changes nothing; the member is told to open the latest version. Changes are never merged.
+
+The form also sends the `schema_version` of the shared schema it was built from (CC-85). The
+server compares it with the current field definition before anything else. A form from an old
+definition saves nothing. The reply asks the member to refresh the form and returns the typed
+values, so the refreshed form loses no field.
 """
 
 import json
@@ -13,11 +18,13 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core.shell.schema_version import schema_version
 from platform_core.version_check import update_with_version
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MAX_NAME_LENGTH = 140
 MAX_VERSION_LENGTH = 32
+MAX_SCHEMA_VERSION_LENGTH = 64
 MAX_VALUES = 100
 MAX_VALUES_BYTES = 65_536
 TABLE_FIELDTYPES = {"Table", "Table MultiSelect"}
@@ -26,6 +33,12 @@ SCALAR_TYPES = (str, int, float, bool, type(None))
 
 class InvalidSaveRequest(frappe.ValidationError):
 	http_status_code = 400
+
+
+class SchemaVersionConflict(frappe.ValidationError):
+	"""The field definition changed after the form was built."""
+
+	http_status_code = 409
 
 
 def invalid() -> None:
@@ -67,6 +80,32 @@ def read_values(raw: object) -> dict[str, Any]:
 	return raw
 
 
+def check_schema_version(doctype: str, name: str, user: str, sent: str, values: dict[str, Any]) -> None:
+	"""Refuse a form built from an old field definition. Only a reader learns the new version."""
+	meta = frappe.get_meta(doctype)
+	if meta.istable:
+		invalid()
+	current = schema_version(meta)
+	if sent == current:
+		return
+	if not frappe.has_permission(doctype, "read", user=user):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	frappe.local.response["schema_conflict"] = {
+		"code": SchemaVersionConflict.__name__,
+		"doctype": doctype,
+		"name": name,
+		"current_schema_version": current,
+		"values": values,
+	}
+	frappe.throw(
+		frappe._(
+			"The form changed after you opened it. Refresh the form. Your entries are kept.",
+			context="shell.record_edit",
+		),
+		SchemaVersionConflict,
+	)
+
+
 def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
 	"""Allow only plain fields of this DocType that the member may write."""
 	meta = frappe.get_meta(doctype)
@@ -97,6 +136,9 @@ def save_record(user: str) -> dict[str, str]:
 	name = short_text(form.get("name"), MAX_NAME_LENGTH)
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
+	sent_schema = form.get("schema_version")
+	if sent_schema is not None:
+		check_schema_version(doctype, name, user, short_text(sent_schema, MAX_SCHEMA_VERSION_LENGTH), values)
 	check_writable(doctype, user, values)
 	try:
 		return update_with_version(
