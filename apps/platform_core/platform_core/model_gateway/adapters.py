@@ -7,7 +7,7 @@ import socket
 import sys
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from ipaddress import IPv6Address, ip_address, ip_network
 from socket import SHUT_RDWR
 from threading import Timer
@@ -59,6 +59,15 @@ class Endpoint:
 	oauth_addresses: tuple[str, ...] = field(default=(), repr=False)
 	organization: str = field(default="", repr=False)
 	project: str = field(default="", repr=False)
+
+	def resolved(self):
+		"""Return a copy that holds the key. Call it only right before sending (CC-144).
+
+		The gateway passes a key reference in secret. The key is read here, on the
+		site of the request, and never travels through the gateway.
+		"""
+		reveal = getattr(self.secret, "reveal", None)
+		return replace(self, secret=reveal()) if reveal else self
 
 
 class GatewayError(Exception):
@@ -356,6 +365,9 @@ def _contains_secret(value, secrets):
 
 
 def _headers(endpoint, timeout, connect_timeout, deadline, *, before_post):
+	if not isinstance(endpoint.secret, str):
+		# An unresolved key reference never goes into a request.
+		raise GatewayError("configuration")
 	headers = {}
 	if endpoint.adapter == "anthropic":
 		headers["anthropic-version"] = "2023-06-01"

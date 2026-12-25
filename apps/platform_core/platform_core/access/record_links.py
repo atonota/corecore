@@ -14,16 +14,29 @@ from frappe.database.database import savepoint
 from frappe.utils import get_datetime, now_datetime
 
 from platform_core.audit_history import AuditEvent, append_audit_event
+from platform_core.idempotency.write_guard import (
+	WriteIdempotencyService,
+	has_idempotency_header,
+	merged_request_payload,
+	read_idempotency_header,
+	site_write_idempotency_service,
+)
 from platform_core.site_guard import verify_current_request
 
 LINK = "PLT Record Link"
 REQUEST = "PLT Record Access Request"
+CREATE_OPERATION = "platform_core.api.access.create_record_link"
 LIFETIME = timedelta(days=7)
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
 ID_SHAPE = re.compile(r"[a-f0-9]{32}")
 
 
-def _reply(status_code, **payload):
+def write_idempotency_service() -> WriteIdempotencyService:
+	"""Build the production write idempotency service for record link creation."""
+	return site_write_idempotency_service()
+
+
+def _set_reply_headers(status_code: int) -> None:
 	frappe.local.response_headers.update(
 		{
 			"Cache-Control": "private, no-store",
@@ -33,6 +46,10 @@ def _reply(status_code, **payload):
 		}
 	)
 	frappe.response["http_status_code"] = status_code
+
+
+def _reply(status_code, **payload):
+	_set_reply_headers(status_code)
 	return payload
 
 
@@ -90,12 +107,7 @@ def _audit(event, reference_type, reference_name, user):
 	)
 
 
-def create(doctype, name):
-	verify_current_request(after_auth=True)
-	user = frappe.session.user
-	target = _target(doctype, name)
-	if not _can_share(target, user):
-		return _reply(404, status="unavailable")
+def _insert_link(target, user: str) -> dict:
 	token = secrets.token_urlsafe(32)
 	link_id = uuid4().hex
 	# The target's read and share checks authorize this internal row.
@@ -110,6 +122,25 @@ def create(doctype, name):
 	).db_insert()
 	_audit("Record link created", LINK, link_id, user)
 	return _reply(200, id=link_id, path=f"/panel/share#{token}")
+
+
+def create(doctype, name):
+	verify_current_request(after_auth=True)
+	user = frappe.session.user
+	target = _target(doctype, name)
+	if not _can_share(target, user):
+		return _reply(404, status="unavailable")
+	if not has_idempotency_header():
+		return _insert_link(target, user)
+	_set_reply_headers(200)
+	return write_idempotency_service().execute(
+		organization=frappe.local.site,
+		account=user,
+		operation=CREATE_OPERATION,
+		key=read_idempotency_header(),
+		payload=merged_request_payload({"doctype": doctype, "name": name}),
+		action=lambda: _insert_link(target, user),
+	)
 
 
 def _by_token(token):
