@@ -16,7 +16,7 @@ from platform_core.sdk.webhooks import WebhookSender
 class TestWebhookDelivery(unittest.TestCase):
 	def setUp(self):
 		self.key = secrets.token_bytes(32)
-		self.request = Mock()
+		self.request = Mock(return_value=Mock(status_code=200))
 		self.sender = WebhookSender(self.key, request=self.request)
 
 	def deliver(self, body):
