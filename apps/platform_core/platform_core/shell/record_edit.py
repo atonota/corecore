@@ -61,7 +61,7 @@ def read_values(raw: object) -> dict[str, Any]:
 			invalid()
 		try:
 			raw = json.loads(raw)
-		except ValueError, RecursionError:
+		except (ValueError, RecursionError):
 			invalid()
 	if not isinstance(raw, dict) or not raw or len(raw) > MAX_VALUES:
 		invalid()
