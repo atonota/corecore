@@ -17,7 +17,7 @@ class TurkishSearchTest(unittest.TestCase):
 		self.assertEqual(fold_search_text("İzmir", "tr-TR"), fold_search_text("izmir", "tr-TR"))
 
 	def test_cc_158_b_dotless_and_dotted_i_stay_apart(self):
-		# Dotless I pairs with ı, so it never matches the dotted i in Turkish.
+		# In Turkish the dotless capital I pairs with the dotless i, never with the dotted i.
 		self.assertFalse(search_text_matches("isparta", "ISPARTA", "tr-TR"))
 		self.assertFalse(search_text_matches("I", "izmir", "tr-TR"))
 		self.assertFalse(search_text_matches("ılık", "İLİK", "tr-TR"))
@@ -25,7 +25,7 @@ class TurkishSearchTest(unittest.TestCase):
 		self.assertTrue(search_text_matches("ISPARTA", "ısparta", "tr"))
 
 	def test_query_and_title_use_the_same_rule(self):
-		# A decomposed İ (I with a combining dot) reads the same as the composed letter.
+		# A capital I with a combining dot above reads the same as the composed dotted capital I.
 		self.assertTrue(search_text_matches("İzmir", "izmir", "tr-TR"))
 		self.assertTrue(search_text_matches("  izmir ", "Yeni İzmir Yolu", "tr-TR"))
 		self.assertEqual(fold_search_text("IĞDIR ÇİĞ ŞÖĞÜ", "tr-TR"), "ığdır çiğ şöğü")

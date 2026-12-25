@@ -37,7 +37,7 @@ COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
-# Turkish and Azerbaijani pair dotted İ with i and dotless I with ı.
+# Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
 DOTTED_I_CASE = {"İ": "i", "I": "ı"}
 SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
 
@@ -100,8 +100,8 @@ def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
 def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 	"""Search form of a text: small letters by the language's case rule (CC-158).
 
-	In Turkish "İzmir" becomes "izmir" and "IRMAK" becomes "ırmak". A language without its own rule
-	uses the Unicode default. Composed and decomposed forms of a letter give the same result.
+	In Turkish the dotted capital I becomes i and the dotless capital I becomes the dotless i. A
+	language without its own rule uses the Unicode default. Composed and decomposed forms of a letter give the same result.
 	"""
 	if not isinstance(raw_text, str):
 		raise ValueError("The search text must be text.")
