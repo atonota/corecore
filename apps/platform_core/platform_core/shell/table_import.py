@@ -5,7 +5,7 @@ A user sends the text of a table file, for example a CSV file saved by a spreads
 preview reads it and answers three questions:
 
 1. Which field does each column header belong to? A header matches the field label, the label in
-   the user's language or the field name. Turkish case rules apply, so "İL" matches "il".
+   the user's language or the field name. The case rules of the session language apply.
 2. Does each cell hold a value of the field's type? A wrong value is reported with its row number.
 3. Which rows could be imported?
 
