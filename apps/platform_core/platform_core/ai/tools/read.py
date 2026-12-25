@@ -167,10 +167,10 @@ class FieldSummarizer:
 				"content": json.dumps({"content_role": "data", "text": text}, ensure_ascii=False),
 			},
 		]
-		result = self.complete(route, messages, tools=[])
-		if result["tool_calls"]:
+		completion = self.complete(route, messages, tools=[])
+		if completion["tool_calls"]:
 			raise ToolDenied("unexpected_tool_call", _("The summary requested a tool.", context=CONTEXT))
-		return envelope.stamp({"summary": result["text"]}, f"DocType: {doctype}")
+		return envelope.stamp({"summary": completion["text"]}, f"DocType: {doctype}")
 
 
 def summarize_field(doctype: str, name: str, fieldname: str) -> dict:
