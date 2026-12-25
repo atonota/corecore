@@ -33,6 +33,8 @@ PRICE = "30000.00"
 LAST_DAY = "2026-12-29"
 ACCESS_ENDS_AT = datetime(2026, 12, 30, tzinfo=ZoneInfo("Europe/Istanbul")).timestamp()
 PLAN_ACTIVE_SUBJECT = "Your plan is active"
+# A fake app subscription key. The fake Press handler accepts any value.
+APP_KEY = "fake-app-key"
 
 
 def notification(token, conversation_id, reference="ref-cc-p174"):
@@ -84,7 +86,7 @@ class PlanRightCase(unittest.TestCase):
 		)
 		sys.modules["frappe"].form_dict = {
 			"cmd": "press_tr.renewal.get_subscription_info",
-			"secret_key": "key",
+			"secret_key": APP_KEY,
 		}
 
 	def start_plan_payment(self):
@@ -103,7 +105,7 @@ class SuccessfulPaymentOpensTheRight(PlanRightCase):
 
 		self.assertEqual(webhook(), {"processed": True, "replayed": False})
 
-		plan_status = self.renewal.get_subscription_info("key")
+		plan_status = self.renewal.get_subscription_info(APP_KEY)
 		self.assertEqual(plan_status["plan"], PLAN)
 		self.assertEqual(plan_status["enabled"], 1)
 		self.assertEqual(plan_status["period_end"], LAST_DAY)
@@ -112,7 +114,7 @@ class SuccessfulPaymentOpensTheRight(PlanRightCase):
 		self.assertEqual([mail["subject"] for mail in self.fake.mails], [PLAN_ACTIVE_SUBJECT])
 
 	def test_without_paid_period_press_answer_is_kept(self):
-		plan_status = self.renewal.get_subscription_info("key")
+		plan_status = self.renewal.get_subscription_info(APP_KEY)
 
 		self.assertEqual(plan_status["plan"], "press-tr-trial")
 		self.assertEqual(plan_status["enabled"], 0)
@@ -138,7 +140,7 @@ class FailedRightKeepsPaymentOpen(PlanRightCase):
 		self.assertEqual(self.fake.committed.get(PERIOD, {}), {})
 		self.assertEqual(self.fake.committed[WEBHOOK]["ref-cc-p174"]["processed"], 0)
 		self.assertEqual(self.fake.errors, ["Plan right could not be opened"])
-		self.assertEqual(self.renewal.get_subscription_info("key")["plan"], "press-tr-trial")
+		self.assertEqual(self.renewal.get_subscription_info(APP_KEY)["plan"], "press-tr-trial")
 
 	def test_notice_after_failure_opens_the_right_once(self):
 		_form, webhook = self.start_plan_payment()
@@ -153,7 +155,7 @@ class FailedRightKeepsPaymentOpen(PlanRightCase):
 		self.assertEqual(webhook(), {"processed": True, "replayed": True})
 
 		self.assertEqual(len(self.fake.committed[PERIOD]), 1)
-		self.assertEqual(self.renewal.get_subscription_info("key")["plan"], PLAN)
+		self.assertEqual(self.renewal.get_subscription_info(APP_KEY)["plan"], PLAN)
 		self.assertEqual([mail["subject"] for mail in self.fake.mails], [PLAN_ACTIVE_SUBJECT])
 
 
