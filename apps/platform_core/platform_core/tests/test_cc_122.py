@@ -52,10 +52,10 @@ class TestFieldTranslation(unittest.TestCase):
 		response = trial.run(self.complete)
 
 		self.assertFalse(response["isError"], response)
-		result = response["structuredContent"]
-		self.assertEqual(result["translation"], "Hello {name}, the parcel is on its way.")
-		self.assertEqual(result["placeholders"], ["{name}"])
-		self.assertEqual(result["target_language"], "en")
+		translated = response["structuredContent"]
+		self.assertEqual(translated["translation"], "Hello {name}, the parcel is on its way.")
+		self.assertEqual(translated["placeholders"], ["{name}"])
+		self.assertEqual(translated["target_language"], "en")
 		self.assertEqual(response["_meta"]["content_role"], "data")
 		route, messages = self.complete.call_args.args
 		self.assertEqual(route, "cc-122")
