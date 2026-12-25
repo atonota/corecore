@@ -128,11 +128,11 @@ class CurrencyExchangeRates:
 		return RateQuote(Decimal(str(row["exchange_rate"])), on_date, f"Currency Exchange {row['name']}")
 
 
-def _decimal(value, name: str) -> Decimal:
-	if isinstance(value, (bool, float)):
+def _decimal(raw_number, name: str) -> Decimal:
+	if isinstance(raw_number, (bool, float)):
 		raise ValueError(f"The {name} must be exact, not a float.")
 	try:
-		number = Decimal(value) if isinstance(value, (Decimal, int, str)) else None
+		number = Decimal(raw_number) if isinstance(raw_number, (Decimal, int, str)) else None
 	except InvalidOperation:
 		number = None
 	if number is None or not number.is_finite():
