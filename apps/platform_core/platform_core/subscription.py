@@ -88,10 +88,10 @@ def _press_info(app: str) -> dict | None:
 
 
 def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
-	info = _press_info(app)
-	if info is None:
+	subscription_info = _press_info(app)
+	if subscription_info is None:
 		return None
-	return info["plan"], bool(info["enabled"]), not info["enabled"]
+	return subscription_info["plan"], bool(subscription_info["enabled"]), not subscription_info["enabled"]
 
 
 _PERIOD = "PLT Subscription Period"
@@ -121,10 +121,14 @@ class _SubscriptionPeriods:
 	def renew(self, period_id):
 		if not isinstance(period_id, str) or not period_id.strip() or len(period_id) > 140:
 			return
-		info = self.provider(self.app)
-		if not info or not info["enabled"] or info.get("period_id") != period_id:
+		subscription_info = self.provider(self.app)
+		if (
+			not subscription_info
+			or not subscription_info["enabled"]
+			or subscription_info.get("period_id") != period_id
+		):
 			return
-		start, end = info.get("period_start"), info.get("period_end")
+		start, end = subscription_info.get("period_start"), subscription_info.get("period_end")
 		if type(start) is not int or type(end) is not int or not 0 < start < end <= 253402300799:
 			return
 		if start != self.end():
