@@ -147,6 +147,9 @@ paths:
         `fields` names them. Hidden, password, masked and higher permission level fields
         are never exported. Naming such a field in fields, filters or sort answers 403.
         The record id is treated the same way when it is built from such a field.
+        Fields governed by `shell_field_sensitivity` are masked in exported cells so raw
+        identity numbers never enter the CSV file, and naming such a field in filters or
+        sort answers 403 (CC-164).
         The first row holds the column labels. A text cell that starts with =, +, -, @,
         tab or carriage return is prefixed with a single quote, so a spreadsheet does not
         run it. Numbers stay numbers.
@@ -272,6 +275,9 @@ paths:
         name parent, parenttype and parentfield with the = operator, and the parent
         parameter must equal parenttype. The parent DocType, the parent record and the
         table field must be readable. Every requested, filter and order field must be readable.
+        When `shell_field_sensitivity` marks a field as sensitive, restricted roles receive
+        only the permitted trailing digits in the returned rows and cannot filter or sort by
+        that field (CC-164).
         The request accepts the current browser session cookie.
       parameters:
         - name: doctype
@@ -403,7 +409,9 @@ paths:
         changes. The reply is 409 with `VersionConflictError`, a message that tells the
         member to open the latest version, and the `conflict` object. Changes are never
         merged. Only plain fields that the member may write are accepted; child table,
-        layout and higher permission level fields answer 400 or 403.
+        layout and higher permission level fields answer 400 or 403. A role whose view of a
+        sensitive field is masked cannot overwrite that field, and masked display text is
+        rejected (CC-164).
         The form may also send `schema_version`, the value that getSharedSchema returned
         when the form was built (CC-85). The server compares it with the current field
         definition before any other check of the values. When the definition changed, nothing

@@ -19,6 +19,7 @@ import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
 from platform_core.shell.schema_version import schema_version
+from platform_core.shell.session_locale import IdentityViewMasker
 from platform_core.version_check import update_with_version
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -106,11 +107,17 @@ def check_schema_version(doctype: str, name: str, user: str, sent: str, values: 
 	)
 
 
-def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
+def check_writable(
+	doctype: str,
+	user: str,
+	values: dict[str, Any],
+	view_masker: IdentityViewMasker | None = None,
+) -> None:
 	"""Allow only plain fields of this DocType that the member may write."""
 	meta = frappe.get_meta(doctype)
 	if meta.istable:
 		invalid()
+	masker = IdentityViewMasker() if view_masker is None else view_masker
 	for fieldname in values:
 		field = meta.get_field(fieldname)
 		if (
@@ -121,7 +128,12 @@ def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
 			or field.fieldtype in NO_VALUE_FIELDS
 		):
 			invalid()
+		if masker.rule_for(doctype, fieldname) is not None and masker.is_masked_placeholder(
+			values[fieldname]
+		):
+			invalid()
 	writable = set(get_permitted_fields(doctype, user=user, permission_type="write", ignore_virtual=True))
+	writable -= masker.masked_fields_for_view(doctype, values.keys(), user)
 	if not writable.issuperset(values):
 		frappe.throw(
 			frappe._("You cannot change one of these fields.", context="shell.record_edit"),

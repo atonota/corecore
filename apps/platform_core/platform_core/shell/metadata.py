@@ -9,6 +9,7 @@ from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.metadata_policy import MetadataPolicy, load_metadata_policy, verified_mobile_request
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.serialization import digest, project_meta
+from platform_core.shell.session_locale import IdentityViewMasker
 
 TABLE_FIELD_TYPES = {"Table", "Table MultiSelect"}
 
@@ -147,6 +148,7 @@ def visible_schema(
 	restricted_doctype = meta.name in policy.restricted_doctypes
 	masked = {item.fieldname for item in meta.fields if item.get("mask")}
 	writable -= {item.fieldname for item in meta.get_masked_fields(parenttype)}
+	writable -= IdentityViewMasker().masked_fields_for_view(meta.name, writable, user)
 	restricted = {
 		field.fieldname
 		for field in meta.fields

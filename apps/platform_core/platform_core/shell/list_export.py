@@ -25,6 +25,7 @@ from pydantic import ValidationError as QueryValidationError
 from platform_core.shell.collection import FIELD_PATTERN, InvalidSummaryQuery, filter_rows
 from platform_core.shell.metadata import TABLE_FIELD_TYPES, get_doctype
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
+from platform_core.shell.session_locale import IdentityViewMasker
 
 MAX_ROWS = 5000
 MAX_FIELDS = 50
@@ -156,7 +157,9 @@ def cell(stored):
 	return safe_text(cstr(stored))
 
 
-def export_list(query: ExportQuery, user: str) -> None:
+def export_list(
+	query: ExportQuery, user: str, view_masker: IdentityViewMasker | None = None
+) -> None:
 	"""Put the CSV file of the readable rows into the Frappe response."""
 	schema = get_doctype(query.doctype, user)["schema"]
 	doctype = schema["name"]
@@ -169,12 +172,20 @@ def export_list(query: ExportQuery, user: str) -> None:
 		frappe.get_hooks("permission_query_conditions") or {},
 	):
 		raise frappe.PermissionError
+	masker = IdentityViewMasker() if view_masker is None else view_masker
 	fields = exportable_fields(schema)
+	docfield_names = {field.fieldname for field in meta.fields}
+	masked_export_fields = masker.masked_fields_for_export(doctype, docfield_names, user)
+	unmasked_fields = {
+		fieldname: field_meta
+		for fieldname, field_meta in fields.items()
+		if fieldname not in masked_export_fields
+	}
 	allowed = set(fields) | set(STANDARD_COLUMNS)
-	with_name = name_is_exportable(meta.autoname, fields)
+	with_name = name_is_exportable(meta.autoname, unmasked_fields)
 	if not with_name:
 		allowed.discard("name")
-	known = {field.fieldname for field in meta.fields} | set(STANDARD_COLUMNS)
+	known = docfield_names | set(STANDARD_COLUMNS)
 
 	columns = (
 		requested_columns(query.fields, known, allowed)
@@ -184,8 +195,9 @@ def export_list(query: ExportQuery, user: str) -> None:
 	if not columns:
 		invalid_query()
 	conditions = filter_rows(query.filters, doctype)
-	check_fields([condition[0] for condition in conditions], known, allowed)
-	check_fields([query.sort], known, allowed)
+	filter_and_sort_allowed = allowed - masked_export_fields
+	check_fields([condition[0] for condition in conditions], known, filter_and_sort_allowed)
+	check_fields([query.sort], known, filter_and_sort_allowed)
 
 	tie_break = "name" if with_name else "creation"
 	rows = frappe.get_list(
@@ -200,6 +212,14 @@ def export_list(query: ExportQuery, user: str) -> None:
 	)
 	truncated = len(rows) > query.limit
 	rows = rows[: query.limit]
+	if masked_export_fields & set(columns):
+		rows = [
+			tuple(
+				masker.mask_field_for_export(doctype, column_name, stored, user)
+				for column_name, stored in zip(columns, row, strict=False)
+			)
+			for row in rows
+		]
 	text_bytes = 0
 	for count, row in enumerate(rows):
 		text_bytes += sum(len(cstr(stored).encode()) for stored in row)
