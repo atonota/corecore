@@ -66,7 +66,7 @@ BACKGROUND_QUEUE = "long"
 DEFAULT_SLOTS = 2
 DEFAULT_COMPANY_LIMIT = 1
 
-__all__ = ["attach_file", "job_queue", "job_status", "lock_end", "run_bulk_job"]
+__all__ = ["attach_file", "job_queue", "job_status", "lock_end", "row_results", "run_bulk_job"]
 
 
 def job_queue(method: str) -> CompanyJobQueue:
@@ -110,11 +110,30 @@ def run_bulk_job(
 	name = open_job(scope, digest({"rows": rows}), len(rows))
 	# list-limit: the rows of one job. The request already holds every row, so the count is known.
 	finished = set(frappe.get_all(ROW_DOCTYPE, filters={"job": name, "status": DONE}, pluck="row_key"))
-	for row_key, row in zip(row_keys, rows, strict=True):
-		if row_key in finished:
-			continue
-		run_row(name, row_key, row, process_row)
+	try:
+		for row_key, row in zip(row_keys, rows, strict=True):
+			if row_key in finished:
+				continue
+			run_row(name, row_key, row, process_row)
+	except BaseException:
+		release_job(name)
+		raise
 	return close_job(name)
+
+
+def release_job(name: str) -> None:
+	"""A run that stops half way undoes its open row and frees the job, so a retry resumes at once.
+
+	The job stays `running` with the results of its finished rows. A worker that dies without this
+	step leaves the lock, and the lock ends after `LOCK_SECONDS`.
+	"""
+	try:
+		frappe.db.rollback()
+		frappe.db.set_value(JOB_DOCTYPE, name, "lock_expires_at", None, update_modified=False)
+		frappe.db.commit()
+	except Exception:
+		# The original stop matters more. The lock still ends after `LOCK_SECONDS`.
+		frappe.log_error(title="Bulk job lock was not released")
 
 
 def job_status(*, endpoint: str, key: str | None, organization: str, account: str) -> dict:
@@ -136,6 +155,21 @@ def job_status(*, endpoint: str, key: str | None, organization: str, account: st
 		"failed_row_keys": failed_row_keys,
 		"attachments": frappe.db.count("File", attachment_filters(name)),
 	}
+
+
+def row_results(*, endpoint: str, key: str | None, organization: str, account: str) -> list[dict]:
+	"""The stored result of each row of a job: its key, its status and the record it made."""
+	scope = checked_scope(endpoint=endpoint, key=key, organization=organization, account=account)
+	name = key_name(**scope)
+	if not frappe.db.exists(JOB_DOCTYPE, name):
+		frappe.throw(_("Not found"), frappe.DoesNotExistError)
+	# list-limit: the rows of one job. A job has at most the rows of one request.
+	return frappe.get_all(
+		ROW_DOCTYPE,
+		filters={"job": name},
+		fields=["row_key", "status", "result_doctype", "result_name"],
+		order_by="row_key asc",
+	)
 
 
 def attach_file(

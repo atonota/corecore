@@ -242,28 +242,31 @@ class NotificationAccessPolicy:
 			return False
 		user = recipient.strip()
 		organization = self._site_organization()
-		if organization and user != "Administrator":
+		# Company sites require a record. Keep unscoped mail for sites without a company (CC-190).
+		if record is None:
+			return not organization
+		if not organization:
+			return False
+		if user != "Administrator":
 			if not self._db.exists(
 				"PLT Organization Membership",
 				{"user": user, "organization": organization, "status": "active"},
 			):
 				return False
-		if record is not None:
-			doctype, docname = record
-			if (
-				not isinstance(doctype, str)
-				or not doctype.strip()
-				or not isinstance(docname, str)
-				or not docname.strip()
-			):
-				return False
-			try:
-				return bool(self._has_permission(doctype.strip(), "read", doc=docname.strip(), user=user))
-			except frappe.DoesNotExistError:
-				if hasattr(frappe, "clear_last_message"):
-					frappe.clear_last_message()
-				return False
-		return True
+		doctype, docname = record
+		if (
+			not isinstance(doctype, str)
+			or not doctype.strip()
+			or not isinstance(docname, str)
+			or not docname.strip()
+		):
+			return False
+		try:
+			return bool(self._has_permission(doctype.strip(), "read", doc=docname.strip(), user=user))
+		except frappe.DoesNotExistError:
+			if hasattr(frappe, "clear_last_message"):
+				frappe.clear_last_message()
+			return False
 
 	def _site_organization(self) -> str:
 		configured = self._site_config.get("keycloak_organization_id")
@@ -608,3 +611,15 @@ def send_notification(
 		channels=(EMAIL_CHANNEL,),
 	)
 	return EMAIL_CHANNEL in delivery.delivered_channels
+
+
+def send_event_notifications(
+	*, candidates: Iterable[str], doctype: str, name: str, event_key: str, notification: dict, args: dict
+) -> int:
+	"""Queue one message per eligible user in the event's audience."""
+	return sum(
+		send_notification(
+			recipient=user, event_key=event_key, notification=notification, args=args, record=(doctype, name)
+		)
+		for user in dict.fromkeys(candidates)
+	)

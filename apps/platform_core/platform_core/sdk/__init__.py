@@ -121,6 +121,9 @@ class Registry:
 TEXT_SUGGEST_TYPES = frozenset({"Data", "Small Text", "Text"})
 REFERENCE_SUGGEST_TYPES = frozenset({"Link", "Dynamic Link"})
 SUGGEST_FIELD_TYPES = TEXT_SUGGEST_TYPES | REFERENCE_SUGGEST_TYPES
+EXTRACTION_SUGGEST_TYPES = TEXT_SUGGEST_TYPES | frozenset(
+	{"Long Text", "Int", "Long Int", "Float", "Currency", "Percent", "Check", "Select", "Date"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,11 +134,19 @@ class FieldPolicy:
 
 	def describe(self, field, sensitive: bool, choices: tuple[dict[str, str], ...] = ()) -> dict | None:
 		"""Return an authorised field descriptor without record values."""
-		name = field.fieldname
-		if not name or name not in self.readable or field.hidden or sensitive:
+		name = getattr(field, "fieldname", None)
+		if (
+			not isinstance(name, str)
+			or not name
+			or name not in self.readable
+			or bool(getattr(field, "hidden", False))
+			or bool(getattr(field, "mask", False))
+			or sensitive
+		):
 			return None
-		editable = name in self.writable and not field.read_only
-		if field.fieldtype == "Select":
+		editable = name in self.writable and not bool(getattr(field, "read_only", False))
+		fieldtype = getattr(field, "fieldtype", None)
+		if fieldtype == "Select":
 			suggest = editable and name in self.allowed and bool(choices)
 			return {
 				"field": name,
@@ -143,43 +154,95 @@ class FieldPolicy:
 				"mode": "suggest" if suggest else "manual",
 				"choices": [dict(choice) for choice in choices],
 			}
-		suggest = editable and name in self.allowed and field.fieldtype in SUGGEST_FIELD_TYPES
+		suggest = editable and name in self.allowed and fieldtype in SUGGEST_FIELD_TYPES
 		return {"field": name, "editable": bool(editable), "mode": "suggest" if suggest else "manual"}
+
+
+def _ai_fields(kind: str) -> frozenset[str]:
+	"""Fields the site opened to AI suggestions with `sdk_ai_fields`."""
+	import frappe
+
+	site_conf = getattr(frappe, "conf", None)
+	config = (site_conf.get("sdk_ai_fields") if hasattr(site_conf, "get") else None) or {}
+	allowed = config.get(kind, []) if isinstance(config, dict) else []
+	if not isinstance(allowed, (list, tuple, set, frozenset)):
+		return frozenset()
+	return frozenset(name for name in allowed if isinstance(name, str))
+
+
+class DocumentSchemaService:
+	"""Build field descriptors from server document permissions without exposing record values."""
+
+	def __init__(self, field_rules, policy_rules):
+		for required_method in ("get_meta", "readable", "writable", "is_personal"):
+			if not callable(getattr(field_rules, required_method, None)):
+				raise TypeError(f"DocumentSchemaService requires field_rules.{required_method}.")
+		for required_method in ("is_closed_by_app", "is_framework_doctype", "is_secret_field"):
+			if not callable(getattr(policy_rules, required_method, None)):
+				raise TypeError(f"DocumentSchemaService requires policy_rules.{required_method}.")
+		self.field_rules = field_rules
+		self.policy_rules = policy_rules
+
+	def build(self, doc) -> list[dict]:
+		import frappe
+
+		kind = getattr(doc, "doctype", None)
+		session_user = getattr(getattr(frappe, "session", None), "user", None)
+		blocked = (
+			self.policy_rules.READ_BLOCKED
+			| self.policy_rules.WRITE_BLOCKED
+			| self.policy_rules.ADMIN_DOCTYPES
+		)
+		if (
+			not session_user
+			or session_user == "Guest"
+			or not isinstance(kind, str)
+			or not kind
+			or kind in blocked
+		):
+			return []
+		if not frappe.has_permission(kind, ptype="read", doc=doc):
+			return []
+		meta = self.field_rules.get_meta(kind)
+		if (
+			self.policy_rules.is_closed_by_app(kind)
+			or self.policy_rules.is_framework_doctype(meta)
+			or bool(getattr(meta, "istable", False))
+		):
+			return []
+		writable_names = (
+			set(self.field_rules.writable(meta))
+			if frappe.has_permission(kind, ptype="write", doc=doc)
+			else set()
+		)
+		readable_names = set(self.field_rules.readable(meta))
+		masked_finder = getattr(meta, "get_masked_fields", None)
+		if callable(masked_finder):
+			readable_names -= {getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
+		rules = FieldPolicy(frozenset(readable_names), frozenset(writable_names), _ai_fields(kind))
+		option_factory = getattr(self.field_rules, "select_option_service", None)
+		option_service = option_factory() if callable(option_factory) else None
+		nodes = []
+		for field in getattr(meta, "fields", ()):
+			is_sensitive = (
+				bool(getattr(field, "mask", False))
+				or self.policy_rules.is_secret_field(field)
+				or self.field_rules.is_personal(field)
+			)
+			choices = ()
+			if getattr(field, "fieldtype", None) == "Select" and option_service is not None:
+				choices = tuple(opt.as_choice() for opt in option_service.current_options(kind, field))
+			node = rules.describe(field, is_sensitive, choices)
+			if node:
+				nodes.append(node)
+		return nodes
 
 
 def schema(doc) -> list[dict]:
 	"""Read permissions from the server document, never from the client."""
-	import frappe
 	from platform_core.ai import fields, policy
 
-	kind = doc.doctype
-	if frappe.session.user == "Guest" or kind in policy.READ_BLOCKED | policy.WRITE_BLOCKED | policy.ADMIN_DOCTYPES:
-		return []
-	if not frappe.has_permission(kind, ptype="read", doc=doc):
-		return []
-	meta = fields.get_meta(kind)
-	if policy.is_closed_by_app(kind) or policy.is_framework_doctype(meta) or meta.istable:
-		return []
-	writable = fields.writable(meta) if frappe.has_permission(kind, ptype="write", doc=doc) else set()
-	config = frappe.conf.get("sdk_ai_fields") or {}
-	allowed = config.get(kind, []) if isinstance(config, dict) else []
-	rules = FieldPolicy(frozenset(fields.readable(meta)), frozenset(writable),
-		frozenset(allowed) if isinstance(allowed, list) else frozenset())
-	option_factory = getattr(fields, "select_option_service", None)
-	option_service = option_factory() if callable(option_factory) else None
-	nodes = []
-	for field in meta.fields:
-		choices = ()
-		if field.fieldtype == "Select" and option_service is not None:
-			choices = tuple(opt.as_choice() for opt in option_service.current_options(kind, field))
-		node = rules.describe(
-			field,
-			policy.is_secret_field(field) or fields.is_personal(field),
-			choices,
-		)
-		if node:
-			nodes.append(node)
-	return nodes
+	return DocumentSchemaService(fields, policy).build(doc)
 
 
 def _meta_field(doc, fieldname: str):
@@ -263,6 +326,8 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 			"record": record_id,
 			"version": expected_version,
 		}
+	if keys == {"table", "row", "field", "record"}:
+		return _preview_cell_reference(doc, reply, expected_version)
 	raise ValueError("Geçersiz öneri")
 
 
@@ -299,6 +364,109 @@ class FieldSuggestions:
 		finally:
 			if self._latest.get(fieldname) is request:
 				del self._latest[fieldname]
+
+
+def _cell_address(doc, table: str, row: str, fieldname: str):
+	"""Check the site allow list for a child cell and fix it by table, row identity and field."""
+	from platform_core.ai import fields
+
+	if not all(isinstance(part, str) and part.strip() and len(part) <= 140 for part in (table, row, fieldname)):
+		raise ValueError("Geçersiz hücre")
+	if not _is_suggestable_cell(doc, table, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	return fields.CellAddress(table=table, row=row, field=fieldname)
+
+
+def _is_suggestable_cell(doc, table: str, fieldname: str) -> bool:
+	"""A cell opens to suggestions only when the site lists it as `table.field` for the parent DocType."""
+	import frappe
+
+	if not any(node["field"] == table and node["editable"] for node in schema(doc)):
+		return False
+	config = frappe.conf.get("sdk_ai_fields") or {}
+	allowed = config.get(doc.doctype, []) if isinstance(config, dict) else []
+	return isinstance(allowed, list) and f"{table}.{fieldname}" in allowed
+
+
+def _cell_denial(denial) -> Exception:
+	if getattr(denial, "code", None) == "not_found":
+		return LookupError("Hedef satır bulunamadı")
+	return PermissionError("Alan öneriye kapalı")
+
+
+def _preview_cell_reference(doc, reply: dict, expected_version: str) -> dict:
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	record_id = reply["record"]
+	if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
+		raise ValueError("Geçersiz kayıt")
+	try:
+		cell = _cell_address(doc, reply["table"], reply["row"], reply["field"])
+		target_doctype, candidates, row = fields.reference_suggestion_service().accessible_cell_candidates(
+			doc, cell
+		)
+	except ToolDenied as denial:
+		raise _cell_denial(denial) from denial
+	if not target_doctype or record_id not in {candidate.record_id for candidate in candidates}:
+		raise PermissionError("İlişkili kayıt erişilebilir değil")
+	return {
+		"type": "cell-reference-preview",
+		"table": cell.table,
+		"row": cell.row,
+		"idx": fields.row_position(row),
+		"field": cell.field,
+		"target": target_doctype,
+		"record": record_id,
+		"version": expected_version,
+	}
+
+
+def suggest_cell_reference(doc, table: str, row: str, fieldname: str, *, selector=None) -> dict:
+	"""Suggest a record for one child table cell. The row is fixed by its `name`, never by position.
+
+	The answer is matched with the current row after the model call. A deleted row raises
+	`LookupError`, so the suggestion can never land on another row. Nothing is saved.
+	"""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	try:
+		cell = _cell_address(doc, table, row, fieldname)
+	except ToolDenied as denial:
+		raise _cell_denial(denial) from denial
+	service = fields.reference_suggestion_service(selector)
+	version = str(getattr(doc, "modified", "") or "")
+	reply = {
+		"type": "cell-reference-suggestion",
+		"table": cell.table,
+		"row": cell.row,
+		"field": cell.field,
+		"approval_required": True,
+		"version": version,
+	}
+	try:
+		suggestion = service.suggest_cell(doc, cell) if service.selector is not None else None
+		if suggestion is not None and _is_suggestable_cell(doc, table, fieldname):
+			return {
+				**reply,
+				"idx": suggestion.idx,
+				"target": suggestion.target_doctype,
+				"record": suggestion.record_id,
+				"candidates": list(suggestion.candidates),
+			}
+		if not _is_suggestable_cell(doc, table, fieldname):
+			raise PermissionError("Alan öneriye kapalı")
+		target_doctype, candidates, current_row = service.accessible_cell_candidates(doc, cell)
+	except ToolDenied as denial:
+		raise _cell_denial(denial) from denial
+	return {
+		**reply,
+		"idx": fields.row_position(current_row),
+		"target": target_doctype,
+		"record": None,
+		"candidates": [candidate.record_id for candidate in candidates],
+	}
 
 
 def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
@@ -348,3 +516,136 @@ def suggest_option(doc, fieldname: str, expected_version: str, *, hint: str = ""
 
 	active_service = fields.select_option_service() if service is None else service
 	return active_service.suggest(doc, fieldname, expected_version, hint=hint)
+
+
+def _suggestable(doc, fieldname) -> bool:
+	return any(node["field"] == fieldname and node["mode"] == "suggest" for node in schema(doc))
+
+
+def complete(doc, fieldname: str, text: str, cursor: int, completer=None) -> dict:
+	"""Suggest one completion at the cursor. The record is not changed here.
+
+	Only a field in suggest mode sends text to the model. The answer is a preview. The user
+	approves it, and the existing suggestion flow saves it.
+	"""
+	from platform_core.ai import fields
+
+	empty = {"type": "text-completion", "field": fieldname, "suggestions": []}
+	if not isinstance(fieldname, str) or not _suggestable(doc, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	field = fields.get_meta(doc.doctype).get_field(fieldname)
+	completer = completer if completer is not None else fields.site_completer()
+	if field is None or completer is None:
+		return empty
+	suggestion = fields.TextCompletionService(completer).suggest(field, text, cursor)
+	# Check access again after the model call. Permissions may change while it runs.
+	if suggestion is None or not _suggestable(doc, fieldname):
+		return empty
+	return dict(empty, suggestions=[suggestion])
+
+
+def site_file_extractor():
+	"""The site's extractor, or None when the site chose none or chose one no app permits.
+
+	An installed app permits an extractor by listing its path in the `ai_file_extractors` hook.
+	The site picks one of them with `ai_file_extractor` in its configuration.
+	"""
+	import frappe
+
+	path = (getattr(frappe, "conf", None) or {}).get("ai_file_extractor")
+	if not isinstance(path, str) or not path.strip():
+		return None
+	if path not in (frappe.get_hooks("ai_file_extractors") or []):
+		return None
+	extractor = frappe.get_attr(path)
+	return extractor if callable(extractor) else None
+
+
+def _file_suggestable(doc, fieldname: str) -> bool:
+	from platform_core.ai import fields
+
+	if fieldname not in _ai_fields(doc.doctype):
+		return False
+	field = fields.get_meta(doc.doctype).get_field(fieldname)
+	if field is None or field.fieldtype not in fields.FILE_SUGGESTION_TYPES:
+		return False
+	return any(node["field"] == fieldname and node["editable"] for node in schema(doc))
+
+
+def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> dict:
+	"""Suggest one field value from a file the user may read. The record is not changed.
+
+	The field must be editable and open to AI suggestions. The user must be able to read the
+	file. Otherwise the file is not read and the extractor does not run. The answer names the
+	source page. The user approves it, and the existing suggestion flow saves it.
+	"""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	empty = {"type": "file-suggestion", "field": fieldname, "suggestions": []}
+	if not isinstance(fieldname, str) or not _file_suggestable(doc, fieldname):
+		raise PermissionError("Field is closed to suggestions")
+	try:
+		attachment = fields.readable_attachment(file_name)
+	except ToolDenied:
+		raise PermissionError("File is not readable") from None
+	extractor = extractor if extractor is not None else site_file_extractor()
+	if extractor is None:
+		return empty
+	field = fields.get_meta(doc.doctype).get_field(fieldname)
+	suggestion = fields.FileValueExtractionService(extractor).suggest(field, attachment)
+	# Check access again after extraction. Permissions and shares may change while it runs.
+	if (
+		suggestion is None
+		or not _file_suggestable(doc, fieldname)
+		or not fields.attachment_readable(file_name)
+	):
+		return empty
+	return dict(
+		empty,
+		suggestions=[
+			{"value": suggestion.suggested, "source": {"file": attachment.name, "page": suggestion.page}}
+		],
+	)
+
+
+def _configured_ai_fields(doctype: str) -> frozenset[str]:
+	import frappe
+
+	config = frappe.conf.get("sdk_ai_fields") or {}
+	allowed = config.get(doctype, []) if isinstance(config, dict) else []
+	if not isinstance(allowed, list):
+		return frozenset()
+	return frozenset(entry for entry in allowed if isinstance(entry, str))
+
+
+def _is_extractable_field(doc, fieldname: str) -> bool:
+	if not isinstance(fieldname, str) or fieldname not in _configured_ai_fields(doc.doctype):
+		return False
+	if not any(node["editable"] and node["field"] == fieldname for node in schema(doc)):
+		return False
+	field = _meta_field(doc, fieldname)
+	return field is not None and getattr(field, "fieldtype", None) in EXTRACTION_SUGGEST_TYPES
+
+
+def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> dict:
+	"""Extract a field candidate and separate low-confidence or unverified outputs for review."""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	if not _is_extractable_field(doc, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	service = (
+		fields.field_extraction_service()
+		if extractor is None
+		else fields.field_extraction_service(extractor)
+	)
+	try:
+		outcome = service.extract(doc, fieldname, source_text)
+	except ToolDenied as denial:
+		if denial.code in ("invalid_arguments", "unexpected_tool_call", "protocol_error"):
+			raise ValueError(str(denial)) from denial
+		raise PermissionError("Alan öneriye kapalı") from denial
+	if not _is_extractable_field(doc, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	return outcome.to_dict()
