@@ -90,7 +90,7 @@ class MemoryCache:
 	def get(self, key):
 		return None
 
-	def set(self, key, value, *args, **kwargs):
+	def set(self, key, entry, *args, **kwargs):
 		# Cooldowns and model circuits are not part of these cases (CC-151).
 		pass
 

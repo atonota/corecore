@@ -12,7 +12,7 @@ from platform_core.model_gateway import adapters, gateway, providers
 
 # The real client, kept before any case replaces it. It maps provider failures (CC-147).
 REAL_CLIENT_COMPLETE = providers.ProviderClient.complete
-SAMPLE_SECRET = "fixture-secret-cc151"
+LEAK_MARKER = "fixture-marker-cc151"
 
 
 class LeakyProvider(providers.ModelProvider):
@@ -21,7 +21,7 @@ class LeakyProvider(providers.ModelProvider):
 	capabilities = frozenset({providers.TEXT})
 
 	def send(self, model, request, **options):
-		raise RuntimeError(f"503 from https://provider.invalid with key {SAMPLE_SECRET}")
+		raise RuntimeError(f"503 from https://provider.invalid with key {LEAK_MARKER}")
 
 	def to_result(self, model, raw):
 		raise AssertionError("never reached")
@@ -197,7 +197,7 @@ class ModelCircuitTests(unittest.TestCase):
 		self.assertEqual(answers[3], {"error": "provider_unavailable", "retry_after": gateway.COOLDOWN})
 		self.assertEqual(local.response.http_status_code, 503)
 		self.assertEqual(local.response_headers["Retry-After"], str(gateway.COOLDOWN))
-		self.assertNotIn(SAMPLE_SECRET, repr(answers))
+		self.assertNotIn(LEAK_MARKER, repr(answers))
 		self.assertNotIn("provider.invalid", repr(answers))
 		failure_codes = {call.kwargs.get("failure_code") for call in gateway.ledger.finish.call_args_list}
 		self.assertEqual(failure_codes, {"upstream"})
