@@ -139,10 +139,9 @@ def _require_retention_manager():
 
 
 def _usage_retention_days():
-	key = "model_gateway_usage_retention_days"
-	if key not in frappe.conf:
+	if "model_gateway_usage_retention_days" not in frappe.conf:
 		return RETENTION_DAYS
-	days = frappe.conf[key]
+	days = frappe.conf["model_gateway_usage_retention_days"]
 	if isinstance(days, str) and re.fullmatch(r"[0-9]{1,5}", days):
 		days = int(days)
 	if type(days) is not int or not RETENTION_DAYS <= days <= 36_500:

@@ -35,8 +35,8 @@ class UsageRetentionTest(unittest.TestCase):
 		query = MagicMock()
 		query.run.return_value = [
 			SimpleNamespace(name=name, modified=self.now)
-			for name, (attempted, result) in self.rows.items()
-			if name in names and attempted < cutoff and result not in filters["result"][1]
+			for name, (attempted, usage_status) in self.rows.items()
+			if name in names and attempted < cutoff and usage_status not in filters["result"][1]
 		]
 		return query
 
