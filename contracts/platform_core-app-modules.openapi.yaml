@@ -101,6 +101,12 @@ paths:
         Every refused call gets 403 and `PermissionError`. The response does not say why.
         Only POST is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
         The action owns its data changes. This endpoint adds no change of its own.
+        Each call has its own time budget (CC-66). The module declares it per action in milliseconds
+        in the `app_module_action_time_budgets` hook, for example `{"list_tags": 50}`.
+        The value must be a whole number from 1 to 10000. A missing or invalid value means 2000 milliseconds.
+        The server measures the action with a monotonic clock. A late answer is not returned.
+        The request gets 504 and `ModuleTimeBudgetExceeded`, and Frappe rolls back the request's writes.
+        One call's time never counts against another call, even when one module calls another.
       x-yikici: false
       security:
         - frappeSession: []
@@ -151,6 +157,11 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+        "504":
+          description: The action ran longer than its time budget (CC-66). Its answer is dropped. The `exc_type` value is `ModuleTimeBudgetExceeded`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.call:
     post:
       tags: [modules]
@@ -183,6 +194,12 @@ paths:
         No HTTP request is sent to another server. An unknown action reaches no external server.
         The module's records live in the module's own doctypes. The core does not store them.
         Only POST is accepted. The limit is 120 requests per minute per signed-in user.
+        Each call has its own time budget (CC-66). The module declares it per action in milliseconds
+        in the `app_module_action_time_budgets` hook, for example `{"list_tags": 50}`.
+        The value must be a whole number from 1 to 10000. A missing or invalid value means 2000 milliseconds.
+        The server measures the action with a monotonic clock. A late answer is not returned.
+        The request gets 504 and `ModuleTimeBudgetExceeded`, and Frappe rolls back the request's writes.
+        One call's time never counts against another call, even when one module calls another.
       x-yikici: true
       security:
         - frappeSession: []
@@ -225,6 +242,11 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           description: The signed-in user sent more than 120 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "504":
+          description: The action ran longer than its time budget (CC-66). Its answer is dropped. The `exc_type` value is `ModuleTimeBudgetExceeded`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

@@ -11,6 +11,7 @@ from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
 	LocalModuleDispatcher,
+	MonotonicClock,
 	ModuleCommand,
 	ModuleSettings,
 	ModuleSetup,
@@ -29,8 +30,8 @@ def compatibility_service() -> CoreCompatibility:
 
 
 def module_dispatcher() -> LocalModuleDispatcher:
-	"""Build the production dispatcher. It runs module handlers in this process."""
-	return LocalModuleDispatcher()
+	"""Build the production dispatcher. It runs module handlers in this process with a time budget."""
+	return LocalModuleDispatcher(MonotonicClock())
 
 
 def manifest_service() -> AppManifestService:
@@ -65,7 +66,8 @@ def call_action(module: str, action: str):
 			raise frappe.PermissionError
 		registry = Registry.current()
 		method = registry.check_permission(module, action)
-		return method()
+		# CC-66: an SDK module action gets its own time budget too.
+		return module_dispatcher().within_budget(module.partition(".")[0], action, method)
 	except PermissionError as error:
 		raise frappe.PermissionError from error
 
