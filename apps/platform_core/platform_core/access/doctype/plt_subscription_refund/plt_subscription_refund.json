@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 00:20:00.000000",
+ "description": "Immutable record of a refund applied against an original subscription payment.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "refund_key",
+  "payment_number",
+  "refund_amount",
+  "remaining_amount"
+ ],
+ "fields": [
+  {
+   "description": "Unique idempotency key or generated identifier of this subscription refund.",
+   "fieldname": "refund_key",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Refund Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Identifier of the original subscription payment being refunded.",
+   "fieldname": "payment_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Payment Number",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Refunded amount as exact two-decimal text.",
+   "fieldname": "refund_amount",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Refund Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Remaining refundable balance of the payment right after this refund.",
+   "fieldname": "remaining_amount",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remaining Amount",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 00:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access",
+ "name": "PLT Subscription Refund",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

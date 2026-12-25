@@ -1538,3 +1538,32 @@ The DNS record does not hold the current verification value.,DNS kaydında günc
 Request a new verification value for this domain.,Bu alan adı için yeni doğrulama değeri isteyin.,platform_core.net
 This domain belongs to another site.,Bu alan adı başka bir siteye ait.,platform_core.net
 The DNS service is not set up.,DNS hizmeti ayarlanmamış.,platform_core.net
+PLT Tax Invoice,Vergi Faturası,DocType
+Invoice Number,Fatura Numarası,PLT Tax Invoice
+Issued On,Düzenlenme Tarihi,PLT Tax Invoice
+Currency,Para Birimi,PLT Tax Invoice
+Gross Amount,Brüt Tutar,PLT Tax Invoice
+Frozen Snapshot JSON,Donmuş Kopya JSON,PLT Tax Invoice
+PLT Tax Refund,Vergi İadesi,DocType
+Idempotency Key,Tekillik Anahtarı,PLT Tax Refund
+Request Digest,İstek Özeti,PLT Tax Refund
+Invoice Number,Fatura Numarası,PLT Tax Refund
+Refund Number,İade Numarası,PLT Tax Refund
+Issued On,Düzenlenme Tarihi,PLT Tax Refund
+Currency,Para Birimi,PLT Tax Refund
+Net Amount,Net Tutar,PLT Tax Refund
+Tax Amount,Vergi Tutarı,PLT Tax Refund
+Gross Amount,Brüt Tutar,PLT Tax Refund
+Refunded Line IDs JSON,İade Edilen Satır Kimlikleri JSON,PLT Tax Refund
+Refund Snapshot JSON,İade Kopyası JSON,PLT Tax Refund
+PLT Subscription Refund,Abonelik İadesi,DocType
+Refund Key,İade Anahtarı,PLT Subscription Refund
+Payment Number,Ödeme Numarası,PLT Subscription Refund
+Refund Amount,İade Tutarı,PLT Subscription Refund
+Remaining Amount,Kalan Tutar,PLT Subscription Refund
+An issued invoice cannot be modified.,Düzenlenen fatura değiştirilemez.,platform_core.billing
+An issued invoice cannot be renamed.,Düzenlenen fatura yeniden adlandırılamaz.,platform_core.billing
+An issued invoice cannot be deleted.,Düzenlenen fatura silinemez.,platform_core.billing
+A recorded refund cannot be modified.,Kaydedilen iade değiştirilemez.,platform_core.billing
+A recorded refund cannot be renamed.,Kaydedilen iade yeniden adlandırılamaz.,platform_core.billing
+A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.billing
