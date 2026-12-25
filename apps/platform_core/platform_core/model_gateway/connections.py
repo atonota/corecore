@@ -407,7 +407,9 @@ def _probe(api, account, provider):
 	except adapters.GatewayError as failure:
 		return check_status(failure.code), None
 	try:
-		count = adapters.list_models(endpoint, timeout=CHECK_TIMEOUT, connect_timeout=CHECK_CONNECT_TIMEOUT)
+		count = adapters.list_models(
+			endpoint.resolved(), timeout=CHECK_TIMEOUT, connect_timeout=CHECK_CONNECT_TIMEOUT
+		)
 	except adapters.GatewayError as failure:
 		return check_status(failure.code), None
 	return "connected", count

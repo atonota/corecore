@@ -88,8 +88,12 @@ class HttpProvider(ModelProvider):
 	capabilities = frozenset({TEXT, TOOLS, JSON_SCHEMA})
 
 	def send(self, model, request, **options):
+		endpoint = self.endpoint
+		if isinstance(endpoint, adapters.Endpoint):
+			# The key is read only now, on the site of the request (CC-144).
+			endpoint = endpoint.resolved()
 		return adapters.complete(
-			self.endpoint,
+			endpoint,
 			model,
 			request.messages,
 			request.limit,

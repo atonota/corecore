@@ -190,6 +190,16 @@ class CompanyKeyIsolationTests(unittest.TestCase):
 				credentials.SecretRef(SITE_A, API_A).reveal()
 		self.assertEqual(sandbox.reads, [])
 
+	def test_unresolved_reference_never_goes_into_a_request(self):
+		with CompanySandbox(SITE_A, API_A) as sandbox:
+			endpoint = sandbox.target.endpoint()
+			with self.assertRaises(adapters.GatewayError) as failure:
+				adapters.complete(endpoint, "fixture-model-id", MESSAGES, 8)
+		self.assertEqual(failure.exception.code, "configuration")
+		self.assertFalse(failure.exception.may_be_billed)
+		self.assertEqual(sandbox.sent, [])
+		self.assertEqual(sandbox.reads, [])
+
 	def test_connection_without_authentication_carries_no_reference(self):
 		target = _target(API_A)
 		target.api.auth_type = "none"
