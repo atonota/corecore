@@ -438,19 +438,23 @@ def validate_archive_name(archive_id: str) -> str:
 
 
 def read_regular_bytes(path: Path, max_bytes: int) -> bytes:
-    """Read a bounded regular file without following a symbolic link."""
+    """Read a bounded regular file in chunks without following a symbolic link."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
             metadata = os.fstat(stream.fileno())
             if not stat.S_ISREG(metadata.st_mode):
                 raise ExportError("Archive path must be a regular file")
-            content = stream.read(max_bytes + 1)
+            if metadata.st_size > max_bytes:
+                raise ExportError("Backup file exceeds the configured size limit")
+            collected = bytearray()
+            while chunk := stream.read(64 * 1024):
+                collected.extend(chunk)
+                if len(collected) > max_bytes:
+                    raise ExportError("Backup file exceeds the configured size limit")
     except OSError:
         raise ExportError("Local backup file cannot be read safely") from None
-    if len(content) > max_bytes:
-        raise ExportError("Backup file exceeds the configured size limit")
-    return content
+    return bytes(collected)
 
 
 def build_archive_bytes(archive_id: str, records: list[dict[str, object]]) -> bytes:
@@ -575,10 +579,16 @@ class ArchiveVerifier:
                     extracted = archive.extractfile(member_header)
                     if extracted is None:
                         raise ExportError("Backup archive entry cannot be read")
-                    body = extracted.read(self.max_bytes + 1)
-                    if len(body) != member_header.size:
+                    entry_bytes = bytearray()
+                    while chunk := extracted.read(64 * 1024):
+                        entry_bytes.extend(chunk)
+                        if len(entry_bytes) > self.max_bytes:
+                            raise ExportError(
+                                "Backup archive entry exceeds the size limit"
+                            )
+                    if len(entry_bytes) != member_header.size:
                         raise ExportError("Backup archive entry is truncated")
-                    members[member_header.name] = body
+                    members[member_header.name] = bytes(entry_bytes)
         except tarfile.TarError:
             raise ExportError("Backup archive structure is corrupted") from None
         if set(members) != ARCHIVE_MEMBERS:
