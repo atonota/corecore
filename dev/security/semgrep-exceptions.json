@@ -51,7 +51,7 @@
     "apps/press_tr/press_tr/mcp/history.py"
   ],
   "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "25 Aralık 2026. CC-17 plan ödemesi iyzico.py ve hooks.py dosyalarını değiştirdi. iyzico.py onaylarının satırları yenilendi. Plan dönemi kaydı için yeni onay eklendi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "reviewNote": "CC-31: hooks.py gained one before_request entry for press_tr.press_identity.share_links.guard_share_link. Semgrep with dev/security/fixtures/rules.yaml found nothing in hooks.py or share_links.py. Existing findings keep the same rules, lines and reasons. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

@@ -274,6 +274,8 @@ user_data_fields = [
 before_request = [
 	"press_tr.ansible_bridge.activate",
 	"press_tr.press_identity.request_policy.before_request",
+	# CC-31: a share link of a closed company shows no record.
+	"press_tr.press_identity.share_links.guard_share_link",
 ]
 before_job = ["press_tr.ansible_bridge.activate"]
 
