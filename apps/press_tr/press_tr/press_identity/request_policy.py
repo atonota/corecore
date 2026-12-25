@@ -29,6 +29,7 @@ GUEST_METHODS = (
 	# Tenant sites call these over the private network (O-55, O-65). A site-bound secret authorizes them.
 	"press_tr.api.support.redeem_tenant_session",
 	"press_tr.api.support.check_tenant_session",
+	"press_tr.renewal.get_subscription_info",
 	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
 	# raw body is checked before any record is read or written. The method is rate limited.
 	"press_tr.api.billing.iyzico_webhook",
@@ -95,6 +96,7 @@ CUSTOMER_METHODS = (
 	"press_tr.api.site_setup.request_company_site",
 	# CC-70: the same team owner or admin reads the steps of the own request.
 	"press_tr.api.site_setup.company_site_progress",
+	"press_tr.renewal.stop_renewal",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -121,6 +123,7 @@ PUBLIC_NAMES = {
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
 }
 
 
@@ -265,6 +268,7 @@ def before_request():
 			*SUPPORT_METHODS,
 			*ADMIN_METHOD,
 			*CUSTOMER_METHODS,
+			"press.api.developer.marketplace.get_subscription_info",
 		)
 	)
 	# White label B4 (AJA-5417): the browser calls the guest and account methods by public names.

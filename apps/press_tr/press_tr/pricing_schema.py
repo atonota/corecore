@@ -10,6 +10,16 @@ from press_tr.pricing import NOTICE_TYPE
 def sync_pricing_fields():
 	create_custom_fields(
 		{
+			"Subscription": [
+				{
+					"fieldname": "nonrenewal_period_end",
+					"fieldtype": "Date",
+					"label": "Last Paid Day",
+					"insert_after": "enabled",
+					"read_only": 1,
+					"no_copy": 1,
+				},
+			],
 			"Site Plan": [
 				{
 					"fieldname": "price_try",

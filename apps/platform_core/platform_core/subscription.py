@@ -49,6 +49,7 @@ class PlanSnapshot:
 	suspended: bool
 	payment_due_at: float | None = None
 	due_invalid: bool = False
+	access_ends_at: float | None = None
 
 
 class SubscriptionGateClock:
@@ -270,7 +271,9 @@ def _generation() -> str:
 
 
 def _cache_key(app: str, generation: str) -> str:
-	return f"{_CACHE_PREFIX}:{generation}:{app}"
+	# A snapshot taken before a last-minute cancellation cannot cross Turkish midnight.
+	day = datetime.fromtimestamp(time(), ZoneInfo("Europe/Istanbul")).date()
+	return f"{_CACHE_PREFIX}:{generation}:{app}:{day}"
 
 
 def subscription_update_hook() -> None:
@@ -369,6 +372,10 @@ def _press_info(app: str, post_request=None) -> dict | None:
 	plan = subscription_info.get("plan")
 	enabled = subscription_info.get("enabled")
 	if not isinstance(plan, str) or not plan or enabled not in (0, 1):
+		return None
+	# CC-20: a stopped renewal ends paid access at this exclusive Unix timestamp in seconds.
+	end = subscription_info.get("access_ends_at")
+	if end is not None and type(end) not in (int, float):
 		return None
 	return subscription_info
 
@@ -497,6 +504,11 @@ def _decode_snapshot(cached) -> PlanSnapshot | None:
 	if isinstance(cached, PlanSnapshot):
 		return cached
 	if isinstance(cached, tuple):
+		if len(cached) == 6:
+			plan, subscribed, suspended, payment_due_at, due_invalid, access_ends_at = cached
+			return PlanSnapshot(
+				plan, bool(subscribed), bool(suspended), payment_due_at, bool(due_invalid), access_ends_at
+			)
 		if len(cached) == 5:
 			plan, subscribed, suspended, payment_due_at, due_invalid = cached
 			return PlanSnapshot(plan, bool(subscribed), bool(suspended), payment_due_at, bool(due_invalid))
@@ -506,13 +518,16 @@ def _decode_snapshot(cached) -> PlanSnapshot | None:
 	return None
 
 
-def _encode_snapshot(snapshot: PlanSnapshot) -> tuple[str | None, bool, bool, float | None, bool]:
+def _encode_snapshot(
+	snapshot: PlanSnapshot,
+) -> tuple[str | None, bool, bool, float | None, bool, float | None]:
 	return (
 		snapshot.plan,
 		snapshot.subscribed,
 		snapshot.suspended,
 		snapshot.payment_due_at,
 		snapshot.due_invalid,
+		snapshot.access_ends_at,
 	)
 
 
@@ -536,6 +551,7 @@ class PressSubscriptionProvider:
 			suspended=not subscription_info["enabled"],
 			payment_due_at=payment_due_at,
 			due_invalid=due_invalid,
+			access_ends_at=subscription_info.get("access_ends_at"),
 		)
 
 	def snapshot(self, app: str) -> PlanSnapshot:
@@ -711,6 +727,10 @@ class SubscriptionGate:
 			and current_time >= _periods(app, settings).end()
 		):
 			subscribed = False
+		end = snapshot.access_ends_at
+		if end is not None and not current_time < end:
+			# CC-20: a cached paid snapshot cannot outlive the end of a stopped renewal.
+			subscribed, suspended = False, True
 		trial_ended = managed and _trial_ended(app, settings, snapshot.plan, current_time)
 
 		free_plan = settings.get("free_plan")

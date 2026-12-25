@@ -51,7 +51,8 @@
     "apps/press_tr/press_tr/mcp/history.py",
     "apps/press_tr/press_tr/press_identity/doctype/ptr_team_invitation/ptr_team_invitation.json",
     "apps/press_tr/press_tr/press_identity/doctype/ptr_team_invitation/ptr_team_invitation.py",
-    "apps/press_tr/press_tr/press_identity/team_invitations.py"
+    "apps/press_tr/press_tr/press_identity/team_invitations.py",
+    "apps/press_tr/press_tr/renewal.py"
   ],
   "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
   "reviewNote": "23 Aralık 2026. CC-71 site_setup.py dosyasını değiştirdi. Dosya yeniden incelendi. Yeni bulgu çıkmadı. SetupRequests.reserve satırı 74'ten 81'e kaydı. Yeni adımlar ignore_permissions kullanmaz. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
@@ -337,6 +338,24 @@
       "path": "apps/press_tr/press_tr/site_setup.py",
       "line": 81,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 14,
+      "reason": "CC-20. The endpoint rejects guests. team_admin verifies human identity, CSRF, request fields and the owner or admin role. The locked Marketplace App subscription must belong to that session team."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 28,
+      "reason": "CC-20. Customers cannot edit Press Subscription records. After the locked team and app checks, only the last paid day is assigned, from the current team invoice. No caller-supplied date or plan is saved."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 32,
+      "reason": "CC-20. The private tenant endpoint rejects empty keys and extra fields. Press DeveloperApiHandler resolves an enabled subscription by its secret key. Only that subscription supplies the plan and deadline. The customer edge exposes no route to this method."
     }
   ],
   "additionalReviews": [

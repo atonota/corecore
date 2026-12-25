@@ -2216,6 +2216,30 @@
         "GET"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.renewal.stop_renewal",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/renewal.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.renewal.get_subscription_info",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/renewal.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
     }
   ],
   "overrides": [
@@ -2521,6 +2545,22 @@
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "subscription.stop_renewal",
+      "target": "press_tr.renewal.stop_renewal",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "press.api.developer.marketplace.get_subscription_info",
+      "target": "press_tr.renewal.get_subscription_info",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "upstream-patch",
       "version": "0.1.0"
     }
   ]

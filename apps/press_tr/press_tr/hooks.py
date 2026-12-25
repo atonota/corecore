@@ -325,6 +325,7 @@ doc_events = {
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
 extend_doctype_class = {
+	"Subscription": ["press_tr.renewal.SubscriptionPeriod"],
 	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
@@ -332,6 +333,7 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+	"press.api.developer.marketplace.get_subscription_info": "press_tr.renewal.get_subscription_info",
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.
 	# The edge opens only these names (deploy/compose/site.caddy.template, O-55).
@@ -357,6 +359,7 @@ override_whitelisted_methods = {
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	# CC-70: the panel shows the setup progress through a neutral name.
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
