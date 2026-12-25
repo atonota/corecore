@@ -1397,3 +1397,6 @@ Company response times belong only to the active company site.,Şirket yanıt s�
 Response time query accepts no parameters.,Yanıt süresi sorgusu parametre kabul etmez.,
 Only a company administrator may read response times.,Yanıt sürelerini yalnız şirket yöneticisi okuyabilir.,
 No company site is active for this request.,Bu istek için etkin bir şirket sitesi yok.,
+Module {0} does not declare its version.,{0} modülü sürümünü bildirmiyor.,platform_core.shell
+Module {0} is not on the organisation's approved list.,{0} modülü kurumun onaylı listesinde yok.,platform_core.shell
+Version {1} of module {0} is not approved. Approved versions: {2}.,{0} modülünün {1} sürümü onaylı değil. Onaylı sürümler: {2}.,platform_core.shell

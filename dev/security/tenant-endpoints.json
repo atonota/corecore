@@ -1379,6 +1379,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "Per-company server response-time summary of CC-25 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active company's calculated request durations."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.check_module_approval",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-67). Compares the module's code version with the organisation's approved list. Writes nothing. No panel call."
     }
   ],
   "desk": [

@@ -375,6 +375,81 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.check_module_approval:
+    get:
+      tags: [modules]
+      operationId: checkAppModuleApproval
+      summary: Compares a module's code version with the organisation's approved list (CC-67).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be an app on the bench of the site. Another name gets 403 and `PermissionError`.
+        The organisation keeps its list in the site config under `approved_extensions`.
+        The list maps a module name to its approved versions, for example `{"label_notes": ["1.0.0"]}`.
+        The server reads the module's `__version__` from its code on the bench.
+        The version is approved only when the list names the module and that exact version.
+        A site without `approved_extensions` has no list yet. Every module is approved there and `approved_versions` is `null`.
+        A value that is not a name-to-versions object approves no module.
+        The core apps `frappe` and `platform_core` are always approved.
+        The same check runs as a `before_app_install` hook in every install of a module.
+        An unapproved name or version stops the install there with 417 and `UnapprovedExtensionError`. The site gets no record of it.
+        The check also runs as a `before_migrate` hook for each installed module whose code version changed.
+        An unapproved new version stops the migration before patches and the doctype sync.
+        The site keeps its recorded version and the module stays open.
+        This endpoint only reads. It does not install and does not change the site.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: App name of the module on the bench, for example `label_notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The comparison. `message` is present only when the version is not approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, version, approved_versions, approved]
+                    properties:
+                      module: {type: string}
+                      version: {type: [string, "null"], description: The `__version__` of the module's code. `null` when none can be read.}
+                      approved_versions:
+                        type: [array, "null"]
+                        items: {type: string}
+                        description: The approved versions of this module on the list. `null` when the site has no list.
+                      approved: {type: boolean}
+                      message: {type: string, description: Translated reason when the version is not approved.}
+              examples:
+                approved:
+                  value:
+                    message: {module: label_notes, version: 1.0.0, approved_versions: [1.0.0], approved: true}
+                unapproved:
+                  value:
+                    message:
+                      module: label_notes
+                      version: 2.0.0
+                      approved_versions: [1.0.0]
+                      approved: false
+                      message: "Version 2.0.0 of module label_notes is not approved. Approved versions: 1.0.0."
+        "403":
+          description: No session, no System Manager role, or the module is not an app on the bench. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.run_module_setup:
     post:
       tags: [modules]
