@@ -318,6 +318,15 @@
       "evidence": "System Manager only (CC-53). Closes or opens a module without deleting its records. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-63). Counts the doctypes and records of a module before removal. Writes nothing. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.run_module_setup",
       "methods": [
         "POST"

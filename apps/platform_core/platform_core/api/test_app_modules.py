@@ -15,6 +15,7 @@ from platform_core.api.app_modules import (
 	check_module_approval,
 	check_module_install,
 	get_manifest,
+	preview_module_removal,
 	register_module_fields,
 	run_module_setup,
 	run_module_upgrade,
@@ -162,6 +163,24 @@ class TestAppModules(TestCase):
 		):
 			unwrap(set_module_setting)("foreign_app", "color", "red")
 		settings.assert_not_called()
+
+	def test_preview_module_removal_guest_denied(self):
+		with patch("platform_core.api.app_modules.removal_preview") as preview:
+			self._guest_denied(preview_module_removal, "own_app")
+		preview.assert_not_called()
+
+	def test_preview_module_removal_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch("platform_core.shell.app_modules.frappe.only_for"),
+			patch("platform_core.shell.app_modules._", lambda message, **kwargs: message),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.removal_preview") as preview,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(preview_module_removal)("foreign_app")
+		preview.assert_not_called()
 
 	def test_run_module_setup_guest_denied(self):
 		with patch("platform_core.api.app_modules.module_setup") as setup:

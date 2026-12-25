@@ -612,6 +612,54 @@ class ModuleUpgrade:
 		}
 
 
+# CC-63: a site owner sees the effect of a module before removing it. The preview only reads.
+class SiteModuleRecords:
+	"""Read the doctypes of a module and count their records in the current site's database."""
+
+	def doctypes(self, app: str) -> list[str]:
+		"""Return the record doctypes of the module's module definitions, sorted by name."""
+		# list-limit: the module definitions of one installed application, fixed by its code.
+		modules = frappe.get_all("Module Def", filters={"app_name": app}, pluck="name")
+		if not modules:
+			return []
+		# A child table row belongs to its parent record. Single and virtual doctypes keep no rows.
+		# list-limit: the document types of one installed application, fixed by its code.
+		return frappe.get_all(
+			"DocType",
+			filters={"module": ["in", modules], "istable": 0, "issingle": 0, "is_virtual": 0},
+			pluck="name",
+			order_by="name asc",
+		)
+
+	def count(self, doctype: str) -> int:
+		return frappe.db.count(doctype)
+
+
+class ModuleRemovalPreview:
+	"""Count what a module keeps on the current site. The record source comes through the constructor."""
+
+	def __init__(self, records: SiteModuleRecords) -> None:
+		if records is None:
+			raise TypeError("ModuleRemovalPreview needs a record source.")
+		self._records = records
+
+	def preview(self, app: str) -> dict:
+		if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed():
+			_deny()
+		doctypes = [
+			{"doctype": doctype, "records": int(self._records.count(doctype))}
+			for doctype in self._records.doctypes(app)
+		]
+		return {
+			"module": app,
+			"enabled": app not in closed_modules(),
+			"read_only": True,
+			"doctype_count": len(doctypes),
+			"record_count": sum(entry["records"] for entry in doctypes),
+			"doctypes": doctypes,
+		}
+
+
 # CC-57: each module keeps its own settings. A module declares its setting names and defaults in
 # the `app_module_settings` dict of its own hooks.py. A stored value lives in site_config.json under
 # a key that carries the site and the module name, for example "alfa.example:notes:color".
