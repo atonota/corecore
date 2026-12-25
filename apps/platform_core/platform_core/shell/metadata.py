@@ -7,6 +7,7 @@ from frappe.permissions import has_permission, is_system_user
 from platform_core.shell.cache import permission_version
 from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.metadata_policy import MetadataPolicy, load_metadata_policy, verified_mobile_request
+from platform_core.shell.schema_version import schema_version
 from platform_core.shell.serialization import digest, project_meta
 
 TABLE_FIELD_TYPES = {"Table", "Table MultiSelect"}
@@ -82,10 +83,12 @@ def shared_schema(payload: dict) -> dict:
 	"""Convert authorized metadata to the fixed-key definition object.
 
 	Field order follows the DocType. Hidden fields, such as system fields, never appear.
+	`schema_version` names the stored field definition. The form sends it back with a save (CC-85).
 	"""
 	schema = payload["schema"]
 	return {
 		"doctype": schema["name"],
+		"schema_version": schema_version(frappe.get_meta(schema["name"])),
 		"fields": [
 			{
 				"fieldname": field["fieldname"],

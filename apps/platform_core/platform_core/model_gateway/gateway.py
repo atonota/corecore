@@ -437,7 +437,7 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 				candidate, current, outbound, timeout, provider_deadline, log, provider_class
 			)
 		except Denied as failure:
-			if failure.code in {"gateway_unavailable", "provider_timeout"}:
+			if failure.code in {"data_policy_denied", "gateway_unavailable", "provider_timeout"}:
 				raise
 			last_denial = failure
 			continue
