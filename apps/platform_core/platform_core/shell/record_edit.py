@@ -13,6 +13,7 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core.shell.error_response import error_response_service
 from platform_core.version_check import update_with_version
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -98,18 +99,26 @@ def save_record(user: str) -> dict[str, str]:
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
 	check_writable(doctype, user, values)
-	try:
-		return update_with_version(
-			doctype,
-			name,
-			version,
-			values,
-			message=frappe._(
-				"Another member changed this record after you opened it. Open the latest version and save again.",
-				context="shell.record_edit",
-			),
-		)
-	except frappe.PermissionError:
-		# The detailed permission message may identify another organization.
-		frappe.clear_messages()
-		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	service = error_response_service()
+	service.validate_field_values(frappe.get_meta(doctype), values)
+
+	def _persist() -> dict[str, str]:
+		try:
+			return update_with_version(
+				doctype,
+				name,
+				version,
+				values,
+				message=frappe._(
+					"Another member changed this record after you opened it. Open the latest version and save again.",
+					context="shell.record_edit",
+				),
+			)
+		except frappe.PermissionError:
+			# The detailed permission message may identify another organization.
+			clear = getattr(frappe, "clear_messages", None)
+			if callable(clear):
+				clear()
+			frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+
+	return service.run("collection.save_record", _persist)

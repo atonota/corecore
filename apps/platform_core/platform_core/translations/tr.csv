@@ -1356,3 +1356,5 @@ Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_cor
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Enter a valid date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde geçerli bir tarih girin.,platform_core.shell
+Correct the highlighted fields and try again.,İşaretlenen alanları düzeltip yeniden deneyin.,platform_core.shell

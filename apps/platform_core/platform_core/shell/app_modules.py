@@ -18,6 +18,7 @@ from frappe.installer import update_site_config
 from frappe.permissions import is_system_user
 from frappe.utils.synchronization import filelock
 
+from platform_core.shell.error_response import ErrorResponseService, error_response_service
 from platform_core.shell.native_metadata import website_method_allowed
 
 
@@ -232,6 +233,9 @@ class ModuleCommand:
 class LocalModuleDispatcher:
 	"""Run the registered handler of a module directly. No HTTP request leaves the server."""
 
+	def __init__(self, error_service: ErrorResponseService | None = None) -> None:
+		self._error_service = error_service if error_service is not None else error_response_service()
+
 	def check_permission(self, command: ModuleCommand):
 		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
 		return InstalledModule(command.module).check_permission("call", command.action)
@@ -239,7 +243,11 @@ class LocalModuleDispatcher:
 	def run(self, module_action, command: ModuleCommand):
 		"""Call the checked handler directly with the command's values."""
 		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
-		return module_action(**frappe.get_newargs(module_action, dict(command.params)))
+		arguments = frappe.get_newargs(module_action, dict(command.params))
+		return self._error_service.run(
+			f"{command.module}.{command.action}",
+			lambda: module_action(**arguments),
+		)
 
 	def dispatch(self, command: ModuleCommand):
 		"""Check and run one command in this process. Server code of a module may call this too."""
