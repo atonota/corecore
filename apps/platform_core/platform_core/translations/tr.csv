@@ -1480,3 +1480,9 @@ This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platf
 You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
 The company is closed permanently and cannot be opened again.,Şirket kalıcı olarak kapatıldı. Şirket yeniden açılamaz.,platform_core.identity
+This plan is not available for this app.,Bu plan bu uygulama için yok.,
+This plan's member limit is not valid.,Bu planın üye sınırı geçersiz.,
+The site has no company setting. Members cannot be counted.,Sitede şirket ayarı yok. Üyeler sayılamıyor.,
+Log in to change the plan.,Planı değiştirmek için giriş yapın.,
+Only the company administrator can change the plan.,Planı yalnız şirket yöneticisi değiştirebilir.,
+This plan allows {0} members and the company has {1} active members. End {2} membership(s) before choosing this plan.,Bu planda en çok {0} üye olabilir. Şirketin {1} etkin üyesi var. Bu planı seçmeden önce {2} üyeliği sonlandırın.,

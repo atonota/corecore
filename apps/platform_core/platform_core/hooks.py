@@ -237,6 +237,8 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
+	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",

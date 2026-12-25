@@ -719,6 +719,12 @@
           "path": "apps/platform_core/platform_core/notification_inbox.py",
           "line": 102,
           "reason": "Refuses Guest and counts only the signed-in member's own Notification Log rows (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/subscription.py",
+          "line": 282,
+          "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
         }
       ],
       "files": [
@@ -758,7 +764,8 @@
         "apps/platform_core/platform_core/shell/tour.py",
         "apps/platform_core/platform_core/identity/staff.py",
         "apps/platform_core/platform_core/identity/company_address.py",
-        "apps/platform_core/platform_core/notification_inbox.py"
+        "apps/platform_core/platform_core/notification_inbox.py",
+        "apps/platform_core/platform_core/subscription.py"
       ]
     }
   ]
