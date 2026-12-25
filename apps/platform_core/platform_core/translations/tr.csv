@@ -942,6 +942,7 @@ Only a System Manager can give or change the role {0}.,{0} rolünü yalnız Syst
 A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,platform_core.identity
 No permission to manage users.,Kullanıcıları yönetme izniniz yok.,platform_core.identity
 "The tenant needs at least one active Tenant Admin. This change would remove the last one.",Şirketin en az bir etkin Kiracı Yöneticisi olmalı. Bu değişiklik son yöneticiyi kaldırır.,platform_core.identity
+You can give only rights you hold. The {0} right on {1} is not yours.,Yalnız sizde olan hakları verebilirsiniz. {1} üzerindeki {0} hakkı sizde yok.,platform_core.identity
 Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,platform_core.identity
 Role profile {0} not found.,{0} rol profili bulunamadı.,platform_core.identity
 The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,platform_core.identity

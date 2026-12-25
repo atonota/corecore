@@ -3069,6 +3069,11 @@ paths:
 
         CC-33: the tenant keeps at least one active “Tenant Admin”. An active admin is an enabled user with the role.
         A change that would take the role from the last active admin gets 409. The user keeps the roles and profiles.
+
+        CC-203: a “Tenant Admin” gives only rights the admin holds. A right is a DocPerm right of a role,
+        or its Custom DocPerm right for a DocType that has such rows. It counts per DocType, level and right.
+        A profile with a right the admin lacks gets 403. The user keeps the roles and profiles.
+        An owner-only right of the admin covers only the same owner-only right. A System Manager is not limited.
       x-yikici: false
       security:
         - frappeSession: []
