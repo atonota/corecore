@@ -246,12 +246,12 @@ class CcP179Sandbox:
 	def run(self, action):
 		"""Run `action` as one web request. Frappe commits at the end or rolls back on error."""
 		try:
-			result = action()
+			outcome = action()
 		except BaseException:
 			self.db.rollback()
 			raise
 		self.db.commit()
-		return result
+		return outcome
 
 	def request(self, action):
 		with self._patches():
@@ -296,7 +296,7 @@ class TestCcP179DurableQuota(unittest.TestCase):
 			except BaseException as error:  # A crash must fail the case, not hang it.
 				failed.append(error)
 
-		workers = [threading.Thread(target=ask) for _ in range(2)]
+		workers = [threading.Thread(target=ask), threading.Thread(target=ask)]
 		# Both requests run on the same site, so the site services are patched once for both.
 		with site._patches():
 			for worker in workers:
