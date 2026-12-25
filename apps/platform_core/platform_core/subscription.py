@@ -224,3 +224,34 @@ def plan_state(app: str) -> dict:
 	"""
 	decision = _decision(app, "", "read")
 	return {"plan": decision["plan"], "state": decision["state"]}
+
+
+def membership_limit() -> int | None:
+	"""The site selects its membership plan with platform_membership_app.
+
+	Unmanaged sites keep their existing behavior. Managed sites require a writable
+	plan with a non-negative integer member_limit, including during a trial.
+	"""
+	app = frappe.conf.get("platform_membership_app")
+	if app is None:
+		return None
+	if isinstance(app, str) and app:
+		current = plan_state(app)
+		state = current["state"]
+		plan = _settings().get(app, {}).get("plans", {}).get(current["plan"]) or {}
+		limit = plan.get("member_limit")
+		if (
+			state["enabled"]
+			and state["subscribed"]
+			and not state["suspended"]
+			and not state["read_only"]
+			and type(limit) is int
+			and limit >= 0
+		):
+			return limit
+	frappe.throw(
+		frappe._(
+			"No active plan with a valid membership limit is available.", context="platform_core.identity"
+		),
+		frappe.ValidationError,
+	)

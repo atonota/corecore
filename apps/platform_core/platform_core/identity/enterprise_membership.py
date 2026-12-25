@@ -402,6 +402,7 @@ def membership_before_insert(doc) -> None:
 
 
 def membership_validate(doc) -> None:
+	before = None
 	if not doc.is_new():
 		before = doc.get_doc_before_save()
 		if before is not None and (before.added_by or "") != (doc.added_by or ""):
@@ -411,6 +412,8 @@ def membership_validate(doc) -> None:
 			)
 	if doc.status != ACTIVE:
 		return
+	if before is None or before.status != ACTIVE or before.organization != doc.organization:
+		_require_membership_place(doc.organization)
 	# BORC(mvp): the one-active-membership rule is checked only here. Two records opened at the same
 	# time can both pass, and the database has no unique constraint. The debt is in the technical
 	# debt table of PROJECT-RECORD.md (AJA-368).
@@ -429,6 +432,34 @@ def membership_validate(doc) -> None:
 				"The user already has an active membership in this organisation: {0}.",
 				context="platform_core.identity",
 			).format(other),
+			frappe.ValidationError,
+		)
+
+
+def _require_membership_place(organization: str) -> None:
+	from platform_core.identity import site_membership
+
+	if organization != site_membership.site_organization():
+		return
+
+	from platform_core import subscription
+
+	limit = subscription.membership_limit()
+	if limit is None:
+		return
+	# Each site has its own database. Lock a stable row even for the first membership.
+	# Frappe holds it through the document write. A locking read sees the latest
+	# committed members even if the request already established a repeatable-read snapshot.
+	if not frappe.db.get_value("DocType", MEMBERSHIP_DOCTYPE, "name", for_update=True):
+		frappe.throw(
+			_("Membership is unavailable.", context="platform_core.identity"), frappe.ValidationError
+		)
+	members = frappe.db.get_values(
+		MEMBERSHIP_DOCTYPE, {"organization": organization, "status": ACTIVE}, ["name"], for_update=True
+	)
+	if len(members) >= limit:
+		frappe.throw(
+			_("The membership limit has been reached.", context="platform_core.identity"),
 			frappe.ValidationError,
 		)
 
