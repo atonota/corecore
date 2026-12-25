@@ -5,11 +5,14 @@ query conditions (PLT Access Rule) and the list filter apply exactly as in the p
 Columns come from the visible schema of `shell.metadata.get_doctype`. Hidden, password and
 restricted fields are never exported, and a filter or sort on them is refused too, so a person
 cannot learn their values from the row order or the row count.
+Text that starts like a formula gets a leading apostrophe, so a spreadsheet shows the text and
+does not run it (CC-194). Numbers stay numbers, and text stays text.
 Contract: `contracts/platform_core-collection.openapi.yaml`.
 """
 
 import json
 import re
+from decimal import Decimal
 from typing import Annotated, Literal
 
 import frappe
@@ -30,6 +33,8 @@ MAX_TEXT_BYTES = 8 * 1024 * 1024
 NAME_PART = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 # Standard columns that every readable record has. They hold no field value of the DocType.
 STANDARD_COLUMNS = ("name", "creation", "modified")
+# A spreadsheet runs a cell as a formula when its text starts with one of these characters.
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
 class ExportQuery(BaseModel):
@@ -133,14 +138,22 @@ def check_fields(names, schema_fields: set[str], allowed: set[str]) -> None:
 		invalid_query()
 
 
+def safe_text(text: str) -> str:
+	"""Put an apostrophe before text that starts like a formula. The text is shown, never run."""
+	return "'" + text if text.startswith(FORMULA_START) else text
+
+
 def cell(stored):
+	"""One CSV cell. A number stays a number. Any other value is written as safe text."""
 	if stored is None:
 		return ""
 	if isinstance(stored, bool):
 		return int(stored)
 	if isinstance(stored, (int, float)):
 		return stored
-	return cstr(stored)
+	if isinstance(stored, Decimal):
+		return float(stored)
+	return safe_text(cstr(stored))
 
 
 def export_list(query: ExportQuery, user: str) -> None:
@@ -194,9 +207,11 @@ def export_list(query: ExportQuery, user: str) -> None:
 			rows, truncated = rows[:count], True
 			break
 	labels = [
-		frappe._("ID", context="shell.list_export")
-		if name == "name"
-		else (fields[name].get("label") if name in fields else None) or name
+		safe_text(
+			frappe._("ID", context="shell.list_export")
+			if name == "name"
+			else (fields[name].get("label") if name in fields else None) or name
+		)
 		for name in columns
 	]
 	table = [labels, *([cell(stored) for stored in row] for row in rows)]
