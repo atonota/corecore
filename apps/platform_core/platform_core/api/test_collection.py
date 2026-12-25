@@ -29,6 +29,7 @@ ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
 LIST_PATH = "/api/method/platform_core.api.collection.list_records"
 SAVE_PATH = "/api/method/platform_core.api.collection.save_record"
+REORDER_PATH = "/api/method/platform_core.api.collection.reorder_rows"
 OWN_ORGANIZATION = "Shell Export Org A"
 OTHER_ORGANIZATION = "Shell Export Org B"
 HIDDEN_VALUE = "hidden-value-7c1e"
@@ -555,6 +556,80 @@ class TestListExport(ShellHTTPFixture):
 				self.assertNotIn(OTHER_ORGANIZATION.encode(), body)
 				frappe.db.rollback()
 				self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "bucket"), "A")
+
+	def ordered_record(self):
+		"""A protected record with two child rows. Only the privileged member may write it (CC-82)."""
+		record = frappe.get_doc(
+			doctype=PROTECTED_DOCTYPE,
+			title="CC82 ordered record",
+			entries=[{"entry": "cc82 first row"}, {"entry": "cc82 second row"}],
+		).insert()
+		frappe.db.commit()
+		self.addCleanup(self.remove_fixture, record.doctype, record.name)
+		return record
+
+	def reorder_rows(self, sid, record, rows):
+		"""Send the versioned row order of CC-82 for the `entries` table of this record."""
+		version = frappe.db.get_value(record.doctype, record.name, "modified")
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		status, _unused_headers, body = self.request(
+			REORDER_PATH,
+			sid,
+			method="POST",
+			data={
+				"doctype": record.doctype,
+				"name": record.name,
+				"version": str(version),
+				"table": "entries",
+				"rows": json.dumps(rows),
+			},
+			headers=headers,
+		)
+		return status, body
+
+	def row_order(self, record):
+		return frappe.get_all(
+			CHILD_DOCTYPE,
+			filters={"parent": record.name, "parenttype": record.doctype},
+			fields=["name", "entry"],
+			order_by="idx asc",
+		)
+
+	def test_reorder_rows_guest_denied(self):
+		record = self.ordered_record()
+		before = self.row_order(record)
+		status, body = self.reorder_rows(None, record, [row.name for row in reversed(before)])
+		self.assertEqual(status, 403, body)
+		self.assertNotIn(b"cc82", body)
+		self.assertEqual(self.row_order(record), before)
+
+	def test_reorder_rows_foreign_data_denied(self):
+		# The reader has no right on the protected DocType. The order must stay as it was.
+		record = self.ordered_record()
+		before = self.row_order(record)
+		status, body = self.reorder_rows(self.reader_sid, record, [row.name for row in reversed(before)])
+		self.assertEqual(status, 403, body)
+		self.assertNotIn(b"cc82", body)
+		self.assertNotIn(b"current_version", body)
+		frappe.db.rollback()
+		self.assertEqual(self.row_order(record), before)
+
+	def test_reorder_rows_writer_moves_rows_with_their_fields(self):
+		record = self.ordered_record()
+		before = self.row_order(record)
+		status, body = self.reorder_rows(self.privileged_sid, record, [row.name for row in reversed(before)])
+		self.assertEqual(status, 200, body)
+		frappe.db.rollback()
+		self.assertEqual(self.row_order(record), list(reversed(before)))
+
+		status, body = self.reorder_rows(self.privileged_sid, record, [before[0].name, before[0].name])
+		self.assertEqual(status, 400, body)
+		frappe.db.rollback()
+		self.assertEqual(self.row_order(record), list(reversed(before)))
 
 	def test_invalid_parameters_are_refused(self):
 		for overrides in (
