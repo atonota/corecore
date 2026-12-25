@@ -273,6 +273,8 @@ The payment amount is not valid.,Ödeme tutarı geçerli değil.,press_tr
 The payment answer does not match this payment.,Ödeme yanıtı bu ödemeyle eşleşmiyor.,press_tr
 This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,press_tr
 We received your payment of {0} TRY. The credit is in your account.,{0} TL ödemenizi aldık. Kredi hesabınıza eklendi.,press_tr
+We received your payment of {0} TRY. Your plan is active for one month.,{0} TL ödemenizi aldık. Planınız bir ay boyunca açık.,press_tr
+This plan cannot be paid online.,Bu plan internetten ödenemez.,press_tr
 One card payment through iyzico. The name is the iyzico conversationId.,iyzico ile yapılan bir kart ödemesi. Kaydın adı iyzico conversationId değeridir.,PTR Iyzico Payment Record
 Team,Takım,PTR Iyzico Payment Record
 Team that pays.,Ödemeyi yapan takım.,PTR Iyzico Payment Record
@@ -282,6 +284,8 @@ Amount,Tutar,PTR Iyzico Payment Record
 Amount requested at checkout.,Ödeme sırasında istenen tutar.,PTR Iyzico Payment Record
 Currency,Para Birimi,PTR Iyzico Payment Record
 Currency of the payment. Only TRY is used.,Ödemenin para birimi. Yalnız TRY kullanılır.,PTR Iyzico Payment Record
+Plan,Plan,PTR Iyzico Payment Record
+Plan this payment buys. Empty for a credit payment.,Bu ödemeyle alınan plan. Kredi ödemesinde boş kalır.,PTR Iyzico Payment Record
 Status,Durum,PTR Iyzico Payment Record
 Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match.,"iyzico'nun kendi yanıtı SUCCESS diyene kadar Pending kalır. Review, ödenen tutarın tutmadığını gösterir.",PTR Iyzico Payment Record
 Token,Token,PTR Iyzico Payment Record
@@ -464,3 +468,16 @@ Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün se
 Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
 "The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
 "This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr
+One paid plan period of a team. One payment gives one period.,Bir takımın ödenmiş bir plan dönemi. Bir ödeme bir dönem verir.,PTR Subscription Period
+Team,Takım,PTR Subscription Period
+Team whose plan is active in this period.,Planı bu dönemde açık olan takım.,PTR Subscription Period
+Plan,Plan,PTR Subscription Period
+Plan that is active in this period.,Bu dönemde açık olan plan.,PTR Subscription Period
+Payment Record,Ödeme Kaydı,PTR Subscription Period
+Payment that bought this period. One payment gives one period.,Bu dönemi alan ödeme. Bir ödeme bir dönem verir.,PTR Subscription Period
+Payment ID,Ödeme Kimliği,PTR Subscription Period
+iyzico transaction identifier of the payment. It is unique.,Ödemenin iyzico işlem kimliği. Bu kimlik tekildir.,PTR Subscription Period
+Period Start,Dönem Başlangıcı,PTR Subscription Period
+First day of the period.,Dönemin ilk günü.,PTR Subscription Period
+Period End,Dönem Sonu,PTR Subscription Period
+Last day of the period.,Dönemin son günü.,PTR Subscription Period

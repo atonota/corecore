@@ -360,6 +360,7 @@ ai_write_closed_doctypes = [
 	"PTR Iyzico Webhook Log",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
+	"PTR Subscription Period",
 ]
 
 fixtures = [
