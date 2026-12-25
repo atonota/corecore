@@ -47,6 +47,19 @@ Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.s
 
 `platform_core.sdk.genui.generate(doc, provider)` model bağdaştırıcısına yalnız öneriye açık alan adlarını verir. Bağdaştırıcı süre sınırını uygular ve süre aşımında `TimeoutError` yükseltir. Bu durumda elle doldurulacak alanlar döner. Gönderilebilecek alan yoksa bağdaştırıcı çağrılmaz. Yanıt geldiğinde sunucu izinleri tekrar denetler.
 
+## Birden çok alan için seçmeli onay
+
+Model birden çok alan için değişiklik önerebilir. Kullanıcı bu değişiklikleri tek tek onaylar.
+
+1. Sunucu `platform_core.ai.fields.offer_field_changes(doc, {"title": "Yeni ad", "priority": "Yüksek"})` çağrısını yapar.
+2. Çağrı her değişikliği alan adıyla ayırır. Her değişiklik "pending" durumunda bekler.
+3. Kullanıcı bazı alanları seçer. Sunucu `decide_field_changes(doc, offer, accepted=["priority"])` çağrısını yapar.
+4. Sunucu yalnız seçilen alanı kayda yazar. Seçilmeyen alanlar "pending" durumunda kalır.
+
+Kullanıcı bütün alanları reddedebilir. Bu durumda `rejected` listesine bütün alanlar girer. Sunucu kayda hiç güncelleme isteği göndermez.
+
+Sunucu her kararda yetkiyi ve alan kuralını yeniden denetler. Kayıt öneriden sonra değiştiyse karar reddedilir. Öneri tek başına kaydı değiştirmez. Alan değerleri günlüğe yazılmaz.
+
 ## Depolama kotası
 
 `StorageQuota` bir sitenin depolama sınırını korur. Ürün kodu her dosya için `upload(boyut, yaz)` çağırır. Sınır ve boyut tam sayı birimdir.
