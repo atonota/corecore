@@ -49,6 +49,7 @@ REAL_FRAPPE = _has_real_frappe()
 
 BILLING_PERIOD = "2026-12"
 ISSUED_ON = "2026-12-01"
+OPERATION_ID = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 
 COMPANY_ALPHA = "org-cc40-alpha"
 SITE_ALPHA = "alpha.example.test"
@@ -475,7 +476,7 @@ class TestCC40CompanyInvoiceDownload(unittest.TestCase):
 			currency="TRY",
 			discount="0",
 			rules=rules,
-			idempotency_key="3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b",
+			idempotency_key=OPERATION_ID,
 			invoice_number="INV-CC40-ISSUE",
 			issued_on=datetime.date(2026, 12, 1),
 			book=book,
