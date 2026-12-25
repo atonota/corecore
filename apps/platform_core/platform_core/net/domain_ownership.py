@@ -260,7 +260,9 @@ class DomainOwnership:
 				_("The DNS record could not be read. Try again later.", context="platform_core.net"),
 				ResolverUnavailable,
 			)
-		if not any(hmac.compare_digest(record_text.strip().encode(), expected.encode()) for record_text in values):
+		if not any(
+			hmac.compare_digest(record_text.strip().encode(), expected.encode()) for record_text in values
+		):
 			frappe.throw(
 				_(
 					"The DNS record does not hold the current verification value.",

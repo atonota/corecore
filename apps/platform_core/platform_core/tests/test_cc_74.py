@@ -112,7 +112,9 @@ class DnsOverHttps:
 			}
 		)
 		name = params["name"]
-		answers = [{"name": name, "type": 16, "data": f'"{record_text}"'} for record_text in self.txt.get(name, [])]
+		answers = [
+			{"name": name, "type": 16, "data": f'"{record_text}"'} for record_text in self.txt.get(name, [])
+		]
 		body = {"Status": 0 if answers else 3, "Answer": answers}
 		return SimpleNamespace(status_code=200, content=json.dumps(body).encode(), json=lambda: body)
 
