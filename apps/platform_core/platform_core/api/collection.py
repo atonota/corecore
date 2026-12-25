@@ -8,6 +8,7 @@ from platform_core.shell.http import require_session
 from platform_core.shell.list_export import export_list as write_export
 from platform_core.shell.list_export import read_query as read_export_query
 from platform_core.shell.record_edit import save_record as save_versioned_record
+from platform_core.subscription import require_export
 
 
 # read_summary applies DocType and field permissions before the permission-aware list query.
@@ -25,7 +26,10 @@ def group_summary() -> dict:
 def export_list() -> None:
 	"""Answer a CSV file of the visible list rows. Hidden and password fields never enter it."""
 	user = require_session()
-	write_export(read_export_query(), user)
+	query = read_export_query()
+	# CC-166: the plan must hold the export capability before any row is read.
+	require_export(query.doctype)
+	write_export(query, user)
 
 
 # read_list checks DocType, parent record and field permissions, then calls frappe.get_list (O-85).

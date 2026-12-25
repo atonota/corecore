@@ -140,10 +140,16 @@ paths:
         The server applies DocType rights, user permissions, record rules and the given
         filters, exactly as in the panel list. A filter can only narrow the rows.
         A DocType whose record check has no matching list condition answers 403.
+        When `platform_subscriptions.<app>.exports` names a capability code for the DocType,
+        the site plan must list that code in its features (CC-166). Otherwise, or when the
+        plan cannot be read, the request answers 403 before any row is read.
         Columns are the record id, the title field and the in_list_view fields unless
         `fields` names them. Hidden, password, masked and higher permission level fields
         are never exported. Naming such a field in fields, filters or sort answers 403.
         The record id is treated the same way when it is built from such a field.
+        Fields governed by `shell_field_sensitivity` are masked in exported cells so raw
+        identity numbers never enter the CSV file, and naming such a field in filters or
+        sort answers 403 (CC-164).
         The first row holds the column labels. A text cell that starts with =, +, -, @,
         tab or carriage return is prefixed with a single quote, so a spreadsheet does not
         run it. Numbers stay numbers.
@@ -269,6 +275,9 @@ paths:
         name parent, parenttype and parentfield with the = operator, and the parent
         parameter must equal parenttype. The parent DocType, the parent record and the
         table field must be readable. Every requested, filter and order field must be readable.
+        When `shell_field_sensitivity` marks a field as sensitive, restricted roles receive
+        only the permitted trailing digits in the returned rows and cannot filter or sort by
+        that field (CC-164).
         The request accepts the current browser session cookie.
       parameters:
         - name: doctype
@@ -400,7 +409,16 @@ paths:
         changes. The reply is 409 with `VersionConflictError`, a message that tells the
         member to open the latest version, and the `conflict` object. Changes are never
         merged. Only plain fields that the member may write are accepted; child table,
-        layout and higher permission level fields answer 400 or 403.
+        layout and higher permission level fields answer 400 or 403. A role whose view of a
+        sensitive field is masked cannot overwrite that field, and masked display text is
+        rejected (CC-164).
+        The form may also send `schema_version`, the value that getSharedSchema returned
+        when the form was built (CC-85). The server compares it with the current field
+        definition before any other check of the values. When the definition changed, nothing
+        is saved. The reply is 409 with `SchemaVersionConflict`, a message that asks the member
+        to refresh the form, and the `schema_conflict` object. That object returns the typed
+        values, so the refreshed form loses no field. Only a member who may read the DocType
+        gets the `schema_conflict` object; others get 403.
         The request accepts the current browser session cookie and its CSRF token.
       requestBody:
         required: true
@@ -412,6 +430,7 @@ paths:
               doctype: Shell Summary Test
               name: SST-0001
               version: '2026-12-23 09:00:00.120000'
+              schema_version: 5f2c0e8a9b7d4c3e1a6f0b2d8e4c7a9f1b3d5e7c9a0b2c4d6e8f0a1b3c5d7e9f
               values:
                 bucket: B
       responses:
@@ -464,18 +483,32 @@ paths:
               example:
                 exc_type: DoesNotExistError
         '409':
-          description: Another member saved the record after the form was opened. Nothing changed.
+          description: |
+            Another member saved the record after the form was opened, or the field definition
+            changed after the form was built. Nothing changed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                exc_type: VersionConflictError
-                conflict:
-                  code: VersionConflictError
-                  doctype: Shell Summary Test
-                  name: SST-0001
-                  current_version: '2026-12-23 09:00:07.120000'
+              examples:
+                recordVersion:
+                  value:
+                    exc_type: VersionConflictError
+                    conflict:
+                      code: VersionConflictError
+                      doctype: Shell Summary Test
+                      name: SST-0001
+                      current_version: '2026-12-23 09:00:07.120000'
+                schemaVersion:
+                  value:
+                    exc_type: SchemaVersionConflict
+                    schema_conflict:
+                      code: SchemaVersionConflict
+                      doctype: Shell Summary Test
+                      name: SST-0001
+                      current_schema_version: 0a1b3c5d7e9f5f2c0e8a9b7d4c3e1a6f0b2d8e4c7a9f1b3d5e7c9a0b2c4d6e8f
+                      values:
+                        bucket: B
         '429':
           description: The account exceeded 60 saves per 60 seconds.
           content:
@@ -547,6 +580,10 @@ components:
           minLength: 1
           maxLength: 32
           description: The record's `modified` value read with the form.
+        schema_version:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: The `schema_version` that getSharedSchema returned when the form was built.
         values:
           type: object
           minProperties: 1

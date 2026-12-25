@@ -699,8 +699,12 @@ class TestCC107FieldAiPolicies(unittest.TestCase):
 		self.assertEqual(by_name["unit_price"]["category"], "number")
 		self.assertEqual(by_name["quantity"]["category"], "number")
 
-		self.assertEqual(by_name["summary"]["capabilities"], ["read", "filter", "summarize", "draft"])
-		self.assertEqual(by_name["reference_code"]["capabilities"], ["read", "filter", "summarize"])
+		self.assertEqual(
+			by_name["summary"]["capabilities"], ["read", "filter", "summarize", "translate", "draft"]
+		)
+		self.assertEqual(
+			by_name["reference_code"]["capabilities"], ["read", "filter", "summarize", "translate"]
+		)
 		self.assertEqual(by_name["unit_price"]["capabilities"], ["read", "filter", "aggregate", "calculate"])
 		self.assertEqual(by_name["quantity"]["capabilities"], ["read", "filter", "aggregate"])
 
