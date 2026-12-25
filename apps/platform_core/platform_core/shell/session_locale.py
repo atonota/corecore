@@ -45,6 +45,8 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Country names that a site may store instead of the two-letter code (CC-162).
+COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
 # Sign and minor-unit digits of a currency (CC-156). A code without a row is refused.
 # An unknown code is never shown as lira.
 CURRENCY_SIGNS = {"TRY": ("₺", 2), "EUR": ("€", 2), "GBP": ("£", 2)}
@@ -701,6 +703,191 @@ def mask_identity_for_view(
 	return IdentityTailFormatter().mask(raw_identity, visible_tail_digits)
 
 
+@dataclass(frozen=True, slots=True)
+class StandardizedPhoneNumber:
+	"""Canonical E.164 stored value kept separate from its human-readable display text (CC-162)."""
+
+	region: str
+	country_code: str
+	national_number: str
+	standard: str
+	display: str
+
+
+@dataclass(frozen=True, slots=True)
+class PhoneRegionRule:
+	"""Numbering rule of one region for local and international phone numbers (CC-162)."""
+
+	region: str
+	country_code: str
+	international_prefix: str
+	trunk_prefix: str
+	national_length: int
+	national_pattern: re.Pattern[str]
+	display_groups: tuple[int, ...]
+
+	def format_display(self, national_number: str) -> str:
+		parts = []
+		cursor = 0
+		for width in self.display_groups:
+			parts.append(national_number[cursor : cursor + width])
+			cursor += width
+		if cursor < len(national_number):
+			parts.append(national_number[cursor:])
+		return f"+{self.country_code} " + " ".join(parts)
+
+
+TURKEY_PHONE_RULE = PhoneRegionRule(
+	region="TR",
+	country_code="90",
+	international_prefix="00",
+	trunk_prefix="0",
+	national_length=10,
+	national_pattern=re.compile(r"^(?:[2-5][0-9]{2}|800|850)[0-9]{7}$", re.ASCII),
+	display_groups=(3, 3, 2, 2),
+)
+PHONE_REGION_RULES: dict[str, PhoneRegionRule] = {"TR": TURKEY_PHONE_RULE}
+
+
+class RegionReader(Protocol):
+	"""Service that resolves the phone region of a session or tenant."""
+
+	def region_for(self, user: str | None = None) -> str | None: ...
+
+
+class SessionRegionReader:
+	"""Read the active phone region from user and tenant settings without coupling to UI language."""
+
+	def region_for(self, user: str | None = None) -> str | None:
+		active_user = user or getattr(getattr(frappe, "session", None), "user", None)
+		db = getattr(frappe, "db", None)
+		if db is not None and hasattr(db, "get_default"):
+			if active_user:
+				if user_market := _code(db.get_default("market", active_user), COUNTRY):
+					return user_market
+			if billing_country := _code(db.get_default("billing_country"), COUNTRY):
+				return billing_country
+			if tenant_market := _code(db.get_default("market", TENANT), COUNTRY):
+				return tenant_market
+		if db is not None:
+			raw_country = (
+				db.get_single_value("System Settings", "country") if hasattr(db, "get_single_value") else None
+			)
+			if not raw_country and hasattr(db, "get_default"):
+				raw_country = db.get_default("country")
+			if isinstance(raw_country, str):
+				cleaned_country = raw_country.strip()
+				if cleaned_country in COUNTRY_NAMES:
+					return COUNTRY_NAMES[cleaned_country]
+				if country_code := _code(cleaned_country, COUNTRY):
+					return country_code
+			for raw_language in (
+				db.get_value("User", active_user, "language")
+				if active_user and hasattr(db, "get_value")
+				else None,
+				db.get_single_value("System Settings", "language")
+				if hasattr(db, "get_single_value")
+				else None,
+			):
+				if (parsed := parse_language_tag(raw_language)) and parsed[2]:
+					return parsed[2]
+		markets = open_markets()
+		if len(markets) == 1:
+			return markets[0]
+		if active_user and db is not None:
+			return _language(active_user)[2]
+		return None
+
+
+class PhoneNumberParser:
+	"""Parse phone text for an explicit region without inventing missing digits (CC-162)."""
+
+	def __init__(self, rules: Mapping[str, PhoneRegionRule] | None = None) -> None:
+		if rules is not None and not isinstance(rules, Mapping):
+			raise TypeError("PhoneNumberParser rules must be a mapping.")
+		source_rules = PHONE_REGION_RULES if rules is None else rules
+		self._rules = dict(source_rules)
+		self._by_country_code = {rule.country_code: rule for rule in self._rules.values()}
+
+	def parse(self, raw_phone: object, region: object = None) -> StandardizedPhoneNumber:
+		region_code = _resolve_phone_region(region)
+		has_plus, digits = _extract_phone_digits(raw_phone)
+		if has_plus:
+			rule, national_digits = self._split_country_code(digits)
+		else:
+			rule = self._rules.get(region_code) if region_code else None
+			if rule is None:
+				raise ValueError("No phone rule for this region.")
+			if rule.international_prefix and digits.startswith(rule.international_prefix):
+				after_prefix = digits[len(rule.international_prefix) :]
+				rule, national_digits = self._split_country_code(after_prefix)
+			elif rule.trunk_prefix and digits.startswith(rule.trunk_prefix):
+				national_digits = digits[len(rule.trunk_prefix) :]
+			else:
+				national_digits = digits
+		if len(national_digits) != rule.national_length or not rule.national_pattern.fullmatch(
+			national_digits
+		):
+			raise ValueError("The phone number is incomplete or invalid for this region.")
+		return StandardizedPhoneNumber(
+			region=rule.region,
+			country_code=rule.country_code,
+			national_number=national_digits,
+			standard=f"+{rule.country_code}{national_digits}",
+			display=rule.format_display(national_digits),
+		)
+
+	def _split_country_code(self, digits: str) -> tuple[PhoneRegionRule, str]:
+		for code, rule in self._by_country_code.items():
+			if digits.startswith(code):
+				return rule, digits[len(code) :]
+		raise ValueError("Unsupported phone country code.")
+
+
+class PhoneStandardizer:
+	"""Standardize phone numbers using constructor-injected parser and region services (CC-162)."""
+
+	def __init__(
+		self,
+		parser: PhoneNumberParser | None = None,
+		region_reader: RegionReader | None = None,
+	) -> None:
+		if parser is not None and not callable(getattr(parser, "parse", None)):
+			raise TypeError("PhoneStandardizer needs a parser with a parse() method.")
+		if region_reader is not None and not callable(getattr(region_reader, "region_for", None)):
+			raise TypeError("PhoneStandardizer needs a region_reader with a region_for() method.")
+		self._parser = PhoneNumberParser() if parser is None else parser
+		self._region_reader = SessionRegionReader() if region_reader is None else region_reader
+
+	def standardize(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> StandardizedPhoneNumber:
+		resolved_region = self._region_reader.region_for(user) if region is None else region
+		return self._parser.parse(raw_phone, resolved_region)
+
+	def for_storage(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).standard
+
+	def for_display(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).display
+
+
 def get_locale(user: str) -> dict:
 	"""Locale of the session as the contract's Locale component. Reads only."""
 	language_tag, language, region = _language(user)
@@ -880,6 +1067,59 @@ def get_all_translations(language: str) -> dict:
 def is_translation_key(text) -> bool:
 	"""Tell whether the text is a raw translation key rather than words for a reader."""
 	return isinstance(text, str) and bool(TRANSLATION_KEY.match(text.strip()))
+
+
+def parse_locale_phone(raw_phone: object, region: str = "TR") -> StandardizedPhoneNumber:
+	"""Parse phone text for `region` into separate canonical storage and display forms (CC-162)."""
+	return PhoneNumberParser().parse(raw_phone, region)
+
+
+def _extract_phone_digits(raw_phone: object) -> tuple[bool, str]:
+	if not isinstance(raw_phone, str):
+		raise ValueError("The phone number must be text.")
+	trimmed = raw_phone.strip()
+	if not trimmed:
+		raise ValueError("The phone number must not be empty.")
+	has_plus = trimmed.startswith("+")
+	body = trimmed[1:].strip() if has_plus else trimmed
+	if not body or body[0] in ".-" or body[-1] in ".-":
+		raise ValueError("The phone number is malformed.")
+	in_parens = False
+	group_digits = 0
+	digits_list: list[str] = []
+	for char in body:
+		if char.isascii() and char.isdigit():
+			digits_list.append(char)
+			if in_parens:
+				group_digits += 1
+		elif char == "(":
+			if in_parens:
+				raise ValueError("Nested parentheses are not valid in a phone number.")
+			in_parens = True
+			group_digits = 0
+		elif char == ")":
+			if not in_parens or group_digits == 0:
+				raise ValueError("Unbalanced parentheses in the phone number.")
+			in_parens = False
+		elif char in " .-":
+			continue
+		else:
+			raise ValueError("The phone number contains invalid characters.")
+	if in_parens or not digits_list:
+		raise ValueError("The phone number is malformed.")
+	return has_plus, "".join(digits_list)
+
+
+def _resolve_phone_region(region: object) -> str | None:
+	if region is None:
+		return None
+	if not isinstance(region, str) or not region.strip():
+		raise ValueError("Invalid phone region.")
+	if country := _code(region, COUNTRY):
+		return country
+	if (parsed := parse_language_tag(region)) and parsed[2]:
+		return parsed[2]
+	raise ValueError("Invalid phone region.")
 
 
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:

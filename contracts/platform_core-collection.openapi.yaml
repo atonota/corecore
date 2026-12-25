@@ -612,7 +612,7 @@ components:
           type: object
           minProperties: 1
           maxProperties: 100
-          description: Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161).
+          description: Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161). Phone fields are stored in canonical E.164 format for the session region; incomplete phone numbers answer 400 without adding digits (CC-162).
           propertyNames:
             $ref: '#/components/schemas/FieldName'
           additionalProperties:
