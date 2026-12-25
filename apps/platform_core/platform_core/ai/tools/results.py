@@ -257,6 +257,16 @@ BY_TOOL = {
 		"required": ["summary", *_PROVENANCE_KEYS],
 		"properties": {"summary": _STRING, **_PROVENANCE},
 	},
+	"plt_translate_field": {
+		"type": "object",
+		"required": ["translation", "target_language", "placeholders", *_PROVENANCE_KEYS],
+		"properties": {
+			"translation": _STRING,
+			"target_language": _STRING,
+			"placeholders": {"type": "array", "items": _STRING},
+			**_PROVENANCE,
+		},
+	},
 	"plt_run_report": RUN_REPORT,
 	"plt_get_proposal": PROPOSAL_STATE,
 }
