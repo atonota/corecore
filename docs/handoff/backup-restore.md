@@ -100,6 +100,7 @@ Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortam
    5. DevOps sorumlusu G-49 canlı denemesini koşar. Deneme aynı anahtarı taşıyan her siteyi bulgu olarak yazar.
    Eski yedekler yalnız kasadaki eski anahtarla açılır.
    Eski anahtarla geri yükleme `deploy/remote/restore` betiğinde henüz yoktur.
+   Yerel deneme eski yedeği eski anahtarla açar. Ayrıntı "Şifreli yedekle deneme" bölümündedir.
    Sitenin anahtarı yedek aracının yazdığı biçimde değilse uygulama yine durur ve anahtara dokunmaz.
    Bu biçim, URL güvenli base64 ile yazılmış 32 rastgele bayttır.
    Yedek komutu başka biçimdeki anahtarı bütün olarak almayabilir.
@@ -112,9 +113,9 @@ Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortam
    yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
    Güncel durum şudur: iki betik de adında `-enc` geçen dosyayı bulur.
    `deploy/remote/restore` bu dosyayı geri yüklemede kullanır.
-   `deploy/restore_drill.py` bu dosyayı bulunca durur, çünkü tatbikat anahtar vermez.
-   `platform_core` kurulu sitede ayar açıktır. Bu yüzden tatbikat böyle bir sitede durur.
-   Tatbikata anahtar vermek G-37 işidir.
+   `deploy/restore_drill.py` anahtar listesi verilmezse bu dosyayı bulunca durur.
+   `platform_core` kurulu sitede ayar açıktır.
+   Güncel durum şudur: deneme anahtar listesiyle şifreli parçaları açar (CC-P177).
    Şifreli yedekle geri yükleme canlıya eş ortamda henüz denenmedi.
 
 Bu üç eksik kapanmadan betik alpha ortamında `PASS` vermez.
@@ -317,6 +318,60 @@ Geri yüklemeden sonra araç notu yeni sitede açar.
 Araç ekin yeni sitedeki baytlarını okur.
 Araç bu baytların özetini kaynaktaki özetle karşılaştırır.
 Özet farklıysa deneme düşer.
+
+### Şifreli yedekle deneme
+
+Bu bölüm CC-P177 işidir. Deneme şifreli yedeği sitenin yedek anahtarıyla açar.
+Anahtar listesi, anahtarları sürüm adıyla tutan bir JSON dosyasıdır.
+Liste örneği şudur:
+
+```json
+{"current": "k2", "keys": {"k1": "<eski anahtar>", "k2": "<güncel anahtar>"}}
+```
+
+`current` alanı sitenin güncel anahtarının sürümünü gösterir.
+Geliştirici listeyi yalnız deneme klasöründe tutar.
+Deneme klasörü bu depo klasörünün dışındadır.
+Araç depo içindeki listeyi reddeder. Bu kural anahtarın Git'e girmesini önler.
+Dosyayı yalnız sahibi okuyabilmelidir. Dosya izni `0600` olmalıdır.
+Araç başka izinli dosyayı reddeder.
+
+Araç anahtarı GnuPG'ye standart girişle verir.
+GnuPG, şifreli dosyaları açan programdır.
+Anahtar komut satırına, sonuç dosyasına ve hata metnine yazılmaz.
+Açılan parçalar ayrı bir çalışma klasörüne yazılır.
+Araç deneme bitince bu klasörü siler.
+
+Geliştirici şifreli denemeyi şu sırayla koşar:
+
+1. Geliştirici sitenin anahtarını anahtar listesine `k1` sürümüyle yazar.
+2. Geliştirici denemeyi koşar: `python3.14 -B deploy/restore_drill.py --site test-cc-p177.localhost --keyring <liste> --keep-backup --result sonuc.json`.
+3. Araç her parçayı güncel sürümle açar. Sonra parçaları boş deneme sitesine yükler.
+4. Araç işaret notunu ve ekini yeni sitede okur.
+5. Araç yedeğin yanına `backup-record.json` kaydını yazar.
+
+Kayıt anahtarın sürümünü taşır. Kayıt anahtarın kendisini taşımaz.
+`--keep-backup` yazılırsa araç yedeği ve kaydı saklar.
+Sonuç dosyasının `kept_backup` alanı saklanan klasörü gösterir.
+
+Anahtar değişince eski yedek eski anahtarla açılır. Geliştirici bunu şöyle dener:
+
+1. Geliştirici sitenin anahtarını değiştirir.
+2. Geliştirici yeni anahtarı listeye `k2` sürümüyle ekler. Eski `k1` anahtarı listede kalır.
+3. Geliştirici `current` değerini `k2` yapar.
+4. Geliştirici eski yedeği yükler: `python3.14 -B deploy/restore_drill.py --keyring <liste> --from-backup <saklanan klasör> --result sonuc.json`.
+
+Araç sürümü yedek kaydından okur. Bu yüzden eski yedeği `k1` anahtarıyla açar.
+Listede `k1` yoksa araç açık bir hatayla durur.
+Bu durumda araç yedeği silmez. Yedek sonraki deneme için kalır.
+
+Anahtar yanlışsa araç parçayı açamaz.
+Araç bu durumda açık bir hatayla durur. Hata metni şöyle başlar: "The database part does not open with key version".
+Araç deneme sitesini kurmadan durur. Araç kaynak sitedeki deneme kayıtlarını siler.
+
+Yerel şifreli deneme sonucu `docs/evidence/cc-p177-encrypted-restore-drill.md` dosyasındadır.
+Bu sonuç sunucu kanıtı değildir.
+`deploy/remote/restore` hâlâ yalnız sitenin güncel anahtarını kullanır.
 
 ## Sunucuda geri yükleme denemesi
 

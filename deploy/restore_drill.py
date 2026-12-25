@@ -35,12 +35,31 @@ the trial site until every integrity check on the restored site passes. It recor
 start and ready timestamps, compares elapsed seconds with the recovery target and
 never reports readiness or target attainment when an integrity check is incomplete.
 
+CC-P177: the drill opens an encrypted backup with the backup key of the site. The keys come
+from a keyring file in a trial folder outside this checkout (--keyring). The file lists each
+key version and names the current one:
+
+    {"current": "k2", "keys": {"k1": "<old key>", "k2": "<current key>"}}
+
+The drill opens each encrypted part with the current version before it trusts the backup.
+It then writes the version, never the key, into the backup record (backup-record.json) beside
+the parts. A later restore reads the version from the record, so a backup taken before a key
+change still opens with its old key. Each part is opened with GnuPG inside the container.
+The key goes to GnuPG on its standard input. It never appears in an argument, the report or
+an error. A wrong key stops the drill with a clear error before any trial site is created.
+--keep-backup keeps the backup and its record. --from-backup restores such a kept backup later
+into a new trial site and runs the same checks.
+
 Usage: python3 deploy/restore_drill.py --site tenant1.localhost --result result.json
        python3 deploy/restore_drill.py --site tenant1.localhost \
            --target restore-drill-x.localhost --recovery-target-seconds 300 \
            --result result.json
        python3 deploy/restore_drill.py --target restore-drill-x.localhost --preflight-only \
            --result preflight.json
+       python3 deploy/restore_drill.py --site test-cc-p177.localhost \
+           --keyring /path/to/trial/keyring.json --keep-backup --result result.json
+       python3 deploy/restore_drill.py --keyring /path/to/trial/keyring.json \
+           --from-backup /home/frappe/frappe-bench/sites/restore-drill/<id> --result result.json
 """
 
 from __future__ import annotations
@@ -49,7 +68,9 @@ import argparse
 import hashlib
 import json
 import re
+import os
 import secrets
+import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -73,7 +94,9 @@ COUNTED_DOCTYPES = ("DocType", "User", "Note", "File")
 # Reports written after CC-14 hold the target and attachment checks (format >= 2).
 CC14_REPORT_FORMAT = 2
 # Reports written after CC-202 also hold the trial-site recovery time measurement.
-REPORT_FORMAT = 3
+CC202_REPORT_FORMAT = 3
+# Reports written after CC-P177 also hold the encryption check of the backup.
+REPORT_FORMAT = 4
 DEFAULT_RECOVERY_TARGET_SECONDS = 300
 BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
@@ -119,7 +142,22 @@ DROP = (
 OUTPUT_START = "restore-drill-output-starts"
 START_THEN_RUN = 'printf "%s\\n" "$0"; exec "$@"'
 
-Runner = Callable[[list[str]], str]
+# CC-P177: GnuPG reads the key from its standard input and writes the opened part to "$2".
+# A wrong key makes gpg exit with an error and leaves no output file.
+OPEN_PART = (
+    'set -e; umask 077; exec gpg --batch --yes --quiet --no-tty --no-options '
+    '--homedir "$3" --pinentry-mode loopback --passphrase-fd 0 --output "$2" --decrypt "$1"'
+)
+WRITE_FILE = 'set -e; umask 077; cat > "$1"'
+READ_FILE = 'exec cat -- "$1"'
+BACKUP_RECORD = "backup-record.json"
+BACKUP_RECORD_FORMAT = 1
+KEY_VERSION = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}")
+DRILL_FOLDER = re.compile(re.escape(DRILL_ROOT) + r"/([a-f0-9]{8,32})")
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+# A runner takes the argument list and, for the steps that need a key, the text for stdin.
+Runner = Callable[..., str]
 CLEANUP_KEYS = ("drill_site_dropped", "backup_removed", "marker_removed", "file_removed", "members_removed")
 
 
@@ -127,14 +165,20 @@ class DrillError(Exception):
     """A step failed. The message holds no password."""
 
 
-def compose_runner(argv: list[str]) -> str:
-    """Run one command in a one-off tenant-web container and return its output."""
+def compose_runner(argv: list[str], stdin: str | None = None) -> str:
+    """Run one command in a one-off tenant-web container and return its output.
+
+    The text of stdin goes to the command on its standard input. It is never printed.
+    """
     command = [
         str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "tenant-web",
         "sh", "-c", START_THEN_RUN, OUTPUT_START, *argv,
     ]
     try:
-        completed = subprocess.run(command, capture_output=True, text=True, check=False)
+        completed = subprocess.run(
+            command, capture_output=True, text=True, check=False,
+            input=stdin if stdin is not None else "",
+        )
     except OSError as error:
         raise DrillError(f"{' '.join(argv[:4])} could not start: {error}") from None
     if completed.returncode != 0:
@@ -144,6 +188,59 @@ def compose_runner(argv: list[str]) -> str:
     if not started:
         raise DrillError(f"{' '.join(argv[:4])} printed no start line")
     return output
+
+
+class Keyring:
+    """The backup keys of one trial site, by version. The keys never leave this object as text."""
+
+    def __init__(self, keys: dict[str, str], current: str) -> None:
+        if not isinstance(keys, dict) or not keys:
+            raise DrillError("The keyring holds no key")
+        for version, key in keys.items():
+            if not isinstance(version, str) or not KEY_VERSION.fullmatch(version):
+                raise DrillError("A key version of the keyring is not a short plain name")
+            # Frappe gives the key to gpg as an argument. A leading "-" leaves the backup plain.
+            if not isinstance(key, str) or not key.strip() or key.startswith("-") or "\n" in key:
+                raise DrillError(f"The key of version {version} is empty, begins with '-' or holds a line break")
+        if current not in keys:
+            raise DrillError("The keyring names no current key version that it holds")
+        self._keys = dict(keys)
+        self.current = current
+
+    def __repr__(self) -> str:
+        return f"Keyring(current={self.current!r}, versions={sorted(self._keys)!r})"
+
+    @property
+    def versions(self) -> list[str]:
+        return sorted(self._keys)
+
+    def key(self, version: str) -> str:
+        if version not in self._keys:
+            raise DrillError(f"The keyring has no key of version {version}. Add the old key to open this backup")
+        return self._keys[version]
+
+    @classmethod
+    def load(cls, path: Path) -> "Keyring":
+        """Read a keyring file of a trial folder. The file must stay outside this checkout."""
+        path = Path(path)
+        resolved = path.resolve()
+        if resolved == REPOSITORY or REPOSITORY in resolved.parents:
+            raise DrillError("The keyring must stay in the trial folder, outside this checkout")
+        try:
+            status = path.lstat()
+        except OSError:
+            raise DrillError(f"The keyring {path} cannot be read") from None
+        if not stat.S_ISREG(status.st_mode):
+            raise DrillError(f"The keyring {path} is not a plain file")
+        if status.st_mode & 0o077:
+            raise DrillError(f"Only its owner may read the keyring {path} (mode 0600)")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise DrillError(f"The keyring {path} is not a JSON file") from None
+        if not isinstance(data, dict):
+            raise DrillError(f"The keyring {path} is not a JSON object")
+        return cls(data.get("keys"), data.get("current"))
 
 
 def last_value(output: str) -> str | None:
@@ -316,7 +413,10 @@ def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
     """
     for _ in range(BACKUP_ATTEMPTS):
         before = {doctype: count(run, site, doctype) for doctype in COUNTED_DOCTYPES}
-        run(["bench", "--site", site, "backup", "--with-files", "--backup-path", folder])
+        # Frappe copies site_config.json, with the backup key, beside the backup. The null
+        # device as its place keeps that copy from being written, as in remote/backup (G-49).
+        run(["bench", "--site", site, "backup", "--with-files", "--backup-path-conf", "/dev/null",
+             "--backup-path", folder])
         if before == {doctype: count(run, site, doctype) for doctype in COUNTED_DOCTYPES}:
             return before
         run(["rm", "-rf", "--", folder])
@@ -356,6 +456,93 @@ def encrypted_parts(files: dict[str, str]) -> list[str]:
         for part, stem, extension in PART_NAME_ENDINGS
         if has_encryption_mark(files.get(part, ""), stem, extension)
     ]
+
+
+def plain_name(name: str) -> str:
+    """The file name of a part without the encryption mark."""
+    for _, stem, extension in PART_NAME_ENDINGS:
+        if has_encryption_mark(name, stem, extension):
+            return name[: -len(ENCRYPTED_MARK + extension)] + extension
+    return name
+
+
+def open_parts(run: Runner, files: dict[str, str], folder: str, work: str, keyring: Keyring,
+               version: str) -> dict[str, str]:
+    """Open every encrypted part with the key of this version. Return the paths of the plain parts.
+
+    The key goes to gpg on its standard input. A part that does not open stops the drill.
+    """
+    key = keyring.key(version)
+    run(["sh", "-c", 'set -e; umask 077; mkdir -p -- "$1/gnupg"', "sh", work])
+    opened = {}
+    for part in PARTS:
+        target = f"{work}/{plain_name(files[part])}"
+        try:
+            run(["sh", "-c", OPEN_PART, "sh", f"{folder}/{files[part]}", target, f"{work}/gnupg"],
+                stdin=key + "\n")
+        except DrillError:
+            # The runner's message holds the stderr of gpg. It is replaced, so no detail leaks.
+            raise DrillError(
+                f"The {part} part does not open with key version {version}. "
+                "The key is wrong or the part is damaged"
+            ) from None
+        opened[part] = target
+    return opened
+
+
+def backup_record(token: str, site: str, created_at: str, files: dict[str, str], key_version: str | None,
+                  marker: str, file_url: str, counts: dict, file_access: dict) -> dict:
+    """The record beside a kept backup. It names the key version, never the key."""
+    return {
+        "format": BACKUP_RECORD_FORMAT,
+        "kind": "restore-drill-backup",
+        "token": token,
+        "source_site": site,
+        "created_at": created_at,
+        "parts": {part: files[part] for part in PARTS},
+        "encrypted": key_version is not None,
+        "key_version": key_version,
+        "marker": marker,
+        "file_url": file_url,
+        "counts": counts,
+        "source_file_access": file_access,
+    }
+
+
+def read_backup_record(run: Runner, folder: str, token: str) -> dict:
+    try:
+        record = json.loads(run(["sh", "-c", READ_FILE, "sh", f"{folder}/{BACKUP_RECORD}"]))
+    except (DrillError, ValueError):
+        raise DrillError(f"The backup {folder} has no readable {BACKUP_RECORD}") from None
+    if not isinstance(record, dict) or record.get("format") != BACKUP_RECORD_FORMAT or record.get("token") != token:
+        raise DrillError(f"The record of the backup {folder} does not belong to this backup")
+    version = record.get("key_version")
+    if record.get("encrypted") is not (version is not None):
+        raise DrillError("The backup record does not say which key opens it")
+    if version is not None and not (isinstance(version, str) and KEY_VERSION.fullmatch(version)):
+        raise DrillError("The key version in the backup record is not a short plain name")
+    parts = record.get("parts")
+    if not isinstance(parts, dict) or classify(list(parts.values())) != parts:
+        raise DrillError("The backup record does not name the three parts")
+    if not isinstance(record.get("counts"), dict) or not isinstance(record.get("marker"), str):
+        raise DrillError("The backup record holds no source counts or marker")
+    if not isinstance(record.get("file_url"), str) or not PRIVATE_FILE_URL.fullmatch(record["file_url"]):
+        raise DrillError("The backup record holds no shared file address")
+    return record
+
+
+def encryption_problems(encryption: object) -> list[str]:
+    """CC-P177: every part of an encrypted backup must have opened with the recorded version."""
+    if not isinstance(encryption, dict):
+        return ["the encryption check is missing"]
+    if encryption.get("encrypted") is not True:
+        return []
+    version = encryption.get("key_version")
+    if not isinstance(version, str) or not KEY_VERSION.fullmatch(version):
+        return ["the key version of the encrypted backup is missing"]
+    if encryption.get("opened") != list(PARTS):
+        return [f"the encrypted parts did not all open with key version {version}"]
+    return []
 
 
 def utc_text(now: Callable[[], datetime]) -> str:
@@ -444,6 +631,8 @@ def integrity_problems(checks: dict, *, report_format: int = REPORT_FORMAT) -> l
         ):
             problems.append("the attachment differs in the restored site")
     problems.extend(file_access_problems(checks.get("file_access") or {}))
+    if report_format >= REPORT_FORMAT:
+        problems.extend(encryption_problems(checks.get("encryption")))
     return problems
 
 
@@ -604,6 +793,8 @@ class RestoreDrill:
         *,
         token: str | None = None,
         target: str | None = None,
+        keyring: Keyring | None = None,
+        keep_backup: bool = False,
     ) -> dict:
         run = self._runner
         now = self._clock
@@ -614,46 +805,18 @@ class RestoreDrill:
         token = token or secrets.token_hex(16)
         if not re.fullmatch("[a-f0-9]{8,32}", token):
             raise DrillError("Invalid drill identifier")
-        drill_site = target or f"restore-drill-{token}.localhost"
-        folder = f"{DRILL_ROOT}/{token}"
-        marker_title = f"restore-drill-{token}"
-        attachment_name = f"restore-attachment-{token}.txt"
-        attachment_text = f"G-37 restore drill attachment {token}\n"
-        file_name = f"restore-drill-{token}.txt"
-        file_content = f"G-37 restore drill file {token}\n"
+        names = drill_names(token, target)
+        folder = names["folder"]
+        marker_title = names["marker_title"]
+        attachment_name = names["attachment_name"]
+        attachment_text = names["attachment_text"]
+        file_name = names["file_name"]
+        file_content = names["file_content"]
         timer = RecoveryTimer(now, target_seconds=self._target_seconds)
-        report = {
-            "requirement": "G-37",
-            "kind": "restore-drill",
-            "format": REPORT_FORMAT,
-            "stack": "local",
-            "started_at": utc_text(now),
-            "source_site": site,
-            "drill_site": drill_site,
-            "parts": [],
-            "checks": {
-                "target": None,
-                "marker_restored": False,
-                "counts": {},
-                "attachment": {
-                    "file_name": attachment_name,
-                    "source_sha256": hashlib.sha256(attachment_text.encode()).hexdigest(),
-                    "restored": False,
-                    "restored_sha256": None,
-                    "matches": False,
-                },
-                "file_access": {
-                    "expected_sha256": hashlib.sha256(file_content.encode()).hexdigest(),
-                    "source": {},
-                    "restored": {},
-                },
-            },
-            "recovery": timer.snapshot(),
-            "cleanup": {key: False for key in CLEANUP_KEYS},
-            "error": None,
-        }
+        report = new_report("restore-drill", utc_text(now), names, timer)
+        report["source_site"] = site
+        state = {"restore_started": False, "work_made": False}
         backup_taken = False
-        restore_started = False
         owned = {"file": None, "members": []}
         marker_written = False
         marker = None
@@ -665,12 +828,7 @@ class RestoreDrill:
 
         try:
             # The target is read first. A full target stops the drill before any write.
-            report["checks"]["target"] = check_target(run, drill_site)
-            if not report["checks"]["target"]["empty"]:
-                raise DrillError(f"The target {drill_site} is not empty: "
-                                 f"{report['checks']['target']['records']}")
-            if report["checks"]["target"]["exists"]:
-                raise DrillError("The restore target already exists. Use a new trial name")
+            self._check_new_target(report, names["drill_site"])
             run(["sh", "-c", 'set -e; mkdir -p -- "$1"; mkdir -- "$2"', "sh", DRILL_ROOT, lock])
             owns_lock = True
             run(["sh", "-c", 'mkdir -- "$1"', "sh", folder])
@@ -707,50 +865,47 @@ class RestoreDrill:
             # The mark is checked first. A missing part must not hide it.
             # Only the file name is read here, so the text says "marked", not "encrypted".
             encrypted = encrypted_parts(files)
-            if encrypted:
-                # The restore command of this drill passes no key, so it cannot read these files.
+            if encrypted and keyring is None:
+                # Without a keyring the drill has no key, so it cannot read these files.
                 raise DrillError(
                     f"These backup parts are marked as encrypted: {', '.join(encrypted)}. "
-                    "This drill restores only parts without that mark"
+                    "This drill restores only parts without that mark. "
+                    "Give --keyring to open them with the backup key of the site"
                 )
             missing = [part for part in PARTS if part not in files]
             if missing:
                 raise DrillError(f"The backup has no {', '.join(missing)} part")
-            timer.start()
-            run(["sh", "-c", CREATE, "sh", drill_site])
-            restore_started = True
-            run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
-            report["checks"]["counts"] = {
-                doctype: [source_counts[doctype], count(run, drill_site, doctype)]
-                for doctype in COUNTED_DOCTYPES
-            }
-            report["checks"]["marker_restored"] = (
-                execute(run, drill_site, "frappe.db.exists", "--args", ["Note", marker]) == marker
+            key_version = None
+            if keyring is not None:
+                if set(encrypted) != set(PARTS):
+                    raise DrillError(
+                        "A keyring was given, but these parts are not encrypted: "
+                        + ", ".join(part for part in PARTS if part not in encrypted)
+                        + ". Turn on encrypt_backup in System Settings of the site"
+                    )
+                # The backup was taken with the current key of the site.
+                key_version = keyring.current
+            self._restore_and_check(
+                report, state, timer, names, files=files, keyring=keyring, key_version=key_version,
+                marker=marker, file_url=file_url, source_counts=source_counts,
             )
-            # The attachment is opened on the new site through its record, then its bytes are read.
-            attachment = report["checks"]["attachment"]
-            restored_to = execute(
-                run, drill_site, "frappe.db.get_value", "--args",
-                ["File", {"file_name": attachment_name, "attached_to_name": marker}, "attached_to_name"],
-            )
-            attachment["restored"] = restored_to == marker
-            attachment["restored_sha256"] = file_sha256(
-                run, drill_site, find_attachment(run, drill_site, attachment_name, "file_url"),
-            )
-            attachment["matches"] = attachment["restored_sha256"] == attachment["source_sha256"]
-            report["checks"]["file_access"]["restored"] = request_file(run, drill_site, file_url, token)
-            timer.mark_ready(report["checks"])
+            # The record is written only after every part opened with its key version.
+            if keep_backup:
+                record = backup_record(
+                    token, site, report["started_at"], files, key_version, marker, file_url,
+                    source_counts, report["checks"]["file_access"]["source"],
+                )
+                run(["sh", "-c", WRITE_FILE, "sh", f"{folder}/{BACKUP_RECORD}"],
+                    stdin=json.dumps(record, indent=2) + "\n")
+                report["kept_backup"] = folder
         except Exception as error:
             # An unexpected error must not skip the cleanup or the result file.
             fail(error)
         report["recovery"] = timer.snapshot()
 
-        def drop_drill_site() -> bool:
-            if restore_started:
-                run(["sh", "-c", DROP, "sh", drill_site])
-            return True
-
         def delete_backup_folder() -> bool:
+            if report.get("kept_backup"):
+                return False
             if backup_taken:
                 run(["rm", "-rf", "--", folder])
             return True
@@ -759,7 +914,7 @@ class RestoreDrill:
         # The marker, file and members are searched even when their insert failed:
         # they may still have been saved. The file goes first, so its sharing goes with it.
         for key, step in (
-            ("drill_site_dropped", drop_drill_site),
+            ("drill_site_dropped", lambda: self._drop_drill_site(state, names)),
             ("backup_removed", delete_backup_folder),
             ("marker_removed", lambda: remove_marker(
                 run, site, marker_title, attachment_name, marker) if marker_written else True),
@@ -778,6 +933,210 @@ class RestoreDrill:
         report["finished_at"] = utc_text(now)
         report["status"] = "fail" if evaluate(report) else "pass"
         return report
+
+    def restore_kept_backup(
+        self,
+        folder: str,
+        *,
+        keyring: Keyring | None = None,
+        target: str | None = None,
+        keep_backup: bool = False,
+    ) -> dict:
+        """Restore a backup kept by an earlier drill into a new trial site (CC-P177).
+
+        The key version comes from the backup record, so an old backup opens with its old key
+        after the key of the site changed. The source site is not touched.
+        """
+        run = self._runner
+        now = self._clock
+        matched = DRILL_FOLDER.fullmatch(folder) if isinstance(folder, str) else None
+        if not matched:
+            raise DrillError(f"Only a kept drill backup in {DRILL_ROOT}/<id> is accepted as --from-backup")
+        if target is not None:
+            check_trial_target(target)
+        token = matched.group(1)
+        names = drill_names(token, target)
+        timer = RecoveryTimer(now, target_seconds=self._target_seconds)
+        report = new_report("restore-drill-from-backup", utc_text(now), names, timer)
+        report["backup"] = folder
+        state = {"restore_started": False, "work_made": False}
+        lock = folder + ".lock"
+        owns_lock = False
+        restored = False
+
+        def fail(error: Exception) -> None:
+            report["error"] = report["error"] or str(error) or type(error).__name__
+
+        try:
+            self._check_new_target(report, names["drill_site"])
+            run(["sh", "-c", 'mkdir -- "$1"', "sh", lock])
+            owns_lock = True
+            record = read_backup_record(run, folder, token)
+            report["source_site"] = record.get("source_site")
+            report["checks"]["file_access"]["source"] = record.get("source_file_access") or {}
+            files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
+            report["parts"] = [part for part in PARTS if part in files]
+            if files != record["parts"]:
+                raise DrillError("The parts in the backup folder differ from its record")
+            encrypted = encrypted_parts(files)
+            version = record["key_version"]
+            if (version is not None) != (set(encrypted) == set(PARTS)) or (version is None and encrypted):
+                raise DrillError("The encryption marks of the parts differ from the backup record")
+            if version is not None and keyring is None:
+                raise DrillError(f"The backup is encrypted with key version {version}. Give --keyring")
+            self._restore_and_check(
+                report, state, timer, names, files=files, keyring=keyring, key_version=version,
+                marker=record["marker"], file_url=record["file_url"], source_counts=record["counts"],
+            )
+            restored = True
+        except Exception as error:
+            fail(error)
+        report["recovery"] = timer.snapshot()
+
+        def delete_backup_folder() -> bool:
+            if keep_backup or not restored:
+                # A backup that did not restore stays for the next try.
+                report["kept_backup"] = folder
+                return False
+            run(["rm", "-rf", "--", folder])
+            return True
+
+        for key, step in (
+            ("drill_site_dropped", lambda: self._drop_drill_site(state, names)),
+            ("backup_removed", delete_backup_folder),
+        ):
+            try:
+                report["cleanup"][key] = step()
+            except Exception as error:
+                fail(error)
+        # The source site holds no marker, file or member of this run.
+        for key in ("marker_removed", "file_removed", "members_removed"):
+            report["cleanup"][key] = True
+        if owns_lock:
+            try:
+                run(["rmdir", "--", lock])
+            except Exception as error:
+                fail(error)
+        report["finished_at"] = utc_text(now)
+        report["status"] = "fail" if evaluate(report) else "pass"
+        return report
+
+    def _check_new_target(self, report: dict, drill_site: str) -> None:
+        report["checks"]["target"] = check_target(self._runner, drill_site)
+        if not report["checks"]["target"]["empty"]:
+            raise DrillError(f"The target {drill_site} is not empty: "
+                             f"{report['checks']['target']['records']}")
+        if report["checks"]["target"]["exists"]:
+            raise DrillError("The restore target already exists. Use a new trial name")
+
+    def _restore_and_check(
+        self, report: dict, state: dict, timer: RecoveryTimer, names: dict, *, files: dict[str, str],
+        keyring: Keyring | None, key_version: str | None, marker: str, file_url: str, source_counts: dict,
+    ) -> None:
+        """Open the parts, restore them into the new trial site and run every integrity check."""
+        run = self._runner
+        drill_site = names["drill_site"]
+        folder = names["folder"]
+        attachment_name = names["attachment_name"]
+        encryption = report["checks"]["encryption"]
+        encryption.update({"encrypted": key_version is not None, "key_version": key_version, "opened": []})
+        timer.start()
+        paths = {part: f"{folder}/{files[part]}" for part in PARTS}
+        if key_version is not None:
+            state["work_made"] = True
+            # A wrong key stops here, before the trial site is created.
+            paths = open_parts(run, files, folder, names["work"], keyring, key_version)
+            encryption["opened"] = list(PARTS)
+        run(["sh", "-c", CREATE, "sh", drill_site])
+        state["restore_started"] = True
+        run(["sh", "-c", RESTORE, "sh", drill_site, *(paths[part] for part in PARTS)])
+        report["checks"]["counts"] = {
+            doctype: [source_counts.get(doctype), count(run, drill_site, doctype)]
+            for doctype in COUNTED_DOCTYPES
+        }
+        report["checks"]["marker_restored"] = (
+            execute(run, drill_site, "frappe.db.exists", "--args", ["Note", marker]) == marker
+        )
+        # The attachment is opened on the new site through its record, then its bytes are read.
+        attachment = report["checks"]["attachment"]
+        restored_to = execute(
+            run, drill_site, "frappe.db.get_value", "--args",
+            ["File", {"file_name": attachment_name, "attached_to_name": marker}, "attached_to_name"],
+        )
+        attachment["restored"] = restored_to == marker
+        attachment["restored_sha256"] = file_sha256(
+            run, drill_site, find_attachment(run, drill_site, attachment_name, "file_url"),
+        )
+        attachment["matches"] = attachment["restored_sha256"] == attachment["source_sha256"]
+        report["checks"]["file_access"]["restored"] = request_file(run, drill_site, file_url, names["token"])
+        timer.mark_ready(report["checks"])
+
+    def _drop_drill_site(self, state: dict, names: dict) -> bool:
+        """Drop the trial site and the opened parts. Each step runs even when the other fails."""
+        errors = []
+        if state["restore_started"]:
+            try:
+                self._runner(["sh", "-c", DROP, "sh", names["drill_site"]])
+            except Exception as error:
+                errors.append(error)
+        if state["work_made"]:
+            # The opened parts hold the plain data of the site, so they never outlive the drill.
+            try:
+                self._runner(["rm", "-rf", "--", names["work"]])
+            except Exception as error:
+                errors.append(error)
+        if errors:
+            raise errors[0]
+        return True
+
+
+def drill_names(token: str, target: str | None) -> dict:
+    """The names one drill run owns. They all carry its random token."""
+    return {
+        "token": token,
+        "drill_site": target or f"restore-drill-{token}.localhost",
+        "folder": f"{DRILL_ROOT}/{token}",
+        "work": f"{DRILL_ROOT}/{token}.open",
+        "marker_title": f"restore-drill-{token}",
+        "attachment_name": f"restore-attachment-{token}.txt",
+        "attachment_text": f"G-37 restore drill attachment {token}\n",
+        "file_name": f"restore-drill-{token}.txt",
+        "file_content": f"G-37 restore drill file {token}\n",
+    }
+
+
+def new_report(kind: str, started_at: str, names: dict, timer: RecoveryTimer) -> dict:
+    return {
+        "requirement": "G-37",
+        "kind": kind,
+        "format": REPORT_FORMAT,
+        "stack": "local",
+        "started_at": started_at,
+        "source_site": None,
+        "drill_site": names["drill_site"],
+        "parts": [],
+        "checks": {
+            "target": None,
+            "marker_restored": False,
+            "counts": {},
+            "attachment": {
+                "file_name": names["attachment_name"],
+                "source_sha256": hashlib.sha256(names["attachment_text"].encode()).hexdigest(),
+                "restored": False,
+                "restored_sha256": None,
+                "matches": False,
+            },
+            "file_access": {
+                "expected_sha256": hashlib.sha256(names["file_content"].encode()).hexdigest(),
+                "source": {},
+                "restored": {},
+            },
+            "encryption": {"encrypted": False, "key_version": None, "opened": []},
+        },
+        "recovery": timer.snapshot(),
+        "cleanup": {key: False for key in CLEANUP_KEYS},
+        "error": None,
+    }
 
 
 def run_preflight(
@@ -798,9 +1157,11 @@ def run_drill(
     token: str | None = None,
     target: str | None = None,
     target_seconds: int = DEFAULT_RECOVERY_TARGET_SECONDS,
+    keyring: Keyring | None = None,
+    keep_backup: bool = False,
 ) -> dict:
     return RestoreDrill(runner=run, clock=now, target_seconds=target_seconds).run(
-        site, token=token, target=target
+        site, token=token, target=target, keyring=keyring, keep_backup=keep_backup
     )
 
 
@@ -814,9 +1175,12 @@ def evaluate(report: dict) -> list[str]:
     checks = report.get("checks", {})
     report_format = report.get("format", 1)
     problems.extend(integrity_problems(checks, report_format=report_format))
-    if report_format >= REPORT_FORMAT or "recovery" in report:
+    if report_format >= CC202_REPORT_FORMAT or "recovery" in report:
         problems.extend(recovery_problems(report.get("recovery"), checks, report_format=report_format))
     cleanup = report.get("cleanup", {})
+    # A backup kept on purpose (--keep-backup) counts as handled.
+    if cleanup.get("backup_removed") is False and report.get("kept_backup"):
+        cleanup = {**cleanup, "backup_removed": True}
     if not cleanup or not all(cleanup.get(key) is True for key in CLEANUP_KEYS):
         problems.append("cleanup is incomplete")
     return problems
@@ -841,9 +1205,18 @@ def main(
         default=DEFAULT_RECOVERY_TARGET_SECONDS,
         help="maximum allowed trial-site recovery duration in seconds",
     )
+    parser.add_argument("--keyring", type=Path,
+                        help="keyring file of the trial folder, outside this checkout (CC-P177)")
+    parser.add_argument("--keep-backup", action="store_true",
+                        help="keep the backup and its record for a later --from-backup restore")
+    parser.add_argument("--from-backup", metavar="FOLDER",
+                        help=f"restore a kept drill backup ({DRILL_ROOT}/<id>) into a new trial site")
     args = parser.parse_args(argv)
     if args.preflight_only and not args.target:
         print("restore drill refused: --preflight-only needs --target", file=sys.stderr)
+        return 2
+    if args.preflight_only and (args.from_backup or args.keyring or args.keep_backup):
+        print("restore drill refused: --preflight-only reads only the target", file=sys.stderr)
         return 2
     # The result is written after the whole drill, so a missing folder is refused first.
     if not args.result.parent.is_dir():
@@ -851,13 +1224,20 @@ def main(
               file=sys.stderr)
         return 2
     try:
+        keyring = Keyring.load(args.keyring) if args.keyring else None
         drill_service = RestoreDrill(
             runner=runner, clock=now, target_seconds=args.recovery_target_seconds
         )
         if args.preflight_only:
             report = drill_service.preflight(args.target)
+        elif args.from_backup:
+            report = drill_service.restore_kept_backup(
+                args.from_backup, keyring=keyring, target=args.target, keep_backup=args.keep_backup
+            )
         else:
-            report = drill_service.run(args.site, token=token, target=args.target)
+            report = drill_service.run(
+                args.site, token=token, target=args.target, keyring=keyring, keep_backup=args.keep_backup
+            )
     except DrillError as error:
         print(f"restore drill refused: {error}", file=sys.stderr)
         return 2
@@ -867,6 +1247,11 @@ def main(
               f"{report['checks']['target'] or report['error']}")
         return 0 if report["status"] == "pass" else 1
     print(f"restore drill {report['status']}: {report['source_site']} -> {report['drill_site']}")
+    encryption = report["checks"].get("encryption") or {}
+    if encryption.get("encrypted"):
+        print(f"  key version {encryption['key_version']}: opened {', '.join(encryption['opened']) or 'no part'}")
+    if report.get("kept_backup"):
+        print(f"  backup kept: {report['kept_backup']}")
     for problem in evaluate(report):
         print(f"  {problem}")
     return 0 if report["status"] == "pass" else 1
