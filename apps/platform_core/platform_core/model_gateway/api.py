@@ -2,6 +2,18 @@
 
 from platform_core import conversation
 from platform_core.model_gateway import gateway, large_file, plan_quota, policy
+from platform_core.model_gateway.prompt_templates import (
+	InMemoryPromptTemplateStore as InMemoryPromptTemplateStore,
+)
+from platform_core.model_gateway.prompt_templates import PinnedPrompt as PinnedPrompt
+from platform_core.model_gateway.prompt_templates import PromptTemplate as PromptTemplate
+from platform_core.model_gateway.prompt_templates import (
+	PromptTemplateService as PromptTemplateService,
+)
+from platform_core.model_gateway.prompt_templates import PromptTemplateStore as PromptTemplateStore
+from platform_core.model_gateway.prompt_templates import (
+	SitePromptTemplateStore as SitePromptTemplateStore,
+)
 from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
@@ -15,9 +27,29 @@ CONVERSATION_HEADER = conversation.CONVERSATION_HEADER
 session_id = conversation.session_id
 
 
-def complete(route, messages, tools=None, schema=None, limit=1024):
+def complete(
+	route,
+	messages,
+	tools=None,
+	schema=None,
+	limit=1024,
+	*,
+	template_id=None,
+	template_version=None,
+	template_variables=None,
+	template_service=None,
+):
 	"""Complete a request on a configured route under the current user's permissions."""
-	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit)
+	template_options = {}
+	if template_id is not None:
+		template_options["template_id"] = template_id
+	if template_version is not None:
+		template_options["template_version"] = template_version
+	if template_variables is not None:
+		template_options["template_variables"] = template_variables
+	if template_service is not None:
+		template_options["template_service"] = template_service
+	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
 
 
 def plan_quota_status():

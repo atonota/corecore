@@ -13,7 +13,15 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, routing
+from platform_core.model_gateway import (
+	adapters,
+	ledger,
+	plan_quota,
+	policy,
+	prompt_templates,
+	providers,
+	routing,
+)
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -343,7 +351,7 @@ def lock_row(doctype, name, fields):
 	return rows[0]
 
 
-def _reserve(route, target, request, tag=None, session=None):
+def _reserve(route, target, request, tag=None, session=None, *, pinned_template=None):
 	input_tokens = input_token_bound(target.model, request)
 	tokens = input_tokens + request.limit
 	cost = ledger.price(target.model, input_tokens, request.limit)
@@ -393,13 +401,25 @@ def _reserve(route, target, request, tag=None, session=None):
 				file_job=tag.job if tag else None,
 				chunk_index=tag.index if tag else None,
 				session_id=session,
+				template_id=pinned_template.template_id if pinned_template else None,
+				template_version=pinned_template.version if pinned_template else None,
 			)
 		except Exception:
 			frappe.db.rollback()
 			raise
 
 
-def _dispatch(route, targets, request, deadline, tag=None, session=None, provider_class=None):
+def _dispatch(
+	route,
+	targets,
+	request,
+	deadline,
+	tag=None,
+	session=None,
+	provider_class=None,
+	*,
+	pinned_template=None,
+):
 	# Leave time for the usage write and the HTTP response after provider I/O.
 	provider_deadline = deadline - FINALIZATION_SECONDS
 	failed_apis = set()
@@ -432,7 +452,11 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 				last_denial = Denied(400, "unsupported_capability")
 				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
-			log = _reserve(route, current, outbound, tag, session)
+			log = (
+				_reserve(route, current, outbound, tag, session)
+				if pinned_template is None
+				else _reserve(route, current, outbound, tag, session, pinned_template=pinned_template)
+			)
 			result, retry, code = _attempt(
 				candidate, current, outbound, timeout, provider_deadline, log, provider_class
 			)
@@ -442,7 +466,7 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 			last_denial = failure
 			continue
 		if result is not None:
-			return result
+			return pinned_template.stamp_response(result) if pinned_template is not None else result
 		if not retry:
 			raise Denied(503, "provider_unavailable")
 		failed_apis.add(target.api.name)
@@ -475,7 +499,20 @@ def _turn_setting(key, minimum, maximum):
 	return configured
 
 
-def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, provider_class=None):
+def complete(
+	route,
+	messages,
+	tools=None,
+	schema=None,
+	limit=1024,
+	*,
+	tag=None,
+	provider_class=None,
+	template_id=None,
+	template_version=None,
+	template_variables=None,
+	template_service=None,
+):
 	"""Complete a request on a route.
 
 	provider_class replaces the configured provider class. It must be a
@@ -485,6 +522,7 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, 
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
+	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
 	request = policy.parse(messages, tools, schema, limit)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
@@ -493,11 +531,33 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, 
 		raise Denied(400, "turn_output_limit_exceeded")
 	deadline = started + turn_seconds
 	route, targets = route_targets(route)
+	pinned = None
+	if template_id is not None:
+		resolver = (
+			prompt_templates.for_current_site() if template_service is None else template_service
+		)
+		pinned = resolver.pin(
+			template_id,
+			version=template_version,
+			variables=template_variables,
+		)
+		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	try:
+		if pinned is None:
+			return _dispatch(
+				route, targets, request, deadline, tag, session=session, provider_class=provider_class
+			)
 		return _dispatch(
-			route, targets, request, deadline, tag, session=session, provider_class=provider_class
+			route,
+			targets,
+			request,
+			deadline,
+			tag,
+			session=session,
+			provider_class=provider_class,
+			pinned_template=pinned,
 		)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None

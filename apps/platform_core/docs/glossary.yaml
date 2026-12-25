@@ -75,6 +75,10 @@
   code: plt_ai_route
   doctype: PLT AI Route
   definition_tr: Bu kayıt model çağrısının nasıl yönlendirileceğini belirler.
+- term_tr: Yapay zekâ istem şablonu
+  code: plt_ai_prompt_template
+  doctype: PLT AI Prompt Template
+  definition_tr: Bu kayıt istem şablonunu kimliği, sürümü ve yayın durumuyla saklar.
 - term_tr: Site yapay zekâ ayarları
   code: plt_ai_settings
   doctype: PLT AI Settings

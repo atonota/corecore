@@ -1359,3 +1359,26 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+PLT AI Prompt Template,Yapay Zekâ İstem Şablonu,
+Stores versioned prompt templates and their publication state for the model gateway.,Model geçidi için sürümlü istem şablonlarını ve yayın durumlarını saklar.,PLT AI Prompt Template
+Template ID,Şablon Kimliği,PLT AI Prompt Template
+Stable identifier shared across versions of one prompt template.,Bir istem şablonunun sürümleri arasında paylaşılan sabit kimlik.,PLT AI Prompt Template
+Template Version,Şablon Sürümü,PLT AI Prompt Template
+Positive integer version number of this prompt template.,Bu istem şablonunun pozitif tam sayı sürüm numarası.,PLT AI Prompt Template
+Publication Status,Yayın Durumu,PLT AI Prompt Template
+Controls whether the gateway may use this template version in live requests.,Geçidin canlı isteklerde bu şablon sürümünü kullanıp kullanamayacağını belirler.,PLT AI Prompt Template
+Message Role,İleti Rolü,PLT AI Prompt Template
+Message role assigned when the rendered prompt enters the model request.,Üretilen istem model isteğine girdiğinde atanan ileti rolü.,PLT AI Prompt Template
+Prompt Content,İstem İçeriği,PLT AI Prompt Template
+Prompt text with optional braced variable placeholders.,İsteğe bağlı süslü parantezli değişken yer tutucuları içeren istem metni.,PLT AI Prompt Template
+Enter a valid prompt template identifier.,Geçerli bir istem şablonu kimliği girin.,PLT AI Prompt Template
+Prompt template version must be at least 1.,İstem şablonu sürümü en az 1 olmalıdır.,PLT AI Prompt Template
+Select a valid prompt template status.,Geçerli bir istem şablonu durumu seçin.,PLT AI Prompt Template
+Select a valid prompt template message role.,Geçerli bir istem şablonu ileti rolü seçin.,PLT AI Prompt Template
+Enter prompt template content.,İstem şablonu içeriğini girin.,PLT AI Prompt Template
+This prompt template version already exists.,Bu istem şablonu sürümü zaten var.,PLT AI Prompt Template
+A published prompt template version cannot be modified.,Yayınlanmış bir istem şablonu sürümü değiştirilemez.,PLT AI Prompt Template
+Template ID,Şablon Kimliği,PLT AI Usage Log
+"Prompt template identifier pinned for this attempt, if any.",Varsa bu deneme için sabitlenen istem şablonu kimliği.,PLT AI Usage Log
+Template Version,Şablon Sürümü,PLT AI Usage Log
+"Published prompt template version pinned for this attempt, if any.",Varsa bu deneme için sabitlenen yayınlanmış istem şablonu sürümü.,PLT AI Usage Log
