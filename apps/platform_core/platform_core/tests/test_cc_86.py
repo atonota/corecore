@@ -70,6 +70,8 @@ class TestCC86(unittest.TestCase):
 			patch.object(metadata, "verified_mobile_request", return_value=False),
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
+			# Label translation has its own test (CC-159). Here labels keep their source text.
+			patch.object(metadata, "label_translator", return_value=lambda text, **_kwargs: text),
 		):
 			return getattr(meta_api, endpoint)(doctype=DOCTYPE)
 

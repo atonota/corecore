@@ -11,6 +11,9 @@ Settings live in Frappe defaults. They need no new DocType field:
 - The time zone comes from `User.time_zone`, then from the site time zone.
 
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
+
+Labels shown to a user are translated into the user's language, then the company's language
+(CC-159). A label without a translation shows its readable source title, never a raw key.
 """
 
 import re
@@ -47,6 +50,10 @@ NUMBER_MARKS = {"tr": (".", ",")}
 CURRENCY_SIGNS = {"TRY": ("₺", 2), "EUR": ("€", 2), "GBP": ("£", 2)}
 # Order of day, month and year in a written date, and the mark between them (CC-160).
 DATE_FORMATS = {"tr": ("dmy", ".")}
+# Source text is written in British English, so an English reader sees the source (Decision 44).
+SOURCE_LANGUAGE = "en"
+# A translation key such as "platform_core.label.due_date". A readable title has spaces or capitals.
+TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
 # Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
 DOTTED_I_CASE = {"İ": "i", "I": "ı"}
@@ -834,6 +841,47 @@ def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> s
 	return f"{'-' if exact < 0 else ''}{sign}{grouped}{marks[1]}{fraction}"
 
 
+def label_translator(user: str):
+	"""Return a function that translates a label for the user (CC-159).
+
+	The user's language comes first, then the company's language. An English language ends the
+	search, because the source text is English. A missing translation gives the readable source
+	title. A label that is a raw translation key gives `fallback_title` instead of the key.
+	"""
+	languages = _label_languages(user)
+
+	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
+		if not isinstance(source, str) or not source.strip():
+			return source
+		readable = (fallback_title or _key_title(source)) if is_translation_key(source) else source
+		for language in languages:
+			if language.split("-")[0] == SOURCE_LANGUAGE:
+				break
+			catalog = get_all_translations(language) or {}
+			for lookup in ((f"{source}:{context}",) if context else ()) + (source,):
+				translated = catalog.get(lookup)
+				if isinstance(translated, str) and translated.strip() and not is_translation_key(translated):
+					return translated
+		return readable
+
+	return translate
+
+
+def get_all_translations(language: str) -> dict:
+	"""Frappe's translation catalogue for one language (CC-159).
+
+	Frappe is imported on use, as in `_time_zone`, so stand-in tests can load this module.
+	"""
+	from frappe.translate import get_all_translations as frappe_translations
+
+	return frappe_translations(language)
+
+
+def is_translation_key(text) -> bool:
+	"""Tell whether the text is a raw translation key rather than words for a reader."""
+	return isinstance(text, str) and bool(TRANSLATION_KEY.match(text.strip()))
+
+
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
 	"""Split a language tag such as en-GB or en-gb into the tag, language and region."""
 	if not isinstance(raw_tag, str) or not raw_tag.strip():
@@ -857,6 +905,33 @@ def _language(user: str) -> tuple[str, str, str | None]:
 		if parsed := parse_language_tag(raw_language):
 			return parsed
 	return parse_language_tag(DEFAULT_LANGUAGE_TAG)
+
+
+def _label_languages(user: str) -> list[str]:
+	"""Frappe language codes to try, each followed by its root such as "tr" for "tr-TR".
+
+	A language the request names with `_lang` comes first, as in Frappe. Then the user's language,
+	then the company's language from System Settings.
+	"""
+	form = getattr(frappe.local, "form_dict", None) or {}
+	codes = []
+	for raw_language in (
+		form.get("_lang"),
+		frappe.db.get_value("User", user, "language"),
+		frappe.db.get_single_value("System Settings", "language"),
+	):
+		if parse_language_tag(raw_language) is None:
+			continue
+		code = raw_language.strip()
+		for candidate in (code, code.split("-")[0].lower()):
+			if candidate not in codes:
+				codes.append(candidate)
+	return codes
+
+
+def _key_title(key: str) -> str:
+	"""Readable title from the last part of a raw key, such as "Due Date" for "label.due_date"."""
+	return key.strip().rsplit(".", 1)[-1].replace("_", " ").strip().title()
 
 
 def _time_zone(user: str) -> str:

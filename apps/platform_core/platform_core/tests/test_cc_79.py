@@ -142,6 +142,8 @@ class RequiredCheckCase(unittest.TestCase):
 			patch.object(metadata, "verified_mobile_request", return_value=False),
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
+			# Label translation has its own test (CC-159). Here labels keep their source text.
+			patch.object(metadata, "label_translator", return_value=lambda text, **_kwargs: text),
 		):
 			# A form-encoded request carries the values as JSON text.
 			return meta_api.validate_required(doctype=meta.name, values=json.dumps(values))

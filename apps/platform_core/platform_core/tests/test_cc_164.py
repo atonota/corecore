@@ -545,6 +545,8 @@ class CC164Sandbox:
 			patch.object(metadata_mod, "has_permission", fake_frappe.has_permission),
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
 			patch.object(metadata_mod, "permission_version", lambda: "cc164-perm-v1"),
+			# Label translation has its own test (CC-159). Here labels keep their source text.
+			patch.object(metadata_mod, "label_translator", lambda account: lambda text, **_kwargs: text),
 			patch.object(metadata_policy, "frappe", fake_frappe),
 			patch.object(session_locale, "frappe", fake_frappe),
 		):
@@ -559,6 +561,8 @@ class CC164Sandbox:
 			patch.object(metadata_mod, "has_permission", fake_frappe.has_permission),
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
 			patch.object(metadata_mod, "permission_version", lambda: "cc164-perm-v1"),
+			# Label translation has its own test (CC-159). Here labels keep their source text.
+			patch.object(metadata_mod, "label_translator", lambda account: lambda text, **_kwargs: text),
 			patch.object(metadata_policy, "frappe", fake_frappe),
 			patch.object(session_locale, "frappe", fake_frappe),
 		):

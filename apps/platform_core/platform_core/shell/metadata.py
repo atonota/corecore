@@ -9,7 +9,7 @@ from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.metadata_policy import MetadataPolicy, load_metadata_policy, verified_mobile_request
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.serialization import digest, project_meta
-from platform_core.shell.session_locale import IdentityViewMasker
+from platform_core.shell.session_locale import IdentityViewMasker, label_translator
 
 TABLE_FIELD_TYPES = {"Table", "Table MultiSelect"}
 
@@ -196,16 +196,21 @@ def visible_schema(
 		}
 	schema = project_meta(raw, readable, writable, parent_readable=parent_readable)
 	schema["sensitivity"] = "restricted" if restricted_doctype else "standard"
+	translate = label_translator(user)
 	for field in schema["fields"]:
 		field["component"] = FIELD_COMPONENTS.get(field["fieldtype"])
 		field["sensitivity"] = "restricted" if field["fieldname"] in restricted else "standard"
+		# Frappe's own label for a field without one: the field name in title case (CC-159).
+		source_title = field["fieldname"].replace("_", " ").title()
 		for key in ("label", "description"):
 			if field.get(key):
-				field[key] = frappe._(field[key], context=meta.name)
+				field[key] = translate(
+					field[key], context=meta.name, fallback_title=source_title if key == "label" else ""
+				)
 		options = field.get("options")
 		if field["fieldtype"] == "Select" and isinstance(options, str):
 			field["choices"] = [
-				{"value": option, "label": frappe._(option, context=meta.name)}
+				{"value": option, "label": translate(option, context=meta.name)}
 				for option in options.split("\n")
 			]
 		if field["component"] is None:
