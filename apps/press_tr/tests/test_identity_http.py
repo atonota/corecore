@@ -24,8 +24,10 @@ from test_auth_http import PressHttpClient
 from press_tr.api.test___init__ import LogoutAccessTests
 from press_tr.api.test_account import AccountAccessTests
 from press_tr.api.test_auth import AuthAccessTests
+from press_tr.api.test_deletion_history import DeletionHistoryAccessTests
 from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
+from press_tr.api.test_retention import RetentionAccessTests
 from press_tr.api.test_site_setup import SiteSetupAccessTests
 from press_tr.api.test_support import SupportAccessTests
 from press_tr.api.test_team import TeamAccessTests
@@ -47,11 +49,13 @@ class IdentityHttpTest(
 	LogoutAccessTests,
 	AccountAccessTests,
 	AuthAccessTests,
+	DeletionHistoryAccessTests,
 	IdentityAccessTests,
 	MaintenanceAccessTests,
 	McpAccessTests,
 	PanelSettingsAccessTests,
 	PricingAccessTests,
+	RetentionAccessTests,
 	SiteSetupAccessTests,
 	SupportAccessTests,
 	TeamAccessTests,

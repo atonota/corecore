@@ -127,3 +127,9 @@ class CompanyAddressTaken(frappe.ValidationError):
 	"""CC-69: another application already holds this company address."""
 
 	http_status_code = 409
+
+
+class CompanyClosed(frappe.ValidationError):
+	"""The company of this site is closed permanently (CC-75). Only a suspended company opens again."""
+
+	http_status_code = 409

@@ -29,6 +29,9 @@ ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
 LIST_PATH = "/api/method/platform_core.api.collection.list_records"
 SAVE_PATH = "/api/method/platform_core.api.collection.save_record"
+REORDER_PATH = "/api/method/platform_core.api.collection.reorder_rows"
+PACKAGE_PATH = "/api/method/platform_core.api.collection.organization_package"
+FOREIGN_PACKAGE_ORGANIZATION = "cc29-foreign-org"
 OWN_ORGANIZATION = "Shell Export Org A"
 OTHER_ORGANIZATION = "Shell Export Org B"
 HIDDEN_VALUE = "hidden-value-7c1e"
@@ -349,7 +352,9 @@ class TestListExport(ShellHTTPFixture):
 		language = frappe.db.get_value("User", READER, "language") or frappe.db.get_single_value(
 			"System Settings", "language"
 		)
-		expected_id = "Kimlik" if language == "tr" else frappe._("ID", lang=language, context="shell.list_export")
+		expected_id = (
+			"Kimlik" if language == "tr" else frappe._("ID", lang=language, context="shell.list_export")
+		)
 		self.assertEqual(rows[0], [expected_id, "Title", "Organization"])
 
 	def test_export_list_foreign_data_denied(self):
@@ -556,6 +561,80 @@ class TestListExport(ShellHTTPFixture):
 				frappe.db.rollback()
 				self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "bucket"), "A")
 
+	def ordered_record(self):
+		"""A protected record with two child rows. Only the privileged member may write it (CC-82)."""
+		record = frappe.get_doc(
+			doctype=PROTECTED_DOCTYPE,
+			title="CC82 ordered record",
+			entries=[{"entry": "cc82 first row"}, {"entry": "cc82 second row"}],
+		).insert()
+		frappe.db.commit()
+		self.addCleanup(self.remove_fixture, record.doctype, record.name)
+		return record
+
+	def reorder_rows(self, sid, record, rows):
+		"""Send the versioned row order of CC-82 for the `entries` table of this record."""
+		version = frappe.db.get_value(record.doctype, record.name, "modified")
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		status, _unused_headers, body = self.request(
+			REORDER_PATH,
+			sid,
+			method="POST",
+			data={
+				"doctype": record.doctype,
+				"name": record.name,
+				"version": str(version),
+				"table": "entries",
+				"rows": json.dumps(rows),
+			},
+			headers=headers,
+		)
+		return status, body
+
+	def row_order(self, record):
+		return frappe.get_all(
+			CHILD_DOCTYPE,
+			filters={"parent": record.name, "parenttype": record.doctype},
+			fields=["name", "entry"],
+			order_by="idx asc",
+		)
+
+	def test_reorder_rows_guest_denied(self):
+		record = self.ordered_record()
+		before = self.row_order(record)
+		status, body = self.reorder_rows(None, record, [row.name for row in reversed(before)])
+		self.assertEqual(status, 403, body)
+		self.assertNotIn(b"cc82", body)
+		self.assertEqual(self.row_order(record), before)
+
+	def test_reorder_rows_foreign_data_denied(self):
+		# The reader has no right on the protected DocType. The order must stay as it was.
+		record = self.ordered_record()
+		before = self.row_order(record)
+		status, body = self.reorder_rows(self.reader_sid, record, [row.name for row in reversed(before)])
+		self.assertEqual(status, 403, body)
+		self.assertNotIn(b"cc82", body)
+		self.assertNotIn(b"current_version", body)
+		frappe.db.rollback()
+		self.assertEqual(self.row_order(record), before)
+
+	def test_reorder_rows_writer_moves_rows_with_their_fields(self):
+		record = self.ordered_record()
+		before = self.row_order(record)
+		status, body = self.reorder_rows(self.privileged_sid, record, [row.name for row in reversed(before)])
+		self.assertEqual(status, 200, body)
+		frappe.db.rollback()
+		self.assertEqual(self.row_order(record), list(reversed(before)))
+
+		status, body = self.reorder_rows(self.privileged_sid, record, [before[0].name, before[0].name])
+		self.assertEqual(status, 400, body)
+		frappe.db.rollback()
+		self.assertEqual(self.row_order(record), list(reversed(before)))
+
 	def test_invalid_parameters_are_refused(self):
 		for overrides in (
 			{"user": PRIVILEGED},
@@ -579,3 +658,38 @@ class TestListExport(ShellHTTPFixture):
 			self.assertEqual(self.export(self.privileged_sid)[0], 200)
 		finally:
 			frappe.cache.delete(key)
+
+
+class TestOrganizationPackage(ShellHTTPFixture):
+	"""CC-29: only a System Manager of the site's own organization receives the delivery package."""
+
+	def request_package(self, sid, organization):
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		status, response_headers, body = self.request(
+			PACKAGE_PATH, sid, method="POST", data={"organization": organization}, headers=headers
+		)
+		return status, response_headers, body
+
+	def assert_no_package(self, status, response_headers, body):
+		self.assertEqual(status, 403, body)
+		self.assertNotIn("attachment", str(response_headers.get("Content-Disposition", "")))
+		# A ZIP archive starts with these bytes. No part of a package may leave.
+		self.assertFalse(body.startswith(b"PK"))
+		self.assertNotIn(FOREIGN_PACKAGE_ORGANIZATION.encode(), body)
+
+	def test_organization_package_guest_denied(self):
+		self.assert_no_package(
+			*self.request_package(None, frappe.conf.get("keycloak_organization_id") or "x")
+		)
+
+	def test_organization_package_foreign_data_denied(self):
+		# Neither test account is a System Manager. The site's own and another organization are refused.
+		own = frappe.conf.get("keycloak_organization_id") or "x"
+		for sid in (self.reader_sid, self.privileged_sid):
+			for organization in (own, FOREIGN_PACKAGE_ORGANIZATION):
+				with self.subTest(organization=organization, privileged=sid == self.privileged_sid):
+					self.assert_no_package(*self.request_package(sid, organization))

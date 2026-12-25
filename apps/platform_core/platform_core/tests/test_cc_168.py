@@ -74,7 +74,12 @@ class PlanSandbox:
 		self.gate = importlib.util.module_from_spec(spec)
 		with patch.dict(
 			sys.modules,
-			{"frappe": self.frappe, "requests": SimpleNamespace(post=self.press, RequestException=OSError)},
+			{
+				"frappe": self.frappe,
+				# CC-170: the payment notice endpoint is rate limited.
+				"frappe.rate_limiter": SimpleNamespace(rate_limit=lambda **options: lambda function: function),
+				"requests": SimpleNamespace(post=self.press, RequestException=OSError),
+			},
 		):
 			spec.loader.exec_module(self.gate)
 		self.gate.time = lambda: self.clock

@@ -203,7 +203,9 @@ def _stand_in_modules() -> dict[str, types.ModuleType]:
 		"platform_core.shell.api": _build_module(
 			"platform_core.shell.api", forget_user_bootstrap=lambda *_args, **_kw: None
 		),
-		"platform_core.shell.http": _build_module("platform_core.shell.http", require_session=lambda: ""),
+		"platform_core.shell.http": _build_module(
+			"platform_core.shell.http", no_store=None, require_session=lambda: ""
+		),
 		"platform_core.shell.collection": _build_module(
 			"platform_core.shell.collection",
 			read_list=None,

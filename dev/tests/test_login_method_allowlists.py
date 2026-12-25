@@ -102,6 +102,7 @@ EXPECTED = {
     "platform_core.api.identity.list_identities": SERVICE,
     "platform_core.api.identity.provision": SERVICE,
     "platform_core.api.identity.set_enabled": SERVICE,
+    "platform_core.api.identity.set_company_status": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
     # CC-69 company address. Only the System Manager reserves an address for an application.
@@ -109,7 +110,11 @@ EXPECTED = {
     # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).
     "platform_core.api.identity.invite_user": PANEL,
     "platform_core.api.identity.set_user_role_profiles": PANEL,
+    "platform_core.api.identity.switch_company": PANEL,
     "platform_core.api.identity.get_user_role_profiles": PANEL,
+    # The company administrator proves and binds a custom domain in the panel (CC-74).
+    "platform_core.api.domains.request_domain_verification": PANEL,
+    "platform_core.api.domains.confirm_domain_verification": PANEL,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
@@ -131,19 +136,34 @@ EXPECTED = {
     # G-79: a signed-in team owner or team admin starts a trial or previews an invitation.
     "press_tr.api.trial.start": PANEL,
     "press_tr.api.team.invite": PANEL,
+    # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+    "press_tr.api.team.create_invitation": PANEL,
+    "press_tr.api.team.accept_invitation": PANEL,
+    # CC-32: a team admin lists the invitations and cancels a pending one.
+    "press_tr.api.team.list_invitations": PANEL,
+    "press_tr.api.team.cancel_invitation": PANEL,
     # CC-04: a signed-in team owner or team admin opens a company site.
     "press_tr.api.site_setup.request_company_site": PANEL,
     # CC-70: the same owner or admin reads the steps of the own setup request.
     "press_tr.api.site_setup.company_site_progress": PANEL,
+    "press_tr.renewal.stop_renewal": PANEL,
+    "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
     "press_tr.api.identity.remove_team_member": SERVICE,
+    "press_tr.api.identity.close_organization": SERVICE,
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
+    # CC-45: a System Manager removes one company's approved records whose retention ended.
+    "press_tr.api.retention.purge_expired_records": ADMIN,
+    # CC-47: a System Manager records and reads sanitized company deletion count history.
+    "press_tr.api.deletion_history.record_deletion_outcome": ADMIN,
+    "press_tr.api.deletion_history.sync_deletion_history": ADMIN,
+    "press_tr.api.deletion_history.get_deletion_history": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,
@@ -199,8 +219,12 @@ EXPECTED = {
     "platform_core.api.app_modules.check_module_install": ADMIN,
     # CC-67 approved list check. `frappe.only_for("System Manager")` guards it. It writes nothing.
     "platform_core.api.app_modules.check_module_approval": ADMIN,
+    # CC-63 removal preview. Only the System Manager reads it. It writes nothing.
+    "platform_core.api.app_modules.preview_module_removal": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
+    # CC-64 module upgrade. Only the System Manager runs it. It is not on the Website User list.
+    "platform_core.api.app_modules.run_module_upgrade": ADMIN,
     # CC-57 module settings. Only the System Manager stores a setting of a module.
     "platform_core.api.app_modules.set_module_setting": ADMIN,
     # CC-62 module fields. Only the System Manager merges a module's fields into a record type.
@@ -228,6 +252,15 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
+    # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
+    # they can write; Website Users stay off direct file upload endpoints (G-48).
+    "platform_core.api.file_upload.start_file_upload": ADMIN,
+    "platform_core.api.file_upload.upload_file_chunk": ADMIN,
+    "platform_core.api.file_upload.get_file_upload_status": ADMIN,
+    "platform_core.api.file_upload.complete_file_upload": ADMIN,
+    # CC-193 table import preview. A desk user with create permission on the type calls it.
+    # It writes nothing and stays off the Website User list.
+    "platform_core.api.table_import.preview_table": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

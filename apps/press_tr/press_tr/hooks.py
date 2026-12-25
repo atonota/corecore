@@ -284,6 +284,8 @@ auth_hooks = [
 	"press_tr.press_identity.request_policy.enforce_guest_allowlist",
 	"press_tr.press_identity.operators.guard_request",
 	"press_tr.press_identity.financial_policy.guard_request",
+	# CC-30: a session of a closed organization does not work.
+	"press_tr.press_identity.organization_closure.guard_request",
 ]
 
 before_login = "press_tr.press_identity.request_policy.block_native_login"
@@ -325,6 +327,7 @@ doc_events = {
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
 extend_doctype_class = {
+	"Subscription": ["press_tr.renewal.SubscriptionPeriod"],
 	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
@@ -332,6 +335,7 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+	"press.api.developer.marketplace.get_subscription_info": "press_tr.renewal.get_subscription_info",
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.
 	# The edge opens only these names (deploy/compose/site.caddy.template, O-55).
@@ -347,21 +351,30 @@ override_whitelisted_methods = {
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
+	# CC-08: the single-use team invitation link.
+	"team.create_invitation": "press_tr.api.team.create_invitation",
+	"team.accept_invitation": "press_tr.api.team.accept_invitation",
+	# CC-32: a team admin lists the invitations and cancels a pending one.
+	"team.list_invitations": "press_tr.api.team.list_invitations",
+	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	# CC-70: the panel shows the setup progress through a neutral name.
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
 
 ai_write_closed_doctypes = [
+	"PTR Deletion History",
 	"PTR Identity Link",
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
 	"PTR Subscription Period",

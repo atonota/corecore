@@ -132,3 +132,25 @@ def update_rate():
 Dönemler UTC saatine göre başlar. Günlük dönem 00:00 UTC'de başlar. Kilit anahtarı site önekini taşır, böylece her şirketin sitesi ayrı kalır. Bu modül `scheduler_events` kaydı eklemez. Kaydı eklenti uygulaması kendi kurallarına göre yapar.
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_186` çalıştırın.
+
+## Kurum teslim paketi
+
+Teslim paketi bir kurumun kayıtlarını ve eklerini tek ZIP dosyasında toplar. Her kurumun kendi sitesi vardır.
+
+1. Sistem yöneticisi `platform_core.api.collection.organization_package` ucunu POST ile çağırır.
+2. Gövde `{"organization": "org-a"}` biçimindedir.
+3. Sunucu bu değeri sitenin `keycloak_organization_id` ayarıyla karşılaştırır.
+4. Değerler aynı değilse sunucu 403 hatası döndürür. Hata mesajı kurum adı içermez.
+5. Değerler aynıysa sunucu paketi yanıtın içinde gönderir.
+
+Paket açık modüllerin bütün kayıtlarını içerir. Bu kayıtlara bağlı ve sitede saklanan dosyalar da pakete girer. Başka sitenin dosyası hiç okunmaz. Aynı adlı dosya başka kurumda olsa bile pakete girmez.
+
+`manifest.json` dosyası paketin içerik listesidir. Bu dosyada her DocType için kayıt ve dosya sayısı yazar. Her dosyanın boyutu ve SHA-256 özeti de yazar. Özet, dosyanın değişmediğini gösteren kısa bir parmak izidir.
+
+Paket ya tam olur ya hiç gönderilmez. Sunucu kayıtları ve dosyaları çağıranın izinleriyle okur. Çağıran bir kaydı ya da dosyayı göremiyorsa sunucu 403 hatası döndürür. Alt tablo satırları yalnız üst kaydıyla birlikte pakete girer.
+
+Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB değerini aşarsa da aynı hata döner. Bu iki durumda hiçbir şey gönderilmez.
+
+Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.

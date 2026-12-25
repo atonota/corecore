@@ -283,6 +283,281 @@
         }
       }
     },
+    "/api/method/platform_core.api.meta.check_number": {
+      "get": {
+        "operationId": "checkNumberLimits",
+        "summary": "Compare a value with the limits of a number field",
+        "description": "Uses the same DocType read and field permission checks as getDocType. The field must be a visible Int, Long Int, Float, Currency or Percent field. The lower and upper limits come from the field definition: min_value and max_value, set with a Property Setter on the field. A missing limit means no limit, and a limit itself is accepted. The value is only compared, never written. Every record save refuses a value outside the same limits through the validate hook with HTTP 417 and changes nothing. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": true,
+            "description": "Exact DocType name. A non-empty string of at most 140 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "fieldname",
+            "in": "query",
+            "required": true,
+            "description": "Name of a visible number field of the DocType.",
+            "schema": {
+              "type": "string",
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "description": "The number to compare, as decimal text. NaN, infinity and numbers with more than 30 digits before or after the decimal point are rejected.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "surface",
+            "in": "query",
+            "description": "Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ],
+              "default": "web"
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "description": "Optional Frappe display language for messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comparison result. Nothing is written.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "description": "Fixed-key comparison result.",
+                      "required": [
+                        "doctype",
+                        "fieldname",
+                        "value",
+                        "minimum",
+                        "maximum",
+                        "accepted"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "fieldname": {
+                          "type": "string",
+                          "description": "Field name."
+                        },
+                        "value": {
+                          "type": "number",
+                          "description": "The compared value."
+                        },
+                        "minimum": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Lower limit from the definition. Null when there is none."
+                        },
+                        "maximum": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Upper limit from the definition. Null when there is none."
+                        },
+                        "accepted": {
+                          "type": "boolean",
+                          "description": "True when the value is within both limits. The limits themselves are accepted."
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "fieldname": "score",
+                    "value": 10,
+                    "minimum": 0,
+                    "maximum": 10,
+                    "accepted": true
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter, a field that is not a readable number field, or a value that is not a valid number."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.calculate": {
+      "post": {
+        "operationId": "calculateReadOnlyFields",
+        "summary": "Calculate the read-only fields of a form without saving",
+        "description": "CC-84. Uses the same DocType read and field permission checks as getDocType. An installed app declares each calculation with the read_only_calculations hook: the DocType, a target field that the DocType marks as read-only, the calculation type and the number source fields. The server chooses the calculation handler by its type. The core provides the sum type; an app adds a type with the read_only_calculation_handlers hook. The result is built from the source values. A value sent for a calculated field is never used. An empty source value counts as zero. A calculation whose target or source field the user cannot read gives no result. An unknown calculation type is refused. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "values"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Exact DocType name."
+                  },
+                  "values": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 100,
+                    "description": "Form values by field name. Each value is a string, number, boolean or null. A source value must be a number, number text or empty. A form-encoded request sends this object as JSON text.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "mobile"
+                    ],
+                    "default": "web",
+                    "description": "Public shell requests use web. A request parameter cannot widen scope."
+                  }
+                }
+              },
+              "example": {
+                "doctype": "Sample Record",
+                "values": {
+                  "first_number": 2,
+                  "second_number": 3,
+                  "total": 999
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Calculated values for the current user. Nothing is saved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "doctype",
+                        "values"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "values": {
+                          "type": "object",
+                          "description": "Server result for each calculated read-only field, by field name.",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "values": {
+                      "total": 5
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The values are not a JSON object of plain values, or a source value is not a number."
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter, or an invalid calculation declaration."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.get_schema": {
       "get": {
         "operationId": "getSharedSchema",

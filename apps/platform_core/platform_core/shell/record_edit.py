@@ -21,6 +21,7 @@ import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
 from platform_core.audit_history import refuse_audit_history_update
+from platform_core.shell import number_bounds
 from platform_core.shell.error_response import error_response_service
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
@@ -115,6 +116,17 @@ def check_schema_version(doctype: str, name: str, user: str, sent: str, values: 
 	)
 
 
+def writable_fields(meta, doctype: str, user: str) -> set[str]:
+	"""Resolve on the server the fields this member may write (CC-83).
+
+	Frappe lists the fields by permission level. A masked field that the member cannot unmask is
+	also protected: the member reads only its mask, so the form cannot change it. The metadata
+	reply leaves the same fields out of `writable` (shell/metadata.visible_schema).
+	"""
+	permitted = set(get_permitted_fields(doctype, user=user, permission_type="write", ignore_virtual=True))
+	return permitted - {field.fieldname for field in meta.get_masked_fields()}
+
+
 def check_writable(
 	doctype: str,
 	user: str,
@@ -140,13 +152,16 @@ def check_writable(
 			values[fieldname]
 		):
 			invalid()
-	writable = set(get_permitted_fields(doctype, user=user, permission_type="write", ignore_virtual=True))
+	writable = writable_fields(meta, doctype, user)
 	writable -= masker.masked_fields_for_view(doctype, values.keys(), user)
 	if not writable.issuperset(values):
 		frappe.throw(
 			frappe._("You cannot change one of these fields.", context="shell.record_edit"),
 			frappe.PermissionError,
 		)
+	# CC-80: after the write check, so the limits of a field the member cannot change stay hidden.
+	for fieldname, field_value in values.items():
+		number_bounds.check_value(meta.get_field(fieldname), field_value)
 
 
 def unique_field(error: Exception, doctype: str, name: str, values: dict[str, Any]) -> str | None:

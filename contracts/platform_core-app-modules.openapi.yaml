@@ -676,6 +676,86 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.run_module_upgrade:
+    post:
+      tags: [modules]
+      operationId: runAppModuleUpgrade
+      summary: Runs the version upgrades of a module on the current site. Each upgrade runs once (CC-64).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module declares its upgrades in the `app_module_upgrades` hook, for example
+        `app_module_upgrades = {"2": "notes.upgrades.move_title"}`.
+        The key is the version the upgrade leads to. It has one to four numbers joined by dots.
+        The server runs the upgrades in version order. "2" and "2.0" are the same version and may not both appear.
+        The upgrade function must belong to the module itself. A function of another app is refused.
+        After an upgrade succeeds, the server writes one record with the module and the version, for example `notes:2`.
+        An upgrade with a record does not run again. The response marks it `skipped`. A value is never converted twice.
+        Upgrade records are separate from setup records (CC-56).
+        Two calls at the same time wait for each other under a site lock. The upgrade runs once.
+        When an upgrade stops with an error, the server rolls back its writes and writes no record.
+        The error is returned. The next call runs that upgrade again. Earlier successful upgrades stay done.
+        The rows an upgrade changes and its version record are stored in one transaction, or both are dropped (CC-65).
+        While the module code runs, its own commit and rollback calls do nothing. Only the server commits.
+        For example, when an upgrade stops on the second row, the first row and the module version stay unchanged.
+        A schema change commits on its own in MariaDB, so an upgrade function must not change the schema.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted. The call can be repeated safely, so no `Idempotency-Key` header is needed.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              upgrade:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The result of each declared upgrade, in version order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, upgrades]
+                    properties:
+                      module: {type: string}
+                      upgrades:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [version, status]
+                          properties:
+                            version: {type: string, description: Version the upgrade leads to, as declared.}
+                            status:
+                              type: string
+                              enum: [ran, skipped]
+                              description: "`ran` means the upgrade ran now. `skipped` means it had already succeeded."
+              examples:
+                again:
+                  value: {message: {module: notes, upgrades: [{version: "2", status: skipped}]}}
+        "403":
+          description: No session, no System Manager role, a closed, core or unknown module, a bad or repeated version, or an upgrade outside the module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "500":
+          description: An upgrade stopped with an error. Its writes are rolled back and no record is written.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.set_module_setting:
     post:
       tags: [modules]
@@ -740,6 +820,82 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "417":
           description: The module does not declare this name, or the value is not a short plain value. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.preview_module_removal:
+    get:
+      tags: [modules]
+      operationId: previewAppModuleRemoval
+      summary: Counts the doctypes and records a module keeps on the site before removal (CC-63).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be installed on the site. `frappe`, `platform_core` and other names get 403.
+        The server finds the module definitions whose `app_name` is the module.
+        It lists their doctypes and counts the records of each doctype.
+        Child tables are not counted, because their rows belong to a parent record.
+        Single and virtual doctypes are not counted, because they keep no record rows.
+        This endpoint only reads. It removes nothing, closes nothing and writes nothing.
+        A cancelled preview needs no call. The records and the module state stay as they are.
+        A closed module can be previewed too. It stays closed.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: Installed app name of the module, for example `notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The effect of removing the module. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, enabled, read_only, doctype_count, record_count, doctypes]
+                    properties:
+                      module: {type: string}
+                      enabled: {type: boolean, description: False when the site has closed the module.}
+                      read_only: {type: boolean, const: true, description: The preview never changes the site.}
+                      doctype_count: {type: integer, minimum: 0}
+                      record_count: {type: integer, minimum: 0, description: Sum of the record counts below.}
+                      doctypes:
+                        type: array
+                        description: Record doctypes of the module, sorted by name.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [doctype, records]
+                          properties:
+                            doctype: {type: string}
+                            records: {type: integer, minimum: 0}
+              examples:
+                notes:
+                  value:
+                    message:
+                      module: notes
+                      enabled: true
+                      read_only: true
+                      doctype_count: 2
+                      record_count: 7
+                      doctypes:
+                        - {doctype: Note, records: 4}
+                        - {doctype: Note Tag, records: 3}
+        "403":
+          description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

@@ -1,16 +1,20 @@
-"""G-59 and G-82: support access needs valid customer consent and keeps the operator's identity.
+"""G-59, G-82 and CC-27: support access needs valid institution consent, record scope and operator identity.
 
 The rule is checked on verified `ops-bff` token claims (oidc_verify has already checked the
-signature, `exp`, `iss`, the single `aud` and `azp`). The Support Session record and the
-`auth_hooks` wiring are not in this repository yet; the PR description lists that part.
-These tests need no Frappe site.
+signature, `exp`, `iss`, the single `aud` and `azp`) and through `SupportAccessService`, which
+takes its collaborators through its constructor. These tests need no Frappe site.
 """
 
 import unittest
 
 from platform_core.identity.support_access import (
 	OPS_BFF,
+	CallableClock,
+	InMemoryApprovalStore,
+	RecordScope,
 	SupportAccessDeniedError,
+	SupportAccessService,
+	SupportApproval,
 	SupportSession,
 	authorize,
 )
@@ -105,6 +109,127 @@ class OperatorIdentityTest(unittest.TestCase):
 		grant = authorize(_claims(), session, now=NOW)
 		grant["operator"]["subject"] = "operator-2"
 		self.assertEqual(authorize(_claims(), session, now=NOW)["operator"]["subject"], "operator-1")
+
+
+class InstitutionScopedSupportTest(unittest.TestCase):
+	def test_token_authorization_enforces_organization_and_record_scope(self):
+		scoped_session = _session(
+			organization="org-alpha",
+			scope=(RecordScope("Trial Note", "Ö1"),),
+			approved_by="approver@alpha.test",
+			reason="Check record O1",
+		)
+		grant = authorize(
+			_claims(),
+			scoped_session,
+			now=NOW,
+			organization="org-alpha",
+			target=("Trial Note", "Ö1"),
+		)
+		self.assertEqual(grant["organization"], "org-alpha")
+		self.assertEqual(grant["scope"], [{"doctype": "Trial Note", "record_name": "Ö1"}])
+
+		with self.assertRaises(SupportAccessDeniedError) as wrong_org:
+			authorize(
+				_claims(), scoped_session, now=NOW, organization="org-beta", target=("Trial Note", "Ö1")
+			)
+		self.assertEqual(wrong_org.exception.reason, "organization_mismatch")
+
+		with self.assertRaises(SupportAccessDeniedError) as wrong_record:
+			authorize(
+				_claims(), scoped_session, now=NOW, organization="org-alpha", target=("Trial Note", "Ö2")
+			)
+		self.assertEqual(wrong_record.exception.reason, "out_of_scope")
+
+	def test_wildcards_and_restricted_doctypes_are_rejected_in_scope(self):
+		for bad_doctype, bad_record, expected_reason in (
+			("*", "Ö1", "invalid_scope"),
+			("Trial Note", "*", "invalid_scope"),
+			("", "Ö1", "invalid_scope"),
+			("Trial Note", "   ", "invalid_scope"),
+			("User", "member@example.test", "restricted_doctype"),
+			("OAuth Bearer Token", "tok-1", "restricted_doctype"),
+			("PLT Tenant Settings", "PLT Tenant Settings", "restricted_doctype"),
+		):
+			with self.subTest(doctype=bad_doctype, record=bad_record):
+				with self.assertRaises(SupportAccessDeniedError) as caught:
+					RecordScope(bad_doctype, bad_record)
+				self.assertEqual(caught.exception.reason, expected_reason)
+
+	def test_approval_serialization_round_trip_preserves_approver_and_scope(self):
+		store = InMemoryApprovalStore()
+		clock_now = [NOW]
+
+		class StubContext:
+			def __init__(self) -> None:
+				self.actor = "operator@example.test"
+
+			def current_user(self) -> str:
+				return self.actor
+
+			def current_organization(self) -> str:
+				return "org-roundtrip"
+
+			def current_site(self) -> str:
+				return "roundtrip.example.test"
+
+			def roles_of(self, user: str) -> tuple[str, ...]:
+				return ("Tenant Admin",) if user == "approver@example.test" else ("PLT Support Session",)
+
+			def user_enabled(self, user: str) -> bool:
+				return True
+
+			def is_eligible_operator(self, user: str) -> bool:
+				return user == "operator@example.test"
+
+			def can_approve(self, user: str, organization: str) -> bool:
+				return user == "approver@example.test" and organization == "org-roundtrip"
+
+		class StubRecords:
+			def read_record(self, doctype: str, record_name: str) -> dict[str, object]:
+				return {"doctype": doctype, "name": record_name, "fields": {"title": "Sample"}}
+
+		context = StubContext()
+		service = SupportAccessService(
+			store=store,
+			context=context,
+			records=StubRecords(),
+			clock=CallableClock(lambda: clock_now[0]),
+		)
+
+		for bad_reason in ("", "   ", "\x00bad"):
+			with self.assertRaises(SupportAccessDeniedError) as caught_reason:
+				service.submit_request(
+					operator="operator@example.test",
+					reason=bad_reason,
+					scope=[("Trial Note", "Ö1")],
+					expires_at=NOW + 600,
+				)
+			self.assertEqual(caught_reason.exception.reason, "invalid_reason")
+
+		for bad_expiry in (NOW, NOW - 1, NOW + 25 * 3600, float("nan")):
+			with self.assertRaises(SupportAccessDeniedError) as caught_expiry:
+				service.submit_request(
+					operator="operator@example.test",
+					reason="Check expiry bounds",
+					scope=[("Trial Note", "Ö1")],
+					expires_at=bad_expiry,
+				)
+			self.assertEqual(caught_expiry.exception.reason, "invalid_expiry")
+
+		pending = service.submit_request(
+			operator="operator@example.test",
+			reason="Inspect single record",
+			scope=[("Trial Note", "Ö1"), {"doctype": "Trial Note", "record_name": "Ö1"}],
+			expires_at=NOW + 600,
+		)
+		self.assertEqual(len(pending.scope), 1)
+
+		clock_now[0] = NOW + 15
+		context.actor = "approver@example.test"
+		approved = service.approve_request(pending.approval_id)
+		restored = SupportApproval.from_dict(approved.to_dict())
+		self.assertEqual(restored, approved)
 
 
 if __name__ == "__main__":

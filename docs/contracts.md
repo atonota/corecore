@@ -35,7 +35,10 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
@@ -245,6 +248,7 @@ Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
 | `platform_core.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Frappe oturumlarını kapatır. |
 | `platform_core.api.identity.provision` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da günceller. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `platform_core.api.identity.set_enabled` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da kapatır. |
+| `platform_core.api.identity.set_company_status` | POST | Servis belirteci, `azp=identity-sync` | Şirketi askıya alır, yeniden açar ya da kalıcı olarak kapatır (CC-75). Yalnız askıdaki şirket yeniden açılır. Kapalı şirket 409 `CompanyClosed` döner. |
 | `platform_core.api.identity.change_email` | POST | Servis belirteci, `azp=identity-sync` | E-postayı `rename_doc` ile değiştirir. |
 | `platform_core.api.identity.reserve_company_address` | POST | Oturum, yalnız “System Manager” | Şirket adresini tek başvuruya ayırır (CC-69). Ayrıntı aşağıdaki “Şirket adresini ayırma” bölümündedir. |
 | `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. Kiracı markasını da `branding` alanında döner. |
@@ -573,6 +577,7 @@ Tarayıcının çağırdığı dört ucun açık bir adı vardır (AJA-5417). Ke
 | `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `press_tr.api.identity.remove_team_member` | POST | Servis belirteci, `azp=identity-sync` | Üyeliği kaldırır. |
+| `press_tr.api.identity.close_organization` | POST | Servis belirteci, `azp=identity-sync` | Kurumu kapatır. Yeni girişi ve açık oturumları durdurur. Sonucu kaydeder (CC-30). |
 | `press_tr.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Press kullanıcısını kapatır, API anahtarlarını geçersiz kılar ve kişiyi gösteren alanları anonim yapar. Fatura gibi iş kayıtları silinmez. |
 
 ### Kuruluş ile takım eşlemesi
@@ -602,6 +607,16 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - `keycloak_org_id` alanı boş takımlara `remove_team_member` dokunmaz. Bu takımlar Keycloak dışında elle açılmıştır.
 - Aynı `remove_team_member` isteği iki kez gelirse ikinci istek de 200 döner ve bir şey değiştirmez.
 - Takım adı istekte gelmez. Takım adını Press üretir.
+- `close_organization` isteği `issuer` ve `organization_id` alanlarını taşır (CC-30).
+  - Press kurumun takımını kapatır (`enabled = 0`). Takım, üyeler ve kayıtlar silinmez.
+  - Başka açık kurumu olmayan üyelerin Press oturumları kapanır.
+  - Başka açık kuruma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz.
+  - Kapalı kurumun üyesi yeniden giriş yaparsa Press girişi reddeder.
+  - Press sonucu “PTR Organization Closure” kaydına yazar. Aynı olay yeniden gelirse ikinci kayıt açılmaz.
+  - Takım bulunamazsa Press 200 döner. Yanıtta `team` boş, `closed` yanlış olur.
+  - Kurum yeniden açılıp sonra kapanırsa Press aynı kaydı günceller.
+  - Press takımı başka bir nedenle kapatmış olabilir. Örneğin hesap sahibi hesabını kapatmıştır. Kapanış kaydı olmayan takım kapanmış kurum sayılmaz.
+  - Başka bir istek aynı kurumu güncelliyorsa Press 409 döner. identity-sync aynı isteği yeniden gönderir.
 
 ### Press kullanıcısını anonim yapma
 
@@ -1301,6 +1316,33 @@ Site yöneticisi modülün eklediği alanları kaydeder. Alanlar ilgili kayıt t
 - Daha önce eklenen alan olduğu gibi kalır. Bu yüzden çağrı güvenle tekrarlanabilir.
 - Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
 
+### Modül yükseltmesini güvenle tekrarlama (CC-64)
+
+Site yöneticisi modülün sürüm yükseltmelerini çalıştırır. Aynı çağrı tekrar gelirse biten yükseltme yeniden çalışmaz.
+
+`POST /api/method/platform_core.api.app_modules.run_module_upgrade`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül yükseltmelerini `app_module_upgrades` sözlüğüne yazar.
+- Örneğin `app_module_upgrades = {"2": "notlar.upgrades.move_title"}` yazılır.
+- Sözlüğün anahtarı yükseltmenin vardığı sürümdür. Sürüm noktayla ayrılmış en çok dört sayıdır.
+- Sunucu yükseltmeleri sürüm sırasıyla çalıştırır. Örneğin "2", "3.1" ve "10" bu sırayla çalışır.
+- "2" ile "2.0" aynı sürümdür. Modül ikisini birlikte yazarsa sunucu isteği reddeder.
+- Yükseltmenin işlevi modülün kendi kodunda olmalıdır. Başka uygulamanın işlevi reddedilir.
+- Yükseltme başarılı olunca sunucu bir kayıt yazar. Kayıt modülü ve sürümü taşır. Örneğin `notlar:2` yazılır.
+- Kaydı olan yükseltme yeniden çalışmaz. Yanıtta bu yükseltmenin durumu `skipped` olur.
+- Bu yüzden bir değer iki kez dönüştürülmez. Örneğin lira değeri bir kez kuruşa çevrilir.
+- Yükseltme kayıtları kurulum kayıtlarından ayrıdır.
+- Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden yükseltme bir kez çalışır.
+- Yükseltme hatayla durursa sunucu yükseltmenin yazdıklarını geri alır. Kayıt yazılmaz.
+- Sonraki çağrı yarıda kalan yükseltmeyi yeniden çalıştırır. Önceki başarılı yükseltmeler yeniden çalışmaz.
+- Yükseltmenin satırları ve sürüm kaydı tek işlemde saklanır (CC-65). Bu işlem birlikte saklanır ya da birlikte geri alınır.
+- Modülün kodu her satırdan sonra `frappe.db.commit()` çağırabilir. Modül kodu çalışırken sunucu bu çağrıyı yok sayar.
+- Örneğin yükseltme ikinci satırda durursa ilk satır eski değerinde kalır. Modülün sürümü de eski sürümde kalır.
+- Şema değiştiren SQL komutu MariaDB'de kendiliğinden kaydedilir. Bu yüzden yükseltme işlevi şema değiştirmemelidir.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
 ### Modül ayarlarını ayırma (CC-57)
 
 Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.
@@ -1328,6 +1370,21 @@ Site yöneticisi bir ayarı şu uçla değiştirir.
 - Kayıt anahtarı site ve modül adını taşır. Örneğin `alfa.example:notlar:color` yazılır.
 - Sunucu başka sitenin anahtarını okumaz.
 - Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
+
+### Modülü kaldırmadan önce etkisini gösterme (CC-63)
+
+Site yöneticisi bir modülü kaldırmadan önce etkisini görür.
+
+`GET /api/method/platform_core.api.app_modules.preview_module_removal?module=notlar`
+
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül sitede kurulu olmalıdır. `frappe` ve `platform_core` reddedilir.
+- Sunucu modülün veri türlerini bulur. Veri türü Frappe'de "DocType" adını taşır.
+- Sunucu her veri türünün kayıtlarını sayar.
+- Alt tablo, tek kayıtlı ve sanal veri türleri sayılmaz.
+- Yanıt veri türlerini, kayıt sayılarını ve toplamları taşır.
+- Uç yalnız okur. Hiçbir kaydı silmez ve modülü kapatmaz.
+- Yönetici önizlemeyi iptal ederse başka çağrı gerekmez. Kayıtlar ve modülün durumu korunur.
 
 ### Modül olayını kayıt kesinleşince yayınlama (CC-59)
 

@@ -430,8 +430,44 @@ This address has no page. Check the address and try again.,Bu adreste sayfa yok.
 Something went wrong,Bir sorun çıktı,press_tr
 The page could not be shown. Try again later.,Sayfa gösterilemedi. Biraz sonra yeniden deneyin.,press_tr
 Message,İleti,press_tr
+This invitation link cannot be used.,Bu davet bağlantısı kullanılamaz.,press_tr
+"A single-use invitation link to one team for one email address (CC-08). It keeps the SHA-256 digest of the link key, never the key.",Tek bir e-posta adresi için tek takıma tek kullanımlık davet bağlantısı (CC-08). Kayıt bağlantı anahtarının SHA-256 özetini tutar. Anahtarı hiç tutmaz.,PTR Team Invitation
+Team,Takım,PTR Team Invitation
+Team that the invited person joins.,Davet edilen kişinin katılacağı takım.,PTR Team Invitation
+Email,E-posta,PTR Team Invitation
+Invited email address in lower case. Only a signed-in user with this verified address can use the link.,"Davet edilen e-posta adresi, küçük harfle. Bağlantıyı yalnız bu adresi doğrulanmış ve giriş yapmış kullanıcı kullanabilir.",PTR Team Invitation
+Key Digest,Anahtar Özeti,PTR Team Invitation
+SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.,Bağlantı anahtarının SHA-256 özeti. Anahtarın kendisi daveti yapan kişiye yalnız bir kez gösterilir.,PTR Team Invitation
+Status,Durum,PTR Team Invitation
+Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.,Davet edilen kişi takıma katılana kadar “Pending” olur. Üyelik oluşunca “Used” olur. Takım yöneticisi daveti iptal edince “Cancelled” olur. Kullanılmış ya da iptal edilmiş davet üye eklemez.,PTR Team Invitation
+Cancelled By,İptal Eden,PTR Team Invitation
+Team owner or team admin who cancelled this invitation.,Bu daveti iptal eden takım sahibi ya da takım yöneticisi.,PTR Team Invitation
+Cancelled At,İptal Zamanı,PTR Team Invitation
+Time when the invitation was cancelled.,Davetin iptal edildiği zaman.,PTR Team Invitation
+This invitation cannot be cancelled.,Bu davet iptal edilemez.,press_tr
+Show the invitations of your own team.,Kendi takımınızın davetlerini görün.,press_tr.openapi
+"The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi oturumdaki takımın davetlerini okur (CC-32). Her satırda davet kimliği, adres, durum ve oluşturma zamanı vardır. Yanıtta bağlantı anahtarı ve anahtar özeti yoktur. Press en yeni 100 satırı verir. Bir kullanıcı listeyi 3600 saniyede 120 kez okuyabilir.",press_tr.openapi
+"The invitations of the session team, newest first.",Oturumdaki takımın davetleri. En yeni davet en üsttedir.,press_tr.openapi
+The user reached the invitation list limit.,Kullanıcı davet listesi sınırına ulaştı.,press_tr.openapi
+Cancel a pending invitation of your own team.,Kendi takımınızın bekleyen davetini iptal edin.,press_tr.openapi
+"The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi oturumdaki takımdan bir davet seçer ve iptal eder (CC-32). Press satırı kilitler ve daveti iptal edilmiş olarak işaretler. Press daveti kimin ve ne zaman iptal ettiğini de saklar. İptal edilen bağlantı üye eklemez. Öteki davetler ve mevcut üyeler değişmez. Bilinmeyen, kullanılmış, iptal edilmiş ya da başka takımın daveti aynı 403 yanıtını alır. Bir kullanıcı 3600 saniyede 20 kez iptal edebilir.",press_tr.openapi
+The invitation is cancelled. Its link no longer opens a membership.,Davet iptal edildi. Davet bağlantısı artık üyelik açmaz.,press_tr.openapi
+"The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.","Davet iptal edilemez. Davet bilinmiyor, kullanılmış, önceden iptal edilmiş ya da başka takımın olabilir.",press_tr.openapi
+The user reached the invitation limit. Press cancelled nothing.,Kullanıcı davet sınırına ulaştı. Press hiçbir daveti iptal etmedi.,press_tr.openapi
+Used By,Kullanan,PTR Team Invitation
+User who joined the team with this invitation.,Bu davetle takıma katılan kullanıcı.,PTR Team Invitation
+Used At,Kullanma Zamanı,PTR Team Invitation
+Time when the invited person joined the team.,Davet edilen kişinin takıma katıldığı zaman.,PTR Team Invitation
+Make a single-use invitation link to your own team.,Kendi takımınız için tek kullanımlık davet bağlantısı oluşturun.,press_tr.openapi
+"The team owner or a team admin invites one email address (CC-08). Press stores the team, the address and the SHA-256 digest of the link key. The answer shows the key once. Press cannot show it again. A disposable email address is rejected. One user may make 20 invitations in 3600 seconds.","Takım sahibi ya da takım yöneticisi tek bir e-posta adresini davet eder (CC-08). Press takımı, adresi ve bağlantı anahtarının SHA-256 özetini saklar. Yanıt anahtarı bir kez gösterir. Press anahtarı yeniden gösteremez. Geçici e-posta adresi reddedilir. Bir kullanıcı 3600 saniyede 20 davet oluşturabilir.",press_tr.openapi
+"The key of the invitation link. Only the invited address can use it, and only once.",Davet bağlantısının anahtarı. Anahtarı yalnız davet edilen adres kullanabilir. Anahtar yalnız bir kez kullanılır.,press_tr.openapi
+The user reached the invitation limit. Press made no invitation.,Kullanıcı davet sınırına ulaştı. Press davet oluşturmadı.,press_tr.openapi
+Join a team with a single-use invitation link.,Tek kullanımlık davet bağlantısıyla takıma katılın.,press_tr.openapi
+"The signed-in person opens the invitation link (CC-08). Press checks that the invitation is unused and that the verified email of the session user is the invited address. Press adds the person to the invited team and marks the invitation as used in the same transaction. A wrong address, an unknown key or a second use adds no member and gets the same 403 answer. One user may try 20 keys in 3600 seconds.","Giriş yapmış kişi davet bağlantısını açar (CC-08). Press davetin kullanılmadığını denetler. Press oturumdaki kullanıcının doğrulanmış e-postasının davet edilen adres olduğunu da denetler. Press kişiyi davet edilen takıma ekler. Aynı işlemde daveti kullanılmış olarak işaretler. Yanlış adres, bilinmeyen anahtar ya da ikinci kullanım üye eklemez. Bu üç durumun yanıtı aynı 403 yanıtıdır. Bir kullanıcı 3600 saniyede 20 anahtar deneyebilir.",press_tr.openapi
+The person is a member of the invited team. The invitation is used.,Kişi davet edilen takımın üyesidir. Davet kullanılmıştır.,press_tr.openapi
+"The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.",Davet kullanılamaz. Davet bilinmiyor ya da kullanılmış olabilir. Oturumdaki kullanıcının doğrulanmış adresi davet edilen adres olmayabilir.,press_tr.openapi
+The user reached the invitation key limit. Press added no member.,Kullanıcı davet anahtarı sınırına ulaştı. Press üye eklemedi.,press_tr.openapi
 Open one company site for one setup request of your team.,Ekibiniz için bir kurulum isteğiyle tek şirket sitesi açın.,press_tr.openapi
-"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler.",press_tr.openapi
 The site of this request number. replayed is true when an earlier request opened the site.,Bu istek numarasının sitesi. Siteyi önceki bir istek açtıysa replayed değeri true olur.,press_tr.openapi
 The Idempotency-Key header is missing or is not a lowercase UUID 4.,Idempotency-Key başlığı yok ya da küçük harfli bir UUID 4 değil.,press_tr.openapi
 The first request with this number still runs. Ask again with the same number after 2 seconds.,Bu numarayla gelen ilk istek sürüyor. 2 saniye sonra aynı numarayla yeniden sorun.,press_tr.openapi
@@ -455,7 +491,6 @@ Request number from the Idempotency-Key header. A lowercase UUID 4.,Idempotency-
 Company Name,Şirket adı,PTR Site Setup Request
 Company name of the first request. The same number with another name is refused.,İlk isteğin şirket adı. Aynı numara başka adla gelirse istek reddedilir.,PTR Site Setup Request
 Status,Durum,PTR Site Setup Request
-Processing while the site opens. Done after the setup service returned the site.,Site açılırken Processing olur. Kurulum hizmeti siteyi döndürünce Done olur.,PTR Site Setup Request
 Last Step,Son adım,PTR Site Setup Request
 Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,Kurulumun başarıyla biten son adımı (CC-70). Ekip sahibi bu adımı ilerleme ucunda görür.,PTR Site Setup Request
 Attempt ID,Deneme kimliği,PTR Site Setup Request
@@ -463,7 +498,6 @@ Token of the request that holds the setup now. Only this request may finish it.,
 Lock Expires At,Kilit bitiş zamanı,PTR Site Setup Request
 After this time another request may take over a setup that stopped midway.,Bu zamandan sonra yarıda kalan kurulumu başka bir istek devralabilir.,PTR Site Setup Request
 Site,Site,PTR Site Setup Request
-Site that the setup service opened for this request.,Kurulum hizmetinin bu istek için açtığı site.,PTR Site Setup Request
 Another request is opening this site. Try again.,Bu site şu anda açılıyor. Yeniden deneyin.,press_tr
 Only the owner of this site's company can become its first admin.,Bu sitenin ilk yöneticisi yalnız sitenin şirket sahibi olabilir.,press_tr
 You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
@@ -494,3 +528,93 @@ First day of the period.,Dönemin ilk günü.,PTR Subscription Period
 Period End,Dönem Sonu,PTR Subscription Period
 Last day of the period.,Dönemin son günü.,PTR Subscription Period
 This share link is no longer valid.,Bu paylaşım bağlantısı artık geçerli değil.,press_tr
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler. Kurulumun iki adımı vardır: site ve ilk ayarlar (CC-71). Ayar adımı düştüyse tekrar gelen istek yalnız bu adımı çalıştırır.",press_tr.openapi
+Processing while the setup runs. Done after the site opened and its initial settings were written (CC-71).,Kurulum sürerken Processing olur. Site açılıp ilk ayarları yazılınca Done olur (CC-71).,PTR Site Setup Request
+"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Kurulum hizmetinin bu istek için açtığı site. Site adımı bitince yazılır. Bu yüzden yeniden deneme yalnız ayar adımını çalıştırır (CC-71).",PTR Site Setup Request
+Last Paid Day,Ücretli dönemin son günü,Subscription
+Stop an app subscription after the last day of the current invoice.,Geçerli faturanın dönemi bitince uygulama aboneliğini durdurun.,press_tr.openapi
+The team owner or administrator can stop renewal. Repeated requests keep the same end date.,Şirket sahibi veya yöneticisi yenilemeyi durdurabilir. İsteği tekrarlarsanız bitiş tarihi değişmez.,press_tr.openapi
+The team keeps paid access through the returned date in Türkiye.,"Şirket, belirtilen günün sonuna kadar ücretli özellikleri Türkiye saatine göre kullanabilir.",press_tr.openapi
+The caller cannot manage this subscription or there is no active billing period.,Bu aboneliği yönetme yetkiniz yok veya geçerli bir fatura dönemi bulunmuyor.,press_tr.openapi
+Read the app plan over the private tenant connection.,Şirketin özel bağlantısı üzerinden uygulama planını okuyun.,press_tr.openapi
+Press checks the app subscription key before returning the paid access deadline.,"Press, ücretli erişimin bitiş zamanını göndermeden önce uygulamanın abonelik anahtarını denetler.",press_tr.openapi
+"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.","Press siteyi, uygulamayı, planı ve etkinlik durumunu gönderir. Yenileme durduysa access_ends_at alanı erişimin kapandığı anı Unix zamanı olarak saniye cinsinden gösterir.",press_tr.openapi
+Press did not accept the subscription key.,Press abonelik anahtarını kabul etmedi.,press_tr.openapi
+"A company record that waits for deletion (CC-45). The cleanup removes it only after company approval, after the retention date and without a legal hold.",Silinmeyi bekleyen bir şirket kaydıdır (CC-45). Temizlik kaydı yalnız üç koşulda kaldırır. Şirket onay vermiş olmalı. Saklama tarihi geçmiş olmalı. Kayıtta yasal koruma olmamalı.,PTR Retention Record
+Team,Şirket,PTR Retention Record
+Company that owns this record. The cleanup of one company never touches another company's records.,Bu kaydın sahibi olan şirkettir. Bir şirketin temizliği başka şirketin kayıtlarına dokunmaz.,PTR Retention Record
+Deletion Status,Silme Durumu,PTR Retention Record
+Pending until the company approves the deletion. Approved after the company approved it.,Şirket silmeyi onaylayana kadar “Pending” olur. Şirket onaylayınca “Approved” olur.,PTR Retention Record
+Approved By,Onaylayan,PTR Retention Record
+Person who approved the deletion for the company.,Silmeyi şirket adına onaylayan kişidir.,PTR Retention Record
+Approved At,Onay Zamanı,PTR Retention Record
+Time of the company approval.,Şirketin onay verdiği zamandır.,PTR Retention Record
+Retain Until,Saklama Sonu,PTR Retention Record
+End of the retention period. The cleanup keeps the record until this time.,Saklama süresinin bittiği zamandır. Temizlik kaydı bu zamana kadar korur.,PTR Retention Record
+Legal Hold,Yasal Koruma,PTR Retention Record
+A legal hold keeps the record even after approval and after the retention date.,Yasal koruma kaydı korur. Onay verilmiş ve saklama tarihi geçmiş olsa da kayıt silinmez.,PTR Retention Record
+Choose the company whose records you want to clean.,Kayıtlarını temizlemek istediğiniz şirketi seçin.,press_tr
+Remove a company's approved records whose retention period ended.,Saklama süresi dolan onaylı şirket kayıtlarını kaldırın.,press_tr.openapi
+A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.,Sistem Yöneticisi bu temizliği tek bir şirket için başlatır. İşlem yalnız şirketin silmeyi onayladığı ve saklama tarihi geçmiş kayıtları kaldırır. Bekleyen kayıtlar ve yasal korumadaki kayıtlar kalır. Başka şirketlerin kayıtları okunmaz ve değişmez. Saklama süresi değişmez.,press_tr.openapi
+Name of the company (Press Team) to clean.,Temizlenecek şirketin (Press Team) adıdır.,press_tr.openapi
+The company and the names of the removed records.,Şirket ve kaldırılan kayıtların adlarıdır.,press_tr.openapi
+The caller cannot run System Manager maintenance or has no write permission on the company.,Çağıran kişi Sistem Yöneticisi bakımını çalıştıramaz ya da şirkette yazma yetkisi yoktur.,press_tr.openapi
+The company name is missing.,Şirket adı eksiktir.,press_tr.openapi
+This organization is closed.,Bu kurum kapalı.,press_tr
+Records the result of an organization closure (CC-30). The team and its data stay. Only access stops.,Kurum kapanışının sonucunu kaydeder (CC-30). Takım ve verileri kalır. Yalnız erişim durur.,PTR Organization Closure
+Team,Takım,PTR Organization Closure
+Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organization Closure
+Organization ID,Kurum Kimliği,PTR Organization Closure
+Keycloak organization identifier sent with the closure event.,Kapanış olayıyla gelen Keycloak kurum kimliği.,PTR Organization Closure
+Closed At,Kapanış Zamanı,PTR Organization Closure
+Time of the latest closure of the team.,Takımın son kapanış zamanı.,PTR Organization Closure
+Revoked Sessions,Kapatılan Oturumlar,PTR Organization Closure
+Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,Kapanışın kapattığı Press oturumu sayısı. Tekrarlanan olay kendi kapattığı oturumları ekler.,PTR Organization Closure
+Members With Another Open Organization,Başka Açık Kurumu Olan Üyeler,PTR Organization Closure
+Number of members who kept their sessions because they belong to another open organization.,Başka bir açık kuruma üye olduğu için oturumu açık kalan üye sayısı.,PTR Organization Closure
+Stop access for a closed Keycloak organization.,Kapanan Keycloak kurumunun erişimini durdurun.,press_tr.openapi
+"CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.","CC-30. Press eşlenen takımı kapatır. Bütün takımları kapalı olan kişinin yeni girişini reddeder. Bu kişinin açık Press oturumlarını kapatır. Başka açık takıma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz. Takım, üyeler ve kayıtlar silinmez. Sonuç bir kez “PTR Organization Closure” kaydına yazılır. Aynı olay yeniden gelirse aynı kayıt döner. Press yalnız o arada açılan oturumları kapatır. Kurum yeniden açılıp kapanırsa Press aynı kaydı günceller. Press'in başka bir nedenle kapattığı takım kapanmış kurum sayılmaz.",press_tr.openapi
+Keycloak organization identifier of the closed organization.,Kapanan kurumun Keycloak kurum kimliği.,press_tr.openapi
+"The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","Kurum kapanır. Aynı istek yeniden gelirse de sonuç aynıdır. Kuruma bağlı takım yoksa `team` boş, `closed` yanlış olur.",press_tr.openapi
+Press team of the closed organization.,Kapanan kurumun Press takımı.,press_tr.openapi
+Name of the PTR Organization Closure record.,“PTR Organization Closure” kaydının adı.,press_tr.openapi
+Press sessions revoked by this call.,Bu çağrının kapattığı Press oturumları.,press_tr.openapi
+Members who keep their session for another open team.,Başka bir açık takım için oturumu açık kalan üyeler.,press_tr.openapi
+True when an earlier event already recorded this closure.,Önceki bir olay bu kapanışı kaydettiyse doğru olur.,press_tr.openapi
+Service identity or organization identifier was rejected.,Press servis kimliğini veya kurum kimliğini reddetti.,press_tr.openapi
+Another request is updating this organization. Retry the same request.,Başka bir istek bu kurumu güncelliyor. Aynı isteği yeniden gönderin.,press_tr.openapi
+"One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.","Bir kurumun geçmişindeki tek silme sonucu kaydı (CC-47). Yalnız işlem numarası, kurum, zaman ve silinen kayıt sayısı saklanır.",PTR Deletion History
+Team,Kurum,PTR Deletion History
+Company whose deletion history holds this entry. One company's history never shows another company's operations.,Silme geçmişi bu kaydı tutan kurum. Bir kurumun geçmişi başka kurumun işlemlerini göstermez.,PTR Deletion History
+Operation ID,İşlem Numarası,PTR Deletion History
+Identifier of the deletion operation. The same operation number is recorded once for one company.,Silme işleminin numarası. Aynı işlem numarası bir kurum için bir kez kaydedilir.,PTR Deletion History
+Deleted At,Silme Zamanı,PTR Deletion History
+Time when the deletion operation finished.,Silme işleminin tamamlandığı zaman.,PTR Deletion History
+Deleted Count,Silinen Kayıt Sayısı,PTR Deletion History
+Number of deleted records in this operation. Record contents are never stored.,Bu işlemde silinen kayıtların sayısı. Kayıt içerikleri saklanmaz.,PTR Deletion History
+"Send a valid deletion outcome with operation ID, company, time and count.","İşlem numarası, kurum, zaman ve sayı içeren geçerli bir silme sonucu gönderin.",press_tr
+The deletion outcome does not belong to the requested company.,Silme sonucu istenen kuruma ait değil.,press_tr
+Configure a deletion event source before syncing company history.,Kurum geçmişini eşitlemeden önce silme olay kaynağını ayarlayın.,press_tr
+This deletion operation number is already recorded with different details.,Bu silme işlem numarası başka ayrıntılarla zaten kaydedilmiş.,press_tr
+Choose the company whose deletion history you want to access.,Silme geçmişine erişmek istediğiniz kurumu seçin.,press_tr
+You do not have permission to write company deletion history.,Kurum silme geçmişine yazma yetkiniz yok.,press_tr
+You do not have permission to read company deletion history.,Kurum silme geçmişini okuma yetkiniz yok.,press_tr
+Record one completed deletion outcome in a company's history.,Tamamlanan bir silme sonucunu kurum geçmişine kaydedin.,press_tr.openapi
+"A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.","Sistem Yöneticisi bir kurum için tamamlanan silme sonucunu kaydeder (CC-47). Sunucu yalnız işlem numarasını, kurumu, tamamlanma zamanını ve silinen kayıt sayısını okur. Ek alanlar ve kayıt içerikleri atılır. Aynı işlem numarası aynı ayrıntılarla yeniden gönderildiğinde tek geçmiş satırı olduğu gibi kalır.",press_tr.openapi
+Name of the company (Press Team) whose deletion history receives the entry.,Silme geçmişine kayıt eklenecek kurumun (Press Team) adı.,press_tr.openapi
+Raw deletion outcome event from the deletion source. Extra fields are ignored.,Silme kaynağından gelen ham silme sonucu olayı. Ek alanlar yok sayılır.,press_tr.openapi
+"Sanitized history entry, creation flag and company total deleted count.","Arındırılmış geçmiş satırı, oluşturulma bayrağı ve kurumun toplam silinen kayıt sayısı.",press_tr.openapi
+"The caller lacks System Manager role, company write permission or history write permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum yazma izni veya geçmiş yazma izni yok.",press_tr.openapi
+The company name or the deletion outcome fields are missing or invalid.,Kurum adı veya silme sonucu alanları eksik ya da geçersiz.,press_tr.openapi
+The operation number is already recorded for this company with different details.,İşlem numarası bu kurum için başka ayrıntılarla zaten kaydedilmiş.,press_tr.openapi
+Sync completed deletion outcomes of one company from the event source.,Bir kurumun tamamlanan silme sonuçlarını olay kaynağından eşitleyin.,press_tr.openapi
+A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.,Sistem Yöneticisi bir kurumun tamamlanan silme sonuçlarını Identity Sync üzerinden çeker ve kayıt içeriklerini saklamadan her işlem numarasını bir kez yazar.,press_tr.openapi
+Recorded company deletion history entries and total deleted record count.,Kaydedilen kurum silme geçmişi satırları ve toplam silinen kayıt sayısı.,press_tr.openapi
+The company name or an upstream deletion outcome is invalid.,Kurum adı veya üst kaynaktan gelen silme sonucu geçersiz.,press_tr.openapi
+Identity Sync or Keycloak rejected the upstream outcome request.,Identity Sync veya Keycloak üst kaynak sonuç isteğini reddetti.,press_tr.openapi
+The deletion service configuration is missing.,Silme hizmeti ayarları eksik.,press_tr.openapi
+Read the deletion count history of one company.,Bir kurumun silinen kayıt sayısı geçmişini okuyun.,press_tr.openapi
+A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.,Kurumda ve PTR Deletion History kaydında okuma izni olan Sistem Yöneticisi kurumun silinen kayıt sayılarını ve toplamını okur. Kayıt içerikleri hiçbir zaman görünmez.,press_tr.openapi
+Name of the company (Press Team) whose deletion history is requested.,Silme geçmişi istenen kurumun (Press Team) adı.,press_tr.openapi
+"The caller lacks System Manager role, company read permission or history read permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum okuma izni veya geçmiş okuma izni yok.",press_tr.openapi
+The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.openapi

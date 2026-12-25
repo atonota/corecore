@@ -7,9 +7,11 @@ import frappe
 from frappe import _
 from frappe.permissions import is_system_user
 from frappe.rate_limiter import rate_limit
+from frappe.utils.synchronization import filelock
 
 from platform_core.access import (
 	ai_action_log,
+	audit_delivery,
 	explain,
 	field_level,
 	files,
@@ -18,6 +20,7 @@ from platform_core.access import (
 	tenant_admin,
 )
 from platform_core.identity import step_up
+from platform_core.net import safe_fetch
 
 
 @frappe.whitelist(methods=["GET"])
@@ -82,6 +85,16 @@ def set_role_permission(
 def remove_role_permission(doctype: str, role: str, permlevel: int = 0, if_owner: int = 0) -> dict:
 	"""Deletes the permission row of a role on a type (G-62). Same callers as `set_role_permission`."""
 	return tenant_admin.remove_role_permission(doctype, role, permlevel, if_owner)
+
+
+@frappe.whitelist(methods=["POST"])
+def deliver_audit_events() -> dict:
+	"""Send a bounded batch to the HTTPS receiver configured by the site operator."""
+	frappe.only_for("System Manager")
+	if not frappe.has_permission("Permission Log", "read"):
+		frappe.throw(_("No permission to read this document type."), frappe.PermissionError)
+	with filelock("audit_delivery"):
+		return audit_delivery.AuditDelivery(frappe, safe_fetch).deliver()
 
 
 @frappe.whitelist(methods=["GET"])

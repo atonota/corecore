@@ -83,7 +83,10 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe.utils": frappe_utils,
 		"platform_core.identity": identity,
 		"platform_core.identity.site_membership": _module(
-			"platform_core.identity.site_membership", membership_ended=None, session_values=None
+			"platform_core.identity.site_membership",
+			membership_ended=None,
+			session_values=None,
+			EXEMPT_USERS=frozenset({"", "Guest", "Administrator"}),
 		),
 		"platform_core.identity.keycloak_session": _module(
 			"platform_core.identity.keycloak_session", ensure_active=None, forget=None
@@ -141,6 +144,14 @@ class Sandbox:
 			patch.object(session_policy.site_membership, "membership_ended", Mock(return_value=False)),
 			patch.object(session_policy, "_lifespan_reached", Mock(return_value=False)),
 			patch.object(session_policy, "_idle_limit_reached", Mock(return_value=False)),
+			# CC-200 refreshes cached permissions; this sandbox checks the network policy only.
+			patch.object(session_policy, "refresh_access", Mock(return_value=False)),
+			# CC-75 company status is another rule. The company of this sandbox is active.
+			patch.object(
+				session_policy.company_status,
+				"service",
+				Mock(return_value=SimpleNamespace(access_open=Mock(return_value=True))),
+			),
 			patch.object(session_policy, "mark_activity", self.mark_activity),
 			patch.object(session_policy, "end_session", self.end_session),
 			patch.dict(sys.modules, {"platform_core.identity.keycloak_session": keycloak}),

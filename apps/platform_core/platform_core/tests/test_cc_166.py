@@ -60,7 +60,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"requests": _module("requests", post=None, RequestException=OSError),
 		"platform_core.api": api,
-		"platform_core.shell.http": _module("platform_core.shell.http", require_session=None),
+		"platform_core.shell.http": _module("platform_core.shell.http", no_store=None, require_session=None),
 		"platform_core.shell.collection": _module(
 			"platform_core.shell.collection",
 			read_list=None,
@@ -72,6 +72,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.list_export", export_list=None, read_query=None
 		),
 		"platform_core.shell.record_edit": _module("platform_core.shell.record_edit", save_record=None),
+		"platform_core.shell.row_order": _module("platform_core.shell.row_order", reorder_rows=None),
 	}
 
 

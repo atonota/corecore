@@ -19,6 +19,14 @@ class IdentityAccessTests:
 		body = {"issuer": FOREIGN_ISSUER, "subject": "other-account", "organization_id": "other-team"}
 		self.assertEqual(self.call("remove_team_member", body, self.token())[0], 403)
 
+	def test_close_organization_guest_denied(self):
+		body = {"issuer": self.token_issuer, "organization_id": "other-team"}
+		self.assertEqual(self.call("close_organization", body)[0], 403)
+
+	def test_close_organization_foreign_data_denied(self):
+		body = {"issuer": FOREIGN_ISSUER, "organization_id": "other-team"}
+		self.assertEqual(self.call("close_organization", body, self.token())[0], 403)
+
 	def test_anonymize_user_guest_denied(self):
 		self.assertEqual(
 			self.call("anonymize_user", {"issuer": self.token_issuer, "subject": "other-account"})[0], 403

@@ -337,6 +337,79 @@ paths:
           description: Service identity or owner removal was rejected.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.identity.close_organization:
+    post:
+      operationId: closeOrganization
+      summary: Stop access for a closed Keycloak organization.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
+      security:
+        - identitySync: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issuer, organization_id]
+              properties:
+                issuer:
+                  type: string
+                  format: uri
+                organization_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: '\S'
+                  description: Keycloak organization identifier of the closed organization.
+      responses:
+        "200":
+          description: The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required: [team, closed]
+                        properties:
+                          team:
+                            type: "null"
+                          closed:
+                            const: false
+                      - type: object
+                        additionalProperties: false
+                        required: [team, closed, closure, revoked_sessions, kept_members, repeated]
+                        properties:
+                          team:
+                            type: string
+                            description: Press team of the closed organization.
+                          closed:
+                            const: true
+                          closure:
+                            type: string
+                            description: Name of the PTR Organization Closure record.
+                          revoked_sessions:
+                            type: integer
+                            minimum: 0
+                            description: Press sessions revoked by this call.
+                          kept_members:
+                            type: integer
+                            minimum: 0
+                            description: Members who keep their session for another open team.
+                          repeated:
+                            type: boolean
+                            description: True when an earlier event already recorded this closure.
+        "403":
+          description: Service identity or organization identifier was rejected.
+        "409":
+          description: Another request is updating this organization. Retry the same request.
+        "503":
+          description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.identity.list_identities:
     get:
       operationId: listIdentities
@@ -757,12 +830,273 @@ paths:
           description: Keycloak or Identity Sync did not accept the service request.
         "503":
           description: The invitation service or the Keycloak organization of the team is not configured.
+  /api/method/press_tr.api.team.create_invitation:
+    post:
+      x-frappe-original: [team.create_invitation]
+      operationId: createTeamInvitation
+      summary: Make a single-use invitation link to your own team.
+      description: The team owner or a team admin invites one email address (CC-08). Press stores the team, the address and the SHA-256 digest of the link key. The answer shows the key once. Press cannot show it again. A disposable email address is rejected. One user may make 20 invitations in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+      responses:
+        "200":
+          description: The key of the invitation link. Only the invited address can use it, and only once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [key]
+                    properties:
+                      key:
+                        type: string
+                        pattern: "^[A-Za-z0-9_-]{43}$"
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "417":
+          description: The email address is invalid or disposable.
+        "429":
+          description: The user reached the invitation limit. Press made no invitation.
+  /api/method/press_tr.api.team.accept_invitation:
+    post:
+      x-frappe-original: [team.accept_invitation]
+      operationId: acceptTeamInvitation
+      summary: Join a team with a single-use invitation link.
+      description: The signed-in person opens the invitation link (CC-08). Press checks that the invitation is unused and that the verified email of the session user is the invited address. Press adds the person to the invited team and marks the invitation as used in the same transaction. A wrong address, an unknown key or a second use adds no member and gets the same 403 answer. One user may try 20 keys in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key:
+                  type: string
+                  pattern: "^[A-Za-z0-9_-]{43}$"
+      responses:
+        "200":
+          description: The person is a member of the invited team. The invitation is used.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team]
+                    properties:
+                      team:
+                        type: string
+        "403":
+          description: The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.
+        "429":
+          description: The user reached the invitation key limit. Press added no member.
+  /api/method/press_tr.api.team.list_invitations:
+    post:
+      x-frappe-original: [team.list_invitations]
+      operationId: listTeamInvitations
+      summary: Show the invitations of your own team.
+      description: The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The invitations of the session team, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invitations]
+                    properties:
+                      invitations:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invitation, email, status, created_at]
+                          properties:
+                            invitation:
+                              type: string
+                            email:
+                              type: string
+                            status:
+                              type: string
+                              enum: [Pending, Used, Cancelled]
+                            created_at:
+                              type: string
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "429":
+          description: The user reached the invitation list limit.
+  /api/method/press_tr.api.team.cancel_invitation:
+    post:
+      x-frappe-original: [team.cancel_invitation]
+      operationId: cancelTeamInvitation
+      summary: Cancel a pending invitation of your own team.
+      description: The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invitation]
+              properties:
+                invitation:
+                  type: string
+                  maxLength: 140
+      responses:
+        "200":
+          description: The invitation is cancelled. Its link no longer opens a membership.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invitation, status]
+                    properties:
+                      invitation:
+                        type: string
+                      status:
+                        type: string
+                        enum: [Cancelled]
+        "403":
+          description: The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.
+        "429":
+          description: The user reached the invitation limit. Press cancelled nothing.
+  /api/method/press_tr.renewal.stop_renewal:
+    post:
+      x-frappe-original: [subscription.stop_renewal]
+      operationId: stopRenewal
+      summary: Stop an app subscription after the last day of the current invoice.
+      description: The team owner or administrator can stop renewal. Repeated requests keep the same end date.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subscription]
+              properties:
+                subscription: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The team keeps paid access through the returned date in Türkiye.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [renew, period_end]
+                    properties:
+                      renew: {type: boolean, enum: [false]}
+                      period_end: {type: string, format: date}
+        "403":
+          description: The caller cannot manage this subscription or there is no active billing period.
+  /api/method/press_tr.renewal.get_subscription_info:
+    post:
+      x-frappe-original: [press.api.developer.marketplace.get_subscription_info]
+      operationId: getSubscriptionInfo
+      summary: Read the app plan over the private tenant connection.
+      description: Press checks the app subscription key before returning the paid access deadline.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [secret_key]
+              properties:
+                secret_key: {type: string, writeOnly: true}
+      responses:
+        "200":
+          description: Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.
+        "401":
+          description: Press did not accept the subscription key.
   /api/method/press_tr.api.site_setup.request_company_site:
     post:
       x-frappe-original: [site_setup.request]
       operationId: requestCompanySite
       summary: Open one company site for one setup request of your team.
-      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site.
+      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.
       security:
         - pressSession: []
       parameters:
@@ -905,6 +1239,254 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.api.retention.purge_expired_records:
+    post:
+      operationId: purgeExpiredRetentionRecords
+      summary: Remove a company's approved records whose retention period ended.
+      description: A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  description: Name of the company (Press Team) to clean.
+      responses:
+        "200":
+          description: The company and the names of the removed records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [team, removed]
+                    additionalProperties: false
+                    properties:
+                      team:
+                        type: string
+                      removed:
+                        type: array
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance or has no write permission on the company.
+        "417":
+          description: The company name is missing.
+  /api/method/press_tr.api.deletion_history.record_deletion_outcome:
+    post:
+      operationId: recordDeletionOutcome
+      summary: Record one completed deletion outcome in a company's history.
+      description: A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, outcome]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the company (Press Team) whose deletion history receives the entry.
+                outcome:
+                  type: object
+                  required: [operation_id, team, deleted_at, deleted_count]
+                  properties:
+                    operation_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 140
+                    team:
+                      type: string
+                      minLength: 1
+                      maxLength: 140
+                    deleted_at:
+                      type: string
+                      format: date-time
+                    deleted_count:
+                      type: integer
+                      minimum: 0
+                  description: Raw deletion outcome event from the deletion source. Extra fields are ignored.
+      responses:
+        "200":
+          description: Sanitized history entry, creation flag and company total deleted count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, created, entry, total_deleted]
+                    properties:
+                      team:
+                        type: string
+                      created:
+                        type: boolean
+                      total_deleted:
+                        type: integer
+                        minimum: 0
+                      entry:
+                        type: object
+                        additionalProperties: false
+                        required: [operation_id, team, deleted_at, deleted_count]
+                        properties:
+                          operation_id:
+                            type: string
+                          team:
+                            type: string
+                          deleted_at:
+                            type: string
+                            format: date-time
+                          deleted_count:
+                            type: integer
+                            minimum: 0
+        "403":
+          description: The caller lacks System Manager role, company write permission or history write permission.
+        "417":
+          description: The company name or the deletion outcome fields are missing or invalid.
+        "422":
+          description: The operation number is already recorded for this company with different details.
+  /api/method/press_tr.api.deletion_history.sync_deletion_history:
+    post:
+      operationId: syncDeletionHistory
+      summary: Sync completed deletion outcomes of one company from the event source.
+      description: A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the company (Press Team) whose deletion history receives the entry.
+      responses:
+        "200":
+          description: Recorded company deletion history entries and total deleted record count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, total_deleted, entries]
+                    properties:
+                      team:
+                        type: string
+                      total_deleted:
+                        type: integer
+                        minimum: 0
+                      entries:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [operation_id, team, deleted_at, deleted_count]
+                          properties:
+                            operation_id:
+                              type: string
+                            team:
+                              type: string
+                            deleted_at:
+                              type: string
+                              format: date-time
+                            deleted_count:
+                              type: integer
+                              minimum: 0
+        "403":
+          description: The caller lacks System Manager role, company write permission or history write permission.
+        "417":
+          description: The company name or an upstream deletion outcome is invalid.
+        "422":
+          description: The operation number is already recorded for this company with different details.
+        "502":
+          description: Identity Sync or Keycloak rejected the upstream outcome request.
+        "503":
+          description: The deletion service configuration is missing.
+  /api/method/press_tr.api.deletion_history.get_deletion_history:
+    get:
+      operationId: getDeletionHistory
+      summary: Read the deletion count history of one company.
+      description: A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.
+      security:
+        - deskSession: []
+      parameters:
+        - name: team
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          description: Name of the company (Press Team) whose deletion history is requested.
+      responses:
+        "200":
+          description: Recorded company deletion history entries and total deleted record count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, total_deleted, entries]
+                    properties:
+                      team:
+                        type: string
+                      total_deleted:
+                        type: integer
+                        minimum: 0
+                      entries:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [operation_id, team, deleted_at, deleted_count]
+                          properties:
+                            operation_id:
+                              type: string
+                            team:
+                              type: string
+                            deleted_at:
+                              type: string
+                              format: date-time
+                            deleted_count:
+                              type: integer
+                              minimum: 0
+        "403":
+          description: The caller lacks System Manager role, company read permission or history read permission.
+        "417":
+          description: The company name is missing or blank.
   /api/method/press_tr.panel_settings.apply_panel_settings:
     post:
       operationId: applyPanelSettings

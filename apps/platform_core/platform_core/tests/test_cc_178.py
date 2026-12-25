@@ -155,7 +155,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"platform_core.shell.native_metadata": _module(
 			"platform_core.shell.native_metadata", website_method_allowed=lambda _fn: True
 		),
-		"platform_core.shell.http": _module("platform_core.shell.http", require_session=None),
+		"platform_core.shell.http": _module("platform_core.shell.http", no_store=None, require_session=None),
 		"platform_core.shell.collection": _module(
 			"platform_core.shell.collection",
 			read_list=None,
@@ -252,6 +252,9 @@ class TrialMeta:
 
 	def get_field(self, fieldname: str):
 		return next((candidate for candidate in self.fields if candidate.fieldname == fieldname), None)
+
+	def get_masked_fields(self, parenttype=None):
+		return []
 
 
 class TrialRecordStore:
