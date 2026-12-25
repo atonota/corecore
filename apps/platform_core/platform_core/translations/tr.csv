@@ -1360,3 +1360,9 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+A valid read purpose is required.,Okuma işlemi için geçerli bir amaç seçin.,shell.metadata
+shell_field_purposes must map DocType names to field purpose rules.,shell_field_purposes ayarında kayıt türlerini alan amaç kurallarıyla eşleştirin.,shell.metadata
+shell_field_purposes contains an unknown DocType: {0},shell_field_purposes ayarı tanınmayan {0} kayıt türünü içeriyor.,shell.metadata
+shell_field_purposes entry for {0} must map field names to purpose lists.,shell_field_purposes ayarında {0} için alan adlarını amaç listeleriyle eşleştirin.,shell.metadata
+shell_field_purposes contains an unknown field: {0}.{1},shell_field_purposes ayarı tanınmayan {0}.{1} alanını içeriyor.,shell.metadata
+shell_field_purposes entry for {0}.{1} must list valid read purposes.,shell_field_purposes ayarında {0}.{1} için geçerli okuma amaçlarını listeleyin.,shell.metadata

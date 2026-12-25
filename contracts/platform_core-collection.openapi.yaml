@@ -16,7 +16,8 @@ paths:
       description: |
         Returns groups ordered by the requested field in ascending order. The total
         counts all matching readable records, including those in omitted groups.
-        The server applies DocType, record and field permissions before aggregation.
+        The server applies DocType, record and field permissions and checks the
+        `display` read purpose of the field policy before aggregation.
         The aggregate and aggregate_field parameters must occur together.
         The request accepts the current browser session cookie.
       parameters:
@@ -141,8 +142,9 @@ paths:
         filters, exactly as in the panel list. A filter can only narrow the rows.
         A DocType whose record check has no matching list condition answers 403.
         Columns are the record id, the title field and the in_list_view fields unless
-        `fields` names them. Hidden, password, masked and higher permission level fields
-        are never exported. Naming such a field in fields, filters or sort answers 403.
+        `fields` names them. Hidden, password, masked, higher permission level fields
+        and fields whose field policy does not allow the `export` purpose are never
+        exported. Naming such a field in fields, filters or sort answers 403.
         The record id is treated the same way when it is built from such a field.
         The first row holds the column labels. A text cell that starts with =, +, -, @,
         tab or carriage return is prefixed with a single quote, so a spreadsheet does not
@@ -268,7 +270,8 @@ paths:
         A child table is read only inside one parent record. The filters must then
         name parent, parenttype and parentfield with the = operator, and the parent
         parameter must equal parenttype. The parent DocType, the parent record and the
-        table field must be readable. Every requested, filter and order field must be readable.
+        table field must be readable. Every requested, filter and order field must be
+        readable and allowed for the `display` purpose by the field policy.
         The request accepts the current browser session cookie.
       parameters:
         - name: doctype

@@ -13,22 +13,22 @@ from platform_core.shell.request_policy import BootstrapQuery, MetadataQuery, va
 # The shared metadata function authorizes the DocType for HTTP and in-process callers.
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=240, seconds=60, user_based=True, ip_based=False, methods=["GET"])
-def get_doctype(doctype: str = "", surface: str = "web") -> dict | None:
-	"""Read this site's real definition with the current user's field permissions."""
+def get_doctype(doctype: str = "", surface: str = "web", purpose: str = "display") -> dict | None:
+	"""Read this site's real definition with the current user's field and purpose permissions."""
 	user = require_session()
 	validate_query(MetadataQuery)
-	payload = read_doctype(doctype, user, surface=surface)
+	payload = read_doctype(doctype, user, surface=surface, purpose=purpose)
 	return conditional_response(payload, user, compact_metadata)
 
 
 # The shared metadata function authorizes the DocType before the conversion.
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=240, seconds=60, user_based=True, ip_based=False, methods=["GET"])
-def get_schema(doctype: str = "", surface: str = "web") -> dict:
+def get_schema(doctype: str = "", surface: str = "web", purpose: str = "display") -> dict:
 	"""Return the fixed-key shared schema: field names, types and labels in DocType order."""
 	user = require_session()
 	validate_query(MetadataQuery)
-	payload = read_doctype(doctype, user, surface=surface)
+	payload = read_doctype(doctype, user, surface=surface, purpose=purpose)
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	return shared_schema(payload)
 
