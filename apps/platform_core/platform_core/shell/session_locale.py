@@ -114,7 +114,7 @@ def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
 	match = re.fullmatch(pattern, raw_text.strip(), re.ASCII)
 	if not match:
 		raise ValueError("The date is not in the language's format.")
-	parts = dict(zip(order, (int(value) for value in match.groups()), strict=True))
+	parts = dict(zip(order, (int(digits) for digits in match.groups()), strict=True))
 	try:
 		return date(parts["y"], parts["m"], parts["d"])
 	except ValueError as error:
