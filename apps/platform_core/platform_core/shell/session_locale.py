@@ -12,6 +12,7 @@ Settings live in Frappe defaults. They need no new DocType field:
 """
 
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -35,6 +36,8 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Order of day, month and year in a written date, and the mark between them (CC-160).
+DATE_FORMATS = {"tr": ("dmy", ".")}
 
 
 def get_locale(user: str) -> dict:
@@ -90,6 +93,32 @@ def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
 		return Decimal(digits)
 	except InvalidOperation as error:
 		raise ValueError("The number is not in the language's format.") from error
+
+
+def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
+	"""Read date text written in the language's order as a calendar date (CC-160).
+
+	In Turkish the day comes first, then the month, then a four digit year: "29.02.2028".
+	The day must exist in that month of that year. "29.02.2027" raises ValueError. It never
+	rolls over to 1 March.
+	"""
+	parsed = parse_language_tag(language_tag)
+	date_format = DATE_FORMATS.get(parsed[1]) if parsed else None
+	if date_format is None:
+		raise ValueError("No date format for this language.")
+	if not isinstance(raw_text, str):
+		raise ValueError("The date must be text.")
+	order, mark = date_format
+	separator = re.escape(mark)
+	pattern = rf"([0-9]{{1,2}}){separator}([0-9]{{1,2}}){separator}([0-9]{{4}})"
+	match = re.fullmatch(pattern, raw_text.strip(), re.ASCII)
+	if not match:
+		raise ValueError("The date is not in the language's format.")
+	parts = dict(zip(order, (int(value) for value in match.groups()), strict=True))
+	try:
+		return date(parts["y"], parts["m"], parts["d"])
+	except ValueError as error:
+		raise ValueError("This day does not exist in the calendar.") from error
 
 
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
