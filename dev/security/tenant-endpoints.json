@@ -1300,6 +1300,15 @@
       "evidence": "In website_user_allowed_methods (docs/handoff/feature-gates.md). No call found in atonota/corecore-web main 58e85fc on 6 December 2026."
     },
     {
+      "route": "/api/method/platform_core.subscription.payment_notice",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "integration",
+      "evidence": "Press sends payment notices here. Press confirms each one through get_subscription_info (CC-170)."
+    },
+    {
       "route": "/api/method/tr_localization.api.exchange.import_rates",
       "methods": [
         "POST"
