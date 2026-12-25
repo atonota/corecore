@@ -96,6 +96,10 @@ class Registry:
 			raise PermissionError(key)
 		return _authorized_method(module_class(), action)
 
+	def apps(self) -> tuple[str, ...]:
+		"""Technical names of the applications that are both installed and enabled on this site."""
+		return tuple(sorted(self._allowed))
+
 	def catalog(self) -> tuple[Extension, ...]:
 		return tuple(self._entries[k] for k in sorted(self._entries))
 

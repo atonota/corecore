@@ -489,6 +489,15 @@
       "evidence": "In website_user_allowed_methods for the CC-34 versioned form save (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
     },
     {
+      "route": "/api/method/platform_core.api.collection.organization_package",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-29 organization delivery package for a System Manager (contracts/platform_core-collection.openapi.yaml). No client call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.collection.group_summary",
       "methods": [
         "GET"
