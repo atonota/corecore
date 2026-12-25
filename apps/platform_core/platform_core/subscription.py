@@ -1,6 +1,9 @@
 """Site-local Marketplace plan and application feature decisions."""
 
+import threading
+from collections.abc import Mapping
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 from time import time
 from urllib.parse import urlsplit
@@ -10,9 +13,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import frappe
 import requests
 
+_CENT = Decimal("0.01")
+
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
 _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
+_APPLIED_EVENT_PREFIX = f"{_CACHE_PREFIX}:applied_event"
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
@@ -31,11 +37,54 @@ def _cache_key(app: str, generation: str) -> str:
 
 
 def subscription_update_hook() -> None:
-	"""Invalidate the site snapshot after a trusted subscription/configuration change."""
+	"""Invalidate the site snapshot after a trusted subscription/configuration change.
+
+	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
+	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
+	"""
 	previous = _generation()
 	frappe.cache.set_value(_GENERATION_KEY, uuid4().hex)
 	for app in _settings():
 		frappe.cache.delete_value(_cache_key(app, previous))
+	events = frappe.conf.get("platform_plan_events") or {}
+	if isinstance(events, dict):
+		for app, event in events.items():
+			apply_plan_event(app, event)
+
+
+def _event_version(event) -> tuple[str, int] | None:
+	if not isinstance(event, dict):
+		return None
+	plan = event.get("plan")
+	version = event.get("version")
+	if not isinstance(plan, str) or not plan or type(version) is not int or version < 1:
+		return None
+	return plan, version
+
+
+def apply_plan_event(app: str, event) -> bool:
+	"""Apply a trusted Press plan event when its version is newer than the applied one.
+
+	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
+	Trusted server code only. Press is still read again when the snapshot expires.
+	"""
+	parsed = _event_version(event)
+	if parsed is None or app not in _settings():
+		return False
+	plan, version = parsed
+	key = f"{_APPLIED_EVENT_PREFIX}:{app}"
+	applied = frappe.cache.get_value(key, use_local_cache=False)
+	if isinstance(applied, dict) and type(applied.get("version")) is int and version <= applied["version"]:
+		return False
+	frappe.cache.set_value(key, {"plan": plan, "version": version})
+	frappe.cache.set_value(_cache_key(app, _generation()), (plan, True, False), expires_in_sec=CACHE_SECONDS)
+	return True
+
+
+def applied_plan_version(app: str) -> int | None:
+	"""Return the version of the last plan event applied for this site and app."""
+	applied = frappe.cache.get_value(f"{_APPLIED_EVENT_PREFIX}:{app}", use_local_cache=False)
+	return applied.get("version") if isinstance(applied, dict) else None
 
 
 def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
@@ -124,6 +173,18 @@ def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
 		return True
 
 
+def _capabilities(plan_rules) -> frozenset[str]:
+	"""Read the plan's capability codes. Only a list of non-empty strings counts.
+
+	A text value would match by substring ("report_export" in "report_export_old"), so any other
+	shape grants no capability.
+	"""
+	features = plan_rules.get("features") if isinstance(plan_rules, dict) else None
+	if not isinstance(features, (list, tuple)):
+		return frozenset()
+	return frozenset(code for code in features if isinstance(code, str) and code)
+
+
 def _decision(app: str, feature: str, operation: str) -> dict:
 	settings = _settings().get(app)
 	installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
@@ -135,7 +196,7 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 	# A cached plan cannot grant access after suspension or a rejected subscription key.
-	entitled = bool(enabled and subscribed and plan_rules and feature in plan_rules.get("features", ()))
+	entitled = bool(enabled and subscribed and feature in _capabilities(plan_rules))
 
 	# Export still needs the application's ordinary session and record checks.
 	operations = {
@@ -202,6 +263,22 @@ def guard_document(doc, method=None, *args, **kwargs) -> None:
 			)
 
 
+def require_export(doctype: str) -> None:
+	"""Refuse a list export when the plan lacks the export capability of the record type (CC-166).
+
+	`platform_subscriptions.<app>.exports` maps a record type to its capability code. A record type
+	without such a rule is not gated here. Record rules stay with the export itself (G-70).
+	An export is a read, so a read-only plan that holds the capability may still export.
+	"""
+	for app, settings in _settings().items():
+		exports = settings.get("exports") if isinstance(settings, dict) else None
+		capability = exports.get(doctype) if isinstance(exports, dict) else None
+		if capability is None:
+			continue
+		if not isinstance(capability, str) or not has_feature(app, capability, operation="read"):
+			raise frappe.PermissionError(frappe._("Your plan does not include this export."))
+
+
 # Only the current site's plan and application flags are exposed.
 @frappe.whitelist(methods=["GET"])
 def feature_decision(app: str, feature: str, operation: str = "write") -> dict:
@@ -224,3 +301,82 @@ def plan_state(app: str) -> dict:
 	"""
 	decision = _decision(app, "", "read")
 	return {"plan": decision["plan"], "state": decision["state"]}
+
+
+class UnknownPaymentError(ValueError):
+	"""The refund names no original subscription payment of this book (CC-171)."""
+
+
+class RefundExceedsRemainingError(ValueError):
+	"""The refund is larger than what is left of the original payment (CC-171)."""
+
+
+def _exact_amount(raw, *, allow_zero: bool = False) -> Decimal:
+	"""Read an amount as an exact Decimal with at most two fraction digits.
+
+	A float or a bool is refused: 0.1 has no exact binary value, and True is not money.
+	"""
+	if isinstance(raw, bool) or not isinstance(raw, (str, int, Decimal)):
+		raise ValueError("an amount must be decimal text, an integer or a Decimal")
+	try:
+		amount = Decimal(raw.strip() if isinstance(raw, str) else raw)
+	except InvalidOperation:
+		raise ValueError("an amount must be a decimal number") from None
+	if not amount.is_finite():
+		raise ValueError("an amount must be a finite number")
+	if amount != amount.quantize(_CENT):
+		raise ValueError("an amount has at most two fraction digits")
+	if amount < 0 or (amount == 0 and not allow_zero):
+		raise ValueError("an amount must be positive")
+	return amount.quantize(_CENT)
+
+
+class SubscriptionRefunds:
+	"""Refunds of subscription payments, each bound to its original payment number (CC-171).
+
+	`payments` maps an original payment number to its paid amount. The caller loads it from
+	the trusted payment source, for example the Press payment record. `refunds` keeps the
+	refunded amounts by payment number; it defaults to an in-memory book for one process.
+	The book only tracks what is left to refund. Sales and accounting entries stay with the
+	accounting add-on. A refund never takes the remaining amount below zero.
+	"""
+
+	def __init__(
+		self,
+		payments: Mapping[str, object],
+		refunds: dict[str, list[Decimal]] | None = None,
+	) -> None:
+		self._paid = {
+			str(number): _exact_amount(amount, allow_zero=True) for number, amount in payments.items()
+		}
+		self._refunds = refunds if refunds is not None else {}
+		# The remaining check and the write are one step inside this process.
+		self._lock = threading.RLock()
+
+	def _paid_amount(self, payment_number: str) -> Decimal:
+		paid = self._paid.get(payment_number) if isinstance(payment_number, str) else None
+		if paid is None:
+			raise UnknownPaymentError("the refund must name a known original payment number")
+		return paid
+
+	def remaining(self, payment_number: str) -> Decimal:
+		"""Original amount minus every recorded refund of that payment."""
+		paid = self._paid_amount(payment_number)
+		with self._lock:
+			return paid - sum(self._refunds.get(payment_number, ()), Decimal("0.00"))
+
+	def refund(self, payment_number: str, amount) -> dict[str, str]:
+		"""Record a refund on its original payment and return the exact remaining amount."""
+		refund_amount = _exact_amount(amount)
+		with self._lock:
+			left = self.remaining(payment_number)
+			if refund_amount > left:
+				raise RefundExceedsRemainingError(
+					f"the refund is larger than the remaining amount {left:.2f}"
+				)
+			self._refunds.setdefault(payment_number, []).append(refund_amount)
+			return {
+				"payment_number": payment_number,
+				"refunded": f"{refund_amount:.2f}",
+				"remaining": f"{left - refund_amount:.2f}",
+			}

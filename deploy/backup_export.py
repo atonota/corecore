@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import calendar
 import contextlib
+import gzip
 import hashlib
+import io
 import json
 import math
 import os
@@ -17,7 +19,9 @@ import re
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
+import zlib
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from pathlib import Path
@@ -29,6 +33,9 @@ PARTS = ("database", "public", "private")
 MAX_JSON_BYTES = 2 * 1024 * 1024
 DEFAULT_MAX_BYTES = 20 * 1024**3
 NETWORK_TIMEOUT = 30
+ARCHIVE_FORMAT = 1
+ARCHIVE_NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+ARCHIVE_MEMBERS = frozenset({"manifest.json", "records.jsonl"})
 # G-37 service level, written in docs/contracts/backup-sla.md.
 RPO_HOURS = 24
 RETENTION_MONTHS = 6
@@ -419,7 +426,503 @@ class BackupClient:
                     output.rmdir()
 
 
-def main(argv: list[str] | None = None) -> int:
+def validate_archive_name(archive_id: str) -> str:
+    """Require a safe single-component identifier without traversal markers."""
+    if (
+        not isinstance(archive_id, str)
+        or ".." in archive_id
+        or not ARCHIVE_NAME_PATTERN.fullmatch(archive_id)
+    ):
+        raise ExportError("A valid backup archive identifier is required")
+    return archive_id
+
+
+def read_regular_bytes(path: Path, max_bytes: int) -> bytes:
+    """Read a bounded regular file in chunks without following a symbolic link."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            metadata = os.fstat(stream.fileno())
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ExportError("Archive path must be a regular file")
+            if metadata.st_size > max_bytes:
+                raise ExportError("Backup file exceeds the configured size limit")
+            collected = bytearray()
+            while chunk := stream.read(64 * 1024):
+                collected.extend(chunk)
+                if len(collected) > max_bytes:
+                    raise ExportError("Backup file exceeds the configured size limit")
+    except OSError:
+        raise ExportError("Local backup file cannot be read safely") from None
+    return bytes(collected)
+
+
+def build_archive_bytes(archive_id: str, records: list[dict[str, object]]) -> bytes:
+    """Build a deterministic compressed tar archive holding a manifest and JSONL records."""
+    validate_archive_name(archive_id)
+    if not isinstance(records, list) or any(
+        not isinstance(record, dict) for record in records
+    ):
+        raise ExportError("Backup records must be a list of JSON objects")
+    serialized_lines: list[str] = []
+    for record in records:
+        try:
+            serialized_lines.append(
+                json.dumps(
+                    record,
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+            )
+        except (TypeError, ValueError):
+            raise ExportError("Backup records must contain valid JSON fields") from None
+    records_body = (
+        "\n".join(serialized_lines) + ("\n" if serialized_lines else "")
+    ).encode("utf-8")
+    manifest = {
+        "backup": archive_id,
+        "format": ARCHIVE_FORMAT,
+        "record_count": len(records),
+        "records_bytes": len(records_body),
+        "records_sha256": hashlib.sha256(records_body).hexdigest(),
+    }
+    manifest_body = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode(
+        "utf-8"
+    )
+    buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0) as compressed:
+        with tarfile.open(fileobj=compressed, mode="w") as archive:
+            for member_name, body in (
+                ("manifest.json", manifest_body),
+                ("records.jsonl", records_body),
+            ):
+                member_header = tarfile.TarInfo(name=member_name)
+                member_header.size = len(body)
+                member_header.mode = 0o600
+                member_header.mtime = 0
+                member_header.uid = 0
+                member_header.gid = 0
+                member_header.uname = ""
+                member_header.gname = ""
+                archive.addfile(member_header, io.BytesIO(body))
+    return buffer.getvalue()
+
+
+class ArchiveWriter:
+    """Write archive bytes into a new private file without overwriting existing files."""
+
+    def __init__(self, *, chunk_bytes: int = 64 * 1024):
+        if type(chunk_bytes) is not int or chunk_bytes <= 0:
+            raise ExportError("Archive chunk size must be a positive integer")
+        self.chunk_bytes = chunk_bytes
+
+    def write(self, payload: bytes, destination: Path) -> int:
+        fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        written = 0
+        with os.fdopen(fd, "wb") as stream:
+            for offset in range(0, len(payload), self.chunk_bytes):
+                chunk = payload[offset : offset + self.chunk_bytes]
+                stream.write(chunk)
+                written += len(chunk)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return written
+
+
+class ArchiveVerifier:
+    """Verify compressed tar integrity, manifest digest and exact record count."""
+
+    def __init__(self, *, max_bytes: int = DEFAULT_MAX_BYTES):
+        if type(max_bytes) is not int or max_bytes <= 0:
+            raise ExportError("File size limit must be a positive integer")
+        self.max_bytes = max_bytes
+
+    def verify(
+        self, archive_path: Path, *, expected_name: str | None = None
+    ) -> dict[str, object]:
+        if expected_name is not None:
+            validate_archive_name(expected_name)
+        archive_bytes = read_regular_bytes(archive_path, self.max_bytes)
+        if not archive_bytes:
+            raise ExportError("Backup archive is empty")
+        outer_digest = hashlib.sha256(archive_bytes).hexdigest()
+        decompressed = bytearray()
+        try:
+            with gzip.GzipFile(
+                fileobj=io.BytesIO(archive_bytes), mode="rb"
+            ) as compressed:
+                while chunk := compressed.read(64 * 1024):
+                    decompressed.extend(chunk)
+                    if len(decompressed) > self.max_bytes:
+                        raise ExportError("Decompressed archive exceeds the size limit")
+        except (OSError, EOFError, zlib.error):
+            raise ExportError(
+                "Backup archive compression integrity check failed"
+            ) from None
+        members: dict[str, bytes] = {}
+        try:
+            with tarfile.open(
+                fileobj=io.BytesIO(bytes(decompressed)), mode="r:"
+            ) as archive:
+                for member_header in archive.getmembers():
+                    if (
+                        member_header.name not in ARCHIVE_MEMBERS
+                        or member_header.name in members
+                        or not member_header.isfile()
+                        or member_header.issym()
+                        or member_header.islnk()
+                        or member_header.size < 0
+                        or member_header.size > self.max_bytes
+                    ):
+                        raise ExportError("Backup archive contains an unexpected entry")
+                    extracted = archive.extractfile(member_header)
+                    if extracted is None:
+                        raise ExportError("Backup archive entry cannot be read")
+                    entry_bytes = bytearray()
+                    while chunk := extracted.read(64 * 1024):
+                        entry_bytes.extend(chunk)
+                        if len(entry_bytes) > self.max_bytes:
+                            raise ExportError(
+                                "Backup archive entry exceeds the size limit"
+                            )
+                    if len(entry_bytes) != member_header.size:
+                        raise ExportError("Backup archive entry is truncated")
+                    members[member_header.name] = bytes(entry_bytes)
+        except tarfile.TarError:
+            raise ExportError("Backup archive structure is corrupted") from None
+        if set(members) != ARCHIVE_MEMBERS:
+            raise ExportError("Backup archive is missing required metadata or records")
+        try:
+            manifest = json.loads(members["manifest.json"].decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise ExportError("Backup archive manifest is invalid") from None
+        if not isinstance(manifest, dict) or manifest.get("format") != ARCHIVE_FORMAT:
+            raise ExportError("Backup archive manifest format is unsupported")
+        archive_id = validate_archive_name(manifest.get("backup"))
+        if expected_name is not None and archive_id != expected_name:
+            raise ExportError("Backup archive identifier mismatch")
+        expected_count = manifest.get("record_count")
+        expected_bytes = manifest.get("records_bytes")
+        expected_digest = manifest.get("records_sha256")
+        if (
+            type(expected_count) is not int
+            or expected_count < 0
+            or type(expected_bytes) is not int
+            or expected_bytes < 0
+            or not isinstance(expected_digest, str)
+        ):
+            raise ExportError("Backup archive manifest metadata is invalid")
+        records_body = members["records.jsonl"]
+        if (
+            len(records_body) != expected_bytes
+            or hashlib.sha256(records_body).hexdigest() != expected_digest
+        ):
+            raise ExportError("Backup archive checksum verification failed")
+        try:
+            records_text = records_body.decode("utf-8")
+            parsed_records = [
+                json.loads(line) for line in records_text.splitlines() if line
+            ]
+        except (UnicodeDecodeError, ValueError):
+            raise ExportError("Backup archive records cannot be parsed") from None
+        if any(not isinstance(record, dict) for record in parsed_records):
+            raise ExportError("Backup archive records must be JSON objects")
+        if len(parsed_records) != expected_count:
+            raise ExportError("Backup archive record count does not match manifest")
+        return {
+            "backup": archive_id,
+            "bytes": len(archive_bytes),
+            "record_count": len(parsed_records),
+            "records": parsed_records,
+            "sha256": outer_digest,
+        }
+
+
+class BackupRepository:
+    """Keep verified backups in separate locations and atomically mark the latest copy."""
+
+    def __init__(
+        self,
+        root: Path,
+        *,
+        writer: ArchiveWriter | None = None,
+        verifier: ArchiveVerifier | None = None,
+    ):
+        self.root = Path(root)
+        self.archives_dir = self.root / "archives"
+        self.exports_dir = self.root / "exports"
+        self.latest_marker = self.root / "latest.json"
+        self.writer = writer if writer is not None else ArchiveWriter()
+        self.verifier = verifier if verifier is not None else ArchiveVerifier()
+
+    def _prepare_directories(self) -> None:
+        if self.root.is_symlink():
+            raise ExportError("Backup repository path must not be a symbolic link")
+        try:
+            if not self.root.exists():
+                self.root.mkdir(mode=0o700)
+            if not self.root.is_dir():
+                raise ExportError("Backup repository path must be a directory")
+            for folder in (self.archives_dir, self.exports_dir):
+                if folder.is_symlink():
+                    raise ExportError(
+                        "Backup repository subfolder must not be a symbolic link"
+                    )
+                if not folder.exists():
+                    folder.mkdir(mode=0o700)
+                if not folder.is_dir():
+                    raise ExportError(
+                        "Backup repository subfolder must be a directory"
+                    )
+            if self.latest_marker.is_symlink():
+                raise ExportError("Latest backup marker must not be a symbolic link")
+        except OSError:
+            raise ExportError("Backup repository cannot be initialized safely") from None
+
+    def _require_unused_identifier(self, archive_id: str) -> tuple[Path, Path]:
+        archive_target = self.archives_dir / f"{archive_id}.tar.gz"
+        export_target = self.exports_dir / archive_id
+        if (
+            archive_target.exists()
+            or archive_target.is_symlink()
+            or export_target.exists()
+            or export_target.is_symlink()
+        ):
+            raise ExportError("Backup identifier already exists in the repository")
+        return archive_target, export_target
+
+    def _promote_latest(self, staging_dir: Path, marker: dict[str, object]) -> None:
+        if self.latest_marker.is_symlink():
+            raise ExportError("Latest backup marker must not be a symbolic link")
+        staging_marker = staging_dir / "latest.json"
+        encoded = (json.dumps(marker, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        try:
+            fd = os.open(staging_marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(staging_marker, self.latest_marker)
+        except OSError:
+            raise ExportError("Latest backup marker could not be updated") from None
+
+    def create_archive(
+        self, archive_id: str, records: list[dict[str, object]]
+    ) -> dict[str, int | str]:
+        """Write an archive in staging, verify integrity and mark it as latest."""
+        validate_archive_name(archive_id)
+        payload = build_archive_bytes(archive_id, records)
+        self._prepare_directories()
+        destination, _ = self._require_unused_identifier(archive_id)
+        published = False
+        completed = False
+        try:
+            with tempfile.TemporaryDirectory(
+                prefix=".staging-", dir=self.root
+            ) as staging:
+                staging_dir = Path(staging)
+                staging_archive = staging_dir / f"{archive_id}.tar.gz"
+                try:
+                    self.writer.write(payload, staging_archive)
+                except ExportError:
+                    raise
+                except (OSError, RuntimeError, ValueError):
+                    raise ExportError(
+                        "Backup archive write was interrupted before completion"
+                    ) from None
+                verified = self.verifier.verify(
+                    staging_archive, expected_name=archive_id
+                )
+                try:
+                    published = True
+                    os.link(staging_archive, destination)
+                except OSError:
+                    raise ExportError(
+                        "Verified archive could not be published safely"
+                    ) from None
+                summary: dict[str, int | str] = {
+                    "backup": archive_id,
+                    "bytes": int(verified["bytes"]),
+                    "record_count": int(verified["record_count"]),
+                    "sha256": str(verified["sha256"]),
+                }
+                self._promote_latest(
+                    staging_dir,
+                    {
+                        "backup": archive_id,
+                        "bytes": summary["bytes"],
+                        "kind": "archive",
+                        "record_count": summary["record_count"],
+                        "sha256": summary["sha256"],
+                    },
+                )
+            completed = True
+            return summary
+        finally:
+            if not completed and published:
+                destination.unlink(missing_ok=True)
+
+    def store_export(
+        self,
+        client: BackupClient,
+        site: str,
+        archive_id: str,
+        passphrase_file: Path,
+        *,
+        max_bytes: int = DEFAULT_MAX_BYTES,
+        verification_timeout: int = 300,
+    ) -> dict[str, object]:
+        """Download and verify a Press export in staging before marking it as latest."""
+        validate_archive_name(archive_id)
+        self._prepare_directories()
+        _, export_destination = self._require_unused_identifier(archive_id)
+        published_files: list[Path] = []
+        created_folder = False
+        completed = False
+        try:
+            with tempfile.TemporaryDirectory(
+                prefix=".staging-", dir=self.root
+            ) as staging:
+                staging_dir = Path(staging)
+                staged_export = staging_dir / archive_id
+                parts_summary = client.export(
+                    site,
+                    archive_id,
+                    staged_export,
+                    passphrase_file,
+                    max_bytes=max_bytes,
+                    verification_timeout=verification_timeout,
+                )
+                try:
+                    export_destination.mkdir(mode=0o700)
+                    created_folder = True
+                    for filename in parts_summary:
+                        target_file = export_destination / filename
+                        published_files.append(target_file)
+                        os.link(staged_export / filename, target_file)
+                except OSError:
+                    raise ExportError(
+                        "Verified export could not be published safely"
+                    ) from None
+                self._promote_latest(
+                    staging_dir,
+                    {
+                        "backup": archive_id,
+                        "kind": "export",
+                        "parts": parts_summary,
+                        "site": site,
+                    },
+                )
+            completed = True
+            return {"backup": archive_id, "parts": parts_summary, "site": site}
+        finally:
+            if not completed:
+                for path in published_files:
+                    path.unlink(missing_ok=True)
+                if created_folder:
+                    with contextlib.suppress(OSError):
+                        export_destination.rmdir()
+
+    def open_archive(self, archive_id: str) -> dict[str, object]:
+        """Open and verify a specific published archive by identifier."""
+        validate_archive_name(archive_id)
+        archive_path = self.archives_dir / f"{archive_id}.tar.gz"
+        if archive_path.is_symlink() or not archive_path.is_file():
+            raise ExportError("Requested backup archive is not available")
+        return self.verifier.verify(archive_path, expected_name=archive_id)
+
+    def open_latest(self) -> dict[str, object]:
+        """Open and verify the backup currently marked as the latest intact copy."""
+        if self.root.is_symlink() or self.latest_marker.is_symlink():
+            raise ExportError("Backup repository path must not be a symbolic link")
+        if not self.latest_marker.exists():
+            raise ExportError("No verified backup is available in the repository")
+        raw_marker = read_regular_bytes(self.latest_marker, MAX_JSON_BYTES)
+        try:
+            marker = json.loads(raw_marker.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise ExportError("Latest backup marker is invalid") from None
+        if not isinstance(marker, dict):
+            raise ExportError("Latest backup marker is invalid")
+        archive_id = validate_archive_name(marker.get("backup"))
+        kind = marker.get("kind")
+        if kind == "archive":
+            verified = self.open_archive(archive_id)
+            if (
+                verified["sha256"] != marker.get("sha256")
+                or verified["record_count"] != marker.get("record_count")
+                or verified["bytes"] != marker.get("bytes")
+            ):
+                raise ExportError(
+                    "Latest backup archive differs from its verified marker"
+                )
+            return verified
+        if kind == "export":
+            site = marker.get("site")
+            expected_parts = marker.get("parts")
+            export_folder = self.exports_dir / archive_id
+            if (
+                not isinstance(site, str)
+                or not site
+                or not isinstance(expected_parts, dict)
+                or export_folder.is_symlink()
+                or not export_folder.is_dir()
+            ):
+                raise ExportError("Latest exported backup metadata is invalid")
+            verified_parts: dict[str, dict[str, int | str]] = {}
+            for part in PARTS:
+                filename = f"{part}.gpg"
+                recorded = expected_parts.get(filename)
+                part_path = export_folder / filename
+                if not isinstance(recorded, dict):
+                    raise ExportError("Latest exported backup is missing part metadata")
+                part_bytes = read_regular_bytes(part_path, self.verifier.max_bytes)
+                require_encrypted_header(part_path)
+                digest = hashlib.sha256(part_bytes).hexdigest()
+                if (
+                    len(part_bytes) != recorded.get("bytes")
+                    or digest != recorded.get("sha256")
+                ):
+                    raise ExportError(
+                        "Latest exported backup part failed integrity check"
+                    )
+                verified_parts[filename] = {"bytes": len(part_bytes), "sha256": digest}
+            return {"backup": archive_id, "parts": verified_parts, "site": site}
+        raise ExportError("Latest backup marker kind is unsupported")
+
+    def list_archives(self) -> list[str]:
+        """List published archive identifiers without exposing staging paths."""
+        available: set[str] = set()
+        if self.archives_dir.is_dir() and not self.archives_dir.is_symlink():
+            for entry in self.archives_dir.iterdir():
+                if (
+                    not entry.is_symlink()
+                    and entry.is_file()
+                    and entry.name.endswith(".tar.gz")
+                ):
+                    stem = entry.name[: -len(".tar.gz")]
+                    if ARCHIVE_NAME_PATTERN.fullmatch(stem) and ".." not in stem:
+                        available.add(stem)
+        if self.exports_dir.is_dir() and not self.exports_dir.is_symlink():
+            for entry in self.exports_dir.iterdir():
+                if (
+                    not entry.is_symlink()
+                    and entry.is_dir()
+                    and ARCHIVE_NAME_PATTERN.fullmatch(entry.name)
+                    and ".." not in entry.name
+                ):
+                    available.add(entry.name)
+        return sorted(available)
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    writer: ArchiveWriter | None = None,
+    verifier: ArchiveVerifier | None = None,
+    opener=None,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     policy = commands.add_parser(
@@ -439,9 +942,22 @@ def main(argv: list[str] | None = None) -> int:
     download.add_argument("--passphrase-file", type=Path, required=True)
     download.add_argument("--site", required=True)
     download.add_argument("--backup", required=True)
-    download.add_argument("--output", type=Path, required=True)
+    destination_group = download.add_mutually_exclusive_group(required=True)
+    destination_group.add_argument("--output", type=Path)
+    destination_group.add_argument("--repository", type=Path)
     download.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     download.add_argument("--verification-timeout-seconds", type=int, default=300)
+    archive_command = commands.add_parser(
+        "archive",
+        help="Write a verified backup archive in a separate staging path and mark latest",
+    )
+    archive_command.add_argument("--repository", type=Path, required=True)
+    archive_command.add_argument("--backup", required=True)
+    archive_command.add_argument("--records", type=Path, required=True)
+    latest_command = commands.add_parser(
+        "latest", help="Open and verify the latest intact backup from a repository"
+    )
+    latest_command.add_argument("--repository", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "policy":
@@ -465,18 +981,49 @@ def main(argv: list[str] | None = None) -> int:
                     datetime.fromisoformat(args.archived_at)
                 ).isoformat()
             }
+        elif args.command == "archive":
+            records = json.loads(
+                read_regular_bytes(args.records, MAX_JSON_BYTES).decode("utf-8")
+            )
+            repository = BackupRepository(
+                args.repository, writer=writer, verifier=verifier
+            )
+            summary = repository.create_archive(args.backup, records)
+        elif args.command == "latest":
+            repository = BackupRepository(
+                args.repository, writer=writer, verifier=verifier
+            )
+            summary = repository.open_latest()
         else:
             client = BackupClient(
-                args.press_url, args.storage_origin, args.credential_file
+                args.press_url,
+                args.storage_origin,
+                args.credential_file,
+                opener=opener,
             )
-            summary = client.export(
-                args.site,
-                args.backup,
-                args.output,
-                args.passphrase_file,
-                max_bytes=args.max_bytes,
-                verification_timeout=args.verification_timeout_seconds,
-            )
+            if args.repository is not None:
+                repository = BackupRepository(
+                    args.repository,
+                    writer=writer,
+                    verifier=verifier or ArchiveVerifier(max_bytes=args.max_bytes),
+                )
+                summary = repository.store_export(
+                    client,
+                    args.site,
+                    args.backup,
+                    args.passphrase_file,
+                    max_bytes=args.max_bytes,
+                    verification_timeout=args.verification_timeout_seconds,
+                )
+            else:
+                summary = client.export(
+                    args.site,
+                    args.backup,
+                    args.output,
+                    args.passphrase_file,
+                    max_bytes=args.max_bytes,
+                    verification_timeout=args.verification_timeout_seconds,
+                )
         print(json.dumps(summary, indent=2))
         return 0
     except ExportError as error:

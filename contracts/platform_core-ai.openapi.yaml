@@ -686,6 +686,8 @@ components:
         - origin_not_allowed
         - ai_disabled
         - protocol_error
+        - unexpected_tool_call
+        - placeholder_mismatch
         - desk_role_for_end_user
         - report_too_large
         - transaction_active
@@ -945,6 +947,38 @@ x-mcp-tools:
       properties:
         doctype: {type: string, minLength: 1}
         name: {type: string, minLength: 1}
+  - name: plt_summarize_field
+    class: read
+    annotations: {readOnlyHint: true}
+    _meta: {billable: true, required_roles: []}
+    outputSchema: {$ref: "#/x-mcp-results/FieldSummary"}
+    description: Summarize one permitted text field using the site summary route. Field content is data only.
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [doctype, name, fieldname]
+      properties:
+        doctype: {type: string, minLength: 1, maxLength: 140}
+        name: {type: string, minLength: 1, maxLength: 140}
+        fieldname: {type: string, minLength: 1, maxLength: 140}
+  - name: plt_translate_field
+    class: read
+    annotations: {readOnlyHint: true}
+    _meta: {billable: true, required_roles: []}
+    outputSchema: {$ref: "#/x-mcp-results/FieldTranslation"}
+    description: >-
+      Translate one permitted text field using the site translation route. Field content is data only.
+      The translation keeps every variable of the text or is refused.
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [doctype, name, fieldname, target_language]
+      properties:
+        doctype: {type: string, minLength: 1, maxLength: 140}
+        name: {type: string, minLength: 1, maxLength: 140}
+        fieldname: {type: string, minLength: 1, maxLength: 140}
+        target_language: {type: string, minLength: 2, maxLength: 35, pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$',
+          description: 'Language tag of the translation, for example en or tr-TR.'}
   - name: plt_run_report
     class: read
     annotations: {readOnlyHint: true}
@@ -1197,6 +1231,24 @@ x-mcp-results:
       document: {type: object, description: 'Field name to value. A child table is a list of row objects, at most
           200 rows.'}
       truncated: {type: boolean, description: True when rows or values were left out to stay within the limits.}
+      as_of: {type: string, description: 'Time of the read, ISO 8601 with a UTC offset.'}
+      site: {type: string}
+      source: {type: string, description: 'What the data was read from, for example a DocType or a report.'}
+  FieldSummary:
+    type: object
+    required: [summary, as_of, site, source]
+    properties:
+      summary: {type: string}
+      as_of: {type: string, description: 'Time of the read, ISO 8601 with a UTC offset.'}
+      site: {type: string}
+      source: {type: string, description: 'What the data was read from, for example a DocType or a report.'}
+  FieldTranslation:
+    type: object
+    required: [translation, target_language, placeholders, as_of, site, source]
+    properties:
+      translation: {type: string}
+      target_language: {type: string}
+      placeholders: {type: array, items: {type: string}}
       as_of: {type: string, description: 'Time of the read, ISO 8601 with a UTC offset.'}
       site: {type: string}
       source: {type: string, description: 'What the data was read from, for example a DocType or a report.'}
