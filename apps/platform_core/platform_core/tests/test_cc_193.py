@@ -80,13 +80,13 @@ def shipment_meta():
 MISSING = object()
 
 
-def set_local(test, name, value):
+def set_local(test, name, new_state):
 	"""Set request state on `frappe.local` and put the old value back after the test.
 
 	`patch.object(..., create=True)` would delete the attribute afterwards, even when Frappe had set it.
 	"""
 	previous = getattr(frappe.local, name, MISSING)
-	setattr(frappe.local, name, value)
+	setattr(frappe.local, name, new_state)
 	if previous is MISSING:
 		test.addCleanup(delattr, frappe.local, name)
 	else:

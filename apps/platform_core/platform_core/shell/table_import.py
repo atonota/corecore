@@ -203,10 +203,10 @@ class TablePreview:
 		if field.fieldtype in DATE_TYPES:
 			return self._date(field, raw)
 		if field.fieldtype in CHECK_TYPES:
-			value = CHECK_VALUES.get(self._fold(raw))
-			if value is None:
+			check_value = CHECK_VALUES.get(self._fold(raw))
+			if check_value is None:
 				raise CellError(_("{0} must be Yes or No.").format(field.label))
-			return value
+			return check_value
 		if field.fieldtype in SELECT_TYPES:
 			if raw not in field.options:
 				raise CellError(_("{0} must be one of: {1}.").format(field.label, ", ".join(field.options)))
