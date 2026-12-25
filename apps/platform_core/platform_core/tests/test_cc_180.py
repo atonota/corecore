@@ -34,11 +34,11 @@ class _Site:
 		self.outbound: list[tuple] = []
 		self.response_headers: dict[str, str] = {}
 
-		def list_tags_v1(record: str):
+		def list_tags_first_form(record: str):
 			self.calls.append(("1", record))
 			return {"record": record, "tags": ["acil"]}
 
-		def list_tags_v2(record: str):
+		def list_tags_second_form(record: str):
 			self.calls.append(("2", record))
 			return {"record": record, "items": [{"tag": "acil", "color": "red"}]}
 
@@ -46,7 +46,7 @@ class _Site:
 			self.calls.append(("current", record))
 			return {"record": record, "items": [{"tag": "acil"}]}
 
-		handlers = {V1: list_tags_v1, V2: list_tags_v2, CURRENT: list_tags}
+		handlers = {V1: list_tags_first_form, V2: list_tags_second_form, CURRENT: list_tags}
 		for path, function in handlers.items():
 			function.__module__ = "etiket.api"
 		self.functions = handlers
