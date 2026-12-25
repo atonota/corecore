@@ -39,6 +39,10 @@ MAX_RESPONSE_BYTES = 16 * 1024
 MAX_SECRET_LENGTH = 128
 
 
+class _ConsentRevokedError(Exception):
+	"""Press explicitly revoked the consent bound to this session."""
+
+
 class _NoRedirect(HTTPRedirectHandler):
 	def redirect_request(self, req, fp, code, msg, headers, newurl):
 		# The request carries a site-bound secret for the configured host only.
@@ -84,7 +88,16 @@ def _call_press(method: str, payload: dict) -> dict:
 			if response.status != 200:
 				deny()
 			body = response.read(MAX_RESPONSE_BYTES + 1)
-	except (HTTPError, URLError, TimeoutError, OSError, http.client.HTTPException):
+	except HTTPError as exc:
+		if (
+			method == CHECK_METHOD
+			and exc.code == 403
+			and exc.headers
+			and exc.headers.get("X-Support-Consent") == "revoked"
+		):
+			raise _ConsentRevokedError from exc
+		deny()
+	except (URLError, TimeoutError, OSError, http.client.HTTPException):
 		deny()
 	if len(body) > MAX_RESPONSE_BYTES:
 		deny()
@@ -153,12 +166,11 @@ def start(ticket: str) -> dict:
 	return {"user": user, "expires_in": seconds}
 
 
-def _end(sid: str, *, expired: bool = False) -> None:
+def _end(sid: str, reason: str) -> None:
 	frappe.cache.delete_value(DEADLINE_PREFIX + sid)
 	frappe.cache.delete_value(CACHE_PREFIX + sid)
 	from frappe.sessions import delete_session
 
-	reason = "Support consent expired" if expired else "Support consent ended"
 	frappe.logger("support_session", allow_site=True).info("%s for %s", reason, frappe.session.user)
 	delete_session(sid, reason=reason)
 	deny()
@@ -198,11 +210,11 @@ def check_request() -> None:
 		record.get("ends_at") if isinstance(record, dict) else frappe.cache.get_value(DEADLINE_PREFIX + sid)
 	)
 	if not isinstance(deadline, int | float):
-		_end(sid)
+		_end(sid, "Support session binding missing")
 	if time.time() >= deadline:
-		_end(sid, expired=True)
+		_end(sid, "Support consent expired")
 	if not isinstance(record, dict):
-		_end(sid)
+		_end(sid, "Support session binding missing")
 	if frappe.get_request_header("Authorization"):
 		deny()
 	try:
@@ -212,8 +224,15 @@ def check_request() -> None:
 		if _consent(reply) != record["consent"]:
 			deny()
 		_seconds(reply)
+	except _ConsentRevokedError:
+		_end(sid, "Support consent revoked")
 	except frappe.PermissionError:
-		_end(sid, expired=time.time() >= deadline)
+		_end(
+			sid,
+			"Support consent expired"
+			if time.time() >= deadline
+			else "Support session verification failed",
+		)
 	if time.time() >= deadline:
-		_end(sid, expired=True)
+		_end(sid, "Support consent expired")
 	_check_record(record["consent"])

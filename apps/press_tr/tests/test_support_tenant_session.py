@@ -38,6 +38,7 @@ class TenantSessionServiceTest(unittest.TestCase):
 	def setUp(self):
 		self.setUp_service()
 		self.framework.cache = FakeCache()
+		self.framework.local.response_headers = {}
 		self.framework.get_roles = Mock(return_value=["Press Support Agent"])
 
 	def open(self, **changes):
@@ -156,6 +157,15 @@ class TenantSessionServiceTest(unittest.TestCase):
 		session = self.started()
 		with self.assertRaises(PermissionError):
 			self.check(session["session_key"], status="Revoked")
+		self.assertEqual(self.framework.local.response_headers.get("X-Support-Consent"), "revoked")
+
+	def test_consent_expiring_during_redemption_issues_no_session(self):
+		ends_at = NOW + timedelta(seconds=1)
+		_doc, opened = self.open(access_allowed_till=ends_at)
+		self.service.now_datetime = Mock(side_effect=[NOW, ends_at])
+		with self.assertRaises(PermissionError):
+			self.redeem(opened["ticket"], access_allowed_till=ends_at)
+		self.assertFalse(self.framework.cache.values)
 
 	def test_requester_who_lost_the_support_role_is_denied(self):
 		session = self.started()

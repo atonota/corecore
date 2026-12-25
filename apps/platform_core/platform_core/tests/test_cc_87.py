@@ -39,7 +39,9 @@ class TestUniqueField(unittest.TestCase):
 			raise exception(message)
 
 		fields = {key: Field(fieldtype="Data", read_only=0, unique=1) for key in ("code", "alias")}
-		meta = SimpleNamespace(istable=False, get_field=fields.get)
+		meta = SimpleNamespace(
+			istable=False, get_field=fields.get, get_masked_fields=lambda parenttype=None: []
+		)
 		user = "member@example.test"
 		form = dict(
 			doctype=doc.doctype,

@@ -394,10 +394,17 @@ class StackServesPress(unittest.TestCase):
         # AJA-5545: the start and the invitation are called by their neutral public names.
         "/api/method/trial.start",
         "/api/method/team.invite",
+        # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+        "/api/method/team.create_invitation",
+        "/api/method/team.accept_invitation",
+        # CC-32: a team admin lists the invitations and cancels a pending one.
+        "/api/method/team.list_invitations",
+        "/api/method/team.cancel_invitation",
         # CC-04: a signed-in team owner or team admin opens a company site.
         "/api/method/site_setup.request",
         # CC-70: the same owner or admin reads the steps of the own setup request.
         "/api/method/site_setup.progress",
+        "/api/method/subscription.stop_renewal",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",

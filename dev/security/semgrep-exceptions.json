@@ -49,10 +49,15 @@
     "libs/oidc_verify/src/oidc_verify/verification.py",
     "apps/press_tr/press_tr/api/site_setup.py",
     "apps/press_tr/press_tr/site_setup.py",
-    "apps/press_tr/press_tr/mcp/history.py"
+    "apps/press_tr/press_tr/mcp/history.py",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_team_invitation/ptr_team_invitation.json",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_team_invitation/ptr_team_invitation.py",
+    "apps/press_tr/press_tr/press_identity/team_invitations.py",
+    "apps/press_tr/press_tr/renewal.py",
+    "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "29d3aff3a3235a90e92d27348bfe17ee028f92ae3e8c83c6a829646013728c6a",
-  "reviewNote": "CC-48 on task/cc-48, merged with main after CC-31. Re-reviewed apps/press_tr/press_tr/api/team.py: the invite permission check is unchanged and the reviewed statement moved from line 19 to line 20. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. CC-31 hooks.py entry for share_links.guard_share_link is kept. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
+  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -71,24 +76,6 @@
       "path": "apps/press_tr/press_tr/api/account.py",
       "line": 22,
       "reason": "Uses the current browser session, checks CSRF, and requires fresh reauthentication for deletion."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/auth.py",
-      "line": 44,
-      "reason": "Starts browser-bound login without reading or modifying an application record."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/auth.py",
-      "line": 155,
-      "reason": "Consumes browser-bound state once and verifies ID token claims before binding identity."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 50,
-      "reason": "Validates the Identity Sync service identity and issuer before provisioning."
     },
     {
       "rule": "frappe-missing-permission",
@@ -164,12 +151,6 @@
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 20,
-      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation and then queues one invitation e-mail to the invited address with a temporary cache token (CC-48). No membership is opened and no application record is read or written here."
-    },
-    {
-      "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/trial.py",
       "line": 88,
       "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the product field. It then requires the team owner or an admin. Disposable e-mail is rejected and only a published Product Trial is used. The request is created for the caller's own team."
@@ -218,24 +199,6 @@
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 173,
-      "reason": "Validates the Identity Sync service identity and issuer before membership removal."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 250,
-      "reason": "Validates the Identity Sync service identity and issuer before anonymization."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 276,
-      "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
-    },
-    {
-      "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
       "line": 116,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
@@ -261,51 +224,159 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/site_setup.py",
-      "line": 87,
+      "line": 94,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 173,
+      "line": 181,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 263,
+      "line": 271,
       "reason": "activate_period writes the one plan period of a payment inside settle_payment, under the payment lock, only after iyzico's own server side answer said SUCCESS with the expected team record, amount, currency and plan basket. The caller is iyzico without a session. The period is unique per payment record and per iyzico paymentId, and the DocType is closed to AI writes in hooks.py (CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 340,
+      "line": 348,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 407,
+      "line": 415,
       "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 421,
+      "line": 429,
       "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount, currency or plan basket; no credit and no plan period is written (AJA-1753, CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 440,
+      "line": 448,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 27,
+      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation and then queues one invitation e-mail to the invited address with a temporary cache token (CC-48). No membership is opened and no application record is read or written here."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 46,
+      "reason": "CC-08. team_admin() requires a signed-in human identity, a matching CSRF token and only the email field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. The call writes one PTR Team Invitation for that team only; the team comes from the session, never from the request."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 56,
+      "reason": "CC-08. signed_in_customer() requires a signed-in human identity with a Keycloak identity link, a matching CSRF token and only the key field. limit_user_requests() allows 20 keys an hour per signed-in user. TeamInvitations.accept() adds only the session user, and only when the locked invitation is Pending and its address is the verified email of the session user. Every refusal is the same 403 and writes nothing."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/team_invitations.py",
+      "line": 54,
+      "reason": "CC-08. PTR Team Invitation has no customer DocType permission. Only create_invitation() calls this after team_admin() confirmed the owner or an admin of the same team. The row keeps the team, the lower-case address and a SHA-256 digest of the key; the key is never stored."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 64,
+      "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and no form field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. TeamInvitations.list() reads only the invitations of that team and returns no key and no key digest."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 72,
+      "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and only the invitation field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. TeamInvitations.cancel() locks the row only when it belongs to the session team and is Pending, then marks only that row Cancelled. An unknown, foreign, used or cancelled row gets the same 403 and writes nothing."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 14,
+      "reason": "CC-20. The endpoint rejects guests. team_admin verifies human identity, CSRF, request fields and the owner or admin role. The locked Marketplace App subscription must belong to that session team."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 28,
+      "reason": "CC-20. Customers cannot edit Press Subscription records. After the locked team and app checks, only the last paid day is assigned, from the current team invoice. No caller-supplied date or plan is saved."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/renewal.py",
+      "line": 32,
+      "reason": "CC-20. The private tenant endpoint rejects empty keys and extra fields. Press DeveloperApiHandler resolves an enabled subscription by its secret key. Only that subscription supplies the plan and deadline. The customer edge exposes no route to this method."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/auth.py",
+      "line": 45,
+      "reason": "Starts browser-bound login without reading or modifying an application record."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/auth.py",
+      "line": 156,
+      "reason": "Consumes browser-bound state once and verifies ID token claims before binding identity."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 51,
+      "reason": "Validates the Identity Sync service identity and issuer before provisioning."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 174,
+      "reason": "Validates the Identity Sync service identity and issuer before membership removal."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 265,
+      "reason": "Validates the Identity Sync service identity and issuer before anonymization."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 291,
+      "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 251,
+      "reason": "Validates the Identity Sync service identity and issuer before closing an organization (CC-30)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
+      "line": 132,
+      "reason": "A verified Identity Sync closure removes only the internal Keycloak session mappings of a person whose every organization is closed (CC-30). PTR Keycloak Session has no DocType permissions. Sessions rows are deleted in the same transaction and the cache is cleared after commit."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
+      "line": 199,
+      "reason": "A verified Identity Sync closure writes the internal closure record of the team it closed (CC-30). Only System Manager can read the record."
     }
   ],
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "fd751d6bb338910b528d33c865783458fd834a667264330c2c9984441d61c10e",
-      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
+      "sha256": "b52c2fb3677f568030d45cd691daf8433536a0dc7784ad1a59cbbf4806a4ece2",
+      "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -376,20 +447,8 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 124,
-          "reason": "Refuses unknown fields, then delegates to user_admin.set_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 135,
-          "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
-        },
-        {
-          "rule": "frappe-missing-permission",
-          "path": "apps/platform_core/platform_core/api/identity.py",
           "line": 146,
-          "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
+          "reason": "Refuses unknown fields, then delegates to user_admin.set_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer."
         },
         {
           "rule": "frappe-missing-permission",
@@ -617,7 +676,7 @@
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
           "line": 168,
-          "reason": "frappe.only_for refuses everyone but System Manager and Administrator before any other step (CC-69). Unknown body fields are refused next. The endpoint writes only one PLT Company Address record and creates no site."
+          "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
         },
         {
           "rule": "frappe-ignore-permissions",
@@ -626,46 +685,94 @@
           "reason": "Inserts one PLT Company Address. Its only caller is reserve_company_address, which allows only System Manager through frappe.only_for (CC-69). The address is normalized and checked before the insert. The DocType grants only read, so the insert must skip the role check. The record is never edited."
         },
         {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/identity/user_admin.py",
+          "line": 258,
+          "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/identity.py",
+          "line": 157,
+          "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/identity.py",
+          "line": 190,
+          "reason": "frappe.only_for refuses everyone but System Manager and Administrator before any other step (CC-69). Unknown body fields are refused next. The endpoint writes only one PLT Company Address record and creates no site."
+        },
+        {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 23,
+          "line": 26,
           "reason": "Lets only a System User or a “Tenant Admin” call it and checks DocType read permission (G-62). explain() refuses another user's explanation unless the caller is a System Manager."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 36,
+          "line": 39,
           "reason": "Checks DocType read permission before returning the session user’s access summary."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 62,
+          "line": 65,
           "reason": "Delegates to tenant_admin.list_role_permissions, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 68,
+          "line": 71,
           "reason": "Delegates to tenant_admin.set_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 81,
+          "line": 84,
           "reason": "Delegates to tenant_admin.remove_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 87,
+          "line": 100,
           "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 258,
-          "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 36,
+          "reason": "Server-side delivery helper, not an endpoint. It writes one Notification Log row for the named member (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 93,
+          "reason": "Refuses Guest, then marks a Notification Log row only when its for_user is the signed-in member. Another member's row and a missing row get the same refusal (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 102,
+          "reason": "Refuses Guest and counts only the signed-in member's own Notification Log rows (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/subscription.py",
+          "line": 2057,
+          "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/domains.py",
+          "line": 20,
+          "reason": "Requires the System Manager or Tenant Admin role in domain_ownership.require_admin before any field check, DNS read or site setting write (CC-74)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/domains.py",
+          "line": 28,
+          "reason": "Requires the System Manager or Tenant Admin role in domain_ownership.require_admin before any field check, DNS read or site setting write (CC-74)."
         }
       ],
       "files": [
@@ -704,7 +811,10 @@
         "apps/platform_core/platform_core/shell/list_view.py",
         "apps/platform_core/platform_core/shell/tour.py",
         "apps/platform_core/platform_core/identity/staff.py",
-        "apps/platform_core/platform_core/identity/company_address.py"
+        "apps/platform_core/platform_core/identity/company_address.py",
+        "apps/platform_core/platform_core/notification_inbox.py",
+        "apps/platform_core/platform_core/subscription.py",
+        "apps/platform_core/platform_core/api/domains.py"
       ]
     }
   ]

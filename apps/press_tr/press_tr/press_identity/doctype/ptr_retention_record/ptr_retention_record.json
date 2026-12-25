@@ -1,0 +1,79 @@
+{
+ "autoname": "hash",
+ "description": "A company record that waits for deletion (CC-45). The cleanup removes it only after company approval, after the retention date and without a legal hold.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "deletion_status",
+  "approved_by",
+  "approved_at",
+  "retain_until",
+  "legal_hold"
+ ],
+ "fields": [
+  {
+   "description": "Company that owns this record. The cleanup of one company never touches another company's records.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "default": "Pending",
+   "description": "Pending until the company approves the deletion. Approved after the company approved it.",
+   "fieldname": "deletion_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Deletion Status",
+   "options": "Pending\nApproved",
+   "reqd": 1
+  },
+  {
+   "description": "Person who approved the deletion for the company.",
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User"
+  },
+  {
+   "description": "Time of the company approval.",
+   "fieldname": "approved_at",
+   "fieldtype": "Datetime",
+   "label": "Approved At"
+  },
+  {
+   "description": "End of the retention period. The cleanup keeps the record until this time.",
+   "fieldname": "retain_until",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Retain Until",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "A legal hold keeps the record even after approval and after the retention date.",
+   "fieldname": "legal_hold",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Legal Hold"
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Retention Record",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "track_changes": 1
+}

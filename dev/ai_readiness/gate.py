@@ -812,6 +812,7 @@ WEBSITE_PRIVILEGED_METHODS = {
     "platform_core.api.model.resolve_usage",
     "platform_core.api.model.test_api",
     "press_tr.api.identity.anonymize_user",
+    "press_tr.api.identity.close_organization",
     "press_tr.api.identity.ensure_team",
     "press_tr.api.identity.remove_team_member",
 }

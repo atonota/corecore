@@ -29,6 +29,7 @@ GUEST_METHODS = (
 	# Tenant sites call these over the private network (O-55, O-65). A site-bound secret authorizes them.
 	"press_tr.api.support.redeem_tenant_session",
 	"press_tr.api.support.check_tenant_session",
+	"press_tr.renewal.get_subscription_info",
 	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
 	# raw body is checked before any record is read or written. The method is rate limited.
 	"press_tr.api.billing.iyzico_webhook",
@@ -71,6 +72,12 @@ API_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 # Desk methods for a System Manager. They answer only on Tailscale.
 ADMIN_METHOD = (
 	"press_tr.api.maintenance.cleanup_expired_sessions",
+	# CC-45: a System Manager removes one company's approved records whose retention ended.
+	"press_tr.api.retention.purge_expired_records",
+	# CC-47: a System Manager records and reads sanitized company deletion count history.
+	"press_tr.api.deletion_history.record_deletion_outcome",
+	"press_tr.api.deletion_history.sync_deletion_history",
+	"press_tr.api.deletion_history.get_deletion_history",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
@@ -85,10 +92,17 @@ CUSTOMER_METHODS = (
 	ACCOUNT_METHOD,
 	"press_tr.api.trial.start",
 	"press_tr.api.team.invite",
+	# CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+	"press_tr.api.team.create_invitation",
+	"press_tr.api.team.accept_invitation",
+	# CC-32: a team admin lists the invitations of the own team and cancels a pending one.
+	"press_tr.api.team.list_invitations",
+	"press_tr.api.team.cancel_invitation",
 	# CC-04: a team owner or team admin opens a company site with a request number.
 	"press_tr.api.site_setup.request_company_site",
 	# CC-70: the same team owner or admin reads the steps of the own request.
 	"press_tr.api.site_setup.company_site_progress",
+	"press_tr.renewal.stop_renewal",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -106,9 +120,16 @@ PUBLIC_NAMES = {
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
+	# CC-08: both are in CUSTOMER_METHODS.
+	"team.create_invitation": "press_tr.api.team.create_invitation",
+	"team.accept_invitation": "press_tr.api.team.accept_invitation",
+	# CC-32: both are in CUSTOMER_METHODS.
+	"team.list_invitations": "press_tr.api.team.list_invitations",
+	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
 }
 
 
@@ -253,6 +274,7 @@ def before_request():
 			*SUPPORT_METHODS,
 			*ADMIN_METHOD,
 			*CUSTOMER_METHODS,
+			"press.api.developer.marketplace.get_subscription_info",
 		)
 	)
 	# White label B4 (AJA-5417): the browser calls the guest and account methods by public names.

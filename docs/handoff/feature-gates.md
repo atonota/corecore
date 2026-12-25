@@ -36,6 +36,22 @@ G-35, G-106 ve G-127 bu çalışmanın kapsamındadır.
 
 Plan adları örnektir. Gerçek plan adlarını Press kaydından alın.
 
+## Site açılışında ücretsiz plan (CC-165)
+
+Ücretsiz plan, ödeme istemeyen plandır.
+Uygulama ayarına `free_plan` alanını ekleyin.
+Alana `plans` altındaki ücretsiz planın adını yazın.
+Site kurulunca sistem `assign_free_plan` işlevini çalıştırır.
+İşlev bu planı site ayarındaki `platform_plan_assignments` alanına yazar.
+Her uygulama yalnız bir ücretsiz plan alır.
+
+İşlev iki durumda hiçbir şey yazmaz:
+
+- Sitede Press abonelik anahtarı (`sk_<app>`) varsa Press'in planı geçerli kalır.
+- Sitede bu uygulamanın atanmış planı varsa o plan korunur.
+
+`plans` içinde olmayan bir ad yazılırsa işlev planı atamaz.
+
 Press, ön ödemeli denemenin bitişini `subscription.expiry` alanına yazar.
 Saat dilimi yoksa kod, kiracı sitesinin saat dilimini kullanır.
 Press ve kiracı saat dilimini eşleştirin.

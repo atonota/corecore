@@ -256,6 +256,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.http": _make_module(
 				"platform_core.shell.http",
 				conditional_response=lambda payload, _user, _compact: payload,
+				no_store=None,
 				require_session=None,
 			),
 			"platform_core.shell.cache": _make_module(

@@ -54,9 +54,16 @@ PRESS_ALIASES = {
     "trial.request": "press_tr.api.trial.request_signup",
     "trial.start": "press_tr.api.trial.start",
     "team.invite": "press_tr.api.team.invite",
+    # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+    "team.create_invitation": "press_tr.api.team.create_invitation",
+    "team.accept_invitation": "press_tr.api.team.accept_invitation",
+    # CC-32: a team admin lists the invitations and cancels a pending one.
+    "team.list_invitations": "press_tr.api.team.list_invitations",
+    "team.cancel_invitation": "press_tr.api.team.cancel_invitation",
     # CC-04: the panel opens a company site through a neutral name.
     "site_setup.request": "press_tr.api.site_setup.request_company_site",
     "site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+    "subscription.stop_renewal": "press_tr.renewal.stop_renewal",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

@@ -37,6 +37,8 @@ class MembershipLimitTest(unittest.TestCase):
 			whitelist=lambda **kw: lambda fn: fn,
 			_=lambda message, **kw: message,
 			ValidationError=ValueError,
+			# CC-170: the payment notice error of the subscription module extends this class.
+			PermissionError=PermissionError,
 			throw=self.throw,
 		)
 		self.config = frappe.conf
@@ -44,6 +46,8 @@ class MembershipLimitTest(unittest.TestCase):
 			"frappe": frappe,
 			"frappe.utils": Mock(),
 			"frappe.model.document": SimpleNamespace(Document=SimpleNamespace),
+			# CC-170: the payment notice endpoint is rate limited.
+			"frappe.rate_limiter": SimpleNamespace(rate_limit=lambda **options: lambda function: function),
 			"atonota_login": Mock(),
 			"requests": self.press,
 		}

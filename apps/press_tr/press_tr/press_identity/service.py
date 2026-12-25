@@ -17,6 +17,8 @@ SERVICE_PARAMETERS = {
 		"press_role",
 	},
 	"press_tr.api.identity.remove_team_member": {"issuer", "subject", "organization_id", "all_organizations"},
+	# CC-30: a closed organization stops sign-in and its open sessions.
+	"press_tr.api.identity.close_organization": {"issuer", "organization_id"},
 }
 
 

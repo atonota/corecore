@@ -74,7 +74,8 @@
       "platform_core.api.tour",
       "platform_core.api.discovery",
       "platform_core.api.list_view",
-      "platform_core.shell.http"
+      "platform_core.shell.http",
+      "platform_core.api.table_import"
     ],
     "platform_core.model_gateway": [
       "platform_core.model_gateway.api",
@@ -82,7 +83,8 @@
     ],
     "platform_core.access": [
       "platform_core.access.api",
-      "platform_core.api.access"
+      "platform_core.api.access",
+      "platform_core.api.file_upload"
     ],
     "platform_core.mobile": [
       "platform_core.mobile.api",
@@ -127,8 +129,10 @@
     "platform_core.api.tour": "platform_core.shell",
     "platform_core.api.discovery": "platform_core.shell",
     "platform_core.api.list_view": "platform_core.shell",
+    "platform_core.api.table_import": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
+    "platform_core.api.file_upload": "platform_core.access",
     "platform_core.api.mobile": "platform_core.mobile",
     "platform_core.api.ai": "platform_core.ai",
     "platform_core.api.mcp": "platform_core.ai",
@@ -159,10 +163,14 @@
       "platform_core.shell.app_modules.LocalModuleDispatcher",
       "platform_core.shell.app_modules.MonotonicClock",
       "platform_core.shell.app_modules.ModuleCommand",
+      "platform_core.shell.app_modules.ModuleRemovalPreview",
       "platform_core.shell.app_modules.ModuleSettings",
       "platform_core.shell.app_modules.ModuleFields",
       "platform_core.shell.app_modules.ModuleSetup",
+      "platform_core.shell.app_modules.ModuleUpgrade",
       "platform_core.shell.app_modules.SetupLedger",
+      "platform_core.shell.app_modules.UpgradeLedger",
+      "platform_core.shell.app_modules.SiteModuleRecords",
       "platform_core.shell.app_modules.closed_modules",
       "platform_core.shell.app_modules.set_state",
       "platform_core.shell.approved_extensions.ApprovedExtensions",

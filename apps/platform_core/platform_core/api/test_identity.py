@@ -99,14 +99,14 @@ class TestListIdentities(FrappeAPITestCase):
 				self.assertEqual(response.status_code, status, response.data[:300])
 				self.assertNotIn("message", response.json)
 
-	def _assert_mutation_denied(self, method, *, claims=None):
+	def _assert_mutation_denied(self, method, *, claims=None, body=None):
 		headers = {}
 		if claims:
 			headers["Authorization"] = f"Bearer {self.key.sign(h.access_payload(**claims))}"
 		response = h.request(
 			h.new_client().post,
 			f"/api/method/platform_core.api.identity.{method}",
-			json={"issuer": h.ISSUER, "subject": "reconciliation-z"},
+			json=body or {"issuer": h.ISSUER, "subject": "reconciliation-z"},
 			headers=headers,
 		)
 		self.assertEqual(response.status_code, 401 if claims else 403)
@@ -129,6 +129,15 @@ class TestListIdentities(FrappeAPITestCase):
 
 	def test_change_email_foreign_data_denied(self):
 		self._assert_mutation_denied("change_email", claims={"aud": "other-tenant"})
+
+	def test_set_company_status_guest_denied(self):
+		self._assert_mutation_denied("set_company_status", body={"status": "active"})
+
+	def test_set_company_status_foreign_data_denied(self):
+		# CC-75: a token of another tenant cannot reopen or close this company.
+		self._assert_mutation_denied(
+			"set_company_status", claims={"aud": "other-tenant"}, body={"status": "active"}
+		)
 
 	def test_anonymize_user_guest_denied(self):
 		self._assert_mutation_denied("anonymize_user")
@@ -279,3 +288,60 @@ class TestUserAdminEndpoints(ua.TenantUsersCase):
 				self.assertNotIn("message", response.json)
 		self.assertNotIn(ua.PLAIN_ROLE, frappe.get_roles(ua.MEMBER))
 		self.assertEqual(fake.calls, [])
+
+
+class TestCompanySwitchEndpoint(ua.TenantUsersCase):
+	"""CC-72: the switch refuses a guest and the data of another company."""
+
+	MEMBERSHIP = "PLT Organization Membership"
+
+	def setUp(self):
+		super().setUp()
+		self.membership = (
+			frappe.get_doc(
+				{
+					"doctype": self.MEMBERSHIP,
+					"organization": ua.ORGANIZATION,
+					"user": ua.MEMBER,
+					"status": "active",
+				}
+			)
+			.insert()
+			.name
+		)
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+		self.addCleanup(self._remove_memberships)
+		bootstrap = patch("platform_core.shell.api.get_bootstrap", return_value={"sidebar": []})
+		self.bootstrap = bootstrap.start()
+		self.addCleanup(bootstrap.stop)
+
+	def _remove_memberships(self):
+		frappe.set_user("Administrator")
+		frappe.db.delete(self.MEMBERSHIP, {"user": ua.MEMBER})
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+
+	def switch(self, client, organization: str):
+		return self.send(client, ua.API + "switch_company", {"organization": organization})
+
+	def test_switch_company_guest_denied(self):
+		response = self.switch(get_test_client(use_cookies=True), ua.ORGANIZATION)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+		self.bootstrap.assert_not_called()
+
+	def test_switch_company_foreign_data_denied(self):
+		"""An active member never loads another company. A suspended member loads nothing."""
+		client = self.login(ua.MEMBER)
+
+		other_company = self.switch(client, "org-other-fake")
+
+		self.assertEqual(other_company.status_code, 403)
+		self.assertNotIn("message", other_company.json)
+
+		frappe.db.set_value(self.MEMBERSHIP, self.membership, "status", "suspended")
+		suspended = self.switch(client, ua.ORGANIZATION)
+
+		self.assertIn(suspended.status_code, (401, 403))
+		self.assertNotIn("message", suspended.json)
+		self.bootstrap.assert_not_called()

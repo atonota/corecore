@@ -9,6 +9,11 @@ import frappe
 from pypika.terms import Criterion
 
 from platform_core.access import data_package, engine, files, reports, rules
+from platform_core.identity.api import (
+	is_support_operator,
+	support_allowed_record_names,
+	support_record_allowed,
+)
 
 
 def has_permission(doc, ptype: str | None = None, user: str | None = None, debug: bool = False) -> bool:
@@ -16,6 +21,8 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None, debug
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return True
+	if is_support_operator(user) and not support_record_allowed(doc, ptype, user):
+		return False
 	if doc.doctype in {
 		"PLT Tenant Settings",
 		"PLT Tenant Branding",
@@ -44,10 +51,19 @@ def query_conditions(user: str | None = None, doctype: str | None = None):
 	user = user or frappe.session.user
 	if user == "Administrator" or not doctype:
 		return None
+	support_condition = None
+	if is_support_operator(user):
+		approved_names = support_allowed_record_names(doctype, user)
+		if not approved_names:
+			return engine.never()
+		support_condition = engine.table_column(doctype)("name").isin(list(approved_names))
 	if doctype == files.FILE:
 		# An attachment of a governed record is listed only if the record passes the list rule (G-121).
 		# A rule written on the File type applies too: both conditions must pass (AJA-565).
-		parts = (engine.list_criterion(doctype, user), files.list_criterion(user))
+		parts = (support_condition, engine.list_criterion(doctype, user), files.list_criterion(user))
 		conditions = [part for part in parts if part is not None]
 		return Criterion.all(conditions) if conditions else None
-	return engine.list_criterion(doctype, user)
+	rule_condition = engine.list_criterion(doctype, user)
+	if support_condition is not None and rule_condition is not None:
+		return Criterion.all([support_condition, rule_condition])
+	return support_condition if support_condition is not None else rule_condition

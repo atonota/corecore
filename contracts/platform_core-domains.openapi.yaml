@@ -1,0 +1,205 @@
+openapi: 3.1.0
+info:
+  title: Platform Core custom domain API
+  version: 0.1.0
+  description: |
+    The company administrator proves that the company owns a custom domain (CC-74).
+    Each company has its own site. A proven domain is bound to the site that asked for it.
+
+    1. requestDomainVerification makes a temporary verification value. It lasts 24 hours.
+       A new request for the same domain replaces the old value.
+    2. The company writes the value into the TXT record named in the answer.
+    3. confirmDomainVerification reads that TXT record. Only the current value binds the domain.
+       A replaced value, an expired value or a value made on another site binds nothing.
+       A value is used once.
+
+    Binding adds the domain to the `domains` setting of the site. The CC-68 router then opens the
+    site for that domain. A domain that another site registered, or another site's folder name,
+    is refused. The TXT record is read through a DNS-over-HTTPS service that the server owner pins
+    in the `domain_verification_resolver` site setting. The default is Cloudflare's JSON service.
+    Only a "System Manager" or a "Tenant Admin" calls these endpoints. The role check comes first.
+    Each endpoint allows 10 calls per user in 600 seconds.
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+security:
+  - session: []
+paths:
+  /platform_core.api.domains.request_domain_verification:
+    post:
+      operationId: requestDomainVerification
+      summary: Make a temporary verification value for a custom domain
+      description: |
+        Returns the TXT record that the company must create. If the domain is already bound to
+        this site, the answer says so and makes no value. Changes no site setting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DomainRequest'
+            example:
+              domain: www.sirket.example.test
+      responses:
+        '200':
+          description: The TXT record to create, or the existing binding.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    oneOf:
+                      - $ref: '#/components/schemas/Challenge'
+                      - $ref: '#/components/schemas/Binding'
+              example:
+                message:
+                  domain: www.sirket.example.test
+                  bound: false
+                  record_type: TXT
+                  record_name: _corecore-challenge.www.sirket.example.test
+                  record_value: corecore-domain-verification=example-value-for-docs
+                  expires_at: '2026-12-26T09:00:00+00:00'
+        '400':
+          $ref: '#/components/responses/DomainNotAllowed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: DomainTaken. Another site registered the domain, or it is another site's folder name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform_core.api.domains.confirm_domain_verification:
+    post:
+      operationId: confirmDomainVerification
+      summary: Bind a custom domain whose TXT record holds the current value
+      description: |
+        Reads the TXT record and compares each value with the current verification value.
+        On a match, adds the domain to the `domains` setting of this site and uses the value up.
+        A domain that is already bound returns the binding again and changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DomainRequest'
+            example:
+              domain: www.sirket.example.test
+      responses:
+        '200':
+          description: The domain is bound to this site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/Binding'
+              example:
+                message:
+                  domain: www.sirket.example.test
+                  bound: true
+        '400':
+          $ref: '#/components/responses/DomainNotAllowed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: |
+            DomainTaken: another site owns the domain. ChallengeMissing: there is no current value,
+            it expired, or it was made on another site. OwnershipNotProven: the TXT record does not
+            hold the current value, for example because it still holds a replaced value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: ResolverUnavailable. The DNS-over-HTTPS service gave no usable answer. Nothing was bound.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+  responses:
+    DomainNotAllowed:
+      description: DomainNotAllowed. The value is not a public domain name. IPs, ports, wildcards and local names are refused.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The user is not a "System Manager" or a "Tenant Admin".
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: More than 10 calls in 600 seconds.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    DomainRequest:
+      type: object
+      required: [domain]
+      additionalProperties: false
+      properties:
+        domain:
+          type: string
+          maxLength: 254
+          description: Public DNS name with at least two labels. Case and one trailing dot are ignored.
+    Challenge:
+      type: object
+      required: [domain, bound, record_type, record_name, record_value, expires_at]
+      additionalProperties: false
+      properties:
+        domain:
+          type: string
+          description: The domain in lower case.
+        bound:
+          type: boolean
+          const: false
+        record_type:
+          type: string
+          const: TXT
+        record_name:
+          type: string
+          description: The TXT record to create, `_corecore-challenge.` followed by the domain.
+        record_value:
+          type: string
+          description: The exact text of the TXT record. It starts with `corecore-domain-verification=`.
+        expires_at:
+          type: string
+          format: date-time
+          description: The value is stale from this moment, 24 hours after the request.
+    Binding:
+      type: object
+      required: [domain, bound]
+      additionalProperties: false
+      properties:
+        domain:
+          type: string
+        bound:
+          type: boolean
+          const: true
+    Error:
+      type: object
+      properties:
+        exc_type:
+          type: string
+        _server_messages:
+          type: string

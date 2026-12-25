@@ -74,6 +74,9 @@ class SubscriptionTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": self.frappe,
+				"frappe.rate_limiter": SimpleNamespace(
+					rate_limit=lambda **options: lambda function: function
+				),
 				"requests": SimpleNamespace(post=self.post, RequestException=OSError),
 			},
 		):
@@ -211,6 +214,46 @@ class SubscriptionTest(unittest.TestCase):
 		with self.assertRaises(PermissionDeniedError):
 			self.gate.feature_decision("example", "export_report")
 		self.frappe.has_permission.assert_called_once_with("Example Record", ptype="read", print_logs=False)
+		self.post.assert_not_called()
+
+	# CC-39: the plan choice is refused before any membership of the company is counted.
+
+	def test_select_plan_guest_denied(self):
+		self.frappe.session.user = "Guest"
+		self.frappe.get_roles = Mock(return_value=["Guest"])
+		self.frappe.db = SimpleNamespace(count=Mock())
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.select_plan("example", "basic")
+		self.frappe.db.count.assert_not_called()
+
+	def test_select_plan_foreign_data_denied(self):
+		# A member without the company administrator role must not read the company's member count.
+		self.frappe.get_roles = Mock(return_value=["Website User"])
+		self.frappe.db = SimpleNamespace(count=Mock(return_value=3))
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.select_plan("example", "basic")
+		self.frappe.get_roles.assert_called_once_with("account@example.test")
+		self.frappe.db.count.assert_not_called()
+
+	def test_payment_notice_guest_denied(self):
+		# A guest sends a notice that Press does not confirm. The cached plan stays.
+		self.frappe.session.user = "Guest"
+		self.assertEqual(self.gate.plan_state("example")["plan"], "pro")
+		with self.assertRaises(self.gate.PaymentNoticeRejected) as rejected:
+			self.gate.payment_notice(app="example", plan="basic", enabled=1)
+		self.assertEqual(rejected.exception.http_status_code, 401)
+		self.response["plan"] = "basic"
+		self.assertEqual(self.gate.plan_state("example")["plan"], "pro")
+
+	def test_payment_notice_foreign_data_denied(self):
+		# Press answers for another site. That answer cannot confirm a notice on this site.
+		self.response["site"] = "another.example.test"
+		with self.assertRaises(self.gate.PaymentNoticeRejected):
+			self.gate.payment_notice(app="example", plan="pro", enabled=1)
+		# An app this site does not manage never sends a key to Press.
+		self.post.reset_mock()
+		with self.assertRaises(self.gate.PaymentNoticeRejected):
+			self.gate.payment_notice(app="different-app", plan="pro", enabled=1)
 		self.post.assert_not_called()
 
 	def test_press_reply_for_another_app_is_denied(self):

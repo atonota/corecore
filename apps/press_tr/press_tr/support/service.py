@@ -165,16 +165,19 @@ def revoke_access(name: str) -> dict:
 	return {"name": doc.name, "status": doc.status}
 
 
-def _checked_grant(name: str, *, actor: str, team: str, lock: bool = True):
+def _checked_grant(name: str, *, actor: str, team: str, session_check: bool = False):
 	"""Recheck one ordinary consent and the site's current owner for this use.
 
 	Reads that return data or issue a credential lock both rows. The per-request tenant check reads
 	committed rows without locks, so a busy support session does not hold Press's Site row.
 	"""
 	_name(name)
-	lock_args = {"for_update": True} if lock else {}
+	lock_args = {} if session_check else {"for_update": True}
 	doc = frappe.get_doc("Support Access", name, **lock_args)
 	record = _record(doc)
+	if session_check and record.get("status") == "Revoked":
+		frappe.local.response_headers["X-Support-Consent"] = "revoked"
+		deny()
 	owner = _customer_owner(doc.target_team)
 	if (
 		record.get("custom_ptr_consent_version") != 1
@@ -207,7 +210,10 @@ def site_status(name: str) -> dict:
 
 
 def _remaining_seconds(doc) -> int:
-	return max(1, int((get_datetime(doc.access_allowed_till) - now_datetime()).total_seconds()))
+	remaining = int((get_datetime(doc.access_allowed_till) - now_datetime()).total_seconds())
+	if remaining <= 0:
+		deny()
+	return remaining
 
 
 def _take(key: str):
@@ -233,7 +239,7 @@ def _bound_grant(prefix: str, secret, site, *, single_use: bool):
 	if SUPPORT_ROLE not in frappe.get_roles(bound["actor"]):
 		deny()
 	doc, resource = _checked_grant(
-		bound["consent"], actor=bound["actor"], team=bound["team"], lock=single_use
+		bound["consent"], actor=bound["actor"], team=bound["team"], session_check=not single_use
 	)
 	return bound, doc, resource
 
