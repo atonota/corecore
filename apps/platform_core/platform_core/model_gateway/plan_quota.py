@@ -79,6 +79,9 @@ def _plan(app: str | None) -> tuple[str | None, dict | None]:
 		return plan, None
 	if state["suspended"] or state["read_only"]:
 		return plan, None
+	resolve_quota = getattr(subscription, "effective_quota", None)
+	if callable(resolve_quota):
+		return plan, _limits(resolve_quota(app, "ai_quota"))
 	settings = (frappe.conf.get("platform_subscriptions") or {}).get(app)
 	plans = settings.get("plans") if isinstance(settings, dict) else None
 	rules = plans.get(plan) if isinstance(plans, dict) and isinstance(plan, str) else None
