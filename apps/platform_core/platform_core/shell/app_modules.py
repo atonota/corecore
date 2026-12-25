@@ -4,7 +4,7 @@ import math
 import re
 import sys
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import partial
@@ -306,13 +306,16 @@ def _setup_key(app: str, step_id: str) -> str:
 class SetupLedger:
 	"""Success records of module setup steps in the current site's database."""
 
+	def __init__(self, parent: str = SETUP_LEDGER_PARENT) -> None:
+		self._parent = parent
+
 	def is_done(self, app: str, step_id: str) -> bool:
 		# A step that has never run has no ledger row to lock. Serialize its first
 		# run on an existing site row, even if workers do not share a filesystem.
 		if not frappe.db.get_value("DocType", "DefaultValue", "name", for_update=True):
 			_deny()
 		# A locking read sees the latest committed row, even inside an older transaction.
-		filters = {"parent": SETUP_LEDGER_PARENT, "defkey": _setup_key(app, step_id)}
+		filters = {"parent": self._parent, "defkey": _setup_key(app, step_id)}
 		return bool(frappe.db.get_value("DefaultValue", filters, "name", for_update=True))
 
 	def mark_done(self, app: str, step_id: str) -> None:
@@ -320,7 +323,7 @@ class SetupLedger:
 		frappe.get_doc(
 			{
 				"doctype": "DefaultValue",
-				"parent": SETUP_LEDGER_PARENT,
+				"parent": self._parent,
 				"parenttype": "__default",
 				"parentfield": "system_defaults",
 				"defkey": _setup_key(app, step_id),
@@ -364,38 +367,96 @@ class ModuleSetup:
 		self._ledger = ledger
 
 	def run(self, app: str) -> dict:
+		results = _run_once(app, _setup_steps, self._ledger)
+		return {"module": app, "steps": [{"id": step_id, "status": status} for step_id, status in results]}
+
+
+def _run_once(app: str, entries: Callable[[str], list[tuple[str, str]]], ledger: SetupLedger) -> list[tuple[str, str]]:
+	"""Run each entry of an open module once. An entry with a success record is skipped."""
+	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed() or app in closed_modules():
+		_deny()
+	functions = []
+	for entry_id, path in entries(app):
+		function = frappe.get_attr(path)
+		if getattr(function, "__module__", "").partition(".")[0] != app:
+			_deny()
+		functions.append((entry_id, function))
+	results = []
+	# Two calls at the same time wait for each other. The second one sees the success record.
+	with filelock(CLOSED_KEY):
+		if app in _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY)):
+			_deny()
+		for entry_id, function in functions:
+			if ledger.is_done(app, entry_id):
+				results.append((entry_id, "skipped"))
+				continue
+			try:
+				function()
+				ledger.mark_done(app, entry_id)
+				ledger.commit()
+			except BaseException:
+				# An interrupted entry leaves no success record and none of its own writes.
+				ledger.rollback()
+				raise
+			results.append((entry_id, "ran"))
+	return results
+
+
+# CC-64: a module declares its version upgrades in `app_module_upgrades`, for example
+# `app_module_upgrades = {"2": "notes.upgrades.to_v2"}`. The key is the version the upgrade leads to.
+# The core writes one record per module and version, for example "notes:2". A recorded upgrade is skipped.
+UPGRADE_HOOK = "app_module_upgrades"
+UPGRADE_LEDGER_PARENT = "__app_module_upgrade"
+UPGRADE_VERSION = re.compile(r"[0-9]{1,6}(?:\.[0-9]{1,6}){0,3}")
+
+
+def _upgrades(app: str) -> list[tuple[str, str]]:
+	"""Return the declared upgrades in version order. A bad version or a foreign function is refused."""
+	declared = frappe.get_hooks(UPGRADE_HOOK, app_name=app)
+	if not isinstance(declared, dict):
+		return []
+	upgrades: dict[tuple[int, ...], tuple[str, str]] = {}
+	for raw_version, path in declared.items():
+		if isinstance(path, list):
+			path = path[-1] if path else None
+		version = raw_version.strip() if isinstance(raw_version, str) else None
 		if (
-			not isinstance(app, str)
-			or app in ALWAYS_OPEN
-			or app not in _installed()
-			or app in closed_modules()
+			version is None
+			or not UPGRADE_VERSION.fullmatch(version)
+			or not isinstance(path, str)
+			or not path.startswith(f"{app}.")
 		):
 			_deny()
-		steps = []
-		for step_id, path in _setup_steps(app):
-			function = frappe.get_attr(path)
-			if getattr(function, "__module__", "").partition(".")[0] != app:
-				_deny()
-			steps.append((step_id, function))
-		results = []
-		# Two calls at the same time wait for each other. The second one sees the success record.
-		with filelock(CLOSED_KEY):
-			if app in _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY)):
-				_deny()
-			for step_id, function in steps:
-				if self._ledger.is_done(app, step_id):
-					results.append({"id": step_id, "status": "skipped"})
-					continue
-				try:
-					function()
-					self._ledger.mark_done(app, step_id)
-					self._ledger.commit()
-				except BaseException:
-					# An interrupted step leaves no success record and none of its own writes.
-					self._ledger.rollback()
-					raise
-				results.append({"id": step_id, "status": "ran"})
-		return {"module": app, "steps": results}
+		order = tuple(int(part) for part in version.split("."))
+		# "2" and "2.0" are one version. A second entry for it is refused.
+		order = order + (0,) * (4 - len(order))
+		if order in upgrades:
+			_deny()
+		upgrades[order] = (version, path)
+	return [upgrades[order] for order in sorted(upgrades)]
+
+
+class UpgradeLedger(SetupLedger):
+	"""Records of module upgrades, one per module and version, apart from the setup records."""
+
+	def __init__(self) -> None:
+		super().__init__(UPGRADE_LEDGER_PARENT)
+
+
+class ModuleUpgrade:
+	"""Run the version upgrades of one module once each. The ledger comes through the constructor."""
+
+	def __init__(self, ledger: SetupLedger) -> None:
+		if ledger is None:
+			raise TypeError("ModuleUpgrade needs an upgrade ledger.")
+		self._ledger = ledger
+
+	def run(self, app: str) -> dict:
+		results = _run_once(app, _upgrades, self._ledger)
+		return {
+			"module": app,
+			"upgrades": [{"version": version, "status": status} for version, status in results],
+		}
 
 
 # CC-57: each module keeps its own settings. A module declares its setting names and defaults in

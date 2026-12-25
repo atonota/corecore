@@ -422,6 +422,82 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.run_module_upgrade:
+    post:
+      tags: [modules]
+      operationId: runAppModuleUpgrade
+      summary: Runs the version upgrades of a module on the current site. Each upgrade runs once (CC-64).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module declares its upgrades in the `app_module_upgrades` hook, for example
+        `app_module_upgrades = {"2": "notes.upgrades.to_v2"}`.
+        The key is the version the upgrade leads to. It has one to four numbers joined by dots.
+        The server runs the upgrades in version order. "2" and "2.0" are the same version and may not both appear.
+        The upgrade function must belong to the module itself. A function of another app is refused.
+        After an upgrade succeeds, the server writes one record with the module and the version, for example `notes:2`.
+        An upgrade with a record does not run again. The response marks it `skipped`. A value is never converted twice.
+        Upgrade records are separate from setup records (CC-56).
+        Two calls at the same time wait for each other under a site lock. The upgrade runs once.
+        When an upgrade stops with an error, the server rolls back its writes and writes no record.
+        The error is returned. The next call runs that upgrade again. Earlier successful upgrades stay done.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted. The call can be repeated safely, so no `Idempotency-Key` header is needed.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              upgrade:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The result of each declared upgrade, in version order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, upgrades]
+                    properties:
+                      module: {type: string}
+                      upgrades:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [version, status]
+                          properties:
+                            version: {type: string, description: Version the upgrade leads to, as declared.}
+                            status:
+                              type: string
+                              enum: [ran, skipped]
+                              description: "`ran` means the upgrade ran now. `skipped` means it had already succeeded."
+              examples:
+                again:
+                  value: {message: {module: notes, upgrades: [{version: "2", status: skipped}]}}
+        "403":
+          description: No session, no System Manager role, a closed, core or unknown module, a bad or repeated version, or an upgrade outside the module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "500":
+          description: An upgrade stopped with an error. Its writes are rolled back and no record is written.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.set_module_setting:
     post:
       tags: [modules]

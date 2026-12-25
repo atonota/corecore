@@ -15,6 +15,7 @@ from platform_core.api.app_modules import (
 	check_module_install,
 	get_manifest,
 	run_module_setup,
+	run_module_upgrade,
 	set_module_setting,
 	set_module_state,
 )
@@ -164,6 +165,21 @@ class TestAppModules(TestCase):
 		with patch("platform_core.api.app_modules.module_setup") as setup:
 			self._guest_denied(run_module_setup, "own_app")
 		setup.assert_not_called()
+
+	def test_run_module_upgrade_guest_denied(self):
+		with patch("platform_core.api.app_modules.module_upgrade") as upgrade:
+			self._guest_denied(run_module_upgrade, "own_app")
+		upgrade.assert_not_called()
+
+	def test_run_module_upgrade_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.module_upgrade") as upgrade,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(run_module_upgrade)("foreign_app")
+		upgrade.assert_not_called()
 
 	def test_call_action_guest_denied(self):
 		self._guest_denied(call_action, "own.notes", "list_notes")
