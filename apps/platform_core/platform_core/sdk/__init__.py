@@ -258,12 +258,12 @@ class FieldSuggestions:
 				return None
 			_check_text_field(self._doc, fieldname)
 			try:
-				result = await self._provider(fieldname, text)
+				suggestion = await self._provider(fieldname, text)
 			except TimeoutError:
 				return None
 			if self._latest.get(fieldname) is not request:
 				return None
-			return preview(self._doc, {"field": fieldname, "text": result}, version)
+			return preview(self._doc, {"field": fieldname, "text": suggestion}, version)
 		finally:
 			if self._latest.get(fieldname) is request:
 				del self._latest[fieldname]
