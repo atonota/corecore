@@ -24,7 +24,7 @@ class NotificationRecipientsTest(unittest.TestCase):
 			db=SimpleNamespace(
 				exists=self.exists,
 				get_value=lambda dt, user, field: 1 if field == "enabled" else "tr",
-				get_single_value=lambda *_: "en",
+				get_single_value=lambda doctype, field: "en",
 			),
 			has_permission=Mock(side_effect=lambda dt, action, doc, user: user in self.readers),
 			sendmail=lambda **mail: self.mail.append(mail),
