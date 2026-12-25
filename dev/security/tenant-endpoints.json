@@ -1370,6 +1370,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "System Manager only. An operator reports the period through the subscription API. No browser caller is required."
+    },
+    {
+      "route": "/api/method/platform_core.api.observability.get_response_times",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Per-company server response-time summary of CC-25 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active company's calculated request durations."
     }
   ],
   "desk": [

@@ -314,6 +314,8 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.reset_workspace_layout",
 	# G-149: the web-vitals beacon. It names no person.
 	"platform_core.api.observability.collect_rum",
+	# CC-25: per-company response-time summary. Refuses everyone but the two manager roles.
+	"platform_core.api.observability.get_response_times",
 ]
 
 

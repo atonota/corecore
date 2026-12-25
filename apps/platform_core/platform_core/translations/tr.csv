@@ -1391,3 +1391,9 @@ This download address has expired.,Bu indirme adresinin süresi doldu.,
 The module cannot add the field {0} to {1}.,Modül {0} alanını {1} türüne ekleyemez.,platform_core.shell
 You do not have permission to download this invoice.,Bu faturayı indirme izniniz yok.,platform_core.invoices
 The invoice download parameters are invalid.,Fatura indirme parametreleri geçersiz.,platform_core.invoices
+Sign in is required to read response times.,Yanıt sürelerini okumak için oturum açılmalıdır.,
+This session belongs to another company site.,Bu oturum başka bir şirket sitesine ait.,
+Company response times belong only to the active company site.,Şirket yanıt süreleri yalnız etkin şirket sitesine aittir.,
+Response time query accepts no parameters.,Yanıt süresi sorgusu parametre kabul etmez.,
+Only a company administrator may read response times.,Yanıt sürelerini yalnız şirket yöneticisi okuyabilir.,
+No company site is active for this request.,Bu istek için etkin bir şirket sitesi yok.,
