@@ -551,7 +551,7 @@ components:
           type: object
           minProperties: 1
           maxProperties: 100
-          description: Changed fields. Keys are field names; values are text, numbers, booleans or null.
+          description: Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161).
           propertyNames:
             $ref: '#/components/schemas/FieldName'
           additionalProperties:

@@ -3,13 +3,21 @@
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import BOOTSTRAP_KEY_PREFIX, forget_user_bootstrap
 from platform_core.shell.session_locale import (
+	AddressCatalogueProvider,
+	ProvinceDistrictSelector,
+	ProvinceDistrictState,
+	SiteAddressCatalogueProvider,
 	fold_search_text,
 	parse_locale_number,
 	search_text_matches,
 )
 
 __all__ = [
+	"AddressCatalogueProvider",
 	"BOOTSTRAP_KEY_PREFIX",
+	"ProvinceDistrictSelector",
+	"ProvinceDistrictState",
+	"SiteAddressCatalogueProvider",
 	"forget_user_bootstrap",
 	"get_bootstrap",
 	"fold_search_text",

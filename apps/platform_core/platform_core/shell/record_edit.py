@@ -8,6 +8,8 @@ form changes nothing; the member is told to open the latest version. Changes are
 
 import json
 import re
+import unicodedata
+from collections.abc import Mapping
 from typing import Any
 
 import frappe
@@ -22,6 +24,10 @@ MAX_VALUES = 100
 MAX_VALUES_BYTES = 65_536
 TABLE_FIELDTYPES = {"Table", "Table MultiSelect"}
 SCALAR_TYPES = (str, int, float, bool, type(None))
+PROVINCE_DISTRICT_PAIRS = (("province", "district"), ("state", "custom_trl_district"))
+COUNTRY_FIELDS = ("country", "billing_country")
+TURKISH_COUNTRY_VALUES = frozenset({"Türkiye", "Turkey", "TR"})
+PLAIN_ADDRESS_FIELDTYPES = frozenset({"Data", "Select", "Autocomplete", "Link"})
 
 
 class InvalidSaveRequest(frappe.ValidationError):
@@ -90,7 +96,136 @@ def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
 		)
 
 
-def save_record(user: str) -> dict[str, str]:
+def _clean_optional_place(raw_place: object) -> str:
+	if raw_place is None:
+		return ""
+	if not isinstance(raw_place, str):
+		invalid()
+	return unicodedata.normalize("NFC", raw_place.strip())
+
+
+class RecordProvinceDistrictLinker:
+	"""Keep linked province and district fields consistent on versioned record saves (CC-161)."""
+
+	def __init__(self, district_selector=None) -> None:
+		if district_selector is not None and (
+			not callable(getattr(district_selector, "change_province", None))
+			or not callable(getattr(district_selector, "select_district", None))
+			or not callable(getattr(district_selector, "is_catalogue_active", None))
+		):
+			raise TypeError(
+				"RecordProvinceDistrictLinker needs a district_selector with change_province(), "
+				"select_district() and is_catalogue_active() methods."
+			)
+		self._district_selector = district_selector
+
+	def _selector(self):
+		if self._district_selector is None:
+			from platform_core.shell.session_locale import ProvinceDistrictSelector
+
+			self._district_selector = ProvinceDistrictSelector()
+		return self._district_selector
+
+	@staticmethod
+	def linked_pair(meta, field_values: Mapping[str, Any]) -> tuple[str, str] | None:
+		for province_field, district_field in PROVINCE_DISTRICT_PAIRS:
+			province_meta = meta.get_field(province_field)
+			district_meta = meta.get_field(district_field)
+			if (
+				province_meta
+				and district_meta
+				and getattr(province_meta, "fieldtype", None) in PLAIN_ADDRESS_FIELDTYPES
+				and getattr(district_meta, "fieldtype", None) in PLAIN_ADDRESS_FIELDTYPES
+			):
+				touched = {province_field, district_field, *COUNTRY_FIELDS}
+				if touched.intersection(field_values):
+					return province_field, district_field
+				return None
+		return None
+
+	def prepare(self, meta, doc, user: str, field_values: dict[str, Any]) -> dict[str, Any]:
+		pair = self.linked_pair(meta, field_values)
+		if pair is None:
+			return field_values
+		from platform_core.shell.session_locale import ProvinceDistrictState, fold_search_text
+
+		province_field, district_field = pair
+		for country_fieldname in COUNTRY_FIELDS:
+			if not meta.get_field(country_fieldname):
+				continue
+			raw_country = (
+				field_values[country_fieldname]
+				if country_fieldname in field_values
+				else getattr(doc, country_fieldname, None)
+			)
+			cleaned_country = raw_country.strip() if isinstance(raw_country, str) else ""
+			if cleaned_country and cleaned_country not in TURKISH_COUNTRY_VALUES:
+				return field_values
+			if province_field == "state" and cleaned_country not in TURKISH_COUNTRY_VALUES:
+				return field_values
+
+		province_in_request = province_field in field_values
+		district_in_request = district_field in field_values
+		previous_province = _clean_optional_place(getattr(doc, province_field, None))
+		previous_district = _clean_optional_place(getattr(doc, district_field, None))
+		next_province = (
+			_clean_optional_place(field_values[province_field]) if province_in_request else previous_province
+		)
+		province_changed = province_in_request and (
+			fold_search_text(previous_province, "tr-TR") != fold_search_text(next_province, "tr-TR")
+		)
+		prepared = dict(field_values)
+
+		if not next_province:
+			if district_in_request:
+				if _clean_optional_place(field_values[district_field]):
+					invalid()
+				prepared[district_field] = "" if field_values[district_field] is not None else None
+			elif province_changed and previous_district:
+				check_writable(meta.name, user, {district_field: ""})
+				prepared[district_field] = ""
+			if province_in_request:
+				prepared[province_field] = "" if field_values[province_field] is not None else None
+			return prepared
+
+		selector = self._selector()
+		if selector.is_catalogue_active():
+			previous_state = ProvinceDistrictState(
+				province=previous_province or None,
+				districts=(),
+				district=previous_district or None,
+			)
+			loaded_state = selector.change_province(next_province, previous=previous_state, user=user)
+			if not loaded_state.districts:
+				invalid()
+			if province_in_request:
+				prepared[province_field] = loaded_state.province
+			if district_in_request:
+				requested_district = _clean_optional_place(field_values[district_field])
+				if not requested_district:
+					prepared[district_field] = "" if field_values[district_field] is not None else None
+				else:
+					try:
+						selected_state = selector.select_district(
+							loaded_state, requested_district, user=user
+						)
+					except ValueError:
+						invalid()
+					prepared[district_field] = selected_state.district
+			elif province_changed and previous_district:
+				check_writable(meta.name, user, {district_field: ""})
+				prepared[district_field] = ""
+			return prepared
+
+		if province_in_request:
+			prepared[province_field] = next_province
+		if province_changed and not district_in_request and previous_district:
+			check_writable(meta.name, user, {district_field: ""})
+			prepared[district_field] = ""
+		return prepared
+
+
+def save_record(user: str, district_selector=None) -> dict[str, str]:
 	"""Save the changed fields of one record. Return its name and its new version."""
 	form = frappe.form_dict
 	doctype = short_text(form.get("doctype"), MAX_NAME_LENGTH)
@@ -98,16 +233,28 @@ def save_record(user: str) -> dict[str, str]:
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
 	check_writable(doctype, user, values)
+	meta = frappe.get_meta(doctype)
+	linker = RecordProvinceDistrictLinker(district_selector)
+	prepare_callback = (
+		(lambda doc, incoming_values: linker.prepare(meta, doc, user, incoming_values))
+		if linker.linked_pair(meta, values) is not None
+		else None
+	)
 	try:
+		update_kwargs: dict[str, Any] = {
+			"message": frappe._(
+				"Another member changed this record after you opened it. Open the latest version and save again.",
+				context="shell.record_edit",
+			),
+		}
+		if prepare_callback is not None:
+			update_kwargs["prepare"] = prepare_callback
 		return update_with_version(
 			doctype,
 			name,
 			version,
 			values,
-			message=frappe._(
-				"Another member changed this record after you opened it. Open the latest version and save again.",
-				context="shell.record_edit",
-			),
+			**update_kwargs,
 		)
 	except frappe.PermissionError:
 		# The detailed permission message may identify another organization.
