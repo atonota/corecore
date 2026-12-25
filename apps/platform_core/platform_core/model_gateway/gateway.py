@@ -30,6 +30,8 @@ from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
 COOLDOWN = 60
+FAILURE_THRESHOLD = 3
+SERVICE_FAILURES = {"upstream", "timeout", "connect_failed"}
 MAX_ROUTE_SECONDS = 60
 FINALIZATION_SECONDS = 0.5
 LOCK_SECONDS = 10
@@ -190,16 +192,21 @@ def _cache_key(api):
 
 
 def _retry_after(targets):
-	"""Return the seconds until the first cooling target may be tried again.
+	"""Return the seconds until the first waiting target may be tried again.
 
-	None means no target waits for a cooldown, so no wait time is known.
+	A target waits for the provider's cooldown (CC-147) and for its stopped model
+	circuit (CC-151). With both, the later end counts. None means a target may be
+	tried right now, so no wait time is known.
 	"""
 	now = time()
 	waits = []
 	for target in targets:
 		if not target.active:
 			continue
-		deadline = float(frappe.cache.get(_cache_key(target.api.name)) or 0)
+		cooldown = float(frappe.cache.get(_cache_key(target.api.name)) or 0)
+		circuit = ModelCircuit(frappe.cache, routing.Candidate(target.api.name, target.model.name))
+		stopped = circuit.stopped_until()
+		deadline = max(cooldown, stopped)
 		if deadline <= now:
 			return None
 		waits.append(deadline - now)
@@ -320,7 +327,7 @@ def _attempt(candidate, target, request, timeout, deadline, log, provider_class=
 		decision = routing.on_failure(candidate, code, now=time(), cooldown_seconds=COOLDOWN)
 		if not decision.candidate.enabled:
 			_set_health(target.api.name, "auth_failed")
-		elif decision.candidate.cooldown_until:
+		elif code == "rate_limit":
 			_set_health(target.api.name, "unhealthy")
 			frappe.cache.set(_cache_key(target.api.name), decision.candidate.cooldown_until, ex=COOLDOWN)
 		account = getattr(target, "account", None)
@@ -355,6 +362,59 @@ def scoped_lock(scope, identity, *, timeout=LOCK_SECONDS):
 				pass
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
+
+
+class ModelCircuit:
+	"""Share consecutive failures across workers without holding a lock during I/O."""
+
+	def __init__(self, cache, candidate):
+		self.cache = cache
+		self.identity = json.dumps([candidate.api, candidate.model])
+		self.key = cache.make_key("model_gateway:circuit:" + self.identity)
+		self.probe_until = 0
+
+	def _state(self):
+		raw = self.cache.get(self.key)
+		return json.loads(raw) if raw else (0, 0)
+
+	def _save(self, failures, until):
+		self.cache.set(self.key, json.dumps([failures, until]), ex=STALE_ATTEMPT_SECONDS * 2)
+
+	def stopped_until(self):
+		"""Return when the stopped model may be tried again, or 0 when it is not stopped."""
+		_failures, until = self._state()
+		return float(until) if until and until > time() else 0
+
+	def admit(self):
+		_failures, until = self._state()
+		if not until:
+			return True
+		if until > time():
+			return False
+		with scoped_lock("circuit_lock", self.identity):
+			failures, until = self._state()
+			if not until:
+				return True
+			if until > time():
+				return False
+			# A crashed worker must not leave the model permanently closed.
+			self.probe_until = time() + STALE_ATTEMPT_SECONDS
+			self._save(failures, self.probe_until)
+			return True
+
+	def finish(self, code):
+		with scoped_lock("circuit_lock", self.identity):
+			failures, until = self._state()
+			# A late response cannot clear a newer cooldown or another worker's probe.
+			if until != self.probe_until:
+				return
+			if code == "not_sent":
+				self._save(failures, time())
+			elif code in SERVICE_FAILURES:
+				failures += 1
+				self._save(failures, time() + COOLDOWN if failures >= FAILURE_THRESHOLD else 0)
+			elif failures:
+				self.cache.delete(self.key)
 
 
 def lock_row(doctype, name, fields):
@@ -481,6 +541,7 @@ def _dispatch(
 		if allowed_regions is not None and not regions.permits(current.base_url, allowed_regions):
 			last_denial = Denied(503, "region_unavailable")
 			continue
+		circuit = None
 		try:
 			choices = _choose([current], route, request)
 			if not choices:
@@ -495,6 +556,9 @@ def _dispatch(
 				last_denial = Denied(400, "unsupported_capability")
 				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
+			circuit = ModelCircuit(frappe.cache, candidate)
+			if not circuit.admit():
+				continue
 			reserve_options = {}
 			if spending_limiter is not None:
 				reserve_options["spending_limiter"] = limiter
@@ -518,10 +582,16 @@ def _dispatch(
 				)
 			)
 		except Denied as failure:
+			if circuit and failure.code == "provider_timeout":
+				circuit.finish("timeout")
+			elif circuit and circuit.probe_until:
+				circuit.finish("not_sent")
 			if failure.code in {"data_policy_denied", "gateway_unavailable", "provider_timeout"}:
 				raise
 			last_denial = failure
 			continue
+		# Never retry a completed request if updating its circuit fails.
+		circuit.finish(code)
 		if result is not None:
 			return pinned_template.stamp_response(result) if pinned_template is not None else result
 		if not retry:

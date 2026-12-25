@@ -69,6 +69,13 @@ class FixtureCache:
 	def set(self, key, deadline, ex=None):
 		self.values[key] = deadline
 
+	def delete(self, key):
+		self.values.pop(key, None)
+
+	def lock(self, key, timeout=None):
+		# One case runs in one thread, so the model circuit lock always succeeds (CC-151).
+		return SimpleNamespace(acquire=lambda **kwargs: True, release=lambda: None)
+
 
 _MISSING = object()
 
@@ -149,14 +156,18 @@ class Sandbox:
 class ModelFailureTests(unittest.TestCase):
 	def test_cc_147_a_sample_outage_shows_retry_information(self):
 		# A sample provider outage: the HTTP adapter reports a 5xx answer as "upstream".
+		# The model may be tried again at once until its circuit stops it (CC-151).
 		with Sandbox(adapters.GatewayError("upstream")) as sandbox:
+			early = [model.complete("fixture-route", MESSAGES) for _attempt in range(2)]
+			self.assertNotIn("Retry-After", sandbox.headers)
 			body = model.complete("fixture-route", MESSAGES)
 			status = frappe.local.response.http_status_code
+		self.assertEqual(early, [{"error": "provider_unavailable"}] * 2)
 		self.assertEqual(status, 503)
 		self.assertEqual(body["error"], "provider_unavailable")
 		self.assertTrue(1 <= body["retry_after"] <= gateway.COOLDOWN)
 		self.assertEqual(sandbox.headers["Retry-After"], str(body["retry_after"]))
-		sandbox.send.assert_called_once()
+		self.assertEqual(sandbox.send.call_count, gateway.FAILURE_THRESHOLD)
 		GatewayContract().validate_response(COMPLETE_PATH, "POST", 503, {"message": body})
 
 	def test_cc_147_b_provider_error_with_a_key_never_reaches_the_client(self):

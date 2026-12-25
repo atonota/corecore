@@ -1008,7 +1008,7 @@ components:
       description: Gateway or provider unavailable
       headers:
         Retry-After:
-          description: Seconds until a cooling provider may be tried again. Sent only when a wait is known.
+          description: Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Sent only when no target may be tried right now.
           schema: {type: integer, minimum: 1}
       content:
         application/json:
@@ -1151,7 +1151,7 @@ components:
                 retry_after:
                   type: integer
                   minimum: 1
-                  description: Seconds until a cooling provider may be tried again. Present only when a wait is known.
+                  description: Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Present only when no target may be tried right now.
         - type: object
           required: [exc_type]
           properties:

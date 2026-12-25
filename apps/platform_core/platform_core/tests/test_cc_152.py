@@ -90,6 +90,16 @@ class MemoryCache:
 	def get(self, key):
 		return None
 
+	def set(self, key, value, *args, **kwargs):
+		# Cooldowns and model circuits are not part of these cases (CC-151).
+		pass
+
+	def delete(self, key):
+		pass
+
+	def lock(self, key, *args, **kwargs):
+		return SimpleNamespace(acquire=lambda **kwargs: True, release=lambda: None)
+
 	def make_key(self, key):
 		return key
 
