@@ -1352,6 +1352,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "System Manager only (CC-62). Merges the fields a module declares into business record types; a built-in field name is refused. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.invoices.download_invoice",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
     }
   ],
   "desk": [

@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: Platform Core company invoice download API
+  version: 0.1.0
+  description: |
+    Company invoice download contract for tenant sites (CC-40).
+    Each company runs on its own Frappe site (`keycloak_organization_id`).
+    The server takes the caller from the verified session and the company from the site configuration,
+    never from query or form parameters. Downloading requires an active membership of the site's company,
+    an administrator role (`Tenant Admin` or `System Manager`), and an invoice record owned by that company.
+    Foreign or unknown invoice numbers receive HTTP 403 without a document or invoice details.
+security:
+  - frappeSession: []
+paths:
+  /api/method/platform_core.api.invoices.download_invoice:
+    get:
+      operationId: downloadCompanyInvoice
+      summary: Download an issued invoice owned by the current site's company
+      description: |
+        CC-40. Verifies the signed-in user, active membership of the site's company, download role
+        (`Tenant Admin` or `System Manager`), and ownership of the requested invoice record before
+        building the export file. Returns the invoice document as an attachment (`csv`, `csv_semicolon`,
+        or `xlsx`) carrying the company, billing period, invoice number, issue date, lines, totals, and
+        currency from the frozen source record. Requests for another company's invoice number or an
+        unknown invoice number are refused with 403 and disclose neither the document nor any invoice field.
+        Replies carry `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+        Limited to 60 requests per 60 seconds per signed-in user.
+      parameters:
+        - name: invoice_number
+          in: query
+          required: true
+          description: Exact invoice identifier as text, preserving leading zeros.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          example: "00401"
+        - name: file_format
+          in: query
+          required: false
+          description: Export file format (`csv`, `csv_semicolon`, or `xlsx`).
+          schema:
+            type: string
+            enum:
+              - csv
+              - csv_semicolon
+              - xlsx
+            default: csv
+          example: csv
+      responses:
+        "200":
+          description: The company's invoice document as a downloadable attachment.
+          headers:
+            Content-Disposition:
+              description: Attachment header with a sanitized invoice file name.
+              schema:
+                type: string
+              example: attachment; filename=invoice-00401.csv
+            Cache-Control:
+              description: Private response that must never be stored in shared or browser caches.
+              schema:
+                type: string
+                const: private, no-store
+            X-Content-Type-Options:
+              description: Stops MIME type sniffing in browsers.
+              schema:
+                type: string
+                const: nosniff
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: The invoice number or requested file format is invalid (`ValidationError`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "403":
+          description: |
+            The caller is a guest, lacks active company membership or an authorized download role,
+            or requested an invoice number not owned by the current site's company (`PermissionError`).
+            No document or foreign invoice details are returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "429":
+          description: The signed-in user exceeded 60 download requests within 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Signed-in tenant site session cookie.
+  schemas:
+    FrappeError:
+      type: object
+      required:
+        - exc_type
+      properties:
+        exc_type:
+          type: string
+          description: Frappe exception class name.

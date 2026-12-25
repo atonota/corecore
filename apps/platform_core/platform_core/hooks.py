@@ -218,6 +218,8 @@ website_user_allowed_methods = [
 	"platform_core.api.access.create_file_download_link",
 	"platform_core.api.access.download_file",
 	"platform_core.subscription.feature_decision",
+	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
+	"platform_core.api.invoices.download_invoice",
 	"platform_core.api.app_modules.get_manifest",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",

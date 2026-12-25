@@ -1389,3 +1389,5 @@ Date and time when the address was reserved.,Adresin ayrıldığı tarih ve saat
 This download address is not valid.,Bu indirme adresi geçerli değil.,
 This download address has expired.,Bu indirme adresinin süresi doldu.,
 The module cannot add the field {0} to {1}.,Modül {0} alanını {1} türüne ekleyemez.,platform_core.shell
+You do not have permission to download this invoice.,Bu faturayı indirme izniniz yok.,platform_core.invoices
+The invoice download parameters are invalid.,Fatura indirme parametreleri geçersiz.,platform_core.invoices
