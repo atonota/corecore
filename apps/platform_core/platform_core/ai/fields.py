@@ -231,6 +231,15 @@ class FieldPolicyService:
 			return FieldAiPolicy(rule.category, (), False, False)
 		return FieldAiPolicy(rule.category, tuple(permitted_caps), True, True)
 
+	def allows_summary(self, meta: "Meta", field) -> bool:
+		assigned = self.assign(
+			meta.name,
+			field,
+			can_read_field=field.fieldname in _permitted(meta, "read", None),
+			can_write_field=False,
+		)
+		return assigned.outbound_allowed and "summarize" in assigned.capabilities
+
 	def allows_outbound(self, doctype: str, field) -> bool:
 		return self.assign(doctype, field, can_read_field=True, can_write_field=False).outbound_allowed
 
