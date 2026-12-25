@@ -5,6 +5,9 @@ The tests need no Frappe install and never reach iyzico. Records live in
 returns to that copy, so a failed transition leaves no half write. Callbacks added with
 ``frappe.db.after_commit.add`` run only on ``commit``.
 
+``enqueue`` keeps a background job. A job with ``enqueue_after_commit`` joins ``jobs`` only on
+``commit``, as in Frappe, so a rolled back transaction queues nothing.
+
 ``sendmail`` writes an "Email Queue" record, as Frappe does. ``mails`` lists only the committed
 queue records, so a mail queued after the commit is not counted.
 """
@@ -104,6 +107,8 @@ class FakeFrappe:
 		self.conf = dict(conf)
 		self.after_commit = AfterCommit()
 		self.errors = []
+		# Background jobs as (method, keyword arguments). The test runs them itself.
+		self.jobs = []
 		self.counter = 0
 		# A test sets this to hide one lookup and so simulate a second tab that inserts first.
 		self.hide_next_lookup = False
@@ -215,6 +220,13 @@ class FakeFrappe:
 			"subject": subject,
 		}
 
+	def enqueue(self, method, enqueue_after_commit=False, **kwargs):
+		job = (method, kwargs)
+		if enqueue_after_commit:
+			self.after_commit.add(lambda: self.jobs.append(job))
+		else:
+			self.jobs.append(job)
+
 	def log_error(self, title=None, message=None, **_kwargs):
 		self.errors.append(title)
 
@@ -230,6 +242,7 @@ class FakeFrappe:
 		frappe.get_conf = lambda: SimpleNamespace(**self.conf)
 		frappe.conf = SimpleNamespace(**self.conf)
 		frappe.sendmail = self.sendmail
+		frappe.enqueue = self.enqueue
 		frappe.log_error = self.log_error
 		frappe.whitelist = lambda **_options: lambda function: function
 		frappe.request = self.request

@@ -21,6 +21,11 @@ The rules come from ``contracts/idempotency.md`` section 8.
   one period, in the same transaction as the charge. The period is unique per payment record and
   per iyzico ``paymentId``. The team, the amount, the currency and the plan in iyzico's own answer
   must match the payment record. Otherwise the payment goes to "Review" and gives nothing.
+- After a "SUCCESS" credit charge, the Press job that settles the waiting "Unpaid" subscription
+  invoices is queued to run after the commit (CC-38). The new credit closes the debt, and Press
+  opens the next period. A plan payment adds no credit, so it queues no job. A failed payment
+  queues nothing: its record turns "Failed", and the subscription and its paid periods stay as
+  they are. The user tries again with a new ``Idempotency-Key``.
 
 Only the iyzico sandbox and live API addresses are allowed. Tests use a fake server.
 """
@@ -54,6 +59,9 @@ RETRIEVE_PATH = "/payment/iyzipos/checkoutform/auth/ecom/detail"
 TIMEOUT = (5, 15)
 CURRENCY = "TRY"
 CREDIT_SOURCE = "Prepaid Credits"
+# CC-38: the Press job that finalizes every "Unpaid" "Subscription" invoice of a team. Press queues
+# the same job after its own prepaid credit payments (press/press/doctype/team/team.py, 7a4384d).
+FINALIZE_UNPAID_JOB = "press.press.doctype.team.team.enqueue_finalize_unpaid_for_team"
 MONEY_PLACES = Decimal("0.01")
 # SA-11: written once, by the transition that makes the charge.
 SA11_FIELDS = ("transaction_amount", "transaction_net", "transaction_fee", "exchange_rate", "amount_paid")
@@ -447,6 +455,9 @@ def settle_payment(token, conversation_id, reference=None):
 		mark_processed(reference)
 		# The Email Queue record is part of this transaction. A rollback removes it with the charge.
 		send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid, plan)
+		if not plan:
+			# CC-38: the credit settles the waiting period only after the charge is committed.
+			frappe.enqueue(FINALIZE_UNPAID_JOB, team=payment.team, enqueue_after_commit=True)
 		frappe.db.commit()
 		return "charged"
 	except Exception:
