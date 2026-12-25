@@ -12,9 +12,11 @@ from platform_core.shell.app_modules import (
 	InstalledModule,
 	LocalModuleDispatcher,
 	ModuleCommand,
+	ModuleRemovalPreview,
 	ModuleSettings,
 	ModuleSetup,
 	SetupLedger,
+	SiteModuleRecords,
 	SystemClock,
 	closed_modules,
 	set_state,
@@ -134,6 +136,21 @@ def run_module_setup(module: str) -> dict:
 	require_session()
 	InstalledModule(module).check_permission("configure")
 	return module_setup().run(module)
+
+
+def removal_preview() -> ModuleRemovalPreview:
+	"""Build the production removal preview with the site database as record source."""
+	return ModuleRemovalPreview(SiteModuleRecords())
+
+
+# CC-63: check_permission limits this to the System Manager and to installed modules. It writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def preview_module_removal(module: str) -> dict:
+	"""Count the doctypes and records a module keeps on the current site. Read only. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return removal_preview().preview(module)
 
 
 # CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.

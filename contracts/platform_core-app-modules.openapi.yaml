@@ -489,6 +489,82 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.preview_module_removal:
+    get:
+      tags: [modules]
+      operationId: previewAppModuleRemoval
+      summary: Counts the doctypes and records a module keeps on the site before removal (CC-63).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be installed on the site. `frappe`, `platform_core` and other names get 403.
+        The server finds the module definitions whose `app_name` is the module.
+        It lists their doctypes and counts the records of each doctype.
+        Child tables are not counted, because their rows belong to a parent record.
+        Single and virtual doctypes are not counted, because they keep no record rows.
+        This endpoint only reads. It removes nothing, closes nothing and writes nothing.
+        A cancelled preview needs no call. The records and the module state stay as they are.
+        A closed module can be previewed too. It stays closed.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: Installed app name of the module, for example `notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The effect of removing the module. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, enabled, read_only, doctype_count, record_count, doctypes]
+                    properties:
+                      module: {type: string}
+                      enabled: {type: boolean, description: False when the site has closed the module.}
+                      read_only: {type: boolean, const: true, description: The preview never changes the site.}
+                      doctype_count: {type: integer, minimum: 0}
+                      record_count: {type: integer, minimum: 0, description: Sum of the record counts below.}
+                      doctypes:
+                        type: array
+                        description: Record doctypes of the module, sorted by name.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [doctype, records]
+                          properties:
+                            doctype: {type: string}
+                            records: {type: integer, minimum: 0}
+              examples:
+                notes:
+                  value:
+                    message:
+                      module: notes
+                      enabled: true
+                      read_only: true
+                      doctype_count: 2
+                      record_count: 7
+                      doctypes:
+                        - {doctype: Note, records: 4}
+                        - {doctype: Note Tag, records: 3}
+        "403":
+          description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
 components:
   securitySchemes:
     frappeSession:

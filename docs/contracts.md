@@ -1266,6 +1266,21 @@ Site yöneticisi bir ayarı şu uçla değiştirir.
 - Sunucu başka sitenin anahtarını okumaz.
 - Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
 
+### Modülü kaldırmadan önce etkisini gösterme (CC-63)
+
+Site yöneticisi bir modülü kaldırmadan önce etkisini görür.
+
+`GET /api/method/platform_core.api.app_modules.preview_module_removal?module=notlar`
+
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül sitede kurulu olmalıdır. `frappe` ve `platform_core` reddedilir.
+- Sunucu modülün veri türlerini bulur. Veri türü Frappe'de "DocType" adını taşır.
+- Sunucu her veri türünün kayıtlarını sayar.
+- Alt tablo, tek kayıtlı ve sanal veri türleri sayılmaz.
+- Yanıt veri türlerini, kayıt sayılarını ve toplamları taşır.
+- Uç yalnız okur. Hiçbir kaydı silmez ve modülü kapatmaz.
+- Yönetici önizlemeyi iptal ederse başka çağrı gerekmez. Kayıtlar ve modülün durumu korunur.
+
 ### Modül olayını kayıt kesinleşince yayınlama (CC-59)
 
 Modül bir işi bitirince olay yayınlar. Örneğin etiket modülü "tag_added" olayını yayınlar.

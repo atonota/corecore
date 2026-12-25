@@ -14,6 +14,7 @@ from platform_core.api.app_modules import (
 	call_action,
 	check_module_install,
 	get_manifest,
+	preview_module_removal,
 	run_module_setup,
 	set_module_setting,
 	set_module_state,
@@ -159,6 +160,11 @@ class TestAppModules(TestCase):
 		):
 			unwrap(set_module_setting)("foreign_app", "color", "red")
 		settings.assert_not_called()
+
+	def test_preview_module_removal_guest_denied(self):
+		with patch("platform_core.api.app_modules.removal_preview") as preview:
+			self._guest_denied(preview_module_removal, "own_app")
+		preview.assert_not_called()
 
 	def test_run_module_setup_guest_denied(self):
 		with patch("platform_core.api.app_modules.module_setup") as setup:
