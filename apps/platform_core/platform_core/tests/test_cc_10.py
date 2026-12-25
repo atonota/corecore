@@ -125,6 +125,8 @@ def _install_frappe_stand_in() -> None:
 
 	frappe.get_doc = lambda values: _NewRecord(values)
 	frappe.clear_cache = lambda user=None, doctype=None: None
+	# CC-200: sign-in reads the member's roles together with the membership version.
+	frappe.get_roles = lambda user=None: []
 
 	def set_user(user):
 		frappe.local.session.user = user

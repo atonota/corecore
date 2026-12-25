@@ -11,6 +11,9 @@ the site. A `PLT Organization Membership` record holds a user's membership of on
    the member. On the site of that company it also closes the member's sessions.
 4. Deleting an active record leaves an ended record of the same user and company
    (`membership_deleted`). So a new sign-in after the deletion is refused too.
+5. Each member has a membership version (CC-200). A saved role change and an ended membership give
+   the member a new version. The session keeps the version it read together with the roles. A session
+   with an older version gets its roles and permissions computed again on the next request.
 
 Only the site's own company counts. A membership of another company is never read or changed here, so
 ending the A membership leaves the B site and its data open. A site without a company setting checks no
@@ -18,6 +21,8 @@ membership. Administrator is never refused.
 """
 
 from __future__ import annotations
+
+from uuid import uuid4
 
 import frappe
 
@@ -28,6 +33,57 @@ SITE_ORGANIZATION_KEY = "keycloak_organization_id"
 # Session data field with the active membership record of the site's company at sign-in.
 SESSION_FIELD = "platform_membership"
 EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
+# CC-200: Redis key of a member's membership version. The value is an opaque random text.
+VERSION_KEY = "platform_core:identity:membership_version"
+
+
+def _version_key(user: str) -> str:
+	return f"{VERSION_KEY}:{user}"
+
+
+def membership_version(user: str | None) -> str:
+	"""The current membership version of `user` (CC-200).
+
+	A missing version gets a new random value. So a lost Redis key only makes every session compute
+	its permissions once more. It never lets an old permission stay.
+	"""
+	if not user or user in EXEMPT_USERS:
+		return ""
+	version = frappe.cache.get_value(_version_key(user), use_local_cache=False)
+	return version or _store_version(user)
+
+
+def _store_version(user: str) -> str:
+	version = uuid4().hex
+	frappe.cache.set_value(_version_key(user), version)
+	return version
+
+
+def bump_membership_version(user: str | None) -> None:
+	"""Gives `user` a new membership version, at once and again after the commit (CC-200).
+
+	The first value reaches the other requests at once. A request that reads the old roles before the
+	commit still stores that first value. The value after the commit makes that request compute again.
+	"""
+	if not user or user in EXEMPT_USERS:
+		return
+	_store_version(user)
+	after_commit = getattr(frappe.db, "after_commit", None)
+	if after_commit is not None:
+		after_commit.add(lambda: _store_version(user))
+
+
+def _role_names(doc) -> set[str]:
+	if doc is None:
+		return set()
+	return {row.get("role") for row in doc.get("roles") or [] if row.get("role")}
+
+
+def roles_changed(doc, method=None, *args, **kwargs) -> None:
+	"""`on_update` event of User: a saved role change gives the member a new version (CC-200)."""
+	before = doc.get_doc_before_save() if hasattr(doc, "get_doc_before_save") else None
+	if before is None or _role_names(before) != _role_names(doc):
+		bump_membership_version(doc.get("name"))
 
 
 def site_organization() -> str:
@@ -76,6 +132,8 @@ def close_membership(doc) -> None:
 	if not user or user in EXEMPT_USERS:
 		return
 	frappe.clear_cache(user=user)
+	# CC-200: every open session of the member computes its permissions again.
+	bump_membership_version(user)
 	from platform_core.shell.api import forget_user_bootstrap
 
 	forget_user_bootstrap(user)

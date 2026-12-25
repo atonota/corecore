@@ -60,6 +60,9 @@ def _install_frappe_stand_in() -> None:
 	frappe.log_error = lambda *args, **kwargs: None
 	# A site without `keycloak_organization_id` checks no company membership (CC-10).
 	frappe.conf = _Dict()
+	# CC-200: sign-in reads the member's roles, and an older version clears the member's cache.
+	frappe.get_roles = lambda user=None: []
+	frappe.clear_cache = lambda user=None, doctype=None: None
 
 	def set_user(user):
 		frappe.local.session.user = user
