@@ -45,6 +45,7 @@ class EncryptingBench(FakeBench):
         self.opened = {}
         self.stored = {}
         self.stdin_calls = []
+        self.literal_packet = False
 
     def __call__(self, argv, stdin=None):
         if stdin is not None:
@@ -61,7 +62,10 @@ class EncryptingBench(FakeBench):
                     f"exited with 2: gpg: decryption failed: Bad session key {stdin!r}"
                 )
             self.opened[target] = folder
-            return ""
+            if self.literal_packet:
+                # A plain OpenPGP literal packet: gpg exits with 0 but confirms no decryption.
+                return "[GNUPG:] PLAINTEXT 62 0\n"
+            return "[GNUPG:] BEGIN_DECRYPTION\n[GNUPG:] DECRYPTION_OKAY\n[GNUPG:] GOODMDC\n[GNUPG:] END_DECRYPTION\n"
         if argv[:2] == ["sh", "-c"] and argv[2] == restore_drill.WRITE_FILE:
             self.calls.append(list(argv))
             self.stored[argv[4]] = stdin
@@ -242,6 +246,42 @@ class CcP177EncryptedRestoreTests(unittest.TestCase):
         # The gpg message carried the key; the drill does not repeat it.
         self.assert_no_key_leaks(bench, json.dumps(report), printed)
 
+    def test_plain_packet_under_an_encrypted_name_is_refused(self):
+        bench = EncryptingBench(OLD_KEY)
+        bench.literal_packet = True
+        with TrialFolder() as trial:
+            keyring = write_keyring(trial, "k1", {"k1": OLD_KEY})
+            code, report, _ = drill_cli(bench, "--keyring", str(keyring))
+        self.assertEqual(code, 1)
+        self.assertIn("The database part is not a backup encrypted with a key", report["error"])
+        self.assertFalse(any(argv[0] == "sh" and "bench new-site" in argv[2] for argv in bench.calls))
+
+    def test_kept_backup_stays_when_its_restore_checks_fail(self):
+        bench = EncryptingBench(OLD_KEY)
+        with TrialFolder() as trial:
+            keyring = write_keyring(trial, "k1", {"k1": OLD_KEY})
+            drill_cli(bench, "--keyring", str(keyring), "--keep-backup")
+            bench.lose_marker = True
+            code, report, _ = drill_cli(bench, "--keyring", str(keyring), "--from-backup", FOLDER)
+        self.assertEqual(code, 1)
+        self.assertFalse(report["checks"]["marker_restored"])
+        self.assertEqual(report["kept_backup"], FOLDER)
+        self.assertIn(FOLDER, bench.backups)
+        self.assertNotIn(DRILL, bench.sites)
+
+    def test_record_that_names_fewer_parts_is_refused(self):
+        bench = EncryptingBench(OLD_KEY)
+        with TrialFolder() as trial:
+            keyring = write_keyring(trial, "k1", {"k1": OLD_KEY})
+            drill_cli(bench, "--keyring", str(keyring), "--keep-backup")
+            path = f"{FOLDER}/{restore_drill.BACKUP_RECORD}"
+            record = json.loads(bench.stored[path])
+            del record["parts"]["public"]
+            bench.stored[path] = json.dumps(record)
+            code, report, _ = drill_cli(bench, "--keyring", str(keyring), "--from-backup", FOLDER)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["error"], "The backup record does not name the three parts")
+
     def test_plain_backup_with_a_keyring_is_refused(self):
         bench = FakeBench()
         with TrialFolder() as trial:
@@ -275,6 +315,8 @@ class CcP177KeyringTests(unittest.TestCase):
             restore_drill.Keyring({"k1": "-" + OLD_KEY}, "k1")
         with self.assertRaisesRegex(restore_drill.DrillError, "current key version"):
             restore_drill.Keyring({"k1": OLD_KEY}, "k9")
+        with self.assertRaisesRegex(restore_drill.DrillError, "current key version"):
+            restore_drill.Keyring({"k1": OLD_KEY}, ["k1"])
 
     def test_keyring_text_shows_versions_only(self):
         keyring = restore_drill.Keyring({"k1": OLD_KEY, "k2": NEW_KEY}, "k2")

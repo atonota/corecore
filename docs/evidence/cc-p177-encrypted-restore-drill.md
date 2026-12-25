@@ -77,3 +77,11 @@ python3.14 -B deploy/restore_drill.py --site test-cc-p177.localhost --keyring <l
 python3.14 -B deploy/restore_drill.py --keyring <liste> --from-backup /home/frappe/frappe-bench/sites/restore-drill/02d91857c3596576ef977e1bcd72cbe4 --result b.json
 python3.14 -B deploy/restore_drill.py --site test-cc-p177.localhost --keyring <yanlış liste> --result c.json
 ```
+
+## İncelemeden sonraki deneme
+
+Bağımsız inceleme bir GnuPG denetimi önerdi.
+Araç artık GnuPG'nin iki onayını ister. Onaylar `DECRYPTION_OKAY` ve `GOODMDC` adını taşır.
+Birinci onay parçanın açıldığını gösterir. İkinci onay parçanın bozulmadığını gösterir.
+Onay gelmezse araç parçayı kullanmaz.
+A denemesi bu denetimle `k3` anahtarıyla yeniden koşuldu. Deneme geçti.

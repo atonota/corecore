@@ -144,10 +144,15 @@ START_THEN_RUN = 'printf "%s\\n" "$0"; exec "$@"'
 
 # CC-P177: GnuPG reads the key from its standard input and writes the opened part to "$2".
 # A wrong key makes gpg exit with an error and leaves no output file.
+# gpg prints its status lines on stdout (--status-fd 1). The drill trusts a part only when gpg
+# reports DECRYPTION_OKAY and GOODMDC, as deploy/backup_export.py does: a plain OpenPGP literal
+# packet under an "-enc" name would also exit with 0, and it opens with any key.
 OPEN_PART = (
-    'set -e; umask 077; exec gpg --batch --yes --quiet --no-tty --no-options '
-    '--homedir "$3" --pinentry-mode loopback --passphrase-fd 0 --output "$2" --decrypt "$1"'
+    'set -e; umask 077; exec gpg --batch --yes --quiet --no-tty --no-options --no-symkey-cache '
+    '--homedir "$3" --pinentry-mode loopback --passphrase-fd 0 --status-fd 1 '
+    '--output "$2" --decrypt "$1"'
 )
+OPENED_EVENTS = {"DECRYPTION_OKAY", "GOODMDC"}
 WRITE_FILE = 'set -e; umask 077; cat > "$1"'
 READ_FILE = 'exec cat -- "$1"'
 BACKUP_RECORD = "backup-record.json"
@@ -202,7 +207,7 @@ class Keyring:
             # Frappe gives the key to gpg as an argument. A leading "-" leaves the backup plain.
             if not isinstance(key, str) or not key.strip() or key.startswith("-") or "\n" in key:
                 raise DrillError(f"The key of version {version} is empty, begins with '-' or holds a line break")
-        if current not in keys:
+        if not isinstance(current, str) or current not in keys:
             raise DrillError("The keyring names no current key version that it holds")
         self._keys = dict(keys)
         self.current = current
@@ -478,14 +483,21 @@ def open_parts(run: Runner, files: dict[str, str], folder: str, work: str, keyri
     for part in PARTS:
         target = f"{work}/{plain_name(files[part])}"
         try:
-            run(["sh", "-c", OPEN_PART, "sh", f"{folder}/{files[part]}", target, f"{work}/gnupg"],
-                stdin=key + "\n")
+            status = run(["sh", "-c", OPEN_PART, "sh", f"{folder}/{files[part]}", target, f"{work}/gnupg"],
+                         stdin=key + "\n")
         except DrillError:
             # The runner's message holds the stderr of gpg. It is replaced, so no detail leaks.
             raise DrillError(
                 f"The {part} part does not open with key version {version}. "
                 "The key is wrong or the part is damaged"
             ) from None
+        events = {line.split()[1] for line in status.splitlines()
+                  if line.startswith("[GNUPG:] ") and len(line.split()) > 1}
+        if not OPENED_EVENTS.issubset(events):
+            raise DrillError(
+                f"The {part} part is not a backup encrypted with a key. "
+                "GnuPG did not confirm the decryption and its integrity"
+            )
         opened[part] = target
     return opened
 
@@ -522,7 +534,12 @@ def read_backup_record(run: Runner, folder: str, token: str) -> dict:
     if version is not None and not (isinstance(version, str) and KEY_VERSION.fullmatch(version)):
         raise DrillError("The key version in the backup record is not a short plain name")
     parts = record.get("parts")
-    if not isinstance(parts, dict) or classify(list(parts.values())) != parts:
+    if (
+        not isinstance(parts, dict)
+        or set(parts) != set(PARTS)
+        or not all(isinstance(name, str) for name in parts.values())
+        or classify(list(parts.values())) != parts
+    ):
         raise DrillError("The backup record does not name the three parts")
     if not isinstance(record.get("counts"), dict) or not isinstance(record.get("marker"), str):
         raise DrillError("The backup record holds no source counts or marker")
@@ -988,7 +1005,8 @@ class RestoreDrill:
                 report, state, timer, names, files=files, keyring=keyring, key_version=version,
                 marker=record["marker"], file_url=record["file_url"], source_counts=record["counts"],
             )
-            restored = True
+            # Only a backup whose every check passed is removed. Any other stays for the next try.
+            restored = not integrity_problems(report["checks"])
         except Exception as error:
             fail(error)
         report["recovery"] = timer.snapshot()
