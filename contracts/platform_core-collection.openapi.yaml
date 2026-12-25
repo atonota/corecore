@@ -401,6 +401,9 @@ paths:
         member to open the latest version, and the `conflict` object. Changes are never
         merged. Only plain fields that the member may write are accepted; child table,
         layout and higher permission level fields answer 400 or 403.
+        The server resolves the writable field list for the member. A masked field
+        that the member cannot unmask is not on that list. When any request key is
+        outside the list, the reply is 403 and no field of the record changes (CC-83).
         The request accepts the current browser session cookie and its CSRF token.
       requestBody:
         required: true
