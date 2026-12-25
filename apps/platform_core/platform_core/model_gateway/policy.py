@@ -33,10 +33,12 @@ def _mask_metadata(value):
 
 
 class Denied(Exception):
-	def __init__(self, status, code):
+	def __init__(self, status, code, *, retry_after=None):
 		super().__init__(code)
 		self.status = status
 		self.code = code
+		# Seconds until a provider may answer again. None when no wait is known (CC-147).
+		self.retry_after = retry_after
 
 
 @dataclass(frozen=True)

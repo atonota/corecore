@@ -1000,6 +1000,10 @@ components:
             message: {error: gateway_busy}
     Unavailable:
       description: Gateway or provider unavailable
+      headers:
+        Retry-After:
+          description: Seconds until a cooling provider may be tried again. Sent only when a wait is known.
+          schema: {type: integer, minimum: 1}
       content:
         application/json:
           schema:
@@ -1137,6 +1141,10 @@ components:
                   type: array
                   description: Names of the connection fields that failed validation
                   items: {type: string}
+                retry_after:
+                  type: integer
+                  minimum: 1
+                  description: Seconds until a cooling provider may be tried again. Present only when a wait is known.
         - type: object
           required: [exc_type]
           properties:

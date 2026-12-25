@@ -6,14 +6,62 @@ response into one shared result type. A provider is started only when it
 supports every capability the request needs.
 """
 
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+import requests
+
 from platform_core.model_gateway import adapters
+
+LOGGER = logging.getLogger(__name__)
 
 TEXT = "text"
 TOOLS = "tools"
 JSON_SCHEMA = "json_schema"
+
+
+# The failure codes the gateway knows. A provider may raise only these (CC-147).
+FAILURE_CODES = frozenset(
+	{
+		"authentication",
+		"configuration",
+		"connect_failed",
+		"endpoint_unavailable",
+		"forbidden",
+		"invalid_response",
+		"not_sent",
+		"rate_limit",
+		"rejected",
+		"reservation_lost",
+		"timeout",
+		"unsupported_capability",
+		"upstream",
+	}
+)
+
+
+def common_failure(error):
+	"""Turn any provider failure into one GatewayError with a known code.
+
+	The provider's own message is dropped. It can hold a key, a token or a
+	connection address. Only the code reaches the log, the ledger and the user.
+	"""
+	if isinstance(error, adapters.GatewayError):
+		if error.code in FAILURE_CODES:
+			return adapters.GatewayError(error.code, may_be_billed=error.may_be_billed)
+		code = "upstream"
+	elif isinstance(error, requests.ConnectTimeout):
+		code = "connect_failed"
+	elif isinstance(error, TimeoutError | requests.Timeout):
+		code = "timeout"
+	elif isinstance(error, ConnectionError | requests.ConnectionError):
+		code = "connect_failed"
+	else:
+		code = "upstream"
+	LOGGER.warning("Model provider failed: %s (%s)", code, type(error).__name__)
+	# The request may have reached the provider, so the attempt may be billed.
+	return adapters.GatewayError(code, may_be_billed=True)
 
 
 def _count(tokens):
@@ -135,10 +183,15 @@ class ProviderClient:
 		if not self.supports(request):
 			raise adapters.GatewayError("unsupported_capability", may_be_billed=False)
 		provider = self.provider_class(endpoint)
-		raw = provider.send(model, request, **options)
+		try:
+			raw = provider.send(model, request, **options)
+		except Exception as failure:
+			raise common_failure(failure) from None
 		try:
 			answer = provider.to_result(model, raw)
-		except (KeyError, IndexError, TypeError, ValueError):
+		except adapters.GatewayError as failure:
+			raise common_failure(failure) from None
+		except Exception:
 			# The provider already answered, so the attempt may be billed.
 			raise adapters.GatewayError("invalid_response") from None
 		if not isinstance(answer, ModelResult):

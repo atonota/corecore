@@ -182,6 +182,28 @@ def _cache_key(api):
 	return frappe.cache.make_key("model_gateway:cooldown:" + api)
 
 
+def _retry_after(targets):
+	"""Return the seconds until the first cooling target may be tried again.
+
+	None means no target waits for a cooldown, so no wait time is known.
+	"""
+	now = time()
+	waits = []
+	for target in targets:
+		if not target.active:
+			continue
+		deadline = float(frappe.cache.get(_cache_key(target.api.name)) or 0)
+		if deadline <= now:
+			return None
+		waits.append(deadline - now)
+	return max(1, ceil(min(waits))) if waits else None
+
+
+def _unavailable(targets):
+	# A temporary outage tells the user when to try again (CC-147).
+	return Denied(503, "provider_unavailable", retry_after=_retry_after(targets))
+
+
 def _choose(targets, route, request):
 	available, choices = {}, []
 	for target in targets:
@@ -438,13 +460,13 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 		if result is not None:
 			return result
 		if not retry:
-			raise Denied(503, "provider_unavailable")
+			raise _unavailable(targets)
 		failed_apis.add(target.api.name)
 		if code == "rate_limit":
 			limited_accounts.add(current.account.name)
 	if last_denial:
 		raise last_denial
-	raise Denied(503, "provider_unavailable")
+	raise _unavailable(targets)
 
 
 def _require_clean_transaction():
