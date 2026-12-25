@@ -53,7 +53,7 @@ class TemporarySiteProvider:
 
 
 def _resolve(dotted: str):
-	module_name, _, attribute = dotted.rpartition(".")
+	module_name, attribute = dotted.rsplit(".", 1)
 	return getattr(importlib.import_module(module_name), attribute)
 
 
@@ -88,7 +88,7 @@ class MaintenanceWindowPerSiteTest(unittest.TestCase):
 				hook(doc, event)
 
 	def test_hooks_cover_every_write_event(self):
-		self.assertEqual({event for event, _ in self.write_hooks()}, set(WRITE_EVENTS))
+		self.assertEqual({event for event, hook in self.write_hooks()}, set(WRITE_EVENTS))
 
 	def test_cc_77_a_site_a_outside_window_writes_normally(self):
 		# 12:00 UTC is 15:00 in Istanbul, outside the window of site A.
