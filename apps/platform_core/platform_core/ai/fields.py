@@ -1068,3 +1068,189 @@ def reference_suggestion_service(
 	finder = ReferenceCandidateFinder(policies)
 	active_selector = site_reference_selector() if selector is None else selector
 	return ReferenceSuggestionService(policies, finder, active_selector)
+
+
+CHANGE_PENDING = "pending"
+CHANGE_ACCEPTED = "accepted"
+CHANGE_REJECTED = "rejected"
+CHANGE_STATUSES = frozenset({CHANGE_PENDING, CHANGE_ACCEPTED, CHANGE_REJECTED})
+MAX_CHANGE_FIELDS = 50
+MAX_CHANGE_TEXT = 4096
+SCALAR_CHANGE_CATEGORIES = frozenset({"text", "number", "boolean", "choice", "temporal", "reference"})
+
+
+def save_field_changes(doctype: str, name: str, changes: dict[str, Any], expected_version: str) -> str:
+	"""Write the accepted field changes to the record in one save. Return the new version.
+
+	This is the only record update request of the selective approval flow. The record is loaded
+	under a row lock. A record that changed since the offer is refused. Frappe's own `save` checks
+	the user's write permission and runs the DocType validation.
+	"""
+	record = frappe.get_doc(doctype, name, for_update=True)
+	if str(getattr(record, "modified", "")) != expected_version:
+		raise ToolDenied("stale_record", _("The record changed. Review the changes again.", context=CONTEXT))
+	record.update(changes)
+	record.save()
+	return str(getattr(record, "modified", ""))
+
+
+class FieldChangeApprovalService:
+	"""Offer model changes for several fields and apply only the ones the user accepts.
+
+	Changes are kept apart by field id. An offer never changes the record. A decision sends one
+	update request with the accepted changes only. Changes left out of the decision stay pending.
+	When nothing is accepted, no update request is made. Field values are never logged.
+	"""
+
+	def __init__(self, policies: FieldPolicyService, record_writer: Callable[..., str]):
+		if policies is None or not callable(getattr(policies, "assign", None)):
+			raise TypeError("FieldChangeApprovalService requires a field policy service.")
+		if not callable(record_writer):
+			raise TypeError("FieldChangeApprovalService requires a callable record writer.")
+		self._policies = policies
+		self._record_writer = record_writer
+
+	def offer(self, doc, proposed_changes: dict[str, Any]) -> dict[str, Any]:
+		if not isinstance(proposed_changes, dict) or not 0 < len(proposed_changes) <= MAX_CHANGE_FIELDS:
+			raise ToolDenied("invalid_arguments", _("Send between 1 and 50 field changes.", context=CONTEXT))
+		meta = self._check_record(doc)
+		changes = []
+		for fieldname, proposed in proposed_changes.items():
+			self._check_change(meta, fieldname, proposed)
+			changes.append({"field": fieldname, "proposed": proposed, "status": CHANGE_PENDING})
+		return {"doctype": meta.name, "version": str(doc.modified), "changes": changes}
+
+	def decide(self, doc, offer: dict[str, Any], accepted=(), rejected=()) -> dict[str, Any]:
+		offered = self._offered_changes(offer)
+		accepted_ids = self._field_ids(accepted)
+		rejected_ids = self._field_ids(rejected)
+		if accepted_ids & rejected_ids:
+			raise ToolDenied(
+				"invalid_arguments", _("A field cannot be accepted and rejected together.", context=CONTEXT)
+			)
+		if not (accepted_ids | rejected_ids) <= set(offered):
+			raise ToolDenied(
+				"invalid_arguments", _("The decision names a field that was not offered.", context=CONTEXT)
+			)
+		version = offer.get("version")
+		if not isinstance(version, str) or str(doc.modified) != version:
+			raise ToolDenied(
+				"stale_record", _("The record changed. Review the changes again.", context=CONTEXT)
+			)
+		meta = self._check_record(doc)
+		for fieldname in accepted_ids:
+			self._check_change(meta, fieldname, offered[fieldname])
+		if accepted_ids:
+			selected = {fieldname: offered[fieldname] for fieldname in offered if fieldname in accepted_ids}
+			version = self._record_writer(meta.name, doc.name, selected, version)
+		decided = []
+		for fieldname, proposed in offered.items():
+			if fieldname in accepted_ids:
+				status = CHANGE_ACCEPTED
+			elif fieldname in rejected_ids:
+				status = CHANGE_REJECTED
+			else:
+				status = CHANGE_PENDING
+			decided.append({"field": fieldname, "proposed": proposed, "status": status})
+		return {"doctype": meta.name, "version": version, "changes": decided}
+
+	@staticmethod
+	def _field_ids(fieldnames) -> set[str]:
+		if isinstance(fieldnames, str) or not isinstance(fieldnames, (list, tuple, set, frozenset)):
+			raise ToolDenied("invalid_arguments", _("Send the field ids as a list.", context=CONTEXT))
+		if not all(isinstance(fieldname, str) for fieldname in fieldnames):
+			raise ToolDenied("invalid_arguments", _("Send the field ids as a list.", context=CONTEXT))
+		return set(fieldnames)
+
+	@staticmethod
+	def _offered_changes(offer: Any) -> dict[str, Any]:
+		changes = offer.get("changes") if isinstance(offer, dict) else None
+		if not isinstance(changes, list) or not 0 < len(changes) <= MAX_CHANGE_FIELDS:
+			raise ToolDenied("invalid_arguments", _("The offer has no valid changes.", context=CONTEXT))
+		offered: dict[str, Any] = {}
+		for change in changes:
+			fieldname = change.get("field") if isinstance(change, dict) else None
+			if (
+				not isinstance(fieldname, str)
+				or fieldname in offered
+				or "proposed" not in change
+				or change.get("status") != CHANGE_PENDING
+			):
+				raise ToolDenied("invalid_arguments", _("The offer has no valid changes.", context=CONTEXT))
+			offered[fieldname] = change["proposed"]
+		return offered
+
+	@staticmethod
+	def _check_record(doc) -> "Meta":
+		doctype = getattr(doc, "doctype", None)
+		if frappe.session.user == "Guest" or not isinstance(doctype, str) or not doctype:
+			raise ToolDenied("permission", _("Authentication required", context=CONTEXT))
+		if doctype in policy.READ_BLOCKED | policy.WRITE_BLOCKED | policy.ADMIN_DOCTYPES:
+			raise ToolDenied(
+				"blocked_doctype",
+				_("DocType {0} is closed to AI write tools.", context=CONTEXT).format(doctype),
+			)
+		if not frappe.has_permission(doctype, ptype="read", doc=doc) or not frappe.has_permission(
+			doctype, ptype="write", doc=doc
+		):
+			raise ToolDenied("permission", _("You do not have permission for this action.", context=CONTEXT))
+		meta = get_meta(doctype)
+		if policy.is_closed_by_app(doctype) or policy.is_framework_doctype(meta) or meta.istable:
+			raise ToolDenied(
+				"blocked_doctype",
+				_("DocType {0} is closed to AI write tools.", context=CONTEXT).format(doctype),
+			)
+		return meta
+
+	def _check_change(self, meta: "Meta", fieldname: Any, proposed: Any) -> None:
+		field = (
+			_find_meta_field(meta, fieldname)
+			if isinstance(fieldname, str) and fieldname.isidentifier()
+			else None
+		)
+		if field is None:
+			raise ToolDenied("invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(fieldname))
+		denied = ToolDenied(
+			"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(fieldname)
+		)
+		if (
+			policy.is_secret_field(field)
+			or is_personal(field)
+			or bool(getattr(field, "hidden", False))
+			or bool(getattr(field, "read_only", False))
+		):
+			raise denied
+		rule = self._policies.classifier.classify(getattr(field, "fieldtype", None))
+		if rule.category not in SCALAR_CHANGE_CATEGORIES:
+			raise denied
+		assigned = self._policies.assign(
+			meta.name,
+			field,
+			can_read_field=fieldname in _permitted(meta, "read", None),
+			can_write_field=fieldname in _permitted(meta, "write", None),
+		)
+		if not assigned.outbound_allowed or not set(rule.write_capabilities) & set(assigned.capabilities):
+			raise denied
+		if not (
+			proposed is None
+			or isinstance(proposed, (bool, int, float))
+			or (isinstance(proposed, str) and len(proposed) <= MAX_CHANGE_TEXT)
+		):
+			raise ToolDenied(
+				"invalid_arguments", _("Field {0} has an invalid value.", context=CONTEXT).format(fieldname)
+			)
+
+
+def field_change_approval_service() -> FieldChangeApprovalService:
+	"""Build the production selective approval service with its injected collaborators."""
+	return FieldChangeApprovalService(field_policy_service(), save_field_changes)
+
+
+def offer_field_changes(doc, proposed_changes: dict[str, Any]) -> dict[str, Any]:
+	"""Offer model changes for several fields. Every change waits for the user's decision."""
+	return field_change_approval_service().offer(doc, proposed_changes)
+
+
+def decide_field_changes(doc, offer: dict[str, Any], accepted=(), rejected=()) -> dict[str, Any]:
+	"""Apply only the accepted changes of an offer. Rejected and undecided changes are not sent."""
+	return field_change_approval_service().decide(doc, offer, accepted=accepted, rejected=rejected)
