@@ -1359,3 +1359,18 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+No permission to import this document type.,Bu kayıt türüne veri aktarma izniniz yok.,
+Send the table as text.,Tabloyu metin olarak gönderin.,
+The table file is too large to preview.,Tablo dosyası önizleme için çok büyük.,
+The file has no header row.,Dosyada başlık satırı yok.,
+The file has more than {0} rows.,Dosyada {0} satırdan fazla satır var.,
+No field matches the column {0}.,{0} sütunu hiçbir alanla eşleşmiyor.,
+The field {0} has more than one column.,{0} alanı için birden fazla sütun var.,
+The required column {0} is missing.,Zorunlu {0} sütunu dosyada yok.,
+The row has more cells than the header.,Satırda başlıktan fazla hücre var.,
+{0} must not be empty.,{0} alanını boş bırakmayın.,
+{0} must be a whole number.,{0} alanına tam sayı yazın.,
+{0} must be a number.,{0} alanına sayı yazın.,
+{0} must be a date such as 13.11.2026.,{0} alanına 13.11.2026 gibi bir tarih yazın.,
+{0} must be Yes or No.,{0} alanına Evet ya da Hayır yazın.,
+"{0} must be one of: {1}.","{0} alanına şunlardan birini yazın: {1}.",

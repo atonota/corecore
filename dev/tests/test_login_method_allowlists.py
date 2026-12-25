@@ -216,6 +216,9 @@ EXPECTED = {
     # G-70 saved list views. A signed-in panel account reads and changes only its own views.
     "platform_core.api.list_view.get_saved_views": PANEL,
     "platform_core.api.list_view.save_saved_view": PANEL,
+    # CC-193 table import preview. A desk user with create permission on the type calls it.
+    # It writes nothing and stays off the Website User list.
+    "platform_core.api.table_import.preview_table": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

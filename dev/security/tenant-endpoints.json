@@ -138,6 +138,15 @@
       "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.table_import.preview_table",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-193 table import preview; no frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.revoke_record_link",
       "methods": [
         "POST"

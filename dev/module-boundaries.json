@@ -73,7 +73,8 @@
       "platform_core.api.tour",
       "platform_core.api.discovery",
       "platform_core.api.list_view",
-      "platform_core.shell.http"
+      "platform_core.shell.http",
+      "platform_core.api.table_import"
     ],
     "platform_core.model_gateway": [
       "platform_core.model_gateway.api",
@@ -123,6 +124,7 @@
     "platform_core.api.tour": "platform_core.shell",
     "platform_core.api.discovery": "platform_core.shell",
     "platform_core.api.list_view": "platform_core.shell",
+    "platform_core.api.table_import": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
     "platform_core.api.mobile": "platform_core.mobile",
