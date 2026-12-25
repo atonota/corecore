@@ -1474,3 +1474,5 @@ Membership is unavailable.,Şu anda üyelik açılamıyor.,platform_core.identit
 The membership limit has been reached.,Planda boş üyelik kalmadı.,platform_core.identity
 No active plan with a valid membership limit is available.,Üye sınırı geçerli olan etkin bir plan bulunamadı.,platform_core.identity
 The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,
+This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platform_core.identity
+You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity

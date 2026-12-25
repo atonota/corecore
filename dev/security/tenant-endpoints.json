@@ -687,6 +687,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/modules/administration/users-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.identity.switch_company",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.keycloak_backchannel_logout",
       "methods": [
         "POST"

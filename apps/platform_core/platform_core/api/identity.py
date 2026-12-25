@@ -11,10 +11,18 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
-from platform_core.identity import anonymization, provisioning, service_token, sign_in, user_admin
+from platform_core.identity import (
+	anonymization,
+	company_switch,
+	provisioning,
+	service_token,
+	sign_in,
+	user_admin,
+)
 from platform_core.identity.exceptions import InvalidInput
 from platform_core.identity.reconciliation import list_linked_identities
 from platform_core.identity.safe_errors import safe_errors
+from platform_core.shell.http import require_session
 
 SERVICE = "identity-sync"
 # identity-sync is one client. The limit leaves room for a reconciliation run (G-7, S-GIR-4).
@@ -24,6 +32,9 @@ SERVICE_WINDOW = 60
 # are two requests, so this is ten invitations in ten minutes. The counter belongs to the user.
 INVITE_LIMIT = 20
 INVITE_WINDOW = 600
+# A member switches company by hand. Twenty switches a minute leave room for a slow network.
+SWITCH_LIMIT = 20
+SWITCH_WINDOW = 60
 
 
 def _only(*fields: str) -> None:
@@ -176,3 +187,20 @@ def reserve_company_address(application: object = None, address: object = None) 
 	frappe.only_for("System Manager")
 	_only("application", "address")
 	return CompanyAddresses(FrappeAddressStore()).reserve(application=application, address=address)
+
+
+# --- company switch (CC-72). The session and the membership of this site's company are checked. ---
+
+
+# The membership of the session user is read again in `company_switch`. No record selector is accepted.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=SWITCH_LIMIT, seconds=SWITCH_WINDOW, user_based=True, ip_based=False, methods=["POST"])
+def switch_company(organization: object = None) -> dict:
+	"""Switches the signed-in member to the company of this site and returns its menu (CC-72).
+
+	The membership is read again. The previous company's cached roles and menu are cleared first.
+	A suspended or ended membership gets 403 and no data of the company.
+	"""
+	require_session()
+	_only("organization")
+	return company_switch.switch_company(organization)

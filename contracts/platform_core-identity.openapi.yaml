@@ -1778,6 +1778,94 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
 
+  /platform_core.api.identity.switch_company:
+    post:
+      tags: [login]
+      operationId: switchCompany
+      summary: Switches the signed-in member to the company of this site and returns its menu.
+      description: |
+        The work item is CC-72. Each company has its own Frappe site (CC-10).
+        The member opens the site of the target company. The panel then calls this method there.
+        The body is `{"organization": "<Keycloak organisation id>"}`.
+        The method needs a signed-in session and the CSRF token. A request without a session gets 403.
+
+        The server works in this order:
+
+        1. The value must name the company of this site. Another company gets 403 and `PermissionError`.
+        2. The server reads the membership of the session user again from the database.
+        3. The server clears the context of the previous company. These are the cached roles and
+           permissions, the cached shell menu and the membership field of the session.
+        4. Only an active membership loads the menu of the company. A suspended or ended membership
+           gets 403 and `PermissionError`. No data of the company is loaded.
+
+        Every request also checks the membership (CC-10). A session without an active membership
+        then gets 401 `SessionExpired` before the method runs.
+        The `bootstrap` value has the shape of `platform_core.api.shell.get_bootstrap`.
+        The limit is 20 requests per minute per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organization]
+              properties:
+                organization:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: The Keycloak organisation id of the target company.
+              additionalProperties: false
+            examples:
+              b_sirketi:
+                summary: Switch to company B on the site of company B.
+                value: {organization: 3b4c5d6e-0000-4000-8000-000000000002}
+      responses:
+        "200":
+          description: The membership is active. The reply holds the membership record and the new menu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [organization, membership, bootstrap]
+                    additionalProperties: false
+                    properties:
+                      organization: {type: string}
+                      membership:
+                        type: string
+                        description: The name of the active `PLT Organization Membership` record.
+                      bootstrap:
+                        type: object
+                        description: The shell menu of the company, as `platform_core.api.shell.get_bootstrap` returns it.
+        "400":
+          description: The body has an unknown field. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "403":
+          description: |
+            The request has no session, the value names another company, or the membership is not active.
+            The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The `organization` value is missing, empty or longer than 140 characters. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.api.atonota_login.evaluate:
     post:
       tags: [atonota-login]
