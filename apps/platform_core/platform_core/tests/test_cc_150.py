@@ -302,6 +302,8 @@ from platform_core.model_gateway.doctype.plt_ai_prompt_template.plt_ai_prompt_te
 
 USER_MESSAGES = [{"role": "user", "content": "Delivery moved to Tuesday morning."}]
 COMPLETE_PATH = "/api/method/platform_core.api.model.complete"
+# The sample endpoint uses no OAuth, so it has no token address.
+NO_OAUTH_URL = ""
 
 
 def _fixture_target(
@@ -322,7 +324,7 @@ def _fixture_target(
 			base_url="https://sample.provider.invalid",
 			auth_type="none",
 			oauth_client_id="",
-			oauth_token_url="",
+			oauth_token_url=NO_OAUTH_URL,
 		),
 		SimpleNamespace(name=account_name, enabled=1, has_monthly_budget=0, currency="USD"),
 		SimpleNamespace(name="cc-150-provider", enabled=1, adapter="cc150_sample", default_url=""),
