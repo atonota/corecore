@@ -110,3 +110,25 @@ Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışı
 Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185` çalıştırın.
+
+## Zamanlanmış işi tek çalıştırıcıya verme
+
+Frappe aynı zamanlanmış işi birden çok çalıştırıcıda başlatabilir. Bu durumda iş iki kez çalışır. `platform_core.sdk.scheduled.single_runner` bunu önler. Eklenti uygulaması işlevini şöyle sarar:
+
+```python
+from platform_core.sdk.scheduled import single_runner
+
+@single_runner(period_seconds=86400, lease_seconds=900)
+def update_rate():
+	...
+```
+
+1. Çalıştırıcı işten önce o döneme özel kilidi Redis'te almaya çalışır.
+2. Kilidi alan çalıştırıcı işi çalıştırır. Öteki çalıştırıcı işi atlar ve `None` döndürür.
+3. İş başarıyla biterse dönem sonuna kadar "bitti" işareti kalır. Geç kalan çalıştırıcı işi yine atlar.
+4. İş hata verirse kilit hemen bırakılır. Başka çalıştırıcı aynı dönemde yeniden deneyebilir.
+5. Çalıştırıcı yarıda kalırsa kilit `lease_seconds` sonunda kendiliğinden düşer. Kilit dönem sonunu hiç aşmaz.
+
+Dönemler UTC saatine göre başlar. Günlük dönem 00:00 UTC'de başlar. Kilit anahtarı site önekini taşır, böylece her şirketin sitesi ayrı kalır. Bu modül `scheduler_events` kaydı eklemez. Kaydı eklenti uygulaması kendi kurallarına göre yapar.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_186` çalıştırın.
