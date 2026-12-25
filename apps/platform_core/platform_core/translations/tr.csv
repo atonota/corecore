@@ -1400,3 +1400,7 @@ No company site is active for this request.,Bu istek için etkin bir şirket sit
 Module {0} does not declare its version.,{0} modülü sürümünü bildirmiyor.,platform_core.shell
 Module {0} is not on the organisation's approved list.,{0} modülü kurumun onaylı listesinde yok.,platform_core.shell
 Version {1} of module {0} is not approved. Approved versions: {2}.,{0} modülünün {1} sürümü onaylı değil. Onaylı sürümler: {2}.,platform_core.shell
+The storage area of this organization is not set up correctly.,Bu kurumun depolama alanı doğru kurulmamış.,platform_core.file_storage
+The storage area of this organization has no connection.,Bu kurumun depolama alanına bağlantı yok.,platform_core.file_storage
+The file name cannot be stored.,Bu dosya adı kaydedilemez.,platform_core.file_storage
+The stored file could not be deleted.,Depodaki dosya silinemedi.,platform_core.file_storage
