@@ -50,8 +50,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "a3f690c5a0500115c0fe78914a13c29d4ad79b1d8bf95489b0e12d84a14a12d8",
+  "reviewNote": "25 Aralık 2026 Cuma günü destek iznini denetleyen kodu inceledim. Bilet tek kullanımlık kalır. Press her istekte siteyi ve izni denetler. İptal bilgisi yalnız ilgili oturuma döner. Bulgu listesi değişmedi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
