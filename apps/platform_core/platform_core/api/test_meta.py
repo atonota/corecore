@@ -62,6 +62,42 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		status, _unused_headers, _unused_body = self.shared_schema(self.reader_sid, doctype=PROTECTED_DOCTYPE)
 		self.assertEqual(status, 403)
 
+	def calculation(self, sid, *, doctype=DOCTYPE, values=None):
+		"""Send the CC-84 read-only calculation. The calculation saves nothing."""
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		return self.request(
+			"/api/method/platform_core.api.meta.calculate",
+			sid,
+			method="POST",
+			data={"doctype": doctype, "values": json.dumps(values or {"title": "2"})},
+			headers=headers,
+		)
+
+	def test_calculate_guest_denied(self):
+		records = frappe.db.count(DOCTYPE)
+		status, _unused_headers, _unused_body = self.calculation(self.reader_sid)
+		self.assertEqual(status, 200)
+		status, _unused_headers, body = self.calculation(None)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"values", body)
+		self.assertEqual(frappe.db.count(DOCTYPE), records)
+
+	def test_calculate_foreign_data_denied(self):
+		records = frappe.db.count(DOCTYPE)
+		status, headers, body = self.calculation(self.reader_sid, values={"private_note": "999"})
+		self.assertEqual(status, 200)
+		self.assertEqual(headers["Cache-Control"], "private, no-store")
+		self.assertNotIn(b"private_note", body)
+		self.assertNotIn(b"999", body)
+		status, _unused_headers, body = self.calculation(self.reader_sid, doctype=PROTECTED_DOCTYPE)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"values", body)
+		self.assertEqual(frappe.db.count(DOCTYPE), records)
+
 	def test_website_and_desk_users_get_different_fields_and_etags(self):
 		low_status, low_headers, low_body = self.metadata(self.reader_sid)
 		high_status, high_headers, high_body = self.metadata(self.desk_sid)
