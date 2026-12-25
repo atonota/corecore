@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
+      "sha256": "e134ea05b6bb18ce833be32a38876b0c31704f08d55100b4d48824cd697104dd",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
@@ -585,8 +585,8 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 193,
-          "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer) and a check that the chosen Role Profiles hold no protected or desk role (G-98). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
+          "line": 258,
+          "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {
           "rule": "frappe-ignore-permissions",
