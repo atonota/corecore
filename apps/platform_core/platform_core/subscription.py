@@ -1,6 +1,9 @@
 """Site-local Marketplace plan and application feature decisions."""
 
+import threading
+from collections.abc import Mapping
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 from time import time
 from urllib.parse import urlsplit
@@ -9,6 +12,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import frappe
 import requests
+
+_CENT = Decimal("0.01")
 
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
@@ -224,3 +229,82 @@ def plan_state(app: str) -> dict:
 	"""
 	decision = _decision(app, "", "read")
 	return {"plan": decision["plan"], "state": decision["state"]}
+
+
+class UnknownPaymentError(ValueError):
+	"""The refund names no original subscription payment of this book (CC-171)."""
+
+
+class RefundExceedsRemainingError(ValueError):
+	"""The refund is larger than what is left of the original payment (CC-171)."""
+
+
+def _exact_amount(raw, *, allow_zero: bool = False) -> Decimal:
+	"""Read an amount as an exact Decimal with at most two fraction digits.
+
+	A float or a bool is refused: 0.1 has no exact binary value, and True is not money.
+	"""
+	if isinstance(raw, bool) or not isinstance(raw, (str, int, Decimal)):
+		raise ValueError("an amount must be decimal text, an integer or a Decimal")
+	try:
+		amount = Decimal(raw.strip() if isinstance(raw, str) else raw)
+	except InvalidOperation:
+		raise ValueError("an amount must be a decimal number") from None
+	if not amount.is_finite():
+		raise ValueError("an amount must be a finite number")
+	if amount != amount.quantize(_CENT):
+		raise ValueError("an amount has at most two fraction digits")
+	if amount < 0 or (amount == 0 and not allow_zero):
+		raise ValueError("an amount must be positive")
+	return amount.quantize(_CENT)
+
+
+class SubscriptionRefunds:
+	"""Refunds of subscription payments, each bound to its original payment number (CC-171).
+
+	`payments` maps an original payment number to its paid amount. The caller loads it from
+	the trusted payment source, for example the Press payment record. `refunds` keeps the
+	refunded amounts by payment number; it defaults to an in-memory book for one process.
+	The book only tracks what is left to refund. Sales and accounting entries stay with the
+	accounting add-on. A refund never takes the remaining amount below zero.
+	"""
+
+	def __init__(
+		self,
+		payments: Mapping[str, object],
+		refunds: dict[str, list[Decimal]] | None = None,
+	) -> None:
+		self._paid = {
+			str(number): _exact_amount(amount, allow_zero=True) for number, amount in payments.items()
+		}
+		self._refunds = refunds if refunds is not None else {}
+		# The remaining check and the write are one step inside this process.
+		self._lock = threading.RLock()
+
+	def _paid_amount(self, payment_number: str) -> Decimal:
+		paid = self._paid.get(payment_number) if isinstance(payment_number, str) else None
+		if paid is None:
+			raise UnknownPaymentError("the refund must name a known original payment number")
+		return paid
+
+	def remaining(self, payment_number: str) -> Decimal:
+		"""Original amount minus every recorded refund of that payment."""
+		paid = self._paid_amount(payment_number)
+		with self._lock:
+			return paid - sum(self._refunds.get(payment_number, ()), Decimal("0.00"))
+
+	def refund(self, payment_number: str, amount) -> dict[str, str]:
+		"""Record a refund on its original payment and return the exact remaining amount."""
+		value = _exact_amount(amount)
+		with self._lock:
+			left = self.remaining(payment_number)
+			if value > left:
+				raise RefundExceedsRemainingError(
+					f"the refund is larger than the remaining amount {left:.2f}"
+				)
+			self._refunds.setdefault(payment_number, []).append(value)
+			return {
+				"payment_number": payment_number,
+				"refunded": f"{value:.2f}",
+				"remaining": f"{left - value:.2f}",
+			}
