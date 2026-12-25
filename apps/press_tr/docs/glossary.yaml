@@ -18,6 +18,10 @@
   code: ptr_trial_signup
   doctype: PTR Trial Signup
   definition_tr: Bu kayıt oturumu olmayan kişinin deneme isteğini tutar. Kayıt e-posta yerine anahtarlı özeti saklar.
+- term_tr: Press saklama kaydı
+  code: ptr_retention_record
+  doctype: PTR Retention Record
+  definition_tr: Bu kayıt silinmeyi bekleyen bir şirket kaydını tutar. Temizlik kaydı yalnız şirket onayından, saklama tarihinden sonra ve yasal koruma yoksa siler.
 - term_tr: Press faturalama
   code: press_billing
   scope: press_tr module

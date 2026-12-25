@@ -36,16 +36,21 @@ class ValidationFailed(Exception):
 
 def matches(row, filters):
 	for field, condition in filters.items():
-		value = row.get(field)
+		field_value = row.get(field)
 		if isinstance(condition, list):
 			operator, expected = condition
-			if operator == "<=" and not (value is not None and value <= expected):
+			if operator == "<=" and not (field_value is not None and field_value <= expected):
 				return False
-			if operator == ">" and not (value is not None and value > expected):
+			if operator == ">" and not (field_value is not None and field_value > expected):
 				return False
-		elif value != condition:
+		elif field_value != condition:
 			return False
 	return True
+
+
+def expect_doctype(doctype):
+	if doctype != DOCTYPE:
+		raise AssertionError(f"unexpected document type {doctype}")
 
 
 class FakeSite:
@@ -85,7 +90,7 @@ class FakeSite:
 			return SimpleNamespace(name=name, check_permission=check_permission)
 
 		def get_all(doctype, filters=None, fields=None, order_by=None, limit=None):
-			assert doctype == DOCTYPE
+			expect_doctype(doctype)
 			rows = sorted(
 				(row for row in self.records.values() if matches(row, filters or {})),
 				key=lambda row: row["name"],
@@ -94,7 +99,9 @@ class FakeSite:
 			return [{field: row.get(field) for field in fields} for row in rows]
 
 		def get_value(doctype, name, fields, as_dict=False, for_update=False):
-			assert doctype == DOCTYPE and for_update
+			expect_doctype(doctype)
+			if not for_update:
+				raise AssertionError("the cleanup must lock the row before it decides")
 			row = self.records.get(name)
 			if row is None:
 				return None
@@ -102,7 +109,7 @@ class FakeSite:
 			return {field: row.get(field) for field in fields}
 
 		def delete_doc(doctype, name):
-			assert doctype == DOCTYPE
+			expect_doctype(doctype)
 			if "System Manager" not in self.roles:
 				raise PermissionDenied(name)
 			del self.records[name]
@@ -115,10 +122,10 @@ class FakeSite:
 		frappe.delete_doc = delete_doc
 		frappe.db = SimpleNamespace(get_value=get_value)
 
-		utils = ModuleType("frappe.utils")
-		utils.now_datetime = lambda: NOW
-		frappe.utils = utils
-		return {"frappe": frappe, "frappe.utils": utils}
+		frappe_utils = ModuleType("frappe.utils")
+		frappe_utils.now_datetime = lambda: NOW
+		frappe.utils = frappe_utils
+		return {"frappe": frappe, "frappe.utils": frappe_utils}
 
 
 def record(name, team, *, status="Approved", retain_days=-1, legal_hold=0):
@@ -167,9 +174,9 @@ class RetentionCleanupTest(unittest.TestCase):
 			roles={"System Manager"},
 		)
 
-		result = call_purge(site, "company-a")
+		cleanup_report = call_purge(site, "company-a")
 
-		self.assertEqual(result, {"team": "company-a", "removed": ["trial-expired"]})
+		self.assertEqual(cleanup_report, {"team": "company-a", "removed": ["trial-expired"]})
 		self.assertEqual(site.deleted, ["trial-expired"])
 		# The retention period of the kept record stays as it was.
 		self.assertEqual(site.records["trial-still-kept"]["retain_until"], NOW + timedelta(days=30))
@@ -187,9 +194,9 @@ class RetentionCleanupTest(unittest.TestCase):
 			roles={"System Manager"},
 		)
 
-		result = call_purge(site, "company-a")
+		cleanup_report = call_purge(site, "company-a")
 
-		self.assertEqual(result["removed"], ["trial-expired"])
+		self.assertEqual(cleanup_report["removed"], ["trial-expired"])
 		self.assertIn("trial-pending", site.records)
 		self.assertIn("trial-held", site.records)
 		self.assertEqual(site.records["other-company-expired"], other_company)
