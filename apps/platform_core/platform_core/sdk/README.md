@@ -59,3 +59,16 @@ Model birden çok alan için değişiklik önerebilir. Kullanıcı bu değişikl
 Kullanıcı bütün alanları reddedebilir. Bu durumda `rejected` listesine bütün alanlar girer. Sunucu kayda hiç güncelleme isteği göndermez.
 
 Sunucu her kararda yetkiyi ve alan kuralını yeniden denetler. Kayıt öneriden sonra değiştiyse karar reddedilir. Öneri tek başına kaydı değiştirmez. Alan değerleri günlüğe yazılmaz.
+
+## Depolama kotası
+
+`StorageQuota` bir sitenin depolama sınırını korur. Ürün kodu her dosya için `upload(boyut, yaz)` çağırır. Sınır ve boyut tam sayı birimdir.
+
+1. Hizmet boyutu yazmadan önce ayırır.
+2. Ayırma ile sınır denetimi tek adımda yapılır.
+3. Yazma başarılı olursa ayrılan alan kullanılmış sayılır.
+4. Yazma hata verirse hizmet ayrılan alanı geri bırakır.
+
+Örneğin sınır on birimdir. Altı birimlik bir yükleme henüz bitmedi. Aynı anda gelen ikinci altı birimlik yükleme reddedilir. Hizmet bu durumda `StorageQuotaExceededError` hatası verir.
+
+Varsayılan sayaç sitenin Redis önbelleğinde durur. Sitenin bütün sunucu süreçleri bu sayacı paylaşır. Testler `MemoryUsage` sayacını kurucuya verir.
