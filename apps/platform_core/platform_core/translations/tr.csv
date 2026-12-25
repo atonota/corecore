@@ -1359,3 +1359,8 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Field translation is not permitted.,Bu alan çevrilemez.,platform_core.ai
+No translation route is configured.,Çeviri için model yolu ayarlanmadı.,platform_core.ai
+The translation requested a tool.,Çeviri bir araç çalıştırmak istedi.,platform_core.ai
+The model returned no valid translation.,Model geçerli bir çeviri döndürmedi.,platform_core.ai
+The translation does not keep the variables of the text. It was not used.,Çeviri metindeki değişkenleri korumadı. Çeviri kullanılmadı.,platform_core.ai
