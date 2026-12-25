@@ -1314,6 +1314,7 @@ Case ID,Vaka Kimliği,PLT Verification Notice
 Event ID,Olay Kimliği,PLT Verification Notice
 Outcome,Sonuç,PLT Verification Notice
 The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüne uymuyor.,
+The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,
 This module is not available.,Bu modül kullanılamıyor.,platform_core.shell
 Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platform_core.api
 The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
