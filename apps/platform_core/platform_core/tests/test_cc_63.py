@@ -86,7 +86,8 @@ class _Site:
 		for field, condition in (filters or {}).items():
 			if isinstance(condition, list | tuple):
 				operator, allowed = condition
-				assert operator == "in"
+				if operator != "in":
+					raise AssertionError(f"Unexpected filter operator {operator!r}.")
 				rows = [row for row in rows if row[field] in allowed]
 			else:
 				rows = [row for row in rows if row[field] == condition]
