@@ -70,6 +70,7 @@ class ClearedCredential(TypedDict):
 class ErrorResponse(TypedDict):
 	error: str
 	fields: NotRequired[list[str]]
+	retry_after: NotRequired[int]
 
 
 class CatalogField(TypedDict):
@@ -160,8 +161,18 @@ def _respond(call, *args, allow_api_key=False):
 		if getattr(frappe.local, "request", None) is not None:
 			frappe.db.rollback(chain=True)
 		frappe.local.response.http_status_code = failure.status
+		body = {"error": failure.code}
 		fields = getattr(failure, "fields", None)
-		return {"error": failure.code, "fields": fields} if fields else {"error": failure.code}
+		if fields:
+			body["fields"] = fields
+		retry_after = getattr(failure, "retry_after", None)
+		if retry_after:
+			# A temporary outage stays visible: the caller learns when to try again (CC-147).
+			body["retry_after"] = retry_after
+			headers = getattr(frappe.local, "response_headers", None)
+			if headers is not None:
+				headers["Retry-After"] = str(retry_after)
+		return body
 
 
 @frappe.whitelist(methods=["POST"])

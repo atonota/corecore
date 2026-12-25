@@ -161,6 +161,20 @@ Ayar varsa geçit pozitif bir tam sayı bekler.
 Geçit geçersiz ayarla çağrı başlatmaz.
 Deneme ortamı `bench serve` kullanır. Temel imaj Gunicorn için 120 saniye ayırır.
 
+### Yanıt önbelleği (CC-152)
+
+Yanıt önbelleği varsayılan olarak kapalıdır.
+Yönetici önbelleği `model_gateway_response_cache_seconds` ayarıyla açar.
+Ayar 1 ile 3600 saniye arasında bir tam sayıdır.
+Geçersiz ayar önbelleği kapalı tutar.
+Geçit önbelleği yalnız yol yetkisini denetledikten sonra okur.
+Önbellek anahtarında site, kullanıcı ve şirket bulunur.
+Anahtarda kullanıcının erişim sürümü de bulunur.
+Erişim sürümü rollerden, şirketten ve yol kurallarından hesaplanır.
+Rol, şirket ya da yol kuralı değişince erişim sürümü de değişir.
+Bu durumda geçit kullanıcının eski girdilerini siler. Sonra sağlayıcıya yeni istek gönderir.
+Büyük dosya parçaları önbelleğe girmez. Her parça kendi kullanım kaydını yazar.
+
 Yönetici, `model_gateway_endpoints` ayarına tam bağlantı adresini ekler.
 Yönetici kendi hizmeti için `local`, dış hizmet için `external` seçer.
 Yönetici yerel adresleri `addresses` listesine tek tek yazar.

@@ -1455,3 +1455,7 @@ Model id the model gateway reported for the suggestion. Unknown means the gatewa
 The model version is not valid.,Model sürümü geçerli değil.,platform_core.ai
 Give a reject reason only for a rejected field.,Reddetme nedenini yalnız reddedilen alan için verin.,platform_core.ai
 The reject reason is not valid.,Reddetme nedeni geçerli değil.,platform_core.ai
+Membership is unavailable.,Şu anda üyelik açılamıyor.,platform_core.identity
+The membership limit has been reached.,Planda boş üyelik kalmadı.,platform_core.identity
+No active plan with a valid membership limit is available.,Üye sınırı geçerli olan etkin bir plan bulunamadı.,platform_core.identity
+The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,

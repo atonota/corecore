@@ -751,6 +751,39 @@ class VersionedPromptTemplateTests(unittest.TestCase):
 			reply = gateway_api.complete("cc-150-route", USER_MESSAGES, limit=64)
 		self.assertEqual(set(reply), {"api", "model", "text", "tool_calls", "usage"})
 
+	def test_cached_answer_carries_the_template_of_the_current_request(self):
+		"""A cached answer (CC-152) never reports the template of an earlier request."""
+		stored = {}
+
+		class _MemorySlot:
+			def __init__(self, route, request, provider_class=None):
+				self.key = repr(request.messages)
+
+			def read(self):
+				answer = stored.get(self.key)
+				return dict(answer) if answer is not None else None
+
+			def write(self, answer):
+				stored[self.key] = dict(answer)
+
+		with CC150Arena("cache.cc-150.localhost") as arena:
+			arena.store_template("first-note", 1, "Same approved prompt.", status="published")
+			arena.store_template("second-note", 1, "Same approved prompt.", status="published")
+			with patch.object(gateway.response_cache, "Slot", _MemorySlot):
+				first = gateway_api.complete("cc-150-route", USER_MESSAGES, limit=64, template_id="first-note")
+				second = gateway_api.complete("cc-150-route", USER_MESSAGES, limit=64, template_id="second-note")
+				plain = gateway_api.complete(
+					"cc-150-route",
+					[{"role": "system", "content": "Same approved prompt."}, *USER_MESSAGES],
+					limit=64,
+				)
+
+		self.assertEqual(len(SamplePromptProvider.recorded_calls), 1)
+		self.assertEqual((first["template_id"], first["template_version"]), ("first-note", 1))
+		self.assertEqual((second["template_id"], second["template_version"]), ("second-note", 1))
+		self.assertEqual(second["text"], first["text"])
+		self.assertEqual(set(plain), {"api", "model", "text", "tool_calls", "usage"})
+
 	def test_malformed_template_inputs_and_missing_placeholders_are_rejected_early(self):
 		with CC150Arena("validation.cc-150.localhost") as arena:
 			arena.store_template(

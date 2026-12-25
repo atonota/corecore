@@ -228,3 +228,25 @@ class BulkJobCase(IntegrationTestCase):
 		self.assertEqual(state["status"], "running")
 		self.assertEqual((state["succeeded_rows"], state["failed_rows"]), (0, 1))
 		self.assertEqual(state["failed_row_keys"], ["row-000"])
+
+	# CC-24: a run that stopped half way frees the job, so a restart resumes at once.
+	def test_interrupted_job_resumes_at_once(self):
+		def stop_at_second_row(row: dict):
+			if row["row_key"] == "row-001":
+				raise Interrupted
+			return self.make_note(row)
+
+		self.failing = set()
+		with self.assertRaises(Interrupted):
+			self.start(rows=self.rows(3), process_row=stop_at_second_row)
+		self.assertIsNone(frappe.db.get_value(JOB_DOCTYPE, self.job_name(), "lock_expires_at"))
+		self.calls.clear()
+		state = self.start(rows=self.rows(3))
+		self.assertEqual(self.calls, ["row-001", "row-002"])
+		self.assertEqual((state["status"], state["succeeded_rows"]), ("done", 3))
+		self.assertEqual(self.notes(), 3)
+		results = bulk.row_results(
+			endpoint=ENDPOINT, key=self.key, organization=ORGANIZATION, account="Administrator"
+		)
+		self.assertEqual([row.row_key for row in results], ["row-000", "row-001", "row-002"])
+		self.assertTrue(all(row.status == "done" and row.result_name for row in results))
