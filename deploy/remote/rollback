@@ -155,7 +155,7 @@ if [[ "$restore" == 1 ]]; then
 fi
 stack "$target" up --detach --wait --wait-timeout 600 --remove-orphans
 if [[ "$mode" == full ]]; then
-    stack "$target" exec -T tenant-web bench --site all set-maintenance-mode off
+    stack "$target" exec -T --user frappe tenant-web bench --site all set-maintenance-mode off
 fi
 switch_link "releases/$(basename "$target")" "$base/backend-current"
 switch_link "releases/$(basename "$failed")" "$base/backend-failed"

@@ -74,6 +74,8 @@ ADMIN_METHOD = (
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
+	# G-27: the press_tr MCP server. press_tr.mcp.access also checks the account and the network.
+	"press_tr.mcp.serve_request",
 	# AJA-136: a System Manager creates a Site Plan price revision.
 	"press_tr.pricing.create_price_revision",
 )
@@ -89,6 +91,8 @@ CUSTOMER_METHODS = (
 	# CC-32: a team admin lists the invitations of the own team and cancels a pending one.
 	"press_tr.api.team.list_invitations",
 	"press_tr.api.team.cancel_invitation",
+	# CC-04: a team owner or team admin opens a company site with a request number.
+	"press_tr.api.site_setup.request_company_site",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -112,6 +116,8 @@ PUBLIC_NAMES = {
 	# CC-32: both are in CUSTOMER_METHODS.
 	"team.list_invitations": "press_tr.api.team.list_invitations",
 	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
+	# CC-04: the panel opens a company site through a neutral name.
+	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 }
 
 

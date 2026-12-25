@@ -1,6 +1,6 @@
 # Atonota Keycloak teması
 
-Bu klasör Keycloak'ın giriş ve e-posta ekranlarını Atonota markasıyla giydirir. Tema Keycloak'ın kendi tema yapısıyla kurulur (proje kaydı O-4). Keycloakify kullanılmaz.
+Bu klasör Keycloak'ın giriş ekranlarını Atonota markasıyla giydirir. Tema Keycloak'ın kendi tema yapısıyla kurulur (proje kaydı O-4). Keycloakify kullanılmaz.
 
 Hedef sürüm Keycloak 26.8.2 sürümüdür. Giriş teması `keycloak.v2` temasından türer.
 
@@ -9,7 +9,6 @@ Hedef sürüm Keycloak 26.8.2 sürümüdür. Giriş teması `keycloak.v2` temas�
 | Klasör | İçerik |
 | --- | --- |
 | `login/` | Giriş teması. Giriş, kayıt, parola sıfırlama, TOTP ve passkey ekranlarını kapsar. |
-| `email/` | E-posta teması. |
 | `account/` | Hesap konsolu teması. Kullanıcı parolasını, ikinci doğrulamasını ve oturumlarını bu ekranda yönetir. |
 | `account-provider/` | Hesap konsolunun küçük sunucu eklentisi. Hesap silme bağlantısını yalnız müşteriye ekler. |
 | `common/` | Ortak dosyaların yansız adresi. Dosya kopyalamaz, sunucunun ortak temasından türer. |
@@ -20,10 +19,10 @@ TOTP, telefondaki doğrulama uygulamasının ürettiği tek kullanımlık koddur
 
 ## Temayı Keycloak'a koyma
 
-1. `login/`, `email/`, `account/` ve `common/` klasörlerini imaja kopyalayın. Hedef yol `/opt/keycloak/themes/identity/` olur.
+1. `login/`, `account/` ve `common/` klasörlerini imaja kopyalayın. Hedef yol `/opt/keycloak/themes/identity/` olur.
    Sonra `login-style/build.sh` betiğinin çıktısını `login/resources/` klasörünün üstüne kopyalayın.
 2. Realm'de giriş temasını `identity` yapın.
-3. Realm'de e-posta temasını `identity` yapın.
+3. Realm'de e-posta temasını `atonota` yapın. Bu tema Keycloakify arşivindedir.
 4. Realm'de hesap konsolu temasını `identity` yapın.
 5. Marka adını `IDENTITY_BRAND_NAME` değişkeniyle verin. Ayrıntı “Marka adı” bölümündedir.
 
@@ -110,7 +109,7 @@ Görsel dilin ana kararları şunlardır:
 
 ## E-posta teması
 
-E-posta teması `email/` klasöründedir. Tema dört e-postayı kapsar:
+E-posta teması Keycloakify arşivine taşındı (AJA-4511). Kaynak klasör `identity/keycloak/keycloakify/src/email` klasörüdür. Realm'deki tema adı `atonota` olur. Deneme ortamı da aynı arşivi kullanır. Eski kurulumlar `identity` adıyla aynı şablonları kullanabilir. Tema dört e-postayı kapsar:
 
 | E-posta | Şablon |
 | --- | --- |
@@ -122,7 +121,8 @@ E-posta teması `email/` klasöründedir. Tema dört e-postayı kapsar:
 Sihirli bağlantı, parola yazmadan oturum açtıran e-posta bağlantısıdır. Bu e-postayı `cloudflightio/keycloak-magic-link` eklentisi gönderir. Eklentiyi kimlik-realm işi seçti.
 
 - Her e-postanın HTML ve düz metin sürümü vardır.
-- Ortak düzen `email/html/template.ftl` dosyasındadır. Renk ve yazı değerleri bu dosyanın başındadır.
+- Ortak düzen `html/template.ftl` dosyasındadır. Renk ve yazı değerleri ortak tasarım dosyasından gelir.
+- Değerleri `design/shared/build-css.mjs` betiği yazar. Betik yalnız `tokens:start` ile `tokens:end` arasını değiştirir.
 - E-posta dış betik, dış stil, dış yazı tipi ve dış görsel çağırmaz. Stil satır içidir.
 - Düğmenin altında bağlantının düz hâli de durur. Düğme çalışmazsa kullanıcı adresi kopyalar.
 - Düz adres satırı harf arasından kırılır. Bu açık bir istisnadır. Adres sözcük değildir ve 320 piksele başka yolla sığmaz.
@@ -300,7 +300,7 @@ Komutları deponun kökünden çalıştırın. Container ortamı Colima'dır ve 
 2. Ortamı açın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh up`
 3. Portları bu bilgisayara taşıyın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh tunnel`
 4. Tema dosyası değişince dosyaları kopyalayın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh sync`
-   Yalnız bir bölümü kopyalamak için `sync login`, `sync email` ya da `sync account` yazın.
+   Tek bölümü kopyalamak için `sync login` veya `sync account` yazın. E-posta değişince tema imajını yeniden derleyin.
 5. İş bitince ortamı kapatın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh down`
 
 Ortamı `colima` profilinde açmak için komutun önüne `FS_COLIMA_PROFILE=default` yazın. Önce `colima ssh -- free -g` ile en az 2 GB boş bellek ölçün.
@@ -323,6 +323,53 @@ Bu özellikler konsolun menüsüne yeni satırlar ekler. Bu yüzden ayrı realm'
 Realm'i test başlarken `tests/helpers.ts` kurar. Kaynak `realm/theme-test-realm.json` dosyasıdır. Ek ayarlar `realm/theme-features.json` dosyasındadır. Kuruluşlar açık olunca Keycloak önce e-postayı, sonra parolayı ayrı ekranda ister.
 
 Playwright 4 işçiyle koşar. Temiz ortamda dört işçi realm'i aynı anda kurmak ister. Kurulumu yalnız bir işçi tamamlar. Keycloak öteki işçilere 409 ya da 500 yanıtı verir. Bu yüzden kurulum hata yanıtına bakmaz. Kurulum sonucu sunucuda arar. Sonuç henüz yoksa kurulum kısa süre bekler ve yeniden bakar.
+
+## Yeni giriş temasıyla deneme
+
+Bu bölüm AJA-4507 işinde yazıldı. İş, Keycloakify karar notunun P3 parçasıdır.
+
+Deneme imajı iki giriş temasını da taşır:
+
+- `identity` bugünkü temadır.
+- `atonota` yeni temadır. Keycloakify ile yazıldı. Kaynağı `identity/keycloak/keycloakify` klasöründedir.
+
+Keycloakify, Keycloak ekranlarını React ile yazmayı sağlayan bir araçtır. İmaj yeni temanın arşivini derleme sırasında üretir. Arşiv `/opt/keycloak/providers/` klasörüne girer.
+
+Deneme realm'inin teması `IDENTITY_LOGIN_THEME` değişkeninden gelir. Değişken yoksa tema `identity` olur. Yeni temayı seçmek için ortamı şöyle açın:
+
+```bash
+IDENTITY_LOGIN_THEME=atonota identity/keycloak/themes/identity/test/bin/theme-dev.sh up
+```
+
+Betik değeri `test/.env` dosyasına yazar. Testler değeri bu dosyadan okur. Betik başka bir değeri kabul etmez.
+
+Realm dosyası bugünkü temayı seçer. Ortam açılınca betik temayı Keycloak'ın yönetim aracıyla değiştirir. Betik `master` dışındaki bütün realm'leri değiştirir. Testlerin kurduğu realm'ler de seçilen temayı alır.
+
+- Testlerin hepsi iki temada da koşar.
+- `tests/server-trace.spec.ts` yeni temanın kapısıdır. Kapı, birleştirmeden önce geçmesi gereken denetimdir.
+- `tests/security.spec.ts` içindeki iki XSS denemesi de iki temada koşar.
+- CI'daki `new-theme-tests` işi bu iki dosyayı yeni temayla koşar.
+- Öteki testlerin çoğu bugünkü temanın kimlik adlarını okur. Bazıları yeni temada henüz olmayan sayfaları açar. Bu testler P4, P5 ve P6 parçalarında yeni temaya uyar.
+
+### Keycloak izi
+
+Kişi giriş ekranına bakınca Keycloak'ı tanımamalıdır. `tests/server-trace.spec.ts` dört ekranı tarar:
+
+1. giriş,
+2. hatalı giriş,
+3. kayıt,
+4. parola sıfırlama.
+
+Test her ekranda dört yere bakar:
+
+1. her öğenin sınıf adı ve kimliği,
+2. sayfanın kullandığı stil dosyalarının adresi ve kuralları,
+3. sayfanın yüklediği her dosyanın adresi,
+4. görünen yazı, sayfa başlığı ve alanların ipucu yazıları.
+
+Yasak adlar `tests/banned-words.ts` dosyasında yalnız SHA-256 özetiyle durur. Liste `tests/white-label.spec.ts` testinin listesiyle aynıdır. Stil dosyalarındaki açıklama satırları taranmaz, çünkü ekranda görünmez.
+
+Bugünkü tema bu testte düşer. Örneğin sayfa hazır bileşen setinin stil kurallarını yükler. Yeni tema testi geçer.
 
 ## Testler
 
@@ -367,7 +414,9 @@ NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c ident
 | `tests/features-realm.spec.ts` | İkinci deneme realm'inin kurulumu, aynı anda başlayan dört çağrıda hata vermez. Test kendi geçici realm'ini kurar ve sonunda siler. |
 | `tests/realm-settings.spec.ts` | Keycloak'ın silme eylemi yanlışlıkla açılsa da konsol onu sunmaz. Test bu yanlış ayarı ayrı bir realm'de kurar. Adı `theme-test-delete-action-on` olur. Asıl deneme realm'inin ayarını hiçbir test değiştirmez. |
 | `tests/identity-safety.spec.ts` | Türkçe kurtarma ekranı ve klavye, kişisel verinin adreslere taşınmaması ve başarısız girişte zararlı içeriğin kaçışı |
-| `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi |
+| `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi. XSS denemeleri iki temada da koşar. |
+| `tests/server-trace.spec.ts` | Dört giriş ekranında Keycloak izi aranır. Bugünkü temada düşer, yeni temada geçer. |
+| `tests/banned-words.ts` | Yasak ad tarayıcısı. `white-label.spec.ts` ve `server-trace.spec.ts` kullanır. |
 | `tests/brand.spec.ts` | Marka adı değişkenden gelir: giriş, e-posta, hesap konsolu ve kaynak denetimi |
 | `tests/password-autocomplete.spec.ts` | Parola formlarında kullanıcı adı alanı ve `autocomplete` değerleri |
 | `tests/visual.spec.ts` | Bağımsız inceleme için ekran görüntüsü üretimi. Görüntü alınırken parola alanı boş olmalıdır. |

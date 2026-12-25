@@ -8,7 +8,8 @@
  "field_order": [
   "issuer",
   "subject",
-  "user"
+  "user",
+  "last_token_iat"
  ],
  "fields": [
   {
@@ -41,11 +42,20 @@
    "options": "User",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.",
+   "fieldname": "last_token_iat",
+   "fieldtype": "Long Int",
+   "label": "Last Token Issued At",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-22 10:00:00.000000",
+ "modified": "2026-12-22 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "PLT Identity Link",

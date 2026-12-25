@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-// Atonota giriş temasının testleri. Firefox bilinçli olarak yoktur (kalıcı proje kuralı).
-// Önce `bin/theme-dev.sh up` ve `bin/theme-dev.sh tunnel` çalışmalıdır.
+// Tests for the Atonota sign-in theme. Firefox is left out on purpose (standing project rule).
+// Run `bin/theme-dev.sh up` and `bin/theme-dev.sh tunnel` first.
 const viewports = {
   '320': { width: 320, height: 568 },
   '360': { width: 360, height: 740 },
@@ -14,8 +14,8 @@ const viewports = {
   '1366': { width: 1366, height: 768 },
 } as const;
 
-// Akış ve klavye testleri yalnız 320, masaüstü ve 1366 görünümünde koşar.
-// @matrix etiketli yerleşim testleri bütün görünümlerde koşar.
+// Flow and keyboard tests run only in the 320, desktop and 1366 views.
+// Layout tests tagged @matrix run in every view.
 const fullRun = new Set(['320', 'desktop', '1366']);
 
 export default defineConfig({

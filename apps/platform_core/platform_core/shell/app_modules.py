@@ -1,7 +1,14 @@
 """Build the application manifest from the current site's installed apps."""
 
+import math
+import re
+import sys
 import unicodedata
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
+from types import MappingProxyType
 from typing import Protocol
 
 import frappe
@@ -132,13 +139,75 @@ def _handler(app: str, action: str) -> str | None:
 	return path
 
 
+# CC-180: a module may keep older forms of an action. It declares one handler per version in
+# `app_module_action_versions`, for example `{"list_tags": {"1": "etiket.api.list_tags_v1"}}`.
+# The request names the version. The name must match a declared key exactly. There is no fallback.
+VERSIONS_HOOK = "app_module_action_versions"
+_VERSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
+
+
+def _versioned_handler(app: str, action: str, version: str) -> str | None:
+	"""Return the dotted path the module declares for this version of the action, or None."""
+	if not _VERSION_NAME.fullmatch(version):
+		return None
+	declared = frappe.get_hooks(VERSIONS_HOOK, app_name=app)
+	versions = declared.get(action) if isinstance(declared, dict) else None
+	path = versions.get(version) if isinstance(versions, dict) else None
+	if isinstance(path, list):
+		path = path[-1] if path else None
+	if not isinstance(path, str) or not path.startswith(f"{app}."):
+		return None
+	return path
+
+
+# CC-61: a module permission lives in the module's name space. The module declares a short name in
+# `app_module_action_permissions`, for example `{"list_tags": "okuma"}`. The core joins it with the
+# module name, so the user needs the role "etiket.okuma". A permission of another module is refused.
+PERMISSION_HOOK = "app_module_action_permissions"
+_PERMISSION_NAME = re.compile(r"[a-z][a-z0-9_]*")
+_UNDECLARED = object()
+
+
+def qualified_permission(app: str, name) -> str | None:
+	"""Join the module name and a permission name. Return None for a foreign or invalid name."""
+	if not isinstance(app, str) or not isinstance(name, str):
+		return None
+	module, dot, local = name.rpartition(".")
+	if dot and module != app:
+		return None
+	if not _PERMISSION_NAME.fullmatch(local):
+		return None
+	return f"{app}.{local}"
+
+
+def _declared_permission(app: str, action: str):
+	"""Return the permission name the module declares for the action, or _UNDECLARED."""
+	declared = frappe.get_hooks(PERMISSION_HOOK, app_name=app)
+	if not isinstance(declared, dict) or action not in declared:
+		return _UNDECLARED
+	name = declared[action]
+	if isinstance(name, list):
+		name = name[-1] if name else None
+	return name
+
+
+def _check_module_permission(app: str, action: str) -> None:
+	"""Compare the module's full permission name with the session user's roles on the server."""
+	declared = _declared_permission(app, action)
+	if declared is _UNDECLARED:
+		return
+	permission = qualified_permission(app, declared)
+	if permission is None or permission not in frappe.get_roles(frappe.session.user):
+		_deny()
+
+
 class InstalledModule:
 	"""Authorize a site-local action or a change to the current site's configuration."""
 
 	def __init__(self, app: str) -> None:
 		self.app = app
 
-	def check_permission(self, operation: str, action: str | None = None):
+	def check_permission(self, operation: str, action: str | None = None, version: str | None = None):
 		app = self.app
 		if operation == "configure":
 			frappe.only_for("System Manager")
@@ -148,9 +217,15 @@ class InstalledModule:
 			return
 		if operation != "call" or app in closed_modules():
 			_deny()
-		path = _handler(app, action) if isinstance(action, str) else None
+		if not isinstance(action, str):
+			path = None
+		elif version is None:
+			path = _handler(app, action)
+		else:
+			path = _versioned_handler(app, action, version) if isinstance(version, str) else None
 		if path is None:
 			_deny()
+		_check_module_permission(app, action)
 		function = frappe.get_attr(path)
 		if getattr(function, "__module__", "").partition(".")[0] != app:
 			_deny()
@@ -161,6 +236,44 @@ class InstalledModule:
 		if not is_system_user() and not website_method_allowed(function):
 			_deny()
 		return function
+
+
+# CC-58: a module action runs in this process. The request becomes one typed command first.
+@dataclass(frozen=True, slots=True)
+class ModuleCommand:
+	"""One request for an action of an installed module. The values cannot change after it is built."""
+
+	module: str
+	action: str
+	params: Mapping[str, object] = field(default_factory=dict)
+	# CC-180: the handler version the client asks for. None runs the unversioned handler.
+	version: str | None = None
+
+	def __post_init__(self) -> None:
+		if not isinstance(self.module, str) or not isinstance(self.action, str):
+			_deny()
+		if self.version is not None and not isinstance(self.version, str):
+			_deny()
+		if not isinstance(self.params, Mapping) or not all(isinstance(key, str) for key in self.params):
+			_deny()
+		object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
+
+
+class LocalModuleDispatcher:
+	"""Run the registered handler of a module directly. No HTTP request leaves the server."""
+
+	def check_permission(self, command: ModuleCommand):
+		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
+		return InstalledModule(command.module).check_permission("call", command.action, command.version)
+
+	def run(self, module_action, command: ModuleCommand):
+		"""Call the checked handler directly with the command's values."""
+		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
+		return module_action(**frappe.get_newargs(module_action, dict(command.params)))
+
+	def dispatch(self, command: ModuleCommand):
+		"""Check and run one command in this process. Server code of a module may call this too."""
+		return self.run(self.check_permission(command), command)
 
 
 def set_state(app: str, enabled: bool) -> dict:
@@ -206,3 +319,343 @@ def refuse_closed_module_insert(doc, method=None) -> None:
 		return
 	if app in closed:
 		_deny()
+
+
+# CC-56: a module declares its setup steps in `app_module_setup_steps`, for example
+# `app_module_setup_steps = {"default-tags": "notes.setup.create_default_tags"}`.
+# The key is the step's fixed id. The core writes one success record per step in the site database.
+SETUP_HOOK = "app_module_setup_steps"
+# The success records are DefaultValue rows under this parent. The core adds no business doctype.
+SETUP_LEDGER_PARENT = "__app_module_setup"
+
+
+def _setup_key(app: str, step_id: str) -> str:
+	return f"{app}:{step_id}"
+
+
+class SetupLedger:
+	"""Success records of module setup steps in the current site's database."""
+
+	def is_done(self, app: str, step_id: str) -> bool:
+		# A step that has never run has no ledger row to lock. Serialize its first
+		# run on an existing site row, even if workers do not share a filesystem.
+		if not frappe.db.get_value("DocType", "DefaultValue", "name", for_update=True):
+			_deny()
+		# A locking read sees the latest committed row, even inside an older transaction.
+		filters = {"parent": SETUP_LEDGER_PARENT, "defkey": _setup_key(app, step_id)}
+		return bool(frappe.db.get_value("DefaultValue", filters, "name", for_update=True))
+
+	def mark_done(self, app: str, step_id: str) -> None:
+		# The endpoint already allowed only the System Manager. The row is a core setup record.
+		frappe.get_doc(
+			{
+				"doctype": "DefaultValue",
+				"parent": SETUP_LEDGER_PARENT,
+				"parenttype": "__default",
+				"parentfield": "system_defaults",
+				"defkey": _setup_key(app, step_id),
+				"defvalue": "done",
+			}
+		).db_insert()
+
+	def commit(self) -> None:
+		frappe.db.commit()
+
+	def rollback(self) -> None:
+		frappe.db.rollback()
+
+
+def _setup_steps(app: str) -> list[tuple[str, str]]:
+	"""Return the declared steps in order. A step that points outside the module is refused."""
+	declared = frappe.get_hooks(SETUP_HOOK, app_name=app)
+	if not isinstance(declared, dict):
+		return []
+	steps = []
+	seen: set[str] = set()
+	for raw_id, path in declared.items():
+		if isinstance(path, list):
+			path = path[-1] if path else None
+		if not isinstance(raw_id, str) or not isinstance(path, str) or not path.startswith(f"{app}."):
+			_deny()
+		step_id = normalize_entry_id(raw_id)
+		if not step_id or step_id in seen:
+			continue
+		seen.add(step_id)
+		steps.append((step_id, path))
+	return steps
+
+
+class ModuleSetup:
+	"""Run the setup steps of one module once. The ledger comes through the constructor."""
+
+	def __init__(self, ledger: SetupLedger) -> None:
+		if ledger is None:
+			raise TypeError("ModuleSetup needs a setup ledger.")
+		self._ledger = ledger
+
+	def run(self, app: str) -> dict:
+		if (
+			not isinstance(app, str)
+			or app in ALWAYS_OPEN
+			or app not in _installed()
+			or app in closed_modules()
+		):
+			_deny()
+		steps = []
+		for step_id, path in _setup_steps(app):
+			function = frappe.get_attr(path)
+			if getattr(function, "__module__", "").partition(".")[0] != app:
+				_deny()
+			steps.append((step_id, function))
+		results = []
+		# Two calls at the same time wait for each other. The second one sees the success record.
+		with filelock(CLOSED_KEY):
+			if app in _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY)):
+				_deny()
+			for step_id, function in steps:
+				if self._ledger.is_done(app, step_id):
+					results.append({"id": step_id, "status": "skipped"})
+					continue
+				try:
+					function()
+					self._ledger.mark_done(app, step_id)
+					self._ledger.commit()
+				except BaseException:
+					# An interrupted step leaves no success record and none of its own writes.
+					self._ledger.rollback()
+					raise
+				results.append({"id": step_id, "status": "ran"})
+		return {"module": app, "steps": results}
+
+
+# CC-57: each module keeps its own settings. A module declares its setting names and defaults in
+# the `app_module_settings` dict of its own hooks.py. A stored value lives in site_config.json under
+# a key that carries the site and the module name, for example "alfa.example:notes:color".
+SETTINGS_KEY = "app_module_settings"
+SETTING_NAME = re.compile("[a-z][a-z0-9_]{0,63}")
+MAX_TEXT_LENGTH = 140
+
+
+def _plain_value(setting_value) -> bool:
+	if isinstance(setting_value, str):
+		return len(setting_value) <= MAX_TEXT_LENGTH
+	if isinstance(setting_value, float):
+		return math.isfinite(setting_value)
+	return setting_value is None or isinstance(setting_value, bool | int)
+
+
+def _declared_settings(app: str) -> dict:
+	"""Return the defaults that the module itself declares. Another app's declaration is never read."""
+	declared = frappe.get_hooks(SETTINGS_KEY, app_name=app)
+	if not isinstance(declared, dict):
+		return {}
+	defaults = {}
+	for name, values in declared.items():
+		# Frappe turns each dict value into a list. The last declaration wins, as for other hooks.
+		default = values[-1] if isinstance(values, list) and values else None
+		if isinstance(name, str) and SETTING_NAME.fullmatch(name) and _plain_value(default):
+			defaults[name] = default
+	return defaults
+
+
+def setting_key(site: str, app: str, name: str) -> str:
+	"""Return the stored key of one setting of one module on one site."""
+	return f"{site}:{app}:{name}"
+
+
+def _read_setting(site: str, app: str, name: str):
+	"""Return the stored value or the module's own default. An undeclared name returns None."""
+	defaults = _declared_settings(app)
+	if not isinstance(name, str) or name not in defaults:
+		return None
+	stored = frappe.conf.get(SETTINGS_KEY)
+	key = setting_key(site, app, name)
+	if isinstance(stored, dict) and key in stored and _plain_value(stored[key]):
+		return stored[key]
+	return defaults[name]
+
+
+def _calling_app(depth: int) -> str:
+	"""Return the package name of the code `depth` frames above the function that asks."""
+	caller = sys._getframe(depth + 1).f_globals.get("__name__", "")
+	return caller.partition(".")[0] if isinstance(caller, str) else ""
+
+
+def _readable(app: str) -> bool:
+	return bool(app) and app not in ALWAYS_OPEN and app in _installed() and app not in closed_modules()
+
+
+class ModuleSettingsReader(tuple):
+	"""Read the settings of one module on one site. It cannot write and it cannot be changed.
+
+	The module and the site are the two items of a tuple, so no code can rebind them.
+	"""
+
+	__slots__ = ()
+
+	def __new__(cls, app: str, site: str):
+		return super().__new__(cls, (app, site))
+
+	def __init_subclass__(cls, **kwargs) -> None:
+		raise TypeError("ModuleSettingsReader cannot be subclassed.")
+
+	@property
+	def app(self) -> str:
+		return tuple.__getitem__(self, 0)
+
+	@property
+	def site(self) -> str:
+		return tuple.__getitem__(self, 1)
+
+	def get(self, name: str):
+		"""Return the stored value or the module's own default. An undeclared name returns None.
+
+		Only the module's own code on the current site may read. A reader handed to another module is refused.
+		"""
+		app, site = self.app, self.site
+		if _calling_app(1) != app or site != frappe.local.site or not _readable(app):
+			_deny()
+		return _read_setting(site, app, name)
+
+
+class ModuleSettings:
+	"""Change the settings of one module on one site. Each write checks the caller and the module again."""
+
+	def __init__(self, app: str, site: str) -> None:
+		self.app = app
+		self.site = site
+
+	def _check_write(self) -> None:
+		"""Allow only the System Manager, on the current site, for an installed module."""
+		InstalledModule(self.app).check_permission("configure")
+		if not isinstance(self.site, str) or self.site != frappe.local.site:
+			_deny()
+
+	def set(self, name: str, setting_value) -> dict:
+		"""Store one declared setting of this module. Settings of other modules stay as they are."""
+		# Refuse an unauthorized caller before it can wait on the lock.
+		self._check_write()
+		# set_state and ModuleSetup use the same lock. All of them rewrite site_config.json,
+		# so one lock keeps a module state change and a setting change from losing each other.
+		with filelock(CLOSED_KEY):
+			app, site = self.app, self.site
+			self._check_write()
+			# The module may have been closed while this call waited for the lock.
+			config = frappe.get_site_config(cached=False)
+			if app in _app_names(config.get(CLOSED_KEY)):
+				_deny()
+			if not isinstance(name, str) or name not in _declared_settings(app):
+				frappe.throw(_("This module has no such setting."), frappe.ValidationError)
+			if not _plain_value(setting_value):
+				frappe.throw(
+					_("The setting value must be short text, a number or true or false."), frappe.ValidationError
+				)
+			stored = config.get(SETTINGS_KEY)
+			settings = dict(stored) if isinstance(stored, dict) else {}
+			settings[setting_key(site, app, name)] = setting_value
+			update_site_config(SETTINGS_KEY, settings, validate=False)
+		return {"module": app, "key": name, "value": setting_value}
+
+
+def module_settings() -> ModuleSettingsReader:
+	"""Return a read-only view of the settings of the module whose code calls this function.
+
+	The caller cannot name another module. The core reads the package name of the calling code.
+	The returned object has no write method, and its module cannot be changed.
+	"""
+	app = _calling_app(1)
+	if not _readable(app):
+		_deny()
+	return ModuleSettingsReader(app, frappe.local.site)
+
+
+# CC-59: a module event waits in memory until the transaction commits.
+EVENT_LISTENERS_HOOK = "module_event_listeners"
+EVENT_NAME = re.compile("[a-z][a-z0-9_]{0,63}")
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleEvent:
+	"""One thing that happened in a module. The values cannot change after it is built."""
+
+	module: str
+	name: str
+	payload: Mapping[str, object] = field(default_factory=dict)
+
+	def __post_init__(self) -> None:
+		if not isinstance(self.module, str) or not isinstance(self.name, str):
+			_deny()
+		if not EVENT_NAME.fullmatch(self.name):
+			frappe.throw(_("The event name is not valid."), frappe.ValidationError)
+		if not isinstance(self.payload, Mapping) or not all(isinstance(key, str) for key in self.payload):
+			frappe.throw(_("Event payload must be an object."), frappe.ValidationError)
+		object.__setattr__(self, "payload", MappingProxyType(dict(self.payload)))
+
+	@property
+	def key(self) -> str:
+		"""The name listeners use, for example "etiket.tag_added"."""
+		return f"{self.module}.{self.name}"
+
+
+def _listener_paths(app: str, key: str) -> list[str]:
+	"""Return the listeners app `app` declares for the event. Each path must be the app's own code."""
+	declared = frappe.get_hooks(EVENT_LISTENERS_HOOK, app_name=app)
+	paths = declared.get(key) if isinstance(declared, dict) else None
+	if isinstance(paths, str):
+		paths = [paths]
+	if not isinstance(paths, list):
+		return []
+	return [path for path in paths if isinstance(path, str) and path.startswith(f"{app}.")]
+
+
+class ModuleEventBus:
+	"""Hold module events for the open transaction. Hand them to listeners only after a commit.
+
+	Each event is queued on the transaction's after_commit list. A rollback empties that list,
+	so the event of a rolled back record never reaches a listener.
+	A rollback to a savepoint keeps the list. The outer transaction decides.
+	"""
+
+	def __init__(self, transaction) -> None:
+		self.transaction = transaction
+
+	def publish(self, event: ModuleEvent) -> ModuleEvent:
+		"""Keep the event in memory until the transaction commits."""
+		if not isinstance(event, ModuleEvent) or self.transaction is None:
+			_deny()
+		self.transaction.after_commit.add(partial(self.deliver, event))
+		return event
+
+	def listeners(self, event: ModuleEvent) -> list:
+		"""Return the listeners of the event in installed, open modules, in install order."""
+		closed = closed_modules()
+		found = []
+		for app in frappe.get_installed_apps(_ensure_on_bench=True):
+			if app in closed:
+				continue
+			for path in _listener_paths(app, event.key):
+				function = frappe.get_attr(path)
+				if getattr(function, "__module__", "").partition(".")[0] == app:
+					found.append(function)
+		return found
+
+	def deliver(self, event: ModuleEvent) -> None:
+		"""Give the committed event to each listener once. A failing listener does not stop the others."""
+		for listener in self.listeners(event):
+			try:
+				listener(event)
+			except Exception:
+				# The record is already committed. The error is logged and the next listener runs.
+				frappe.log_error(title=f"Module event listener failed: {event.key}")
+
+
+def publish_module_event(name: str, payload: Mapping[str, object] | None = None) -> ModuleEvent:
+	"""Publish an event of the module whose code calls this function.
+
+	The caller cannot name another module. The core reads the package name of the calling code.
+	Listeners receive the event only after the current transaction commits.
+	"""
+	app = _calling_app(1)
+	if not _readable(app):
+		_deny()
+	return ModuleEventBus(frappe.db).publish(ModuleEvent(app, name, payload or {}))

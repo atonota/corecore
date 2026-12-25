@@ -30,6 +30,14 @@
   code: ptr_exchange_rate
   doctype: PTR Exchange Rate
   definition_tr: Bu kayıt günlük dolar ve Türk lirası kurunu saklar.
+- term_tr: Press MCP
+  code: press_tr_mcp
+  scope: press_tr module
+  definition_tr: Bu modül press_tr MCP sunucusunun kayıtlarını tutar.
+- term_tr: Press MCP çağrısı
+  code: ptr_mcp_call
+  doctype: PTR MCP Call
+  definition_tr: Bu kayıt MCP sunucusuna gelen bir çağrıyı tutar. Reddedilen istek de bir kayıt olur.
 - term_tr: Keycloak kuruluş kimliği
   code: custom_ptr_keycloak_org_id
   scope: Team Custom Field
@@ -46,6 +54,10 @@
   code: ptr_iyzico_webhook_log
   doctype: PTR Iyzico Webhook Log
   definition_tr: Bu kayıt imzalı bir iyzico bildirimini tutar. Aynı bildirim ikinci kez işlenmez.
+- term_tr: şirket sitesi kurulum isteği
+  code: ptr_site_setup_request
+  doctype: PTR Site Setup Request
+  definition_tr: Bu kayıt bir ekibin şirket sitesi kurulum isteğini tutar. Aynı istek numarası ikinci site açmaz.
 - term_tr: iyzico ödemesi
   code: iyzico
   scope: press_tr module

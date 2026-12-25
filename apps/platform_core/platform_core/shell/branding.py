@@ -37,3 +37,15 @@ def read_branding() -> dict:
 		"logo_url": safe_logo(stored.get("logo")),
 		"primary_color": safe_color(stored.get("primary_color")),
 	}
+
+
+def site_branding() -> dict:
+	"""Brand of the current site through the site cache (CC-196).
+
+	A brand change on this site raises its cache version, so the next request reads the new brand.
+	A change on another site leaves this copy alone. The caller gets its own copy.
+	"""
+	# Imported here: the brand record controllers import this module without the cache.
+	from platform_core.shell.cache import site_cache
+
+	return dict(site_cache.get(DOCTYPE, read_branding))

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Tema deneme ortamını yönetir. Sahibi kimlik-tema işidir.
-# Kullanım: theme-dev.sh up | build | sync | tunnel | tunnel-close | down | env
-#   up    Container'ları var olan imajla açar. Keycloak hazır olana kadar bekler.
-#   build İmajı derler. Disk dar olduğu için yalnız imaj yokken çalıştırın.
-#   sync  Tema dosyalarını çalışan container'a kopyalar. Yeniden derleme gerekmez.
-#         "sync login", "sync email", "sync account" ya da "sync common" yalnız o bölümü kopyalar.
-#   tunnel Keycloak ve Mailpit portlarını ssh tüneliyle bu bilgisayara taşır.
-#   tunnel-close Tüneli kapatır.
-#   down  Tüneli ve container'ları kapatır. Birimleri silmez.
-#   env   .env dosyasını üretir ve yolunu yazar.
+# Manages the theme test environment. Owned by the kimlik-tema work stream.
+# Usage: theme-dev.sh up | build | sync | tunnel | tunnel-close | down | env
+#   up    Starts the containers with the existing image. Waits until Keycloak is ready.
+#   build Builds the image. The disk is short of space, so run it only when the image is missing.
+#   sync  Copies the theme files into the running container. No rebuild is needed.
+#         "sync login", "sync account" or "sync common" copies only that part.
+#   tunnel Brings the Keycloak and Mailpit ports to this computer over an ssh tunnel.
+#   tunnel-close Closes the tunnel.
+#   down  Closes the tunnel and the containers. Does not delete volumes.
+#   env   Creates the .env file and prints its path.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -52,14 +52,27 @@ replace_env() {
   fi
 }
 
+# Login theme of the test realm. Only the two known theme names are accepted.
+login_theme() {
+  local value="${IDENTITY_LOGIN_THEME:-identity}"
+  case "$value" in
+    identity | atonota) printf '%s' "$value" ;;
+    *)
+      echo "IDENTITY_LOGIN_THEME must be identity or atonota." >&2
+      exit 2
+      ;;
+  esac
+}
+
 # Writes the .env file. Every start of the environment gets new secrets for the made-up test users.
 # All random values are created and checked first. The file changes only when every value exists.
 write_env() {
-  local test_password test_totp_secret admin_password content
+  local test_password test_totp_secret admin_password content theme
+  theme="$(login_theme)"
   random_value test_password
   random_value test_totp_secret
   if [[ -f "$env_file" ]]; then
-    content="$(grep -v -E '^IDENTITY_TEST_(PASSWORD|TOTP_SECRET)=' "$env_file" || true)"
+    content="$(grep -v -E '^(IDENTITY_TEST_(PASSWORD|TOTP_SECRET)|IDENTITY_LOGIN_THEME)=' "$env_file" || true)"
     if ! grep -q '^IDENTITY_BRAND_NAME=' <<< "$content"; then
       content+=$'\n'"IDENTITY_BRAND_NAME=Sample Brand"
     fi
@@ -77,6 +90,7 @@ KC_BOOTSTRAP_ADMIN_PASSWORD=$admin_password
 IDENTITY_BRAND_NAME=Sample Brand
 IDENTITY_ACCOUNT_DELETION_URL=http://press.localhost:$((base + 3))/account/delete"
   fi
+  content+=$'\n'"IDENTITY_LOGIN_THEME=$theme"
   content+=$'\n'"IDENTITY_TEST_PASSWORD=$test_password"
   content+=$'\n'"IDENTITY_TEST_TOTP_SECRET=$test_totp_secret"
   replace_env "$content"
@@ -91,11 +105,36 @@ ensure_env_file() {
 
 compose() { docker compose --env-file "$env_file" -f "$here/compose.yaml" "$@"; }
 
+# Selects the login theme of the test realm (AJA-4507). The realm file keeps the current theme "identity".
+# The admin tool in the container sets the theme of every realm except master after every start.
+# A running container keeps its realms, so the theme is set in both directions, also back to "identity".
+# The admin password stays in the container environment. It is not written to the command line of this computer.
+select_login_theme() {
+  local theme cid
+  theme="$(env_value IDENTITY_LOGIN_THEME)"
+  cid="$(compose ps -q keycloak)"
+  # shellcheck disable=SC2016 # The variables expand in the container, not here.
+  docker exec "$cid" bash -c '
+    set -euo pipefail
+    kcadm=/opt/keycloak/bin/kcadm.sh
+    $kcadm config credentials --config /tmp/kcadm.config --server "http://127.0.0.1:$KC_HTTP_PORT" \
+      --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+    # The tests create more realms through the API. A running container keeps them, so they change too.
+    for realm in $($kcadm get realms --config /tmp/kcadm.config --fields realm --format csv --noquotes); do
+      if [[ "$realm" != "master" ]]; then
+        $kcadm update "realms/$realm" --config /tmp/kcadm.config -s "loginTheme=$1"
+      fi
+    done
+    rm -f /tmp/kcadm.config
+  ' select-theme "$theme"
+  echo "The test realms use the login theme $theme."
+}
+
 tunnel_pid="$here/.tunnel.pid"
 
 tunnel_open() {
-  # colima-factory profilinin port yönlendirmesi bozuk. Yeni portlar bu bilgisayara açılmaz.
-  # Bu işlev sanal makineye ayrı bir ssh bağlantısı açar. Colima'nın kendi bağlantısına dokunmaz.
+  # The port forwarding of the colima-factory profile is broken. New ports do not open on this computer.
+  # This function opens a separate ssh connection to the virtual machine. It does not touch Colima's own connection.
   # The .env file is read value by value. It is not sourced, because a value may contain spaces.
   local KC_PORT MAILPIT_UI_PORT KC_PUBLIC_URL
   KC_PORT="$(env_value KC_PORT)"
@@ -130,7 +169,7 @@ tunnel_open() {
 
 tunnel_close() {
   if [[ -f "$tunnel_pid" ]]; then
-    # Numara başka bir sürece geçmiş olabilir. Yalnız ssh süreci kapatılır.
+    # The number may have passed to another process. Only an ssh process is stopped.
     local pid
     pid="$(cat "$tunnel_pid")"
     if ps -p "$pid" -o comm= 2>/dev/null | grep -q ssh; then
@@ -150,6 +189,7 @@ case "${1:-}" in
     write_env
     # The image is reused when it exists. Building needs disk space, so it is a separate, explicit command.
     compose up -d --no-build --wait
+    select_login_theme
     ;;
   build)
     ensure_env_file
@@ -158,7 +198,7 @@ case "${1:-}" in
   sync)
     ensure_env_file
     cid="$(compose ps -q keycloak)"
-    # İkinci değer yalnız bir bölümü kopyalar: sync login ya da sync email.
+    # The second value copies only one part: sync login or sync account.
     case "${2:-}" in
       "" | login | email | account | common) ;;
       *)
@@ -166,11 +206,16 @@ case "${1:-}" in
         exit 2
         ;;
     esac
-    parts=(login email account common)
+    if [[ "${2:-}" == email ]]; then
+      echo "Rebuild the theme image to refresh the email archive." >&2
+      exit 1
+    fi
+    parts=(login account common)
     if [[ -n "${2:-}" ]]; then parts=("$2"); fi
     for part in "${parts[@]}"; do
       docker exec -u 0 "$cid" rm -rf "/opt/keycloak/themes/identity/$part"
-      docker cp "$theme/$part" "$cid:/opt/keycloak/themes/identity/$part"
+      source="$theme/$part"
+      docker cp "$source" "$cid:/opt/keycloak/themes/identity/$part"
     done
     ;;
   tunnel)

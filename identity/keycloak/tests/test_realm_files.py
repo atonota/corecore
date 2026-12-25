@@ -1,9 +1,11 @@
-"""Realm dosyalarının depo kurallarını sınar. Keycloak gerekmez.
+"""Check the repository rules for the realm files. Keycloak is not needed.
 
-Beklenen değerler docs/sozlesmeler.md 2. bölümünden ve görev belgesinden alındı.
+The expected values come from section 2 of docs/sozlesmeler.md and from the task document.
 """
 
 import hashlib
+import json
+from pathlib import Path
 import re
 import unittest
 
@@ -22,7 +24,7 @@ class RealmFileTest(unittest.TestCase):
         cls.scopes = {k["name"]: k for k in cls.realm.get("clientScopes", [])}
 
     def test_filename_matches_realm_name(self):
-        # Keycloak dizin içe alımı <realm>-realm.json adını ister (DirImportProvider.java:138).
+        # Keycloak directory import needs the name <realm>-realm.json (DirImportProvider.java:138).
         self.assertEqual(self.realm["realm"], "platform")
         self.assertEqual(REALM_FILE.name, "platform-realm.json")
 
@@ -34,9 +36,14 @@ class RealmFileTest(unittest.TestCase):
         self.assertEqual(set(self.realm["supportedLocales"]), {"tr", "en"})
 
     def test_login_and_email_use_project_theme(self):
-        # Sözleşme 2. bölüm: giriş ve e-posta teması identity adını taşır. Tema kimlik-tema işinden gelir.
+        # Contract section 2: the login theme is named identity. The theme comes from the kimlik-tema work.
         self.assertEqual(self.realm["loginTheme"], "identity")
-        self.assertEqual(self.realm["emailTheme"], "identity")
+        # AJA-4511 (D-17, P7): the email theme ships in the Keycloakify archive under the theme name "atonota".
+        self.assertEqual(self.realm["emailTheme"], "atonota")
+        theme_test = Path(__file__).resolve().parents[1] / "themes/identity/test"
+        test_realm = json.loads((theme_test / "realm/theme-test-realm.json").read_text())
+        self.assertEqual(test_realm["emailTheme"], self.realm["emailTheme"])
+        self.assertNotIn("--from=email ", (theme_test / "Dockerfile").read_text())
 
     def test_clients_exist(self):
         self.assertTrue(CLIENTS <= set(self.clients), set(self.clients))
@@ -96,7 +103,7 @@ class RealmFileTest(unittest.TestCase):
         self.assertNotIn("aud-press", self.clients["press-service"]["optionalClientScopes"])
 
     def test_service_clients_do_not_use_full_scope(self):
-        # Tam kapsam açık olsaydı hesap rolleri belirtece girer ve aud ikinci değer alırdı.
+        # If full scope were on, the account roles would enter the token and aud would get a second value.
         for name in ("identity-sync", "press-service", "agent-service"):
             self.assertTrue(self.clients[name]["serviceAccountsEnabled"], name)
             self.assertFalse(self.clients[name]["standardFlowEnabled"], name)
@@ -213,7 +220,7 @@ class RealmFileTest(unittest.TestCase):
         self.assertFalse(r["rememberMe"])
 
     def test_signature_algorithm_is_rs256(self):
-        # Sözleşme 3. bölüm: kitaplık yalnız RS256 kabul eder. Realm de RS256 ile imzalar.
+        # Contract section 3: the library accepts only RS256. The realm also signs with RS256.
         self.assertEqual(self.realm["defaultSignatureAlgorithm"], "RS256")
 
     def test_totp_and_passkey(self):
@@ -231,13 +238,13 @@ class RealmFileTest(unittest.TestCase):
     def test_identity_sync_has_least_privilege(self):
         # Contract 26a274c: identity-sync writes users (invites) and organizations (membership).
         # Minimum set verified in Keycloak 26.8.2 (docs/kararlar/0003-keycloak-eklentileri.md).
-        beklenen = {"view-users", "query-users", "manage-users", "view-organizations", "manage-organizations", "view-identity-providers"}
+        expected_roles = {"view-users", "query-users", "manage-users", "view-organizations", "manage-organizations", "view-identity-providers"}
         mappers = self.realm["clientScopeMappings"]["realm-management"]
-        self.assertEqual(set(mappers[0]["roles"]), beklenen)
+        self.assertEqual(set(mappers[0]["roles"]), expected_roles)
         account = [u for u in self.realm["users"] if u.get("serviceAccountClientId") == "identity-sync"][0]
-        self.assertEqual(set(account["clientRoles"]["realm-management"]), beklenen)
-        for yasak in ("manage-realm", "manage-clients", "realm-admin", "impersonation", "manage-identity-providers"):
-            self.assertNotIn(yasak, mappers[0]["roles"])
+        self.assertEqual(set(account["clientRoles"]["realm-management"]), expected_roles)
+        for forbidden_role in ("manage-realm", "manage-clients", "realm-admin", "impersonation", "manage-identity-providers"):
+            self.assertNotIn(forbidden_role, mappers[0]["roles"])
 
     def test_admin_roles_require_separate_scope(self):
         mappers = self.realm["clientScopeMappings"]["realm-management"]
@@ -315,16 +322,16 @@ class ExampleUserTest(unittest.TestCase):
 
 class ExampleEnvTest(unittest.TestCase):
     def test_example_env_lists_realm_placeholders(self):
-        metin = REALM_FILE.read_text(encoding="utf-8")
-        keys = set(re.findall(r"\$\{([A-Z0-9_]+)\}", metin))
+        realm_text = REALM_FILE.read_text(encoding="utf-8")
+        keys = set(re.findall(r"\$\{([A-Z0-9_]+)\}", realm_text))
         self.assertTrue(keys)
         example = EXAMPLE_ENV.read_text(encoding="utf-8")
-        env_anahtarlari = set(re.findall(r"^([A-Z0-9_]+)=", example, re.M))
-        # Betiğin PANE_PORT'tan türettiği anahtarlar örnek dosyada "# Türetilen:" satırında yazılıdır.
+        env_keys = set(re.findall(r"^([A-Z0-9_]+)=", example, re.M))
+        # The keys the script derives from PANE_PORT are listed on the derived-keys marker line of the example file (the prefix below).
         for line in example.splitlines():
             if line.startswith("# Türetilen:"):
-                env_anahtarlari |= set(line.split(":", 1)[1].split())
-        self.assertTrue(keys <= env_anahtarlari, keys - env_anahtarlari)
+                env_keys |= set(line.split(":", 1)[1].split())
+        self.assertTrue(keys <= env_keys, keys - env_keys)
 
 
 if __name__ == "__main__":

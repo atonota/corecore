@@ -10,11 +10,27 @@ from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
+	LocalModuleDispatcher,
+	ModuleCommand,
+	ModuleSettings,
+	ModuleSetup,
+	SetupLedger,
 	SystemClock,
 	closed_modules,
 	set_state,
 )
+from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
+
+
+def compatibility_service() -> CoreCompatibility:
+	"""Build the production core compatibility service."""
+	return core_compatibility()
+
+
+def module_dispatcher() -> LocalModuleDispatcher:
+	"""Build the production dispatcher. It runs module handlers in this process."""
+	return LocalModuleDispatcher()
 
 
 def manifest_service() -> AppManifestService:
@@ -71,16 +87,29 @@ def _flag(enabled: bool | int | str) -> bool:
 	frappe.throw(_("The enabled value must be true or false."), frappe.ValidationError)
 
 
+# CC-180: the response names the handler version that ran, so a client can see which form it got.
+VERSION_HEADER = "X-Module-Action-Version"
+
+
 # CC-53: every module call passes this entry. A closed module is refused before its code runs.
+# CC-58: the request becomes a typed command. The registered handler runs in this process.
 # The module's own handler checks the session user against its records.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["POST"])
-def call(module: str, action: str, params: dict | str | None = None):
-	"""Run an action of an open module on the current site."""
+def call(module: str, action: str, params: dict | str | None = None, version: str | None = None):
+	"""Run an action of an open module on the current site.
+
+	With `version`, the handler the module declares for exactly that version runs (CC-180).
+	"""
 	require_session()
-	target = InstalledModule(module)
-	function = target.check_permission("call", action)
-	return frappe.call(function, **_params(params))
+	command = ModuleCommand(module, action, _params(params), version)
+	dispatcher = module_dispatcher()
+	module_action = dispatcher.check_permission(command)
+	reply = dispatcher.run(module_action, command)
+	headers = getattr(frappe.local, "response_headers", None)
+	if command.version is not None and headers is not None:
+		headers[VERSION_HEADER] = command.version
+	return reply
 
 
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.
@@ -91,3 +120,39 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return set_state(module, _flag(enabled))
+
+
+# CC-55: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def check_module_install(module: str) -> dict:
+	"""Compare a module's supported core range with this site's core before install. Writes nothing."""
+	require_session()
+	service = compatibility_service()
+	service.check_permission(module)
+	return service.check(module)
+
+
+def module_setup() -> ModuleSetup:
+	"""Build the production setup service with the site database ledger."""
+	return ModuleSetup(SetupLedger())
+
+
+# CC-56: frappe.only_for limits this to the System Manager. A step that already succeeded is skipped.
+@frappe.whitelist(methods=["POST"])
+def run_module_setup(module: str) -> dict:
+	"""Run the setup steps of a module on the current site. Each step runs once. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return module_setup().run(module)
+
+
+# CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
+# setting_value has no default. A request without it fails before anything is stored. An explicit null is a value.
+@frappe.whitelist(methods=["POST"])
+def set_module_setting(module: str, key: str, setting_value: str | int | float | bool | None) -> dict:
+	"""Store one declared setting of a module on the current site. System Manager only."""
+	require_session()
+	target = InstalledModule(module)
+	target.check_permission("configure")
+	return ModuleSettings(module, frappe.local.site).set(key, setting_value)

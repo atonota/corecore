@@ -11,6 +11,9 @@
 
 Site config keys: `support_press_url` (private https address of Press, O-55) and
 `support_session_user` (an existing, enabled, limited tenant user).
+Set support_session_records on the tenant site, keyed by the Press consent name, for example
+{"consent-1": {"doctype": "ToDo", "name": "TASK-1"}}. Only the single-record GET is allowed.
+Normal Frappe permissions still apply.
 """
 
 import http.client
@@ -26,16 +29,14 @@ from frappe import _
 PRESS_URL_KEY = "support_press_url"
 SUPPORT_USER_KEY = "support_session_user"
 CACHE_PREFIX = "plt_support_session:sid:"
+DEADLINE_PREFIX = "plt_support_deadline:sid:"
+HISTORY_WINDOW = 86400
 REDEEM_METHOD = "press_tr.api.support.redeem_tenant_session"
 CHECK_METHOD = "press_tr.api.support.check_tenant_session"
 ADMINISTRATOR_ROLES = frozenset({"Administrator", "System Manager"})
 TIMEOUT_SECONDS = 3
 MAX_RESPONSE_BYTES = 16 * 1024
 MAX_SECRET_LENGTH = 128
-REALTIME_METHOD = "frappe.realtime.get_user_info"
-REALTIME_PATHS = frozenset(
-	prefix + REALTIME_METHOD for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/")
-)
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -128,6 +129,7 @@ def start(ticket: str) -> dict:
 	user = _support_user()
 	if not isinstance(ticket, str) or not 0 < len(ticket) <= MAX_SECRET_LENGTH:
 		deny()
+	requested_at = time.time()
 	reply = _call_press(REDEEM_METHOD, {"ticket": ticket, "site": frappe.local.site})
 	if reply.get("site") != frappe.local.site:
 		deny()
@@ -135,28 +137,53 @@ def start(ticket: str) -> dict:
 	session_key = reply.get("session_key")
 	if not isinstance(session_key, str) or not 0 < len(session_key) <= MAX_SECRET_LENGTH:
 		deny()
+	ends_at = requested_at + seconds
+	if time.time() >= ends_at:
+		deny()
 	frappe.local.login_manager.login_as(user)
+	# Keep only the deadline after the credential expires, so a late request has a reason.
+	frappe.cache.set_value(
+		DEADLINE_PREFIX + frappe.session.sid, ends_at, expires_in_sec=seconds + HISTORY_WINDOW
+	)
 	frappe.cache.set_value(
 		CACHE_PREFIX + frappe.session.sid,
-		{"consent": consent, "session_key": session_key, "ends_at": time.time() + seconds},
+		{"consent": consent, "session_key": session_key, "ends_at": ends_at},
 		expires_in_sec=seconds,
 	)
 	return {"user": user, "expires_in": seconds}
 
 
-def _end(sid: str) -> None:
+def _end(sid: str, *, expired: bool = False) -> None:
+	frappe.cache.delete_value(DEADLINE_PREFIX + sid)
 	frappe.cache.delete_value(CACHE_PREFIX + sid)
 	from frappe.sessions import delete_session
 
-	delete_session(sid, reason="Support consent ended")
+	reason = "Support consent expired" if expired else "Support consent ended"
+	frappe.logger("support_session", allow_site=True).info("%s for %s", reason, frappe.session.user)
+	delete_session(sid, reason=reason)
 	deny()
 
 
-def _realtime_request() -> bool:
+def _check_record(consent: str) -> None:
+	records = frappe.conf.get("support_session_records")
+	target = records.get(consent) if isinstance(records, dict) else None
+	if not isinstance(target, dict):
+		deny()
+	doctype, name = target.get("doctype"), target.get("name")
+	if any(
+		not isinstance(part, str) or not part or "/" in part or part in {".", ".."}
+		for part in (doctype, name)
+	):
+		deny()
 	request = getattr(frappe.local, "request", None)
-	form = getattr(frappe, "form_dict", None) or {}
-	path = getattr(request, "path", "") or ""
-	return path.rstrip("/") in REALTIME_PATHS or form.get("cmd") == REALTIME_METHOD
+	# Query parameters and RPC commands must not redirect the read to another operation.
+	if (
+		not request
+		or request.method != "GET"
+		or request.path != f"/api/resource/{doctype}/{name}"
+		or getattr(frappe, "form_dict", None)
+	):
+		deny()
 
 
 def check_request() -> None:
@@ -165,13 +192,20 @@ def check_request() -> None:
 	session = getattr(frappe, "session", None)
 	if not user or session is None or session.user != user:
 		return
-	if frappe.get_request_header("Authorization") or _realtime_request():
-		deny()
 	sid = session.sid
 	record = frappe.cache.get_value(CACHE_PREFIX + sid)
+	deadline = (
+		record.get("ends_at") if isinstance(record, dict) else frappe.cache.get_value(DEADLINE_PREFIX + sid)
+	)
+	if not isinstance(deadline, int | float):
+		_end(sid)
+	if time.time() >= deadline:
+		_end(sid, expired=True)
+	if not isinstance(record, dict):
+		_end(sid)
+	if frappe.get_request_header("Authorization"):
+		deny()
 	try:
-		if not isinstance(record, dict) or time.time() >= record.get("ends_at", 0):
-			deny()
 		# Roles can change while the session is open. An administrator role ends it.
 		_support_user()
 		reply = _call_press(CHECK_METHOD, {"session_key": record["session_key"], "site": frappe.local.site})
@@ -179,4 +213,7 @@ def check_request() -> None:
 			deny()
 		_seconds(reply)
 	except frappe.PermissionError:
-		_end(sid)
+		_end(sid, expired=time.time() >= deadline)
+	if time.time() >= deadline:
+		_end(sid, expired=True)
+	_check_record(record["consent"])

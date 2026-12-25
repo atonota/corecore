@@ -135,6 +135,14 @@
   code: plt_record_access_request
   doctype: PLT Record Access Request
   definition_tr: Bu kayıt bir kullanıcının bir kayda erişim isteğini saklar.
+- term_tr: Bağlantı kaydı
+  code: plt_saas_connection
+  doctype: PLT SaaS Connection
+  definition_tr: Bu kayıt bir SaaS sahibinin Panel yolu anahtarını ve izinli panellerini saklar.
+- term_tr: Rol değişikliği
+  code: plt_role_change
+  doctype: PLT Role Change
+  definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version
@@ -151,6 +159,10 @@
   code: plt_tenant_settings
   doctype: PLT Tenant Settings
   definition_tr: Bu kayıt kiracı sitesinin dil, saat, biçim ve oturum ayarlarını saklar.
+- term_tr: Keşif durumu
+  code: plt_discovery_state
+  doctype: PLT Discovery State
+  definition_tr: Bu kayıt bir kullanıcının bir keşif önerisini kaç gün gördüğünü saklar. Kullanıcının öneriyi kapatıp kapatmadığını da saklar.
 - term_tr: Kiracı markası
   code: plt_tenant_branding
   doctype: PLT Tenant Branding
@@ -159,3 +171,15 @@
   code: plt_saved_list_view
   doctype: PLT Saved List View
   definition_tr: Bu kayıt bir kullanıcının bir belge listesi için kaydettiği görünümü saklar.
+- term_tr: Kimlik silme kaydı
+  code: plt_identity_deletion
+  doctype: PLT Identity Deletion
+  definition_tr: Bu kayıt silinen bir kimliğin özetini saklar. Aynı kimlik yeniden bağlanamaz.
+- term_tr: Bayi müşteri bağı
+  code: plt_reseller_customer_link
+  doctype: PLT Reseller Customer Link
+  definition_tr: Bu kayıt bir bayiyi müşteri sitesine bağlar.
+- term_tr: Bayi müşteri isteği
+  code: plt_reseller_customer_request
+  doctype: PLT Reseller Customer Request
+  definition_tr: Bu kayıt bir bayinin yeni müşteri sitesi isteğini saklar.

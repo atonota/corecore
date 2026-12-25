@@ -88,6 +88,7 @@ required_apps = ["press"]
 # G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
 after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 ]
@@ -96,6 +97,7 @@ after_install = [
 # Keep one list: a second after_migrate assignment would drop the steps above it.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.localization.register_localization",
@@ -244,6 +246,7 @@ after_migrate = [
 # G-52: personal data download (Frappe) reads these records.
 # press_identity/anonymization.py cleans them with its own steps.
 # PTR Keycloak Session is left out: it holds live session ids, and anonymization deletes it.
+# PTR MCP Call is left out: it is the service-account MCP audit log, not customer data.
 user_data_fields = [
 	{"doctype": "PTR Identity Link", "filter_by": "user"},
 	{"doctype": "PTR Recovery Review", "filter_by": "identity_link.user", "redact_fields": ["review_note"]},
@@ -277,6 +280,8 @@ before_job = ["press_tr.ansible_bridge.activate"]
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
 	"press_tr.press_identity.request_policy.enforce_guest_allowlist",
+	"press_tr.press_identity.operators.guard_request",
+	"press_tr.press_identity.financial_policy.guard_request",
 ]
 
 before_login = "press_tr.press_identity.request_policy.block_native_login"
@@ -285,7 +290,10 @@ doc_events = {
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
-		"validate": "press_tr.press_identity.accounts.guard_reviewer_role",
+		"validate": [
+			"press_tr.press_identity.accounts.guard_reviewer_role",
+			"press_tr.press_identity.operators.validate_user_roles",
+		],
 	},
 	"Support Access": {
 		"validate": "press_tr.support.service.validate_support_access",
@@ -315,6 +323,7 @@ doc_events = {
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
 extend_doctype_class = {
+	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
@@ -342,6 +351,8 @@ override_whitelisted_methods = {
 	# CC-32: a team admin lists the invitations and cancels a pending one.
 	"team.list_invitations": "press_tr.api.team.list_invitations",
 	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
+	# CC-04: the panel opens a company site through a neutral name.
+	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -354,6 +365,8 @@ ai_write_closed_doctypes = [
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
 	"PTR Team Invitation",
+	"PTR MCP Call",
+	"PTR Site Setup Request",
 ]
 
 fixtures = [

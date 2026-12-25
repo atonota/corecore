@@ -17,7 +17,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from keys import Anahtar, FakeJwks
+from keys import FakeJwks, SigningKeyPair
 
 from oidc_verify import JwksCache, JwksUnavailable
 from oidc_verify.jwks import _Deadline, _http_fetcher
@@ -265,7 +265,7 @@ class _RacingLock:
 
 class ConcurrentStartTest(unittest.TestCase):
     def test_caller_with_a_usable_cached_key_does_not_wait_for_the_lock(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         inner = FakeJwks(key)
         in_fetch = threading.Event()
         release = threading.Event()
@@ -306,7 +306,7 @@ class ConcurrentStartTest(unittest.TestCase):
 
 class RotatedKeyTest(unittest.TestCase):
     def test_key_removed_by_the_refresh_is_not_served(self):
-        old, new = Anahtar("kid-old"), Anahtar("kid-new")
+        old, new = SigningKeyPair("kid-old"), SigningKeyPair("kid-new")
         provider = FakeJwks(old)
         now = [1000.0]
         cache = JwksCache(

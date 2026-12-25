@@ -24,6 +24,8 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 6. alpha, beta ve rc birer alt alan adıdır. Prod ana alan adındadır: `<BRAND_DOMAIN>`.
 7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-78 kararıdır.
 
+Güncel giriş adresi `pass.` ile başlar. Bu kural AJA-6687 kararının 4. bölümünde yer alır.
+
 ## Bugünkü durum
 
 Bu bölüm iki kaynağa dayanır. Kaynak iş AJA-5842 kaydıdır.
@@ -234,6 +236,7 @@ Proje sahibi 26 Kasım 2026 Perşembe günü şu kararları verdi:
 
 - Gerçek müşteri verisi için karar yoktur. Bu yüzden prod ortamına yalnız deneme verisi girer.
 - IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
+  - Çözüm planı [IPv6 istemci adresi belgesindedir](ipv6-istemci-adresi.md). Plandaki canlı adımlar proje sahibinin onayını bekler.
 - Frappe zamanlayıcısı ve düzenli yedek sunucularda açılır. Bu onay yalnız sunucular içindir. Geliştirme Mac'inde zamanlanmış iş kurulmaz.
 
 ## Alan adı haritası
@@ -245,7 +248,7 @@ Kararım şudur: her ortamın bir temel adı vardır. Öteki adlar bu temel adı
 | Makine | `b3d` | `b3d` | Mevcut Press sunucusu | Mevcut Press sunucusu |
 | Temel ad | `alpha.<BRAND_DOMAIN>` | `beta.<BRAND_DOMAIN>` | `rc.<BRAND_DOMAIN>` | `<BRAND_DOMAIN>` |
 | Kimlik temel adı | `alpha.<IDENTITY_DOMAIN>` | `beta.<IDENTITY_DOMAIN>` | `rc.<IDENTITY_DOMAIN>` | `<IDENTITY_DOMAIN>` |
-| Giriş ürünü (Keycloak) | `login.alpha.<IDENTITY_DOMAIN>` | `login.beta.<IDENTITY_DOMAIN>` | `login.rc.<IDENTITY_DOMAIN>` | `login.<IDENTITY_DOMAIN>` |
+| Giriş ürünü (Keycloak) | `pass.alpha.<IDENTITY_DOMAIN>` | `pass.beta.<IDENTITY_DOMAIN>` | `pass.rc.<IDENTITY_DOMAIN>` | `pass.<IDENTITY_DOMAIN>` |
 | Kimlik geçidi | `api.alpha.<IDENTITY_DOMAIN>` | `api.beta.<IDENTITY_DOMAIN>` | `api.rc.<IDENTITY_DOMAIN>` | `api.<IDENTITY_DOMAIN>` |
 | Press | `press.alpha.<BRAND_DOMAIN>` | `press.beta.<BRAND_DOMAIN>` | `press.rc.<BRAND_DOMAIN>` | `press.<BRAND_DOMAIN>` |
 | Kiracı bölgesi | `*.app.alpha.<BRAND_DOMAIN>` | `*.app.beta.<BRAND_DOMAIN>` | `*.app.rc.<BRAND_DOMAIN>` | `*.app.<BRAND_DOMAIN>` |
@@ -259,7 +262,7 @@ rc ve prod aynı sunucudadır (HZ-42). İki ortam yalnız bu tablodaki alt alan 
 ### Gerekçe
 
 1. Her ortamda adların biçimi aynıdır. Ortam dosyası yalnız temel adı değiştirir.
-2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `login.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski `id.` adları ve eski giriş adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez (O-78).
+2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `pass.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski adresler için yönlendirme gerekmez. Ürün canlıda değildir (AJA-6687, bölüm 4).
    - Kimlik geçidi bugün her yola 404 verir. Bir yol hizmeti hazır olunca tek tek açılır. Nedeni proje kaydına yazılır.
    - Keycloak'ın kendi uçları giriş adresinde kalır. Keycloak yönetim konsolu hiçbir açık adreste yoktur.
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.
@@ -1021,14 +1024,14 @@ Test, sır taşıyan her anahtarın değerinin yer tutucu olduğunu da denetler.
 
 ## Kabul ölçütleri
 
-Jenkins her dağıtımdan sonra `deploy/bin/health` betiğini koşar. Betik ortama dışarıdan, HTTPS ile bakar.
+Jenkins her dağıtımdan sonra `deploy/bin/health` betiğini çalıştırır. Betik, sunucudaki durumu ve dışarıdan gelen HTTPS yanıtlarını denetler.
 
 Arka uç için şu denetimler geçmelidir:
 
 1. Sunucu bu paketi "şu anki sürüm" olarak bildirir. Bütün konteynerler sağlıklıdır.
 2. `https://<Keycloak>/realms/platform/.well-known/openid-configuration` yanıt verir. Yanıttaki `issuer` değeri ortamın Keycloak adresidir.
 3. `https://<Keycloak>/admin/` adresi 404 döner.
-4. Her kiracıda `/api/method/ping` adresi `pong` döner.
+4. Kiracı kapsayıcısı çalışan ortamda betik, her kiracı için kapsayıcı içinden `/api/method/ping` isteği yapar. Yanıt 200 ve `pong` olmalıdır. Ön vekil üzerinden gelen misafir isteği her ortamda boş gövdeli 404 almalıdır.
 5. Her kiracıda oturumsuz `/panel` isteği `/login` sayfasına yönlenir.
 6. Pakette Press imajı varsa ve `ATONOTA_PRESS_ENABLED=1` ise `https://<Press>/api/method/ping` adresi `pong` döner. Öteki durumda denetim `not_run` yazar.
 7. Sertifika geçerlidir. `curl` geçersiz sertifikada hata verir.

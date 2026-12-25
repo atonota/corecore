@@ -8,7 +8,7 @@ from frappe import _
 from frappe.permissions import is_system_user
 from frappe.rate_limiter import rate_limit
 
-from platform_core.access import explain, field_level, permission_log, record_links, tenant_admin
+from platform_core.access import ai_action_log, explain, field_level, permission_log, record_links, tenant_admin
 from platform_core.identity import step_up
 
 
@@ -116,3 +116,27 @@ def revoke_record_link(link_id: str) -> dict:
 @rate_limit(limit=10, seconds=60, user_based=True, ip_based=False, methods=["POST"])
 def request_record_access(token: str | None = None, doctype: str = "", name: str = "") -> dict:
 	return record_links.request_access(token, doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_ai_action_logs(
+	target_doctype: object = None,
+	target_name: object = None,
+	decision: object = None,
+	start: object = 0,
+	page_length: object = None,
+) -> dict:
+	"""A page of AI Action Log rows, the newest first (G-64).
+
+	“System Manager” and “Tenant Admin” only. Unknown query fields are refused.
+	"""
+	tenant_admin.require_manager()
+	frappe.get_doc("User", frappe.session.user).check_permission("read")
+	known = {"target_doctype", "target_name", "decision", "start", "page_length", "cmd"}
+	unknown = sorted(set(frappe.form_dict) - known)
+	if unknown:
+		frappe.throw(
+			_("Unknown field: {0}", context="platform_core.access").format(", ".join(unknown)),
+			permission_log.InvalidInput,
+		)
+	return ai_action_log.list_ai_action_logs(target_doctype, target_name, decision, start, page_length)

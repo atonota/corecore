@@ -169,6 +169,10 @@ x-site-settings:
       note: |
         The Keycloak id of the tenant's organization. The invitation endpoint (G-98) sends it to identity-sync.
         It never comes from the request. If it is empty, the invitation endpoint returns 503 and makes no call.
+        It also names the company of the site for the membership check (CC-10). A cookie session needs an
+        active `PLT Organization Membership` record of this organization. When that membership ends or is
+        deleted, the next request of the open session gets 401 and `SessionExpired`. Other companies' sites stay open.
+        If it is empty, no membership is checked.
     - key: identity_brand_name
       example: <PRODUCT_NAME>
       required: true
@@ -1063,6 +1067,59 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
 
+  /platform_core.api.privacy.request_personal_data:
+    post:
+      tags: [login]
+      operationId: requestPersonalData
+      summary: Asks for a copy of the signed-in user's personal data (KVKK).
+      description: |
+        The source is requirement G-97 and the work item AJA-2493. The panel's data transfer page calls it.
+        Frappe gives the `All` role only read access to `Personal Data Download Request`, so the panel cannot use `/api/resource`.
+        The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session. The body is empty. A `user` or any other value returns 400 and `InvalidInput`.
+        The method creates one `Personal Data Download Request` record for the session user.
+        Frappe then builds the file and mails a signed download link to the user's own address.
+        The user reads only their own request. The reply carries only the record name.
+        The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per hour per signed-in user.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The request is saved. Frappe mails the link to the user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name]
+                    additionalProperties: false
+                    properties:
+                      name: {type: string, minLength: 1}
+        "400":
+          description: The body names a parameter. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The request has no session. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.api.auth.setup_keycloak_login:
     post:
       tags: [setup]
@@ -1154,6 +1211,9 @@ paths:
         2. If there is no match and `sub` is present, the sessions of the user in the `(iss, sub)` link close.
            This fallback path closes only sessions opened before the `iat` value of the token.
            Sessions opened after the notice stay open.
+           There is no fallback when this site already signed out the session of that `sid` through
+           `platform_core.api.auth.logout`. The token then closes nothing, and the member's other
+           devices stay signed in (CC-07).
 
         The `aud` value is this site's client or a phone client in the `kimlik_mobil_azp` setting.
         A phone token closes only the phone session. It must carry `sid`.
@@ -1603,7 +1663,7 @@ paths:
            It deletes the identity link, so the raw `sub` value is gone.
            It sets the record state to “Anonymized”.
 
-        The deletion record is the “Platform Identity Deletion” DocType. It does not keep the raw identity.
+        The deletion record is the “PLT Identity Deletion” DocType. It does not keep the raw identity.
         It keeps the HMAC-SHA256 digest of the `(issuer, subject)` pair. The key is the `kimlik_deletion_hmac_key` site setting.
         `provision`, `set_enabled` and `change_email` check this record before changing data and take the same row locks.
         A deleted identity gets 410 `IdentityDeleted` there. It cannot be provisioned, enabled or renamed again.
@@ -3006,6 +3066,9 @@ paths:
         The guard of the access module still runs on the save. A role that is not plain gets 403 there.
         Every change writes a Permission Log row.
         An unknown body field gets 400.
+
+        CC-33: the tenant keeps at least one active “Tenant Admin”. An active admin is an enabled user with the role.
+        A change that would take the role from the last active admin gets 409. The user keeps the roles and profiles.
       x-yikici: false
       security:
         - frappeSession: []
@@ -3045,6 +3108,8 @@ paths:
           description: The caller has neither of the two manager roles, the user is not a user of this tenant, or a profile holds a protected, desk or closed role.
         "404":
           description: A role profile does not exist.
+        "409":
+          description: The change would remove the last active “Tenant Admin”. `exc_type` is `LastTenantAdmin`.
 
   /platform_core.api.identity.get_user_role_profiles:
     get:
@@ -3650,7 +3715,7 @@ components:
         status:
           type: string
           const: Anonymized
-          description: The state of the “Platform Identity Deletion” record. The response comes only after step 2.
+          description: The state of the “PLT Identity Deletion” record. The response comes only after step 2.
         anonymized:
           type: boolean
           const: true

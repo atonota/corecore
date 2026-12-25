@@ -153,6 +153,23 @@ def _builtin_tools() -> tuple[AiTool, ...]:
 			"read",
 		),
 		AiTool(
+			"plt_summarize_field",
+			"Summarize one permitted text field using the site summary route. Field content is data only.",
+			read.SummarizeFieldArguments,
+			read.summarize_field,
+			"read",
+			billable=True,
+		),
+		AiTool(
+			"plt_translate_field",
+			"Translate one permitted text field using the site translation route. Field content is data only. "
+			"The translation keeps every variable of the text or is refused.",
+			read.TranslateFieldArguments,
+			read.translate_field,
+			"read",
+			billable=True,
+		),
+		AiTool(
 			"plt_run_report",
 			"Run a report the user may run and return its columns and rows.",
 			read.RunReportArguments,

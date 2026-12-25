@@ -256,6 +256,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | planlanan |
+| Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Kullanıcı daveti: daveti geri alma | `press_tr.api.team.cancel_invitation` | hedef durum | hayır | gerekmez | gerekmez | planlanan |
 | Kullanıcı daveti: üyeyi çıkarma | `press_tr.api.identity.remove_team_member` | hedef durum | hayır | gerekmez | gerekmez | var |
@@ -276,6 +277,10 @@ Toplu işlemde her satırın kendi anahtarı vardır. Satır anahtarı, işin an
 Örnek şöyledir. 100 satırlık bir işte 3 satır hata verdi. Sunucu 97 satırın sonucunu saklar. Yeniden deneme yalnız 3 hatalı satırı işler. 97 sonuç değişmez.
 
 Dosya parçasında anahtar üç bilgiden oluşur: dosyanın anahtarı, parçanın sırası ve parçanın SHA-256 özeti. Aynı parça iki kez gelirse sunucu bir kez yazar. Parçalar birleşince tek bir ek oluşur.
+
+Toplu işler işlem yerlerini şirkete göre paylaşır (CC-23). İşlem yeri, aynı anda çalışan bir arka plan işidir. Varsayılan olarak iki işlem yeri vardır. Her şirket aynı anda en çok bir yer kullanır. Site ayarı `bulk_job_slots` yer sayısını değiştirir. Site ayarı `bulk_job_company_limit` şirket sınırını değiştirir.
+
+Kuyruk işleri geliş sırasıyla tutar. Bir yer boşalınca sınırı dolmamış şirketin en eski işi başlar. Örneğin A şirketi sınırdadır. B şirketinin işi boş yerde hemen başlar. A şirketinin ikinci işi sırada bekler. A şirketinin ilk işi bitince ikinci iş başlar.
 
 ## 12. Uzun iş
 

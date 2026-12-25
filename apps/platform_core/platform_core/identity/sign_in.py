@@ -27,6 +27,7 @@ from platform_core.identity import (
 	identity_provider,
 	keycloak_session,
 	session_policy,
+	site_membership,
 	site_settings,
 )
 from platform_core.identity.exceptions import (
@@ -227,11 +228,25 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 		frappe.db.commit()
 		frappe.local.cookie_manager.delete_cookie(_cookie_name())
 		return record.get("redirect_to") or settings.panel_url
+	if not site_membership.may_open_session(user):
+		# CC-22: the verified identity opens a session only with an active membership of this site's
+		# company. The sign-in never creates a membership. The refusal rolls back the new identity link.
+		raise SignInRefusedError(
+			403,
+			_("You have no active membership in this company.", context="platform_core.identity"),
+		)
 	needs_admin = is_admin(user)
 	decision = session_policy.check_fresh_authentication(user, claims, record)
 	if record.get("max_age") == 0 and not session_policy.fresh_for_attempt(claims, record):
 		# G-163 item 2: a re-authentication for a sensitive operation must be made during this attempt.
 		decision = "refuse"
+	if decision != "ok" and _staff_login_enabled():
+		# AJA-3446: the verified token already shows the current staff groups. Remove lost roles and an
+		# active HD Agent now, under the identity lock. New roles wait for the fresh authentication.
+		from platform_core.identity.staff import revoke_staff
+
+		_lock_identity_for_sign_in(settings.issuer, claims, user)
+		revoke_staff(user, claims)
 	if decision == "refuse":
 		# O-25: the forced attempt must bring an authentication made during that attempt.
 		raise SignInRefusedError(
@@ -263,6 +278,10 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 			max_age=record.get("max_age"),
 		)["login_url"]
 	_lock_identity_for_sign_in(settings.issuer, claims, user)
+	if _staff_login_enabled():
+		from platform_core.identity.staff import synchronize_staff
+
+		synchronize_staff(user, claims)
 	# Frappe opens the session before the account is rechecked. Defer both activity markers.
 	frappe.flags.identity_sign_in_pending = True
 	try:
@@ -362,8 +381,19 @@ def _close_new_session() -> None:
 		frappe.set_user("Guest")
 
 
+def _staff_login_enabled() -> bool:
+	# AJA-3485: one reader for the switch. Text such as "1" counts, an unknown value refuses.
+	from platform_core.identity.staff import login_enabled
+
+	return login_enabled()
+
+
 def resolve_user(issuer: str, claims: dict) -> str:
 	"""Finds the Frappe user for `(iss, sub)`. Creates the first link only with a verified e-mail."""
+	if _staff_login_enabled():
+		from platform_core.identity.staff import resolve_staff_user
+
+		return resolve_staff_user(issuer, claims)
 	subject = claims.get("sub")
 	if not isinstance(subject, str) or not subject.strip():
 		raise SignInRefusedError(
@@ -499,6 +529,7 @@ def switch_account_url() -> str:
 
 
 SID_INDEX_PREFIX = "kimlik_kc_sid"
+SIGNED_OUT_PREFIX = "identity_signed_out_sid"
 
 
 def _sid_index_name(keycloak_sid: str) -> str:
@@ -534,6 +565,31 @@ def forget_keycloak_session(keycloak_sid: str, frappe_sid: str | None = None) ->
 		frappe.cache.srem(name, frappe_sid)
 	else:
 		frappe.cache.delete_value(name)
+
+
+def _signed_out_key(keycloak_sid: str) -> str:
+	return f"{SIGNED_OUT_PREFIX}:{helpers.sha256_hex(keycloak_sid)}"
+
+
+def remember_local_sign_out(keycloak_sid: object) -> None:
+	"""Notes that this site already closed the Frappe session of this Keycloak session (CC-07).
+
+	After the local sign-out Keycloak sends a back-channel logout token with the same `sid`. The index
+	no longer names a Frappe session for it. Without this note the logout would fall back to the `sub`
+	claim and close the member's sessions on other devices too.
+	"""
+	if not helpers.is_session_id(keycloak_sid):
+		return
+	from frappe.sessions import get_expiry_in_seconds
+
+	frappe.cache.set_value(_signed_out_key(keycloak_sid), 1, expires_in_sec=get_expiry_in_seconds())
+
+
+def signed_out_locally(keycloak_sid: str) -> bool:
+	"""True when this site closed the session of this Keycloak session itself (CC-07)."""
+	return (
+		frappe.cache.get_value(_signed_out_key(keycloak_sid), expires=True, use_local_cache=False) is not None
+	)
 
 
 def _cookie_name() -> str:

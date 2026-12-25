@@ -58,6 +58,7 @@
       "platform_core.identity.step_up",
       "platform_core.api.auth",
       "platform_core.api.identity",
+      "platform_core.api.privacy",
       "platform_core.identity.atonota.decision_api",
       "platform_core.identity.atonota.verification_api"
     ],
@@ -68,7 +69,9 @@
       "platform_core.api.collection",
       "platform_core.api.help",
       "platform_core.api.help.get_component_help",
+      "platform_core.api.help.get_route_help",
       "platform_core.api.tour",
+      "platform_core.api.discovery",
       "platform_core.api.list_view",
       "platform_core.shell.http"
     ],
@@ -99,7 +102,8 @@
     ],
     "platform_core.idempotency": [
       "platform_core.idempotency.core",
-      "platform_core.idempotency.bulk"
+      "platform_core.idempotency.bulk",
+      "platform_core.idempotency.company_queue"
     ],
     "platform_core.conversation": [
       "platform_core.conversation"
@@ -112,11 +116,13 @@
     "press_tr.api.support": "press_tr.support",
     "platform_core.api.auth": "platform_core.identity",
     "platform_core.api.identity": "platform_core.identity",
+    "platform_core.api.privacy": "platform_core.identity",
     "platform_core.api.shell": "platform_core.shell",
     "platform_core.api.meta": "platform_core.shell",
     "platform_core.api.collection": "platform_core.shell",
     "platform_core.api.help": "platform_core.shell",
     "platform_core.api.tour": "platform_core.shell",
+    "platform_core.api.discovery": "platform_core.shell",
     "platform_core.api.list_view": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
@@ -142,8 +148,15 @@
       "platform_core.shell.app_modules.AppManifestService",
       "platform_core.shell.app_modules.SystemClock",
       "platform_core.shell.app_modules.InstalledModule",
+      "platform_core.shell.app_modules.LocalModuleDispatcher",
+      "platform_core.shell.app_modules.ModuleCommand",
+      "platform_core.shell.app_modules.ModuleSettings",
+      "platform_core.shell.app_modules.ModuleSetup",
+      "platform_core.shell.app_modules.SetupLedger",
       "platform_core.shell.app_modules.closed_modules",
       "platform_core.shell.app_modules.set_state",
+      "platform_core.shell.core_compatibility.CoreCompatibility",
+      "platform_core.shell.core_compatibility.core_compatibility",
       "platform_core.shell.http.require_session"
     ]
   }

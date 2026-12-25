@@ -32,6 +32,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
@@ -46,7 +47,7 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 - Kimlik ürününün adı `PRODUCT_NAME` ayarından gelir.
 - Düğme metni `<PRODUCT_NAME> ile oturum aç` olur.
 - Kimlik ürününün alan adı `IDENTITY_DOMAIN` ayarından gelir. Ayar `brand.env` dosyasındadır.
-- Giriş adresi üretimde `https://login.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://login.<ortam>.<IDENTITY_DOMAIN>` olur (Proje kaydı O-78).
+- Giriş adresi üretimde `https://pass.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://pass.<ortam>.<IDENTITY_DOMAIN>` olur (AJA-6687, bölüm 4).
 - Kimlik geçidinin adresi üretimde `https://api.<IDENTITY_DOMAIN>` olur. Öteki ortamlarda adres `https://api.<ortam>.<IDENTITY_DOMAIN>` olur. Geçit bugün her yola 404 verir.
 - Kod marka adını ve alan adını ayardan okur. Kodda sabit yazmayın.
 
@@ -580,6 +581,31 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Kullanıcı Keycloak'ta kapatılınca ya da silinince Press kullanıcıyı da kapatır. Kullanıcının Press API anahtarları geçersiz olur.
 - Misafir istek sınırı istemcinin gerçek adresine bağlıdır. Üretimdeki ara sunucu `X-Forwarded-For` başlığının üzerine yazar. Ara sunucu ayarı depoda durur.
 
+### Operatör ve personel girişi (O-86)
+
+SA-1, SA-2 ve SA-3 için mevcut Keycloak dönüş uçları kullanılır.
+Yeni hesap açılmaz. Önceden bağlı kimlik gerekir.
+İnsan hesabı ve servis hesabı ayrı tutulur.
+Grup yolu `/platform-operator` olur.
+Roller doğrulanmış `realm_access.roles` alanından alınır.
+Press masasında yapılan kayıt bu rolleri ekleyemez. Kayıt rolleri yalnız koruyabilir ya da kaldırabilir.
+
+Press, genel mali yazma uçlarını kişisel fatura hesabıyla sınırlar.
+İç faturalama yolları kendi izin denetimini korur.
+Destek istekleri kişisel hesap adıyla kaydedilir.
+Yönetici başka bir hesap adına çalışırsa kayıt yöneticiyi `impersonated_by` alanına yazar.
+İstek gövdesi ve gizli anahtar denetim kaydına girmez.
+
+Operasyon sitesi personel girişini ayrı ayarla açar.
+Helpdesk sürümü sabitlenmemişse personel girişi reddedilir.
+İlk destek girişinde `HD Agent` kaydı açılır.
+Destek rolünün adı `Agent` olur.
+Son rol kaldırılırsa eski roller temizlenir. Giriş reddedilir.
+Temizlik, başarısız girişin geri almasıyla kaybolmaz.
+Yönetilen personel hesapları rol profili kullanamaz.
+Eski belirteç kaldırılan rolü geri getiremez. Kimlik bağı en yeni belirtecin `iat` değerini `last_token_iat` alanında tutar. Daha eski `iat` taşıyan giriş reddedilir (AJA-5483).
+[Devir notu](handoff/operator-identity.md) ayarları ve canlı kabul denemelerini açıklar.
+
 ## 7. `identity_sync`
 
 - Keycloak olaylarını alır. Olay kaynağı şudur: Keycloak'a bir olay dinleyici eklentisi kurulur. Eklenti kullanıcı ve yönetim olaylarını imzalı olarak `identity_sync` servisinin `/v1/events` ucuna gönderir. Eklentinin lisansı Apache-2.0 ya da MIT olur. Seçim T-2 karar notuna yazılır (Proje kaydı O-11).
@@ -706,6 +732,8 @@ Aşağıdaki tablo, Press TR ve Platform Core kayıtlarında kişisel verinin na
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
 | Platform Core yapay zekâ işlem kaydı (`PLT AI Action Log`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem IP adresini ve istemci bilgisini boşaltır. Karar, araç ve sonuç alanları denetim kaydı olarak kalır (G-56). |
+| Platform kayıtları (`PLT Tour Progress`, `PLT Terms Acceptance`, `PLT Organization Membership`, `PLT Identity Link`, `PLT Mobile Account State`, `PLT AI Usage Log`) | `user_data_fields` kancası kaydı kişinin alanıyla bulur. Kişisel veri indirme dosyası bu kayıtları gösterir. Hesap silme kaydı silmez. Sistem kayıttaki e-posta ve adı anonim değerle değiştirir (G-97). |
+| Dışarıda kalan platform kayıtları | Yapay zekâ işlem önerisi, kurumsal giriş istisnası, yardım konusu, mobil kurulum ve bayi müşteri isteği kancada yoktur. Nedenleri `dev/tests/test_platform_user_data_fields.py` dosyasında yazılıdır. Örneğin mobil kurulum canlı oturum kimliği taşır (G-97). |
 
 ## 9. Geliştirme ortamı
 
@@ -1173,12 +1201,95 @@ Modül işlemleri tek bir giriş ucundan geçer.
 - Portal kullanıcısı yalnız `website_user_allowed_methods` listesindeki işlevleri çağırır.
 - Sunucu işlevin tanımadığı değerleri atar. `ignore_permissions` ve `flags` değerlerini de atar.
 - Modül açıkken işlemi modülün kendi işlevi çalıştırır. Kayıt izinlerini bu işlev denetler.
+- Sunucu isteği önce türü belli bir komut nesnesine çevirir (CC-58).
+- Sonra modülün kayıtlı işlevini aynı sunucu sürecinde doğrudan çağırır.
+- Sunucu bu iş için başka bir sunucuya HTTP isteği göndermez.
+- Bilinmeyen işlem reddedilir. Bu durumda hiçbir dış sunucu çağrılmaz.
+- Modül bir işlemin iznini `app_module_action_permissions` sözlüğüne yazabilir (CC-61).
+- Örneğin `app_module_action_permissions = {"list_tags": "okuma"}` yazılır.
+- Sunucu modül adını izin adıyla birleştirir. Sonuç `etiket.okuma` olur.
+- Kullanıcının bu tam adla bir rolü olmalıdır. Rol yoksa sunucu `PermissionError` döndürür.
+- Modül başka modülün iznini yazamaz. Örneğin `etiket` modülündeki `belge.okuma` reddedilir.
+- İstek izin adını belirleyemez. Sunucu izni kancadan ve kullanıcının rollerinden okur.
+- İzin yazılmamış işlem için önceki kurallar geçerlidir.
 
 Kapalı modül başka yollardan da kapalıdır.
 
 - Sunucu kapalı modülün işlevine doğrudan gelen çağrıyı reddeder. Örneğin `/api/method/notlar.api.create` reddedilir.
 - Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
 - Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
+
+### Modül kurulumunu güvenle tekrarlama (CC-56)
+
+Site yöneticisi modülün kurulum adımlarını çalıştırır. Aynı çağrı tekrar gelirse başarılı adım yeniden çalışmaz.
+
+`POST /api/method/platform_core.api.app_modules.run_module_setup`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül kurulum adımlarını `app_module_setup_steps` sözlüğüne yazar.
+- Örneğin `app_module_setup_steps = {"default-tags": "notlar.setup.create_default_tags"}` yazılır.
+- Sözlüğün anahtarı adımın sabit kimliğidir. Sunucu kimliğin boşluklarını atar ve küçük harfe çevirir.
+- Adımın işlevi modülün kendi kodunda olmalıdır. Başka uygulamanın işlevi reddedilir.
+- Adım başarılı olunca sunucu bir başarı kaydı yazar. Kayıt sitenin veritabanında durur.
+- Başarı kaydı olan adım yeniden çalışmaz. Yanıtta bu adımın durumu `skipped` olur.
+- Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden adım bir kez çalışır.
+- Adım hatayla durursa sunucu adımın yazdıklarını geri alır. Başarı kaydı yazılmaz.
+- Sonraki çağrı yarıda kalan adımı yeniden çalıştırır. Önceki başarılı adımlar yeniden çalışmaz.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
+### Modül ayarlarını ayırma (CC-57)
+
+Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.
+
+Modül ayar adlarını ve varsayılan değerlerini kendi `hooks.py` dosyasına yazar.
+Örneğin `app_module_settings = {"color": "#111111"}` yazılır.
+
+Modülün kodu ayarı şöyle okur: `module_settings().get("color")`.
+
+- `module_settings` işlevi `platform_core.shell.app_modules` dosyasındadır.
+- İşlev modülü, çağıran kodun paket adından bulur. Modül başka modülün adını veremez.
+- Kurulu olmayan, kapalı ya da çekirdek uygulama okuyamaz. Sunucu `PermissionError` döndürür.
+- Modül bir adı tanımlamadıysa okuma `None` döndürür. Başka modülün varsayılanı verilmez.
+
+Site yöneticisi bir ayarı şu uçla değiştirir.
+
+`POST /api/method/platform_core.api.app_modules.set_module_setting`
+
+- İstek `module`, `key` ve `setting_value` alanlarını taşır.
+- Örneğin `{"module": "notlar", "key": "color", "setting_value": "#aa0000"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Sunucu yalnız modülün tanımladığı adı kabul eder. Başka ad `ValidationError` alır.
+- Değer en çok 140 karakterlik metin, sayı, doğru, yanlış ya da boş olur.
+- Sunucu değeri sitenin `site_config.json` dosyasına yazar. Ana anahtar `app_module_settings` olur.
+- Kayıt anahtarı site ve modül adını taşır. Örneğin `alfa.example:notlar:color` yazılır.
+- Sunucu başka sitenin anahtarını okumaz.
+- Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
+
+### Modül olayını kayıt kesinleşince yayınlama (CC-59)
+
+Modül bir işi bitirince olay yayınlar. Örneğin etiket modülü "tag_added" olayını yayınlar.
+
+Modülün kodu olayı şöyle yayınlar: `publish_module_event("tag_added", {"record": "NOTE-0001"})`.
+
+- `publish_module_event` işlevi `platform_core.shell.app_modules` dosyasındadır.
+- İşlev modülü, çağıran kodun paket adından bulur. Modül başka modülün adıyla olay yayınlayamaz.
+- Kurulu olmayan, kapalı ya da çekirdek uygulama olay yayınlayamaz. Sunucu `PermissionError` döndürür.
+- Olay adı küçük harfle başlar. Ad yalnız küçük harf, rakam ve alt çizgi taşır.
+- Olay verisi bir nesnedir. Dinleyici veriyi değiştiremez.
+
+Sunucu olayı işlem süresince bellekte tutar. İşlem, veritabanı kaydının kesinleşmesini bekleyen iş birimidir.
+
+- Kayıt kesinleşirse sunucu olayı her dinleyiciye bir kez iletir.
+- Kayıt geri alınırsa sunucu olayı siler. Dinleyiciye olay ulaşmaz.
+- Bir kayıt noktasına geri dönmek olayı silmez. Bu durumda dış işlemin sonucu geçerlidir.
+
+Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
+Örneğin `module_event_listeners = {"etiket.tag_added": "rapor.events.on_tag_added"}` yazılır.
+
+- Dinleyici yolu dinleyen modülün kendi adıyla başlamalıdır. Başka uygulamanın işlevi atlanır.
+- Kapalı modülün dinleyicisi olay almaz.
+- Bir dinleyici hata verirse sunucu hatayı kaydeder. Sonra sıradaki dinleyiciye geçer.
 
 ## 13. Dil ve bildirim
 

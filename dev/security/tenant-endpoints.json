@@ -84,6 +84,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.access.list_ai_action_logs",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-64 AI action log page (contracts/platform_core-access.openapi.yaml); the panel screen comes in a separate atonota/corecore-web pull request."
+    },
+    {
       "route": "/api/method/platform_core.api.access.list_permission_logs",
       "methods": [
         "GET"
@@ -291,6 +300,15 @@
       "evidence": "In website_user_allowed_methods (CC-53). Runs an action of an open module. Contract: contracts/platform_core-app-modules.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.check_module_install",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-55). Reads the module's supported core range before install. Writes nothing. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.set_module_state",
       "methods": [
         "POST"
@@ -298,6 +316,24 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "System Manager only (CC-53). Closes or opens a module without deleting its records. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.run_module_setup",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-56). Runs the setup steps of a module once; a step with a success record is skipped. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.set_module_setting",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-57). Stores one declared setting of one module under a site and module key. No panel call."
     },
     {
       "route": "/api/method/platform_core.api.atonota_login.evaluate",
@@ -444,6 +480,15 @@
       "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.collection.save_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-34 versioned form save (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.collection.group_summary",
       "methods": [
         "GET"
@@ -507,6 +552,33 @@
       "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.discovery.dismiss_suggestion",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-140 discovery endpoint for the panel help panel and home page; frontend call not written yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.discovery.get_activation_report",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-140 activation report for the System Manager; frappe.only_for guards it; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.discovery.list_suggestions",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-140 discovery endpoint for the panel help panel and home page; frontend call not written yet."
+    },
+    {
       "route": "/api/method/platform_core.api.help.get_component_help",
       "methods": [
         "GET"
@@ -523,6 +595,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (G-138); no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.help.get_route_help",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (G-138). Listed in contracts/platform_core-help.openapi.yaml. No frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.help.get_help_coverage",
@@ -955,6 +1036,15 @@
       "access": "guest",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.request_personal_data",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
     },
     {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",

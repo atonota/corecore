@@ -21,6 +21,16 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
 THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
 LOGIN_SCREENS_COMMAND = "npx --no-install playwright test --project=chromium --project=webkit"
+# AJA-4507: the server trace test and the XSS tests gate the new login theme on the real server.
+NEW_THEME_GATE_COMMAND = (
+    'npx --no-install playwright test server-trace security --grep "XSS|server trace" ' + THEME_PROJECTS
+)
+# Decision 0021, P10 (AJA-4514): a changed Keycloak or Keycloakify version line runs every theme test.
+THEME_SCOPE_COMMAND = 'bash "$GITHUB_WORKSPACE/identity/keycloak/bin/theme_scope.sh" "$BASE_SHA"'
+THEME_FULL_COMMAND = "npx --no-install playwright test"
+THEME_VERSION_UNIT_COMMAND = (
+    "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_version_change.py"
+)
 
 # The Press bench suite does not run in GitHub CI. This file needs only the standard library.
 TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
@@ -76,6 +86,16 @@ GATES = {
         "bin/theme-dev.sh build",
         "bin/theme-dev.sh up",
         THEME_TEST_COMMAND,
+        THEME_SCOPE_COMMAND,
+        THEME_FULL_COMMAND,
+    ),
+    # AJA-4507: the theme tests against the new login theme on the real server.
+    "new-theme-tests": (
+        "npm ci --ignore-scripts",
+        "npx --no-install playwright install --with-deps chromium webkit",
+        "bin/theme-dev.sh build",
+        "bin/theme-dev.sh up",
+        NEW_THEME_GATE_COMMAND,
     ),
     # AJA-6228: the new sign-in screens. Unit tests, the theme archive test and the browser matrix.
     "login-screens": (
@@ -87,6 +107,7 @@ GATES = {
     ),
     "keycloak-theme": (
         "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py",
+        THEME_VERSION_UNIT_COMMAND,
         "identity/keycloak/bin/check-theme-image.sh",
     ),
 }
@@ -299,6 +320,74 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(test_step.get("continue-on-error"))
         lock = ROOT / "identity/keycloak/themes/identity/test/package-lock.json"
         self.assertTrue(lock.is_file(), "npm ci needs the lock file")
+
+    def test_new_theme_gate_selects_the_new_theme_and_gates_the_trace_and_xss_tests(self):
+        # AJA-4507: step P3 of decision note 0021. Firefox never runs.
+        job = self.jobs["new-theme-tests"]
+        self.assertNotIn("firefox", yaml.safe_dump(job).lower())
+        self.assertEqual(job["defaults"]["run"]["working-directory"], "identity/keycloak/themes/identity/test")
+        self.assertEqual(job["env"]["DOCKER_CONTEXT"], "default")
+        start = find_step(job, "Start theme test environment with the new theme")
+        self.assertEqual(start["env"]["IDENTITY_LOGIN_THEME"], "atonota")
+        gate = find_step(job, "Server trace and XSS tests")
+        self.assertNotIn("if", gate)
+        self.assertFalse(gate.get("continue-on-error"))
+        for spec in ("server-trace", "security"):
+            self.assertTrue((ROOT / f"identity/keycloak/themes/identity/test/tests/{spec}.spec.ts").is_file())
+        compose = (ROOT / "identity/keycloak/themes/identity/test/compose.yaml").read_text(encoding="utf-8")
+        self.assertIn("keycloakify: ../../../keycloakify", compose)
+        script = (ROOT / "identity/keycloak/themes/identity/test/bin/theme-dev.sh").read_text(encoding="utf-8")
+        self.assertIn("select_login_theme", script)
+
+    def test_theme_gate_reads_the_version_scope_from_the_base_commit(self):
+        job = self.jobs["theme-tests"]
+        checkout = job["steps"][0]
+        self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
+        # The base commit must be in the clone, or every pull request would run the full suite.
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        step = find_step(job, "Theme test scope")
+        self.assertEqual(
+            step["env"]["BASE_SHA"], "${{ github.event.pull_request.base.sha || github.event.before }}"
+        )
+        names = [s.get("name") for s in job["steps"]]
+        self.assertLess(names.index("Theme test scope"), names.index("All theme tests after a version change"))
+        self.assertLess(names.index("Theme tests"), names.index("All theme tests after a version change"))
+        self.assertLess(
+            names.index("All theme tests after a version change"), names.index("Stop theme test environment")
+        )
+
+    @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
+    def test_version_change_runs_every_theme_test_and_propagates_failure(self):
+        step = find_step(self.jobs["theme-tests"], "All theme tests after a version change")
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        with tempfile.TemporaryDirectory() as temp_root:
+            base = Path(temp_root)
+            bin_dir = base / "bin"
+            bin_dir.mkdir()
+            npx = bin_dir / "npx"
+            npx.write_text(FAKE_PYTHON_SCRIPT, encoding="utf-8")
+            npx.chmod(npx.stat().st_mode | stat.S_IXUSR)
+            log_file = base / "calls.log"
+            env = {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_PYTHON_LOG": str(log_file)}
+            # Example change: the scope step printed "full" for a changed version line.
+            full = run_workflow_script(step["run"], base, extra_env={**env, "THEME_SCOPE": "full"})
+            self.assertEqual(full.returncode, 0, full.stderr)
+            self.assertEqual(log_file.read_text(encoding="utf-8").split(), ["--no-install", "playwright", "test"])
+            log_file.unlink()
+            failing = run_workflow_script(
+                step["run"], base, extra_env={**env, "THEME_SCOPE": "full", "FAKE_PYTHON_EXIT": "1"}
+            )
+            self.assertEqual(failing.returncode, 1)
+            log_file.unlink()
+            standard = run_workflow_script(step["run"], base, extra_env={**env, "THEME_SCOPE": "standard"})
+            self.assertEqual(standard.returncode, 0, standard.stderr)
+            self.assertFalse(log_file.exists())
+            # A missing or unknown scope must not look like a pass.
+            for scope_word in ("", "fulll"):
+                with self.subTest(scope=scope_word):
+                    broken = run_workflow_script(step["run"], base, extra_env={**env, "THEME_SCOPE": scope_word})
+                    self.assertNotEqual(broken.returncode, 0)
 
     def test_login_screens_gate_builds_the_archive_and_runs_chromium_and_webkit(self):
         # AJA-6228: the sign-in screens are tested in their own folder. Firefox never runs.

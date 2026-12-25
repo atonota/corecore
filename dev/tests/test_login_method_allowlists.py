@@ -135,6 +135,8 @@ EXPECTED = {
     # CC-32: a team admin lists the invitations and cancels a pending one.
     "press_tr.api.team.list_invitations": PANEL,
     "press_tr.api.team.cancel_invitation": PANEL,
+    # CC-04: a signed-in team owner or team admin opens a company site.
+    "press_tr.api.site_setup.request_company_site": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
@@ -145,6 +147,8 @@ EXPECTED = {
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
+    # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
+    "press_tr.mcp.serve_request": ADMIN,
     # Site plan prices (AJA-136). Only a System Manager creates a price revision, in Desk.
     "press_tr.pricing.create_price_revision": ADMIN,
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
@@ -179,6 +183,8 @@ EXPECTED = {
     # G-132 surrogate ID lookup. A panel account calls it. A guest gets the same "not found"
     # answer as a reader without permission, so the method is open to guests too (O-82).
     "platform_core.api.record_identity.resolve_record": PUBLIC,
+    # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
+    "platform_core.api.help.get_route_help": PANEL,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
@@ -189,6 +195,12 @@ EXPECTED = {
     "platform_core.api.app_modules.call_action": ADMIN,
     "platform_core.api.app_modules.call": PANEL,
     "platform_core.api.app_modules.set_module_state": ADMIN,
+    # CC-55 install check. `frappe.only_for("System Manager")` guards it. It writes nothing.
+    "platform_core.api.app_modules.check_module_install": ADMIN,
+    # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
+    "platform_core.api.app_modules.run_module_setup": ADMIN,
+    # CC-57 module settings. Only the System Manager stores a setting of a module.
+    "platform_core.api.app_modules.set_module_setting": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,
@@ -200,6 +212,13 @@ EXPECTED = {
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,
+    # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
+    "platform_core.api.privacy.request_personal_data": PANEL,
+    # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
+    "platform_core.api.discovery.list_suggestions": PANEL,
+    "platform_core.api.discovery.dismiss_suggestion": PANEL,
+    # G-140 activation report. `frappe.only_for("System Manager")` guards it.
+    "platform_core.api.discovery.get_activation_report": ADMIN,
     # G-70 saved list views. A signed-in panel account reads and changes only its own views.
     "platform_core.api.list_view.get_saved_views": PANEL,
     "platform_core.api.list_view.save_saved_view": PANEL,

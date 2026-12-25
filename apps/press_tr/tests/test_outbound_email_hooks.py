@@ -33,7 +33,8 @@ def fake_frappe(conf=None, in_test=False, testing_email=False):
 	module = types.ModuleType("frappe")
 	module.conf = conf or {}
 	module.local = types.SimpleNamespace(site="tenant-a.example.test")
-	module.flags = types.SimpleNamespace(in_test=in_test, testing_email=testing_email)
+	module.in_test = in_test
+	module.flags = types.SimpleNamespace(in_test=False, testing_email=testing_email)
 	module.cache = FakeCache()
 	module._ = lambda message, context=None: {"Your sites have been suspended on Frappe Cloud": message}.get(
 		message, "Siteleriniz durduruldu"

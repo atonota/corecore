@@ -1,4 +1,4 @@
-"""HTTP entry points for field help (G-138). The rules are in `platform_core.shell.help`.
+"""HTTP entry points for field, component and page help (G-138). The rules are in `platform_core.shell.help`.
 
 Contract: `contracts/platform_core-help.openapi.yaml`.
 """
@@ -9,6 +9,7 @@ from frappe.rate_limiter import rate_limit
 from platform_core.shell.help import get_component_help as read_component_help
 from platform_core.shell.help import get_field_help as read_field_help
 from platform_core.shell.help import get_help_coverage as read_help_coverage
+from platform_core.shell.help import get_route_help as read_route_help
 from platform_core.shell.http import require_session
 from platform_core.shell.request_policy import BootstrapQuery, validate_query
 
@@ -21,6 +22,11 @@ class FieldHelpQuery(BootstrapQuery):
 
 class HelpCoverageQuery(BootstrapQuery):
 	app: str
+
+
+class RouteHelpQuery(BootstrapQuery):
+	route: str
+	language: str | None = None
 
 
 class ComponentHelpQuery(BootstrapQuery):
@@ -50,6 +56,16 @@ def get_component_help(component_id: str = "", language: str | None = None) -> d
 		# Frappe omits message when a whitelisted function returns None. Keep the contract stable.
 		frappe.response["message"] = None
 	return answer
+
+
+# The service reads only current-site route topics; the resolver checks the session user's roles.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=240, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_route_help(route: str = "", language: str | None = None) -> dict:
+	"""Read the page help of one route, or the generic answer with the tenant support link."""
+	user = require_session()
+	validate_query(RouteHelpQuery)
+	return read_route_help(route, user, language or None)
 
 
 # `read_help_coverage` starts with `frappe.only_for("System Manager")`.

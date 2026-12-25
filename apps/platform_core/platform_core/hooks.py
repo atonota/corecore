@@ -25,6 +25,8 @@ before_request = [
 	"platform_core.config.desk_policy.before_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
 	"platform_core.net.frappe_egress.install",
+	# G-51: the PDF renderer loads no outside address and no local file.
+	"platform_core.net.pdf_guard.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
@@ -78,6 +80,9 @@ override_whitelisted_methods = {
 # Mobile sync tables must exist before the sequence row is created.
 # The access rule engine switches off Auto Email Reports on governed data in the same two hooks.
 # The AI access layer turns off Frappe's built-in MCP endpoint.
+# CC-55: a module that does not support this core version is refused before the install writes.
+before_app_install = ["platform_core.shell.core_compatibility.refuse_incompatible_install"]
+
 after_install = [
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
@@ -110,6 +115,8 @@ after_migrate = [
 	"platform_core.setup.audited_doctypes.ensure",
 	"platform_core.record_identity.ensure",
 	"platform_core.shell.tenant_settings_setup.ensure",
+	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
+	"platform_core.config.pdf_settings.apply",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -123,7 +130,7 @@ fixtures = [{"dt": "Role", "filters": [["name", "=", "PLT AI Manager"]]}]
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
 ai_write_closed_doctypes = [
 	"PLT Identity Link",
-	"Platform Identity Deletion",
+	"PLT Identity Deletion",
 	"PLT AI API",
 	"PLT AI Account",
 	"PLT Mobile Revoked Session",
@@ -137,11 +144,13 @@ ai_write_closed_doctypes = [
 	"PLT AI File Job",
 	"PLT AI File Chunk",
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
-	"Reseller Customer Link",
-	"Reseller Customer Request",
+	"PLT Reseller Customer Link",
+	"PLT Reseller Customer Request",
 	# G-131: record links and access requests change only through the access service.
 	"PLT Record Link",
 	"PLT Record Access Request",
+	# CC-36: the role history is written only by the User save event.
+	"PLT Role Change",
 	# G-97: the customization types change only through the panel's guarded paths.
 	"Custom Field",
 	"Property Setter",
@@ -151,12 +160,15 @@ ai_write_closed_doctypes = [
 	# G-97: tenant settings sync to System Settings and branding holds CSS and logo tokens.
 	"PLT Tenant Settings",
 	"PLT Tenant Branding",
+	# AJA-5886: the Panel path switch of a SaaS owner changes only by a System Manager in the desk.
+	"PLT SaaS Connection",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
 # G-56: the AI action log keeps its decision record; the network address and client text of the person are cleared.
 # G-70: a saved list view keeps the label, search text and filter value the user typed.
 user_data_fields = [
+	{"doctype": "PLT Discovery State", "filter_by": "user"},
 	{
 		"doctype": "PLT AI Action Log",
 		"filter_by": "user",
@@ -169,6 +181,16 @@ user_data_fields = [
 		"redact_fields": ["label", "search", "filter_value"],
 		"clear_fields": ["search", "filter_value"],
 	},
+	# G-97 KVKK (AJA-2493): Frappe's personal data download reads the same list.
+	# Entries without redact_fields only replace the user's e-mail and full name in deletion.
+	# dev/tests/test_platform_user_data_fields.py names the records left out and why.
+	{"doctype": "PLT Tour Progress", "filter_by": "user"},
+	{"doctype": "PLT Terms Acceptance", "filter_by": "user"},
+	{"doctype": "PLT Role Change", "filter_by": "member", "redact_fields": ["changed_by"]},
+	{"doctype": "PLT Organization Membership", "filter_by": "user"},
+	{"doctype": "PLT Identity Link", "filter_by": "user"},
+	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
+	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -197,15 +219,23 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.export_list",
 	# O-85: one list page holds at most 20 rows; a child table is read within one readable parent.
 	"platform_core.api.collection.list_records",
+	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
+	"platform_core.api.collection.save_record",
 	"platform_core.api.meta.get_doctype",
 	# CC-78: the shared schema reuses the same DocType and field permission check.
 	"platform_core.api.meta.get_schema",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
+	"platform_core.api.help.get_route_help",
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
+	"platform_core.api.privacy.request_personal_data",
+	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
+	"platform_core.api.discovery.list_suggestions",
+	"platform_core.api.discovery.dismiss_suggestion",
 	# G-70: each user reads and changes only their own saved list views.
 	"platform_core.api.list_view.get_saved_views",
 	"platform_core.api.list_view.save_saved_view",
@@ -251,6 +281,8 @@ website_user_allowed_methods = [
 	"platform_core.api.access.remove_role_permission",
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
+	# G-64: the panel's AI action log. The endpoint refuses everyone but the two manager roles.
+	"platform_core.api.access.list_ai_action_logs",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
@@ -312,12 +344,18 @@ doc_events = {
 		"before_validate": ["platform_core.record_identity.protect"],
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			# CC-36: a saved role change goes to the role history.
+			"platform_core.access.role_history.record_role_change",
+		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-140: discovery states are personal data of the user.
+			"platform_core.shell.discovery.delete_user_states",
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
 		],
@@ -523,6 +561,7 @@ has_permission = {"*": "platform_core.access.hooks.has_permission"}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
+	"Personal Data Download Request": ["platform_core.identity.personal_data.OwnDownload"],
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],
 	"Auto Email Report": ["platform_core.access.reports.GuardedAutoEmailReport"],
@@ -541,4 +580,6 @@ before_job = [
 	"platform_core.access.reports.refuse_prepared_report_job",
 	# G-146: webhooks and thumbnails also run in background jobs.
 	"platform_core.net.frappe_egress.install",
+	# G-51: queued print jobs make PDFs too.
+	"platform_core.net.pdf_guard.install",
 ]

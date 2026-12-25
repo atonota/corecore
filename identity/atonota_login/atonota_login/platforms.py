@@ -27,7 +27,7 @@ POST_BROKER_FLOW = "atonota-post-broker"
 # The post-broker flow refuses a social sign-in of a user who holds this realm role (G-160).
 # The membership layer in Frappe decides who needs it; `atonota-login apply` writes it.
 ENTERPRISE_SSO_ROLE = "enterprise-sso-required"
-LOGIN_HOST_PREFIX = "login."
+LOGIN_HOST_PREFIX = "pass."
 
 ALIAS = re.compile(r"[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?")
 PROVIDER_ID = re.compile(r"[a-z][a-z0-9-]{0,62}")
@@ -258,13 +258,13 @@ def read_env_file(path: Path) -> dict:
 
 
 def login_host(environment: Mapping[str, str]) -> str:
-    """The login host of an environment, checked against the login.<identity base> rule (AJA-4396)."""
+    """The login host of an environment, checked against the pass.<identity base> rule (AJA-6780)."""
     base = environment.get("ATONOTA_ID_BASE_HOST", "")
     host = environment.get("ATONOTA_ID_HOST", "")
     if not HOST.fullmatch(base):
         raise RegistryError("ATONOTA_ID_BASE_HOST is not a host name.")
     if host != LOGIN_HOST_PREFIX + base:
-        raise RegistryError("ATONOTA_ID_HOST must be login.<ATONOTA_ID_BASE_HOST>.")
+        raise RegistryError("ATONOTA_ID_HOST must be pass.<ATONOTA_ID_BASE_HOST>.")
     return host
 
 

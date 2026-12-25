@@ -45,11 +45,12 @@ class FakeDatabase:
 				return False
 		return True
 
-	def get_all(self, doctype, filters=None, pluck=None):
+	def get_all(self, doctype, filters=None, pluck=None, limit=None):
+		self.test.assertEqual(limit, 1 if doctype == "Team" else None)
 		self.test.assertEqual(pluck, "name")
 		rows = self.records.get(doctype, {})
 		normalized = [(field, operator, expected) for _doctype, field, operator, expected in filters or []]
-		return sorted(name for name, row in rows.items() if self._matches(row, name, normalized))
+		return sorted(name for name, row in rows.items() if self._matches(row, name, normalized))[:limit]
 
 	def set_value(self, doctype, filters, field, new_value=None, *, update_modified):
 		# Press document events must not run and the fixture stamp must stay as imported.

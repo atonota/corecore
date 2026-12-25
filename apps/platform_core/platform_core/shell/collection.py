@@ -14,6 +14,7 @@ from pypika import functions
 from pypika.terms import AnalyticFunction
 
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
+from platform_core.shell.session_locale import IdentityViewMasker
 
 FIELD_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
 FIELD_NAME = Annotated[str, StringConstraints(pattern=FIELD_PATTERN, max_length=140)]
@@ -198,7 +199,9 @@ def check_fields(meta, user: str, query: SummaryQuery, conditions: list[tuple]) 
 			invalid_query()
 
 
-def read_summary(query: SummaryQuery, user: str) -> dict:
+def read_summary(
+	query: SummaryQuery, user: str, view_masker: IdentityViewMasker | None = None
+) -> dict:
 	if not frappe.db.exists("DocType", query.doctype):
 		raise frappe.DoesNotExistError
 	meta = frappe.get_meta(query.doctype)
@@ -207,6 +210,18 @@ def read_summary(query: SummaryQuery, user: str) -> dict:
 		invalid_query()
 	conditions = filter_rows(query.filters, query.doctype)
 	check_fields(meta, user, query, conditions)
+	masker = IdentityViewMasker() if view_masker is None else view_masker
+	name_masked = masker.name_exposes_masked_view_field(
+		query.doctype, getattr(meta, "autoname", None), user
+	)
+	probed_summary_fields = [query.group_by, *(condition[0] for condition in conditions)]
+	if query.aggregate_field:
+		probed_summary_fields.append(query.aggregate_field)
+	for probed_field in probed_summary_fields:
+		if (probed_field == "name" and name_masked) or masker.should_mask_in_view(
+			query.doctype, probed_field, user
+		):
+			raise frappe.PermissionError
 
 	fields = list(dict.fromkeys(field for field in (query.group_by, query.aggregate_field) if field))
 	permitted_query = frappe.qb.get_query(
@@ -262,8 +277,10 @@ def list_fields(raw_fields: str | None) -> list[str]:
 	return fields
 
 
-def list_order(raw_order: str | None, default: str, doctype: str) -> tuple[str, list[str]]:
-	"""Return the quoted order clause and its field names. name breaks ties, so pages never overlap."""
+def list_order(
+	raw_order: str | None, default: str, doctype: str, *, tie_break: str = "name"
+) -> tuple[str, list[str]]:
+	"""Return the quoted order clause and its field names. tie_break stops overlapping pages."""
 	terms = [default.split()] if raw_order is None else []
 	if raw_order is not None:
 		parts = [part.strip() for part in raw_order.split(",")]
@@ -271,8 +288,8 @@ def list_order(raw_order: str | None, default: str, doctype: str) -> tuple[str, 
 		if len(parts) > 5 or not all(matches):
 			invalid_list()
 		terms = [[match[1], (match[2] or "asc").lower()] for match in matches]
-	if "name" not in (fieldname for fieldname, _direction in terms):
-		terms.append(["name", "asc"])
+	if tie_break not in (fieldname for fieldname, _direction in terms):
+		terms.append([tie_break, "asc"])
 	clause = ", ".join(f"`tab{doctype}`.`{fieldname}` {direction}" for fieldname, direction in terms)
 	return clause, [fieldname for fieldname, _direction in terms]
 
@@ -308,7 +325,9 @@ def child_scope(query: ListQuery, conditions: list[tuple], user: str) -> str:
 	return parent
 
 
-def read_list(query: ListQuery, user: str) -> list[dict]:
+def read_list(
+	query: ListQuery, user: str, view_masker: IdentityViewMasker | None = None
+) -> list[dict]:
 	"""Read one page of permitted rows; a child table is read only within one parent record."""
 	if not frappe.db.exists("DocType", query.doctype):
 		raise frappe.DoesNotExistError
@@ -334,13 +353,23 @@ def read_list(query: ListQuery, user: str) -> list[dict]:
 			raise frappe.PermissionError
 		parent = None
 		default_order = "creation desc"
+	masker = IdentityViewMasker() if view_masker is None else view_masker
+	autoname_rule = getattr(meta, "autoname", None)
+	name_masked = masker.name_exposes_masked_view_field(query.doctype, autoname_rule, user)
+	tie_break = ("idx" if meta.istable else "creation") if name_masked else "name"
 	fields = list_fields(query.fields)
-	order_by, order_fields = list_order(query.order_by, default_order, query.doctype)
+	order_by, order_fields = list_order(query.order_by, default_order, query.doctype, tie_break=tie_break)
 	check_readable(
 		meta, user, [*fields, *(condition[0] for condition in conditions), *order_fields], invalid_list, parent
 	)
+	explicit_order_fields = order_fields if query.order_by is not None else []
+	for probed_field in (*(condition[0] for condition in conditions), *explicit_order_fields):
+		if (probed_field == "name" and name_masked) or masker.should_mask_in_view(
+			query.doctype, probed_field, user
+		):
+			raise frappe.PermissionError
 
-	return frappe.get_list(
+	rows = frappe.get_list(
 		query.doctype,
 		fields=fields,
 		filters=conditions,
@@ -350,3 +379,7 @@ def read_list(query: ListQuery, user: str) -> list[dict]:
 		parent_doctype=parent,
 		user=user,
 	)
+	return [
+		masker.mask_row_for_view(query.doctype, row_record, user, autoname=autoname_rule)
+		for row_record in rows
+	]

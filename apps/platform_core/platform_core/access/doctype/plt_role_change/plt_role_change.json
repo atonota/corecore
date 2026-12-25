@@ -1,0 +1,130 @@
+{
+ "autoname": "hash",
+ "creation": "2026-12-23 18:00:00.000000",
+ "description": "One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "organization",
+  "site",
+  "member",
+  "changed_by",
+  "changed_at",
+  "old_roles",
+  "new_roles",
+  "added_roles",
+  "removed_roles"
+ ],
+ "fields": [
+  {
+   "description": "Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.",
+   "fieldname": "organization",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Organization",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "description": "Name of the Frappe site where the roles changed.",
+   "fieldname": "site",
+   "fieldtype": "Data",
+   "label": "Site",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "description": "The member whose roles changed.",
+   "fieldname": "member",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Member",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The user who saved the change.",
+   "fieldname": "changed_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Changed By",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Date and time when the change was saved.",
+   "fieldname": "changed_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Changed At",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The member's roles before the change, one role on each line. Empty for a new member.",
+   "fieldname": "old_roles",
+   "fieldtype": "Small Text",
+   "label": "Old Roles",
+   "read_only": 1
+  },
+  {
+   "description": "The member's roles after the change, one role on each line.",
+   "fieldname": "new_roles",
+   "fieldtype": "Small Text",
+   "label": "New Roles",
+   "read_only": 1
+  },
+  {
+   "description": "Roles the change gave, one role on each line.",
+   "fieldname": "added_roles",
+   "fieldtype": "Small Text",
+   "label": "Added Roles",
+   "read_only": 1
+  },
+  {
+   "description": "Roles the change took away, one role on each line.",
+   "fieldname": "removed_roles",
+   "fieldtype": "Small Text",
+   "label": "Removed Roles",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access",
+ "name": "PLT Role Change",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "search_fields": "member,changed_by",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "member"
+}

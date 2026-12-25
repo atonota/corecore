@@ -95,6 +95,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.access.list_ai_action_logs",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.access.list_permission_logs",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
@@ -371,7 +383,43 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.app_modules.check_module_install",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.app_modules.set_module_state",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.app_modules.run_module_setup",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.app_modules.set_module_setting",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/app_modules.py",
       "owner_team": "platform-core",
@@ -587,6 +635,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.collection.save_record",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/collection.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.customization.list_field_properties",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/customization.py",
@@ -660,6 +720,18 @@
     },
     {
       "endpoint": "platform_core.api.help.get_component_help",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/help.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.help.get_route_help",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/help.py",
       "owner_team": "platform-core-kabuk",
@@ -1319,6 +1391,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.discovery.list_suggestions",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/discovery.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.discovery.dismiss_suggestion",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/discovery.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.discovery.get_activation_report",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/discovery.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.list_view.get_saved_views",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/list_view.py",
@@ -1353,6 +1461,18 @@
         "GET"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.privacy.request_personal_data",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/privacy.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "platform_core.identity.enterprise_membership.approve_exception",
@@ -1821,6 +1941,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.site_setup.request_company_site",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/site_setup.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.team.invite",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/team.py",
@@ -1891,6 +2023,18 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.mcp.serve_request",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/mcp/__init__.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "press_tr.api.trial.start",
@@ -2238,6 +2382,14 @@
     {
       "endpoint": "team.cancel_invitation",
       "target": "press_tr.api.team.cancel_invitation",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "site_setup.request",
+      "target": "press_tr.api.site_setup.request_company_site",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
