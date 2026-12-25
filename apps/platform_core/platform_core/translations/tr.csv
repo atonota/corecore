@@ -1359,3 +1359,9 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Sign in is required to read response times.,Yanıt sürelerini okumak için oturum açılmalıdır.,
+This session belongs to another company site.,Bu oturum başka bir şirket sitesine ait.,
+Company response times belong only to the active company site.,Şirket yanıt süreleri yalnız etkin şirket sitesine aittir.,
+Response time query accepts no parameters.,Yanıt süresi sorgusu parametre kabul etmez.,
+Only a company administrator may read response times.,Yanıt sürelerini yalnız şirket yöneticisi okuyabilir.,
+No company site is active for this request.,Bu istek için etkin bir şirket sitesi yok.,

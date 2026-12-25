@@ -1029,6 +1029,15 @@
       "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
     },
     {
+      "route": "/api/method/platform_core.api.observability.get_response_times",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Per-company server response-time summary of CC-25 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active company's calculated request durations."
+    },
+    {
       "route": "/api/method/platform_core.api.record_identity.resolve_record",
       "methods": [
         "GET"
