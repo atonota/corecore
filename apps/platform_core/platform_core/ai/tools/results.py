@@ -25,7 +25,27 @@ PREVIEW = {
 			"items": {
 				"type": "object",
 				"required": ["fieldname", "new"],
-				"properties": {"fieldname": _STRING, "label": _NULLABLE_STRING, "old": {}, "new": {}},
+				"properties": {
+					"fieldname": _STRING,
+					"label": _NULLABLE_STRING,
+					"old": {},
+					"new": {},
+					"sources": {
+						"type": "array",
+						"description": "Verified records the proposed value is based on (CC-118). "
+						"The server builds each label and link.",
+						"items": {
+							"type": "object",
+							"required": ["doctype", "name", "label", "link"],
+							"properties": {
+								"doctype": _STRING,
+								"name": _STRING,
+								"label": _STRING,
+								"link": _STRING,
+							},
+						},
+					},
+				},
 			},
 		},
 		"details": {

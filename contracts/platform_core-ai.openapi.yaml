@@ -710,6 +710,7 @@ components:
         - not_applied
         - not_revertable
         - record_changed
+        - source_not_verified
 
     AgentToken:
       type: object
@@ -787,6 +788,17 @@ components:
               label: {type: [string, "null"]}
               old: {}
               new: {}
+              sources:
+                type: array
+                description: "Verified records the proposed value is based on (CC-118). The server builds each label and link. A model never supplies a link."
+                items:
+                  type: object
+                  required: [doctype, name, label, link]
+                  properties:
+                    doctype: {type: string}
+                    name: {type: string}
+                    label: {type: string}
+                    link: {type: string, description: "Desk address on the current site, for example /app/sales-invoice/SINV-0001."}
         details: {type: object, description: Extra data from the preview function of the application tool.}
 
     ApprovalOutcome:
@@ -972,6 +984,19 @@ x-mcp-tools:
       properties:
         doctype: {type: string, minLength: 1}
         data: {type: object}
+        sources:
+          type: [array, "null"]
+          maxItems: 10
+          description: "Optional (CC-118). The records the proposal is based on. Each item names the proposed field, and the record by doctype and name as the read tools returned it. It may add the label it saw. The server checks that the user may read each record and that the label matches. It then shows its own label and link. One source that cannot be verified refuses the whole proposal with `source_not_verified`. The answer never repeats the cited name, label or link."
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, doctype, name]
+            properties:
+              field: {type: string, minLength: 1}
+              doctype: {type: string, minLength: 1}
+              name: {type: string, minLength: 1}
+              label: {type: string}
   - name: plt_update_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
@@ -986,6 +1011,19 @@ x-mcp-tools:
         doctype: {type: string, minLength: 1}
         name: {type: string, minLength: 1}
         data: {type: object}
+        sources:
+          type: [array, "null"]
+          maxItems: 10
+          description: "Optional (CC-118). The records the proposal is based on. Each item names the proposed field, and the record by doctype and name as the read tools returned it. It may add the label it saw. The server checks that the user may read each record and that the label matches. It then shows its own label and link. One source that cannot be verified refuses the whole proposal with `source_not_verified`. The answer never repeats the cited name, label or link."
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, doctype, name]
+            properties:
+              field: {type: string, minLength: 1}
+              doctype: {type: string, minLength: 1}
+              name: {type: string, minLength: 1}
+              label: {type: string}
   - name: plt_submit_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
@@ -1249,6 +1287,17 @@ x-mcp-results:
                   type: [string, 'null']
                 old: {}
                 new: {}
+                sources:
+                  type: array
+                  description: Verified records the proposed value is based on (CC-118). The server builds each label and link.
+                  items:
+                    type: object
+                    required: [doctype, name, label, link]
+                    properties:
+                      doctype: {type: string}
+                      name: {type: string}
+                      label: {type: string}
+                      link: {type: string}
           details: {type: object, description: 'Extra facts of the tool for the human, as plain values.'}
       expires_at: {type: string, description: ISO 8601 with a UTC offset.}
       created_at: {type: string, description: ISO 8601 with a UTC offset.}
@@ -1295,6 +1344,17 @@ x-mcp-results:
                   type: [string, 'null']
                 old: {}
                 new: {}
+                sources:
+                  type: array
+                  description: Verified records the proposed value is based on (CC-118). The server builds each label and link.
+                  items:
+                    type: object
+                    required: [doctype, name, label, link]
+                    properties:
+                      doctype: {type: string}
+                      name: {type: string}
+                      label: {type: string}
+                      link: {type: string}
           details: {type: object, description: 'Extra facts of the tool for the human, as plain values.'}
       expires_at: {type: string, description: ISO 8601 with a UTC offset.}
       created_at: {type: string, description: ISO 8601 with a UTC offset.}

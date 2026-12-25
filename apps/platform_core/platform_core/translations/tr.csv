@@ -1353,3 +1353,4 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+"A cited source could not be verified. Cite only records you read with the read tools.","Gösterilen kaynak doğrulanamadı. Yalnız okuma araçlarıyla okuduğunuz kayıtları kaynak gösterin.",platform_core.ai
