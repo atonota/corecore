@@ -30,7 +30,15 @@ A target that holds notes, files or users beyond Administrator and Guest is refu
 writes to no site. The marker note carries a private attachment. After the restore
 the drill opens the note and the attachment on the new site and compares the bytes.
 
+CC-202: the drill measures trial-site recovery duration from creating and restoring
+the trial site until every integrity check on the restored site passes. It records
+start and ready timestamps, compares elapsed seconds with the recovery target and
+never reports readiness or target attainment when an integrity check is incomplete.
+
 Usage: python3 deploy/restore_drill.py --site tenant1.localhost --result result.json
+       python3 deploy/restore_drill.py --site tenant1.localhost \
+           --target restore-drill-x.localhost --recovery-target-seconds 300 \
+           --result result.json
        python3 deploy/restore_drill.py --target restore-drill-x.localhost --preflight-only \
            --result preflight.json
 """
@@ -45,7 +53,7 @@ import secrets
 import subprocess
 import sys
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # G-37 service level, written in docs/contracts/backup-sla.md.
@@ -62,8 +70,11 @@ PART_NAME_ENDINGS = (
     ("public", "-files", ".tar"),
 )
 COUNTED_DOCTYPES = ("DocType", "User", "Note", "File")
-# Reports written after CC-14 carry this format. They also hold the target and attachment checks.
-REPORT_FORMAT = 2
+# Reports written after CC-14 hold the target and attachment checks (format >= 2).
+CC14_REPORT_FORMAT = 2
+# Reports written after CC-202 also hold the trial-site recovery time measurement.
+REPORT_FORMAT = 3
+DEFAULT_RECOVERY_TARGET_SECONDS = 300
 BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
 TRIAL_SITE = re.compile(r"restore-drill-[a-z0-9-]+\.localhost")
@@ -351,214 +362,44 @@ def utc_text(now: Callable[[], datetime]) -> str:
     return now().astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
+def validate_target_seconds(target_seconds: int) -> int:
+    if isinstance(target_seconds, bool) or not isinstance(target_seconds, int) or target_seconds <= 0:
+        raise DrillError("Recovery target must be a positive number of seconds")
+    return target_seconds
+
+
+def format_timestamp(instant: datetime) -> str:
+    utc_instant = instant.astimezone(timezone.utc)
+    if utc_instant.microsecond == 0:
+        return utc_instant.isoformat(timespec="seconds")
+    return utc_instant.isoformat()
+
+
+def duration_seconds(delta: timedelta) -> int | float:
+    if delta.microseconds == 0:
+        return int(delta.total_seconds())
+    return round(delta.total_seconds(), 6)
+
+
+def parse_utc_timestamp(text: object) -> datetime | None:
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def is_number(candidate: object) -> bool:
+    return isinstance(candidate, (int, float)) and not isinstance(candidate, bool)
+
+
 def check_trial_target(target: str) -> None:
     if not isinstance(target, str) or not TRIAL_SITE.fullmatch(target):
         raise DrillError("Only restore-drill-*.localhost trial sites are accepted as --target")
-
-
-def run_preflight(
-    target: str,
-    run: Runner,
-    *,
-    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-) -> dict:
-    """Check that the target is an empty trial site. No site is written."""
-    check_trial_target(target)
-    report = {
-        "requirement": "G-37",
-        "kind": "restore-preflight",
-        "format": REPORT_FORMAT,
-        "stack": "local",
-        "started_at": utc_text(now),
-        "target_site": target,
-        "checks": {"target": None},
-        "written": False,
-        "error": None,
-    }
-    try:
-        report["checks"]["target"] = check_target(run, target)
-    except Exception as error:
-        report["error"] = str(error) or type(error).__name__
-    report["finished_at"] = utc_text(now)
-    target_check = report["checks"]["target"] or {}
-    report["status"] = "pass" if not report["error"] and target_check.get("empty") else "fail"
-    return report
-
-
-def run_drill(
-    site: str,
-    run: Runner,
-    *,
-    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-    token: str | None = None,
-    target: str | None = None,
-) -> dict:
-    if not isinstance(site, str) or not LOCAL_SITE.fullmatch(site):
-        raise DrillError("Only tenant1.localhost and test-*.localhost sites are accepted")
-    if target is not None:
-        check_trial_target(target)
-    token = token or secrets.token_hex(16)
-    if not re.fullmatch("[a-f0-9]{8,32}", token):
-        raise DrillError("Invalid drill identifier")
-    drill_site = target or f"restore-drill-{token}.localhost"
-    folder = f"{DRILL_ROOT}/{token}"
-    marker_title = f"restore-drill-{token}"
-    attachment_name = f"restore-attachment-{token}.txt"
-    attachment_text = f"G-37 restore drill attachment {token}\n"
-    file_name = f"restore-drill-{token}.txt"
-    file_content = f"G-37 restore drill file {token}\n"
-    report = {
-        "requirement": "G-37",
-        "kind": "restore-drill",
-        "format": REPORT_FORMAT,
-        "stack": "local",
-        "started_at": utc_text(now),
-        "source_site": site,
-        "drill_site": drill_site,
-        "parts": [],
-        "checks": {
-            "target": None,
-            "marker_restored": False,
-            "counts": {},
-            "attachment": {
-                "file_name": attachment_name,
-                "source_sha256": hashlib.sha256(attachment_text.encode()).hexdigest(),
-                "restored": False,
-                "restored_sha256": None,
-                "matches": False,
-            },
-            "file_access": {
-                "expected_sha256": hashlib.sha256(file_content.encode()).hexdigest(),
-                "source": {},
-                "restored": {},
-            },
-        },
-        "cleanup": {key: False for key in CLEANUP_KEYS},
-        "error": None,
-    }
-    backup_taken = False
-    restore_started = False
-    owned = {"file": None, "members": []}
-    marker_written = False
-    marker = None
-    lock = folder + ".lock"
-    owns_lock = False
-
-    def fail(error: Exception) -> None:
-        report["error"] = report["error"] or str(error) or type(error).__name__
-
-    try:
-        # The target is read first. A full target stops the drill before any write.
-        report["checks"]["target"] = check_target(run, drill_site)
-        if not report["checks"]["target"]["empty"]:
-            raise DrillError(f"The target {drill_site} is not empty: "
-                             f"{report['checks']['target']['records']}")
-        if report["checks"]["target"]["exists"]:
-            raise DrillError("The restore target already exists. Use a new trial name")
-        run(["sh", "-c", 'set -e; mkdir -p -- "$1"; mkdir -- "$2"', "sh", DRILL_ROOT, lock])
-        owns_lock = True
-        run(["sh", "-c", 'mkdir -- "$1"', "sh", folder])
-        backup_taken = True
-        if find_marker(run, site, marker_title) or find_attachment(run, site, attachment_name):
-            raise DrillError("A drill marker already exists")
-        if find_record(run, site, "File", {"file_name": file_name}) or any(
-            find_record(run, site, "User", {"name": member_email(token, role)}) for role in MEMBER_ROLES
-        ):
-            raise DrillError("A drill member or shared file already exists")
-        marker_written = True
-        # bench may print more lines after the answer, so the name is looked up by the title.
-        execute(
-            run, site, "frappe.client.insert", "--kwargs",
-            {"doc": {"doctype": "Note", "title": marker_title, "content": "G-37 restore drill marker"}},
-        )
-        marker = find_marker(run, site, marker_title)
-        if not marker:
-            raise DrillError("The marker note was not created")
-        execute(
-            run, site, "frappe.client.insert", "--kwargs",
-            {"doc": {"doctype": "File", "file_name": attachment_name, "is_private": 1,
-                     "attached_to_doctype": "Note", "attached_to_name": marker,
-                     "content": attachment_text}},
-        )
-        source_url = find_attachment(run, site, attachment_name, "file_url")
-        if file_sha256(run, site, source_url) != report["checks"]["attachment"]["source_sha256"]:
-            raise DrillError("The marker attachment was not stored on the source site")
-        file_url = add_shared_file(run, site, token, file_name, file_content, owned)
-        report["checks"]["file_access"]["source"] = request_file(run, site, file_url, token)
-        source_counts = backup_idle_source(run, site, folder)
-        files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
-        report["parts"] = [part for part in PARTS if part in files]
-        # The mark is checked first. A missing part must not hide it.
-        # Only the file name is read here, so the text says "marked", not "encrypted".
-        encrypted = encrypted_parts(files)
-        if encrypted:
-            # The restore command of this drill passes no key, so it cannot read these files.
-            raise DrillError(
-                f"These backup parts are marked as encrypted: {', '.join(encrypted)}. "
-                "This drill restores only parts without that mark"
-            )
-        missing = [part for part in PARTS if part not in files]
-        if missing:
-            raise DrillError(f"The backup has no {', '.join(missing)} part")
-        run(["sh", "-c", CREATE, "sh", drill_site])
-        restore_started = True
-        run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
-        report["checks"]["counts"] = {
-            doctype: [source_counts[doctype], count(run, drill_site, doctype)]
-            for doctype in COUNTED_DOCTYPES
-        }
-        report["checks"]["marker_restored"] = (
-            execute(run, drill_site, "frappe.db.exists", "--args", ["Note", marker]) == marker
-        )
-        # The attachment is opened on the new site through its record, then its bytes are read.
-        attachment = report["checks"]["attachment"]
-        restored_to = execute(
-            run, drill_site, "frappe.db.get_value", "--args",
-            ["File", {"file_name": attachment_name, "attached_to_name": marker}, "attached_to_name"],
-        )
-        attachment["restored"] = restored_to == marker
-        attachment["restored_sha256"] = file_sha256(
-            run, drill_site, find_attachment(run, drill_site, attachment_name, "file_url"),
-        )
-        attachment["matches"] = attachment["restored_sha256"] == attachment["source_sha256"]
-        report["checks"]["file_access"]["restored"] = request_file(run, drill_site, file_url, token)
-    except Exception as error:
-        # An unexpected error must not skip the cleanup or the result file.
-        fail(error)
-
-    def drop_drill_site() -> bool:
-        if restore_started:
-            run(["sh", "-c", DROP, "sh", drill_site])
-        return True
-
-    def delete_backup_folder() -> bool:
-        if backup_taken:
-            run(["rm", "-rf", "--", folder])
-        return True
-
-    # Each cleanup step runs even when an earlier one fails in any way.
-    # The marker, file and members are searched even when their insert failed:
-    # they may still have been saved. The file goes first, so its sharing goes with it.
-    for key, step in (
-        ("drill_site_dropped", drop_drill_site),
-        ("backup_removed", delete_backup_folder),
-        ("marker_removed", lambda: remove_marker(
-            run, site, marker_title, attachment_name, marker) if marker_written else True),
-        ("file_removed", lambda: remove_record(run, site, "File", owned["file"], {"file_name": file_name})),
-        ("members_removed", lambda: remove_members(run, site, owned["members"])),
-    ):
-        try:
-            report["cleanup"][key] = step()
-        except Exception as error:
-            fail(error)
-    if owns_lock:
-        try:
-            run(["rmdir", "--", lock])
-        except Exception as error:
-            fail(error)
-    report["finished_at"] = utc_text(now)
-    report["status"] = "fail" if evaluate(report) else "pass"
-    return report
 
 
 def file_access_problems(access: dict) -> list[str]:
@@ -576,6 +417,393 @@ def file_access_problems(access: dict) -> list[str]:
     return problems
 
 
+def integrity_problems(checks: dict, *, report_format: int = REPORT_FORMAT) -> list[str]:
+    """Return integrity verification failures on the restored trial site."""
+    problems = []
+    if checks.get("marker_restored") is not True:
+        problems.append("the marker note is missing in the restored site")
+    counts = checks.get("counts", {})
+    counted = COUNTED_DOCTYPES if report_format >= CC14_REPORT_FORMAT else COUNTED_DOCTYPES[:3]
+    for doctype in counted:
+        pair = counts.get(doctype)
+        if not pair or len(pair) != 2 or pair[0] != pair[1] or pair[0] <= 0:
+            problems.append(f"{doctype} count differs: {pair}")
+    if report_format >= CC14_REPORT_FORMAT:
+        target = checks.get("target") or {}
+        if target.get("empty") is not True:
+            problems.append("the target was not an empty trial site")
+        attachment = checks.get("attachment") or {}
+        source_digest = attachment.get("source_sha256")
+        restored_digest = attachment.get("restored_sha256")
+        if (
+            attachment.get("restored") is not True
+            or attachment.get("matches") is not True
+            or not isinstance(source_digest, str)
+            or not source_digest
+            or restored_digest != source_digest
+        ):
+            problems.append("the attachment differs in the restored site")
+    problems.extend(file_access_problems(checks.get("file_access") or {}))
+    return problems
+
+
+def recovery_problems(recovery: object, checks: dict, *, report_format: int = REPORT_FORMAT) -> list[str]:
+    """CC-202: verify recovery timestamps, target difference and absence of premature readiness."""
+    if not isinstance(recovery, dict):
+        return ["recovery time measurement is missing"]
+    problems = []
+    target_seconds = recovery.get("target_seconds")
+    if isinstance(target_seconds, bool) or not isinstance(target_seconds, int) or target_seconds <= 0:
+        return [f"invalid recovery target: {target_seconds}"]
+    started = parse_utc_timestamp(recovery.get("started_at"))
+    if started is None:
+        problems.append("recovery start timestamp is missing")
+    has_integrity_failures = bool(integrity_problems(checks, report_format=report_format))
+    ready = parse_utc_timestamp(recovery.get("ready_at"))
+    if has_integrity_failures:
+        if (
+            ready is not None
+            or recovery.get("integrity_verified") is True
+            or recovery.get("target_met") is True
+        ):
+            problems.append("recovery reported premature readiness before integrity checks passed")
+        return problems
+    if recovery.get("integrity_verified") is not True or ready is None:
+        problems.append("recovery ready timestamp is missing")
+        return problems
+    if started is None:
+        return problems
+    if ready < started:
+        problems.append("recovery ready timestamp precedes recovery start")
+        return problems
+    elapsed_delta = ready - started
+    target_delta = timedelta(seconds=target_seconds)
+    expected_elapsed = duration_seconds(elapsed_delta)
+    expected_difference = duration_seconds(elapsed_delta - target_delta)
+    expected_remaining = duration_seconds(target_delta - elapsed_delta)
+    if not is_number(recovery.get("elapsed_seconds")) or recovery.get("elapsed_seconds") != expected_elapsed:
+        problems.append(f"recovery elapsed duration does not match timestamps: {recovery.get('elapsed_seconds')}")
+    if (
+        not is_number(recovery.get("difference_seconds"))
+        or recovery.get("difference_seconds") != expected_difference
+        or not is_number(recovery.get("remaining_seconds"))
+        or recovery.get("remaining_seconds") != expected_remaining
+    ):
+        problems.append("recovery target difference is missing or inconsistent")
+    within_target = elapsed_delta <= target_delta
+    if recovery.get("target_met") is not within_target:
+        problems.append("recovery target outcome does not match measured duration")
+    if not within_target:
+        problems.append(f"recovery time {expected_elapsed}s exceeded target {target_seconds}s")
+    return problems
+
+
+class RecoveryTimer:
+    """Measure trial-site recovery duration using a constructor-injected clock service."""
+
+    def __init__(
+        self,
+        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        *,
+        target_seconds: int = DEFAULT_RECOVERY_TARGET_SECONDS,
+    ) -> None:
+        self._clock = clock
+        self._target_seconds = validate_target_seconds(target_seconds)
+        self._started: datetime | None = None
+        self._ready: datetime | None = None
+        self._integrity_verified = False
+
+    def start(self) -> str:
+        self._started = self._clock().astimezone(timezone.utc)
+        self._ready = None
+        self._integrity_verified = False
+        return format_timestamp(self._started)
+
+    def mark_ready(self, checks: dict) -> bool:
+        """Record readiness only after every restored-site integrity check passes."""
+        if self._started is None:
+            raise DrillError("Recovery timer cannot finish before it starts")
+        if not isinstance(checks, dict) or integrity_problems(checks):
+            self._ready = None
+            self._integrity_verified = False
+            return False
+        ready = self._clock().astimezone(timezone.utc)
+        if ready < self._started:
+            raise DrillError("Ready timestamp cannot precede recovery start")
+        self._ready = ready
+        self._integrity_verified = True
+        return True
+
+    def snapshot(self) -> dict:
+        started_at = format_timestamp(self._started) if self._started is not None else None
+        if not self._integrity_verified or self._started is None or self._ready is None:
+            return {
+                "started_at": started_at,
+                "ready_at": None,
+                "target_seconds": self._target_seconds,
+                "elapsed_seconds": None,
+                "difference_seconds": None,
+                "remaining_seconds": None,
+                "integrity_verified": False,
+                "target_met": False,
+            }
+        elapsed_delta = self._ready - self._started
+        target_delta = timedelta(seconds=self._target_seconds)
+        return {
+            "started_at": started_at,
+            "ready_at": format_timestamp(self._ready),
+            "target_seconds": self._target_seconds,
+            "elapsed_seconds": duration_seconds(elapsed_delta),
+            "difference_seconds": duration_seconds(elapsed_delta - target_delta),
+            "remaining_seconds": duration_seconds(target_delta - elapsed_delta),
+            "integrity_verified": True,
+            "target_met": elapsed_delta <= target_delta,
+        }
+
+
+class RestoreDrill:
+    """Execute the trial-site restore drill with constructor-injected runner and clock services."""
+
+    def __init__(
+        self,
+        runner: Runner = compose_runner,
+        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        *,
+        target_seconds: int = DEFAULT_RECOVERY_TARGET_SECONDS,
+    ) -> None:
+        self._runner = runner
+        self._clock = clock
+        self._target_seconds = validate_target_seconds(target_seconds)
+
+    def preflight(self, target: str) -> dict:
+        """Check that the target is an empty trial site. No site is written."""
+        check_trial_target(target)
+        report = {
+            "requirement": "G-37",
+            "kind": "restore-preflight",
+            "format": REPORT_FORMAT,
+            "stack": "local",
+            "started_at": utc_text(self._clock),
+            "target_site": target,
+            "checks": {"target": None},
+            "written": False,
+            "error": None,
+        }
+        try:
+            report["checks"]["target"] = check_target(self._runner, target)
+        except Exception as error:
+            report["error"] = str(error) or type(error).__name__
+        report["finished_at"] = utc_text(self._clock)
+        target_check = report["checks"]["target"] or {}
+        report["status"] = "pass" if not report["error"] and target_check.get("empty") else "fail"
+        return report
+
+    def run(
+        self,
+        site: str,
+        *,
+        token: str | None = None,
+        target: str | None = None,
+    ) -> dict:
+        run = self._runner
+        now = self._clock
+        if not isinstance(site, str) or not LOCAL_SITE.fullmatch(site):
+            raise DrillError("Only tenant1.localhost and test-*.localhost sites are accepted")
+        if target is not None:
+            check_trial_target(target)
+        token = token or secrets.token_hex(16)
+        if not re.fullmatch("[a-f0-9]{8,32}", token):
+            raise DrillError("Invalid drill identifier")
+        drill_site = target or f"restore-drill-{token}.localhost"
+        folder = f"{DRILL_ROOT}/{token}"
+        marker_title = f"restore-drill-{token}"
+        attachment_name = f"restore-attachment-{token}.txt"
+        attachment_text = f"G-37 restore drill attachment {token}\n"
+        file_name = f"restore-drill-{token}.txt"
+        file_content = f"G-37 restore drill file {token}\n"
+        timer = RecoveryTimer(now, target_seconds=self._target_seconds)
+        report = {
+            "requirement": "G-37",
+            "kind": "restore-drill",
+            "format": REPORT_FORMAT,
+            "stack": "local",
+            "started_at": utc_text(now),
+            "source_site": site,
+            "drill_site": drill_site,
+            "parts": [],
+            "checks": {
+                "target": None,
+                "marker_restored": False,
+                "counts": {},
+                "attachment": {
+                    "file_name": attachment_name,
+                    "source_sha256": hashlib.sha256(attachment_text.encode()).hexdigest(),
+                    "restored": False,
+                    "restored_sha256": None,
+                    "matches": False,
+                },
+                "file_access": {
+                    "expected_sha256": hashlib.sha256(file_content.encode()).hexdigest(),
+                    "source": {},
+                    "restored": {},
+                },
+            },
+            "recovery": timer.snapshot(),
+            "cleanup": {key: False for key in CLEANUP_KEYS},
+            "error": None,
+        }
+        backup_taken = False
+        restore_started = False
+        owned = {"file": None, "members": []}
+        marker_written = False
+        marker = None
+        lock = folder + ".lock"
+        owns_lock = False
+
+        def fail(error: Exception) -> None:
+            report["error"] = report["error"] or str(error) or type(error).__name__
+
+        try:
+            # The target is read first. A full target stops the drill before any write.
+            report["checks"]["target"] = check_target(run, drill_site)
+            if not report["checks"]["target"]["empty"]:
+                raise DrillError(f"The target {drill_site} is not empty: "
+                                 f"{report['checks']['target']['records']}")
+            if report["checks"]["target"]["exists"]:
+                raise DrillError("The restore target already exists. Use a new trial name")
+            run(["sh", "-c", 'set -e; mkdir -p -- "$1"; mkdir -- "$2"', "sh", DRILL_ROOT, lock])
+            owns_lock = True
+            run(["sh", "-c", 'mkdir -- "$1"', "sh", folder])
+            backup_taken = True
+            if find_marker(run, site, marker_title) or find_attachment(run, site, attachment_name):
+                raise DrillError("A drill marker already exists")
+            if find_record(run, site, "File", {"file_name": file_name}) or any(
+                find_record(run, site, "User", {"name": member_email(token, role)}) for role in MEMBER_ROLES
+            ):
+                raise DrillError("A drill member or shared file already exists")
+            marker_written = True
+            # bench may print more lines after the answer, so the name is looked up by the title.
+            execute(
+                run, site, "frappe.client.insert", "--kwargs",
+                {"doc": {"doctype": "Note", "title": marker_title, "content": "G-37 restore drill marker"}},
+            )
+            marker = find_marker(run, site, marker_title)
+            if not marker:
+                raise DrillError("The marker note was not created")
+            execute(
+                run, site, "frappe.client.insert", "--kwargs",
+                {"doc": {"doctype": "File", "file_name": attachment_name, "is_private": 1,
+                         "attached_to_doctype": "Note", "attached_to_name": marker,
+                         "content": attachment_text}},
+            )
+            source_url = find_attachment(run, site, attachment_name, "file_url")
+            if file_sha256(run, site, source_url) != report["checks"]["attachment"]["source_sha256"]:
+                raise DrillError("The marker attachment was not stored on the source site")
+            file_url = add_shared_file(run, site, token, file_name, file_content, owned)
+            report["checks"]["file_access"]["source"] = request_file(run, site, file_url, token)
+            source_counts = backup_idle_source(run, site, folder)
+            files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
+            report["parts"] = [part for part in PARTS if part in files]
+            # The mark is checked first. A missing part must not hide it.
+            # Only the file name is read here, so the text says "marked", not "encrypted".
+            encrypted = encrypted_parts(files)
+            if encrypted:
+                # The restore command of this drill passes no key, so it cannot read these files.
+                raise DrillError(
+                    f"These backup parts are marked as encrypted: {', '.join(encrypted)}. "
+                    "This drill restores only parts without that mark"
+                )
+            missing = [part for part in PARTS if part not in files]
+            if missing:
+                raise DrillError(f"The backup has no {', '.join(missing)} part")
+            timer.start()
+            run(["sh", "-c", CREATE, "sh", drill_site])
+            restore_started = True
+            run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
+            report["checks"]["counts"] = {
+                doctype: [source_counts[doctype], count(run, drill_site, doctype)]
+                for doctype in COUNTED_DOCTYPES
+            }
+            report["checks"]["marker_restored"] = (
+                execute(run, drill_site, "frappe.db.exists", "--args", ["Note", marker]) == marker
+            )
+            # The attachment is opened on the new site through its record, then its bytes are read.
+            attachment = report["checks"]["attachment"]
+            restored_to = execute(
+                run, drill_site, "frappe.db.get_value", "--args",
+                ["File", {"file_name": attachment_name, "attached_to_name": marker}, "attached_to_name"],
+            )
+            attachment["restored"] = restored_to == marker
+            attachment["restored_sha256"] = file_sha256(
+                run, drill_site, find_attachment(run, drill_site, attachment_name, "file_url"),
+            )
+            attachment["matches"] = attachment["restored_sha256"] == attachment["source_sha256"]
+            report["checks"]["file_access"]["restored"] = request_file(run, drill_site, file_url, token)
+            timer.mark_ready(report["checks"])
+        except Exception as error:
+            # An unexpected error must not skip the cleanup or the result file.
+            fail(error)
+        report["recovery"] = timer.snapshot()
+
+        def drop_drill_site() -> bool:
+            if restore_started:
+                run(["sh", "-c", DROP, "sh", drill_site])
+            return True
+
+        def delete_backup_folder() -> bool:
+            if backup_taken:
+                run(["rm", "-rf", "--", folder])
+            return True
+
+        # Each cleanup step runs even when an earlier one fails in any way.
+        # The marker, file and members are searched even when their insert failed:
+        # they may still have been saved. The file goes first, so its sharing goes with it.
+        for key, step in (
+            ("drill_site_dropped", drop_drill_site),
+            ("backup_removed", delete_backup_folder),
+            ("marker_removed", lambda: remove_marker(
+                run, site, marker_title, attachment_name, marker) if marker_written else True),
+            ("file_removed", lambda: remove_record(run, site, "File", owned["file"], {"file_name": file_name})),
+            ("members_removed", lambda: remove_members(run, site, owned["members"])),
+        ):
+            try:
+                report["cleanup"][key] = step()
+            except Exception as error:
+                fail(error)
+        if owns_lock:
+            try:
+                run(["rmdir", "--", lock])
+            except Exception as error:
+                fail(error)
+        report["finished_at"] = utc_text(now)
+        report["status"] = "fail" if evaluate(report) else "pass"
+        return report
+
+
+def run_preflight(
+    target: str,
+    run: Runner,
+    *,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+) -> dict:
+    """Check that the target is an empty trial site. No site is written."""
+    return RestoreDrill(runner=run, clock=now).preflight(target)
+
+
+def run_drill(
+    site: str,
+    run: Runner,
+    *,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    token: str | None = None,
+    target: str | None = None,
+    target_seconds: int = DEFAULT_RECOVERY_TARGET_SECONDS,
+) -> dict:
+    return RestoreDrill(runner=run, clock=now, target_seconds=target_seconds).run(
+        site, token=token, target=target
+    )
+
+
 def evaluate(report: dict) -> list[str]:
     """Return the reasons the drill failed. An empty list means it passed."""
     problems = []
@@ -584,23 +812,10 @@ def evaluate(report: dict) -> list[str]:
     if report.get("parts") != list(PARTS):
         problems.append("backup parts are incomplete")
     checks = report.get("checks", {})
-    if checks.get("marker_restored") is not True:
-        problems.append("the marker note is missing in the restored site")
-    counts = checks.get("counts", {})
-    # Reports before CC-14 did not count files.
-    counted = COUNTED_DOCTYPES if report.get("format", 1) >= REPORT_FORMAT else COUNTED_DOCTYPES[:3]
-    for doctype in counted:
-        pair = counts.get(doctype)
-        if not pair or len(pair) != 2 or pair[0] != pair[1] or pair[0] <= 0:
-            problems.append(f"{doctype} count differs: {pair}")
-    if report.get("format", 1) >= REPORT_FORMAT:
-        target = checks.get("target") or {}
-        if target.get("empty") is not True:
-            problems.append("the target was not an empty trial site")
-        attachment = checks.get("attachment") or {}
-        if attachment.get("restored") is not True or attachment.get("matches") is not True:
-            problems.append("the attachment differs in the restored site")
-    problems.extend(file_access_problems(checks.get("file_access") or {}))
+    report_format = report.get("format", 1)
+    problems.extend(integrity_problems(checks, report_format=report_format))
+    if report_format >= REPORT_FORMAT or "recovery" in report:
+        problems.extend(recovery_problems(report.get("recovery"), checks, report_format=report_format))
     cleanup = report.get("cleanup", {})
     if not cleanup or not all(cleanup.get(key) is True for key in CLEANUP_KEYS):
         problems.append("cleanup is incomplete")
@@ -620,6 +835,12 @@ def main(
     parser.add_argument("--target", help="a new restore-drill-*.localhost name, or an existing site for preflight only")
     parser.add_argument("--preflight-only", action="store_true",
                         help="only check that --target is empty; write to no site")
+    parser.add_argument(
+        "--recovery-target-seconds",
+        type=int,
+        default=DEFAULT_RECOVERY_TARGET_SECONDS,
+        help="maximum allowed trial-site recovery duration in seconds",
+    )
     args = parser.parse_args(argv)
     if args.preflight_only and not args.target:
         print("restore drill refused: --preflight-only needs --target", file=sys.stderr)
@@ -630,10 +851,13 @@ def main(
               file=sys.stderr)
         return 2
     try:
+        drill_service = RestoreDrill(
+            runner=runner, clock=now, target_seconds=args.recovery_target_seconds
+        )
         if args.preflight_only:
-            report = run_preflight(args.target, runner, now=now)
+            report = drill_service.preflight(args.target)
         else:
-            report = run_drill(args.site, runner, now=now, token=token, target=args.target)
+            report = drill_service.run(args.site, token=token, target=args.target)
     except DrillError as error:
         print(f"restore drill refused: {error}", file=sys.stderr)
         return 2
