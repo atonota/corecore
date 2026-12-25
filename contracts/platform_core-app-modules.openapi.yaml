@@ -422,6 +422,80 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.register_module_fields:
+    post:
+      tags: [modules]
+      operationId: registerAppModuleFields
+      summary: Merges the fields a module adds into the record types of the current site (CC-62).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        A module declares its fields in the `app_module_fields` dict of its own `hooks.py`, for example
+        `app_module_fields = {"Note": [{"fieldname": "summary", "fieldtype": "Data", "label": "Summary"}]}`.
+        The server puts the module name in front of each field name. `summary` becomes `notes_summary`.
+        A name that already starts with the module name keeps it once.
+        The field joins the record type definition as an application "Custom Field".
+        A tenant cannot change or delete that field.
+        The server checks every declared field before it writes any of them. One invalid field stops the whole call.
+        A field whose full name or bare name equals a built-in field of the type is refused. The built-in type does not change.
+        A field needs a lowercase name and a label. Its type must be a plain type, for example `Data`, `Int` or `Select`.
+        A secret, code, link, table or file type is refused.
+        Allowed keys are `fieldname`, `fieldtype`, `label`, `description`, `options`, `insert_after`,
+        `reqd`, `default`, `read_only`, `in_list_view` and `in_standard_filter`. Other keys are refused.
+        The target type must be a business type that exists on the site. A single, child or password type is refused.
+        A type of `frappe` or `platform_core` is refused, so a module never changes the core.
+        A field the module already added stays as it is. The call can be repeated safely.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              fields:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The fields of the module, in the declared order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, fields]
+                    properties:
+                      module: {type: string}
+                      fields:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [doctype, field]
+                          properties:
+                            doctype: {type: string, description: Record type that holds the field.}
+                            field: {type: string, description: Full field name with the module name in front.}
+        "403":
+          description: No session, no System Manager role, or a closed, core or unknown module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: A declared field is invalid or uses the name of a built-in field. Nothing is written. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.set_module_setting:
     post:
       tags: [modules]

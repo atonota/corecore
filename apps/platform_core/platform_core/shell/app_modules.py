@@ -13,6 +13,7 @@ from typing import Protocol
 
 import frappe
 from frappe import _
+from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 from frappe.handler import is_valid_http_method
 from frappe.installer import update_site_config
 from frappe.permissions import is_system_user
@@ -629,3 +630,155 @@ def publish_module_event(name: str, payload: Mapping[str, object] | None = None)
 	if not _readable(app):
 		_deny()
 	return ModuleEventBus(frappe.db).publish(ModuleEvent(app, name, payload or {}))
+
+
+# CC-62: a module registers the fields it adds to a record type. It declares them in the
+# `app_module_fields` dict of its own hooks.py, for example
+# `app_module_fields = {"Note": [{"fieldname": "summary", "fieldtype": "Data", "label": "Summary"}]}`.
+# The core puts the module name in front of each field name, so the field becomes "etiket_summary".
+# The field joins the record type definition as a "Custom Field". A built-in field never changes.
+FIELDS_HOOK = "app_module_fields"
+_FIELD_NAME = re.compile(r"[a-z][a-z0-9_]{0,40}")
+# Plain field types. A type that holds a secret, runs code or markup, opens a child table,
+# points to another record or holds a file is not on the list.
+FIELD_TYPES = frozenset(
+	{
+		"Data",
+		"Small Text",
+		"Text",
+		"Long Text",
+		"Int",
+		"Float",
+		"Currency",
+		"Percent",
+		"Check",
+		"Date",
+		"Datetime",
+		"Time",
+		"Select",
+	}
+)
+# The keys a module may set on its field. Keys that copy values, run code or raise the
+# permission level (for example `fetch_from`, `depends_on` or `permlevel`) are refused.
+FIELD_KEYS = frozenset(
+	{
+		"fieldname",
+		"fieldtype",
+		"label",
+		"description",
+		"options",
+		"insert_after",
+		"reqd",
+		"default",
+		"read_only",
+		"in_list_view",
+		"in_standard_filter",
+	}
+)
+
+
+def module_field_name(app: str, fieldname) -> str | None:
+	"""Put the module name in front of a field name. Return None for an invalid name."""
+	if not isinstance(app, str) or not isinstance(fieldname, str):
+		return None
+	prefix = f"{app}_"
+	local = fieldname[len(prefix) :] if fieldname.startswith(prefix) else fieldname
+	if not _FIELD_NAME.fullmatch(local):
+		return None
+	return prefix + local
+
+
+def _invalid_field(doctype, fieldname) -> None:
+	frappe.throw(
+		_("The module cannot add the field {0} to {1}.").format(fieldname, doctype), frappe.ValidationError
+	)
+
+
+def _field_target(doctype) -> bool:
+	"""A business type of an application: it exists, is not single or a child table and holds no password.
+
+	Types of `frappe` and `platform_core` are refused, so a module never changes the core.
+	"""
+	if not isinstance(doctype, str) or not doctype or not frappe.db.exists("DocType", doctype):
+		return False
+	meta = frappe.get_meta(doctype)
+	if meta.istable or meta.issingle or any(field.fieldtype == "Password" for field in meta.fields):
+		return False
+	return frappe.get_doctype_app(doctype) not in ALWAYS_OPEN
+
+
+def _field_definition(app: str, doctype: str, declared) -> dict:
+	"""Check one declared field and return it with its full name."""
+	if not isinstance(declared, dict) or not set(declared) <= FIELD_KEYS:
+		_invalid_field(doctype, declared)
+	fieldname = module_field_name(app, declared.get("fieldname"))
+	label = declared.get("label")
+	if fieldname is None or not isinstance(label, str) or not label.strip():
+		_invalid_field(doctype, declared.get("fieldname"))
+	if declared.get("fieldtype") not in FIELD_TYPES:
+		_invalid_field(doctype, fieldname)
+	return {**declared, "fieldname": fieldname}
+
+
+class ModuleFields:
+	"""Merge the declared fields of one module into the record type definitions of this site."""
+
+	def __init__(self, app: str) -> None:
+		self.app = app
+
+	def declared(self) -> dict[str, list[dict]]:
+		"""Return the checked fields per record type. One invalid field stops the whole module."""
+		app = self.app
+		declared = frappe.get_hooks(FIELDS_HOOK, app_name=app)
+		if not isinstance(declared, dict):
+			return {}
+		plan: dict[str, list[dict]] = {}
+		for doctype, fields in declared.items():
+			if not _field_target(doctype):
+				_invalid_field(doctype, "")
+			if not isinstance(fields, list):
+				_invalid_field(doctype, fields)
+			meta = frappe.get_meta(doctype)
+			seen: set[str] = set()
+			for entry in fields:
+				definition = _field_definition(app, doctype, entry)
+				fieldname = definition["fieldname"]
+				# A built-in field keeps its definition. The bare name of a built-in field is refused too,
+				# so a module cannot appear to change it.
+				existing = meta.get_field(fieldname)
+				own = (
+					existing is not None
+					and existing.get("is_custom_field")
+					and existing.get("is_system_generated")
+				)
+				bare = fieldname[len(app) + 1 :]
+				if (
+					fieldname in seen
+					or (existing is not None and not own)
+					or meta.get_field(bare) is not None
+				):
+					_invalid_field(doctype, fieldname)
+				seen.add(fieldname)
+				plan.setdefault(doctype, []).append(definition)
+		return plan
+
+	def register(self) -> dict:
+		"""Check every field first. Then write each missing field. A field already merged stays."""
+		app = self.app
+		if (
+			not isinstance(app, str)
+			or app in ALWAYS_OPEN
+			or app not in _installed()
+			or app in closed_modules()
+		):
+			_deny()
+		plan = self.declared()
+		added = []
+		for doctype, fields in plan.items():
+			for definition in fields:
+				# The field belongs to an application, so a tenant cannot delete or change it.
+				create_custom_field(doctype, definition, is_system_generated=True)
+				added.append({"doctype": doctype, "field": definition["fieldname"]})
+		if added:
+			frappe.clear_cache()
+		return {"module": app, "fields": added}

@@ -195,6 +195,8 @@ EXPECTED = {
     "platform_core.api.app_modules.run_module_setup": ADMIN,
     # CC-57 module settings. Only the System Manager stores a setting of a module.
     "platform_core.api.app_modules.set_module_setting": ADMIN,
+    # CC-62 module fields. Only the System Manager merges a module's fields into a record type.
+    "platform_core.api.app_modules.register_module_fields": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,
