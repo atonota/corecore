@@ -452,8 +452,8 @@ class FieldSummaryService:
 			)
 
 	@staticmethod
-	def _selected_text(value: Any, selection: tuple[int, int] | None) -> str:
-		text = value if isinstance(value, str) else ""
+	def _selected_text(field_value: Any, selection: tuple[int, int] | None) -> str:
+		text = field_value if isinstance(field_value, str) else ""
 		if selection is None:
 			return text
 		if (

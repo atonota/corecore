@@ -122,14 +122,14 @@ class CC117ThreeParagraphTest(unittest.TestCase):
 		self.sandbox = _Sandbox("cc117a.yazar@example.test", THREE_PARAGRAPHS)
 
 	def test_cc_117_a_three_paragraph_summary_returns_apart_from_original(self):
-		result = self.sandbox.summarize()
+		summary_reply = self.sandbox.summarize()
 
-		self.assertEqual(result["status"], "ready")
-		self.assertEqual(result["field"], "description")
-		self.assertEqual(result["summary"], "Taşıma üç gün sürer.")
-		self.assertLess(len(result["summary"]), len(THREE_PARAGRAPHS))
+		self.assertEqual(summary_reply["status"], "ready")
+		self.assertEqual(summary_reply["field"], "description")
+		self.assertEqual(summary_reply["summary"], "Taşıma üç gün sürer.")
+		self.assertLess(len(summary_reply["summary"]), len(THREE_PARAGRAPHS))
 		self.assertEqual(self.sandbox.doc.description, THREE_PARAGRAPHS)
-		self.assertNotIn(THREE_PARAGRAPHS, result.values())
+		self.assertNotIn(THREE_PARAGRAPHS, summary_reply.values())
 		self.assertEqual(self.sandbox.saved, [])
 		self.assertEqual(self.sandbox.sent, [THREE_PARAGRAPHS])
 
@@ -137,9 +137,9 @@ class CC117ThreeParagraphTest(unittest.TestCase):
 		second = THREE_PARAGRAPHS.split("\n\n")[1]
 		start = THREE_PARAGRAPHS.index(second)
 
-		result = self.sandbox.summarize(selection=(start, start + len(second)))
+		summary_reply = self.sandbox.summarize(selection=(start, start + len(second)))
 
-		self.assertEqual(result["status"], "ready")
+		self.assertEqual(summary_reply["status"], "ready")
 		self.assertEqual(self.sandbox.sent, [second])
 		self.assertNotIn("Depo", self.sandbox.sent[0])
 
@@ -186,10 +186,10 @@ class CC117EmptyDescriptionTest(unittest.TestCase):
 		self.sandbox = _Sandbox("cc117b.yazar@example.test", "")
 
 	def test_cc_117_b_empty_description_does_not_call_provider(self):
-		result = self.sandbox.summarize()
+		summary_reply = self.sandbox.summarize()
 
-		self.assertEqual(result["status"], "empty")
-		self.assertIsNone(result["summary"])
+		self.assertEqual(summary_reply["status"], "empty")
+		self.assertIsNone(summary_reply["summary"])
 		self.assertEqual(self.sandbox.sent, [])
 		self.assertEqual(self.sandbox.saved, [])
 
