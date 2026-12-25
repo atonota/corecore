@@ -4,6 +4,7 @@
 import base64
 import hmac
 import time
+from dataclasses import dataclass, field
 from uuid import uuid4
 
 
@@ -38,3 +39,37 @@ class WebhookSender:
 				"webhook-signature": f"v1,{signature}",
 			},
 		)
+
+
+@dataclass(frozen=True)
+class EventSubscription:
+	"""One receiver of one event name for one company. The key belongs to this receiver only."""
+
+	event: str
+	company: str
+	url: str
+	key: bytes = field(repr=False)
+
+
+class EventPublisher:
+	"""Deliver an event only to the subscriptions of the same event name and the same company."""
+
+	def __init__(self, subscriptions, *, request=None, sender_factory=WebhookSender):
+		self._subscriptions = tuple(subscriptions)
+		self._request = request
+		self._sender_factory = sender_factory
+
+	def matching(self, event: str, company: str) -> list[EventSubscription]:
+		"""Look up the event name and the company together. Both must match exactly."""
+		if not isinstance(event, str) or not event:
+			raise ValueError("An event name is required")
+		if not isinstance(company, str) or not company:
+			raise ValueError("A company is required")
+		return [s for s in self._subscriptions if s.event == event and s.company == company]
+
+	def publish(self, event: str, company: str, body: bytes) -> list:
+		"""Send one signed delivery to each matching receiver and return the transport responses."""
+		return [
+			self._sender_factory(s.key, request=self._request).send(s.url, body)
+			for s in self.matching(event, company)
+		]
