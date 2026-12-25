@@ -1360,3 +1360,7 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+The storage area of this organization is not set up correctly.,Bu kurumun depolama alanı doğru kurulmamış.,platform_core.file_storage
+The storage area of this organization has no connection.,Bu kurumun depolama alanına bağlantı yok.,platform_core.file_storage
+The file name cannot be stored.,Bu dosya adı kaydedilemez.,platform_core.file_storage
+The stored file could not be deleted.,Depodaki dosya silinemedi.,platform_core.file_storage

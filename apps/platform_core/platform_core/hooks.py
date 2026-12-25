@@ -569,6 +569,8 @@ extend_doctype_class = {
 		"platform_core.access.reports.GuardedFile",
 		# G-48: an upload whose bytes do not match its name is refused (AJA-38).
 		"platform_core.upload_guard.UploadContentGuard",
+		# CC-197: a new file goes only to the storage area the organization selected.
+		"platform_core.file_storage.TenantStorageFile",
 	],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
