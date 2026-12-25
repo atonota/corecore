@@ -216,6 +216,8 @@ EXPECTED = {
     # G-70 saved list views. A signed-in panel account reads and changes only its own views.
     "platform_core.api.list_view.get_saved_views": PANEL,
     "platform_core.api.list_view.save_saved_view": PANEL,
+    # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
+    "platform_core.api.invoices.download_invoice": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

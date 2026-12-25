@@ -687,6 +687,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/modules/administration/users-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.invoices.download_invoice",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.keycloak_backchannel_logout",
       "methods": [
         "POST"
