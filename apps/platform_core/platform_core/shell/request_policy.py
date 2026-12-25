@@ -3,7 +3,7 @@
 from typing import Literal
 
 import frappe
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError as QueryValidationError
 
 FRAMEWORK_PARAMETERS = {"cmd", "_lang"}
@@ -16,6 +16,11 @@ class BootstrapQuery(BaseModel):
 class MetadataQuery(BootstrapQuery):
 	doctype: str
 	surface: Literal["web", "mobile"] = "web"
+
+
+class NumberQuery(MetadataQuery):
+	fieldname: str = Field(max_length=140)
+	number: str = Field(max_length=64)
 
 
 def validate_query(schema: type[BootstrapQuery]) -> None:

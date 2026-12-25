@@ -13,6 +13,7 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core.shell import number_bounds
 from platform_core.version_check import update_with_version
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -88,6 +89,9 @@ def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
 			frappe._("You cannot change one of these fields.", context="shell.record_edit"),
 			frappe.PermissionError,
 		)
+	# CC-80: after the write check, so the limits of a field the member cannot change stay hidden.
+	for fieldname, field_value in values.items():
+		number_bounds.check_value(meta.get_field(fieldname), field_value)
 
 
 def save_record(user: str) -> dict[str, str]:

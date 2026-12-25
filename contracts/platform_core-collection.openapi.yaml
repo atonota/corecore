@@ -476,6 +476,17 @@ paths:
                   doctype: Shell Summary Test
                   name: SST-0001
                   current_version: '2026-12-23 09:00:07.120000'
+        '417':
+          description: |
+            A number field value is outside the limits of its definition (`min_value` and
+            `max_value`), or it is not a valid number. The limits themselves are accepted.
+            Nothing changed. `checkNumberLimits` compares a value with the same limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: NumberOutOfRange
         '429':
           description: The account exceeded 60 saves per 60 seconds.
           content:

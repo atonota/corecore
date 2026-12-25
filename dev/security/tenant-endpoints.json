@@ -732,6 +732,15 @@
       "evidence": "CC-78 shared schema: field names, types and labels after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
     },
     {
+      "route": "/api/method/platform_core.api.meta.check_number",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-80 number limits: compares a value with min_value and max_value after the get_doctype permission check and writes nothing (contracts/platform_core-shell.openapi.yaml). No client call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.validate_mobile_policy",
       "methods": [
         "GET"

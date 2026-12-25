@@ -224,6 +224,8 @@ website_user_allowed_methods = [
 	"platform_core.api.meta.get_doctype",
 	# CC-78: the shared schema reuses the same DocType and field permission check.
 	"platform_core.api.meta.get_schema",
+	# CC-80: the number limit check reuses the same check and never writes the value.
+	"platform_core.api.meta.check_number",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
@@ -330,6 +332,8 @@ doc_events = {
 			"platform_core.html_sanitize.sanitize_rich_text",
 			# CC-02: a link must point to an existing record of the type in the field schema.
 			"platform_core.sdk.links.check_links",
+			# CC-80: a number outside the min_value and max_value of its field is never saved.
+			"platform_core.shell.number_bounds.check_document",
 		],
 		"before_cancel": ["platform_core.subscription.guard_document"],
 		"before_update_after_submit": [

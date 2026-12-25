@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
+      "sha256": "59de95816731f9c6590d7e2fa93884606545db0cdb35a01865884f01f97dc1bc",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {

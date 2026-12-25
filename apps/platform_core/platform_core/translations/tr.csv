@@ -1313,6 +1313,12 @@ A suspicious instruction was found in the tool arguments. The call was stopped.,
 The record save parameters are invalid.,Kaydetme değerleri geçersiz.,shell.record_edit
 You cannot change one of these fields.,Bu alanlardan birini değiştiremezsiniz.,shell.record_edit
 Another member changed this record after you opened it. Open the latest version and save again.,Siz açtıktan sonra başka bir üye bu kaydı değiştirdi. Kaydın son halini açın ve yeniden kaydedin.,shell.record_edit
+The number is not valid.,Sayı geçerli değil.,shell.number_bounds
+Choose a readable number field.,Okuyabildiğiniz bir sayı alanı seçin.,shell.number_bounds
+{0} must be at least {1}.,{0} en az {1} olmalı.,shell.number_bounds
+{0} must be at most {1}.,{0} en çok {1} olmalı.,shell.number_bounds
+{0} must be between {1} and {2}.,{0} {1} ile {2} arasında olmalı.,shell.number_bounds
+"The limits of {0} are not valid. Ask a System Manager to correct the field definition.","{0} alanının sınırları geçersiz. Alan tanımını düzeltmesi için bir sistem yöneticisine başvurun.",shell.number_bounds
 PLT SaaS Connection,SaaS Bağlantısı,
 "Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Bir SaaS sahibinin kimlik ürünündeki bağlantı kaydıdır (karar notu 0024, 3. özellik). Kayıt Panel yolu anahtarını tutar. Kayıt bu yolu kullanabilecek panellerin istemci kimliklerini de tutar. Her SaaS sahibi için tek kayıt vardır. Paneller bu değerlerin kopyasını tutmaz. Buradaki hiçbir ayar Hesabım sayfalarını kapatmaz.",PLT SaaS Connection
 SaaS Owner,SaaS Sahibi,PLT SaaS Connection
