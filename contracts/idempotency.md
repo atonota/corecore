@@ -208,6 +208,9 @@ Akış şöyledir:
 13. Sunucu ödeme kaydını kilitler. Kayıt zaten "SUCCESS" ise başka bir şey yapmaz.
 14. Durum "SUCCESS" ise sunucu tek geçişi yapar. Krediyi ekler ve ödenmiş faturayı açar. Makbuz e-postasının kuyruk kaydını da aynı veritabanı işleminde yazar.
 15. Sunucu `processed` alanını geçişle aynı veritabanı işleminde işaretler. Geçiş hata verirse bildirim işlenmemiş kalır.
+16. Geçiş kaydedildikten sonra sunucu Press'in fatura işini kuyruğa ekler (CC-38). İşin adı `press.press.doctype.team.team.enqueue_finalize_unpaid_for_team` olur. Bu iş ekibin "Unpaid" durumdaki abonelik faturalarını kapatır. Yeni kredi borcu öder. Press sonra bir sonraki dönemin faturasını açar.
+17. iyzico "FAILURE" derse sunucu ödeme kaydını "Failed" yapar. Kredi eklenmez ve fatura işi kuyruğa girmez. Abonelik ve ödenmiş dönemler değişmez.
+18. Kullanıcı başarısız ödemeden sonra yeniden deneyebilir. İstemci yeni denemede yeni bir `Idempotency-Key` gönderir. Sunucu yeni bir ödeme kaydı açar. Başarısız kayıt ayrı kalır.
 
 Kullanıcının dönüş adresi ve iyzico bildirimi aynı anda gelebilir. İkisi de aynı geçiş kodunu çağırır. Kayıt kilidi geçişi bir kez yaptırır.
 
