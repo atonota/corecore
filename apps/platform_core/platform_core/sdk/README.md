@@ -100,3 +100,13 @@ Yanıt `{"type": "file-suggestion", "field": "end_date", "suggestions": [{"value
 `extract_field(doc, fieldname, source_text)` izinli bir alan için model çıkarımını alanın asgari güven eşiğiyle karşılaştırır. Eşik `ai_field_confidence_thresholds` site ayarından, alanın `ai_min_confidence` tanımından veya varsayılan yüzde seksen sınırından okunur.
 
 Güven puanı eşiğe eşit veya yüksekse çıkarım `ready_for_review` durumunda `suggested` anahtarında incelemeye hazır önerilir. Güven puanı eşiğin altındaysa çıkarım `needs_review` ve `low_confidence` etiketiyle `review_candidate` alanına ayrılır. Güven puanı eksik veya geçersizse kesin sonuç etiketi gösterilmez ve yanıt `unverified` etiketiyle incelemeye ayrılır. İşlev kaydı değiştirmez ve ham metni günlüğe yazmaz.
+
+## Arka plan işinde site bağlamı
+
+Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method` ve `job_kwargs` adları reddedilir.
+
+İşçi süreç `platform_core.sdk.jobs.run_site_job` yöntemini çağırır. Bu yöntem işi yalnız kendi sitesinde çalıştırır. İşçide site açık değilse yöntem siteyi açar. İş bitince ya da hata verince siteyi kapatır. Böylece aynı süreçteki sonraki iş önceki sitenin bağlamını görmez.
+
+Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185` çalıştırın.
