@@ -6,6 +6,11 @@ from frappe.permissions import has_permission, is_system_user
 
 from platform_core.shell.cache import permission_version
 from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
+from platform_core.shell.field_purpose import (
+	DISPLAY_PURPOSE,
+	FieldPurposeGuard,
+	field_purpose_guard,
+)
 from platform_core.shell.metadata_policy import MetadataPolicy, load_metadata_policy, verified_mobile_request
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.serialization import digest, project_meta
@@ -14,7 +19,20 @@ from platform_core.shell.session_locale import IdentityViewMasker, label_transla
 TABLE_FIELD_TYPES = {"Table", "Table MultiSelect"}
 
 
-def get_doctype(doctype: str, user: str, *, surface: str = "web") -> dict:
+def _default_purpose_guard() -> FieldPurposeGuard:
+	return field_purpose_guard(
+		config_reader=lambda: (getattr(frappe, "conf", None) or {}).get("shell_field_purposes")
+	)
+
+
+def get_doctype(
+	doctype: str,
+	user: str,
+	*,
+	surface: str = "web",
+	purpose: str = DISPLAY_PURPOSE,
+	purpose_guard: FieldPurposeGuard | None = None,
+) -> dict:
 	"""Authorize the current user before returning the parent and visible child schemas."""
 	if not user or user == "Guest" or user != frappe.session.user:
 		frappe.throw(
@@ -29,6 +47,8 @@ def get_doctype(doctype: str, user: str, *, surface: str = "web") -> dict:
 			frappe._("A valid metadata surface is required.", context="shell.metadata"),
 			frappe.ValidationError,
 		)
+	guard = purpose_guard or _default_purpose_guard()
+	guard.validate_purpose(purpose)
 
 	mobile = verified_mobile_request(user)
 	mobile_requested = surface == "mobile" or getattr(frappe.local, "mobile_identity", None) is not None
@@ -41,6 +61,7 @@ def get_doctype(doctype: str, user: str, *, surface: str = "web") -> dict:
 		or meta.istable
 		or not has_permission(meta.name, "read", user=user, print_logs=False)
 		or (mobile_requested and not mobile)
+		or policy.purpose_errors
 		or (limited and policy.errors)
 		or (mobile and (policy.mobile_errors or not policy.allows_mobile(meta.name)))
 	):
@@ -49,7 +70,16 @@ def get_doctype(doctype: str, user: str, *, surface: str = "web") -> dict:
 		raise frappe.PermissionError(message)
 
 	raw = meta.as_dict()
-	schema = visible_schema(meta, raw, user, policy, limited=limited, mobile=mobile)
+	schema = visible_schema(
+		meta,
+		raw,
+		user,
+		policy,
+		limited=limited,
+		mobile=mobile,
+		purpose=purpose,
+		purpose_guard=guard,
+	)
 	parent_readable = {field["fieldname"] for field in schema["fields"]}
 	child_tables = {}
 	for field in schema["fields"]:
@@ -68,6 +98,8 @@ def get_doctype(doctype: str, user: str, *, surface: str = "web") -> dict:
 				parent_readable=parent_readable,
 				limited=limited,
 				mobile=mobile,
+				purpose=purpose,
+				purpose_guard=guard,
 			)
 
 	projection = {"schema": schema, "child_tables": child_tables}
@@ -168,12 +200,15 @@ def visible_schema(
 	parent_readable: set[str] | None = None,
 	limited: bool = True,
 	mobile: bool = False,
+	purpose: str = DISPLAY_PURPOSE,
+	purpose_guard: FieldPurposeGuard | None = None,
 ) -> dict:
 	"""Project fields for the session user, whose permissions Frappe uses for masks."""
 	if user != frappe.session.user:
 		frappe.throw(
 			frappe._("You cannot read this DocType.", context="shell.metadata"), frappe.PermissionError
 		)
+	guard = purpose_guard or _default_purpose_guard()
 	readable = permitted_fields(meta, user, "read", parenttype=parenttype)
 	writable = permitted_fields(meta, user, "write", parenttype=parenttype)
 	restricted_doctype = meta.name in policy.restricted_doctypes
@@ -194,6 +229,8 @@ def visible_schema(
 			for field in meta.fields
 			if field.fieldtype in TABLE_FIELD_TYPES and not policy.allows_mobile(field.options)
 		}
+	readable = guard.permitted_fieldnames(meta, readable, purpose)
+	writable &= readable
 	schema = project_meta(raw, readable, writable, parent_readable=parent_readable)
 	schema["sensitivity"] = "restricted" if restricted_doctype else "standard"
 	translate = label_translator(user)

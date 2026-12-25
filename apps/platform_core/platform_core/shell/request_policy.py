@@ -16,6 +16,7 @@ class BootstrapQuery(BaseModel):
 class MetadataQuery(BootstrapQuery):
 	doctype: str
 	surface: Literal["web", "mobile"] = "web"
+	purpose: Literal["display", "export"] = "display"
 
 
 class RequiredCheckQuery(MetadataQuery):

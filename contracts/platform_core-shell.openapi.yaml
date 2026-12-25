@@ -40,7 +40,7 @@
       "get": {
         "operationId": "validateMobilePolicy",
         "summary": "Validate site metadata policy as a System Manager",
-        "description": "Checks the site's mobile metadata and field privacy settings. Returns whether the settings are valid and lists any configuration errors.",
+        "description": "Checks the site's mobile metadata, field privacy and field read purpose settings. Returns whether the settings are valid and lists any configuration errors.",
         "responses": {
           "200": {
             "description": "Policy validation result.",
@@ -287,7 +287,7 @@
       "get": {
         "operationId": "getSharedSchema",
         "summary": "Read the shared schema of a DocType",
-        "description": "Uses the same DocType read and field permission checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -311,6 +311,19 @@
                 "mobile"
               ],
               "default": "web"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "Read purpose checked against the field policy separately from record access: display for screen views or export for external exports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "export"
+              ],
+              "default": "display"
             }
           },
           {
@@ -582,7 +595,7 @@
         "operationId": "getDocType",
         "x-max-response-bytes": 262144,
         "summary": "Read an effective DocType definition",
-        "description": "Checks DocType read permission and filters fields for the current user. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Checks DocType read permission and filters fields for the current user and the requested read purpose from the field policy. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -615,6 +628,19 @@
                 "mobile"
               ],
               "default": "web"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "Read purpose checked against the field policy separately from record access: display for screen views or export for external exports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "export"
+              ],
+              "default": "display"
             }
           },
           {

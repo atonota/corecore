@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic import ValidationError as QueryValidationError
 
 from platform_core.shell.collection import FIELD_PATTERN, InvalidSummaryQuery, filter_rows
+from platform_core.shell.field_purpose import EXPORT_PURPOSE, FieldPurposeGuard
 from platform_core.shell.metadata import TABLE_FIELD_TYPES, get_doctype
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
 from platform_core.shell.session_locale import IdentityViewMasker
@@ -158,10 +159,19 @@ def cell(stored):
 
 
 def export_list(
-	query: ExportQuery, user: str, view_masker: IdentityViewMasker | None = None
+	query: ExportQuery,
+	user: str,
+	view_masker: IdentityViewMasker | None = None,
+	*,
+	purpose_guard: FieldPurposeGuard | None = None,
 ) -> None:
 	"""Put the CSV file of the readable rows into the Frappe response."""
-	schema = get_doctype(query.doctype, user)["schema"]
+	schema = get_doctype(
+		query.doctype,
+		user,
+		purpose=EXPORT_PURPOSE,
+		purpose_guard=purpose_guard,
+	)["schema"]
 	doctype = schema["name"]
 	meta = frappe.get_meta(doctype)
 	if meta.issingle or meta.is_virtual:

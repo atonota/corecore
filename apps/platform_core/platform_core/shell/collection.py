@@ -13,6 +13,11 @@ from pydantic import ValidationError as QueryValidationError
 from pypika import functions
 from pypika.terms import AnalyticFunction
 
+from platform_core.shell.field_purpose import (
+	DISPLAY_PURPOSE,
+	FieldPurposeGuard,
+	field_purpose_guard,
+)
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
 from platform_core.shell.session_locale import IdentityViewMasker
 
@@ -133,11 +138,28 @@ def filter_rows(raw_filters: str | None, doctype: str, invalid=invalid_query) ->
 	return conditions
 
 
-def check_readable(meta, user: str, fieldnames: list, invalid, parenttype: str | None = None) -> None:
-	"""Reject a malformed field name and deny a field the user cannot read.
+def _default_purpose_guard() -> FieldPurposeGuard:
+	return field_purpose_guard(
+		config_reader=lambda: (getattr(frappe, "conf", None) or {}).get("shell_field_purposes")
+	)
+
+
+def check_readable(
+	meta,
+	user: str,
+	fieldnames: list,
+	invalid,
+	parenttype: str | None = None,
+	*,
+	purpose: str = DISPLAY_PURPOSE,
+	purpose_guard: FieldPurposeGuard | None = None,
+) -> None:
+	"""Reject a malformed field name and deny a field the user cannot read for the given purpose.
 
 	A child table takes its read levels from the parent DocType named in parenttype.
 	"""
+	guard = purpose_guard or _default_purpose_guard()
+	guard.validate_purpose(purpose)
 	valid_columns = set(meta.get_valid_columns())
 	permitted = set(
 		get_permitted_fields(
@@ -169,6 +191,7 @@ def check_readable(meta, user: str, fieldnames: list, invalid, parenttype: str |
 			or fieldname in masked
 			or (field and field.fieldtype == "Password")
 			or (field and field.permlevel and read_levels is not None and field.permlevel not in read_levels)
+			or (field is not None and not guard.allows_field(meta.name, field, purpose))
 		):
 			raise frappe.PermissionError
 
@@ -188,11 +211,25 @@ def check_table_field(parent_meta, user: str, table) -> None:
 		raise frappe.PermissionError
 
 
-def check_fields(meta, user: str, query: SummaryQuery, conditions: list[tuple]) -> None:
+def check_fields(
+	meta,
+	user: str,
+	query: SummaryQuery,
+	conditions: list[tuple],
+	*,
+	purpose_guard: FieldPurposeGuard | None = None,
+) -> None:
 	requested_fields = [query.group_by, *(item[0] for item in conditions)]
 	if query.aggregate_field:
 		requested_fields.append(query.aggregate_field)
-	check_readable(meta, user, requested_fields, invalid_query)
+	check_readable(
+		meta,
+		user,
+		requested_fields,
+		invalid_query,
+		purpose=DISPLAY_PURPOSE,
+		purpose_guard=purpose_guard,
+	)
 	if query.aggregate_field:
 		field = meta.get_field(query.aggregate_field)
 		if not field or field.fieldtype not in numeric_fieldtypes:
@@ -200,7 +237,11 @@ def check_fields(meta, user: str, query: SummaryQuery, conditions: list[tuple]) 
 
 
 def read_summary(
-	query: SummaryQuery, user: str, view_masker: IdentityViewMasker | None = None
+	query: SummaryQuery,
+	user: str,
+	view_masker: IdentityViewMasker | None = None,
+	*,
+	purpose_guard: FieldPurposeGuard | None = None,
 ) -> dict:
 	if not frappe.db.exists("DocType", query.doctype):
 		raise frappe.DoesNotExistError
@@ -209,7 +250,7 @@ def read_summary(
 	if meta.istable or meta.issingle or meta.is_virtual:
 		invalid_query()
 	conditions = filter_rows(query.filters, query.doctype)
-	check_fields(meta, user, query, conditions)
+	check_fields(meta, user, query, conditions, purpose_guard=purpose_guard)
 	masker = IdentityViewMasker() if view_masker is None else view_masker
 	name_masked = masker.name_exposes_masked_view_field(
 		query.doctype, getattr(meta, "autoname", None), user
@@ -326,7 +367,11 @@ def child_scope(query: ListQuery, conditions: list[tuple], user: str) -> str:
 
 
 def read_list(
-	query: ListQuery, user: str, view_masker: IdentityViewMasker | None = None
+	query: ListQuery,
+	user: str,
+	view_masker: IdentityViewMasker | None = None,
+	*,
+	purpose_guard: FieldPurposeGuard | None = None,
 ) -> list[dict]:
 	"""Read one page of permitted rows; a child table is read only within one parent record."""
 	if not frappe.db.exists("DocType", query.doctype):
@@ -360,7 +405,13 @@ def read_list(
 	fields = list_fields(query.fields)
 	order_by, order_fields = list_order(query.order_by, default_order, query.doctype, tie_break=tie_break)
 	check_readable(
-		meta, user, [*fields, *(condition[0] for condition in conditions), *order_fields], invalid_list, parent
+		meta,
+		user,
+		[*fields, *(condition[0] for condition in conditions), *order_fields],
+		invalid_list,
+		parent,
+		purpose=DISPLAY_PURPOSE,
+		purpose_guard=purpose_guard,
 	)
 	explicit_order_fields = order_fields if query.order_by is not None else []
 	for probed_field in (*(condition[0] for condition in conditions), *explicit_order_fields):
