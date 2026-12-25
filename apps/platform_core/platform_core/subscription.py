@@ -110,7 +110,7 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 		if response.status_code != 200:
 			return None
 		payload = response.json()
-	except requests.RequestException, ValueError:
+	except (requests.RequestException, ValueError):
 		return None
 
 	subscription_info = payload.get("message") if isinstance(payload, dict) else None
@@ -164,7 +164,7 @@ def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
 		if expiry_time.tzinfo is None:
 			expiry_time = expiry_time.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone()))
 		return time() >= expiry_time.timestamp()
-	except TypeError, ValueError, OverflowError, ZoneInfoNotFoundError:
+	except (TypeError, ValueError, OverflowError, ZoneInfoNotFoundError):
 		return True
 
 
