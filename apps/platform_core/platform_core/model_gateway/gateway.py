@@ -13,7 +13,7 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, routing
+from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, residency, routing
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -406,6 +406,11 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 	# A 429 is an account limit: the request moves to another account.
 	limited_accounts = set()
 	last_denial = None
+	# Only endpoints in a region the company chose may receive the request (CC-128).
+	# With none left the request is refused. It never falls back to another region.
+	regions = residency.RegionPolicy()
+	allowed_regions = regions.allowed()
+	targets = regions.restrict(targets)
 	needed = providers.input_capabilities(request)
 	# No model of the route reads this input type, so the request is not sent at all.
 	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
@@ -417,6 +422,10 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 			current = _target(target.api.name, target.model.name)
 		except (Denied, frappe.PermissionError) as failure:
 			last_denial = failure
+			continue
+		# The fresh read can show another endpoint. Check its region again.
+		if allowed_regions is not None and not regions.permits(current.base_url, allowed_regions):
+			last_denial = Denied(503, "region_unavailable")
 			continue
 		try:
 			choices = _choose([current], route, request)
