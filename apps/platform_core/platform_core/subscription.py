@@ -155,10 +155,20 @@ def _periods(app, settings):
 @frappe.whitelist(methods=["POST"])
 def renew_subscription(app: str, period_id: str) -> None:
 	"""Apply an operator-reported event. Only Press supplies the period boundaries."""
+	if frappe.session.user in (None, "", "Guest"):
+		raise frappe.PermissionError(frappe._("Log in to renew a subscription."))
 	frappe.only_for("System Manager")
-	settings = _settings().get(app)
-	if settings and "period_ends_at" in settings and app in frappe.get_installed_apps(_ensure_on_bench=True):
-		_periods(app, settings).renew(period_id)
+	settings = _settings().get(app) or {}
+	doctype = settings.get("permission_doctype")
+	if (
+		not doctype
+		or "period_ends_at" not in settings
+		or app not in frappe.get_installed_apps(_ensure_on_bench=True)
+	):
+		raise frappe.PermissionError(frappe._("Renewal is unavailable for this app."))
+	if not frappe.has_permission(doctype, ptype="write", print_logs=False):
+		frappe.throw(frappe._("You cannot change this app's records."), frappe.PermissionError)
+	_periods(app, settings).renew(period_id)
 
 
 def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
