@@ -66,6 +66,12 @@ Remove expired Keycloak session mappings.,Süresi dolan Keycloak oturum bağlar�
 A System Manager starts this maintenance operation. It deletes expired or orphaned session mappings and leaves active mappings in place.,Sistem Yöneticisi bu bakım işlemini başlatır. İşlem süresi dolan veya bağlı oturumu kalmayan kayıtları siler. Açık oturumların bağı korunur.,press_tr.openapi
 Number of removed session mappings in the message object.,"Yanıt, kaldırılan oturum bağı sayısını taşır.",press_tr.openapi
 The caller cannot run System Manager maintenance.,Bu işlemi yalnız Sistem Yöneticisi yapabilir.,press_tr.openapi
+Suspend the active sites whose trial ended.,Deneme süresi biten açık siteleri askıya alın.,press_tr.openapi
+An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.,"Sistem Yöneticisi rolündeki operatör bu bakım işlemini elle başlatır (CC-P221). Sunucu, son deneme günü geçen her açık deneme sitesini askıya alır. Son deneme gününde olan site açık kalır. Ücretli siteler ve önceden askıya alınan siteler değişmez. Bu işlemi hiçbir zamanlanmış iş çalıştırmaz. 14 günlük deneme süresi değişmez. İsteğin gövdesi yoktur.",press_tr.openapi
+Number and names of the suspended sites in the message object.,"Yanıt, askıya alınan sitelerin sayısını ve adlarını taşır.",press_tr.openapi
+Number of sites the call suspended.,Bu çağrının askıya aldığı site sayısı.,press_tr.openapi
+Names of the sites the call suspended.,Bu çağrının askıya aldığı sitelerin adları.,press_tr.openapi
+The caller cannot run System Manager maintenance. No site changes.,Bu işlemi yalnız Sistem Yöneticisi yapabilir. Hiçbir site değişmez.,press_tr.openapi
 An authenticated System Manager session with standard Frappe CSRF protection.,Açık Sistem Yöneticisi oturumu ve Frappe istek koruması gerekir.,press_tr.openapi
 A Keycloak access token with only press as audience and identity-sync as authorized party.,Keycloak erişim belirtecinin hedefi yalnız press olur. Yetkili istemci identity-sync olur.,press_tr.openapi
 Stripe signature verified before webhook insertion.,"Press, olay kaydını oluşturmadan önce Stripe imzasını doğrular.",press_tr.openapi

@@ -1,0 +1,52 @@
+openapi: 3.1.0
+info:
+  title: platform_core idempotency key maintenance
+  version: 0.1.0
+  summary: A System Manager deletes the idempotency key rows whose retention ended.
+  description: |
+    This contract describes the HTTP method of the idempotency key cleanup (CC-P221).
+    The key rules are in the `contracts/idempotency.md` file. Section 3 gives the 24-hour retention.
+    No schedule runs the cleanup. A System Manager starts it by hand with a POST request.
+x-implementation-status: implemented
+security:
+  - frappeSession: []
+paths:
+  /api/method/platform_core.idempotency.api.purge_expired_keys:
+    post:
+      tags: [maintenance]
+      operationId: purgeExpiredIdempotencyKeys
+      summary: Delete the idempotency key rows whose 24-hour retention ended.
+      description: |
+        A System Manager starts this maintenance operation by hand.
+        The server deletes a `done` row when its work finished more than 24 hours ago.
+        The server also deletes a `processing` row when its lock ended more than 24 hours ago.
+        Live rows stay, so a retried request still gets its first answer.
+        The retention period does not change. The request has no body.
+        A second call right after the first one deletes nothing and returns 0.
+      responses:
+        "200":
+          description: Number of deleted key rows in the message object.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [removed]
+                    additionalProperties: false
+                    properties:
+                      removed:
+                        type: integer
+                        minimum: 0
+                        description: Number of key rows the call deleted.
+        "403":
+          description: The caller has no System Manager role. The server deletes no row.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe session cookie of the signed-in user.
