@@ -211,3 +211,7 @@
   code: plt_quota_counter
   doctype: PLT Quota Counter
   definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
+- term_tr: Destek oturumu
+  code: plt_support_session
+  doctype: PLT Support Session
+  definition_tr: Bu kayıt izinli destek oturumunun operatörünü, kapsamını, başlangıcını ve bitişini saklar.

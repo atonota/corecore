@@ -35,6 +35,7 @@ CORE_AUDIT_DOCTYPES = frozenset(
 		"PLT Role Change",
 		"PLT AI Action Log",
 		"PLT Terms Acceptance",
+		"PLT Support Session",
 	}
 )
 

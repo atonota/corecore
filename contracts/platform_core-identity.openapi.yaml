@@ -676,13 +676,17 @@ paths:
         A Press support agent gets a single-use ticket from Press. The ticket lives for 60 seconds.
         This endpoint sends the ticket and this site's name to Press over the private network.
         Press checks the customer consent again and returns a session key bound to this site.
-        The endpoint opens a session for the `support_session_user` site setting.
+        The endpoint opens a session for the `support_session_user` site setting and persists an
+        append-only `PLT Support Session` audit record carrying the consent version, the operator's
+        verified `iss` and `sub`, the operator's Keycloak session identifier, the approved record
+        scope and the start time.
         That user must exist, be enabled and hold neither `Administrator` nor `System Manager`.
         An Administrator session needs its own consent and is not opened here.
         The browser never receives the Press session key.
 
         Every later request of that user is checked with Press again.
-        Expiry, revocation, a transferred site or an unreachable Press ends the session with 403.
+        Expiry, revocation, a transferred site or an unreachable Press records the end time on
+        the `PLT Support Session` audit record and ends the session with 403.
         The check runs as an auth hook after the credential hooks.
         The support user may use only its cookie session.
         A request with an `Authorization` header gets 403. So does `frappe.realtime.get_user_info`.

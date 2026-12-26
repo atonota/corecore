@@ -651,3 +651,7 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+Operator Issuer,Operatör kimlik sunucusu,Support Access
+Verified Keycloak issuer URL of the support operator who opened this request.,Bu isteği açan destek operatörünün doğrulanmış Keycloak kimlik sunucusu adresi.,Support Access
+Operator Subject,Operatör kimliği,Support Access
+Verified permanent Keycloak subject identifier of the support operator who opened this request.,Bu isteği açan destek operatörünün doğrulanmış kalıcı Keycloak kullanıcı kimliği.,Support Access

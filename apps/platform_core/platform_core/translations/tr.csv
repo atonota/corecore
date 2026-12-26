@@ -1572,3 +1572,23 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+PLT Support Session,Destek oturumu,PLT Support Session
+Immutable audit record of one customer-approved support session on this company's site. The server writes it when the session opens and stamps its end time when the session ends. Nobody edits or deletes it. It holds no session key.,Bu şirketin sitesinde müşteri onaylı bir destek oturumunun değiştirilemez denetim kaydı. Sunucu oturum açılınca kaydı yazar ve oturum bitince bitiş zamanını işler. Kimse kaydı değiştirmez ve silmez. Kayıtta oturum anahtarı bulunmaz.,PLT Support Session
+Consent,Rıza kimliği,PLT Support Session
+Identifier of the approved Press customer support consent bound to this session.,Bu oturuma bağlı onaylı Press müşteri destek rızasının kimliği.,PLT Support Session
+Consent Version,Rıza sürümü,PLT Support Session
+Policy version of the customer consent verified when the support session opened.,Destek oturumu açılırken doğrulanan müşteri rızası kuralının sürümü.,PLT Support Session
+Operator Issuer,Operatör kimlik sunucusu,PLT Support Session
+Verified Keycloak issuer URL (iss) of the support operator.,Destek operatörünün doğrulanmış Keycloak kimlik sunucusu adresi (iss).,PLT Support Session
+Operator Subject,Operatör kimliği,PLT Support Session
+Verified permanent Keycloak subject identifier (sub) of the support operator.,Destek operatörünün doğrulanmış kalıcı Keycloak kullanıcı kimliği (sub).,PLT Support Session
+Keycloak Session ID,Keycloak oturum kimliği,PLT Support Session
+Identifier of the support operator's active Keycloak session when the support session opened.,Destek oturumu açıldığında destek operatörünün etkin Keycloak oturumunun kimliği.,PLT Support Session
+Scope,Kapsam,PLT Support Session
+"Approved read-only record scope on this site, formatted as DocType/RecordName lines.",Bu sitede onaylanan salt okunur kayıt kapsamı. Her satır BelgeTürü/KayıtAdı biçimindedir.,PLT Support Session
+Started At,Başlangıç zamanı,PLT Support Session
+Date and time when the consented support session opened on this site.,İzinli destek oturumunun bu sitede açıldığı tarih ve saat.,PLT Support Session
+Expires At,Rıza bitiş sınırı,PLT Support Session
+Maximum end date and time granted by the customer consent when the session opened.,Oturum açıldığında müşteri rızasının tanıdığı en geç bitiş tarihi ve saati.,PLT Support Session
+Ended At,Bitiş zamanı,PLT Support Session
+"Date and time when the support session ended due to revocation, expiry or closure.","Destek oturumunun iptal, süre dolumu veya kapanış nedeniyle sona erdiği tarih ve saat.",PLT Support Session

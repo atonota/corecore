@@ -1,0 +1,142 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 11:00:00.000000",
+ "description": "Immutable audit record of one customer-approved support session on this company's site. The server writes it when the session opens and stamps its end time when the session ends. Nobody edits or deletes it. It holds no session key.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "consent",
+  "consent_version",
+  "operator_issuer",
+  "operator_subject",
+  "keycloak_session_id",
+  "scope",
+  "started_at",
+  "expires_at",
+  "ended_at"
+ ],
+ "fields": [
+  {
+   "description": "Identifier of the approved Press customer support consent bound to this session.",
+   "fieldname": "consent",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Consent",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Policy version of the customer consent verified when the support session opened.",
+   "fieldname": "consent_version",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Consent Version",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Verified Keycloak issuer URL (iss) of the support operator.",
+   "fieldname": "operator_issuer",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Operator Issuer",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Verified permanent Keycloak subject identifier (sub) of the support operator.",
+   "fieldname": "operator_subject",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Operator Subject",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Identifier of the support operator's active Keycloak session when the support session opened.",
+   "fieldname": "keycloak_session_id",
+   "fieldtype": "Data",
+   "label": "Keycloak Session ID",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Approved read-only record scope on this site, formatted as DocType/RecordName lines.",
+   "fieldname": "scope",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Scope",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Date and time when the consented support session opened on this site.",
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Started At",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Maximum end date and time granted by the customer consent when the session opened.",
+   "fieldname": "expires_at",
+   "fieldtype": "Datetime",
+   "label": "Expires At",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Date and time when the support session ended due to revocation, expiry or closure.",
+   "fieldname": "ended_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Ended At",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Support Session",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "search_fields": "consent,operator_subject",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "consent",
+ "track_changes": 0
+}
