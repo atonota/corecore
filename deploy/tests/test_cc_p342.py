@@ -1,7 +1,7 @@
 import importlib.util
 import socketserver
 import ssl
-import subprocess
+import os
 import tempfile
 import threading
 import unittest
@@ -28,9 +28,11 @@ INVOICE = f"""<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoi
 
 def certificate(folder, name):
     folder.mkdir()
-    subprocess.run(
+    program = "/usr/bin/openssl"
+    pid = os.posix_spawn(
+        program,
         [
-            "openssl",
+            program,
             "req",
             "-x509",
             "-newkey",
@@ -47,9 +49,11 @@ def certificate(folder, name):
             "-out",
             str(folder / "cert.pem"),
         ],
-        check=True,
-        capture_output=True,
+        os.environ,
+        file_actions=[(os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)],
     )
+    if os.waitpid(pid, 0)[1]:
+        raise RuntimeError("Test certificate generation failed")
 
 
 @contextmanager
@@ -66,9 +70,9 @@ def running(server):
 
 class InvoiceRelayTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name)
         self.calls = []
         for name in ("main", "turkey", "operator"):
             directory = self.root / name
@@ -85,8 +89,8 @@ class InvoiceRelayTests(unittest.TestCase):
         self.enterContext(running(local))
         self.post = self.client("operator", "main", local)
 
-    def sign(self, data):
-        self.calls.append(data)
+    def sign(self, invoice):
+        self.calls.append(invoice)
         return 200, {"receipt": "receipt-1"}
 
     def server(self, name, forward, port=0):
@@ -124,6 +128,15 @@ class InvoiceRelayTests(unittest.TestCase):
             self.post(b"", "/retry/" + KEY), (200, {"receipt": "receipt-1"})
         )
         self.assertEqual(self.calls, [INVOICE])
+
+    def test_refuses_entities_and_ambiguous_issuers(self):
+        for invoice in (
+            b'<!DOCTYPE Invoice [<!ENTITY x "fake">]>' + INVOICE,
+            INVOICE.replace(b"</a:Party>", b"</a:Party><a:Party/>"),
+            INVOICE.replace(b"</c:UUID>", b"</c:UUID><c:UUID/>"),
+        ):
+            self.assertEqual(self.post(invoice)[0], 400)
+        self.assertFalse(self.calls)
 
     def test_local_seal_connection(self):
         calls = self.calls

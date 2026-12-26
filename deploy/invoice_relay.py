@@ -13,33 +13,65 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID
-from xml.etree import ElementTree
+from xml.parsers import expat
 
 LIMIT = 5 * 1024 * 1024
-NS = {
-    "a": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
-    "c": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
-}
+UBL = "urn:oasis:names:specification:ubl:schema:xsd:"
+ROOT = (UBL + "Invoice-2}Invoice",)
+BASIC = UBL + "CommonBasicComponents-2}"
+AGGREGATE = UBL + "CommonAggregateComponents-2}"
+SUPPLIER = ROOT + (AGGREGATE + "AccountingSupplierParty",)
+PARTY = SUPPLIER + (AGGREGATE + "Party",)
+TAX_ID = PARTY + (AGGREGATE + "PartyIdentification", BASIC + "ID")
+INVOICE_ID = ROOT + (BASIC + "UUID",)
 
 
-def invoice_id(data, owner):
-    text = data.decode("utf-8")
-    if "<!DOCTYPE" in text or "\x00" in text:
-        raise ValueError
-    root = ElementTree.fromstring(data, parser=ElementTree.XMLParser(encoding="utf-8"))
-    if root.tag != "{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice":
-        raise ValueError
-    (supplier,) = root.findall("a:AccountingSupplierParty", NS)
-    (party,) = supplier.findall("a:Party", NS)
-    tax_ids = [
-        node.text
-        for node in party.findall("a:PartyIdentification/c:ID", NS)
-        if node.get("schemeID") in ("VKN", "TCKN")
-    ]
-    if tax_ids != [owner]:
-        raise ValueError
-    (key,) = root.findall("c:UUID", NS)
-    return str(UUID(key.text or ""))
+def refuse(*args):
+    raise ValueError("Invalid invoice")
+
+
+def invoice_id(invoice, owner):
+    parser = expat.ParserCreate(encoding="UTF-8", namespace_separator="}")
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    parser.ExternalEntityRefHandler = refuse
+    path = []
+    fields = {}
+    captured = None
+
+    def start(name, attributes):
+        nonlocal captured
+        captured = None
+        if len(path) >= 64 or tuple(path) in (INVOICE_ID, TAX_ID):
+            refuse()
+        path.append(name)
+        current = tuple(path)
+        if current == TAX_ID and attributes.get("schemeID") not in ("VKN", "TCKN"):
+            return
+        if current in (SUPPLIER, PARTY, TAX_ID, INVOICE_ID):
+            if current in fields:
+                refuse()
+            fields[current] = []
+            if current in (TAX_ID, INVOICE_ID):
+                captured = fields[current]
+
+    def characters(fragment):
+        if captured is not None:
+            captured.append(fragment)
+
+    def end(name):
+        nonlocal captured
+        captured = None
+        path.pop()
+
+    parser.StartElementHandler = start
+    parser.CharacterDataHandler = characters
+    parser.EndElementHandler = end
+    parser.Parse(invoice.decode("utf-8"), True)
+    if "".join(fields.get(TAX_ID, ())) != owner:
+        refuse()
+    return str(UUID("".join(fields.get(INVOICE_ID, ()))))
 
 
 class Client:
@@ -58,11 +90,11 @@ class Client:
         self.context = ssl.create_default_context(cafile=folder / "trust.pem")
         self.context.load_cert_chain(folder / "cert.pem", folder / "key.pem")
 
-    def __call__(self, data, path="/invoices"):
+    def __call__(self, invoice, path="/invoices"):
         with closing(
             HTTPSConnection(self.host, self.port, context=self.context, timeout=20)
         ) as conn:
-            conn.request("POST", path, data, {"Content-Type": "application/xml"})
+            conn.request("POST", path, invoice, {"Content-Type": "application/xml"})
             response = conn.getresponse()
             return response.status, json.loads(response.read(4097))
 
@@ -79,9 +111,11 @@ class LocalSigner(HTTPConnection):
         self.sock.settimeout(self.timeout)
         self.sock.connect(self.path)
 
-    def __call__(self, data):
+    def __call__(self, invoice):
         with closing(self):
-            self.request("POST", "/invoices", data, {"Content-Type": "application/xml"})
+            self.request(
+                "POST", "/invoices", invoice, {"Content-Type": "application/xml"}
+            )
             response = self.getresponse()
             return response.status, json.loads(response.read(4097))
 
@@ -98,20 +132,20 @@ class Delivery:
                 "(id TEXT PRIMARY KEY, body BLOB NOT NULL, receipt TEXT)"
             )
 
-    def submit(self, data):
+    def submit(self, invoice):
         try:
-            key = invoice_id(data, self.owner)
-        except (ValueError, ElementTree.ParseError):
+            key = invoice_id(invoice, self.owner)
+        except (ValueError, expat.ExpatError):
             return 400, {}
-        return self.deliver(key, data)
+        return self.deliver(key, invoice)
 
-    def deliver(self, key, data=None):
+    def deliver(self, key, invoice=None):
         with self.lock, closing(sqlite3.connect(self.database)) as db:
-            if data is not None:
+            if invoice is not None:
                 with db:
                     db.execute(
                         "INSERT OR IGNORE INTO invoices VALUES (?, ?, NULL)",
-                        (key, data),
+                        (key, invoice),
                     )
             row = db.execute(
                 "SELECT body, receipt FROM invoices WHERE id = ?", (key,)
@@ -119,20 +153,22 @@ class Delivery:
             if not row:
                 return 404, {}
             body, receipt = row
-            if data is None and invoice_id(body, self.owner) != key:
+            if invoice is None and invoice_id(body, self.owner) != key:
                 return 409, {}
-            if data is not None and body != data:
+            if invoice is not None and body != invoice:
                 return 409, {}
             if receipt is None:
                 try:
-                    status, result = self.forward(body)
-                    value = result.get("receipt") if isinstance(result, dict) else None
+                    status, reply = self.forward(body)
+                    receipt_id = (
+                        reply.get("receipt") if isinstance(reply, dict) else None
+                    )
                     if (
                         status == 200
-                        and isinstance(value, str)
-                        and 0 < len(value.strip()) <= 512
+                        and isinstance(receipt_id, str)
+                        and 0 < len(receipt_id.strip()) <= 512
                     ):
-                        receipt = value
+                        receipt = receipt_id
                     elif status in (400, 409):
                         return status, {}
                 except (OSError, HTTPException, ValueError):
@@ -170,19 +206,19 @@ def listener(address, folder, service, allow_retry):
                 if not 0 <= length <= LIMIT or "Transfer-Encoding" in self.headers:
                     raise ValueError
                 if self.path == "/invoices" and length:
-                    data = self.rfile.read(length)
-                    if len(data) != length:
+                    invoice = self.rfile.read(length)
+                    if len(invoice) != length:
                         raise ValueError
-                    status, result = service.submit(data)
+                    status, reply = service.submit(invoice)
                 elif allow_retry and self.path.startswith("/retry/") and not length:
-                    status, result = service.deliver(str(UUID(self.path[7:])))
+                    status, reply = service.deliver(str(UUID(self.path[7:])))
                 else:
-                    status, result = 404, {}
+                    status, reply = 404, {}
             except ValueError:
-                status, result = 400, {}
+                status, reply = 400, {}
             except sqlite3.Error:
-                status, result = 503, {}
-            body = json.dumps(result).encode()
+                status, reply = 503, {}
+            body = json.dumps(reply).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
