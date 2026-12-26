@@ -4,7 +4,15 @@ from types import SimpleNamespace as Obj
 from unittest.mock import Mock, patch
 
 from platform_core.ai import policy
-from platform_core.sdk import Extension, Registry, preview, schema
+from platform_core.sdk import (
+	Extension,
+	GraphemeSegmenter,
+	Registry,
+	grapheme_length,
+	grapheme_truncate,
+	preview,
+	schema,
+)
 
 
 class ModuleTest(unittest.TestCase):
@@ -107,3 +115,12 @@ class SchemaTest(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			preview(self.doc, reply, "v2")
 		self.doc.save.assert_not_called()
+
+
+class GraphemeTest(unittest.TestCase):
+	def test_length_and_truncate_follow_uax29(self):
+		segmenter = GraphemeSegmenter()
+		self.assertEqual(grapheme_length("👩‍👩‍👧"), 1)
+		self.assertEqual(grapheme_length("e\u0301"), 1)
+		self.assertEqual(grapheme_truncate("ab👩‍👩‍👧", 2), "ab")
+		self.assertEqual(list(segmenter.clusters("ab👩‍👩‍👧")), ["a", "b", "👩‍👩‍👧"])

@@ -154,3 +154,11 @@ Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB de
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+
+## Görsel karaktere göre uzunluk ve kısaltma
+
+Görsel karakter (grapheme cluster), ekranda tek harf ya da tek simge görünen birimdir. Bir görsel karakter birden çok Unicode kod noktasından oluşabilir. Örneğin `👩‍👩‍👧` emojisi beş kod noktasıdır ama tek görsel karakterdir. Ayrık vurgu taşıyan `e` harfi iki kod noktasıdır ama tek görsel karakterdir.
+
+`platform_core.sdk.grapheme_length(metin)` metindeki görsel karakter sayısını döndürür. `platform_core.sdk.grapheme_truncate(metin, sinir)` metni verilen sayıda görsel karaktere kısaltır. Kesim hiçbir zaman bir emojinin ya da harfin ortasına düşmez. İki işlev de Unicode UAX #29 görsel karakter sınırı kurallarını uygular. Nesne yönelimli kullanım için `GraphemeSegmenter` sınıfı kurucu üzerinden hizmetlere verilir.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p257` şeklindedir.
