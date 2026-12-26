@@ -931,6 +931,7 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | Kayıt | Kişisel veri | Saklama | Silme yolu |
 | --- | --- | --- | --- |
 | “User” ve kimlik bağı | E-posta, ad, Keycloak kimliği | Hesap açık kaldıkça | Hesap silme isteği |
+| Keycloak giriş olayları (`LOGIN`, `LOGOUT`, `LOGIN_ERROR`) | Kullanıcı kimliği (`userId`), IP adresi ve olay zamanı. Parola, kod ve oturum anahtarı tutulmaz | 25 ay (`eventsExpiration: 65836800` saniye, 762 gün; 26 Aralık 2026 proje sahibi kararı, 5651 sayılı kanun, G-117, [0033 karar notu](docs/decisions/0033-login-event-retention-and-integrity.md)) | Süre dolunca Keycloak olay deposu süresi geçmiş kayıtları siler |
 | “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir. Konuşma izi (`session_id`) | 365 gün (Rail 5). Konuşma izi 90 gün kalır | `platform_core.api.ai.purge_logs` komutu elle çalışır. Aynı komut 90 günden eski konuşma izini boşaltır |
 | “AI Usage Log” | Kullanıcı adı. Konuşma izi (`session_id`) | 365 gün. Bütçe ve fatura denetimi bu süreyi ister. Konuşma izi 90 gün kalır | Aynı silme komutu elle çalışır. Model geçidi 90 günden eski konuşma izini boşaltır |
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
