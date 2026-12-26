@@ -133,6 +133,8 @@ def site_settings(site, secret):
         "keycloak_client_secret": lambda: secret(48),
         "keycloak_service_client_id": lambda: f"{client}-service",
         "keycloak_service_client_secret": lambda: secret(48),
+        # CC-P180: the company of the site. A made-up id; the parity site signs in only Administrator.
+        "keycloak_organization_id": lambda: f"parity-org-{site.split('.', 1)[0]}",
         "platform_panel_url": lambda: f"https://{site}/panel",
         "host_name": lambda: f"https://{site}",
         "kimlik_deletion_hmac_key": lambda: secret(48),

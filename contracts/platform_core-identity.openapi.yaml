@@ -167,14 +167,17 @@ x-site-settings:
         If it is empty, the two atonota_login reads return 503.
     - key: keycloak_organization_id
       example: 7f0c2e6a-0000-4000-8000-000000000001
-      required: false
+      required: true
       note: |
         The Keycloak id of the tenant's organization. The invitation endpoint (G-98) sends it to identity-sync.
         It never comes from the request. If it is empty, the invitation endpoint returns 503 and makes no call.
         It also names the company of the site for the membership check (CC-10). A cookie session needs an
         active `PLT Organization Membership` record of this organization. When that membership ends or is
         deleted, the next request of the open session gets 401 and `SessionExpired`. Other companies' sites stay open.
-        If it is empty, no membership is checked.
+        It is required on every production site, and the deployment check stops without it (CC-P180).
+        If it is empty and `identity_keycloak_only` is on, only Administrator opens a session. Sign-in of every
+        other user gets 403, and an open session gets 401 and `SessionExpired` on its next request.
+        Only a development site with `identity_keycloak_only` off and an empty value checks no membership.
     - key: enterprise_allowed_networks
       example: ["198.51.100.0/24", "2001:db8:10::/48"]
       required: false
