@@ -33,14 +33,14 @@ class TestWithholding(unittest.TestCase):
 
 	def test_vat_split_is_frozen_with_the_invoice(self):
 		self.rule["withholding"] = {"kind": "vat", "rate": "0.5"}
-		result = self.issue("new")
-		validate(result, SCHEMA)
-		split = result["lines"][0]["withholding"]
+		purchase_record = self.issue("new")
+		validate(purchase_record, SCHEMA)
+		split = purchase_record["lines"][0]["withholding"]
 		self.assertEqual(split["seller_tax"]["value"], "10.00")
 		self.assertEqual(split["buyer_tax"]["value"], "10.00")
 		self.assertEqual(split["payable"]["value"], "110.00")
 		self.rule["withholding"]["rate"] = "0.3"
-		result["invoice"]["lines"][0]["withholding"].clear()
+		purchase_record["invoice"]["lines"][0]["withholding"].clear()
 		self.assertEqual(self.book.open("new")["lines"][0]["withholding"], split)
 
 	def test_missing_buyer_blocks_purchase(self):
