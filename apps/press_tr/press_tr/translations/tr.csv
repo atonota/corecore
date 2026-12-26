@@ -266,6 +266,8 @@ Card payment is not available. Try again.,Kartla ödeme şu an yapılamıyor. Ye
 Card payment is not set up.,Kartla ödeme henüz kurulmadı.,press_tr
 The payment form is opening. Try again in a moment.,Ödeme formu açılıyor. Biraz sonra yeniden deneyin.,press_tr
 Payment received,Ödemeniz alındı,press_tr
+Your plan is active,Planınız etkin,press_tr
+The plan could not be opened. Try again in a moment.,Plan açılamadı. Biraz sonra yeniden deneyin.,press_tr
 Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,press_tr
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr
 The notification is not valid.,Bildirim geçerli değil.,press_tr
@@ -538,7 +540,7 @@ The team keeps paid access through the returned date in Türkiye.,"Şirket, beli
 The caller cannot manage this subscription or there is no active billing period.,Bu aboneliği yönetme yetkiniz yok veya geçerli bir fatura dönemi bulunmuyor.,press_tr.openapi
 Read the app plan over the private tenant connection.,Şirketin özel bağlantısı üzerinden uygulama planını okuyun.,press_tr.openapi
 Press checks the app subscription key before returning the paid access deadline.,"Press, ücretli erişimin bitiş zamanını göndermeden önce uygulamanın abonelik anahtarını denetler.",press_tr.openapi
-"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.","Press siteyi, uygulamayı, planı ve etkinlik durumunu gönderir. Yenileme durduysa access_ends_at alanı erişimin kapandığı anı Unix zamanı olarak saniye cinsinden gösterir.",press_tr.openapi
+"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.","Press siteyi, uygulamayı, planı ve etkinlik durumunu gönderir. Yenileme durduysa access_ends_at alanı erişimin kapandığı anı Unix zamanı olarak saniye cinsinden gösterir. Takımın ödenmiş bir PTR Subscription Period kaydı bugünü kapsıyorsa yanıtı en yeni kayıt belirler (CC-P174). Bu durumda plan ödenen plandır ve enabled değeri 1 olur. period_end son ödenen günü ISO tarih biçiminde gösterir. access_ends_at ise Europe/Istanbul saatine göre ertesi günün başlangıcıdır.",press_tr.openapi
 Press did not accept the subscription key.,Press abonelik anahtarını kabul etmedi.,press_tr.openapi
 "A company record that waits for deletion (CC-45). The cleanup removes it only after company approval, after the retention date and without a legal hold.",Silinmeyi bekleyen bir şirket kaydıdır (CC-45). Temizlik kaydı yalnız üç koşulda kaldırır. Şirket onay vermiş olmalı. Saklama tarihi geçmiş olmalı. Kayıtta yasal koruma olmamalı.,PTR Retention Record
 Team,Şirket,PTR Retention Record
