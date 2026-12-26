@@ -29,3 +29,18 @@ def company_site_progress(request_id: str) -> dict:
 	return CompanySiteSetup(SetupRequests(), PressSiteService()).progress(
 		team=team.name, request_id=request_id
 	)
+
+
+# The verified `press-metrics` service token authorizes the scrape. A browser session has no such token.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+def site_setup_metrics():
+	"""Return the setup counts by status and the oldest open setup age as Prometheus text (CC-P195)."""
+	# Imported here: the reviewed endpoints above keep their line numbers (dev/security).
+	from werkzeug.wrappers import Response
+
+	from press_tr.press_identity.service import require_metrics_client
+	from press_tr.site_setup_metrics import CONTENT_TYPE, SetupMetrics
+
+	require_metrics_client()
+	headers = {"Content-Type": CONTENT_TYPE, "Cache-Control": "no-store"}
+	return Response(SetupMetrics().render(), status=200, headers=headers)

@@ -1,0 +1,50 @@
+{
+ "autoname": "hash",
+ "description": "A manager-issued service credential restricted to named operations on this site.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "service_user",
+  "operations",
+  "token_hash",
+  "revoked_at"
+ ],
+ "fields": [
+  {
+   "description": "The configured service user whose record permissions apply to each request.",
+   "fieldname": "service_user",
+   "fieldtype": "Link",
+   "label": "Service user",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "description": "The record operations the issuing manager selected for this key.",
+   "fieldname": "operations",
+   "fieldtype": "Small Text",
+   "label": "Operations",
+   "reqd": 1
+  },
+  {
+   "description": "SHA-256 digest of the random secret. The original secret is never stored.",
+   "fieldname": "token_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Token hash",
+   "length": 64,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "The time the key was revoked. An empty value means it has not been revoked.",
+   "fieldname": "revoked_at",
+   "fieldtype": "Datetime",
+   "label": "Revoked at"
+  }
+ ],
+ "module": "Access",
+ "name": "PLT Service Key",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}
