@@ -246,6 +246,9 @@ jobs:
       # so a missing Turkish text fails here (AJA-5921).
       - name: Press translation contract
         run: python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py
+      # The press_tr_finance tests need only the standard library (CC-P210, CC-P235).
+      - name: Press finance tests
+        run: python3.14 -B -m unittest discover -s apps/press_tr_finance/tests
       # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
       # shows each schema test as "ok" after the validators above are installed (AJA-5299).
       - name: Customization contract schema tests
