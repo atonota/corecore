@@ -189,45 +189,45 @@ class AuditExport:
 	content: bytes
 
 
-def _name(value: object, field: str) -> str | None:
-	if value in (None, ""):
+def _name(given: object, field: str) -> str | None:
+	if given in (None, ""):
 		return None
-	if not isinstance(value, str) or len(value) > MAX_NAME or not value.strip():
+	if not isinstance(given, str) or len(given) > MAX_NAME or not given.strip():
 		raise InvalidAuditQueryError(f"{field} must be a name")
-	return value.strip()
+	return given.strip()
 
 
-def _day(value: object, field: str) -> date | None:
-	if value in (None, ""):
+def _day(given: object, field: str) -> date | None:
+	if given in (None, ""):
 		return None
 	try:
-		if not isinstance(value, str) or not _DAY.fullmatch(value):
+		if not isinstance(given, str) or not _DAY.fullmatch(given):
 			raise ValueError
-		return date.fromisoformat(value)
+		return date.fromisoformat(given)
 	except ValueError:
 		raise InvalidAuditQueryError(f"{field} must be a date in the form YYYY-MM-DD") from None
 
 
-def _whole(value: object, field: str, low: int, high: int | None) -> int:
+def _whole(given: object, field: str, low: int, high: int | None) -> int:
 	try:
-		number = int(value)  # type: ignore[arg-type]
+		number = int(given)  # type: ignore[arg-type]
 	except (TypeError, ValueError):
 		number = None
-	if number is None or isinstance(value, bool) or number < low or (high is not None and number > high):
+	if number is None or isinstance(given, bool) or number < low or (high is not None and number > high):
 		raise InvalidAuditQueryError(f"{field} must be a whole number in range")
 	return number
 
 
-def _text(value: Any) -> str | None:
-	if value in (None, ""):
+def _text(cell: Any) -> str | None:
+	if cell in (None, ""):
 		return None
-	return str(value)
+	return str(cell)
 
 
-def _changed_fields(data: Any) -> str | None:
+def _changed_fields(version_data: Any) -> str | None:
 	"""The names of the changed fields of a Version. The old and new values are left out."""
 	try:
-		parsed = json.loads(data) if isinstance(data, str) else data
+		parsed = json.loads(version_data) if isinstance(version_data, str) else version_data
 	except ValueError:
 		return None
 	if not isinstance(parsed, dict):

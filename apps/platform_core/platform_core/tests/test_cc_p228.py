@@ -189,7 +189,7 @@ class AuditSite:
 		self.frappe.form_dict = {**query, "cmd": f"platform_core.api.access.{endpoint}"}
 		function = getattr(access, endpoint)
 		named = inspect.signature(function).parameters
-		return function(**{field: value for field, value in query.items() if field in named})
+		return function(**{field: given for field, given in query.items() if field in named})
 
 
 class SiteTest(unittest.TestCase):
