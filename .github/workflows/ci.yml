@@ -406,9 +406,10 @@ jobs:
   login-screens:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Maven Central answers 429 to busy GitHub runners. Maven waits and tries again up to ten times.
+    # Maven Central answers 429 to busy GitHub runners. Maven reads Google's mirror of Maven Central,
+    # checks every checksum, and waits and tries again up to ten times.
     env:
-      MAVEN_ARGS: -Daether.connector.http.retryHandler.count=10 -Daether.connector.http.retryHandler.interval=10000 -Daether.connector.http.retryHandler.intervalMax=60000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+      MAVEN_ARGS: --settings ${{ github.workspace }}/identity/keycloak/keycloakify/maven-settings.xml -C -Daether.connector.http.retryHandler.count=10 -Daether.connector.http.retryHandler.interval=10000 -Daether.connector.http.retryHandler.intervalMax=60000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503
     defaults:
       run:
         working-directory: identity/keycloak/keycloakify

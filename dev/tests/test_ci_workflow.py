@@ -412,6 +412,10 @@ class WorkflowTests(unittest.TestCase):
         args = job["env"]["MAVEN_ARGS"]
         self.assertIn("-Daether.connector.http.retryHandler.count=10", args)
         self.assertIn("-Daether.connector.http.retryHandler.serviceUnavailable=429,503", args)
+        self.assertIn("--settings ${{ github.workspace }}/identity/keycloak/keycloakify/maven-settings.xml -C ", args)
+        settings = (ROOT / "identity/keycloak/keycloakify/maven-settings.xml").read_text(encoding="utf-8")
+        self.assertIn("<mirrorOf>central</mirrorOf>", settings)
+        self.assertIn("<url>https://maven-central.storage-download.googleapis.com/maven2/</url>", settings)
         cache = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/cache@"))
         self.assertEqual(cache["with"]["path"], "identity/keycloak/keycloakify/node_modules/.cache/keycloakify/.m2")
         self.assertIn("hashFiles('identity/keycloak/keycloakify/package-lock.json')", cache["with"]["key"])
@@ -423,6 +427,7 @@ class WorkflowTests(unittest.TestCase):
         stage = dockerfile.split("AS theme-build", 1)[1].split("\nFROM ", 1)[0]
         self.assertIn("ENV MAVEN_ARGS=", stage)
         self.assertIn("retryHandler.count=10", stage)
+        self.assertIn('ENV MAVEN_ARGS="--settings /theme/maven-settings.xml -C ', stage)
 
     def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
         # AJA-4648: the screenshot run must not overwrite the report of the first run.
