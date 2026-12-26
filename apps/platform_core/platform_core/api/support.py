@@ -80,9 +80,13 @@ class SupportService:
 @frappe.whitelist(methods=["POST"])
 @idempotent(permission=_scope, render=_summary)
 def create_ticket(subject: str, description: str) -> Document:
+	if not frappe.has_permission(TICKET, "create"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return SupportService(Helpdesk()).create(subject, description)
 
 
 @frappe.whitelist(methods=["GET"])
 def list_tickets(start: int = 0) -> list[dict]:
+	if not frappe.has_permission(TICKET, "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return SupportService(Helpdesk()).list_tickets(start)

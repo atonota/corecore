@@ -45,7 +45,7 @@ def throw(message, error=ValueError):
 	raise error(message)
 
 
-class SupportTests(unittest.TestCase):
+class SupportFixture(unittest.TestCase):
 	def setUp(self):
 		self.helpdesk = FakeHelpdesk()
 		self.body = {"subject": "Test", "description": "Example"}
@@ -109,6 +109,8 @@ class SupportTests(unittest.TestCase):
 			response_status=200,
 		)
 
+
+class SupportTests(SupportFixture):
 	def test_create_and_list_site_ticket(self):
 		created_ticket = self.api.create_ticket(**self.body)
 		(ticket,) = self.helpdesk.tickets
