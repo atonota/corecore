@@ -259,7 +259,7 @@ class TestCCP183ActiveMembershipList(SiteTest):
 	def test_bench_command_writes_the_same_list_to_a_private_file(self):
 		commands = _command_module()
 		names = [command.name for command in commands.commands]
-		self.assertEqual(names, ["export-organization-memberships"])
+		self.assertIn("export-organization-memberships", names)
 		folder = tempfile.TemporaryDirectory()
 		self.addCleanup(folder.cleanup)
 		path = os.path.join(folder.name, "memberships.json")

@@ -380,6 +380,8 @@ doc_events = {
 			"platform_core.subscription.guard_document",
 		],
 		"validate": [
+			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
+			"platform_core.shell.text_normalization.normalize_document_text",
 			"platform_core.html_sanitize.sanitize_rich_text",
 			# CC-02: a link must point to an existing record of the type in the field schema.
 			"platform_core.sdk.links.check_links",
