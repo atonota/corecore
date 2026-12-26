@@ -216,7 +216,18 @@ Kullanıcının dönüş adresi ve iyzico bildirimi aynı anda gelebilir. İkisi
 
 Yanıt kaybolabilir ya da iş sonucu gelmeyebilir. Bu durumda mutabakat işi ödemeyi iyzico'dan sorar. Mutabakat, iki taraftaki kaydı karşılaştırıp eşitlemektir. Mutabakat da aynı geçiş kodunu kullanır.
 
-7. adımda iyzico ikinci bir form açabilir. Kullanıcı ilk formu hiç görmediği için iki ödeme beklenmez. Yine de aynı `conversationId` için ikinci başarılı ödeme gelebilir. Bu durumda sunucu ikinci ödemeyi geçişe almaz. G-125'teki telafi çalışır: iade ve destek kaydı.
+Mutabakatı Sistem Yöneticisi elle başlatır (CC-P205). Zamanlanmış iş mutabakatı çalıştırmaz. İşlemin HTTP ucu `press_tr.api.billing.reconcile_payments` olur. İşlem şu adımları izler:
+
+1. Sunucu "Pending" durumdaki ödeme kayıtlarını bulur. Kaydın formu olmalıdır. Kayıt verilen dakikadan eski olmalıdır. Varsayılan süre 30 dakikadır.
+2. Sunucu her kaydı `settle_payment` ile iyzico'ya sorar. Geçiş bildirimdeki gibi bir kez olur.
+3. Sunucu işlenmemiş bildirimleri okur. Bildirim bir ödemeyi anar ama başka bir form `token` değeri taşıyabilir. Sunucu bu formu iyzico'ya sorar.
+4. iyzico bu formun da ödendiğini söylerse sunucu ikinci ödemeyi ayrı bir kayıtta tutar. Kaydın durumu "Review" olur. Kaydın `duplicate_of` alanı ilk ödeme kaydını gösterir. İkinci ödeme kredi ya da plan dönemi vermez.
+5. Sunucu her Sistem Yöneticisine bir "Notification Log" uyarısı yazar. Sistem Yöneticisi ikinci ödemeyi iade eder.
+6. Sunucu bir rapor döner. Raporda eşlenen, başarısız, bekleyen ve incelenecek kayıtlar ayrı listelerde yer alır.
+
+Mutabakat ikinci kez çalışırsa hiçbir kaydı değiştirmez.
+
+7. adımda iyzico ikinci bir form açabilir. Kullanıcı ilk formu hiç görmediği için iki ödeme beklenmez. Yine de aynı `conversationId` için ikinci başarılı ödeme gelebilir. Bu durumda sunucu ikinci ödemeyi geçişe almaz. Mutabakat ikinci ödemeyi "Review" durumuna alır. Sonra G-125'teki telafi çalışır. Telafi, iade ve destek kaydıdır.
 
 Ödeme alınır ama kurulum başarısız olabilir. Bu durumda G-125'teki telafi adımları çalışır. Aynı uygulama için ikinci etkinleştirme reddedilir.
 
