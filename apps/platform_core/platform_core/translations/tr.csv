@@ -1579,3 +1579,4 @@ You may not read this report result.,Bu rapor sonucunu okuma izniniz yok.,platfo
 You may not run report {0}.,{0} raporunu çalıştırma izniniz yok.,platform_core.panel_reports
 You may not print this record.,Bu kaydı yazdırma izniniz yok.,platform_core.panel_reports
 This print format cannot print this record.,Bu yazdırma biçimi bu kaydı yazdıramaz.,platform_core.panel_reports
+Report {0} does not show the company of its rows.,{0} raporu satırlarının şirketini göstermiyor.,platform_core.panel_reports

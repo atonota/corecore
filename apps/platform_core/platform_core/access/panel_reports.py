@@ -85,6 +85,17 @@ def user_companies(user: str) -> list[str]:
 	return [name for name in [*companies, default] if name]
 
 
+def company_bound(doctype: str | None) -> bool:
+	"""Does the document type belong to a company? It does when it has a link field to "Company"."""
+	if not doctype:
+		return False
+	fields = getattr(frappe.get_meta(doctype), "fields", None) or []
+	return any(
+		getattr(field, "fieldtype", None) == "Link" and getattr(field, "options", None) == COMPANY_DOCTYPE
+		for field in fields
+	)
+
+
 def parse_filters(filters: object) -> dict:
 	"""The report filters as a dictionary. A JSON text is read. Anything else is refused."""
 	if filters in (None, ""):
@@ -177,7 +188,7 @@ class PanelReportRunner:
 				filters=values,
 			)
 			return {"status": QUEUED, "job_id": job_id, "report": name}
-		return {"status": DONE, "report": name, **self.result(user, name, values)}
+		return {"status": DONE, "report": name, **self.result(user, report, values)}
 
 	def poll(self, user: str, job_id: object) -> dict:
 		key = _text(job_id, "job_id")
@@ -187,6 +198,12 @@ class PanelReportRunner:
 			_refuse(frappe._("You may not read this report result.", context=CONTEXT))
 		answer = {key_: value for key_, value in record.items() if key_ != "owner"}
 		answer["job_id"] = key
+		if record.get("status") == DONE:
+			# A stored result is read later. The rights and companies of that moment decide.
+			report = self.check(user, record.get("report"))
+			answer["result"] = self.narrow(
+				user, report, answer.get("columns") or [], answer.get("result") or []
+			)
 		return answer
 
 	def check(self, user: str, report_name: str):
@@ -204,12 +221,25 @@ class PanelReportRunner:
 		report_gate(report_name, user)
 		return report
 
-	def result(self, user: str, report_name: str, filters: dict) -> dict:
-		data = execute_report(report_name, filters) or {}
+	def result(self, user: str, report, filters: dict) -> dict:
+		data = execute_report(report.name, filters) or {}
 		columns = list(data.get("columns") or [])
-		companies = None if user == "Administrator" else user_companies(user)
-		rows = CompanyScope(companies).rows(columns, list(data.get("result") or []))
+		rows = self.narrow(user, report, columns, list(data.get("result") or []))
 		return {"columns": columns, "result": rows[:MAX_ROWS], "truncated": len(rows) > MAX_ROWS}
+
+	def narrow(self, user: str, report, columns: list, rows: list) -> list:
+		"""Only the rows of the user's companies. A company report without a company column is refused."""
+		if user == "Administrator":
+			return list(rows)
+		scope = CompanyScope(user_companies(user))
+		if scope.company_column(columns) is None and company_bound(report.ref_doctype):
+			# The rows belong to companies, but nothing in them tells which one.
+			_refuse(
+				frappe._("Report {0} does not show the company of its rows.", context=CONTEXT).format(
+					report.name
+				)
+			)
+		return scope.rows(columns, rows)
 
 	def run_job(self, job_id: str, owner: str, report_name: str, filters: dict) -> None:
 		"""The worker part. It runs as `owner` and asks the gate again before it reads data."""
@@ -219,8 +249,8 @@ class PanelReportRunner:
 			return
 		self.store.put(job_id, {**record, "status": RUNNING})
 		try:
-			self.check(owner, report_name)
-			outcome = {"status": DONE, **self.result(owner, report_name, filters)}
+			report = self.check(owner, report_name)
+			outcome = {"status": DONE, **self.result(owner, report, filters)}
 		except frappe.PermissionError:
 			outcome = {"status": REFUSED}
 		except Exception:

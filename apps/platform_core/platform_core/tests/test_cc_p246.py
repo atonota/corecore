@@ -191,6 +191,7 @@ class CCP246Sandbox:
 		self.enqueued = []
 		self.rendered = []
 		self.denied_reports = set()
+		self.hide_company_column = False
 		self.frappe = SimpleNamespace(
 			session=SimpleNamespace(user=ACCOUNTANT_A),
 			local=SimpleNamespace(site=SITE, response={}, response_headers={}),
@@ -207,7 +208,7 @@ class CCP246Sandbox:
 			enqueue=self._enqueue,
 			get_print=self._get_print,
 			db=SimpleNamespace(get_value=self._db_value),
-			get_meta=lambda doctype: SimpleNamespace(default_print_format=None),
+			get_meta=self._meta,
 		)
 
 	@staticmethod
@@ -246,15 +247,31 @@ class CCP246Sandbox:
 		if report_name in self.denied_reports:
 			raise StandInPermissionError("The report gate refused the report.")
 
+	def _meta(self, doctype):
+		# The order type belongs to a company: it has a link field to "Company".
+		fields = []
+		if doctype == RECORD_DOCTYPE:
+			fields = [
+				SimpleNamespace(fieldname="customer", fieldtype="Data", options=None),
+				SimpleNamespace(fieldname="company", fieldtype="Link", options="Company"),
+			]
+		return SimpleNamespace(default_print_format=None, fields=fields)
+
 	def _run_report(self, report_name, filters=None, ignore_prepared_report=False, **_kwargs):
 		# The real path is `frappe.desk.query_report.run`, which reaches `GuardedReport`.
+		# Frappe returns every column as a dictionary (`get_column_as_dict`) and every row as a
+		# dictionary (`normalize_result`), `frappe/desk/query_report.py:127`.
 		self._guard(report_name, self.frappe.session.user)
 		columns = [
 			{"fieldname": "order", "fieldtype": "Link", "options": RECORD_DOCTYPE},
 			{"fieldname": "company", "fieldtype": "Link", "options": "Company"},
 			{"fieldname": "amount", "fieldtype": "Currency"},
 		]
-		return {"columns": columns, "result": [dict(row) for row in self.report_rows]}
+		rows = [dict(row) for row in self.report_rows]
+		if self.hide_company_column:
+			columns = [column for column in columns if column["fieldname"] != "company"]
+			rows = [{key: value for key, value in row.items() if key != "company"} for row in rows]
+		return {"columns": columns, "result": rows}
 
 	def _require_session(self):
 		# `platform_core.shell.http.require_session` refuses a request without a signed-in session.
@@ -393,6 +410,32 @@ class TestCCP246PanelReports(unittest.TestCase):
 		answer = sandbox.call(ACCOUNTANT_A, "run_report", job_id=queued["job_id"])
 		self.assertEqual(answer["status"], "refused")
 		self.assertNotIn("result", answer)
+
+	def test_company_report_without_a_company_column_is_refused(self):
+		# The order type belongs to a company, but the rows do not show which one. Nothing returns.
+		sandbox = CCP246Sandbox()
+		sandbox.hide_company_column = True
+		with self.assertRaises(StandInPermissionError):
+			sandbox.call(ACCOUNTANT_A, "run_report", report_name=SALES_REPORT)
+
+	def test_queued_result_is_refused_after_the_report_role_is_removed(self):
+		sandbox = CCP246Sandbox()
+		queued = sandbox.call(ACCOUNTANT_A, "run_report", report_name=HEAVY_REPORT)
+		sandbox.run_queued_job(sandbox.enqueued[0])
+		sandbox.roles[ACCOUNTANT_A] = ["Website User"]
+
+		with self.assertRaises(StandInPermissionError):
+			sandbox.call(ACCOUNTANT_A, "run_report", job_id=queued["job_id"])
+
+	def test_queued_result_follows_the_current_companies_of_the_user(self):
+		sandbox = CCP246Sandbox()
+		queued = sandbox.call(ACCOUNTANT_A, "run_report", report_name=HEAVY_REPORT)
+		sandbox.run_queued_job(sandbox.enqueued[0])
+		sandbox.user_companies[ACCOUNTANT_A] = []
+
+		answer = sandbox.call(ACCOUNTANT_A, "run_report", job_id=queued["job_id"])
+		self.assertEqual(answer["status"], "done")
+		self.assertEqual(answer["result"], [])
 
 	def test_user_without_a_company_gets_no_company_rows(self):
 		sandbox = CCP246Sandbox()

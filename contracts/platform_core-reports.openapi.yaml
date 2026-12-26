@@ -25,10 +25,14 @@ paths:
         queue and runs as the user who asked for it. The answer is `status: queued` with a `job_id`.
         The panel sends the same endpoint the `job_id` to read the result. Only that user reads it.
         A result stays for 3600 seconds. The queued job asks the gate again before it reads data.
+        Reading a finished result checks the report rights again and keeps only the rows of the
+        caller's companies at the time of reading.
 
         When the report has a company column (field `company` or a link to `Company`), only the rows
         of the caller's own companies come back. The companies are the caller's "Company" user
         permissions and default company. A row without a company is dropped, such as a total row.
+        When the report's document type links to `Company` but the rows show no company, the report
+        is refused with 403. Only Administrator gets every row.
         At most 500 rows come back. `truncated` is true when more rows exist.
         Limited to 30 requests per 60 seconds per signed-in user.
       requestBody:
@@ -79,8 +83,9 @@ paths:
         "403":
           description: |
             The caller is a guest, lacks the Report role or the report right, the report gate refused
-            the report, the report does not exist, or the `job_id` belongs to another user or is
-            unknown (`PermissionError`). No rows are returned.
+            the report, the report does not exist, the report reads company data without a company
+            column, or the `job_id` belongs to another user or is unknown (`PermissionError`).
+            No rows are returned.
           content:
             application/json:
               schema:
