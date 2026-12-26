@@ -223,7 +223,7 @@ class IdentitySyncGateTests(unittest.TestCase):
                 (fake_bin / name).write_text("#!/bin/sh\n" + body, encoding="utf-8")
                 (fake_bin / name).chmod(0o755)
             (fake_bin / "python3.14").symlink_to(sys.executable)
-            env = {key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "PYTHON"))}
+            env = {key: setting for key, setting in os.environ.items() if not key.startswith(("GIT_", "PYTHON"))}
             env["PATH"] = f"{fake_bin}{os.pathsep}{env['PATH']}"
             return subprocess.run(
                 ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step["run"]],
@@ -231,14 +231,14 @@ class IdentitySyncGateTests(unittest.TestCase):
             )
 
     def test_step_passes_when_the_identity_sync_tests_pass(self):
-        result = self.run_step(PASSING_TEST)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("test_package_imports", result.stderr)
+        step_run = self.run_step(PASSING_TEST)
+        self.assertEqual(step_run.returncode, 0, step_run.stderr)
+        self.assertIn("test_package_imports", step_run.stderr)
 
     def test_a_broken_identity_sync_test_fails_the_step(self):
-        result = self.run_step(BROKEN_TEST)
-        self.assertNotEqual(result.returncode, 0, result.stderr)
-        self.assertIn("FAILED (failures=1)", result.stderr)
+        step_run = self.run_step(BROKEN_TEST)
+        self.assertNotEqual(step_run.returncode, 0, step_run.stderr)
+        self.assertIn("FAILED (failures=1)", step_run.stderr)
 
 
 if __name__ == "__main__":
