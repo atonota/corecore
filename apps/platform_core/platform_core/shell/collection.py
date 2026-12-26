@@ -13,6 +13,7 @@ from pydantic import ValidationError as QueryValidationError
 from pypika import functions
 from pypika.terms import AnalyticFunction
 
+from platform_core.shell import session_locale
 from platform_core.shell.field_purpose import (
 	DISPLAY_PURPOSE,
 	FieldPurposeGuard,
@@ -320,8 +321,8 @@ def list_fields(raw_fields: str | None) -> list[str]:
 
 def list_order(
 	raw_order: str | None, default: str, doctype: str, *, tie_break: str = "name"
-) -> tuple[str, list[str]]:
-	"""Return the quoted order clause and its field names. tie_break stops overlapping pages."""
+) -> tuple[str, list[str], list[tuple[str, str]]]:
+	"""Return SQL, all checked fields and the explicit terms. tie_break stops overlapping pages."""
 	terms = [default.split()] if raw_order is None else []
 	if raw_order is not None:
 		parts = [part.strip() for part in raw_order.split(",")]
@@ -329,10 +330,11 @@ def list_order(
 		if len(parts) > 5 or not all(matches):
 			invalid_list()
 		terms = [[match[1], (match[2] or "asc").lower()] for match in matches]
+	explicit = [(field, direction) for field, direction in terms] if raw_order else []
 	if tie_break not in (fieldname for fieldname, _direction in terms):
 		terms.append([tie_break, "asc"])
 	clause = ", ".join(f"`tab{doctype}`.`{fieldname}` {direction}" for fieldname, direction in terms)
-	return clause, [fieldname for fieldname, _direction in terms]
+	return clause, [fieldname for fieldname, _direction in terms], explicit
 
 
 def child_scope(query: ListQuery, conditions: list[tuple], user: str) -> str:
@@ -403,7 +405,9 @@ def read_list(
 	name_masked = masker.name_exposes_masked_view_field(query.doctype, autoname_rule, user)
 	tie_break = ("idx" if meta.istable else "creation") if name_masked else "name"
 	fields = list_fields(query.fields)
-	order_by, order_fields = list_order(query.order_by, default_order, query.doctype, tie_break=tie_break)
+	order_by, order_fields, explicit = list_order(
+		query.order_by, default_order, query.doctype, tie_break=tie_break
+	)
 	check_readable(
 		meta,
 		user,
@@ -420,9 +424,19 @@ def read_list(
 		):
 			raise frappe.PermissionError
 
+	# Frappe 16.56 Query._validate_order_by accepts fields and directions, not COLLATE.
+	# Keep the database page and its stable tie-break, then sort only explicit terms.
+	text_fields = {
+		field
+		for field, _direction in explicit
+		if field in {"name", "owner", "modified_by"}
+		or getattr(meta.get_field(field), "fieldtype", None)
+		in {"Data", "Link", "Dynamic Link", "Select", "Text", "Small Text", "Long Text", "Text Editor"}
+	}
+	extra = list(dict.fromkeys(field for field, _direction in explicit if field not in fields)) if text_fields else []
 	rows = frappe.get_list(
 		query.doctype,
-		fields=fields,
+		fields=fields + extra,
 		filters=conditions,
 		order_by=order_by,
 		limit_start=query.limit_start,
@@ -430,6 +444,20 @@ def read_list(
 		parent_doctype=parent,
 		user=user,
 	)
+	if text_fields and rows:
+		language = session_locale._language(user)[0]
+		for field, direction in reversed(explicit):
+
+			def sort_key(row, field=field):
+				sort_value = row.get(field)
+				if field in text_fields and isinstance(sort_value, str):
+					sort_value = session_locale.collation_key(sort_value, language)
+				return sort_value is not None, sort_value
+
+			rows.sort(key=sort_key, reverse=direction == "desc")
+		for row in rows:
+			for field in extra:
+				row.pop(field, None)
 	return [
 		masker.mask_row_for_view(query.doctype, row_record, user, autoname=autoname_rule)
 		for row_record in rows

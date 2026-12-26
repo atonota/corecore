@@ -19,6 +19,7 @@ Amounts are Decimal and leave as decimal text. A float never takes part.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from decimal import ROUND_DOWN, ROUND_HALF_EVEN, Decimal
 from typing import Any
@@ -78,6 +79,24 @@ def _status(status: str, reason: str) -> dict[str, str]:
 	}
 
 
+def _withholding(rule: Mapping[str, Any], net: Decimal, tax: Decimal, currency: str) -> dict[str, Any]:
+	"""Split rounded VAT or withhold income tax on the discounted net."""
+	kind, rate = rule.get("kind"), rule.get("rate")
+	if kind not in ("vat", "income"):
+		raise ValueError("unknown withholding kind")
+	if not isinstance(rate, str) or not re.fullmatch(r"0\.0*[1-9][0-9]*|1(?:\.0+)?", rate):
+		raise ValueError("withholding rate must be decimal text above zero and at most one")
+	base = tax if kind == "vat" else net
+	held = (base * Decimal(rate)).quantize(CENT, rounding=ROUND_HALF_EVEN)
+	return {
+		"kind": kind,
+		"rate": rate,
+		"seller_tax": _money(tax - held if kind == "vat" else tax, currency),
+		"buyer_tax": _money(held, currency),
+		"payable": _money(net + tax - held, currency),
+	}
+
+
 def _tax_line(
 	line: Mapping[str, Any],
 	net: Decimal,
@@ -107,7 +126,10 @@ def _tax_line(
 	status, reason = rule["status"], rule["reason"]
 	if status not in KNOWN_TAX or reason not in REASONS[status]:
 		raise ValueError(f"rule has a wrong status or reason: {status} {reason}")
-	if status == "reverse_charge" and not (buyer_tax_id or "").strip():
+	withholding = rule.get("withholding")
+	if "withholding" in rule and (status != "calculated" or not isinstance(withholding, Mapping)):
+		raise ValueError("withholding requires a calculated line and a rule object")
+	if (status == "reverse_charge" or withholding is not None) and not (buyer_tax_id or "").strip():
 		return {**out, **_status("not_calculated", "TAX_MISSING_TAX_ID")}
 
 	tax = Decimal("0.00")
@@ -117,6 +139,8 @@ def _tax_line(
 		tax = (net * rate / 100).quantize(CENT, rounding=ROUND_HALF_EVEN)
 	if status != "calculated" and tax != 0:
 		raise ValueError(f"{status} must have zero tax")
+	if withholding is not None:
+		out["withholding"] = _withholding(withholding, net, tax, currency)
 	out["tax"] = _money(tax, currency)
 	out["gross"] = _money(net + tax, currency)
 	return {**out, **_status(status, reason)}
@@ -142,8 +166,11 @@ def quote(
 		# The contract needs two capital ASCII letters on every result.
 		raise ValueError("billing country must be two capital ASCII letters")
 	if not (
-		isinstance(currency, str) and currency.isascii() and currency.isalpha()
-		and currency.isupper() and len(currency) == 3
+		isinstance(currency, str)
+		and currency.isascii()
+		and currency.isalpha()
+		and currency.isupper()
+		and len(currency) == 3
 	):
 		raise ValueError("currency must be three capital ASCII letters")
 	if not lines:

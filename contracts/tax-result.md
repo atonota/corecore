@@ -103,6 +103,25 @@ Her satır şu alanları taşır:
 
 Metin anahtarı dilden bağımsızdır. Metni istemci kendi çeviri dosyasından alır.
 
+## Stopaj ve KDV tevkifatı
+
+Kural, `calculated` satırında isteğe bağlı bir `withholding` nesnesi taşıyabilir.
+Örnek kural parçası `{"withholding": {"kind": "vat", "rate": "0.5"}}` biçimindedir.
+`rate` sıfırdan büyük ve en fazla bir olan ondalık metindir.
+Alıcının vergi numarası boşsa sunucu `not_calculated` ve `TAX_MISSING_TAX_ID` döndürür.
+
+- `vat` için sunucu oranı yuvarlanmış KDV tutarına uygular.
+- `income` için sunucu stopaj oranını indirim sonrası net tutara uygular.
+- Sunucu alıcının beyan edeceği tutarı her satırda yarı çift yöntemiyle yuvarlar.
+  Sonucu `buyer_tax` alanına yazar.
+- `seller_tax` satıcının tahsil edeceği KDV tutarıdır.
+  Sunucu KDV tevkifatını vergiden düşer. Stopaj KDV tutarını değiştirmez.
+- `tax` ve `gross` kesintiden önceki tutarları korur.
+  Alıcı satıcıya `gross` tutarından `buyer_tax` düşüldükten sonra kalan `payable` tutarını öder.
+
+Fatura kopyası türü, oranı ve üç tutarı satırdaki `withholding` içinde saklar.
+Kesinti yoksa sunucu bu alanı eklemez. Eski faturalar değişmez.
+
 ## Vergi durumları
 
 Her durum ayrı bir değerdir. Her durumun kendi neden kodları vardır. Bir neden kodu yalnız bir durumda kullanılır.
