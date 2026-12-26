@@ -69,6 +69,10 @@ class StandInBrowser:
 		self.options["page-size"] = size
 
 
+def stand_in_throw(*args, **_kwargs):
+	raise StandInValidationError(args)
+
+
 class Site:
 	"""One synthetic site: users with a country default, Print Settings and Print Formats."""
 
@@ -113,7 +117,7 @@ class PdfLocaleSandbox:
 			_=lambda text, context=None: text,
 			ValidationError=StandInValidationError,
 			PermissionError=PermissionError,
-			throw=lambda *args, **kwargs: (_ for _ in ()).throw(StandInValidationError(args)),
+			throw=stand_in_throw,
 			db=site,
 			session=SimpleNamespace(user=user),
 			local=SimpleNamespace(lang=lang, conf={}, response={}),
