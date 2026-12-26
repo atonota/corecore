@@ -231,6 +231,10 @@
   code: plt_undelivered_event
   doctype: PLT Undelivered Event
   definition_tr: Bu kayıt üç denemede teslim edilemeyen bildirimi elle yeniden gönderilene kadar saklar.
+- term_tr: Çeviri işi
+  code: plt_translation_job
+  doctype: PLT Translation Job
+  definition_tr: Bu kayıt bir metnin çevirisini risk katmanı, durum ve onaylarla saklar.
 - term_tr: Ticari ileti onayı
   code: plt_commercial_consent
   doctype: PLT Commercial Consent
