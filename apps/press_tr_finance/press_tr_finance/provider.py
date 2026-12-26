@@ -1,8 +1,8 @@
+# SPDX-License-Identifier: MIT
 from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
 from typing import Protocol
-from xml.etree import ElementTree
 
 
 @dataclass(frozen=True)
@@ -39,10 +39,8 @@ class FakeProvider:
         if self.fail:
             raise DeliveryError
         sent = self.sent.setdefault(document.ettn, document)
-        root = ElementTree.Element("TestDocument")
-        for key, field_text in vars(sent).items():
-            ElementTree.SubElement(root, key).text = field_text
-        return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+        fields = "".join(f"<{key}>{escape(field_text)}</{key}>" for key, field_text in vars(sent).items())
+        return f'<?xml version="1.0" encoding="utf-8"?><TestDocument>{fields}</TestDocument>'.encode()
 
     def status(self, ettn: str) -> str:
         return "Sent" if ettn in self.sent else "Unknown"

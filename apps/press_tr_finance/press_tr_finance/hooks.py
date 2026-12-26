@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 app_name = "press_tr_finance"
 app_title = "Press TR Finance"
 app_publisher = "Platform"

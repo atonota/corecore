@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from uuid import uuid4
 
 import frappe
@@ -65,6 +66,8 @@ def on_submit(doc, method=None):
 @frappe.whitelist(methods=["POST"])
 def retry(invoice: str) -> str:
     """Retry a queued invoice from bench execute or an authenticated POST."""
+    if frappe.session.user == "Guest":
+        raise frappe.PermissionError
     doc = frappe.get_doc("Sales Invoice", invoice, for_update=True)
     doc.check_permission("submit")
     frappe.get_doc("Company", doc.company).check_permission("read")

@@ -1,9 +1,9 @@
-Registered for E-Invoice,e-Fatura mükellefi
-Electronic Document Type,E-belge türü
-Electronic Document Status,E-belge durumu
-Electronic Document XML,E-belgenin XML dosyası
-Electronic Document PDF,E-belgenin PDF dosyası
-E-Invoice,e-Fatura
-E-Archive,e-Arşiv
-Pending,Bekliyor
-Sent,Gönderildi
+Registered for E-Invoice,e-Fatura mükellefi,Customer
+Electronic Document Type,E-belge türü,Sales Invoice
+Electronic Document Status,E-belge durumu,Sales Invoice
+Electronic Document XML,E-belgenin XML dosyası,Sales Invoice
+Electronic Document PDF,E-belgenin PDF dosyası,Sales Invoice
+E-Invoice,e-Fatura,Sales Invoice
+E-Archive,e-Arşiv,Sales Invoice
+Pending,Bekliyor,Sales Invoice
+Sent,Gönderildi,Sales Invoice
