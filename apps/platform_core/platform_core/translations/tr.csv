@@ -893,6 +893,7 @@ Only a grant record waiting for approval can be approved.,Yalnız onay bekleyen 
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.identity
 Connected App,Bağlı Uygulamalar,
 You cannot open this exception record.,Bu istisna kaydını açamazsınız.,platform_core.identity
+You cannot read the organisation memberships.,Kuruluş üyeliklerini okuyamazsınız.,platform_core.identity
 The sign-in service is not available. Try again later.,Giriş hizmeti şu anda çalışmıyor. Biraz sonra yeniden deneyin.,platform_core.identity
 This sign-in information cannot be read on this site.,Bu giriş bilgisi bu sitede okunamaz.,platform_core.identity
 This endpoint takes no parameters.,Bu işlem ek bilgi almaz.,platform_core.identity

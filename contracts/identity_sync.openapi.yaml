@@ -2071,7 +2071,8 @@ components:
         The response expected from the `list_identities` endpoints. This schema is not an endpoint of this service.
         The shared contract (`docs/sozlesmeler.md`, section 7) names the endpoints and the fields.
         Every row carries the `issuer` and `subject` fields and whether the account is enabled.
-        The row carries no email and no name. So the service does not compare the email or the teams of an existing record.
+        A Press row also carries `email` and `organization_ids` (CC-P184). The service compares them with Keycloak.
+        A row without one of these fields says nothing about it. Then the service does not compare that field.
         The request takes `start` and `page_length`. The `page_length` value is at most 500. The order is `subject`, ascending.
         The service reads every page. It computes the differences only after the last page.
         If the response has another shape or the paging does not end, the service reports an error and concludes nothing.
@@ -2094,6 +2095,12 @@ components:
                     type: string
                   enabled:
                     type: boolean
+                  email:
+                    type: string
+                  organization_ids:
+                    type: array
+                    items:
+                      type: string
             has_next_page:
               type: boolean
               description: True when more records exist after this page.

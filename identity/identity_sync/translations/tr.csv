@@ -306,14 +306,16 @@ The name of the team in Press.,Press'teki takımın adı.,identity_sync.openapi.
 "The response expected from the `list_identities` endpoints. This schema is not an endpoint of this service.
 The shared contract (`docs/sozlesmeler.md`, section 7) names the endpoints and the fields.
 Every row carries the `issuer` and `subject` fields and whether the account is enabled.
-The row carries no email and no name. So the service does not compare the email or the teams of an existing record.
+A Press row also carries `email` and `organization_ids` (CC-P184). The service compares them with Keycloak.
+A row without one of these fields says nothing about it. Then the service does not compare that field.
 The request takes `start` and `page_length`. The `page_length` value is at most 500. The order is `subject`, ascending.
 The service reads every page. It computes the differences only after the last page.
 If the response has another shape or the paging does not end, the service reports an error and concludes nothing.
 ","`list_identities` uçlarından beklenen yanıt. Bu şema bu servisin bir ucu değildir.
 Ortak sözleşmenin 7. bölümü uçları ve alanları adlandırır.
 Her satır `issuer` ve `subject` alanlarını ve hesabın açık olup olmadığını taşır.
-Satır e-posta ve ad taşımaz. Bu yüzden servis var olan kaydın e-postasını ve takımlarını karşılaştırmaz.
+Press satırı `email` ve `organization_ids` alanlarını da taşır (CC-P184). Servis bu alanları Keycloak ile karşılaştırır.
+Satırda bu alanlardan biri yoksa satır o alan için bilgi vermez. O zaman servis o alanı karşılaştırmaz.
 İstek `start` ve `page_length` alır. `page_length` en çok 500 olur. Sıra `subject` değerine göre artandır.
 Servis bütün sayfaları okur. Farkları ancak son sayfadan sonra hesaplar.
 Yanıt başka biçimdeyse ya da sayfalama bitmiyorsa servis hata bildirir ve hiçbir sonuç çıkarmaz.

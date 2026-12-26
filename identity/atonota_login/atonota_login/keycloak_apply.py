@@ -244,6 +244,130 @@ def apply_realm_roles(call: Callable, document: Mapping, allowed_organizations: 
     return report
 
 
+MEMBER_FIELDS = frozenset({"organization", "subject", "membership"})
+MEMBERSHIPS_FILE_FIELDS = frozenset({"organizations", "members"})
+
+
+def read_only_caller(call: Callable) -> Callable:
+    """Wrap ``call`` so that only GET reaches Keycloak. Any other method stops the command."""
+
+    def guarded(method, path, payload=None):
+        if method != "GET":
+            raise ApplyError("The comparison only reads Keycloak: read_only.", "read_only")
+        return call(method, path, payload)
+
+    return guarded
+
+
+def checked_memberships_file(document: object) -> dict:
+    """Check the membership file of one tenant site and return it (CC-P183).
+
+    The file is ``{"organizations": [...], "members": [...]}``, the answer of the Frappe endpoint
+    ``platform_core.identity.enterprise_sync.active_memberships``. The endpoint wraps it in
+    ``{"message": ...}``; that form is accepted too. Each member holds only the organisation, the
+    Keycloak user id (``subject``, null without an identity link) and the membership record name.
+    """
+    if isinstance(document, dict) and set(document) == {"message"}:
+        document = document["message"]
+    invalid = ApplyError("The memberships file is not the Frappe membership list: invalid_memberships_file.",
+                         "invalid_memberships_file")
+    if not isinstance(document, dict) or set(document) != MEMBERSHIPS_FILE_FIELDS:
+        raise invalid
+    organizations, members = document["organizations"], document["members"]
+    if (not isinstance(organizations, list) or not organizations
+            or not all(isinstance(organization_id, str) and organization_id for organization_id in organizations)
+            or len(set(organizations)) != len(organizations) or not isinstance(members, list)):
+        raise invalid
+    seen = set()
+    for entry in members:
+        if (not isinstance(entry, dict) or set(entry) != MEMBER_FIELDS
+                or entry["organization"] not in organizations
+                or not (entry["subject"] is None or (isinstance(entry["subject"], str) and entry["subject"]))
+                or not isinstance(entry["membership"], str) or not entry["membership"]):
+            raise invalid
+        # One active membership per user and organisation (AJA-368). A repeat would hide a record.
+        key = (entry["organization"], entry["subject"] or entry["membership"])
+        if key in seen:
+            raise ApplyError("The memberships file names a user twice in one organisation: duplicate_user.",
+                             "duplicate_user")
+        seen.add(key)
+    return document
+
+
+def read_memberships(path: Path) -> dict:
+    """Read the file of ``bench export-organization-memberships``. See ``checked_memberships_file``."""
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ApplyError("The memberships file cannot be read as JSON: invalid_memberships_file.",
+                         "invalid_memberships_file") from None
+    return checked_memberships_file(document)
+
+
+def compare_memberships(call: Callable, document: Mapping, allowed_organizations: Sequence[str]) -> dict:
+    """Compare the Frappe membership list with the Keycloak organisation members (CC-P183).
+
+    ``allowed_organizations`` comes from the operator, not from the file: the Keycloak organisation
+    ids of the tenant's Press team. The tenant writes its own organisation records, so a file that
+    names any other organisation is refused before Keycloak is read (AJA-391). Otherwise the report
+    would list the members of another tenant.
+
+    Read only: ``call`` is wrapped so that a write stops the command. Neither source is the master
+    (AJA-392), so no difference is fixed. The report has four lists, each sorted:
+
+    - ``not_in_keycloak``: an active Frappe membership whose user is not a Keycloak member of the
+      organisation. Example: the user left the Keycloak organisation but stays active in Frappe.
+    - ``not_in_frappe``: a Keycloak member of the organisation without an active Frappe membership.
+    - ``no_keycloak_account``: an active Frappe membership without an identity link.
+    - ``missing_organizations``: an organisation of the file that Keycloak does not have. Its
+      members are not listed again under ``not_in_keycloak``.
+
+    Users are named by their Keycloak user id only. The report holds no e-mail.
+    """
+    checked = checked_memberships_file(document)
+    allowed = {organization_id for organization_id in allowed_organizations or ()
+               if isinstance(organization_id, str) and organization_id}
+    if not allowed:
+        raise ApplyError("No expected organisation was given: organizations_missing.", "organizations_missing")
+    if not set(checked["organizations"]) <= allowed:
+        raise ApplyError("The memberships file names an organisation of another tenant: organization_not_allowed.",
+                         "organization_not_allowed")
+    read = read_only_caller(call)
+    report = {"not_in_keycloak": [], "not_in_frappe": [], "no_keycloak_account": [], "missing_organizations": []}
+    for organization in sorted(checked["organizations"]):
+        rows = [entry for entry in checked["members"] if entry["organization"] == organization]
+        for entry in sorted(rows, key=lambda row: row["membership"]):
+            if entry["subject"] is None:
+                report["no_keycloak_account"].append({"organization": organization,
+                                                      "membership": entry["membership"]})
+        linked = {entry["subject"]: entry["membership"] for entry in rows if entry["subject"]}
+        status, _ = read("GET", f"/organizations/{_quoted(organization)}")
+        if status == 404:
+            report["missing_organizations"].append(organization)
+            continue
+        if status != 200:
+            raise ApplyError(f"Reading a Keycloak organisation failed. HTTP {status}.")
+        members = _user_ids(read, f"/organizations/{_quoted(organization)}/members", "organisation members")
+        for subject in sorted(set(linked) - members):
+            report["not_in_keycloak"].append({"organization": organization, "subject": subject,
+                                              "membership": linked[subject]})
+        for subject in sorted(members - set(linked)):
+            report["not_in_frappe"].append({"organization": organization, "subject": subject})
+    return report
+
+
+def difference_lines(report: Mapping) -> list[str]:
+    """One printable line per difference of ``compare_memberships``."""
+    lines = [f"organization {organization}: not in Keycloak" for organization in report["missing_organizations"]]
+    lines += [f"organization {row['organization']}: not in Keycloak: {row['subject']} "
+              f"(membership {row['membership']})" for row in report["not_in_keycloak"]]
+    lines += [f"organization {row['organization']}: not in Frappe: {row['subject']}"
+              for row in report["not_in_frappe"]]
+    lines += [f"organization {row['organization']}: no Keycloak account: membership {row['membership']}"
+              for row in report["no_keycloak_account"]]
+    return lines
+
+
 def social_names(registry: Sequence[Platform], rules: ModuleType | None = None) -> tuple[set[str], set[str]]:
     """Aliases and provider types of the social platforms. They never take an exception.
 
