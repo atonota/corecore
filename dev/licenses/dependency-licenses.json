@@ -5,6 +5,11 @@
     "source": "https://pypi.org/pypi/cryptography/50.0.2/json"
   },
   {
+    "package": "erpnext",
+    "license": "GPL-3.0",
+    "source": "https://github.com/frappe/erpnext/blob/v16.55.0/license.txt"
+  },
+  {
     "package": "frappe",
     "license": "MIT",
     "source": "docs/evidence/site-ledger-e78ba766.md"

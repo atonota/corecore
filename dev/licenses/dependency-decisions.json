@@ -1,5 +1,11 @@
 [
   {
+    "part": "apps/press_tr_finance",
+    "package": "erpnext",
+    "license": "GPL-3.0",
+    "status": "karar bekliyor"
+  },
+  {
     "part": "apps/tr_localization",
     "package": "erpnext",
     "license": "GPL-3.0",
