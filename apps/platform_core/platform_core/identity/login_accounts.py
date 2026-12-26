@@ -30,6 +30,7 @@ from platform_core.identity.exceptions import (
 	LoginReadForbidden,
 )
 from platform_core.identity.service_client import identity_sync_bearer, invalidate_identity_sync_bearer
+from platform_core.observability.request_id import outbound_headers
 
 # Requests per minute for each of the two methods: per signed-in user for the linked accounts,
 # per IP address for the platform list, which guests may call (AJA-516).
@@ -103,7 +104,7 @@ def _identity_sync_origin() -> str:
 def _send(method: str, url: str, payload: dict | None, bearer: str) -> tuple[int, object]:
 	"""One request to identity-sync. Returns the status and the decoded JSON body."""
 	data = None if payload is None else json.dumps(payload).encode("utf-8")
-	headers = {"Accept": "application/json", "Authorization": f"Bearer {bearer}"}
+	headers = {"Accept": "application/json", "Authorization": f"Bearer {bearer}", **outbound_headers()}
 	if data is not None:
 		headers["Content-Type"] = "application/json"
 	req = Request(url, data=data, headers=headers, method=method)

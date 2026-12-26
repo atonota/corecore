@@ -30,13 +30,14 @@ CLIENT = (
     / "identity_sync_client.py"
 )
 SERVICE_CLIENT = CLIENT.parents[1] / "identity" / "service_client.py"
+REQUEST_ID = CLIENT.parents[1] / "observability" / "request_id.py"
 SID = "55555555-5555-4555-8555-555555555555"
 OTHER_USER = "99999999-9999-4999-8999-999999999999"
 OTHER_SID = "66666666-6666-4666-8666-666666666666"
 
 
 @unittest.skipUnless(
-    CLIENT.is_file() and SERVICE_CLIENT.is_file(), "the platform_core mobile client is not in this checkout"
+    CLIENT.is_file() and SERVICE_CLIENT.is_file() and REQUEST_ID.is_file(), "the platform_core mobile client is not in this checkout"
 )
 class MobileClientTest(ServerCase):
     two_tenants = True
@@ -75,18 +76,31 @@ class MobileClientTest(ServerCase):
     def load_client(self, conf: dict[str, str]) -> types.ModuleType:
         """Load the client and the token module it imports, without Frappe.
 
-        The two files are loaded by path under their real module names. `frappe` and the two
-        parent packages are stand-ins, removed again after loading.
+        The files are loaded by path under their real module names: the token module and the
+        request id module (CC-P196). `frappe` and the parent packages are stand-ins, removed
+        again after loading.
         """
         frappe = types.ModuleType("frappe")
         frappe.conf = conf
         frappe.logger = lambda _name: types.SimpleNamespace(warning=self.warnings.append, error=self.errors.append)
-        names = ("frappe", "platform_core", "platform_core.identity", "platform_core.identity.service_client")
+        frappe.local = types.SimpleNamespace()
+        names = (
+            "frappe",
+            "platform_core",
+            "platform_core.identity",
+            "platform_core.identity.service_client",
+            "platform_core.observability",
+            "platform_core.observability.request_id",
+        )
         previous = {name: sys.modules.get(name) for name in names}
         sys.modules["frappe"] = frappe
         sys.modules["platform_core"] = types.ModuleType("platform_core")
         sys.modules["platform_core.identity"] = types.ModuleType("platform_core.identity")
+        sys.modules["platform_core.observability"] = types.ModuleType("platform_core.observability")
         try:
+            sys.modules["platform_core.observability.request_id"] = self.load_file(
+                "platform_core.observability.request_id", REQUEST_ID
+            )
             tokens = self.load_file("platform_core.identity.service_client", SERVICE_CLIENT)
             sys.modules["platform_core.identity.service_client"] = tokens
             module = self.load_file("mobile_identity_sync_client_under_test", CLIENT)

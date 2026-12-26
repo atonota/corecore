@@ -26,6 +26,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import frappe
 from frappe import _
 
+from platform_core.observability.request_id import outbound_headers
+
 PRESS_URL_KEY = "support_press_url"
 SUPPORT_USER_KEY = "support_session_user"
 CACHE_PREFIX = "plt_support_session:sid:"
@@ -80,7 +82,7 @@ def _call_press(method: str, payload: dict) -> dict:
 	request = Request(
 		f"{_press_url()}/api/method/{method}",
 		data=json.dumps(payload).encode(),
-		headers={"Content-Type": "application/json", "Accept": "application/json"},
+		headers={"Content-Type": "application/json", "Accept": "application/json", **outbound_headers()},
 		method="POST",
 	)
 	try:

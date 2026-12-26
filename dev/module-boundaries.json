@@ -3,6 +3,7 @@
     "platform_core.identity": [
       "atonota_login",
       "oidc_verify",
+      "platform_core.observability",
       "platform_core.shell"
     ],
     "platform_core.shell": [],
@@ -25,7 +26,8 @@
       "platform_core.idempotency"
     ],
     "platform_core.mobile": [
-      "platform_core.identity"
+      "platform_core.identity",
+      "platform_core.observability"
     ],
     "press_tr.press_identity": [
       "oidc_verify",
@@ -89,6 +91,9 @@
     "platform_core.mobile": [
       "platform_core.mobile.api",
       "platform_core.api.mobile"
+    ],
+    "platform_core.observability": [
+      "platform_core.observability.request_id"
     ],
     "oidc_verify": [
       "oidc_verify",

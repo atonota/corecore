@@ -22,6 +22,7 @@ import requests
 from frappe.rate_limiter import rate_limit
 
 from platform_core import quota_counter
+from platform_core.observability.request_id import outbound_headers
 
 _CENT = Decimal("0.01")
 
@@ -396,6 +397,7 @@ def _press_info(app: str, post_request=None) -> dict | None:
 		response = post_callable(
 			base.rstrip("/") + _PRESS_METHOD,
 			json={"secret_key": secret},
+			headers=outbound_headers(),
 			timeout=3,
 			allow_redirects=False,
 		)
