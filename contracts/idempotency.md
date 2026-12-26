@@ -75,6 +75,8 @@ Sunucu yetkiyi her istekte yeniden denetler. Bu kural tekrar istekleri için de 
 
 Sunucu anahtar kaydını 24 saat saklar. Süre iş bittiği andan başlar.
 
+Süresi dolan kaydı temizleme işi siler. Bu işi hiçbir zamanlanmış iş çalıştırmaz. “System Manager” rolündeki kişi işi elle başlatır (CC-P221). Kişi `platform_core.idempotency.api.purge_expired_keys` ucuna POST isteği gönderir. Uç silinen kayıt sayısını `removed` alanında döner. Bu rolü olmayan kişi 403 yanıtı alır. Ucun ayrıntısı `platform_core-idempotency.openapi.yaml` dosyasındadır.
+
 Süresi dolan anahtar bilinmeyen anahtar sayılır. Bu yüzden ödeme uçları yalnız bu kayda güvenmez. Ödeme kaydında `idempotency_key` adlı bir sütun vardır. Bu sütun kurumla birlikte tekildir ve kalıcıdır. Ayrıntı 8. ve 9. bölümdedir.
 
 Anahtar kaydında şu alanlar vardır:
