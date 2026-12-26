@@ -1098,6 +1098,12 @@ Parça metni yalnız iş sürerken tutulur. Bekleyen metin için iki süre sın�
 - Bağlantı denetimi ücretli bir çağrıdır. Bu yüzden ücretli işaretini taşır.
 - Mesaj içeriği varsayılan olarak günlüğe yazılmaz.
 - Yol kaydının veri kısıtı, model çağrısından önce veri seçimini ve maskelemeyi ister (G-90).
+- Maske desenleri ülke başına bir kayıtta durur (CC-P322). Kod `platform_core.privacy.masking` modülündedir.
+- Hazır kayıtlar Türkiye, genel IBAN, Brezilya CPF ve Hindistan Aadhaar desenleridir. Genel IBAN mod-97 sağlamasıyla denetlenir.
+- CPF ve Aadhaar kendi sağlama rakamıyla denetlenir. Sağlaması tutmayan sayı maskelenmez.
+- Kurulu bir uygulama `pii_country_patterns` kancasıyla yeni desen ekleyebilir. Kanca, `CountryPatterns` kayıtları dönen işlevin yolunu verir.
+- Kanca yalnız desen ekler. Hazır desenler her zaman önce çalışır. Aynı ülkede aynı adı taşıyan yeni desen yok sayılır.
+- Kancadan gelen desenler ülke, ad ve ifadeye göre sıralanır. Böylece aynı girdi her zaman aynı çıktıyı verir.
 - Dış sağlayıcıya giden içerik her zaman maskelenir. Yolun veri kısıtını “AI Manager” rolü seçer. Kısıt `masked` ise maskelenmiş içerik dış sağlayıcıya gidebilir. Ayrıca içerik bazında ön onay istenmez.
 - Aracı belirteci model ucunda geçmez. Aracı modele `ai` katmanı üzerinden ulaşır. Bu katman `platform_core.model_gateway.api.complete` işlevini çağırır. Böylece belirtecin biçimi tek yerde, `ai` modülünde kalır.
 - `model_gateway` modülünün açık çağrı işlevi arka plan işinde de çalışır. İşlev o anki kullanıcının yetkisini denetler. Misafir kullanıcı çağıramaz.
