@@ -213,6 +213,60 @@ paths:
           description: Notification request limit reached.
         "503":
           description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
+  /api/method/press_tr.api.billing.reconcile_payments:
+    post:
+      operationId: reconcileIyzicoPayments
+      summary: Compare the waiting card payments with iyzico.
+      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.
+      security:
+        - deskSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                older_than_minutes:
+                  type: integer
+                  minimum: 1
+                  default: 30
+                  description: Only payments older than this many minutes are asked.
+      responses:
+        "200":
+          description: Payment record names of this run, in the settled, failed, pending and review lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [settled, failed, pending, review]
+                    properties:
+                      settled:
+                        type: array
+                        items:
+                          type: string
+                      failed:
+                        type: array
+                        items:
+                          type: string
+                      pending:
+                        type: array
+                        items:
+                          type: string
+                      review:
+                        type: array
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance.
+        "417":
+          description: The age is not a whole number of minutes.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam

@@ -27,6 +27,14 @@ The rules come from ``contracts/idempotency.md`` section 8.
   queues nothing: its record turns "Failed", and the subscription and its paid periods stay as
   they are. The user tries again with a new ``Idempotency-Key``.
 
+- CC-P205: an operator starts ``reconcile_payments``. No scheduled job runs it. It asks iyzico
+  about every "Pending" record with a form that is older than the given minutes, and it settles
+  the answer with ``settle_payment``. It then reads the notifications that named a payment but
+  carried another form ``token``. When iyzico says that form was paid too, the second payment gets
+  its own record in "Review" with ``duplicate_of``. It gives no credit and no plan period. Every
+  "System Manager" gets a "Notification Log". The run returns the settled, pending and review
+  records. A second run changes no record.
+
 Only the iyzico sandbox and live API addresses are allowed. Tests use a fake server.
 """
 
@@ -37,6 +45,7 @@ import json
 import re
 import secrets
 import time
+import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -70,6 +79,12 @@ SIGNED_FIELDS = ("iyziEventType", "iyziPaymentId", "token", "paymentConversation
 FORM_CLAIM_SECONDS = 60
 # The claim time of a record that no request holds.
 NO_CLAIM = datetime(2000, 1, 1)
+# CC-P205: reconciliation asks only about records and notifications older than this. A younger
+# payment may still get its notification.
+RECONCILE_AFTER_MINUTES = 30
+# One run reads at most this many records and this many notifications. The operator runs it again.
+RECONCILE_BATCH = 200
+OPERATOR_ROLE = "System Manager"
 IDEMPOTENCY_KEY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
@@ -463,3 +478,125 @@ def settle_payment(token, conversation_id, reference=None):
 	except Exception:
 		frappe.db.rollback()
 		raise
+
+
+def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
+	"""CC-P205: compare the waiting payments with iyzico and settle them. An operator starts it.
+
+	The return value lists the record names: ``settled`` became or already were "SUCCESS",
+	``failed`` turned "Failed", ``pending`` still wait and ``review`` need an operator.
+	"""
+	cutoff = frappe.utils.now_datetime() - timedelta(minutes=older_than_minutes)
+	report = {"settled": [], "failed": [], "pending": [], "review": []}
+	# list-limit: one run reads one batch. The operator runs it again for the rest.
+	waiting = frappe.get_all(
+		PAYMENT_DOCTYPE,
+		filters={"status": "Pending", "token": ["is", "set"], "creation": ["<", cutoff]},
+		fields=["name", "token"],
+		order_by="creation asc",
+		limit=RECONCILE_BATCH,
+	)
+	for row in waiting:
+		try:
+			transition = settle_payment(row["token"], row["name"])
+		except (IyzicoUnavailableError, PaymentMismatchError):
+			# iyzico did not answer or answered for another form. The record waits for the next run.
+			report["pending"].append(row["name"])
+			continue
+		if transition in ("charged", "settled"):
+			report["settled"].append(row["name"])
+		elif transition == "review":
+			report["review"].append(row["name"])
+		elif frappe.db.get_value(PAYMENT_DOCTYPE, row["name"], "status") == "Failed":
+			report["failed"].append(row["name"])
+		else:
+			report["pending"].append(row["name"])
+	report["review"].extend(review_second_payments(cutoff))
+	return report
+
+
+def review_second_payments(cutoff):
+	"""Find paid forms of a conversationId whose record holds another form, and put them in Review."""
+	found = []
+	# list-limit: one run reads one batch of open notifications. The operator runs it again.
+	notices = frappe.get_all(
+		WEBHOOK_DOCTYPE,
+		filters={"processed": 0, "creation": ["<", cutoff]},
+		fields=["name", "token", "conversation_id"],
+		order_by="creation asc",
+		limit=RECONCILE_BATCH,
+	)
+	for notice in notices:
+		name, token = notice.get("conversation_id"), notice.get("token")
+		stored_token = frappe.db.get_value(PAYMENT_DOCTYPE, name, "token") if name else None
+		if not token or not stored_token or token == stored_token or find_payment({"token": token}):
+			# A notification of the stored form settles with the record. Others name no payment.
+			continue
+		try:
+			answer = call_iyzico(RETRIEVE_PATH, {"locale": "en", "conversationId": name, "token": token})
+		except IyzicoUnavailableError:
+			continue
+		if answer.get("token") != token or answer.get("conversationId") != name:
+			continue
+		if answer.get("paymentStatus") != "SUCCESS":
+			if answer.get("paymentStatus") == "FAILURE":
+				mark_processed(notice["name"])
+				frappe.db.commit()
+			continue
+		found.append(open_second_payment(name, token, answer, notice["name"]))
+	return [record for record in found if record]
+
+
+def open_second_payment(name, token, answer, reference):
+	"""Write the "Review" record of a second paid form, tell the operators and commit once."""
+	first = frappe.get_doc(PAYMENT_DOCTYPE, name)
+	try:
+		# ignore-permissions: runs only after iyzico's own server side answer said this other form of the conversationId was paid.
+		record = frappe.get_doc(
+			{
+				"doctype": PAYMENT_DOCTYPE,
+				"team": first.team,
+				# The key is unique with the team. One form token always gives the same key.
+				"idempotency_key": str(uuid.uuid5(uuid.NAMESPACE_URL, f"iyzico-second-payment:{token}")),
+				"amount": money(answer.get("paidPrice")),
+				"currency": answer.get("currency") or CURRENCY,
+				"plan": first.get("plan"),
+				"status": "Review",
+				"token": token,
+				"payment_id": answer.get("paymentId"),
+				"duplicate_of": name,
+				"form_claim_until": NO_CLAIM,
+			}
+		).insert(ignore_permissions=True)
+	except frappe.DuplicateEntryError:
+		# Another run wrote the same form first.
+		frappe.db.rollback()
+		return None
+	mark_processed(reference)
+	frappe.log_error(title="iyzico second successful payment", message=f"{record.name} {name}")
+	notify_operators(record.name, name)
+	frappe.db.commit()
+	return record.name
+
+
+def notify_operators(record, first):
+	"""Write one "Notification Log" for every operator. The caller commits."""
+	subject = frappe._(
+		"A second card payment came for payment {0}. Check payment {1} and refund it.", context="press_tr"
+	).format(first, record)
+	# list-limit: the operators of one Press site are a few people.
+	users = frappe.get_all(
+		"Has Role", filters={"role": OPERATOR_ROLE, "parenttype": "User"}, pluck="parent"
+	)
+	for user in sorted(set(users) - {"Guest"}):
+		# ignore-permissions: a server side alert to the operators about a payment they must refund.
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"for_user": user,
+				"type": "Alert",
+				"subject": subject,
+				"document_type": PAYMENT_DOCTYPE,
+				"document_name": record,
+			}
+		).insert(ignore_permissions=True)

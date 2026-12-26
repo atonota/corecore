@@ -114,6 +114,8 @@ class FakeFrappe:
 		self.hide_next_lookup = False
 		# The body and headers of the HTTP request that the endpoint reads.
 		self.request = FakeRequest()
+		# Roles of the signed-in user. ``only_for`` refuses a user without the role.
+		self.roles = set()
 
 	@property
 	def mails(self):
@@ -126,6 +128,9 @@ class FakeFrappe:
 				operator, operand = expected
 				if operator == "is" and operand == "not set":
 					if actual not in (None, ""):
+						return False
+				elif operator == "is" and operand == "set":
+					if actual in (None, ""):
 						return False
 				elif operator == "<":
 					if actual is None or not actual < operand:
@@ -144,6 +149,8 @@ class FakeFrappe:
 		names = sorted(name for name, row in rows.items() if self._matches(name, row, filters))
 		if pluck == "name":
 			return names
+		if pluck:
+			return [rows[name].get(pluck) for name in names]
 		return [{"name": name, **rows[name]} for name in names]
 
 	def get_doc(self, doctype_or_values, name=None, for_update=False):
@@ -160,6 +167,8 @@ class FakeFrappe:
 		if not values.get("name"):
 			self.counter += 1
 			values["name"] = document.name = f"conv-{self.counter:04d}"
+		# Frappe stamps a new row with the time of the insert.
+		values.setdefault("creation", NOW)
 		rows = self.records.setdefault(doctype, {})
 		if values["name"] in rows:
 			raise FakeDuplicateEntryError(values["name"])
@@ -230,6 +239,11 @@ class FakeFrappe:
 	def log_error(self, title=None, message=None, **_kwargs):
 		self.errors.append(title)
 
+	def only_for(self, roles, message=False):
+		roles = {roles} if isinstance(roles, str) else set(roles)
+		if not roles & self.roles:
+			raise PermissionError("not allowed")
+
 	def throw(self, message, exc=None, *args, **kwargs):
 		raise (exc or Rejected)(message)
 
@@ -237,6 +251,7 @@ class FakeFrappe:
 		frappe = ModuleType("frappe")
 		frappe._ = lambda message, *args, **kwargs: message
 		frappe.throw = self.throw
+		frappe.only_for = self.only_for
 		frappe.get_all = self.get_all
 		frappe.get_doc = self.get_doc
 		frappe.get_conf = lambda: SimpleNamespace(**self.conf)
@@ -302,6 +317,8 @@ class FakeIyzico:
 		self.lose_next_initialize = False
 		self.retrieve_down = False
 		self.payment_status = "SUCCESS"
+		# paymentId per form token. A form without an entry is paid as "pay-1".
+		self.payment_ids = {}
 		self.counter = 0
 		# A test sets this to run code while iyzico works on a form request, like a second tab.
 		self.during_initialize = None
@@ -344,7 +361,7 @@ class FakeIyzico:
 					"paymentStatus": self.payment_status,
 					"token": body["token"],
 					"conversationId": form["conversationId"],
-					"paymentId": "pay-1",
+					"paymentId": self.payment_ids.get(body["token"], "pay-1"),
 					"price": form["paidPrice"],
 					"paidPrice": form["paidPrice"],
 					"currency": form["currency"],

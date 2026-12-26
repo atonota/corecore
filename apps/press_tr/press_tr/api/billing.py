@@ -20,3 +20,20 @@ def iyzico_webhook():
 		frappe.request.get_data(cache=True, as_text=False),
 		frappe.get_request_header(iyzico.SIGNATURE_HEADER),
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def reconcile_payments(older_than_minutes: int = iyzico.RECONCILE_AFTER_MINUTES) -> dict:
+	"""CC-P205: an operator compares the waiting iyzico payments with iyzico. No schedule runs it.
+
+	Only a "System Manager" may start it. The answer lists the settled, failed, pending and review
+	payment records of this run.
+	"""
+	frappe.only_for(iyzico.OPERATOR_ROLE)
+	try:
+		minutes = int(older_than_minutes)
+	except (TypeError, ValueError):
+		minutes = 0
+	if minutes < 1:
+		frappe.throw(frappe._("Enter the age of the payments in whole minutes.", context="press_tr"))
+	return iyzico.reconcile_payments(minutes)

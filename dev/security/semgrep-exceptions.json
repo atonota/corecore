@@ -56,8 +56,8 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
-  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "78879bdcb1426b77223aac2ab2cba8dc1e03ba11ea182c368d7a79f68d5b55f6",
+  "reviewNote": "CC-P205 on task/cc-p205, 26 Aralık 2026. apps/press_tr/press_tr/iyzico.py gained 15 lines of module notes and constants before the reviewed statements, so they moved from lines 181, 271, 348, 415, 429 and 448 to 196, 286, 363, 430, 444 and 463 without other change. The new reconciliation adds two reviewed inserts at lines 555 and 593. apps/press_tr/press_tr/api/billing.py gained the System Manager endpoint reconcile_payments at line 25. CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -187,6 +187,12 @@
     },
     {
       "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 25,
+      "reason": "CC-P205: reconcile_payments starts with frappe.only_for(\"System Manager\"). A guest or a panel user without the role is refused before iyzico is asked or a record is read. The request policy lists it in ADMIN_METHOD, so it answers only on Tailscale. No schedule calls it."
+    },
+    {
+      "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/support.py",
       "line": 57,
       "reason": "Tenant servers call this over the private network. A single-use 256-bit ticket bound to one site is the credential. Consent, requester role and site owner are rechecked under row locks. Rate limited."
@@ -230,38 +236,50 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 181,
+      "line": 196,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 271,
+      "line": 286,
       "reason": "activate_period writes the one plan period of a payment inside settle_payment, under the payment lock, only after iyzico's own server side answer said SUCCESS with the expected team record, amount, currency and plan basket. The caller is iyzico without a session. The period is unique per payment record and per iyzico paymentId, and the DocType is closed to AI writes in hooks.py (CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 348,
+      "line": 363,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 415,
+      "line": 430,
       "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 429,
+      "line": 444,
       "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount, currency or plan basket; no credit and no plan period is written (AJA-1753, CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 448,
+      "line": 463,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 555,
+      "reason": "CC-P205: open_second_payment runs only inside the System Manager reconciliation, after iyzico's own server side answer said another form of the same conversationId was paid. It writes one Review record that gives no credit and no period. The unique token refuses a second record for the same form."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 593,
+      "reason": "CC-P205: notify_operators writes one Notification Log for each System Manager about a second paid form. It runs only in the System Manager reconciliation and names only the payment records."
     },
     {
       "rule": "frappe-missing-permission",

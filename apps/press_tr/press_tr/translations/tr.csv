@@ -283,7 +283,7 @@ Amount requested at checkout.,Ödeme sırasında istenen tutar.,PTR Iyzico Payme
 Currency,Para Birimi,PTR Iyzico Payment Record
 Currency of the payment. Only TRY is used.,Ödemenin para birimi. Yalnız TRY kullanılır.,PTR Iyzico Payment Record
 Status,Durum,PTR Iyzico Payment Record
-Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match.,"iyzico'nun kendi yanıtı SUCCESS diyene kadar Pending kalır. Review, ödenen tutarın tutmadığını gösterir.",PTR Iyzico Payment Record
+"Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.","iyzico'nun kendi yanıtı SUCCESS diyene kadar Pending kalır. Review, ödenen tutarın tutmadığını gösterir. Review, bu ödemenin ikinci başarılı ödeme olduğunu da gösterebilir.",PTR Iyzico Payment Record
 Token,Token,PTR Iyzico Payment Record
 Checkout form token from iyzico. One payment record has one token.,iyzico ödeme formunun token değeri. Bir ödeme kaydının bir token değeri olur.,PTR Iyzico Payment Record
 Payment Page URL,Ödeme Sayfası Adresi,PTR Iyzico Payment Record
@@ -618,3 +618,12 @@ A System Manager with read permission on the company and on PTR Deletion History
 Name of the company (Press Team) whose deletion history is requested.,Silme geçmişi istenen kurumun (Press Team) adı.,press_tr.openapi
 "The caller lacks System Manager role, company read permission or history read permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum okuma izni veya geçmiş okuma izni yok.",press_tr.openapi
 The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.openapi
+Duplicate Of,İlk Ödeme Kaydı,PTR Iyzico Payment Record
+"CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.",CC-P205: Bu conversationId değeri ilk ödeme kaydındadır. Alan yalnız ikinci başarılı ödemede dolar. İkinci ödeme hiçbir hak vermez.,PTR Iyzico Payment Record
+Enter the age of the payments in whole minutes.,Ödemelerin yaşını tam dakika olarak girin.,press_tr
+A second card payment came for payment {0}. Check payment {1} and refund it.,{0} ödemesi için ikinci bir kart ödemesi geldi. {1} ödemesini inceleyin ve parayı iade edin.,press_tr
+Compare the waiting card payments with iyzico.,Bekleyen kart ödemelerini iyzico kayıtlarıyla karşılaştırır.,press_tr.openapi
+"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","Bu işlemi Sistem Yöneticisi başlatır. İşlem zamanlanmış olarak çalışmaz. Press, verilen dakikadan eski her bekleyen ödemeyi iyzico'ya sorar. Press ödemeyi bildirimdeki gibi işler. Aynı ödemenin ikinci ödenmiş formu Review durumunda ayrı bir kayıt olur. Bu kayıt hiçbir hak vermez. Her Sistem Yöneticisine uyarı gider. İkinci çalışma hiçbir kaydı değiştirmez.",press_tr.openapi
+Only payments older than this many minutes are asked.,Press yalnız bu dakikadan eski ödemeleri sorar.,press_tr.openapi
+"Payment record names of this run, in the settled, failed, pending and review lists.","Bu çalışmadaki ödeme kayıtlarının adları. Adlar eşlenen, başarısız, bekleyen ve incelenecek listelerinde yer alır.",press_tr.openapi
+The age is not a whole number of minutes.,Ödemelerin yaşı tam dakika değil.,press_tr.openapi

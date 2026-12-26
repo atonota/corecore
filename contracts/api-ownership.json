@@ -1869,6 +1869,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.reconcile_payments",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.deletion_history.get_deletion_history",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/deletion_history.py",

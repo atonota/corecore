@@ -70,6 +70,13 @@ see `docs/decisions/0018-press-ansible-python314.md`.
 A System Manager can run `press_tr.api.maintenance.cleanup_expired_sessions` with
 an authenticated POST to remove expired Press session mappings.
 
+CC-P205: a System Manager can run `press_tr.api.billing.reconcile_payments` with an
+authenticated POST. It asks iyzico about every `Pending` card payment older than
+`older_than_minutes` (30 by default) and settles it as a notification would. A second paid form
+of the same `conversationId` gets its own `Review` record with `duplicate_of`, gives nothing, and
+every System Manager gets a Notification Log alert. No schedule runs it. A second run changes no
+record.
+
 CC-45: a System Manager can run `press_tr.api.retention.purge_expired_records`
 with an authenticated POST and a `team`. It removes only that company's `PTR Retention Record`
 rows that the company approved and whose `retain_until` has passed. Pending rows and rows with
