@@ -2261,7 +2261,7 @@
               "imperial"
             ],
             "default": "metric",
-            "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric."
+            "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric. The SDK type platform_core.sdk.quantity.Quantity shows stored quantities with the display profile of this system from contracts/units.json. A country can replace the profile, such as miles with kilograms in GB. The stored entered value never changes."
           },
           "selected_market": {
             "type": [

@@ -154,3 +154,24 @@ Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB de
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+
+## Ölçü değerini birimiyle saklama
+
+`platform_core.sdk.quantity.Quantity` bir ölçü değerini saklar. Örneğin `Quantity(Decimal("1"), "mile")` yazılır.
+
+Kayıt dört bilgi taşır:
+
+- `value` alanı girilen değeri tutar. Örnekte değer 1 olur.
+- `unit` alanı girilen birimi tutar. Örnekte birim mil olur.
+- `base_unit` alanı temel birimi tutar. Uzunlukta temel birim metre olur.
+- `base_value` alanı temel birimdeki değeri tutar. Örnekte değer 1609.344 olur.
+
+Değerler `Decimal` türündedir. Kod `float` değeri `ValueError` ile reddeder.
+
+Dönüşüm katsayıları tek tabloda durur. Tablo `contracts/units.json` dosyasıdır. Uygulama bu dosyanın `config/units.json` kopyasını okur. İki dosya farklıysa test düşer.
+
+`value_in("metre")` değeri başka birimde verir. Saklanan girilen değer değişmez. Sonuç tam bölünmüyorsa sistem değeri 6 basamağa yuvarlar.
+
+`QuantityDisplay().for_user(quantity, user)` değeri kullanıcının biriminde gösterir. Sistem birimi kullanıcının ölçü sisteminden seçer. Bazı ülkelerin karma birim profili vardır. Örneğin İngiltere'de mesafe mil, ağırlık kilogram olur.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p263` şeklindedir.
