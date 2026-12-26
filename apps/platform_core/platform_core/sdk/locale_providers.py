@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: MIT
+"""Country-specific service providers chosen by the company's data region (CC-P274).
+
+Some services differ by country: e-signature, shipping, accounting, messaging, national identity
+and maps. An app registers each provider in its `hooks.py` under `locale_providers`:
+
+```python
+locale_providers = [
+	{"kind": "messaging", "name": "acme_tr_sms", "regions": ["TR"], "provider": "acme.sms.TrSms"},
+	{"kind": "messaging", "name": "acme_any_sms", "regions": [], "provider": "acme.sms.AnySms",
+		"fallback": True},
+]
+```
+
+The site's own `tenant_data_region` setting names the company's data region, for example `"TR"`.
+`provider_for(kind)` chooses the provider in this order:
+
+1. The provider of that kind whose regions contain the site's region.
+2. Otherwise the fallback provider of that kind, when one is registered.
+3. Otherwise `ProviderNotFoundError`. The registry never moves to another provider silently.
+
+Two providers of one kind may not claim the same region, and a kind has at most one fallback, so
+the choice never depends on the order of the installed apps.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+HOOK = "locale_providers"
+REGION_SETTING = "tenant_data_region"
+
+_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+_REGION = re.compile(r"[A-Z]{2}")
+_PATH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+
+class ProviderNotFoundError(LookupError):
+	"""No provider of the kind serves the region and no fallback is registered."""
+
+	def __init__(self, kind: str, region: str | None):
+		where = f"region {region}" if region else "a site without a data region"
+		super().__init__(f"No {kind} provider is registered for {where} and no fallback is defined.")
+		self.kind = kind
+		self.region = region
+
+
+class LocaleProvider:
+	"""Base of every provider. The registry passes the entry and the served region to the builder."""
+
+	kind = ""
+
+	def __init__(self, entry: ProviderEntry, region: str | None):
+		self.entry = entry
+		self.name = entry.name
+		# The region this provider serves for the site, or None when it serves as the fallback.
+		self.region = region
+
+
+class ESignatureProvider(LocaleProvider):
+	kind = "e_signature"
+
+	def sign(self, document: bytes, signer: str) -> dict:
+		raise NotImplementedError
+
+
+class ShippingProvider(LocaleProvider):
+	kind = "shipping"
+
+	def create_shipment(self, reference: str, address: str) -> dict:
+		raise NotImplementedError
+
+
+class AccountingProvider(LocaleProvider):
+	kind = "accounting"
+
+	def post_entry(self, entry: dict) -> dict:
+		raise NotImplementedError
+
+
+class MessagingProvider(LocaleProvider):
+	kind = "messaging"
+
+	def send(self, recipient: str, text: str) -> dict:
+		raise NotImplementedError
+
+
+class NationalIdentityProvider(LocaleProvider):
+	kind = "national_identity"
+
+	def verify(self, identifier: str, full_name: str) -> dict:
+		raise NotImplementedError
+
+
+class MapsProvider(LocaleProvider):
+	kind = "maps"
+
+	def geocode(self, address: str) -> dict:
+		raise NotImplementedError
+
+
+BASES: dict[str, type[LocaleProvider]] = {
+	base.kind: base
+	for base in (
+		ESignatureProvider,
+		ShippingProvider,
+		AccountingProvider,
+		MessagingProvider,
+		NationalIdentityProvider,
+		MapsProvider,
+	)
+}
+KINDS = frozenset(BASES)
+
+
+def normalize_region(code) -> str | None:
+	"""A two-letter region code in upper case, or None when the value is not one."""
+	if not isinstance(code, str):
+		return None
+	cleaned = code.strip().upper()
+	return cleaned if _REGION.fullmatch(cleaned) else None
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderEntry:
+	kind: str
+	name: str
+	regions: frozenset[str]
+	provider: str
+	fallback: bool = False
+
+	@classmethod
+	def from_hook(cls, row) -> ProviderEntry:
+		"""Check one `locale_providers` hook row. Anything unexpected is refused."""
+		if not isinstance(row, dict):
+			raise ValueError("A locale provider entry must be a dict.")
+		kind, name, regions, provider = (row.get(key) for key in ("kind", "name", "regions", "provider"))
+		fallback = row.get("fallback", False)
+		if kind not in KINDS:
+			raise ValueError(f"Unknown locale provider kind: {kind!r}.")
+		if not isinstance(name, str) or not _NAME.fullmatch(name):
+			raise ValueError(f"Invalid locale provider name: {name!r}.")
+		if not isinstance(provider, str) or not _PATH.fullmatch(provider):
+			raise ValueError(f"Invalid provider path for {name}.")
+		if not isinstance(regions, (list, tuple)) or not isinstance(fallback, bool):
+			raise ValueError(f"Invalid regions or fallback for {name}.")
+		codes = [normalize_region(code) for code in regions]
+		if None in codes or len(codes) != len(set(codes)):
+			raise ValueError(f"Invalid region code for {name}.")
+		if not codes and not fallback:
+			raise ValueError(f"{name} serves no region and is not a fallback.")
+		return cls(kind, name, frozenset(codes), provider, fallback)
+
+
+class ProviderRegistry:
+	"""Provider entries of one site. `loader` turns a class path into the class."""
+
+	def __init__(self, loader: Callable[[str], object]):
+		self._loader = loader
+		self._entries: dict[tuple[str, str], ProviderEntry] = {}
+
+	def register(self, entry: ProviderEntry) -> None:
+		if (entry.kind, entry.name) in self._entries:
+			raise ValueError(f"The {entry.kind} provider {entry.name} is registered twice.")
+		for other in self._entries.values():
+			if other.kind != entry.kind:
+				continue
+			shared = other.regions & entry.regions
+			if shared:
+				raise ValueError(f"Two {entry.kind} providers serve {', '.join(sorted(shared))}.")
+			if other.fallback and entry.fallback:
+				raise ValueError(f"The {entry.kind} kind has two fallback providers.")
+		self._entries[(entry.kind, entry.name)] = entry
+
+	def catalog(self) -> tuple[ProviderEntry, ...]:
+		return tuple(self._entries[key] for key in sorted(self._entries))
+
+	def select(self, kind: str, region: str | None) -> tuple[ProviderEntry, str | None]:
+		"""The entry for the region and the region it serves. The fallback serves no region."""
+		if kind not in KINDS:
+			raise ValueError(f"Unknown locale provider kind: {kind!r}.")
+		candidates = [entry for entry in self._entries.values() if entry.kind == kind]
+		region = normalize_region(region)
+		for entry in candidates:
+			if region and region in entry.regions:
+				return entry, region
+		for entry in candidates:
+			if entry.fallback:
+				return entry, None
+		raise ProviderNotFoundError(kind, region)
+
+	def provider(self, kind: str, region: str | None) -> LocaleProvider:
+		entry, served = self.select(kind, region)
+		provider_class = self._loader(entry.provider)
+		if not isinstance(provider_class, type) or not issubclass(provider_class, BASES[kind]):
+			raise TypeError(f"{entry.provider} does not implement the {kind} provider interface.")
+		return provider_class(entry, served)
+
+	@classmethod
+	def current(cls) -> ProviderRegistry:
+		"""The entries that the apps installed on this site registered."""
+		import frappe
+
+		registry = cls(frappe.get_attr)
+		for row in frappe.get_hooks(HOOK) or []:
+			registry.register(ProviderEntry.from_hook(row))
+		return registry
+
+
+def site_region() -> str | None:
+	"""The data region in this site's config, or None when it is missing or not a region code."""
+	import frappe
+
+	return normalize_region(frappe.conf.get("tenant_data_region"))
+
+
+def provider_for(kind: str) -> LocaleProvider:
+	"""The provider of `kind` for this site's data region. See the module text for the order."""
+	return ProviderRegistry.current().provider(kind, site_region())
