@@ -334,7 +334,7 @@ def list_order(
 	if tie_break not in (fieldname for fieldname, _direction in terms):
 		terms.append([tie_break, "asc"])
 	clause = ", ".join(f"`tab{doctype}`.`{fieldname}` {direction}" for fieldname, direction in terms)
-	return clause, [fieldname for fieldname, _ in terms], explicit
+	return clause, [fieldname for fieldname, _direction in terms], explicit
 
 
 def child_scope(query: ListQuery, conditions: list[tuple], user: str) -> str:
@@ -428,12 +428,12 @@ def read_list(
 	# Keep the database page and its stable tie-break, then sort only explicit terms.
 	text_fields = {
 		field
-		for field, _ in explicit
+		for field, _direction in explicit
 		if field in {"name", "owner", "modified_by"}
 		or getattr(meta.get_field(field), "fieldtype", None)
 		in {"Data", "Link", "Dynamic Link", "Select", "Text", "Small Text", "Long Text", "Text Editor"}
 	}
-	extra = list(dict.fromkeys(field for field, _ in explicit if field not in fields)) if text_fields else []
+	extra = list(dict.fromkeys(field for field, _direction in explicit if field not in fields)) if text_fields else []
 	rows = frappe.get_list(
 		query.doctype,
 		fields=fields + extra,
@@ -449,10 +449,10 @@ def read_list(
 		for field, direction in reversed(explicit):
 
 			def sort_key(row, field=field):
-				value = row.get(field)
-				if field in text_fields and isinstance(value, str):
-					value = session_locale.collation_key(value, language)
-				return value is not None, value
+				sort_value = row.get(field)
+				if field in text_fields and isinstance(sort_value, str):
+					sort_value = session_locale.collation_key(sort_value, language)
+				return sort_value is not None, sort_value
 
 			rows.sort(key=sort_key, reverse=direction == "desc")
 		for row in rows:

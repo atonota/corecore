@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Language-sensitive sorting at the SDK and list boundaries."""
 
 from unittest import TestCase
