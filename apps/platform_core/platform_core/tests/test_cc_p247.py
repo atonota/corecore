@@ -4,7 +4,7 @@
 Expected behaviour comes from task CC-P247 (requirement G-171):
 
 - `contracts/locales.json` lists "metric" or "imperial" for every country.
-- CC-P247-A: a user whose country is Türkiye opens the panel. The bootstrap returns "metric".
+- CC-P247-A: a user whose country is Turkey opens the panel. The bootstrap returns "metric".
 - CC-P247-B: a user whose country is the United States opens the panel. The bootstrap returns
   "imperial".
 - A user whose country is unknown gets "metric".
@@ -138,8 +138,8 @@ class SiteCache:
 	def get_value(self, key, user=None, expires=False):
 		return self.values.get((user, key))
 
-	def set_value(self, key, value, user=None, expires_in_sec=None):
-		self.values[(user, key)] = value
+	def set_value(self, key, cached_payload, user=None, expires_in_sec=None):
+		self.values[(user, key)] = cached_payload
 
 	def delete_value(self, key, user=None):
 		self.values.pop((user, key), None)
@@ -156,8 +156,8 @@ class SiteDatabase:
 	def get_default(self, key, parent="__default"):
 		return self.defaults.get((parent, key))
 
-	def set_default(self, key, value, parent="__default"):
-		self.defaults[(parent, key)] = value
+	def set_default(self, key, setting, parent="__default"):
+		self.defaults[(parent, key)] = setting
 
 	def get_value(self, doctype, name, field):
 		if doctype == "User":
@@ -201,19 +201,21 @@ class CCP247Sandbox:
 
 	def open_panel(self) -> dict:
 		"""Call the bootstrap endpoint the way the panel does when it opens."""
-		utils = _module("frappe.utils", cint=int, get_system_timezone=lambda: "UTC")
+		framework_utils = _module("frappe.utils", cint=int, get_system_timezone=lambda: "UTC")
 		context = SimpleNamespace(perm_ctx=SimpleNamespace(), workspaces={}, private_rows={}, bases=[])
 		with ExitStack() as stack:
-			stack.enter_context(patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": utils}))
+			stack.enter_context(
+				patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": framework_utils})
+			)
 			for module in (shell_api, bootstrap, session_locale, market_gate):
 				stack.enter_context(patch.object(module, "frappe", self.frappe))
-			for name, value in {
+			for name, stand_in in {
 				"require_session": lambda: self.frappe.session.user,
 				"validate_query": lambda _query: None,
 				"conditional_response": lambda payload, _user, _compact: payload,
 			}.items():
-				stack.enter_context(patch.object(shell_api, name, value))
-			for name, value in {
+				stack.enter_context(patch.object(shell_api, name, stand_in))
+			for name, stand_in in {
 				"bootstrap_generation": lambda _user: "generation-1",
 				"initialize_bootstrap_generation": lambda _user: "generation-1",
 				"permission_version": lambda: "permission-1",
@@ -229,13 +231,13 @@ class CCP247Sandbox:
 				"cint": int,
 				"site_branding": lambda: {},
 			}.items():
-				stack.enter_context(patch.object(bootstrap, name, value))
+				stack.enter_context(patch.object(bootstrap, name, stand_in))
 			entry = getattr(shell_api.get_bootstrap, "__wrapped__", shell_api.get_bootstrap)
 			return entry()
 
 
 class TestCCP247MeasurementSystemOfCountry(unittest.TestCase):
-	def test_cc_p247_a_user_in_turkiye_gets_metric(self):
+	def test_cc_p247_a_user_in_turkey_gets_metric(self):
 		# The English (United States) interface would point to imperial. The country decides.
 		sandbox = CCP247Sandbox("cc-p247-a.test", "trial.tr@cc-p247-a.test", "en-US", "TR")
 		payload = sandbox.open_panel()

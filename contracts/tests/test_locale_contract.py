@@ -139,7 +139,7 @@ class MeasurementSystemsTest(unittest.TestCase):
                 self.assertRegex(country, r"^[A-Z]{2}$")
                 self.assertIn(system, {"metric", "imperial"})
 
-    def test_turkiye_is_metric_and_united_states_is_imperial(self):
+    def test_turkey_is_metric_and_united_states_is_imperial(self):
         self.assertEqual(self.table["countries"]["TR"], "metric")
         self.assertEqual(self.table["countries"]["US"], "imperial")
 
