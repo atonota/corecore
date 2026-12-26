@@ -22,7 +22,8 @@ paths:
       operationId: requestSupportAccess
       summary: Request customer consent for one site and purpose.
       description: >-
-        Requires Press Support Agent. The server binds the requester and team.
+        Requires Press Support Agent. The server binds the requester, team and verified
+        Keycloak operator issuer (iss) and subject (sub) on the Support Access record.
         Creates a Pending native Support Access record and its audit comment.
         Ordinary and Administrator requests are separate immutable records.
         SSH and release-group access are excluded.
@@ -133,7 +134,8 @@ paths:
       summary: Issue a single-use ticket for the consented tenant site.
       description: >-
         Requires Press Support Agent and the same checks as site_status. Administrator
-        consent is refused here. The same transaction writes a tenant_session_opened audit
+        consent is refused here. The server binds the operator's verified Keycloak session ID
+        to the single-use ticket. The same transaction writes a tenant_session_opened audit
         comment with the reason. An audit failure issues no ticket. The ticket lives for
         60 seconds and Press stores only its SHA-256 digest.
       requestBody:
@@ -188,9 +190,21 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [consent, site, expires_in, session_key]
+                    required:
+                      - consent
+                      - consent_version
+                      - operator_issuer
+                      - operator_subject
+                      - keycloak_session_id
+                      - site
+                      - expires_in
+                      - session_key
                     properties:
                       consent: {type: string}
+                      consent_version: {type: integer, minimum: 1}
+                      operator_issuer: {type: string, minLength: 1}
+                      operator_subject: {type: string, minLength: 1}
+                      keycloak_session_id: {type: string, minLength: 1}
                       site: {type: string}
                       expires_in: {type: integer, minimum: 1}
                       session_key: {type: string}

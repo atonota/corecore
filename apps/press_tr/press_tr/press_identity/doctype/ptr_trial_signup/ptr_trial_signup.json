@@ -8,7 +8,8 @@
   "product",
   "status",
   "link_status",
-  "expires_at"
+  "expires_at",
+  "consent"
  ],
  "fields": [
   {
@@ -61,6 +62,13 @@
    "label": "Expires At",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "description": "CC-P214: version, moment and IP address of the accepted privacy notice, and the marketing consent answer. The trial start copies them to the team.",
+   "fieldname": "consent",
+   "fieldtype": "JSON",
+   "label": "Consent",
+   "read_only": 1
   }
  ],
  "module": "Press Identity",
