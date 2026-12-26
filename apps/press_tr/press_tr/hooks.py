@@ -322,7 +322,14 @@ doc_events = {
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
 	# G-10: a new Turkish team opens in Turkish lira.
-	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
+	# CC-P217 (G-25): its spending limit and budget alert are lira amounts turned into US dollars.
+	"Team": {
+		"before_insert": [
+			"press_tr.pricing.set_team_currency",
+			"press_tr.team_limits.set_new_team_limits",
+		],
+		"validate": "press_tr.team_limits.convert_budget_alert_threshold",
+	},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }

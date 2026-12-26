@@ -651,3 +651,13 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+Team Spending Limit (TRY),Takım Harcama Sınırı (TRY),Press Settings
+"Spending limit of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Türkiye'deki yeni takımın Türk lirası harcama sınırıdır. Takım bu tutarın günün kuruyla dolar karşılığını alır.,Press Settings
+Budget Alert Threshold (TRY),Bütçe Uyarısı Eşiği (TRY),Press Settings
+"Monthly budget alert amount of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Türkiye'deki yeni takımın aylık Türk lirası bütçe uyarısı tutarıdır. Takım bu tutarın günün kuruyla dolar karşılığını alır.,Press Settings
+Monthly Alert Limit (TRY),Aylık Uyarı Sınırı (TRY),Team
+Monthly budget alert amount in Turkish lira. Monthly Alert Limit gets its US dollar value at the rate of the day.,Aylık bütçe uyarısının Türk lirası tutarıdır. Aylık Uyarı Sınırı bu tutarın günün kuruyla dolar karşılığını alır.,Team
+The team spending limit in Turkish lira is not set in Press Settings.,Press ayarlarında Türk lirası takım harcama sınırı yok.,press_tr
+Enter a budget alert amount of zero or more.,Sıfır ya da daha büyük bir bütçe uyarısı tutarı girin.,press_tr
+New team limit needs a check,Yeni takımın sınırını kontrol edin,press_tr
+Team {0} was opened. Its limit may not be the Turkish lira amount. Check the team limit.,{0} takımı açıldı. Takımın sınırı Türk lirası tutarına uymayabilir. Takımın sınırını kontrol edin.,press_tr
