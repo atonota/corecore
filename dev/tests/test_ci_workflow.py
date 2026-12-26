@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the thirteen backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the fourteen backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -36,6 +36,11 @@ THEME_VERSION_UNIT_COMMAND = (
 TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
 # AJA-5859: the account API tests hold its forbidden-field contract test. They need only the standard library.
 ACCOUNT_API_COMMAND = "python3.14 -B -m unittest discover -s identity/account_api/tests -t identity/account_api -v"
+
+# CC-P235: the identity sync tests run in a network namespace with only the loopback device.
+IDENTITY_SYNC_COMMAND = (
+    '"$5" -B -m unittest discover -s identity/identity_sync/tests -t identity/identity_sync -v'
+)
 
 # G-38: an existing bench must show the new shared value through `bench show-config`.
 # The pinned tenant base image holds the bench. The script runs it with "--pull never".
@@ -105,6 +110,7 @@ GATES = {
         "npm test",
         LOGIN_SCREENS_COMMAND,
     ),
+    "identity-sync": (IDENTITY_SYNC_COMMAND,),
     "keycloak-theme": (
         "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py",
         THEME_VERSION_UNIT_COMMAND,
@@ -113,7 +119,7 @@ GATES = {
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
-    "keycloak-theme", "e2e-tests", "press-install",
+    "keycloak-theme", "e2e-tests", "press-install", "identity-sync",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
