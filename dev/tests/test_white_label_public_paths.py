@@ -64,6 +64,9 @@ PRESS_ALIASES = {
     "site_setup.request": "press_tr.api.site_setup.request_company_site",
     "site_setup.progress": "press_tr.api.site_setup.company_site_progress",
     "subscription.stop_renewal": "press_tr.renewal.stop_renewal",
+    # CC-P173: a team admin starts a plan payment and reads its status.
+    "billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
+    "billing.checkout_status": "press_tr.api.billing.get_checkout_status",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

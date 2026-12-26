@@ -47,8 +47,15 @@ subscription = _load_subscription()
 
 
 class SubscriptionRefundTest(unittest.TestCase):
+	@staticmethod
+	def _memory_refunds(payments):
+		return subscription.SubscriptionRefunds(
+			payments,
+			store=subscription.InMemorySubscriptionRefundStore(),
+		)
+
 	def test_cc_171_a_twenty_lira_refund_of_hundred_lira_payment_leaves_eighty(self):
-		refunds = subscription.SubscriptionRefunds({"PAY-CC171-A": "100.00"})
+		refunds = self._memory_refunds({"PAY-CC171-A": "100.00"})
 
 		receipt = refunds.refund("PAY-CC171-A", "20.00")
 
@@ -58,7 +65,7 @@ class SubscriptionRefundTest(unittest.TestCase):
 		self.assertEqual(refunds.remaining("PAY-CC171-A"), Decimal("80.00"))
 
 	def test_cc_171_b_refund_above_remaining_keeps_balance_non_negative(self):
-		refunds = subscription.SubscriptionRefunds({"PAY-CC171-B": "100.00"})
+		refunds = self._memory_refunds({"PAY-CC171-B": "100.00"})
 		refunds.refund("PAY-CC171-B", "70.00")
 
 		with self.assertRaises(subscription.RefundExceedsRemainingError):
@@ -71,27 +78,27 @@ class SubscriptionRefundTest(unittest.TestCase):
 		self.assertEqual(refunds.remaining("PAY-CC171-B"), Decimal("0.00"))
 
 	def test_refund_needs_a_known_original_payment(self):
-		refunds = subscription.SubscriptionRefunds({"PAY-CC171-C": "50.00"})
+		refunds = self._memory_refunds({"PAY-CC171-C": "50.00"})
 		with self.assertRaises(subscription.UnknownPaymentError):
 			refunds.refund("PAY-OTHER", "10.00")
 		self.assertEqual(refunds.remaining("PAY-CC171-C"), Decimal("50.00"))
 
 	def test_refunds_stay_on_their_own_payment(self):
-		refunds = subscription.SubscriptionRefunds({"PAY-1": "100.00", "PAY-2": "100.00"})
+		refunds = self._memory_refunds({"PAY-1": "100.00", "PAY-2": "100.00"})
 		refunds.refund("PAY-1", "40.00")
 		self.assertEqual(refunds.remaining("PAY-1"), Decimal("60.00"))
 		self.assertEqual(refunds.remaining("PAY-2"), Decimal("100.00"))
 
 	def test_amounts_are_exact_decimal_text(self):
-		refunds = subscription.SubscriptionRefunds({"PAY-D": "0.30"})
+		refunds = self._memory_refunds({"PAY-D": "0.30"})
 		refunds.refund("PAY-D", "0.10")
 		refunds.refund("PAY-D", "0.10")
 		self.assertEqual(refunds.refund("PAY-D", "0.10")["remaining"], "0.00")
 		for bad in (0.1, True, "0", "-1.00", "1.001", "NaN", "Infinity", "abc", None):
 			with self.subTest(amount=bad), self.assertRaises(ValueError):
-				subscription.SubscriptionRefunds({"PAY-E": "10.00"}).refund("PAY-E", bad)
+				self._memory_refunds({"PAY-E": "10.00"}).refund("PAY-E", bad)
 		with self.assertRaises(ValueError):
-			subscription.SubscriptionRefunds({"PAY-F": 10.0})
+			self._memory_refunds({"PAY-F": 10.0})
 
 
 if __name__ == "__main__":

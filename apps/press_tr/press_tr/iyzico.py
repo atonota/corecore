@@ -21,6 +21,11 @@ The rules come from ``contracts/idempotency.md`` section 8.
   one period, in the same transaction as the charge. The period is unique per payment record and
   per iyzico ``paymentId``. The team, the amount, the currency and the plan in iyzico's own answer
   must match the payment record. Otherwise the payment goes to "Review" and gives nothing.
+- CC-P174: after the period is written, ``entitlement.grant`` reads the team's right back. The
+  "Your plan is active" email goes only after this step. When the step fails, the transaction is
+  rolled back: the payment stays "Pending", the notification stays unprocessed and no email goes.
+  The error goes to the "Error Log" and the call raises ``EntitlementError`` (503), so iyzico or
+  reconciliation sends the payment again.
 - After a "SUCCESS" credit charge, the Press job that settles the waiting "Unpaid" subscription
   invoices is queued to run after the commit (CC-38). The new credit closes the debt, and Press
   opens the next period. A plan payment adds no credit, so it queues no job. A failed payment
@@ -43,7 +48,7 @@ from decimal import Decimal, InvalidOperation
 import frappe
 import requests
 
-from press_tr import plans
+from press_tr import entitlement, plans
 
 PAYMENT_DOCTYPE = "PTR Iyzico Payment Record"
 WEBHOOK_DOCTYPE = "PTR Iyzico Webhook Log"
@@ -264,7 +269,10 @@ def answer_matches_plan(payment_answer, name, plan):
 
 
 def activate_period(payment, payment_id):
-	"""Write the one plan period of this payment. The caller holds the payment lock and commits."""
+	"""Write the one plan period of this payment and open the team's right to the plan.
+
+	The caller holds the payment lock and commits. Returns the right that the tenant now sees.
+	"""
 	start = frappe.utils.getdate()
 	end = frappe.utils.add_days(frappe.utils.add_months(start, PERIOD_MONTHS), -1)
 	# ignore-permissions: runs inside settle_payment after iyzico's own answer matched the team, amount, currency and plan.
@@ -279,6 +287,7 @@ def activate_period(payment, payment_id):
 			"period_end": end,
 		}
 	).insert(ignore_permissions=True)
+	return entitlement.grant(payment.team, payment.plan, end)
 
 
 def take_form_claim(name):
@@ -375,19 +384,18 @@ def mark_processed(reference):
 
 
 def send_receipt(user, amount, plan=None):
+	"""Queue the receipt. A plan payment calls it only after its right is open (CC-P174)."""
 	if plan:
+		subject = frappe._("Your plan is active", context="press_tr")
 		message = frappe._(
 			"We received your payment of {0} TRY. Your plan is active for one month.", context="press_tr"
 		).format(amount)
 	else:
+		subject = frappe._("Payment received", context="press_tr")
 		message = frappe._(
 			"We received your payment of {0} TRY. The credit is in your account.", context="press_tr"
 		).format(amount)
-	frappe.sendmail(
-		recipients=[user],
-		subject=frappe._("Payment received", context="press_tr"),
-		message=message,
-	)
+	frappe.sendmail(recipients=[user], subject=subject, message=message)
 
 
 def settle_payment(token, conversation_id, reference=None):
@@ -447,7 +455,23 @@ def settle_payment(token, conversation_id, reference=None):
 		# ignore-permissions: the locked record is settled only after iyzico's server side answer said SUCCESS with the expected amount.
 		payment.save(ignore_permissions=True)
 		if plan:
-			activate_period(payment, payment_answer.get("paymentId"))
+			try:
+				activate_period(payment, payment_answer.get("paymentId"))
+			except Exception as error:
+				# CC-P174: no right, no charge. The payment stays open for the next notice.
+				frappe.db.rollback()
+				frappe.log_error(
+					title="Plan right could not be opened",
+					message=name,
+					reference_doctype=PAYMENT_DOCTYPE,
+					reference_name=name,
+				)
+				frappe.db.commit()
+				if isinstance(error, entitlement.EntitlementError):
+					raise
+				raise entitlement.EntitlementError(
+					frappe._("The plan could not be opened. Try again in a moment.", context="press_tr")
+				) from error
 		else:
 			frappe.get_doc("Team", payment.team).allocate_credit_amount(
 				paid, source=CREDIT_SOURCE, remark=f"iyzico {name}"
