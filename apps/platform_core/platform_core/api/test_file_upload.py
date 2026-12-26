@@ -149,6 +149,31 @@ class TestResumableFileUploadEndpoints(AccessRuleTestCase):
 		)
 		self.assertEqual(response.status_code, 403)
 
+	def test_purge_expired_file_uploads_guest_denied(self):
+		upload_id = self._open_for_hr_record()
+		response = self._upload_rpc(self.anonymous(), "purge_expired_file_uploads", body={})
+		self.assertEqual(response.status_code, 403)
+		owner_status = self._upload_rpc(
+			self.login(HR),
+			"get_file_upload_status",
+			http_method="GET",
+			query={"upload_id": upload_id},
+		)
+		self.assertEqual(owner_status.status_code, 200)
+
+	def test_purge_expired_file_uploads_foreign_data_denied(self):
+		"""CC-P222: a member without the System Manager role cannot remove uploads of others."""
+		upload_id = self._open_for_hr_record()
+		response = self._upload_rpc(self.login(EMPLOYEE_1), "purge_expired_file_uploads", body={})
+		self.assertEqual(response.status_code, 403)
+		owner_status = self._upload_rpc(
+			self.login(HR),
+			"get_file_upload_status",
+			http_method="GET",
+			query={"upload_id": upload_id},
+		)
+		self.assertEqual(owner_status.status_code, 200)
+
 	def test_interrupted_three_part_upload_resumes_over_http(self):
 		client = self.login(EMPLOYEE_1)
 		own_record = self.records[EMPLOYEE_1]
