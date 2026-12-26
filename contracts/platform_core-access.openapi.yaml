@@ -86,6 +86,7 @@ paths:
   /platform_core.api.access.list_api_keys:
     get:
       operationId: listApiKeys
+      description: Returns active and revoked keys on the current site, newest first, without credentials.
       summary: List this site's service keys for managers.
       security:
         - frappeSession: []
@@ -116,6 +117,7 @@ paths:
   /platform_core.api.access.revoke_api_key:
     post:
       operationId: revokeApiKey
+      description: Records the revocation once. Further requests with the key return 401.
       summary: Revoke a service key on this site as a manager.
       security:
         - frappeSession: []
