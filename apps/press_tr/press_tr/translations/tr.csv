@@ -370,7 +370,7 @@ The plan is disabled.,Bu plan kapalı.,press_tr
 The app is not published.,Bu uygulama yayında değil.,press_tr
 The subscription is disabled.,Bu abonelik kapalı.,press_tr
 Feedback must be text of at most {0} characters.,Geri bildirim en çok {0} karakterlik metin olmalıdır.,press_tr
-create_offsite_backup must be true or false.,create_offsite_backup değeri true ya da false olmalıdır.,press_tr
+backup_offsite_first must be true or false.,backup_offsite_first değeri true ya da false olmalıdır.,press_tr
 The site is not active.,Site etkin değil.,press_tr
 This app cannot be uninstalled.,Bu uygulama kaldırılamaz.,press_tr
 The app is not installed on this site.,Bu uygulama bu sitede kurulu değil.,press_tr

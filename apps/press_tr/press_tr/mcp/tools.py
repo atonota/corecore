@@ -84,16 +84,16 @@ def _acting_team(team: str):
 	missing = object()
 	values = {"team": lambda: frappe.get_doc("Team", team), "team_name": team}
 	previous = {key: getattr(frappe.local, key, missing) for key in values}
-	for key, value in values.items():
-		setattr(frappe.local, key, value)
+	for key, local_value in values.items():
+		setattr(frappe.local, key, local_value)
 	try:
 		yield
 	finally:
-		for key, value in previous.items():
-			if value is missing:
+		for key, previous_value in previous.items():
+			if previous_value is missing:
 				delattr(frappe.local, key)
 			else:
-				setattr(frappe.local, key, value)
+				setattr(frappe.local, key, previous_value)
 
 
 def _preview(action: str, **details) -> dict:
@@ -184,7 +184,7 @@ def _clean_feedback(feedback) -> str:
 def uninstall_app(
 	site: str,
 	app: str,
-	create_offsite_backup: bool = False,
+	backup_offsite_first: bool = False,
 	feedback: str = "",
 	confirm: bool = False,
 ) -> dict:
@@ -194,9 +194,9 @@ def uninstall_app(
 	"""
 	cleaned_site = _require("Site", site)
 	cleaned_app = _clean_name(app)
-	if not isinstance(create_offsite_backup, bool):
+	if not isinstance(backup_offsite_first, bool):
 		frappe.throw(
-			_("create_offsite_backup must be true or false.", context="press_tr"), frappe.ValidationError
+			_("backup_offsite_first must be true or false.", context="press_tr"), frappe.ValidationError
 		)
 	cleaned_feedback = _clean_feedback(feedback)
 	site_doc = frappe.get_doc("Site", cleaned_site)
@@ -209,16 +209,15 @@ def uninstall_app(
 	details = {
 		"site": cleaned_site,
 		"app": cleaned_app,
-		"create_offsite_backup": create_offsite_backup,
+		"backup_offsite_first": backup_offsite_first,
 		"feedback": cleaned_feedback,
 	}
 	if confirm is not True:
 		return _preview("uninstall_app", **details)
 	with _acting_team(site_doc.team):
 		# Press records the feedback, queues the Agent Job and returns its name.
-		job = site_doc.uninstall_app(
-			cleaned_app, create_offsite_backup=create_offsite_backup, feedback=cleaned_feedback
-		)
+		# Positional, in the order of Press `Site.uninstall_app(app, create_offsite_backup, feedback)`.
+		job = site_doc.uninstall_app(cleaned_app, backup_offsite_first, cleaned_feedback)
 	return {"action": "uninstall_app", **details, "status": "triggered", "job": job}
 
 

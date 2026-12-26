@@ -35,7 +35,7 @@ class PressSite:
 		self.feedback = []
 		self.saved = 0
 
-	def uninstall_app(self, app, create_offsite_backup=False, feedback=""):
+	def uninstall_app(self, app, backup_offsite_first=False, feedback=""):
 		if app and feedback and self.name:
 			# collect_app_uninstall_feedback reads get_current_team(), which reads team_name.
 			self.feedback.append(
@@ -52,7 +52,7 @@ class PressSite:
 			job_type="Uninstall App from Site",
 			site=self.name,
 			app=app,
-			create_offsite_backup=create_offsite_backup,
+			backup_offsite_first=backup_offsite_first,
 		)
 		self.jobs.append(job)
 		self.status = "Pending"
@@ -77,7 +77,7 @@ class UninstallAppTest(unittest.TestCase):
 		tools = self.tools()
 		self.frappe.logs.clear()
 		preview = tools["uninstall_app"](
-			site=SITE, app="crm_tr", create_offsite_backup=True, feedback="  No longer needed.  "
+			site=SITE, app="crm_tr", backup_offsite_first=True, feedback="  No longer needed.  "
 		)
 		self.assertEqual(
 			preview,
@@ -85,7 +85,7 @@ class UninstallAppTest(unittest.TestCase):
 				"action": "uninstall_app",
 				"site": SITE,
 				"app": "crm_tr",
-				"create_offsite_backup": True,
+				"backup_offsite_first": True,
 				"feedback": "No longer needed.",
 				"preview": True,
 				"requires_confirm": True,
@@ -95,8 +95,8 @@ class UninstallAppTest(unittest.TestCase):
 		# A truthy value that is not the boolean true is not a confirmation.
 		for confirm in (False, "true", 1, None):
 			with self.subTest(confirm=confirm):
-				result = tools["uninstall_app"](site=SITE, app="crm_tr", confirm=confirm)
-				self.assertTrue(result["preview"])
+				reply = tools["uninstall_app"](site=SITE, app="crm_tr", confirm=confirm)
+				self.assertTrue(reply["preview"])
 		self.assertEqual(self.press_site.jobs, [])
 		self.assertEqual(self.press_site.feedback, [])
 		self.assertEqual(self.press_site.status, "Active")
@@ -106,20 +106,20 @@ class UninstallAppTest(unittest.TestCase):
 	def test_cc_p219_b_confirmed_uninstall_opens_a_press_job_and_records_feedback(self):
 		tools = self.tools()
 		self.frappe.logs.clear()
-		result = tools["uninstall_app"](
+		reply = tools["uninstall_app"](
 			site=SITE,
 			app="crm_tr",
-			create_offsite_backup=True,
+			backup_offsite_first=True,
 			feedback="The reports were not enough.",
 			confirm=True,
 		)
 		self.assertEqual(
-			result,
+			reply,
 			{
 				"action": "uninstall_app",
 				"site": SITE,
 				"app": "crm_tr",
-				"create_offsite_backup": True,
+				"backup_offsite_first": True,
 				"feedback": "The reports were not enough.",
 				"status": "triggered",
 				"job": "job-1",
@@ -127,7 +127,7 @@ class UninstallAppTest(unittest.TestCase):
 		)
 		[job] = self.press_site.jobs
 		self.assertEqual((job.job_type, job.site, job.app), ("Uninstall App from Site", SITE, "crm_tr"))
-		self.assertTrue(job.create_offsite_backup)
+		self.assertTrue(job.backup_offsite_first)
 		self.assertEqual(
 			self.press_site.feedback,
 			[
@@ -165,8 +165,8 @@ class UninstallAppTest(unittest.TestCase):
 	def test_backup_flag_and_feedback_are_validated(self):
 		tools = self.tools()
 		bad_arguments = (
-			{"create_offsite_backup": "yes"},
-			{"create_offsite_backup": 1},
+			{"backup_offsite_first": "yes"},
+			{"backup_offsite_first": 1},
 			{"feedback": ["not", "text"]},
 			{"feedback": "x" * 2001},
 		)
@@ -177,9 +177,9 @@ class UninstallAppTest(unittest.TestCase):
 
 	def test_without_feedback_press_files_no_feedback(self):
 		tools = self.tools()
-		result = tools["uninstall_app"](site=SITE, app="crm_tr", confirm=True)
-		self.assertEqual(result["status"], "triggered")
-		self.assertFalse(self.press_site.jobs[0].create_offsite_backup)
+		reply = tools["uninstall_app"](site=SITE, app="crm_tr", confirm=True)
+		self.assertEqual(reply["status"], "triggered")
+		self.assertFalse(self.press_site.jobs[0].backup_offsite_first)
 		self.assertEqual(self.press_site.feedback, [])
 
 

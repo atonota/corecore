@@ -45,7 +45,7 @@ Geçmiş için üç kural vardır:
 - `change_app_plan` aracı kapalı aboneliği açmaz. Abonelik kapalıysa araç hata verir.
 - `uninstall_app` aracı yalnız “Active” durumundaki siteden uygulama kaldırır. Site başka durumdaysa araç hata verir.
 - `uninstall_app` aracı yalnız sitede kurulu uygulamayı kaldırır. Araç `frappe` uygulamasını kaldırmaz.
-- `uninstall_app` aracı iki seçenek alır. `create_offsite_backup` değeri `true` ise Press önce site dışına yedek alır. `feedback` alanı kullanıcının geri bildirimidir.
+- `uninstall_app` aracı iki seçenek alır. `backup_offsite_first` değeri `true` ise Press önce site dışına yedek alır. `feedback` alanı kullanıcının geri bildirimidir.
 - Kaldırma onaylanırsa Press geri bildirimi “Marketplace App Feedback” listesine yazar. Yanıtta `"status": "triggered"` ve `job` alanı bulunur.
 
 ## Ön koşul
