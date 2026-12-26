@@ -1572,3 +1572,6 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+The archive is too large when unpacked or cannot be read.,Arşiv açılınca çok büyüyor ya da okunamıyor.,
+The virus scan found harmful content in the file.,Virüs taraması dosyada zararlı içerik buldu.,
+The virus scan is not available. The file was not saved.,Virüs taraması şu an çalışmıyor. Dosya kaydedilmedi.,
