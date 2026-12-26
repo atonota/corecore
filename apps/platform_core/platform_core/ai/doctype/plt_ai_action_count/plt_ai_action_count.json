@@ -9,6 +9,7 @@
  ],
  "fields": [
   {
+   "description": "Number of human AI calls allowed for monitoring by the location rule.",
    "fieldname": "calls",
    "fieldtype": "Long Int",
    "label": "Calls",

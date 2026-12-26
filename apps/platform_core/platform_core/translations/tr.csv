@@ -1723,3 +1723,7 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+PLT AI Action Count,Yapay zekâ çağrı sayacı,
+Calls,Çağrı sayısı,PLT AI Action Count
+Number of human AI calls allowed for monitoring by the location rule.,Konum kuralının izlemeye izin verdiği kullanıcı çağrılarının sayısı.,PLT AI Action Count
+Site-local count of human AI calls. The name is a keyed digest. No event details are retained.,Site kullanıcıların yapay zekâ çağrılarını sayar. Sayaç adı gizli anahtarla üretilir. Sayaç işlem ayrıntılarını saklamaz.,PLT AI Action Count
