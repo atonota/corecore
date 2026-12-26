@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "e863896829bebffae6522204da84f2969e58c9f4c8a3c833a7b4e4e4387eefcf",
+      "reviewNote": "26 Aralık 2026 Cumartesi günü CC-P226 için hooks.py dosyasını yeniden inceledim. Yalnız doc_events['*']['on_trash'] listesine platform_core.audit_history.enforce_append_only_audit satırı eklendi. Yeni uç, izin atlayan yol ya da yeni Semgrep bulgusu yoktur. Bulgu listesi değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
