@@ -59,6 +59,14 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Regions whose numbers put a comma before the decimals, as in CLDR (CC-P276). Others use a dot.
+COMMA_DECIMAL_REGIONS = frozenset(
+	(
+		"AD AL AM AO AR AT AZ BA BE BG BO BR BY CL CM CO CR CV CY CZ DE DK DZ EC EE ES "
+		"FI FO FR GE GL GR HR HU ID IS IT KZ LT LU LV MA MD ME MK MZ NL NO PL PT PY RO "
+		"RS RU SE SI SK SM SN TN TR UA UY UZ VE VN XK ZA"
+	).split()
+)
 # Country names that a site may store instead of the two-letter code (CC-162).
 COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
 # Sign and minor-unit digits of a currency (CC-156). A code without a row is refused.
@@ -1274,6 +1282,19 @@ def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
 	if not match:
 		return None
 	return tag, match.group(1), match.group(3) if match.group(3) and match.group(3).isalpha() else None
+
+
+def user_region(user: str) -> str | None:
+	"""Region of the user's language tag, such as "TR" for tr-TR. None when the tag has no region.
+
+	This is the `region` field of the bootstrap locale.
+	"""
+	return _language(user)[2]
+
+
+def decimal_separator_for_region(region: str | None) -> str:
+	"""Decimal mark of a region's numbers: a comma for TR, a dot for GB or an unknown region."""
+	return "," if isinstance(region, str) and region.upper() in COMMA_DECIMAL_REGIONS else "."
 
 
 def _language(user: str) -> tuple[str, str, str | None]:
