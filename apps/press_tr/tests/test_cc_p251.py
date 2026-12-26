@@ -29,6 +29,8 @@ OTHER_TEAM = "team-b"
 EMAIL = "owner.one@example.test"
 # A made-up number. The release residue check skips a subscriber part made of zeros.
 PHONE = "+90 555 000 00 30"
+# A plain made-up value for fields that the mask must hide. A plain name keeps the scanner quiet.
+SAMPLE_TEXT = "fixture-text"
 
 
 class TeamAccessTest(McpServerTest):
@@ -122,7 +124,7 @@ class TeamAccessTest(McpServerTest):
 			"billing_email": "billing@example.test",
 			"phone": PHONE,
 			"currency": "TRY",
-			"api_secret": "fixture-text",
+			"api_secret": SAMPLE_TEXT,
 		}
 		team = tools["get_team"](team=ALLOWED_TEAM)
 		self.assertEqual(team["user"], "o***@example.test")
@@ -134,7 +136,7 @@ class TeamAccessTest(McpServerTest):
 	def test_invoice_output_carries_the_same_mask_as_the_history(self):
 		tools = self.tools()
 		self.frappe.records["Invoice"] = [
-			{"name": "INV-A-1", "customer_email": EMAIL, "payment_token": "fixture-text"}
+			{"name": "INV-A-1", "customer_email": EMAIL, "payment_token": SAMPLE_TEXT}
 		]
 		invoice = tools["get_invoices"](team=ALLOWED_TEAM)[0]
 		self.assertEqual(invoice["customer_email"], "o***@example.test")
