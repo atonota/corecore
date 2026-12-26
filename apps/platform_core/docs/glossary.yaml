@@ -211,3 +211,11 @@
   code: plt_quota_counter
   doctype: PLT Quota Counter
   definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
+- term_tr: İş takvimi
+  code: plt_work_calendar
+  doctype: PLT Work Calendar
+  definition_tr: Bu kayıt bir ülkenin bir yıldaki çalışma günlerini, tatillerini ve telafi iş günlerini saklar.
+- term_tr: İş takvimi istisna günü
+  code: plt_work_calendar_exception
+  doctype: PLT Work Calendar Exception
+  definition_tr: Bu kayıt iş takviminin bir resmi tatilini ya da telafi iş gününü saklar.

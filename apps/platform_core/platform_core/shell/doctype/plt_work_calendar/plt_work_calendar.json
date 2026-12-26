@@ -1,0 +1,139 @@
+{
+ "actions": [],
+ "autoname": "format:{country}-{year}",
+ "creation": "2026-12-26 12:00:00.000000",
+ "description": "Business days of one country in one year: the working days of the week, public holidays and make-up working days. The SDK functions is_business_day and add_business_days read these records.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "country",
+  "year",
+  "working_days_section",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+  "exceptions_section",
+  "exceptions"
+ ],
+ "fields": [
+  {
+   "description": "Country of the calendar. Business days are always asked for one country.",
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Country",
+   "options": "Country",
+   "reqd": 1
+  },
+  {
+   "description": "Calendar year. One record holds one country and one year.",
+   "fieldname": "year",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Year",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Weekdays that are working days in a normal week. Exception days below override this week.",
+   "fieldname": "working_days_section",
+   "fieldtype": "Section Break",
+   "label": "Working Days"
+  },
+  {
+   "default": "1",
+   "description": "Tick when Monday is a working day in a normal week of this country.",
+   "fieldname": "monday",
+   "fieldtype": "Check",
+   "label": "Monday"
+  },
+  {
+   "default": "1",
+   "description": "Tick when Tuesday is a working day in a normal week of this country.",
+   "fieldname": "tuesday",
+   "fieldtype": "Check",
+   "label": "Tuesday"
+  },
+  {
+   "default": "1",
+   "description": "Tick when Wednesday is a working day in a normal week of this country.",
+   "fieldname": "wednesday",
+   "fieldtype": "Check",
+   "label": "Wednesday"
+  },
+  {
+   "default": "1",
+   "description": "Tick when Thursday is a working day in a normal week of this country.",
+   "fieldname": "thursday",
+   "fieldtype": "Check",
+   "label": "Thursday"
+  },
+  {
+   "default": "1",
+   "description": "Tick when Friday is a working day in a normal week of this country.",
+   "fieldname": "friday",
+   "fieldtype": "Check",
+   "label": "Friday"
+  },
+  {
+   "default": "0",
+   "description": "Tick when Saturday is a working day in a normal week of this country.",
+   "fieldname": "saturday",
+   "fieldtype": "Check",
+   "label": "Saturday"
+  },
+  {
+   "default": "0",
+   "description": "Tick when Sunday is a working day in a normal week of this country.",
+   "fieldname": "sunday",
+   "fieldtype": "Check",
+   "label": "Sunday"
+  },
+  {
+   "description": "Public holidays and make-up working days of the year. A holiday is a day off. A make-up working day is worked although the normal week has it off.",
+   "fieldname": "exceptions_section",
+   "fieldtype": "Section Break",
+   "label": "Exception Days"
+  },
+  {
+   "description": "Exception days of this year. Each date is listed once. The import from the holiday source replaces this list.",
+   "fieldname": "exceptions",
+   "fieldtype": "Table",
+   "label": "Exception Days",
+   "options": "PLT Work Calendar Exception"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Work Calendar",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "country",
+ "track_changes": 1
+}

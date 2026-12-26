@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: platform_core work calendar import
+  version: 0.1.0
+  summary: Import the business day calendar of one country and year (CC-P261).
+  description: |
+    A "PLT Work Calendar" record holds one country and one year. It lists the working days of the
+    week and the exception days. An exception day is a public holiday or a make-up working day.
+    The SDK functions `platform_core.sdk.is_business_day` and `platform_core.sdk.add_business_days`
+    read these records. A year without a record raises an error. The SDK never guesses a work week.
+
+    The holiday data comes from the site's `HolidaySource`. An installed app lists its source in the
+    `work_calendar_holiday_sources` hook. The site picks one with the `work_calendar_holiday_source`
+    setting. The core ships no source. The bench command `import-work-calendar` does the same import.
+    No scheduled job runs the import. The rules are in `apps/platform_core/platform_core/sdk/work_calendar.py`.
+servers:
+  - url: /api/method
+paths:
+  /platform_core.api.work_calendar.import_work_calendar:
+    post:
+      operationId: importWorkCalendar
+      summary: Import one work calendar from the site's holiday source (CC-P261).
+      description: |
+        Asks the site's holiday source for the calendar of one country and year. Then it creates the
+        "PLT Work Calendar" record. An existing record of the same country and year gets the new work
+        week and exception days. The caller needs the create and write permissions on "PLT Work Calendar".
+        Each user may call it 30 times in 600 seconds.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [country, year]
+              properties:
+                country: {type: string, maxLength: 140, description: "Name of a Country record, for example Türkiye."}
+                year: {type: [integer, string], description: "Calendar year from 1900 to 2200, as a number or as digits."}
+            example:
+              country: Türkiye
+              year: 2027
+      responses:
+        "200":
+          description: The record that was written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name, country, year, working_days, holidays, working_day_exceptions]
+                    properties:
+                      name: {type: string, description: "Name of the PLT Work Calendar record, country and year joined by a hyphen."}
+                      country: {type: string, description: "The country of the calendar."}
+                      year: {type: integer, description: "The year of the calendar."}
+                      working_days:
+                        type: array
+                        description: Working days of a normal week, Monday first.
+                        items: {type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]}
+                      holidays: {type: integer, minimum: 0, description: "Number of public holidays in the year."}
+                      working_day_exceptions: {type: integer, minimum: 0, description: "Number of make-up working days in the year."}
+              example:
+                message:
+                  name: Türkiye-2027
+                  country: Türkiye
+                  year: 2027
+                  working_days: [monday, tuesday, wednesday, thursday, friday]
+                  holidays: 1
+                  working_day_exceptions: 0
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller may not create or change work calendars.
+        "417":
+          description: |
+            The country or year is not valid, the site has no holiday source, the source has no
+            calendar for this country and year, or the calendar data breaks a rule.
+        "429":
+          description: The caller made more than 30 calls in 600 seconds.
+
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header.

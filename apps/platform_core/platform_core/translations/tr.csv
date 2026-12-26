@@ -1572,3 +1572,50 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+PLT Work Calendar,İş Takvimi,PLT Work Calendar
+"Business days of one country in one year: the working days of the week, public holidays and make-up working days. The SDK functions is_business_day and add_business_days read these records.","Bir ülkenin bir yıldaki iş günleri. Kayıt haftanın çalışma günlerini, resmi tatilleri ve telafi iş günlerini tutar. SDK işlevleri is_business_day ve add_business_days bu kayıtları okur.",PLT Work Calendar
+Country,Ülke,PLT Work Calendar
+Country of the calendar. Business days are always asked for one country.,Takvimin ülkesi. İş günü her zaman tek bir ülke için sorulur.,PLT Work Calendar
+Year,Yıl,PLT Work Calendar
+Calendar year. One record holds one country and one year.,Takvim yılı. Bir kayıt bir ülkeyi ve bir yılı tutar.,PLT Work Calendar
+Working Days,Çalışma Günleri,PLT Work Calendar
+Weekdays that are working days in a normal week. Exception days below override this week.,Olağan bir haftada çalışılan günler. Aşağıdaki istisna günleri bu haftanın yerine geçer.,PLT Work Calendar
+Monday,Pazartesi,PLT Work Calendar
+Tuesday,Salı,PLT Work Calendar
+Wednesday,Çarşamba,PLT Work Calendar
+Thursday,Perşembe,PLT Work Calendar
+Friday,Cuma,PLT Work Calendar
+Saturday,Cumartesi,PLT Work Calendar
+Sunday,Pazar,PLT Work Calendar
+Tick when Monday is a working day in a normal week of this country.,Bu ülkede olağan haftada Pazartesi çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Tuesday is a working day in a normal week of this country.,Bu ülkede olağan haftada Salı çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Wednesday is a working day in a normal week of this country.,Bu ülkede olağan haftada Çarşamba çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Thursday is a working day in a normal week of this country.,Bu ülkede olağan haftada Perşembe çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Friday is a working day in a normal week of this country.,Bu ülkede olağan haftada Cuma çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Saturday is a working day in a normal week of this country.,Bu ülkede olağan haftada Cumartesi çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Sunday is a working day in a normal week of this country.,Bu ülkede olağan haftada Pazar çalışılıyorsa işaretleyin.,PLT Work Calendar
+Exception Days,İstisna Günleri,PLT Work Calendar
+Public holidays and make-up working days of the year. A holiday is a day off. A make-up working day is worked although the normal week has it off.,"Yılın resmi tatilleri ve telafi iş günleri. Tatil, çalışılmayan gündür. Telafi iş günü, olağan haftada boş olduğu hâlde çalışılan gündür.",PLT Work Calendar
+Exception days of this year. Each date is listed once. The import from the holiday source replaces this list.,Bu yılın istisna günleri. Her tarih bir kez yazılır. Tatil kaynağından içe aktarma bu listenin yerine yenisini yazar.,PLT Work Calendar
+PLT Work Calendar Exception,İş Takvimi İstisna Günü,PLT Work Calendar Exception
+One public holiday or make-up working day of a work calendar.,İş takviminin bir resmi tatili ya da telafi iş günü.,PLT Work Calendar Exception
+Date,Tarih,PLT Work Calendar Exception
+Date of the exception day. It must fall in the year of the calendar.,İstisna gününün tarihi. Tarih takvimin yılı içinde olmalıdır.,PLT Work Calendar Exception
+Exception Type,İstisna Türü,PLT Work Calendar Exception
+Holiday,Tatil,PLT Work Calendar Exception
+Working Day,Telafi İş Günü,PLT Work Calendar Exception
+Holiday makes the date a day off. Working Day makes the date a make-up working day.,Tatil seçilirse o tarihte çalışılmaz. Telafi İş Günü seçilirse o tarihte çalışılır.,PLT Work Calendar Exception
+Description,Açıklama,PLT Work Calendar Exception
+"Short name of the day, for example the name of the public holiday.",Günün kısa adı. Örneğin resmi tatilin adı.,PLT Work Calendar Exception
+Invalid work calendar,Geçersiz iş takvimi,platform_core.sdk.work_calendar
+No permission to import work calendars.,İş takvimini içe aktarma izniniz yok.,platform_core.api.work_calendar
+Select a valid country.,Geçerli bir ülke seçin.,platform_core.api.work_calendar
+Enter the year as a whole number.,Yılı tam sayı olarak girin.,platform_core.api.work_calendar
+The holiday source has no calendar for this country and year.,Tatil kaynağında bu ülke ve yıl için takvim yok.,platform_core.api.work_calendar
+The site has no holiday source.,Sitede tatil kaynağı yok.,platform_core.sdk.work_calendar
+Select the country of the work calendar.,İş takviminin ülkesini seçin.,platform_core.sdk.work_calendar
+Enter the year of the work calendar.,İş takviminin yılını girin.,platform_core.sdk.work_calendar
+Select at least one working day of the week.,Haftanın en az bir çalışma gününü seçin.,platform_core.sdk.work_calendar
+An exception day is a holiday or a working day.,İstisna günü tatil ya da telafi iş günü olur.,platform_core.sdk.work_calendar
+The holiday source answered for another country or year.,Tatil kaynağı başka bir ülke ya da yıl için yanıt verdi.,platform_core.sdk.work_calendar
+Enter a valid exception date.,Geçerli bir istisna tarihi girin.,platform_core.sdk.work_calendar
