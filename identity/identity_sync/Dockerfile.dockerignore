@@ -5,6 +5,8 @@
 **/.env
 **/*.sqlite3
 **/*.sqlite3.lock
+**/*.jsonl
+**/*.jsonl.lock
 **/tests
 **/__pycache__
 **/*.egg-info

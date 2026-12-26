@@ -17,7 +17,10 @@ samples overlap the load, the trial fails: it did not measure under load.
 
 The trial reaches only local http addresses: localhost, 127.0.0.1, ::1 and *.localhost.
 It never sends load to a customer system. A trial on a live server is a DevOps task with its
-own approval. The load only reads; it writes nothing to either site.
+own approval. The default load only reads. Use --load-type upload on disposable sites: it
+creates private 5 MiB files (at most 32). For --load-type long run the script from the local
+bench sites directory with ../env/bin/python. It uses the two sites' configured queues and
+compares the short job's actual start delay with --limit-ms.
 
 A signed-in request needs an Authorization header, for example "token <key>:<secret>".
 --first-auth-env and --second-auth-env name environment variables that hold the header. The
@@ -32,13 +35,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import threading
 from collections.abc import Callable
 from http.client import HTTPConnection, HTTPException
 from math import ceil
 from pathlib import Path
-from time import perf_counter
+from time import monotonic, perf_counter, sleep
 from urllib.parse import urlsplit
 
 DEFAULT_LIMIT_MS = 100.0
@@ -73,17 +77,17 @@ def local_target(base_url: str) -> tuple[str, int] | None:
 
 
 def local_site(site: str) -> bool:
-    return bool(site) and site.lower().endswith(".localhost")
+    return bool(re.fullmatch(r"(?:[a-z0-9_-]+\.)+localhost", site.lower()))
 
 
-def http_request(host: str, port: int) -> Request:
-    """One GET to the local stack. The site is chosen with the X-Frappe-Site-Name header."""
+def http_request(host: str, port: int) -> Callable:
+    """Send a read or a file upload to the local stack. The site is chosen with the X-Frappe-Site-Name header."""
 
-    def send(site: str, path: str, headers: dict) -> tuple:
+    def send(site: str, path: str, headers: dict, body: bytes | None = None) -> tuple:
         connection = HTTPConnection(host, port, timeout=30)
         started = perf_counter()
         try:
-            connection.request("GET", path, headers={"X-Frappe-Site-Name": site, **headers})
+            connection.request("POST" if body else "GET", path, body=body, headers={"X-Frappe-Site-Name": site, **headers})
             response = connection.getresponse()
             response.read()
             status = response.status
@@ -94,6 +98,72 @@ def http_request(host: str, port: int) -> Request:
         return status, (perf_counter() - started) * 1000
 
     return send
+
+
+def upload_request(send: Callable) -> Request:
+    boundary = os.urandom(16).hex()
+    prefix = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="is_private"\r\n\r\n1\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="trial-{{name}}.bin"\r\n'
+        'Content-Type: application/octet-stream\r\n\r\n'
+    ).encode()
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+
+    payload = os.urandom(5 * 1024 * 1024 - 16)
+
+    def upload(site, path, auth):
+        nonce = os.urandom(16)
+        body = prefix.replace(b"{name}", nonce.hex().encode()) + payload + nonce + f"\r\n--{boundary}--\r\n".encode()
+        status, duration = send(site, path, {**auth, **headers}, body)
+        return (status if status and 200 <= status < 300 else None), duration
+
+    return upload
+
+
+def enqueue_probe(site: str, queue: str):
+    import frappe
+
+    frappe.init(site=site)
+    try:
+        frappe.connect()
+        if queue == "long":
+            return frappe.enqueue("frappe.utils.background_jobs.test_job", queue="long", s=3)
+        return frappe.enqueue("frappe.ping", queue="short")
+    finally:
+        frappe.destroy()
+
+
+def wait_for(job, field: str) -> None:
+    deadline = monotonic() + 30
+    while monotonic() < deadline:
+        job.refresh()
+        if job.is_failed:
+            raise RuntimeError("Queue probe failed")
+        if getattr(job, field):
+            return
+        sleep(0.01)
+    raise TimeoutError("Queue probe timed out")
+
+
+def queue_trial(first: str, second: str, limit_ms: float) -> dict:
+    reasons = []
+    wait_ms = None
+    try:
+        long = enqueue_probe(first, "long")
+        wait_for(long, "started_at")
+        short = enqueue_probe(second, "short")
+        wait_for(short, "ended_at")
+        wait_for(long, "ended_at")
+        wait_ms = (short.started_at - short.enqueued_at).total_seconds() * 1000
+        if not long.started_at <= short.enqueued_at < long.ended_at:
+            reasons.append("Short job was not queued during the long job")
+        if not 0 <= wait_ms <= limit_ms:
+            reasons.append("Short job start delay outside the limit")
+    except Exception as error:
+        reasons.append(f"Local bench queue probe failed: {type(error).__name__}")
+    return {"format": REPORT_FORMAT, "first_site": first, "second_site": second,
+            "load_type": "long", "limit_ms": limit_ms, "wait_ms": wait_ms,
+            "status": "fail" if reasons else "pass", "reasons": reasons}
 
 
 def ok(status) -> bool:
@@ -188,14 +258,20 @@ def measure(request: Request, site: str, path: str, headers: dict, samples: int,
     return durations, errors, outside
 
 
-def run_trial(request: Request, first_site: str, second_site: str, *, query: str = DEFAULT_QUERY,
+def run_trial(request: Request, first_site: str, second_site: str, *, load_type="read",
+              query: str = DEFAULT_QUERY,
               load_path: str = DEFAULT_LOAD_PATH, limit_ms: float = DEFAULT_LIMIT_MS,
               samples: int = 30, concurrency: int = 4, max_load_requests: int = 2_000,
               first_headers: dict | None = None, second_headers: dict | None = None) -> dict:
     second_headers = second_headers or {}
-    before_durations, before_errors, _ = measure(request, second_site, query, second_headers, samples)
+    before_durations, before_errors, before_outside = measure(request, second_site, query, second_headers, samples)
 
-    load = TrialLoad(request, first_site, load_path, first_headers or {}, concurrency,
+    load_request = request
+    if load_type == "upload":
+        load_path = "/api/method/upload_file"
+        load_request = upload_request(request)
+        max_load_requests = min(32, max_load_requests)
+    load = TrialLoad(load_request, first_site, load_path, first_headers or {}, concurrency,
                      max_load_requests)
     load.start()
     try:
@@ -214,6 +290,8 @@ def run_trial(request: Request, first_site: str, second_site: str, *, query: str
         p95_ms = step_summary["p95_ms"]
         if p95_ms is not None and p95_ms > limit_ms:
             reasons.append(f"{step}: p95 {p95_ms} ms is above the limit of {limit_ms} ms")
+    if load_type == "upload" and load.errors:
+        reasons.append(f"{load.errors} first company requests failed")
     if load.completed == 0:
         reasons.append("the trial load sent no request to the first company")
     if len(during_durations) + during_errors < ceil(samples * MIN_OVERLAP_SHARE):
@@ -225,6 +303,7 @@ def run_trial(request: Request, first_site: str, second_site: str, *, query: str
         "first_site": first_site,
         "second_site": second_site,
         "query": query,
+        "load_type": load_type,
         "load_path": load_path,
         "limit_ms": limit_ms,
         "metric": "p95 of the second company's response time, measured by the client",
@@ -250,6 +329,7 @@ def parse_args(argv):
     parser.add_argument("--base-url", default="http://127.0.0.1:8001")
     parser.add_argument("--first-site", required=True, help="The company that gets the trial load.")
     parser.add_argument("--second-site", required=True, help="The company whose response is measured.")
+    parser.add_argument("--load-type", choices=("read", "upload", "long"), default="read")
     parser.add_argument("--query", default=DEFAULT_QUERY, help="The second company's query.")
     parser.add_argument("--load-path", default=DEFAULT_LOAD_PATH, help="The trial load request.")
     parser.add_argument("--limit-ms", type=float, default=DEFAULT_LIMIT_MS)
@@ -291,12 +371,15 @@ def main(argv=None, request_factory: Callable[[str, int], Request] = http_reques
         for problem in problems:
             print(problem, file=sys.stderr)
         return 2
-    report = run_trial(
-        request_factory(*target), args.first_site, args.second_site, query=args.query,
-        load_path=args.load_path, limit_ms=args.limit_ms, samples=args.samples,
-        concurrency=args.concurrency, max_load_requests=args.max_load_requests,
-        first_headers=first_headers, second_headers=second_headers,
-    )
+    if args.load_type == "long":
+        report = queue_trial(args.first_site, args.second_site, args.limit_ms)
+    else:
+        report = run_trial(
+            request_factory(*target), args.first_site, args.second_site, query=args.query,
+            load_type=args.load_type, load_path=args.load_path, limit_ms=args.limit_ms, samples=args.samples,
+            concurrency=args.concurrency, max_load_requests=args.max_load_requests,
+            first_headers=first_headers, second_headers=second_headers,
+        )
     Path(args.result).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({"status": report["status"], "reasons": report["reasons"]}))
     return 0 if report["status"] == "pass" else 1
