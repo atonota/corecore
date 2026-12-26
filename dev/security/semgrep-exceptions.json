@@ -58,7 +58,7 @@
     "apps/press_tr/press_tr/press_identity/organization_closure.py",
     "apps/press_tr/press_tr/e_invoice.py"
   ],
-  "sha256": "ac15e8148df4345ee3e36688cf28ffa9f575f41a7dfa39efa9dbe0e88142dbc0",
+  "sha256": "4b1e80aeff1490ca5ac1e8fcf111b30026399b101eeacd2134747f18abd70917",
   "reviewNote": "CC-P212 on task/cc-p212, 26 Aralık 2026. apps/press_tr/press_tr/api/billing.py gained the e-invoice result endpoint (line 161) and the e-invoice PDF endpoint (line 172) at the end of the file, ten lines of module notes and constants, and e_invoice in one existing import line. The reviewed iyzico_webhook, start_plan_checkout and get_checkout_status statements moved from lines 38, 53 and 77 to 48, 63 and 87 and are unchanged. Added apps/press_tr/press_tr/e_invoice.py with one reviewed File insert at line 143. apps/press_tr/press_tr/hooks.py and apps/press_tr/press_tr/press_identity/request_policy.py gained one public name, one guest tenant method and one customer method, with no Semgrep finding. No other exception changed. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {

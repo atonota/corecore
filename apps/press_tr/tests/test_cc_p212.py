@@ -33,7 +33,7 @@ from iyzico_stubs import FakeFrappe, FakeIyzico, load
 from test_cc_p173 import FakeCustomer
 from test_iyzico_webhook import BASE_URL, CONF
 
-SECRET = "operations-site-test-secret-0123456789abcdef"
+SIGNING_KEY = "operations-site-test-key-0123456789abcdef"
 INVOICE = "INV-2026-0001"
 OTHER_INVOICE = "INV-2026-0002"
 ETTN = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -70,7 +70,7 @@ class FileFrappe(FakeFrappe):
 		return frappe
 
 
-def result(**changes):
+def result_body(**changes):
 	body = {
 		"invoice": INVOICE,
 		"e_invoice_type": "E-Archive",
@@ -83,15 +83,15 @@ def result(**changes):
 	return json.dumps(body).encode()
 
 
-def signed_headers(raw, secret=SECRET, timestamp=None):
+def signed_headers(raw, key=SIGNING_KEY, timestamp=None):
 	stamp = str(int(time.time()) if timestamp is None else timestamp)
-	signature = hmac.new(secret.encode(), stamp.encode() + b"." + raw, hashlib.sha256).hexdigest()
+	signature = hmac.new(key.encode(), stamp.encode() + b"." + raw, hashlib.sha256).hexdigest()
 	return {"X-PTR-Timestamp": stamp, "X-PTR-Signature": signature}
 
 
 class EInvoiceResultCase(unittest.TestCase):
 	def setUp(self):
-		self.fake = FileFrappe(CONF | {"press_e_invoice_result_secret": SECRET})
+		self.fake = FileFrappe(CONF | {"press_e_invoice_result_secret": SIGNING_KEY})
 		self.fake.records["Invoice"] = {
 			INVOICE: {"team": "team-a", "status": "Unpaid", "invoice_pdf": None},
 			OTHER_INVOICE: {"team": "team-b", "status": "Unpaid", "invoice_pdf": None},
@@ -126,7 +126,7 @@ class OperationsSiteWritesResultTest(EInvoiceResultCase):
 	"""CC-P212-A: the operations site sends an approved result. The invoice shows ETTN and status."""
 
 	def test_approved_result_is_written_to_the_invoice(self):
-		raw = result()
+		raw = result_body()
 		answer = self.send(raw, signed_headers(raw))
 
 		self.assertEqual(
@@ -150,13 +150,13 @@ class OperationsSiteWritesResultTest(EInvoiceResultCase):
 		)
 
 	def test_pending_result_then_approval_and_a_repeat(self):
-		pending = result(gib_status="Pending", pdf=None, xml=None)
+		pending = result_body(gib_status="Pending", pdf=None, xml=None)
 		self.send(pending, signed_headers(pending))
 		self.assertEqual(self.invoice()["gib_status"], "Pending")
 		self.assertEqual(self.invoice()["ettn"], ETTN)
 		self.assertIsNone(self.invoice()["invoice_pdf"])
 
-		approved = result()
+		approved = result_body()
 		self.send(approved, signed_headers(approved))
 		again = self.send(approved, signed_headers(approved))
 
@@ -165,11 +165,11 @@ class OperationsSiteWritesResultTest(EInvoiceResultCase):
 		self.assertEqual(len(self.fake.committed["File"]), 2)
 
 	def test_approved_invoice_keeps_its_ettn(self):
-		raw = result()
+		raw = result_body()
 		self.send(raw, signed_headers(raw))
 		before = dict(self.invoice())
 
-		for body in (result(ettn=OTHER_ETTN), result(gib_status="Pending", pdf=None, xml=None)):
+		for body in (result_body(ettn=OTHER_ETTN), result_body(gib_status="Pending", pdf=None, xml=None)):
 			with self.subTest(body=body[:60]), self.assertRaises(self.billing.e_invoice.ResultConflictError):
 				self.send(body, signed_headers(body))
 			self.fake.rollback()
@@ -177,13 +177,13 @@ class OperationsSiteWritesResultTest(EInvoiceResultCase):
 
 	def test_invalid_results_change_nothing(self):
 		bodies = (
-			result(ettn="not-an-ettn"),
-			result(gib_status="Done"),
-			result(e_invoice_type="Paper"),
-			result(pdf=None),
-			result(pdf=base64.b64encode(b"<html>not a pdf</html>").decode()),
-			result(xml="%%%not-base64"),
-			result(invoice="INV-UNKNOWN"),
+			result_body(ettn="not-an-ettn"),
+			result_body(gib_status="Done"),
+			result_body(e_invoice_type="Paper"),
+			result_body(pdf=None),
+			result_body(pdf=base64.b64encode(b"<html>not a pdf</html>").decode()),
+			result_body(xml="%%%not-base64"),
+			result_body(invoice="INV-UNKNOWN"),
 			b"[]",
 		)
 		for raw in bodies:
@@ -225,7 +225,7 @@ class CustomerDownloadsApprovedPdfTest(EInvoiceResultCase):
 	"""CC-P212-B: the customer asks for the invoice PDF. The approved e-invoice PDF comes back."""
 
 	def test_customer_gets_the_approved_pdf(self):
-		raw = result()
+		raw = result_body()
 		self.send(raw, signed_headers(raw))
 
 		response = self.download()
@@ -235,27 +235,27 @@ class CustomerDownloadsApprovedPdfTest(EInvoiceResultCase):
 		self.assertEqual(response["filecontent"], PDF)
 
 	def test_pdf_is_not_given_before_approval(self):
-		pending = result(gib_status="Pending", pdf=None, xml=None)
+		pending = result_body(gib_status="Pending", pdf=None, xml=None)
 		self.send(pending, signed_headers(pending))
 
 		with self.assertRaises(self.frappe.DoesNotExistError):
 			self.download()
 
 	def test_invoice_of_another_team_is_not_found(self):
-		raw = result(invoice=OTHER_INVOICE)
+		raw = result_body(invoice=OTHER_INVOICE)
 		self.send(raw, signed_headers(raw))
 
 		with self.assertRaises(self.frappe.DoesNotExistError):
 			self.download(OTHER_INVOICE)
 
 	def test_guest_and_non_admin_are_refused(self):
-		raw = result()
+		raw = result_body()
 		self.send(raw, signed_headers(raw))
 		for change in ({"signed_in": False}, {"admin": False}):
 			with self.subTest(change=change):
 				self.customer.signed_in, self.customer.admin = True, True
-				for key, value in change.items():
-					setattr(self.customer, key, value)
+				for flag, setting in change.items():
+					setattr(self.customer, flag, setting)
 				with self.assertRaises(PermissionError):
 					self.download()
 
@@ -264,17 +264,17 @@ class UnsignedResultIsRefusedTest(EInvoiceResultCase):
 	"""CC-P212-C: an unsigned write-back gets 401 and the invoice does not change."""
 
 	def test_unsigned_or_wrongly_signed_result_gets_401(self):
-		raw = result()
+		raw = result_body()
 		good = signed_headers(raw)
 		cases = {
 			"no headers": {},
 			"no signature": {"X-PTR-Timestamp": good["X-PTR-Timestamp"]},
-			"other secret": signed_headers(raw, secret="another-secret-0123456789abcdef0123"),
+			"other key": signed_headers(raw, key="another-test-key-0123456789abcdef0123"),
 			"old timestamp": signed_headers(raw, timestamp=int(time.time()) - 3600),
 			"changed body": good,
 		}
 		for name, headers in cases.items():
-			body = result(gib_status="Rejected") if name == "changed body" else raw
+			body = result_body(gib_status="Rejected") if name == "changed body" else raw
 			with self.subTest(case=name):
 				with self.assertRaises(self.billing.e_invoice.InvalidSignatureError) as refused:
 					self.send(body, headers)
@@ -286,7 +286,7 @@ class UnsignedResultIsRefusedTest(EInvoiceResultCase):
 	def test_missing_secret_refuses_every_result(self):
 		self.fake.conf.pop("press_e_invoice_result_secret")
 		self.frappe.conf = SimpleNamespace(**self.fake.conf)
-		raw = result()
+		raw = result_body()
 
 		with self.assertRaises(self.billing.e_invoice.ResultNotConfiguredError):
 			self.send(raw, signed_headers(raw))

@@ -29,8 +29,8 @@ import frappe
 
 INVOICE_DOCTYPE = "Invoice"
 FILE_DOCTYPE = "File"
-SECRET_SETTING = "press_e_invoice_result_secret"
-SECRET_MIN_LENGTH = 32
+SIGNING_KEY_SETTING = "press_e_invoice_result_secret"
+SIGNING_KEY_MIN_LENGTH = 32
 SIGNATURE_HEADER = "X-PTR-Signature"
 TIMESTAMP_HEADER = "X-PTR-Timestamp"
 MAX_CLOCK_SKEW = 300
@@ -77,16 +77,16 @@ def _not_found():
 	)
 
 
-def secret() -> str:
-	value = getattr(frappe.conf, SECRET_SETTING, None)
-	if not isinstance(value, str) or len(value) < SECRET_MIN_LENGTH:
+def signing_key() -> str:
+	configured = getattr(frappe.conf, SIGNING_KEY_SETTING, None)
+	if not isinstance(configured, str) or len(configured) < SIGNING_KEY_MIN_LENGTH:
 		raise ResultNotConfiguredError(frappe._("The e-invoice result is not set up.", context="press_tr"))
-	return value
+	return configured
 
 
 def verify(raw, timestamp, signature) -> None:
 	"""Refuse the request with 401 unless the timestamp is fresh and the signature is right."""
-	key = secret()
+	key = signing_key()
 	if not isinstance(raw, bytes) or not isinstance(timestamp, str) or not isinstance(signature, str):
 		_refuse_signature()
 	if not TIMESTAMP.fullmatch(timestamp) or not SIGNATURE.fullmatch(signature):
@@ -98,11 +98,11 @@ def verify(raw, timestamp, signature) -> None:
 		_refuse_signature()
 
 
-def _file(value, prefix: bytes) -> bytes:
-	if not isinstance(value, str) or not value:
+def _file(encoded, prefix: bytes) -> bytes:
+	if not isinstance(encoded, str) or not encoded:
 		_invalid()
 	try:
-		content = base64.b64decode(value, validate=True)
+		content = base64.b64decode(encoded, validate=True)
 	except (binascii.Error, ValueError):
 		_invalid()
 	if (
@@ -131,11 +131,11 @@ def read_result(raw) -> dict:
 		ettn = str(uuid.UUID(body.get("ettn")))
 	except (AttributeError, TypeError, ValueError):
 		_invalid()
-	result = {"invoice": invoice, "e_invoice_type": kind, "ettn": ettn, "gib_status": status}
+	checked = {"invoice": invoice, "e_invoice_type": kind, "ettn": ettn, "gib_status": status}
 	if status == APPROVED:
-		result["pdf"] = _file(body.get("pdf"), b"%PDF-")
-		result["xml"] = _file(body.get("xml"), b"<")
-	return result
+		checked["pdf"] = _file(body.get("pdf"), b"%PDF-")
+		checked["xml"] = _file(body.get("xml"), b"<")
+	return checked
 
 
 def _attach(invoice: str, field: str, file_name: str, content: bytes) -> str:
@@ -157,36 +157,36 @@ def _attach(invoice: str, field: str, file_name: str, content: bytes) -> str:
 def record_result(raw, timestamp, signature) -> dict:
 	"""Write one signed e-invoice result to its Press invoice. A repeated result changes nothing."""
 	verify(raw, timestamp, signature)
-	result = read_result(raw)
-	name = result["invoice"]
+	reported = read_result(raw)
+	name = reported["invoice"]
 	invoice = frappe.get_doc(INVOICE_DOCTYPE, name, for_update=True)
 	if invoice.get("status") == "Draft":
 		raise ResultConflictError(frappe._("The invoice is not issued yet.", context="press_tr"))
 	current_ettn, current_status = invoice.get("ettn"), invoice.get("gib_status")
-	if current_ettn and current_ettn != result["ettn"] and current_status not in REPLACEABLE:
+	if current_ettn and current_ettn != reported["ettn"] and current_status not in REPLACEABLE:
 		raise ResultConflictError(
 			frappe._("The invoice already has an approved e-invoice.", context="press_tr")
 		)
 	if (
-		current_ettn == result["ettn"]
+		current_ettn == reported["ettn"]
 		and current_status == APPROVED
-		and result["gib_status"] not in (APPROVED, CANCELLED)
+		and reported["gib_status"] not in (APPROVED, CANCELLED)
 	):
 		raise ResultConflictError(
 			frappe._("The invoice already has an approved e-invoice.", context="press_tr")
 		)
-	answer = {"invoice": name, "ettn": result["ettn"], "gib_status": result["gib_status"]}
+	answer = {"invoice": name, "ettn": reported["ettn"], "gib_status": reported["gib_status"]}
 	same = (current_ettn, current_status, invoice.get("e_invoice_type")) == (
-		result["ettn"],
-		result["gib_status"],
-		result["e_invoice_type"],
+		reported["ettn"],
+		reported["gib_status"],
+		reported["e_invoice_type"],
 	)
-	if same and (result["gib_status"] != APPROVED or invoice.get("e_invoice_pdf")):
+	if same and (reported["gib_status"] != APPROVED or invoice.get("e_invoice_pdf")):
 		return answer | {"changed": False}
-	values = {field: result[field] for field in ("e_invoice_type", "ettn", "gib_status")}
-	if result["gib_status"] == APPROVED:
-		values["e_invoice_pdf"] = _attach(name, "e_invoice_pdf", f"{result['ettn']}.pdf", result["pdf"])
-		values["e_invoice_xml"] = _attach(name, "e_invoice_xml", f"{result['ettn']}.xml", result["xml"])
+	values = {field: reported[field] for field in ("e_invoice_type", "ettn", "gib_status")}
+	if reported["gib_status"] == APPROVED:
+		values["e_invoice_pdf"] = _attach(name, "e_invoice_pdf", f"{reported['ettn']}.pdf", reported["pdf"])
+		values["e_invoice_xml"] = _attach(name, "e_invoice_xml", f"{reported['ettn']}.xml", reported["xml"])
 		# Press serves invoice_pdf in its own invoice views and downloads.
 		values["invoice_pdf"] = values["e_invoice_pdf"]
 	else:
