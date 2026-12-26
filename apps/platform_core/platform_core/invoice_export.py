@@ -252,6 +252,20 @@ def _write_csv(
 	return out.getvalue()
 
 
+def rows_to_csv(
+	rows: Sequence[Mapping[str, str | Decimal | None]],
+	columns: Sequence[str],
+	*,
+	file_format: str = "csv",
+) -> str:
+	"""Return any table as CSV text with the same cell rules as an invoice (CC-P228).
+
+	Text that a spreadsheet would run as a formula gets a leading apostrophe. Other exports, such
+	as the audit record export, use this writer so the rule lives in one place.
+	"""
+	return _write_csv(rows, columns, file_format=file_format)
+
+
 def to_csv(invoice: Mapping[str, Any], *, file_format: str = "csv") -> str:
 	"""Return the invoice as CSV text. `file_format` picks the delimiter and the decimal separator."""
 	return _write_csv(_rows(invoice), COLUMNS, file_format=file_format)

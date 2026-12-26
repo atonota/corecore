@@ -63,6 +63,9 @@ EXPECTED = {
 	"list_permission_logs": (403, 403, 403, 403, 200),
 	# G-64: the “Tenant Admin” role also gets 200. Its tests are in `test_ai_action_log_view.py`.
 	"list_ai_action_logs": (403, 403, 403, 403, 200),
+	# CC-P228: the “Tenant Admin” role also gets 200. Its tests are in `test_audit_records_view.py`.
+	"list_audit_records": (403, 403, 403, 403, 200),
+	"export_audit_records": (403, 403, 403, 403, 200),
 	"search_link": (403, 200, 403, 200, 200),
 	"search_link, custom function": (403, 403, 403, 403, 403),
 	"search_widget": (403, 403, 403, 200, 200),
@@ -207,6 +210,12 @@ class TestEntryMatrix(AccessRuleTestCase):
 			"revoke_api_key": ("POST", ACCESS + "revoke_api_key", {"body": {"key_id": "missing"}}),
 			"list_permission_logs": ("GET", ACCESS + "list_permission_logs", {"query": {"page_length": 5}}),
 			"list_ai_action_logs": ("GET", ACCESS + "list_ai_action_logs", {"query": {"page_length": 5}}),
+			"list_audit_records": (
+				"GET",
+				ACCESS + "list_audit_records",
+				{"query": {"record_type": "Version", "page_length": 5}},
+			),
+			"export_audit_records": ("GET", ACCESS + "export_audit_records", {"query": {"record_type": "Version"}}),
 			"search_link": ("POST", SEARCH_LINK, {"body": search}),
 			"search_link, custom function": ("POST", SEARCH_LINK, {"body": {**search, **custom}}),
 			"search_widget": ("POST", SEARCH_WIDGET, {"body": search}),

@@ -1643,3 +1643,5 @@ Send at least one notification setting.,En az bir bildirim ayarı gönderin.,pla
 A notification setting is true or false.,Bildirim ayarı yalnız açık ya da kapalı olabilir.,platform_core.identity
 This upload has expired. Start a new upload.,Bu yüklemenin süresi doldu. Yeni bir yükleme başlatın.,platform_core.access
 No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkiniz yok.,platform_core.access
+No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
+The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
