@@ -189,6 +189,8 @@ ai_write_closed_doctypes = [
 	"PLT Subscription Refund",
 	# CC-P179: quota counters change only through the locked reservation in quota_counter.
 	"PLT Quota Counter",
+	# CC-P216: a consent record changes only through the consent endpoints, which write the audit history.
+	"PLT Consent Preference",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -218,6 +220,8 @@ user_data_fields = [
 	{"doctype": "PLT Identity Link", "filter_by": "user"},
 	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
+	# CC-P216: the consent record of a signed-in user. A visitor's record has no user.
+	{"doctype": "PLT Consent Preference", "filter_by": "user"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -283,6 +287,11 @@ website_user_allowed_methods = [
 	"platform_core.api.list_view.save_saved_view",
 	# G-132: the panel resolves a surrogate ID. The endpoint checks the read permission on the record.
 	"platform_core.api.record_identity.resolve_record",
+	# CC-P216: each person saves, reads and withdraws only the own measurement consent.
+	"platform_core.identity.consent_preferences.save_preferences",
+	"platform_core.identity.consent_preferences.get_preferences",
+	"platform_core.identity.consent_preferences.withdraw_consent",
+	"platform_core.identity.consent_preferences.measure",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",

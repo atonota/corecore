@@ -57,6 +57,7 @@ EXPECTED = [
     {"doctype": "PLT Identity Link", "filter_by": "user"},
     {"doctype": "PLT Mobile Account State", "filter_by": "account"},
     {"doctype": "PLT AI Usage Log", "filter_by": "user"},
+    {"doctype": "PLT Consent Preference", "filter_by": "user"},
 ]
 
 

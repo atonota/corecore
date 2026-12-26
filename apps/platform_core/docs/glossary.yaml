@@ -159,6 +159,10 @@
   code: plt_terms_acceptance
   doctype: PLT Terms Acceptance
   definition_tr: Bu kayıt bir kullanıcının kabul ettiği koşul sürümünü ve dili saklar.
+- term_tr: Ölçüm izni kaydı
+  code: plt_consent_preference
+  doctype: PLT Consent Preference
+  definition_tr: Bu kayıt bir kişinin dört ölçüm amacından hangisine izin verdiğini saklar.
 - term_tr: Tur ilerlemesi
   code: plt_tour_progress
   doctype: PLT Tour Progress

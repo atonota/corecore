@@ -27,6 +27,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/locales.json` | platform-core-kabuk | Etkin |
 | `contracts/critical_messages.json` | platform-core-kabuk | Etkin |
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/consent_preference.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
