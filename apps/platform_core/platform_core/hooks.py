@@ -115,6 +115,8 @@ after_install = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
 	"platform_core.subscription.assign_free_plan",
+	# CC-P334: the market languages and their regional formats, only missing values.
+	"platform_core.config.market_languages.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
@@ -128,6 +130,7 @@ after_migrate = [
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
 	"platform_core.ai.setup.disable_builtin_mcp",
 	"platform_core.config.turkey_setup.apply",
+	"platform_core.config.market_languages.ensure",
 	"platform_core.setup.panel_roles.ensure",
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",

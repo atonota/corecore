@@ -278,7 +278,7 @@ class TestCCP268(LocaleSandbox):
 			user="ccp268-c@example.test",
 			user_language="tr-TR",
 			tenant_language="en-GB",
-			form={"_lang": "de-AT"},
+			form={"_lang": "pl-PL"},
 		)
 
 		self.assertEqual(locale["language_tag"], "tr-TR")
@@ -351,7 +351,7 @@ class TestSharedChain(LocaleSandbox):
 
 	def test_email_skips_a_closed_language_in_every_layer(self):
 		self.assertEqual(
-			self.email_locale(user="ccp268-m@example.test", user_language="de", department_language="de-AT"),
+			self.email_locale(user="ccp268-m@example.test", user_language="pl", department_language="pl-PL"),
 			"en-GB",
 		)
 

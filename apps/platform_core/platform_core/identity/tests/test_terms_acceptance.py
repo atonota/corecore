@@ -87,8 +87,9 @@ class TestTermsAcceptance(IntegrationTestCase):
 		self.assertEqual(frappe.db.count(ACCEPTANCE_DOCTYPE, {"terms_id": "test-no-such-terms"}), 0)
 
 	def test_closed_language_is_refused(self):
-		# Only the languages in contracts/locales.json are open.
-		for locale in ("de", "xx-YY", "", None, "TR"):
+		# Only the translated languages in contracts/locales.json show a terms text (CC-P334).
+		# Russian is open, but its screen would show the English source text.
+		for locale in ("ru", "ru-RU", "pl", "xx-YY", "", None, "TR"):
 			with self.subTest(locale=locale), self.assertRaises(TermsAcceptanceRefused):
 				accept(TERMS, "2026-11-01", locale, SUBJECT)
 		self.assertEqual(self.count(), 0)

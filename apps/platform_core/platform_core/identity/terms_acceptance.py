@@ -50,9 +50,14 @@ def contract_file() -> Path:
 
 
 @cache
-def open_languages() -> frozenset[str]:
+def terms_languages() -> frozenset[str]:
+	"""Languages a binding text can be shown in (CC-P334).
+
+	Only the fully translated languages count. An open language without its own text shows the
+	English source, so its acceptance would record a language the user never saw.
+	"""
 	locales = json.loads(_contract_path(LOCALES_NAME).read_text(encoding="utf-8"))
-	return frozenset(locales["open_languages"])
+	return frozenset(locales["translated_languages"])
 
 
 def _text(raw_text: Any) -> str:
@@ -83,7 +88,7 @@ def accept(terms_id: Any, terms_version: Any, shown_locale: Any, subject: Any):
 		_refuse(_("The user who accepted the terms is missing.", context="platform_core.identity"))
 	if not isinstance(shown_locale, str) or not LOCALE.match(shown_locale):
 		_refuse(_("The language of the shown terms is not valid.", context="platform_core.identity"))
-	if shown_locale.split("-")[0] not in open_languages():
+	if shown_locale.split("-")[0] not in terms_languages():
 		_refuse(_("The terms are not offered in this language.", context="platform_core.identity"))
 	if not terms_id or not frappe.db.exists(
 		VERSION_DOCTYPE, {"terms_id": terms_id, "terms_version": terms_version}

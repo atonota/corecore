@@ -24,7 +24,7 @@ import frappe
 DEFAULT_LANGUAGE_TAG = "en-GB"
 # Copy of open_languages in contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
-OPEN_LANGUAGES = ("en", "tr")
+OPEN_LANGUAGES = ("en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es")
 # Apps add the department layer with this hook. Each entry is a function path. The function
 # takes the user and returns a language tag or None. The core declares no entry (CC-P268).
 LOCALE_LAYER_HOOK = "locale_layer_resolvers"

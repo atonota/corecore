@@ -439,10 +439,11 @@ Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şö
 5. Sistem. Değer site ayarındaki `default_language` anahtarındadır.
 6. Hiçbir katmanda dil yoksa sunucu `en-GB` yazar.
 
-Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `de-AT` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
+Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
 
 - `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
 - Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
+- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `de-CH` için tarih `dd.mm.yyyy`, sayı `#'###.##` olur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 
@@ -1447,7 +1448,8 @@ Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
 
-- Açık diller yalnız `contracts/locales.json` dosyasında durur. Şimdilik `en` ve `tr` açıktır. Başka dosyalar listeyi kopyalamaz.
+- Açık diller yalnız `contracts/locales.json` dosyasında durur. Başka dosyalar listeyi kopyalamaz.
+- Açık diller `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es` dilleridir (CC-P334). Tam çevrilmiş diller yalnız `en` ve `tr` dilleridir.
 - Kritik iletiler `contracts/critical_messages.json` dosyasındadır. Backend, Keycloak ve arayüz aynı listeyi okur.
 - Bildirim dili şu sırayla seçilir: alıcının dili, kiracının dili, `en-GB`.
 - Koşul kabulü yeni bir kayıttır. Kayıt koşulun sürümünü ve gösterilen dili taşır.

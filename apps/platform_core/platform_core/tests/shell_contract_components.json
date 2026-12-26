@@ -679,7 +679,7 @@
       },
       "number_format": {
         "type": "string",
-        "description": "Site number formatting pattern."
+        "description": "Number formatting pattern of the user language: the Language record first, then the site setting (CC-P334)."
       },
       "rounding_method": {
         "type": "string",
@@ -773,7 +773,8 @@
       "density_hint",
       "selected_market",
       "open_markets",
-      "fallback_chain"
+      "fallback_chain",
+      "formats"
     ],
     "properties": {
       "language_tag": {
@@ -904,6 +905,94 @@
         "items": {
           "type": "string",
           "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+        }
+      },
+      "formats": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locale",
+          "date_format",
+          "time_format",
+          "hour_cycle",
+          "number_format",
+          "currency",
+          "first_day_of_the_week",
+          "paper_size"
+        ],
+        "default": {
+          "locale": "en-GB",
+          "date_format": "dd/mm/yyyy",
+          "time_format": "HH:mm",
+          "hour_cycle": "h23",
+          "number_format": "#,###.##",
+          "currency": "GBP",
+          "first_day_of_the_week": "Monday",
+          "paper_size": "A4"
+        },
+        "description": "Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+            "description": "Locale of the table row that gave these formats."
+          },
+          "date_format": {
+            "type": "string",
+            "enum": [
+              "dd.mm.yyyy",
+              "dd/mm/yyyy",
+              "mm/dd/yyyy",
+              "yyyy-mm-dd"
+            ],
+            "description": "Frappe date format of the locale."
+          },
+          "time_format": {
+            "type": "string",
+            "enum": [
+              "HH:mm"
+            ],
+            "description": "Frappe time format. Frappe offers 24-hour formats only. hour_cycle tells how the locale shows the clock."
+          },
+          "hour_cycle": {
+            "type": "string",
+            "enum": [
+              "h12",
+              "h23"
+            ],
+            "description": "BCP 47 hour cycle: h12 for a 12-hour clock, h23 for a 24-hour clock."
+          },
+          "number_format": {
+            "type": "string",
+            "enum": [
+              "#,###.##",
+              "#.###,##",
+              "# ###,##",
+              "#'###.##"
+            ],
+            "description": "Frappe number format: the group mark and the decimal mark."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "ISO 4217 code of the region's usual currency."
+          },
+          "first_day_of_the_week": {
+            "type": "string",
+            "enum": [
+              "Monday",
+              "Sunday"
+            ],
+            "description": "First day of the week, as Frappe names it."
+          },
+          "paper_size": {
+            "type": "string",
+            "enum": [
+              "A4",
+              "Letter"
+            ],
+            "description": "Default paper size. Letter in the United States and Canada, A4 elsewhere."
+          }
         }
       }
     }

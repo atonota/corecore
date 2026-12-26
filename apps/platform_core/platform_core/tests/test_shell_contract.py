@@ -168,6 +168,7 @@ LOCALE_FIELDS = {
 	"selected_market",
 	"open_markets",
 	"fallback_chain",
+	"formats",
 }
 # German interface, Turkish billing address and euro prices in the same session.
 LOCALE_MIXED = {
@@ -184,6 +185,16 @@ LOCALE_MIXED = {
 	"selected_market": "TR",
 	"open_markets": ["TR"],
 	"fallback_chain": ["de-DE", "de", "en-GB"],
+	"formats": {
+		"locale": "de-DE",
+		"date_format": "dd.mm.yyyy",
+		"time_format": "HH:mm",
+		"hour_cycle": "h23",
+		"number_format": "#.###,##",
+		"currency": "EUR",
+		"first_day_of_the_week": "Monday",
+		"paper_size": "A4",
+	},
 }
 # The user and the tenant have no settings.
 LOCALE_EMPTY = {
@@ -200,6 +211,16 @@ LOCALE_EMPTY = {
 	"selected_market": "TR",
 	"open_markets": ["TR"],
 	"fallback_chain": ["en-GB", "en-001", "en"],
+	"formats": {
+		"locale": "en-GB",
+		"date_format": "dd/mm/yyyy",
+		"time_format": "HH:mm",
+		"hour_cycle": "h23",
+		"number_format": "#,###.##",
+		"currency": "GBP",
+		"first_day_of_the_week": "Monday",
+		"paper_size": "A4",
+	},
 }
 
 
@@ -229,6 +250,7 @@ class TestLocaleContract(unittest.TestCase):
 		self.assertEqual(properties["region"]["default"], "GB")
 		self.assertEqual(properties["measurement_system"]["default"], "metric")
 		self.assertEqual(properties["fallback_chain"]["default"], ["en-GB", "en-001", "en"])
+		self.assertEqual(properties["formats"]["default"], LOCALE_EMPTY["formats"])
 		self.assertEqual(properties["text_direction"]["default"], "ltr")
 		self.assertEqual(properties["density_hint"]["default"], "comfortable")
 		self.assertIsNone(properties["transaction_currency"]["default"])
@@ -259,6 +281,11 @@ class TestLocaleContract(unittest.TestCase):
 			("fallback_chain", []),
 			("fallback_chain", ["de-AT", "de-AT"]),
 			("fallback_chain", ["de_AT"]),
+			("formats", {}),
+			("formats", {**LOCALE_MIXED["formats"], "paper_size": "Legal"}),
+			("formats", {**LOCALE_MIXED["formats"], "first_day_of_the_week": "Saturday"}),
+			("formats", {**LOCALE_MIXED["formats"], "currency": "eur"}),
+			("formats", {**LOCALE_MIXED["formats"], "colour": "red"}),
 		):
 			self.assertFalse(
 				self.valid("Locale", {**LOCALE_MIXED, name: invalid_setting}), (name, invalid_setting)

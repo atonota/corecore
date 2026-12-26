@@ -12,7 +12,7 @@ The rule is in contracts/locale-and-notifications.md, section 3 (AJA-1776):
 
 `platform_core.locale_chain.resolve_locale_chain` applies this order for labels too.
 
-A value counts only when its language is open. For example `de` is skipped.
+A value counts only when its language is open. For example `pl` is skipped.
 The sender's language never chooses the email language.
 
 One event sends one email. The caller names the event with `event_key`. The event key and the
@@ -31,7 +31,7 @@ from platform_core.text_direction import with_root_direction
 
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
-OPEN_LANGUAGES = ("en", "tr")
+OPEN_LANGUAGES = ("en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es")
 DEFAULT_LOCALE = "en-GB"
 LOCALE_ORDER = ("recipient", "department", "tenant", "system", "default")
 
