@@ -125,14 +125,14 @@ class TenantEgressRequiredServicesTests(unittest.TestCase):
                         "support_press_url": "https://support-press.cc-p197.example.test:8443",
                         "audit_delivery_url": "https://audit.cc-p197.example.test/events",
                         "domain_verification_resolver": "https://cloudflare-dns.com/dns-query",
-                        "ai_trace_redis_url": "redis://:trace-secret@trace-redis.cc-p197.internal:6380/0",
+                        "ai_trace_redis_url": "redis://:trace-secret@trace-redis.cc-p197.test:6380/0",
                         "model_gateway_endpoints": {
                             "https://eu-model.cc-p197.example.test/v1": {
                                 "kind": "external",
                                 "region": "eu",
                             },
                             "https://gateway.cc-p197.example.test:7443": "external",
-                            "http://local-model.cc-p197.internal:11434/api": {
+                            "http://local-model.cc-p197.test:11434/api": {
                                 "kind": "local",
                                 "addresses": ["10.20.30.40"],
                             },
@@ -160,11 +160,11 @@ class TenantEgressRequiredServicesTests(unittest.TestCase):
                 ("support-press.cc-p197.example.test", 8443),
                 ("audit.cc-p197.example.test", 443),
                 ("cloudflare-dns.com", 443),
-                ("trace-redis.cc-p197.internal", 6380),
+                ("trace-redis.cc-p197.test", 6380),
                 ("tls-trace.cc-p197.example.test", 6379),
                 ("eu-model.cc-p197.example.test", 443),
                 ("gateway.cc-p197.example.test", 7443),
-                ("local-model.cc-p197.internal", 11434),
+                ("local-model.cc-p197.test", 11434),
                 ("glitchtip.cc-p197.example.test", 9444),
             ]
         )
@@ -354,9 +354,9 @@ class TenantEgressRequiredServicesTests(unittest.TestCase):
             {"mobile_identity_sync_url": "https://sync.cc-p197.example.test:0"},
             {"mobile_identity_sync_url": "https://sync.cc-p197.example.test:70000"},
             {"press_subscription_url": "https://press.cc-p197.example.test#frag"},
-            {"ai_trace_redis_url": "http://trace-redis.cc-p197.internal:6379/0"},
+            {"ai_trace_redis_url": "http://trace-redis.cc-p197.test:6379/0"},
             {"ai_trace_redis_url": "unix:///var/run/redis.sock"},
-            {"ai_trace_redis_url": "redis://trace-redis.cc-p197.internal:0/0"},
+            {"ai_trace_redis_url": "redis://trace-redis.cc-p197.test:0/0"},
             {"model_gateway_endpoints": ["https://eu-model.cc-p197.example.test"]},
             {"model_gateway_endpoints": {"https://eu-model.cc-p197.example.test": {"kind": "local"}}},
             {
@@ -371,7 +371,7 @@ class TenantEgressRequiredServicesTests(unittest.TestCase):
             },
             {
                 "model_gateway_endpoints": {
-                    "ws://local-model.cc-p197.internal:11434": {
+                    "ws://local-model.cc-p197.test:11434": {
                         "kind": "local",
                         "addresses": ["10.20.30.40"],
                     }
