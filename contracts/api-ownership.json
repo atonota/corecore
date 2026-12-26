@@ -2576,6 +2576,18 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.data_region.region_mismatches",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/data_region.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [

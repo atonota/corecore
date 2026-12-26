@@ -1573,3 +1573,9 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+The data region of this organization is not set up correctly.,Bu kurumun veri bölgesi doğru kurulmamış.,platform_core.data_region
+The target {0} is outside the data region {1} of this organization. Nothing was written.,{0} hedefi bu kurumun {1} veri bölgesinin dışında. Hiçbir şey yazılmadı.,platform_core.data_region
+The backup target of this organization is not set up correctly.,Bu kurumun yedek hedefi doğru kurulmamış.,platform_core.backup_target
+The backup target of this organization has no connection.,Bu kurumun yedek hedefine bağlantı yok.,platform_core.backup_target
+This organization has selected no backup target.,Bu kurum bir yedek hedefi seçmedi.,platform_core.backup_target
+Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target

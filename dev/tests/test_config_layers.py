@@ -45,6 +45,13 @@ class ConfigLayersTest(unittest.TestCase):
         self.assertNotIn("secret", result.stderr)
         self.assertNotIn("2525", result.stderr)
 
+    def test_data_region_belongs_to_the_site_layer(self):
+        accepted = self.audit({}, {"a.localhost": {"data_region": "tr"}})
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        rejected = self.audit({"data_region": "tr"}, {})
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn("common_site_config.json: data_region belongs in site_config.json", rejected.stderr)
+
     def test_rejects_cors_in_both_layers(self):
         result = self.audit({"allow_cors": "*"}, {"a.localhost": {"allow_cors": "*"}})
         self.assertEqual(result.returncode, 1)
