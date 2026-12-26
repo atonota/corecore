@@ -16,6 +16,8 @@ before_request = [
 	# CC-68: fix the site from the registered domain table before any hook reads site data.
 	# No fallback to the first site. Only the G-40 refusal and the clock run earlier.
 	"platform_core.net.site_routing.pin_request_site",
+	# CC-P196: keep the edge's X-Request-Id for logs, error tracking and outbound calls.
+	"platform_core.observability.request_id.remember_request_id",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -369,6 +371,8 @@ clear_cache = [
 ]
 
 doc_events = {
+	# CC-P196: an Error Log record keeps the request id of the edge in its metadata.
+	"Error Log": {"before_insert": ["platform_core.observability.request_id.add_to_error_log"]},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.

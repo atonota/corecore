@@ -99,6 +99,8 @@ class SubscriptionTest(unittest.TestCase):
 		self.post.assert_called_once_with(
 			"https://press.example.test/api/method/press.api.developer.marketplace.get_subscription_info",
 			json={"secret_key": self.press_key},
+			# CC-P196: no request id outside a request, so the header table is empty.
+			headers={},
 			timeout=3,
 			allow_redirects=False,
 		)

@@ -9,6 +9,14 @@ info:
     The service receives the event. Then it reads the current state of the user from Keycloak.
     It chooses the actions from this current state. So the result does not change even if the same event arrives twice.
 
+    ## Request id
+
+    Every endpoint accepts an optional `X-Request-Id` request header (CC-P196).
+    The tenant site sends the id that the edge gave to its own request.
+    The service writes the id at the end of each log line for that request.
+    The value has only letters, digits and hyphens, up to 128 characters. The service ignores any other value.
+    The header never changes the answer.
+
     ## Endpoint markers
 
     The status extension key tells whether the endpoint exists in code. It is the `x-` key that takes the value below.

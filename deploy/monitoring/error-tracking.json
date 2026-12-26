@@ -9,5 +9,6 @@
   "press_setting": "Press Settings.agent_sentry_dsn for the Press agent",
   "scrub": ["Authorization", "Cookie", "Set-Cookie", "X-Frappe-CSRF-Token", "email", "phone", "password", "api_key", "api_secret"],
   "shared_tags": ["X-Request-Id", "site", "env", "release_id"],
+  "request_id": "CC-P196: the edge writes a new X-Request-Id on every request and replaces the client's value. The tenant site tags errors and log lines with it and sends it to identity-sync and Press. Only letters, digits and hyphens count.",
   "not_sent_to": "marketing tools; X-Request-Id stays in logs and traces only"
 }
