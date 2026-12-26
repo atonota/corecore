@@ -19,12 +19,15 @@ import csv
 import json
 import re
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 CONTRACTS = Path(__file__).resolve().parents[1]
 ROOT = CONTRACTS.parent
 LOCALES = CONTRACTS / "locales.json"
+CURRENCIES = CONTRACTS / "currencies.json"
 MEASUREMENT_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "measurement_systems.json"
+CURRENCIES_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "currencies.json"
 CRITICAL = CONTRACTS / "critical_messages.json"
 TERMS = CONTRACTS / "terms_acceptance.schema.json"
 BILLING = CONTRACTS / "billing_identity.schema.json"
@@ -147,6 +150,37 @@ class MeasurementSystemsTest(unittest.TestCase):
         copy = load(MEASUREMENT_COPY)
         self.assertEqual(copy["default"], self.table["default"])
         self.assertEqual(copy["countries"], self.table["countries"])
+
+
+class CurrenciesContractTest(unittest.TestCase):
+    """ISO 4217 minor-unit digits and cash increments live in contracts/currencies.json (CC-P262)."""
+
+    def setUp(self):
+        self.contract = load(CURRENCIES)
+
+    def test_required_iso_4217_minor_units_and_cash_increments(self):
+        minor_units = self.contract["minor_units"]
+        self.assertEqual(minor_units["JPY"], 0)
+        self.assertEqual(minor_units["TRY"], 2)
+        self.assertEqual(minor_units["KWD"], 3)
+        self.assertEqual(minor_units["CHF"], 2)
+        self.assertEqual(self.contract["cash_increments"]["CHF"], "0.05")
+        for code, minor_digits in minor_units.items():
+            with self.subTest(code=code):
+                self.assertRegex(code, r"^[A-Z]{3}$")
+                self.assertIn(minor_digits, {0, 2, 3, 4})
+        for code, raw_step in self.contract["cash_increments"].items():
+            with self.subTest(cash_code=code):
+                self.assertIn(code, minor_units)
+                step = Decimal(raw_step)
+                minor = Decimal(1).scaleb(-minor_units[code])
+                self.assertGreater(step, 0)
+                self.assertEqual(step.quantize(minor), step)
+
+    def test_app_copy_matches_the_contract(self):
+        copy = load(CURRENCIES_COPY)
+        self.assertEqual(copy["minor_units"], self.contract["minor_units"])
+        self.assertEqual(copy["cash_increments"], self.contract["cash_increments"])
 
 
 class CriticalMessagesTest(unittest.TestCase):

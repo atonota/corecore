@@ -19,6 +19,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 REAL_FRAPPE = "frappe" in sys.modules or importlib.util.find_spec("frappe") is not None
+REAL_BABEL = "babel" in sys.modules or importlib.util.find_spec("babel") is not None
 
 
 class CC156Arena:
@@ -39,6 +40,10 @@ class ShellMoneyCase(unittest.TestCase):
 	"""Gives every case the shell API. Without a bench only the framework boundary is stood in."""
 
 	def setUp(self):
+		if not REAL_BABEL:
+			from platform_core.tests.test_cc_p262 import _build_babel_stand_in
+
+			self.enterContext(patch.dict(sys.modules, _build_babel_stand_in()))
 		if REAL_FRAPPE:
 			return
 		frappe_stand_in = types.ModuleType("frappe")
