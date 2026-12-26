@@ -198,8 +198,8 @@ class _KeyReusedError(_ValidationError):
 class FakeRecord:
 	"""Stands in for the inserted "PLT Payment Start" record. The secret sits in a password field."""
 
-	def __init__(self, data: dict) -> None:
-		self.data = dict(data)
+	def __init__(self, fields: dict) -> None:
+		self.data = dict(fields)
 		self.inserted = False
 
 	def insert(self, ignore_permissions=False):
@@ -253,7 +253,9 @@ class FakeIdempotencyLayer:
 		return render(record)
 
 
-class CCP359Test(unittest.TestCase):
+class BillingHarness(unittest.TestCase):
+	"""Calls the billing endpoints with a stood-in Frappe, a fake Press and a fake key layer."""
+
 	def setUp(self) -> None:
 		self.site_membership, self.billing = _load_modules()
 		self.press = FakePress()
@@ -291,7 +293,7 @@ class CCP359Test(unittest.TestCase):
 			_=lambda text, context=None: text,
 			throw=_throw,
 			msgprint=lambda text, **_kwargs: self.messages.append(text),
-			get_doc=lambda data: FakeRecord(data),
+			get_doc=lambda fields: FakeRecord(fields),
 			PermissionError=_PermissionError,
 			ValidationError=_ValidationError,
 		)
@@ -322,6 +324,9 @@ class CCP359Test(unittest.TestCase):
 			self.assertNotIn("cookies", call["extra"])
 			self.assertNotIn("user-session-id", repr(call))
 
+
+
+class CCP359Test(BillingHarness):
 	def test_contract_is_written_for_every_endpoint(self) -> None:
 		text = CONTRACT.read_text(encoding="utf-8")
 		for endpoint in self.billing.ENDPOINTS:

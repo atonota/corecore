@@ -24,7 +24,7 @@ from platform_core.identity import site_membership
 TRANSLATION_CONTEXT = "platform_core.billing"
 ADMIN_ROLES = frozenset({"System Manager", "Tenant Admin"})
 BASE_URL_SETTING = "press_subscription_url"
-SECRET_SETTING = "fc_communication_secret"
+SITE_CREDENTIAL_SETTING = "fc_communication_secret"
 PRESS_TIMEOUT_SECONDS = 5
 PDF_SIGNATURE = b"%PDF-"
 INVOICE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,139}")
@@ -131,8 +131,8 @@ class PressBillingClient:
 	) -> None:
 		self._conf_reader = conf_reader or (lambda: frappe.conf)
 		self._site_reader = site_reader or (lambda: _text(getattr(frappe.local, "site", "")))
-		# Looked up per call, so the module's `requests` stays the only network path.
-		self._http_post = http_post or (lambda *args, **kwargs: requests.post(*args, **kwargs))
+		# None means the module's `requests.post`, looked up per call in `_post`.
+		self._http_post = http_post
 
 	def _base_url(self) -> str | None:
 		base = _text(self._conf_reader().get(BASE_URL_SETTING))
@@ -146,14 +146,15 @@ class PressBillingClient:
 	def _post(self, method: str, payload: Mapping[str, Any]):
 		base = self._base_url()
 		site = self._site_reader()
-		if not base or not site or not _text(self._conf_reader().get(SECRET_SETTING)):
+		if not base or not site or not _text(self._conf_reader().get(SITE_CREDENTIAL_SETTING)):
 			raise PressUnreachableError("Press is not set up for this site.")
 		answered = True
 		try:
-			response = self._http_post(
+			post = self._http_post or requests.post
+			response = post(
 				f"{base}/api/method/{method}",
 				json=dict(payload),
-				headers={"X-Site": site, "X-Site-Token": _text(self._conf_reader().get(SECRET_SETTING))},
+				headers={"X-Site": site, "X-Site-Token": _text(self._conf_reader().get(SITE_CREDENTIAL_SETTING))},
 				timeout=PRESS_TIMEOUT_SECONDS,
 				allow_redirects=False,
 			)
