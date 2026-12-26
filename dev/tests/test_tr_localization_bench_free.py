@@ -8,6 +8,7 @@ from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parents[2] / "apps" / "tr_localization" / "tests"
 BENCH_FREE_MODULES = (
+    "test_cc_p250",
     "test_exchange_import",
     "test_install_permissions",
     "test_localization",

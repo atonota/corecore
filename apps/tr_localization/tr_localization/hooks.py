@@ -10,6 +10,7 @@ after_install = "tr_localization.install.after_install"
 after_migrate = "tr_localization.install.after_migrate"
 
 doc_events = {
+    "Company": {"on_update": "tr_localization.company.install_tax_templates"},
     "Address": {"validate": "tr_localization.address.validate_address"},
 }
 
