@@ -3,6 +3,9 @@
 CC-P208 (G-20): the VAT fields of the invoice and the VAT rate of "Press Settings" are installed here
 too. ``press_tr.invoice_tax.InvoiceVat`` fills the invoice fields.
 
+CC-P217 (G-25): the Turkish lira team limit fields of "Press Settings" and the Turkish lira budget
+alert field of "Team" are installed here too. ``press_tr.team_limits`` reads them.
+
 ``press_tr.exchange_rates.set_invoice_rate`` fills these fields once, when the invoice leaves
 Draft. No Turkish lira price field is created on Site Plan: plan prices stay in US dollars.
 """
@@ -76,6 +79,35 @@ def sync_invoice_fields():
 					"label": "VAT Percentage",
 					"insert_after": "gst_percentage",
 					"description": "VAT percentage for Turkish lira invoices of teams in Türkiye.",
+				},
+				{
+					"fieldname": "try_team_spending_limit",
+					"fieldtype": "Currency",
+					"label": "Team Spending Limit (TRY)",
+					"options": "TRY",
+					"insert_after": "vat_percentage",
+					"description": "Spending limit of a new team in Türkiye, in Turkish lira. "
+					"The team gets its US dollar value at the rate of the day.",
+				},
+				{
+					"fieldname": "try_budget_alert_threshold",
+					"fieldtype": "Currency",
+					"label": "Budget Alert Threshold (TRY)",
+					"options": "TRY",
+					"insert_after": "try_team_spending_limit",
+					"description": "Monthly budget alert amount of a new team in Türkiye, in Turkish lira. "
+					"The team gets its US dollar value at the rate of the day.",
+				},
+			],
+			"Team": [
+				{
+					"fieldname": "budget_alert_threshold_try",
+					"fieldtype": "Currency",
+					"label": "Monthly Alert Limit (TRY)",
+					"options": "TRY",
+					"insert_after": "monthly_alert_threshold",
+					"description": "Monthly budget alert amount in Turkish lira. "
+					"Monthly Alert Limit gets its US dollar value at the rate of the day.",
 				},
 			],
 		}

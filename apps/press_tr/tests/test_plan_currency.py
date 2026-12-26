@@ -86,7 +86,8 @@ class InvoiceSchemaTest(unittest.TestCase):
 		self.schema.sync_invoice_fields()
 		fields = self.fields.call_args.args[0]
 		# CC-P208 adds the VAT fields of the invoice and the VAT rate of Press Settings.
-		self.assertEqual(list(fields), ["Invoice", "Press Settings"])
+		# CC-P217 adds the Turkish lira team limit fields of Press Settings and Team.
+		self.assertEqual(list(fields), ["Invoice", "Press Settings", "Team"])
 		names = [field["fieldname"] for field in fields["Invoice"]]
 		self.assertEqual(
 			names,
@@ -121,7 +122,11 @@ class LiraPricingHooksTest(unittest.TestCase):
 		self.assertIn(
 			"press_tr.pricing.require_usd_equivalent", self.hooks.doc_events["Site Plan"]["validate"]
 		)
-		self.assertEqual(self.hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
+		# The currency is set first. CC-P217 then sets the lira spending limit.
+		self.assertEqual(
+			self.hooks.doc_events["Team"]["before_insert"],
+			["press_tr.pricing.set_team_currency", "press_tr.team_limits.set_new_team_limits"],
+		)
 
 	def test_invoice_fields_are_created_on_install_and_migrate(self):
 		entry = "press_tr.invoice_schema.sync_invoice_fields"
