@@ -280,6 +280,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Returns dead-letter backlog and reconciliation metrics in Prometheus text format.
+      description: |
+        The source is task CC-P194. Monitoring scrapes this endpoint to observe undelivered events waiting in `dead_letters` and the freshness of reconciliation.
+
+        The response uses the Prometheus text exposition format (`text/plain; version=0.0.4; charset=utf-8`) and exposes three gauges:
+        `identity_sync_dead_letters` with label `state` (`failed` and `unknown`) gives the current number of open undelivered events in each state.
+        `identity_sync_dead_letter_oldest_age_seconds` gives the age in seconds of the oldest open event in `dead_letters`, or `0` when the queue is empty.
+        `identity_sync_reconcile_last_success_timestamp_seconds` gives the Unix timestamp in seconds (UTC) of the last approved `reconcile` execution that finished without failed or unknown actions, or `0` when none has succeeded yet.
+
+        The endpoint takes no query parameter and no request body. It changes no record and returns no personal data, user identifier, email or team name.
+
+        Only clients in `IDENTITY_SYNC_OPERATOR_AZP` can call this endpoint. Unauthenticated requests get 401. Tenant, preview and Press clients get 403. The endpoint stays on the internal service network and is never exposed on the public edge proxy.
+      x-durum: uygulandi
+      x-yikici: false
+      x-yurutme: yalniz-okur
+      x-ai-tool: false
+      security:
+        - serviceToken: []
+      responses:
+        "200":
+          description: Current dead-letter counts by state, oldest open event age and last successful reconciliation timestamp in Prometheus text format.
+          content:
+            "text/plain; version=0.0.4":
+              schema:
+                $ref: "#/components/schemas/PrometheusMetrics"
+        "400":
+          description: The request is invalid. For example, a query parameter or a request body was sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /v1/events:
     post:
       operationId: postEvent
@@ -1328,6 +1366,11 @@ components:
         status:
           type: string
           const: ok
+    PrometheusMetrics:
+      type: string
+      minLength: 1
+      pattern: "^# HELP identity_sync_dead_letters "
+      description: Prometheus text exposition document (version 0.0.4) carrying the dead-letter count gauges by state, the oldest open dead-letter age in seconds and the last successful reconciliation Unix timestamp in seconds (UTC).
     ResourceId:
       type: string
       pattern: "^[A-Za-z0-9_-]{1,128}$"

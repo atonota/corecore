@@ -100,6 +100,18 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. En çok işlemci kullanan container'ı bulun.
 2. Çekirdek payları doğrulanmadı. Ölçümü `docs/dagitim/ortamlar.md` belgesine yazın.
 
+### `IdentitySyncDeadLetterBacklog`
+
+1. Operatör istemcisiyle `GET /v1/dead-letters` ucundan bekleyen olayların durumunu (`failed` ya da `unknown`) ve hata adımlarını okuyun.
+2. Hata veren Press ya da kiracı hedefinin ayakta olduğunu denetleyin.
+3. Hedef düzeldikten sonra `replay-dead-letters` önizlemesini alın ve onaylı yeniden işletmeyi çalıştırın.
+
+### `IdentitySyncDeadLetterStale`
+
+1. `IdentitySyncDeadLetterBacklog` adımlarıyla en eski açık olayı ve durumunu inceleyin.
+2. Kayıt `unknown` durumundaysa önce hedef sitede yazmanın tamamlanıp tamamlanmadığını doğrulayın.
+3. Hedefi doğruladıktan sonra onaylı `replay-dead-letters --include-unknown` ya da `reconcile` akışıyla kuyruğu temizleyin.
+
 ## Doğrulama
 
 1. Uyarı izleme sisteminde kapanmalıdır.

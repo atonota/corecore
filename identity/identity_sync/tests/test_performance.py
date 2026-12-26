@@ -45,6 +45,7 @@ class MeasurementTest(unittest.TestCase):
             kinds,
             {
                 "GET /healthz": ("read", 500),
+                "GET /metrics": ("read", 500),
                 "POST /v1/events": ("write", 1000),
                 "POST /v1/reconcile (preview)": ("read", 500),
                 "POST /v1/reconcile (execute)": ("write", 1000),

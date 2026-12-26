@@ -23,11 +23,13 @@ import socket
 import sqlite3
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from identity_sync.app import App
 from identity_sync.auth import TokenRejected, Verifier
+from identity_sync.metrics import PROMETHEUS_CONTENT_TYPE, MetricsExporter
 from identity_sync.events import (
     ACCOUNT_DELETION,
     REQUEST_KIND,
@@ -87,6 +89,12 @@ class _Forbidden(Exception):
 
 class _ApprovalUsed(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class _TextPayload:
+    text: str
+    content_type: str = PROMETHEUS_CONTENT_TYPE
 
 
 class _DeadlineReader(io.RawIOBase):
@@ -210,9 +218,10 @@ class _RateLimiter:
 class _Api:
     """Endpoint application logic, independent of HTTP details."""
 
-    def __init__(self, app: App) -> None:
+    def __init__(self, app: App, *, metrics: MetricsExporter | None = None) -> None:
         self._app = app
         self._settings = app.settings
+        self._metrics = metrics if metrics is not None else MetricsExporter(app.store)
         self._platforms = login_reads.CatalogCache(
             self._load_platforms, seconds=LOGIN_PROVIDER_CACHE_SECONDS, clock=time.monotonic
         )
@@ -272,6 +281,14 @@ class _Api:
         # One row more than asked tells whether another page exists.
         letters = self._app.store.dead_letters(limit=limit + 1, offset=offset)
         return 200, _paged("dead_letters", [self._app.processor.listed(letter) for letter in letters], limit, offset)
+
+    def get_metrics(self, query: Query, body: bytes, azp: str) -> Reply:
+        """Expose dead-letter backlog and reconciliation gauges in Prometheus text format."""
+        if query or body:
+            raise _BadRequest
+        rendered_metrics = self._metrics.render_prometheus()
+        _LOG.info("read operation=read_metrics azp=%s outcome=executed", azp)
+        return 200, _TextPayload(rendered_metrics)
 
     # --- write endpoints: previews for callers, execution only through the approval layer ---
 
@@ -890,6 +907,7 @@ def make_server(
         "/v1/trial-signups": settings.trial_azp,
     }
     operator_routes = {
+        "/metrics",
         "/v1/reconcile",
         "/v1/dead-letters/replay",
         "/v1/deletions/replay",
@@ -898,6 +916,7 @@ def make_server(
     }
     methods = {
         "/healthz": "GET",
+        "/metrics": "GET",
         "/v1/events": "POST",
         "/v1/deletion-outcomes": "GET",
         **{path: route[0] for path, route in token_routes.items()},
@@ -931,10 +950,15 @@ def make_server(
 
         def do_GET(self) -> None:
             status, body = self._guarded()
-            raw = json.dumps(body).encode("utf-8")
+            if isinstance(body, _TextPayload):
+                raw = body.text.encode("utf-8")
+                content_type = body.content_type
+            else:
+                raw = json.dumps(body).encode("utf-8")
+                content_type = "application/json"
             self.connection.settimeout(request_timeout)
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -997,6 +1021,8 @@ def make_server(
                 return 403, {"error": "forbidden"}
             if resolve is not None:
                 return api.post_resolve_operation(resolve.group(1), body, azp)
+            if path == "/metrics":
+                return api.get_metrics(query, body, azp)
             if path == "/v1/deletion-outcomes":
                 return api.get_deletion_outcomes(query, body, azp)
             if path in list_routes:

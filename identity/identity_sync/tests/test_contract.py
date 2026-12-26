@@ -36,7 +36,9 @@ def response_schema(method: str, path: str, status: int) -> dict:
     response = operations()[(method, path)]["responses"][str(status)]
     if "$ref" in response:
         response = CONTRACT["components"]["responses"][response["$ref"].rsplit("/", 1)[-1]]
-    return response["content"]["application/json"]["schema"]
+    content = response["content"]
+    media = content.get("application/json") or next(iter(content.values()))
+    return media["schema"]
 
 
 def request_schema(method: str, path: str) -> dict:
@@ -45,7 +47,7 @@ def request_schema(method: str, path: str) -> dict:
 
 class DocumentationTest(unittest.TestCase):
     def test_contract_lists_operations(self) -> None:
-        self.assertEqual(len(operations()), 17)
+        self.assertEqual(len(operations()), 18)
 
     def test_every_operation_is_documented(self) -> None:
         # Every endpoint has a summary, description and destructive-action flag (`docs/sozlesmeler.md`, section 10).
@@ -272,6 +274,23 @@ class SchemaTest(ServerCase):
 
     def test_health(self) -> None:
         self.assert_response(self.call("GET", "/healthz"), "GET", "/healthz", 200)
+
+    def test_metrics(self) -> None:
+        import http.client
+
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            connection.request("GET", "/metrics", headers=self.bearer(OPERATOR_TOKEN))
+            reply = connection.getresponse()
+            metrics_text = reply.read().decode("utf-8")
+            metrics_status = reply.status
+        finally:
+            connection.close()
+        metrics_body = self.assert_response((metrics_status, metrics_text), "GET", "/metrics", 200)
+        self.assertIsInstance(metrics_body, str)
+        self.assert_response(self.call("GET", "/metrics?state=failed", None, self.bearer(OPERATOR_TOKEN)), "GET", "/metrics", 400)
+        self.assert_response(self.call("GET", "/metrics", None, self.bearer(PREVIEW_TOKEN)), "GET", "/metrics", 403)
+        self.assert_response(self.call("GET", "/metrics"), "GET", "/metrics", 401)
 
     def test_event_envelope_and_results(self) -> None:
         self.assert_request(EVENT, "POST", "/v1/events")

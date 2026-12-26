@@ -1652,3 +1652,28 @@ The replay result of one deletion ledger entry. It carries the keyed job id and 
 The keyed digest identifier of the account deletion job (`del-...`).,Hesap silme işinin anahtarlı özet kimliğidir (`del-...`).,identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.event_id.description
 "The ledger deletion time in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).","Defterdeki UTC silme zamanıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).",identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.deleted_at.description
 "The team recorded in the deletion ledger, or an empty string when the account had no team.","Silme defterine kaydedilen takımdır; hesabın takımı yoksa boş metindir.",identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.team.description
+Returns dead-letter backlog and reconciliation metrics in Prometheus text format.,Bekleme kuyruğu birikmesini ve mutabakat ölçümlerini Prometheus metin biçiminde döner.,identity_sync.openapi.yaml: paths./metrics.get.summary
+"The source is task CC-P194. Monitoring scrapes this endpoint to observe undelivered events waiting in `dead_letters` and the freshness of reconciliation.
+
+The response uses the Prometheus text exposition format (`text/plain; version=0.0.4; charset=utf-8`) and exposes three gauges:
+`identity_sync_dead_letters` with label `state` (`failed` and `unknown`) gives the current number of open undelivered events in each state.
+`identity_sync_dead_letter_oldest_age_seconds` gives the age in seconds of the oldest open event in `dead_letters`, or `0` when the queue is empty.
+`identity_sync_reconcile_last_success_timestamp_seconds` gives the Unix timestamp in seconds (UTC) of the last approved `reconcile` execution that finished without failed or unknown actions, or `0` when none has succeeded yet.
+
+The endpoint takes no query parameter and no request body. It changes no record and returns no personal data, user identifier, email or team name.
+
+Only clients in `IDENTITY_SYNC_OPERATOR_AZP` can call this endpoint. Unauthenticated requests get 401. Tenant, preview and Press clients get 403. The endpoint stays on the internal service network and is never exposed on the public edge proxy.
+","Kaynak CC-P194 görevidir. İzleme sistemi, `dead_letters` tablosunda bekleyen teslim edilemeyen olayları ve mutabakatın güncelliğini görmek için bu ucu okur.
+
+Yanıt Prometheus metin sunum biçimini (`text/plain; version=0.0.4; charset=utf-8`) kullanır ve üç ölçüm verir:
+`state` (`failed` ve `unknown`) etiketli `identity_sync_dead_letters`, her durumdaki açık teslim edilemeyen olay sayısını verir.
+`identity_sync_dead_letter_oldest_age_seconds`, `dead_letters` tablosundaki en eski açık olayın saniye cinsinden yaşını verir; kuyruk boşsa `0` döner.
+`identity_sync_reconcile_last_success_timestamp_seconds`, başarısız ya da belirsiz adım bırakmadan biten son onaylı `reconcile` yürütmesinin saniye cinsinden Unix zamanını (UTC) verir; henüz başarılı mutabakat yoksa `0` döner.
+
+Uç sorgu alanı ve istek gövdesi almaz. Hiçbir kaydı değiştirmez ve kişisel veri, kullanıcı kimliği, e-posta ya da takım adı döndürmez.
+
+Ucu yalnız `IDENTITY_SYNC_OPERATOR_AZP` listesindeki istemciler çağırabilir. Belirteçsiz istekler 401 alır. Kiracı, önizleme ve Press istemcileri 403 alır. Uç iç servis ağında kalır ve genel kenar vekiline açılmaz.
+",identity_sync.openapi.yaml: paths./metrics.get.description
+"Current dead-letter counts by state, oldest open event age and last successful reconciliation timestamp in Prometheus text format.","Durumlarına göre güncel teslim edilemeyen olay sayıları, en eski açık olayın yaşı ve son başarılı mutabakat zamanı (Prometheus metin biçiminde).",identity_sync.openapi.yaml: paths./metrics.get.responses.200.description
+"The request is invalid. For example, a query parameter or a request body was sent.","İstek geçersizdir. Örneğin sorgu alanı ya da istek gövdesi gönderilmiştir.",identity_sync.openapi.yaml: paths./metrics.get.responses.400.description
+"Prometheus text exposition document (version 0.0.4) carrying the dead-letter count gauges by state, the oldest open dead-letter age in seconds and the last successful reconciliation Unix timestamp in seconds (UTC).","Durumlarına göre teslim edilemeyen olay sayısı ölçümlerini, en eski açık olayın saniye cinsinden yaşını ve son başarılı mutabakatın saniye cinsinden Unix zamanını (UTC) taşıyan Prometheus metin belgesi (sürüm 0.0.4).",identity_sync.openapi.yaml: components.schemas.PrometheusMetrics.description

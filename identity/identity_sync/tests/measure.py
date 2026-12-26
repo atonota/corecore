@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import http.client
 import json
 import math
 import sys
@@ -266,6 +267,22 @@ class _Bench:
     def list_dead_letters(self) -> Callable[[], int]:
         return self.call("GET", "/v1/dead-letters", None, OPERATOR)
 
+    def read_metrics(self) -> Callable[[], int]:
+        port = self.httpd.server_address[1]
+        headers = {"Authorization": f"Bearer token-of-{OPERATOR}"}
+
+        def scrape() -> int:
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+            try:
+                connection.request("GET", "/metrics", headers=headers)
+                reply = connection.getresponse()
+                reply.read()
+                return reply.status
+            finally:
+                connection.close()
+
+        return scrape
+
     def preview_replay(self) -> Callable[[], int]:
         return self.call("POST", "/v1/dead-letters/replay", {"dry_run": True}, OPERATOR)
 
@@ -409,7 +426,7 @@ def run(
     write_limit_ms: float = WRITE_LIMIT_MS,
 ) -> dict[str, object]:
     # Every row costs samples + concurrency requests. A row with an execute form costs a preview too.
-    bench = _Bench(users, requests_needed=30 * (samples + concurrency))
+    bench = _Bench(users, requests_needed=32 * (samples + concurrency))
     try:
         store = bench.stack.app.store
         plan: list[tuple[str, str, Callable[[], Callable[[], int]]]] = [
@@ -428,6 +445,7 @@ def run(
             bench.queue_event()
             bench.open_operation()
         filled = [
+            ("GET /metrics", "read", bench.read_metrics),
             ("GET /v1/dead-letters", "read", bench.list_dead_letters),
             ("GET /v1/operations", "read", bench.list_operations),
             ("POST /v1/dead-letters/replay (preview)", "read", bench.preview_replay),

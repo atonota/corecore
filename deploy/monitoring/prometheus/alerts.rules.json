@@ -139,6 +139,33 @@
           }
         }
       ]
+    },
+    {
+      "name": "identity_sync",
+      "rules": [
+        {
+          "alert": "IdentitySyncDeadLetterBacklog",
+          "expr": "sum by (env, instance) (identity_sync_dead_letters) > 0",
+          "for": "10m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "identity-sync has undelivered events waiting in {{ $labels.env }} on {{ $labels.instance }}.",
+            "description": "One or more Keycloak or account deletion events failed delivery and remain open in dead_letters for 10 minutes.",
+            "runbook_url": "deploy/runbooks/alerts.md#identitysyncdeadletterbacklog"
+          }
+        },
+        {
+          "alert": "IdentitySyncDeadLetterStale",
+          "expr": "identity_sync_dead_letter_oldest_age_seconds > 3600",
+          "for": "5m",
+          "labels": {"severity": "critical"},
+          "annotations": {
+            "summary": "Oldest open identity-sync dead letter in {{ $labels.env }} is older than 1 hour.",
+            "description": "An undelivered event in dead_letters has waited more than 3600 seconds without a successful replay.",
+            "runbook_url": "deploy/runbooks/alerts.md#identitysyncdeadletterstale"
+          }
+        }
+      ]
     }
   ]
 }
