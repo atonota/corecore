@@ -122,6 +122,8 @@ class FakePress:
 	# frappe.get_all
 
 	def get_all(self, doctype, filters=None, pluck=None, **kwargs):
+		if doctype == "Site":
+			return []
 		if doctype == "Team Member":
 			if filters.get("parenttype") != "Team":
 				raise AssertionError(filters)
@@ -242,6 +244,7 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.cache_cleared = []
 		framework.db = SimpleNamespace(
 			get_value=self.press.get_value,
+			get_single_value=lambda dt, field: 30,
 			set_value=self.press.set_value,
 			delete=self.press.delete,
 			after_commit=SimpleNamespace(add=lambda callback: self.press.after_commit.append(callback)),

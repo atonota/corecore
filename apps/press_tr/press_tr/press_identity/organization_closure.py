@@ -2,11 +2,14 @@
 """CC-30: a closed organization stops new sign-ins and its open sessions.
 
 identity-sync sends the closure event to ``press_tr.api.identity.close_organization``. Press keeps
-the organization as a disabled Team (``enabled = 0``). Its data, members and records stay. Only
-access stops: the sessions of people with no other open organization are revoked, sign-in is
+the organization as a disabled Team (``enabled = 0``). Sites are archived after offsite backup.
+Access stops: the sessions of people with no other open organization are revoked, sign-in is
 refused, and a request with a remaining session is refused. People who also belong to another
 open organization keep their sessions for that organization. One closure record keeps the result.
 """
+
+import json
+from datetime import timedelta
 
 import frappe
 from frappe import _
@@ -140,7 +143,6 @@ class OrganizationClosure:
 		self.clock = clock
 
 	def close(self, team: str, organization_id: str) -> dict:
-		# Retention rules decide when data is deleted. A closure only stops access.
 		was_open = bool(frappe.db.get_value("Team", team, "enabled"))
 		frappe.db.set_value("Team", team, "enabled", 0)
 		revoked, kept = 0, 0
@@ -162,20 +164,7 @@ class OrganizationClosure:
 			["name", "revoked_session_count", "kept_member_count"],
 			as_dict=True,
 		)
-		if existing and was_open:
-			# The team was opened again after an earlier closure. This is a new closure.
-			frappe.db.set_value(
-				CLOSURE_DOCTYPE,
-				existing.name,
-				{
-					"organization_id": organization_id,
-					"closed_at": self.clock(),
-					"revoked_session_count": revoked,
-					"kept_member_count": kept,
-				},
-			)
-			return self.summary(team, existing.name, revoked, kept, repeated=False)
-		if existing:
+		if existing and not was_open:
 			# A repeated event keeps the first record. It adds only sessions that it revoked now.
 			if revoked:
 				frappe.db.set_value(
@@ -185,19 +174,35 @@ class OrganizationClosure:
 					existing.revoked_session_count + revoked,
 				)
 			return self.summary(team, existing.name, revoked, kept, repeated=True)
-		doc = frappe.get_doc(
-			{
-				"doctype": CLOSURE_DOCTYPE,
-				"team": team,
-				"organization_id": organization_id,
-				"closed_at": self.clock(),
-				"revoked_session_count": revoked,
-				"kept_member_count": kept,
-			}
-		)
-		# ignore-permissions: a verified identity-sync closure writes the internal closure record of the team it closed.
-		doc.insert(ignore_permissions=True)
-		return self.summary(team, doc.name, revoked, kept, repeated=False)
+		closed_at = self.clock()
+		field = "custom_ptr_closure_retention_days"
+		days = frappe.db.get_single_value("Press Settings", field)
+		if not days:
+			days = frappe.get_meta("Press Settings").get_field(field).default
+		if int(days) <= 0:
+			frappe.throw(_("Set a positive closure retention period.", context="press_tr"))
+		# list-limit: only sites owned by this team at closure.
+		sites = frappe.get_all("Site", filters={"team": team, "status": ["!=", "Archived"]}, pluck="name")
+		values = {
+			"organization_id": organization_id,
+			"closed_at": closed_at,
+			"delete_on": closed_at.date() + timedelta(days=int(days)),
+			"pending_backups": json.dumps(dict.fromkeys(sites)),
+			"revoked_session_count": revoked,
+			"kept_member_count": kept,
+		}
+		if existing:
+			# Reopening must not lift a legal hold.
+			frappe.db.set_value(CLOSURE_DOCTYPE, existing.name, values)
+			record = existing.name
+		else:
+			doc = frappe.get_doc({"doctype": CLOSURE_DOCTYPE, "team": team, "legal_hold": 0, **values})
+			# ignore-permissions: verified identity-sync writes an internal closure record.
+			doc.insert(ignore_permissions=True)
+			record = doc.name
+		for site in sites:
+			frappe.enqueue(process_site, team=team, site=site, start=True, enqueue_after_commit=True)
+		return self.summary(team, record, revoked, kept, repeated=False)
 
 	@staticmethod
 	def summary(team: str, record: str, revoked: int, kept: int, *, repeated: bool) -> dict:
@@ -209,3 +214,89 @@ class OrganizationClosure:
 			"kept_members": kept,
 			"repeated": repeated,
 		}
+
+
+def on_remote_file(doc, method=None):
+	"""Press links Remote Files with db.set_value, after insertion and before commit."""
+	if doc.site:
+		queue_completion(doc.site)
+
+
+def on_backup_update(doc, method=None):
+	if doc.status == "Failure":
+		queue_completion(doc.site)
+
+
+def queue_completion(site):
+	team = frappe.db.get_value("Site", site, "team")
+	if team:
+		row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, ["pending_backups"], as_dict=True)
+		if row and json.loads(row.pending_backups or "{}").get(site):
+			frappe.enqueue(process_site, team=team, site=site, enqueue_after_commit=True)
+
+
+def process_site(team: str, site: str, start: bool = False):
+	"""Serialize with reopen and other file notifications. Only consume our own backup."""
+	if frappe.db.get_value("Team", team, "enabled", for_update=True) != 0:
+		return
+	row = frappe.db.get_value(
+		CLOSURE_DOCTYPE, {"team": team}, ["name", "pending_backups"], as_dict=True, for_update=True
+	)
+	if not row:
+		return
+	pending = json.loads(row.pending_backups or "{}")
+	if site not in pending or start != (pending[site] is None):
+		return
+	document = frappe.get_doc("Site", site, for_update=True)
+	if document.team != team or document.status == "Archived":
+		return
+	# The identity-sync account cannot create Site Backup records. Run Press operations
+	# only inside this private worker, after locking the closed team and its site.
+	previous = frappe.session.user
+	try:
+		frappe.set_user("Administrator")
+		archive = ClosureArchive(document)
+		if start:
+			pending[site] = archive.start_backup()
+		elif archive.finish(frappe.get_doc("Site Backup", pending[site])):
+			del pending[site]
+		else:
+			return
+		frappe.db.set_value(CLOSURE_DOCTYPE, row.name, "pending_backups", json.dumps(pending))
+	finally:
+		frappe.set_user(previous)
+
+
+class ClosureArchive:
+	"""Use Press's Site API. A submitted backup is not yet a verified copy."""
+
+	def __init__(self, site):
+		self.site = site
+
+	def start_backup(self) -> str:
+		try:
+			return self.site.backup(with_files=True, offsite=True, force=True).name
+		except Exception:
+			# Let the worker roll back any partially created Press records.
+			frappe.log_error(title="Organization closure backup failed", message=self.site.name)
+			raise
+
+	def finish(self, backup) -> bool:
+		if backup.status in ("Pending", "Running"):
+			return False
+		if (
+			backup.site == self.site.name
+			and backup.status == "Success"
+			and backup.offsite
+			and backup.with_files
+			and backup.files_availability == "Available"
+			and backup.remote_database_file
+			and backup.remote_private_file
+			and backup.remote_public_file
+		):
+			self.site.archive(reason=CLOSURE_REASON, create_offsite_backup=False)
+		else:
+			frappe.log_error(
+				title="Organization closure backup failed", message=f"{self.site.name}: {backup.name}"
+			)
+		return True
