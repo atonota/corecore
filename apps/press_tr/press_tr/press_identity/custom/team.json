@@ -14,6 +14,24 @@
       "length": 255,
       "read_only": 1,
       "unique": 1
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Team-is_efatura_taxpayer",
+      "dt": "Team",
+      "fieldname": "is_efatura_taxpayer",
+      "fieldtype": "Check",
+      "label": "e-Invoice Taxpayer",
+      "insert_after": "custom_ptr_keycloak_org_id"
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Team-kep_address",
+      "dt": "Team",
+      "fieldname": "kep_address",
+      "fieldtype": "Data",
+      "label": "KEP Address",
+      "insert_after": "is_efatura_taxpayer"
     }
   ],
   "property_setters": [

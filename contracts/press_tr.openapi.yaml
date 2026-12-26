@@ -218,7 +218,7 @@ paths:
       x-frappe-original: [billing.start_plan_checkout]
       operationId: startPlanCheckout
       summary: Start the card payment of one paid plan for your team.
-      description: The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.
+      description: The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Payment requires a saved billing address in the same country as the team. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.
       security:
         - pressSession: []
       parameters:
