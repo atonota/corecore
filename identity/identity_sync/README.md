@@ -49,6 +49,7 @@ Komutları `identity/identity_sync` klasöründe çalıştırın. Her komut elle
 | `python3 -m identity_sync resolve-operation` | Yarıda kalan bir işi kapatır. | `POST /v1/operations/<kimlik>/resolve` |
 | `python3 -m identity_sync dead-letters` | Bekleme kuyruğunu listeler. | `GET /v1/dead-letters` |
 | `python3 -m identity_sync replay-dead-letters` | Bekleyen olayları bir kez yeniden işler. | `POST /v1/dead-letters/replay` |
+| `python3 -m identity_sync replay-deletions --since <UTC>` | Silme defterindeki tamamlanmış silmeleri verilen zamandan itibaren yeniden uygular. | `POST /v1/deletions/replay` |
 
 `replay-dead-letters` komutu varsayılan olarak yalnız önizler. Yürütme için şu sırayı izleyin:
 
@@ -472,6 +473,8 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | `GET /v1/dead-letters` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/dead-letters/replay`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/dead-letters/replay`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |
+| `POST /v1/deletions/replay`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
+| `POST /v1/deletions/replay`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |
 | `GET /v1/operations` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/operations/{kimlik}/resolve` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/invitations`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
