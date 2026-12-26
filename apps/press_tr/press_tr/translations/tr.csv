@@ -618,3 +618,10 @@ A System Manager with read permission on the company and on PTR Deletion History
 Name of the company (Press Team) whose deletion history is requested.,Silme geçmişi istenen kurumun (Press Team) adı.,press_tr.openapi
 "The caller lacks System Manager role, company read permission or history read permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum okuma izni veya geçmiş okuma izni yok.",press_tr.openapi
 The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.openapi
+VAT,KDV,Invoice
+VAT Rate,KDV Oranı,Invoice
+VAT percentage used on this invoice. Zero when no VAT applies.,Bu faturada kullanılan KDV oranıdır. KDV yoksa değer sıfırdır.,Invoice
+VAT added to the amount due of a Turkish team's Turkish lira invoice.,Türkiye'deki takımın Türk lirası faturasına eklenen KDV tutarıdır.,Invoice
+VAT Percentage,KDV Oranı,Press Settings
+VAT percentage for Turkish lira invoices of teams in Türkiye.,Türkiye'deki takımların Türk lirası faturalarında kullanılan KDV oranıdır.,Press Settings
+Set the VAT percentage in Press Settings.,Press ayarlarında KDV oranını girin.,press_tr
