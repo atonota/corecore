@@ -31,9 +31,16 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from identity_sync.deadline import bounded, bounded_for_records, remaining
 from identity_sync.events import JOB_TYPES, REQUEST_KIND, USER_REMOVED_TYPES, Event
+
+MAX_DELETION_OUTCOMES = 1000
+
+
+def _utc_timestamp(unix_seconds: float) -> str:
+    return datetime.fromtimestamp(int(unix_seconds), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS processed_events (
@@ -83,6 +90,32 @@ CREATE TABLE IF NOT EXISTS used_approvals (
     operation TEXT NOT NULL,
     used_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS team_memberships (
+    subject TEXT NOT NULL,
+    organization_id TEXT NOT NULL,
+    team TEXT NOT NULL,
+    PRIMARY KEY (subject, organization_id)
+);
+CREATE TABLE IF NOT EXISTS tenant_teams (
+    organization_alias TEXT PRIMARY KEY,
+    team TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pending_deletion_teams (
+    job_id TEXT NOT NULL,
+    team TEXT NOT NULL,
+    deleted_count INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (job_id, team)
+);
+CREATE TABLE IF NOT EXISTS deletion_outcomes (
+    operation_id TEXT NOT NULL,
+    team TEXT NOT NULL,
+    deleted_at TEXT NOT NULL,
+    deleted_count INTEGER NOT NULL,
+    created_at REAL NOT NULL,
+    PRIMARY KEY (operation_id, team)
+);
+CREATE INDEX IF NOT EXISTS idx_deletion_outcomes_team
+    ON deletion_outcomes (team, created_at, operation_id);
 """
 
 STATES = ("failed", "unknown")
@@ -447,20 +480,102 @@ class Store:
         queued event of that user. Either the job is finished and no record names the user, or
         neither happened and a retry does both. A finished job can never leave the id behind.
         """
+        now = self._clock()
         with self._transaction(bound="record"):
             self._db.execute(
                 "INSERT OR IGNORE INTO processed_events (event_id, status, processed_at) VALUES (?, ?, ?)",
-                (event_id, status, self._clock()),
+                (event_id, status, now),
             )
             self._db.execute("DELETE FROM dead_letters WHERE event_id = ?", (event_id,))
             self._db.execute("DELETE FROM job_repeats WHERE job_id = ?", (event_id,))
             if forget_subject:
+                member_teams = [
+                    str(team_row[0])
+                    for team_row in self._db.execute(
+                        "SELECT DISTINCT team FROM team_memberships WHERE subject = ?",
+                        (forget_subject,),
+                    ).fetchall()
+                ]
+                pending_rows = self._db.execute(
+                    "SELECT COALESCE(t.team, p.team), p.deleted_count "
+                    "FROM pending_deletion_teams AS p "
+                    "LEFT JOIN tenant_teams AS t ON t.organization_alias = p.team "
+                    "WHERE p.job_id = ?",
+                    (event_id,),
+                ).fetchall()
+                outcomes_by_team: dict[str, int] = {}
+                for team_name in member_teams:
+                    outcomes_by_team[team_name] = 1
+                for resolved_team, deleted_count in pending_rows:
+                    team_key = str(resolved_team)
+                    if not member_teams or team_key in outcomes_by_team:
+                        outcomes_by_team[team_key] = max(outcomes_by_team.get(team_key, 0), int(deleted_count))
+                deleted_timestamp = _utc_timestamp(now)
+                for team_name in sorted(outcomes_by_team):
+                    self._db.execute(
+                        "INSERT OR IGNORE INTO deletion_outcomes "
+                        "(operation_id, team, deleted_at, deleted_count, created_at) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (event_id, team_name, deleted_timestamp, outcomes_by_team[team_name], now),
+                    )
+                self._db.execute("DELETE FROM team_memberships WHERE subject = ?", (forget_subject,))
+                self._db.execute("DELETE FROM pending_deletion_teams WHERE job_id = ?", (event_id,))
                 self._db.execute("UPDATE operations SET subject = '' WHERE subject = ?", (forget_subject,))
                 queued = self._db.execute("SELECT event_id, event FROM dead_letters").fetchall()
                 for queued_id, raw in queued:
                     if json.loads(raw).get("user_id") == forget_subject:
                         # Work for an account that no longer exists. It must not keep the id.
                         self._db.execute("DELETE FROM dead_letters WHERE event_id = ?", (queued_id,))
+
+    def record_team_membership(
+        self, subject: str, organization_id: str, team: str, *, organization_alias: str = ""
+    ) -> None:
+        """Remember a Press team membership while the account exists. Dropped on account deletion."""
+        with self._transaction(bound="record"):
+            self._db.execute(
+                "INSERT OR REPLACE INTO team_memberships (subject, organization_id, team) VALUES (?, ?, ?)",
+                (subject, organization_id, team),
+            )
+            if organization_alias:
+                self._db.execute(
+                    "INSERT OR REPLACE INTO tenant_teams (organization_alias, team) VALUES (?, ?)",
+                    (organization_alias, team),
+                )
+
+    def remove_team_membership(self, subject: str, organization_id: str) -> None:
+        """Remove one Press team membership when the user leaves that organization."""
+        with self._transaction(bound="record"):
+            self._db.execute(
+                "DELETE FROM team_memberships WHERE subject = ? AND organization_id = ?",
+                (subject, organization_id),
+             )
+
+    def add_pending_deletion_team(
+        self, job_id: str, organization_alias: str, *, deleted_count: int = 1
+    ) -> None:
+        """Record that an active deletion job anonymized an account on a tenant organization."""
+        with self._transaction(bound="record"):
+            self._db.execute(
+                "INSERT OR REPLACE INTO pending_deletion_teams (job_id, team, deleted_count) VALUES (?, ?, ?)",
+                (job_id, organization_alias, deleted_count),
+            )
+
+    def deletion_outcomes(self, team: str, *, limit: int = MAX_DELETION_OUTCOMES) -> list[dict[str, object]]:
+        """Completed deletion outcomes of one company team, oldest first. Holds no personal data."""
+        rows = self._db.execute(
+            "SELECT operation_id, team, deleted_at, deleted_count FROM deletion_outcomes "
+            "WHERE team = ? ORDER BY created_at, operation_id LIMIT ?",
+            (team, limit),
+        ).fetchall()
+        return [
+            {
+                "operation_id": str(operation_id),
+                "team": str(outcome_team),
+                "deleted_at": str(deleted_at),
+                "deleted_count": int(deleted_count),
+            }
+            for operation_id, outcome_team, deleted_at, deleted_count in rows
+        ]
 
     def add_dead_letter(self, event: Event, error: str, *, state: str = "failed") -> None:
         """Write the event to the dead-letter queue. Increment attempts if it is already queued."""

@@ -955,6 +955,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/deletion-outcomes:
+    get:
+      operationId: listDeletionOutcomes
+      summary: Lists the completed account deletion outcomes of one company team.
+      description: |
+        The source is task CC-P185 and the Press deletion history contract (`apps/press_tr/press_tr/press_identity/deletion_history.py`).
+        Press calls this endpoint to pull the completed deletion outcomes of one company team and record each operation once in `PTR Deletion History`.
+
+        The `team` query parameter is required. The service returns only the completed account deletion outcomes recorded for that team, oldest first.
+        An incomplete deletion job waiting in the dead-letter queue is not included until every step of the deletion flow finishes.
+
+        Each entry in `outcomes` carries only `operation_id`, `team`, `deleted_at` and `deleted_count`.
+        `operation_id` is the keyed digest of the deletion job (`del-...`).
+        The reply never carries an email, a person name, a Keycloak user id or a business record name.
+
+        Only Press can call the endpoint. The allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting.
+        Tenant, preview and operator clients get 403. The endpoint only reads and is not an AI tool.
+      x-durum: uygulandi
+      x-yikici: false
+      x-yurutme: press-only
+      x-ai-tool: false
+      security:
+        - serviceToken: []
+      parameters:
+        - name: team
+          in: query
+          required: true
+          description: The name of the company team in Press whose completed deletion outcomes are requested.
+          schema:
+            $ref: "#/components/schemas/TeamName"
+      responses:
+        "200":
+          description: The completed deletion outcomes of the requested team, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionOutcomeList"
+        "400":
+          description: The request is invalid. For example, `team` is missing, blank or repeated, another query parameter is present, or the request has a body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /v1/recovery-key-removals:
     post:
       operationId: removeRecoveryKeys
@@ -1806,6 +1853,43 @@ components:
           description: The names of the steps that finished with definite success in this call.
           items:
             type: string
+      additionalProperties: false
+    TeamName:
+      type: string
+      minLength: 1
+      maxLength: 140
+      pattern: "^\\S(?:.*\\S)?$"
+      description: The name of a company team in Press. It is between 1 and 140 printable characters without outer spaces.
+    DeletionOutcome:
+      type: object
+      description: One completed account deletion outcome for one company team. It carries no email, name or record content.
+      required: [operation_id, team, deleted_at, deleted_count]
+      properties:
+        operation_id:
+          type: string
+          pattern: "^del-[0-9a-f]{40}$"
+          description: The identifier of the completed deletion job. It is a keyed digest and does not reveal the user.
+        team:
+          $ref: "#/components/schemas/TeamName"
+        deleted_at:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          description: The completion time of the deletion job in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).
+        deleted_count:
+          type: integer
+          minimum: 0
+          description: The number of deleted records for this team in this operation.
+      additionalProperties: false
+    DeletionOutcomeList:
+      type: object
+      required: [outcomes]
+      properties:
+        outcomes:
+          type: array
+          maxItems: 1000
+          description: The completed deletion outcomes of the requested team.
+          items:
+            $ref: "#/components/schemas/DeletionOutcome"
       additionalProperties: false
     TrialSignupRequest:
       type: object

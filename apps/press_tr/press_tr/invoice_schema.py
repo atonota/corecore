@@ -1,5 +1,8 @@
 """G-10: install the read-only Invoice fields that keep the Turkish lira rate.
 
+CC-P208 (G-20): the VAT fields of the invoice and the VAT rate of "Press Settings" are installed here
+too. ``press_tr.invoice_tax.InvoiceVat`` fills the invoice fields.
+
 ``press_tr.exchange_rates.set_invoice_rate`` fills these fields once, when the invoice leaves
 Draft. No Turkish lira price field is created on Site Plan: plan prices stay in US dollars.
 
@@ -97,6 +100,34 @@ def sync_invoice_fields():
 					"no_copy": 1,
 					"insert_after": "e_invoice_pdf",
 					"description": "Private UBL XML of the approved e-invoice.",
+				},
+				{
+					"fieldname": "vat_rate",
+					"fieldtype": "Percent",
+					"label": "VAT Rate",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "gst",
+					"description": "VAT percentage used on this invoice. Zero when no VAT applies.",
+				},
+				{
+					"fieldname": "vat_amount",
+					"fieldtype": "Currency",
+					"label": "VAT",
+					"options": "currency",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "vat_rate",
+					"description": "VAT added to the amount due of a Turkish team's Turkish lira invoice.",
+				},
+			],
+			"Press Settings": [
+				{
+					"fieldname": "vat_percentage",
+					"fieldtype": "Percent",
+					"label": "VAT Percentage",
+					"insert_after": "gst_percentage",
+					"description": "VAT percentage for Turkish lira invoices of teams in Türkiye.",
 				},
 			],
 		}

@@ -168,6 +168,7 @@ class Processor:
         self._sleep = sleep
         # The longest wait for one anonymize call. A claim lasts this long plus a margin.
         self._anonymize_timeout = anonymize_timeout
+        self._configured_org_aliases: dict[str, str] = {}
 
     def handle(
         self,
@@ -566,6 +567,13 @@ class Processor:
         if needs_organization and event.type in MEMBERSHIP_TYPES and event.organization_id:
             org_id = event.organization_id
             organization = self._retry("keycloak.read", lambda: self._keycloak.get_organization(org_id))
+        configured_aliases = {configured.organization for configured in self._tenants}
+        if snapshot is not None:
+            for member_org in snapshot.organizations:
+                if member_org.alias in configured_aliases:
+                    self._configured_org_aliases[member_org.id] = member_org.alias
+        if organization is not None and organization.alias in configured_aliases:
+            self._configured_org_aliases[organization.id] = organization.alias
         actions = plan_actions(
             event, snapshot, issuer=self._issuer, tenants=self._tenants, organization=organization
         )
@@ -652,9 +660,16 @@ class Processor:
         if isinstance(action, EnsureOrganization):
             self._keycloak.ensure_organization_member(action.alias, action.name, action.subject, action.organization_id)
         elif isinstance(action, PressEnsureTeam):
-            self._press.ensure_team(action)
+            team_name = self._press.ensure_team(action)
+            if team_name:
+                org_alias = self._configured_org_aliases.get(action.organization_id, "")
+                self._store.record_team_membership(
+                    action.subject, action.organization_id, team_name, organization_alias=org_alias
+                )
         elif isinstance(action, PressRemoveTeamMember):
             self._press.remove_team_member(action)
+            if action.organization_id:
+                self._store.remove_team_membership(action.subject, action.organization_id)
         elif isinstance(action, TenantProvision):
             self._tenant_client.provision(action)
         elif isinstance(action, TenantSetEnabled):
@@ -664,7 +679,15 @@ class Processor:
         elif isinstance(action, TenantRevokeUserInstallations):
             self._tenant_client.revoke_user_installations(action)
         elif isinstance(action, TenantAnonymizeUser):
-            self._tenant_client.anonymize_user(action)
+            was_found = self._tenant_client.anonymize_user(action)
+            if was_found is True:
+                tenant_entry = next(
+                    (configured for configured in self._tenants if configured.name == action.tenant), None
+                )
+                if tenant_entry is not None:
+                    self._store.add_pending_deletion_team(
+                        self._job_id(action.subject), tenant_entry.organization
+                    )
         elif isinstance(action, PressAnonymizeUser):
             self._press.anonymize_user(action)
         elif isinstance(action, KeycloakDisableUser):
