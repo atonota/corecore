@@ -1,70 +1,70 @@
 {
-  "doctype": "DocType",
-  "name": "PTR Plan Price",
-  "module": "Press Billing",
-  "description": "Country and currency price for one Site Plan version.",
-  "istable": 1,
-  "editable_grid": 1,
-  "engine": "InnoDB",
-  "field_order": [
-    "country_code",
-    "currency_code",
-    "fixed_price",
-    "usd_rate",
-    "buffer_percent",
-    "rounding_rule"
-  ],
-  "fields": [
-    {
-      "fieldname": "country_code",
-      "label": "Country Code",
-      "description": "Two uppercase letters identifying the country, for example DE.",
-      "fieldtype": "Data",
-      "in_list_view": 1,
-      "reqd": 1
-    },
-    {
-      "fieldname": "currency_code",
-      "label": "Currency Code",
-      "description": "Three uppercase letters identifying the currency, for example EUR.",
-      "fieldtype": "Data",
-      "in_list_view": 1,
-      "reqd": 1
-    },
-    {
-      "fieldname": "fixed_price",
-      "label": "Fixed Price",
-      "description": "Exact local amount with up to two decimal places. Leave empty for conversion.",
-      "fieldtype": "Data",
-      "in_list_view": 1,
-      "reqd": 0
-    },
-    {
-      "fieldname": "usd_rate",
-      "label": "USD Rate",
-      "description": "Local units per US dollar at plan creation. Leave empty for a fixed price.",
-      "fieldtype": "Data",
-      "in_list_view": 1,
-      "reqd": 0
-    },
-    {
-      "fieldname": "buffer_percent",
-      "label": "Exchange Buffer (%)",
-      "description": "Percentage added after conversion and before rounding. Leave empty for zero.",
-      "fieldtype": "Data",
-      "in_list_view": 1,
-      "reqd": 0
-    },
-    {
-      "fieldname": "rounding_rule",
-      "label": "Rounding Rule",
-      "description": "Round converted prices to cents, the nearest whole unit or up to the next .99.",
-      "fieldtype": "Select",
-      "in_list_view": 1,
-      "reqd": 1,
-      "options": "Cents\nWhole\nEnd in .99",
-      "default": "Cents"
-    }
-  ],
-  "permissions": []
+ "description": "Country and currency price for one Site Plan version.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "country_code",
+  "currency_code",
+  "fixed_price",
+  "usd_rate",
+  "buffer_percent",
+  "rounding_rule"
+ ],
+ "fields": [
+  {
+   "description": "Two uppercase letters identifying the country, for example DE.",
+   "fieldname": "country_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Country Code",
+   "reqd": 1
+  },
+  {
+   "description": "Three uppercase letters identifying the currency, for example EUR.",
+   "fieldname": "currency_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Currency Code",
+   "reqd": 1
+  },
+  {
+   "description": "Exact local amount with up to two decimal places. Leave empty for conversion.",
+   "fieldname": "fixed_price",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Fixed Price",
+   "reqd": 0
+  },
+  {
+   "description": "Local units per US dollar at plan creation. Leave empty for a fixed price.",
+   "fieldname": "usd_rate",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "USD Rate",
+   "reqd": 0
+  },
+  {
+   "description": "Percentage added after conversion and before rounding. Leave empty for zero.",
+   "fieldname": "buffer_percent",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Exchange Buffer (%)",
+   "reqd": 0
+  },
+  {
+   "default": "Cents",
+   "description": "Round converted prices to cents, the nearest whole unit or up to the next .99.",
+   "fieldname": "rounding_rule",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Rounding Rule",
+   "options": "Cents\nWhole\nEnd in .99",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "module": "Press Billing",
+ "name": "PTR Plan Price",
+ "permissions": []
 }

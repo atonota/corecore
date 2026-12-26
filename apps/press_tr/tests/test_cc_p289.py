@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Country prices on the public catalog of an isolated test site."""
 
 import unittest

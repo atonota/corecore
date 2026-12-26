@@ -262,12 +262,12 @@ class PriceRevisionTest(unittest.TestCase):
         rows = [dict(parent="new", country_code="DE", currency_code="EUR", **values)]
         self.frappe.get_all.return_value = rows if country == "DE" else []
         with patch.dict(sys.modules, {"press.api": SimpleNamespace(site=site)}):
-            result = self.pricing.get_panel_plans(country, "EUR")[0]
+            quoted_plan = self.pricing.get_panel_plans(country, "EUR")[0]
         filters = self.frappe.get_all.call_args.kwargs["filters"]
         self.assertEqual(filters["parent"], ["in", ["new"]])
         self.assertEqual(filters["country_code"], country)
         self.assertEqual(filters["currency_code"], "EUR")
-        return result["currency"], result["price"]
+        return quoted_plan["currency"], quoted_plan["price"]
 
     def test_regional_price_cannot_be_removed_or_replaced(self):
         row = dict(country_code="DE", currency_code="EUR", fixed_price="19.99")

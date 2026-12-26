@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """A plan owns its country prices and snapshots the rate when issued."""
 
 import re
@@ -31,11 +32,11 @@ def amount(row, dollars):
 		frappe.throw(frappe._("Check the rate, buffer and rounding rule.", context="press_tr"))
 	with localcontext() as ctx:
 		ctx.prec = 50
-		value = Decimal(str(dollars or 0)) * Decimal(rate) * (1 + Decimal(buffer) / 100)
-		if rule == "End in .99" and value:
+		buffered_price = Decimal(str(dollars or 0)) * Decimal(rate) * (1 + Decimal(buffer) / 100)
+		if rule == "End in .99" and buffered_price:
 			end = Decimal("0.99")
-			return (value - end).to_integral_value(rounding=ROUND_CEILING) + end
-		return value.quantize(Decimal("1" if rule == "Whole" else "0.01"), rounding=ROUND_HALF_UP)
+			return (buffered_price - end).to_integral_value(rounding=ROUND_CEILING) + end
+		return buffered_price.quantize(Decimal("1" if rule == "Whole" else "0.01"), rounding=ROUND_HALF_UP)
 
 
 def validate_prices(doc, before):
