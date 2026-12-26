@@ -104,6 +104,7 @@ class TestSessionLocale(IntegrationTestCase):
 				"measurement_system": "metric",
 				"selected_market": "TR",
 				"open_markets": ["TR"],
+				"fallback_chain": ["de-DE", "de", "en-GB"],
 			},
 		)
 		self.assertTrue(matches(locale, self.components["Locale"], self.components), locale)

@@ -18,11 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ROOT / "contracts" / "locales.json"
 CODE = ROOT / "apps" / "platform_core" / "platform_core" / "notification_email.py"
+# The locale chain of the labels and the bootstrap keeps its own copy (CC-P268).
+CHAIN_CODE = ROOT / "apps" / "platform_core" / "platform_core" / "locale_chain.py"
 
 
-def code_constants() -> dict:
+def code_constants(path: Path = CODE) -> dict:
     values = {}
-    for node in ast.parse(CODE.read_text(encoding="utf-8")).body:
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             try:
                 values[node.targets[0].id] = ast.literal_eval(node.value)
@@ -42,6 +44,11 @@ class NotificationLocaleCopyTest(unittest.TestCase):
 
     def test_default_locale(self):
         self.assertEqual(self.code["DEFAULT_LOCALE"], self.contract["default_locale"])
+
+    def test_locale_chain_copy(self):
+        chain = code_constants(CHAIN_CODE)
+        self.assertEqual(list(chain["OPEN_LANGUAGES"]), self.contract["open_languages"])
+        self.assertEqual(chain["DEFAULT_LANGUAGE_TAG"], self.contract["default_locale"])
 
     def test_order(self):
         self.assertEqual(list(self.code["LOCALE_ORDER"]), self.contract["notification_locale_order"])

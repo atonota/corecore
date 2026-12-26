@@ -2207,14 +2207,15 @@
           "billing_country",
           "measurement_system",
           "selected_market",
-          "open_markets"
+          "open_markets",
+          "fallback_chain"
         ],
         "properties": {
           "language_tag": {
             "type": "string",
             "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
             "default": "en-GB",
-            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting."
+            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. The session layer counts only when its language is in open_languages of contracts/locales.json. A closed session language is skipped and the next layer is used. Accept-Language is never read for a signed-in user."
           },
           "language": {
             "type": "string",
@@ -2278,6 +2279,21 @@
             "items": {
               "type": "string",
               "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "fallback_chain": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
+              "en-GB",
+              "en-001",
+              "en"
+            ],
+            "description": "Language tags to try for a translation, in order. The first item is language_tag. Then come its CLDR parent locales, then en-GB. For example de-AT gives [\"de-AT\", \"de\", \"en-GB\"]. Labels and notification emails use the same chain.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
             }
           }
         }

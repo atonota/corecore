@@ -5,7 +5,7 @@
   "open_languages": ["en", "tr"],
   "default_locale": "en-GB",
   "open_markets": ["TR"],
-  "notification_locale_order": ["recipient", "tenant", "default"],
+  "notification_locale_order": ["recipient", "department", "tenant", "system", "default"],
   "measurement_systems": {
     "default": "metric",
     "countries": {

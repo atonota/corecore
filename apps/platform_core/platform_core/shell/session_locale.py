@@ -9,13 +9,17 @@ Settings live in Frappe defaults. They need no new DocType field:
 - The user's country selects the measurement system from `config/measurement_systems.json`, a
   copy of `contracts/locales.json` (CC-P247). An unknown country gives metric.
 - The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
-- The interface language comes from `User.language`, then from `System Settings.language`.
+- The interface language comes from one chain (CC-P268): the session (`_lang`), the user
+  (`User.language`), the department (`locale_layer_resolvers` hook, empty in the core), the
+  tenant (`System Settings.language`), the system (`default_language` in the site
+  configuration) and en-GB. A closed session language is skipped. Its CLDR parents and en-GB
+  form `fallback_chain`. Labels and notification emails read the same chain.
 - The time zone comes from `User.time_zone`, then from the site time zone.
 
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
-Labels shown to a user are translated into the user's language, then the company's language
-(CC-159). A label without a translation shows its readable source title, never a raw key.
+Labels shown to a user are translated along the fallback chain of the user's locale (CC-159,
+CC-P268). A label without a translation shows its readable source title, never a raw key.
 """
 
 import json
@@ -32,19 +36,21 @@ from zoneinfo import ZoneInfo
 
 import frappe
 
+from platform_core.locale_chain import (
+	DEFAULT_LANGUAGE_TAG,
+	LANGUAGE_TAG,
+	parse_language_tag,
+	resolve_locale_chain,
+)
 from platform_core.market_gate import open_markets
 from platform_core.time_values import instant_payload
 
-# Decision 44: British English when the user and the tenant have no language.
-DEFAULT_LANGUAGE_TAG = "en-GB"
-# Currency of a market. A market without a row gives no currency.
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
 MEASUREMENT_SYSTEMS = ("metric", "imperial")
 # Copy of `measurement_systems` in contracts/locales.json. The app is installed without that folder.
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 
 TENANT = "__default"
-LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9]{3}))?$")
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
@@ -840,7 +846,7 @@ class SessionRegionReader:
 		if len(markets) == 1:
 			return markets[0]
 		if active_user and db is not None:
-			return _language(active_user)[2]
+			return resolve_locale_chain(active_user, site=frappe, with_session=False).region
 		return None
 
 
@@ -935,7 +941,8 @@ class PhoneStandardizer:
 
 def get_locale(user: str) -> dict:
 	"""Locale of the session as the contract's Locale component. Reads only."""
-	language_tag, language, region = _language(user)
+	chain = resolve_locale_chain(user, site=frappe)
+	language_tag, language, region = chain.language_tag, chain.language, chain.region
 	# One list for the bootstrap and the purchase gate: `config/open_markets.json` (AJA-1932).
 	markets = open_markets()
 	market = _market(user, markets)
@@ -950,6 +957,7 @@ def get_locale(user: str) -> dict:
 		"measurement_system": MeasurementSystemResolver().for_user(user),
 		"selected_market": market,
 		"open_markets": markets,
+		"fallback_chain": list(chain.fallback_chain),
 	}
 
 
@@ -1127,11 +1135,11 @@ def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> s
 def label_translator(user: str):
 	"""Return a function that translates a label for the user (CC-159).
 
-	The user's language comes first, then the company's language. An English language ends the
-	search, because the source text is English. A missing translation gives the readable source
+	The fallback chain of `resolve_locale_chain` is tried in order (CC-P268). For example de-AT,
+	then de. An English language ends the search, because the source text is English. A missing translation gives the readable source
 	title. A label that is a raw translation key gives `fallback_title` instead of the key.
 	"""
-	languages = _label_languages(user)
+	languages = resolve_locale_chain(user, site=frappe).fallback_chain
 
 	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
 		if not isinstance(source, str) or not source.strip():
@@ -1216,53 +1224,6 @@ def _resolve_phone_region(region: object) -> str | None:
 	if (parsed := parse_language_tag(region)) and parsed[2]:
 		return parsed[2]
 	raise ValueError("Invalid phone region.")
-
-
-def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
-	"""Split a language tag such as en-GB or en-gb into the tag, language and region."""
-	if not isinstance(raw_tag, str) or not raw_tag.strip():
-		return None
-	parts = raw_tag.strip().replace("_", "-").split("-")
-	normal = [parts[0].lower()]
-	for part in parts[1:]:
-		normal.append(part.title() if len(part) == 4 else part.upper())
-	tag = "-".join(normal)
-	match = LANGUAGE_TAG.match(tag)
-	if not match:
-		return None
-	return tag, match.group(1), match.group(3) if match.group(3) and match.group(3).isalpha() else None
-
-
-def _language(user: str) -> tuple[str, str, str | None]:
-	for raw_language in (
-		frappe.db.get_value("User", user, "language"),
-		frappe.db.get_single_value("System Settings", "language"),
-	):
-		if parsed := parse_language_tag(raw_language):
-			return parsed
-	return parse_language_tag(DEFAULT_LANGUAGE_TAG)
-
-
-def _label_languages(user: str) -> list[str]:
-	"""Frappe language codes to try, each followed by its root such as "tr" for "tr-TR".
-
-	A language the request names with `_lang` comes first, as in Frappe. Then the user's language,
-	then the company's language from System Settings.
-	"""
-	form = getattr(frappe.local, "form_dict", None) or {}
-	codes = []
-	for raw_language in (
-		form.get("_lang"),
-		frappe.db.get_value("User", user, "language"),
-		frappe.db.get_single_value("System Settings", "language"),
-	):
-		if parse_language_tag(raw_language) is None:
-			continue
-		code = raw_language.strip()
-		for candidate in (code, code.split("-")[0].lower()):
-			if candidate not in codes:
-				codes.append(candidate)
-	return codes
 
 
 def _key_title(key: str) -> str:
