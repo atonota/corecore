@@ -3,7 +3,12 @@
  "description": "A manager-issued service credential restricted to named operations on this site.",
  "doctype": "DocType",
  "engine": "InnoDB",
- "field_order": ["service_user", "operations", "token_hash", "revoked_at"],
+ "field_order": [
+  "service_user",
+  "operations",
+  "token_hash",
+  "revoked_at"
+ ],
  "fields": [
   {
    "description": "The configured service user whose record permissions apply to each request.",

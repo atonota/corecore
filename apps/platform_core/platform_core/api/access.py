@@ -185,9 +185,9 @@ def create_api_key(service_user: str, operations: list[str]) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def list_api_keys() -> list[dict]:
+def list_api_keys(start: int = 0) -> list[dict]:
 	"""List the site's service keys without credentials."""
-	return service_keys.site_keys().list_keys()
+	return service_keys.site_keys().list_keys(start)
 
 
 @frappe.whitelist(methods=["POST"])

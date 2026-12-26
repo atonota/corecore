@@ -11,7 +11,7 @@ from frappe.api import API_URL_MAP, v1, v2
 from frappe.utils import cint, now_datetime
 
 from platform_core.access import tenant_admin
-from platform_core.access.service_scope import CONFIG_KEY, ServiceAccountScope, operation_code
+from platform_core.access.service_scope import ServiceAccountScope, current_scope, operation_code
 from platform_core.audit_history import AuditEvent, append_audit_event
 
 KEY = "PLT Service Key"
@@ -71,15 +71,19 @@ class ServiceKeys:
 			operations=json.dumps(sorted(set(operations))),
 			token_hash=sha256(secret.encode()).hexdigest(),
 		)
-		# Only this manager-checked path inserts the private credential row.
+		# ignore-permissions: Only this manager-checked path inserts the private credential row.
 		key.insert(ignore_permissions=True)
 		_audit("Service key created", key.name)
 		frappe.local.response_headers["Cache-Control"] = "no-store"
 		return {"name": key.name, "secret": secret}
 
-	def list_keys(self):
+	def list_keys(self, start):
 		tenant_admin.require_manager()
-		rows = frappe.get_all(KEY, fields=list(PUBLIC_FIELDS), order_by="creation desc")
+		if start < 0:
+			raise frappe.ValidationError
+		rows = frappe.get_all(
+			KEY, fields=list(PUBLIC_FIELDS), order_by="creation desc, name desc", offset=start, limit=100
+		)
 		for row in rows:
 			row.operations = json.loads(row.operations)
 		return rows
@@ -123,7 +127,7 @@ class ServiceKeys:
 			limit = cint(form.get("limit", form.get("limit_page_length", 20)))
 			if start < 0 or not 1 <= limit <= 100:
 				_deny()
-			names = frappe.get_list(doctype, pluck="name", user=key.owner, start=start, limit=limit)
+			names = frappe.get_list(doctype, pluck="name", user=key.owner, offset=start, limit=limit)
 			form.clear()
 			form.limit = limit
 			form.filters = json.dumps([["name", "in", names]])
@@ -147,7 +151,7 @@ class ServiceKeys:
 
 
 def site_keys():
-	return ServiceKeys(ServiceAccountScope(frappe.local.site, frappe.conf.get(CONFIG_KEY)))
+	return ServiceKeys(current_scope())
 
 
 def authenticate_request():

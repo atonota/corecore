@@ -87,7 +87,12 @@ paths:
     get:
       operationId: listApiKeys
       description: Returns active and revoked keys on the current site, newest first, without credentials.
-      summary: List this site's service keys for managers.
+      summary: List up to 100 service keys for managers.
+      parameters:
+        - name: start
+          in: query
+          description: Number of keys to skip.
+          schema: {type: integer, minimum: 0, default: 0}
       security:
         - frappeSession: []
       responses:
