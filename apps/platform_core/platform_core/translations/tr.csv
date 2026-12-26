@@ -1574,3 +1574,15 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+PLT Consent Preference,Ölçüm İzni Kaydı,
+Consent ID,İzin Kimliği,PLT Consent Preference
+Performance,Performans,PLT Consent Preference
+Product Analytics,Ürün Analitiği,PLT Consent Preference
+Advertising Measurement,Reklam Ölçümü,PLT Consent Preference
+Personalization,Kişiselleştirme,PLT Consent Preference
+Updated At (UTC),Güncellenme Zamanı (UTC),PLT Consent Preference
+Withdrawn At (UTC),Geri Alınma Zamanı (UTC),PLT Consent Preference
+Send the consent choices as an object.,İzin seçimlerini bir nesne olarak gönderin.,platform_core.identity
+A consent purpose is not known.,Bu izin amacı tanınmıyor.,platform_core.identity
+A consent choice must be true or false.,İzin seçimi true ya da false olmalıdır.,platform_core.identity
+The measurement event is not valid.,Ölçüm olayı geçerli değil.,platform_core.identity

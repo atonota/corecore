@@ -1571,6 +1571,54 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.identity.consent_preferences.get_preferences",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/consent_preferences.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.identity.consent_preferences.measure",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/consent_preferences.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.identity.consent_preferences.save_preferences",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/consent_preferences.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.identity.consent_preferences.withdraw_consent",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/consent_preferences.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.identity.enterprise_sync.active_memberships",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/identity/enterprise_sync.py",

@@ -129,6 +129,11 @@ EXPECTED = {
     # CC-P215: the panel reads and accepts the current terms. The terms gate leaves both open.
     "platform_core.identity.terms_acceptance.current_terms": PANEL,
     "platform_core.identity.terms_acceptance.accept_terms": PANEL,
+    # CC-P216: the consent screen calls these before and after sign-in. Each person reaches the own record.
+    "platform_core.identity.consent_preferences.save_preferences": PUBLIC,
+    "platform_core.identity.consent_preferences.get_preferences": PUBLIC,
+    "platform_core.identity.consent_preferences.withdraw_consent": PUBLIC,
+    "platform_core.identity.consent_preferences.measure": PUBLIC,
     **{f"platform_core.identity.login_policy.{name}": CLOSED for name in LOCAL_SIGN_IN_WRAPPERS},
     # Press sign-in and account.
     "press_tr.api.auth.get_login_url": GUEST,
