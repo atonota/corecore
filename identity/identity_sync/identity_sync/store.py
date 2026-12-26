@@ -116,6 +116,10 @@ CREATE TABLE IF NOT EXISTS deletion_outcomes (
 );
 CREATE INDEX IF NOT EXISTS idx_deletion_outcomes_team
     ON deletion_outcomes (team, created_at, operation_id);
+CREATE TABLE IF NOT EXISTS service_state (
+    state_key TEXT PRIMARY KEY,
+    recorded_at REAL NOT NULL
+);
 """
 
 STATES = ("failed", "unknown")
@@ -200,6 +204,39 @@ class Store:
     def clock_time(self) -> float:
         return self._clock()
 
+    def dead_letter_summary(self) -> tuple[dict[str, int], float | None]:
+        """Per-state open dead-letter counts and the earliest `first_failed_at` timestamp."""
+        counts_by_state: dict[str, int] = dict.fromkeys(STATES, 0)
+        oldest_failed_at: float | None = None
+        with self._db_lock:
+            rows = self._db.execute(
+                "SELECT state, COUNT(*), MIN(first_failed_at) FROM dead_letters GROUP BY state"
+            ).fetchall()
+        for state_name, state_count, earliest_for_state in rows:
+            counts_by_state[str(state_name)] = int(state_count)
+            if earliest_for_state is not None:
+                earliest_seconds = float(earliest_for_state)
+                if oldest_failed_at is None or earliest_seconds < oldest_failed_at:
+                    oldest_failed_at = earliest_seconds
+        return counts_by_state, oldest_failed_at
+
+    def record_reconcile_success(self) -> None:
+        """Persist the Unix timestamp of a completed reconciliation without failed or unknown actions."""
+        recorded_at = self._clock()
+        with self._transaction():
+            self._db.execute(
+                "INSERT OR REPLACE INTO service_state (state_key, recorded_at) VALUES (?, ?)",
+                ("reconcile_last_success", recorded_at),
+            )
+
+    def last_reconcile_success_at(self) -> float | None:
+        """Unix timestamp of the last successful reconciliation, or `None` if none succeeded yet."""
+        with self._db_lock:
+            row = self._db.execute(
+                "SELECT recorded_at FROM service_state WHERE state_key = ?",
+                ("reconcile_last_success",),
+            ).fetchone()
+        return float(row[0]) if row is not None else None
     @contextmanager
     def work_lock(self) -> Iterator[None]:
         """Serialize event processing. Other processes and connections wait.
