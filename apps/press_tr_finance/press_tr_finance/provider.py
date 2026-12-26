@@ -40,8 +40,8 @@ class FakeProvider:
             raise DeliveryError
         sent = self.sent.setdefault(document.ettn, document)
         root = ElementTree.Element("TestDocument")
-        for key, value in vars(sent).items():
-            ElementTree.SubElement(root, key).text = value
+        for key, field_text in vars(sent).items():
+            ElementTree.SubElement(root, key).text = field_text
         return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
 
     def status(self, ettn: str) -> str:

@@ -14,7 +14,8 @@ class Delivery:
         customer = frappe.get_doc("Customer", invoice.customer)
         customer.check_permission("read")
         tax_id = (customer.tax_id or "").strip()
-        registered = customer.custom_e_invoice_registered == 1 and tax_id
+        has_tax_number = len(tax_id) == 10 and tax_id.isascii() and tax_id.isdigit()
+        registered = customer.custom_e_invoice_registered == 1 and has_tax_number
         kind = "E-Invoice" if registered else "E-Archive"
         document = Document(
             invoice.custom_ettn if pending else str(uuid4()),
@@ -39,9 +40,9 @@ class Delivery:
             invoice.db_set(values)
             return "Pending"
 
-        for extension, data in (("xml", xml), ("pdf", pdf)):
+        for extension, file_content in (("xml", xml), ("pdf", pdf)):
             attachment = save_file(
-                f"{document.ettn}.{extension}", data, "Sales Invoice", invoice.name, is_private=1
+                f"{document.ettn}.{extension}", file_content, "Sales Invoice", invoice.name, is_private=1
             )
             values[f"custom_document_{extension}"] = attachment.file_url
         values["custom_document_status"] = status

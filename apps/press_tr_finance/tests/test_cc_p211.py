@@ -96,3 +96,8 @@ class InvoiceTests(unittest.TestCase):
         self.invoice.custom_ettn = "test"
         self.assertEqual(self.api.retry("INV-1"), "Skipped")
         self.assertFalse(self.provider.sent)
+
+    def test_personal_number_is_not_a_company_tax_number(self):
+        self.customer.tax_id = "12345678901"
+        self.submit(self.invoice, "on_submit")
+        self.assertEqual(self.provider.sent[self.invoice.custom_ettn].kind, "E-Archive")
