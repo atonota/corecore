@@ -1760,6 +1760,39 @@ paths:
           description: A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.billing.pending_payment_metrics:
+    get:
+      operationId: getPendingPaymentMetrics
+      summary: Count the payments that wait too long for Prometheus.
+      description: CC-P352. Prometheus reads this text with the press-metrics service token. The text counts the Pending iyzico payment records that are older than the press_pending_payment_alert_minutes site setting. The default age is 60 minutes. The text also gives the age in seconds and the press_pending_payment_alert_count alert threshold. The default threshold is 0. The text names no team, payment, token or amount. The endpoint asks iyzico nothing and changes no record.
+      security:
+        - pressMetrics: []
+      responses:
+        "200":
+          description: Prometheus text format 0.0.4. Example lines are press_tr_pending_payments 1 and press_tr_pending_payments_alert_threshold 0.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                # HELP press_tr_pending_payments Pending iyzico payments older than the set age.
+                # TYPE press_tr_pending_payments gauge
+                press_tr_pending_payments 1
+                # HELP press_tr_pending_payments_age_seconds Age from which a Pending payment is counted.
+                # TYPE press_tr_pending_payments_age_seconds gauge
+                press_tr_pending_payments_age_seconds 3600
+                # HELP press_tr_pending_payments_alert_threshold The alert fires above this count.
+                # TYPE press_tr_pending_payments_alert_threshold gauge
+                press_tr_pending_payments_alert_threshold 0
+        "403":
+          description: A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.
+        "503":
+          description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions

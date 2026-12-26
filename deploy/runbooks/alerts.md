@@ -150,6 +150,21 @@ Bu uyarı bir şirket sitesinin yavaş yanıt verdiğini söyler. p95, istekleri
 2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
 3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
 
+### `PendingPaymentsTooMany`
+
+1. Ölçüm hiçbir takım ya da ödeme adı taşımaz. Bu yüzden önce Press masaüstünü açın.
+2. "PTR Iyzico Payment Record" listesini açın.
+3. Durumu "Pending" olan en eski kayıtları bulun.
+4. Sistem yöneticisi `press_tr.api.billing.reconcile_payments` ucunu çalıştırsın. Uç bekleyen ödemeleri iyzico ile karşılaştırır (CC-P205).
+5. Ödeme sonra da "Pending" kalırsa müşteri formu bırakmış olabilir. Bu ödeme yeni bir istekle yeniden başlar.
+6. Uyarı sık ve yanlış geliyorsa Press site ayarını değiştirin. `press_pending_payment_alert_minutes` bekleme süresidir. Varsayılan değer 60 dakikadır. `press_pending_payment_alert_count` eşiktir. Varsayılan değer 0 ödemedir.
+
+### `PendingPaymentMetricsMissing`
+
+1. Prometheus hedef sayfasında Press ödeme ölçümü hedefinin hatasını okuyun.
+2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
+3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
+
 ## Doğrulama
 
 1. Uyarı izleme sisteminde kapanmalıdır.

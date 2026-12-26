@@ -182,3 +182,32 @@ class StoredCardAccessTests:
 
 		self.assertIn(card_name, self.stored_cards())
 		self.assertEqual(self.server.delete_calls, [])
+
+
+class PendingPaymentMetricsAccessTests:
+	"""CC-P352: only the press-metrics service token reads the waiting payment count.
+
+	``tests/test_cc_p352.py`` runs these tests with an in-memory ``frappe``.
+	"""
+
+	def test_pending_payment_metrics_guest_denied(self):
+		# A request without a token gets 403, also when the auth hook did not run.
+		form = self.checkout()
+		self.wait(form["conversation_id"], self.LONG_WAIT)
+
+		self.assertEqual(self.send()[0], 403)
+		self.assertEqual(self.send(auth_hook=False)[0], 403)
+		self.assertEqual(self.fake.records[self.PAYMENT][form["conversation_id"]]["status"], "Pending")
+
+	def test_pending_payment_metrics_foreign_data_denied(self):
+		# A token of another client, a browser session or a query field reads no count.
+		refused = {
+			"identity-sync token": {"bearer": "signed-identity-sync"},
+			"unsigned token": {"bearer": "press-metrics"},
+			"browser session": {"cookie_sid": "browser-session"},
+			"browser session with token": {"bearer": "signed-press-metrics", "cookie_sid": "browser-session"},
+			"foreign field": {"bearer": "signed-press-metrics", "query": {"team": "team-a"}},
+		}
+		for case, request in refused.items():
+			with self.subTest(case=case):
+				self.assertEqual(self.send(**request)[0], 403)

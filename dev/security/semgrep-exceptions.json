@@ -61,8 +61,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+  "sha256": "104ece5a7f2e1e978e98fd73249dad84e0942389f71a3240500d113bb35fd3e4",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026, CC-P352: apps/press_tr/press_tr/api/billing.py dosyasının sonuna pending_payment_metrics ucu eklendi. Uç press_identity/service.py içindeki require_metrics_client ile yalnız press-metrics istemcisinin doğrulanmış belirtecini kabul eder. service.py bu ucu GET_METHODS, SERVICE_CLIENTS ve SERVICE_PARAMETERS listelerine ekler. Uç yalnız bekleyen ödeme sayısını okur, kayıt yazmaz ve iyzico'ya istek atmaz. Önceki satırlar değişmedi. Yeni Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
