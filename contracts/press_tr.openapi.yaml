@@ -3,6 +3,52 @@ info:
   title: Press TR
   version: 0.1.0
 paths:
+  /api/method/press_tr.outbound_email.feedback.receive:
+    post:
+      summary: Process signed bounce and complaint reports.
+      operationId: receiveEmailFeedback
+      x-frappe-original: [email.feedback]
+      description: Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.
+      security: []
+      parameters:
+        - in: header
+          name: X-Email-Signature
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, event, timestamp]
+              properties:
+                email: {type: string, format: email}
+                event: {type: string, enum: [hard_bounce, complaint, soft_bounce]}
+                timestamp: {type: integer}
+      responses:
+        "200": {description: Accepted. Temporary bounces leave the list unchanged.}
+        "400": {description: Invalid feedback}
+        "401": {description: Missing or invalid signature or expired timestamp}
+  /api/method/press_tr.outbound_email.feedback.unblock:
+    post:
+      summary: Restore email delivery for one address.
+      operationId: unblockEmail
+      description: Requires System Manager and delete permission on the suppression record.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        "200": {description: Address is no longer blocked}
+        "403": {description: Permission denied}
   /api/method/press_tr.pricing.create_price_revision:
     post:
       operationId: createPriceRevision
@@ -213,12 +259,66 @@ paths:
           description: Notification request limit reached.
         "503":
           description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
+  /api/method/press_tr.api.billing.reconcile_payments:
+    post:
+      operationId: reconcileIyzicoPayments
+      summary: Compare the waiting card payments with iyzico.
+      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.
+      security:
+        - deskSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                older_than_minutes:
+                  type: integer
+                  minimum: 1
+                  default: 30
+                  description: Only payments older than this many minutes are asked.
+      responses:
+        "200":
+          description: Payment record names of this run, in the settled, failed, pending and review lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [settled, failed, pending, review]
+                    properties:
+                      settled:
+                        type: array
+                        items:
+                          type: string
+                      failed:
+                        type: array
+                        items:
+                          type: string
+                      pending:
+                        type: array
+                        items:
+                          type: string
+                      review:
+                        type: array
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance.
+        "417":
+          description: The age is not a whole number of minutes.
   /api/method/press_tr.api.billing.start_plan_checkout:
     post:
       x-frappe-original: [billing.start_plan_checkout]
       operationId: startPlanCheckout
       summary: Start the card payment of one paid plan for your team.
-      description: The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.
+      description: The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Payment requires a saved billing address in the same country as the team. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds. The request must carry the accepted contract texts. The team record keeps the version, the moment and the IP address of each text (CC-P214).
       security:
         - pressSession: []
       parameters:
@@ -260,6 +360,16 @@ paths:
                       format: uri
                 amount:
                   description: Ignored. Press always uses the price of the Site Plan record.
+                terms_accepted:
+                  type: boolean
+                  description: True when the person ticked the box of the distance sales contract, the preliminary information form and the KVKK privacy notice (CC-P214). Without true Press opens no payment. The addresses and versions come from the site settings `press_distance_sales_contract_url`, `press_preliminary_information_url`, `press_privacy_notice_url` and their `_version` keys.
+                marketing_consent:
+                  type: boolean
+                  description: The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings.
+                store_card:
+                  type: boolean
+                  default: true
+                  description: Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.
       responses:
         "200":
           description: The iyzico payment form of this request number.
@@ -293,12 +403,14 @@ paths:
           description: A human Press session of the team owner or a team admin is required.
         "409":
           description: Another request with the same number is asking iyzico for the form now. Send the same number again a little later.
+        "417":
+          description: The contract texts were not accepted, or the marketing answer is not valid. Press opened no payment.
         "422":
           description: The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.
         "429":
           description: The user reached the payment start limit. Press opened no payment.
         "503":
-          description: Card payment is not set up, or iyzico is not available. Send the same number again.
+          description: Card payment is not set up, a contract text has no address or version in the site settings, or iyzico is not available. Send the same number again.
   /api/method/press_tr.api.billing.get_checkout_status:
     post:
       x-frappe-original: [billing.checkout_status]
@@ -358,6 +470,231 @@ paths:
           description: The team has no payment with this conversation_id.
         "429":
           description: The user reached the status read limit.
+  /api/method/press_tr.api.billing.record_e_invoice_result:
+    post:
+      operationId: recordEInvoiceResult
+      summary: Write the signed e-invoice result of one Press invoice.
+      description: The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.
+      security: []
+      parameters:
+        - name: X-PTR-Timestamp
+          in: header
+          required: true
+          description: Unix time of the request in seconds.
+          schema:
+            type: string
+            pattern: "^[0-9]{1,12}$"
+        - name: X-PTR-Signature
+          in: header
+          required: true
+          description: Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, e_invoice_type, ettn, gib_status]
+              properties:
+                invoice:
+                  type: string
+                  maxLength: 140
+                  description: The name of the Press Invoice record.
+                e_invoice_type:
+                  type: string
+                  enum: [E-Invoice, E-Archive]
+                ettn:
+                  type: string
+                  format: uuid
+                  description: The unique e-invoice number (ETTN) of the document.
+                gib_status:
+                  type: string
+                  enum: [Pending, Approved, Rejected, Cancelled]
+                pdf:
+                  type: [string, "null"]
+                  contentEncoding: base64
+                  description: The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.
+                xml:
+                  type: [string, "null"]
+                  contentEncoding: base64
+                  description: The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.
+      responses:
+        "200":
+          description: The result is on the invoice, including a repeated result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invoice, ettn, gib_status, changed]
+                    properties:
+                      invoice:
+                        type: string
+                      ettn:
+                        type: string
+                        format: uuid
+                      gib_status:
+                        type: string
+                        enum: [Pending, Approved, Rejected, Cancelled]
+                      changed:
+                        type: boolean
+                        description: False when the invoice already had this result.
+        "401":
+          description: The signature or the timestamp is missing, wrong or too old. The invoice does not change.
+        "404":
+          description: The invoice does not exist.
+        "409":
+          description: The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.
+        "422":
+          description: The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.
+        "429":
+          description: E-invoice result request limit reached.
+        "503":
+          description: The press_e_invoice_result_secret setting is missing or shorter than 32 characters.
+  /api/method/press_tr.api.billing.download_e_invoice_pdf:
+    post:
+      x-frappe-original: [billing.invoice_pdf]
+      operationId: downloadEInvoicePdf
+      summary: Download the approved e-invoice PDF of an invoice of your team.
+      description: The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice]
+              properties:
+                invoice:
+                  type: string
+                  maxLength: 140
+                  description: The name of the Press Invoice record.
+      responses:
+        "200":
+          description: The approved e-invoice PDF. The file name is the invoice name.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "404":
+          description: The team has no invoice with an approved e-invoice under this name.
+        "429":
+          description: The user reached the PDF download limit.
+  /api/method/press_tr.api.billing.list_stored_cards:
+    post:
+      x-frappe-original: [billing.list_stored_cards]
+      operationId: listStoredCards
+      summary: List the stored card identifiers of your team.
+      description: The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stored card identifiers of the caller's team.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [cards]
+                    properties:
+                      cards:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [card]
+                          properties:
+                            card:
+                              type: string
+                              description: Name of the PTR Iyzico Stored Card record.
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "429":
+          description: The user reached the stored card list limit.
+  /api/method/press_tr.api.billing.delete_stored_card:
+    post:
+      x-frappe-original: [billing.delete_stored_card]
+      operationId: deleteStoredCard
+      summary: Delete one stored card of your team.
+      description: The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [card]
+              properties:
+                card:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the PTR Iyzico Stored Card record to remove.
+      responses:
+        "200":
+          description: The stored card was deleted at iyzico and removed from Press.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [card, deleted]
+                    properties:
+                      card:
+                        type: string
+                        description: Name of the PTR Iyzico Stored Card record.
+                      deleted:
+                        const: true
+        "403":
+          description: A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.
+        "429":
+          description: The user reached the stored card deletion limit.
+        "503":
+          description: Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
@@ -486,7 +823,7 @@ paths:
     post:
       operationId: closeOrganization
       summary: Stop access for a closed Keycloak organization.
-      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after verifying its offsite backup. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
       security:
         - identitySync: []
       requestBody:
@@ -821,7 +1158,7 @@ paths:
       x-frappe-original: [trial.request]
       operationId: requestTrialSignup
       summary: Ask for a trial without a session.
-      description: A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site setting `press_trial_privacy_notice_url` names the privacy notice. Logs and records never carry the address.
+      description: A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site settings name the address and the version of the privacy notice (`press_privacy_notice_url` or `press_trial_privacy_notice_url`, and `press_privacy_notice_version`). Logs and records never carry the address.
       security: []
       requestBody:
         required: true
@@ -843,7 +1180,10 @@ paths:
                   description: The name of a published Product Trial.
                 consent:
                   const: true
-                  description: The person accepted the privacy notice shown on the trial page.
+                  description: The person accepted the privacy notice shown on the trial page. Press keeps its version, the moment and the IP address with the trial request (CC-P214).
+                marketing_consent:
+                  type: boolean
+                  description: The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).
       responses:
         "200":
           description: The request was received. The answer does not show whether an account exists.
@@ -865,17 +1205,17 @@ paths:
         "404":
           description: The trial product does not exist or is not published.
         "417":
-          description: The address is malformed or disposable, or the privacy notice was not accepted. The answer looks only at the text and the domain, never at accounts.
+          description: The address is malformed or disposable, the privacy notice was not accepted, or the marketing answer is not valid. The answer looks only at the text and the domain, never at accounts.
         "429":
           description: The IP address sent more than 5 requests in one hour.
         "503":
-          description: The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
+          description: The privacy notice address or version or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
   /api/method/press_tr.api.trial.start:
     post:
       x-frappe-original: [trial.start]
       operationId: startTrial
       summary: Start a trial site request for your own team.
-      description: Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.
+      description: Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product. The call also copies the kept privacy notice and marketing consent of that trial request to the team record (CC-P214).
       security:
         - pressSession: []
       parameters:
@@ -1250,7 +1590,7 @@ paths:
       x-frappe-original: [site_setup.request]
       operationId: requestCompanySite
       summary: Open one company site for one setup request of your team.
-      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.
+      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.
       security:
         - pressSession: []
       parameters:
@@ -1290,12 +1630,16 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [request_id, site, replayed]
+                    required: [request_id, site, status, replayed]
                     properties:
                       request_id:
                         type: string
                       site:
                         type: string
+                      status:
+                        type: string
+                        enum: [Processing, Done, Failed]
+                        description: Done only after the site is Active and its settings job succeeded.
                       replayed:
                         type: boolean
         "400":
@@ -1348,13 +1692,13 @@ paths:
                         type: string
                       status:
                         type: string
-                        enum: [Processing, Done]
+                        enum: [Processing, Done, Failed]
                       last_step:
                         type: string
-                        enum: [Request Saved, Site Ordered, Setup Finished]
+                        enum: [Request Saved, Site Ordered, Settings Queued, Setup Finished]
                       current_step:
                         type: string
-                        enum: [Request Saved, Site Ordered, Setup Finished]
+                        enum: [Request Saved, Site Ordered, Settings Queued, Setup Finished]
                       step:
                         type: integer
                         minimum: 1
@@ -1377,10 +1721,45 @@ paths:
                       site:
                         type: string
                         description: Only when status is Done.
+                      error:
+                        type: string
+                        description: Only when status is Failed. A short message for the customer.
         "403":
           description: A human Press session of the team owner or a team admin is required. Other query fields are refused too.
         "404":
           description: The team has no setup request with this number. A number of another team gets the same answer.
+  /api/method/press_tr.api.site_setup.site_setup_metrics:
+    get:
+      operationId: getSiteSetupMetrics
+      summary: Count the company site setup requests for Prometheus.
+      description: CC-P195. Prometheus reads this text with the press-metrics service token. The text counts the setup requests by status and gives the age of the oldest Processing request in seconds. The age is 0 when no request is open. The text names no team, company, site or e-mail address. The endpoint changes no record.
+      security:
+        - pressMetrics: []
+      responses:
+        "200":
+          description: Prometheus text format 0.0.4. Example lines are press_tr_site_setup_requests{status="Failed"} 2 and press_tr_site_setup_oldest_open_age_seconds 0.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                # HELP press_tr_site_setup_requests Site setup requests by status.
+                # TYPE press_tr_site_setup_requests gauge
+                press_tr_site_setup_requests{status="Processing"} 1
+                press_tr_site_setup_requests{status="Done"} 4
+                press_tr_site_setup_requests{status="Failed"} 2
+                # HELP press_tr_site_setup_oldest_open_age_seconds Age of the oldest Processing setup request.
+                # TYPE press_tr_site_setup_oldest_open_age_seconds gauge
+                press_tr_site_setup_oldest_open_age_seconds 600
+        "403":
+          description: A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.
+        "503":
+          description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions
@@ -1393,6 +1772,38 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.api.maintenance.suspend_expired_trials:
+    post:
+      operationId: suspendExpiredTrialSites
+      summary: Suspend the active sites whose trial ended.
+      description: An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: Number and names of the suspended sites in the message object.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [suspended, sites]
+                    additionalProperties: false
+                    properties:
+                      suspended:
+                        type: integer
+                        minimum: 0
+                        description: Number of sites the call suspended.
+                      sites:
+                        type: array
+                        description: Names of the sites the call suspended.
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance. No site changes.
   /api/method/press_tr.ecb_rates.refresh_rates:
     post:
       operationId: refreshEcbRates
@@ -1433,7 +1844,7 @@ paths:
     post:
       operationId: purgeExpiredRetentionRecords
       summary: Remove a company's approved records whose retention period ended.
-      description: A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.
+      description: A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records stay. Removal is permanent, so no copy stays in Deleted Document. When a record is removed, the company's personal records (for example its team invitations) are removed permanently too. A legal hold on any record of the company keeps every record of that company. Records of other companies are not read or changed. The retention period does not change. A second run finds nothing and returns an empty list.
       security:
         - deskSession: []
       requestBody:
@@ -1472,6 +1883,151 @@ paths:
           description: The caller cannot run System Manager maintenance or has no write permission on the company.
         "417":
           description: The company name is missing.
+  /api/method/press_tr.api.tenant_erasure.erase_closed_tenant:
+    post:
+      operationId: eraseClosedTenant
+      summary: Erase a closed tenant's backups, keys and Keycloak clients after retention.
+      description: CC-P225. A System Manager starts this erasure by hand for one organization closure. It runs only when the deletion date of the closure has passed, the closure has no legal hold, the team is still closed and every site of the team is archived. Otherwise nothing is deleted and the reason is returned. The erasure deletes the offsite backup files and the server-side backups of the team's sites, the Password rows and encryption keys in their site configuration, and the tenant's Keycloak clients and audience scope. Billing records are kept. A signed PTR Tenant Erasure record confirms the result. A repeated request returns that record and deletes nothing again.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [closure]
+              properties:
+                closure:
+                  type: string
+                  description: Name of the PTR Organization Closure record to erase.
+      responses:
+        "200":
+          description: The erasure result. Erased is false and a reason is given when nothing was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [closure, erased]
+                    additionalProperties: false
+                    properties:
+                      closure:
+                        type: string
+                      erased:
+                        type: boolean
+                      repeated:
+                        type: boolean
+                      confirmation:
+                        type: string
+                        description: Name of the signed PTR Tenant Erasure record.
+                      reason:
+                        type: string
+                        enum: [legal_hold, not_due, reopened, site_not_archived]
+                        description: Why nothing was deleted.
+        "403":
+          description: The caller is not a System Manager.
+        "417":
+          description: The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.
+  /api/method/press_tr.api.disk_quota.check_disk_quota:
+    post:
+      operationId: checkDiskQuota
+      summary: Find the sites that use more disk than their plan allows and warn their teams.
+      description: A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: The disk quota report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [checked, over_quota, over_14_days, warned, warning_failed, resolved]
+                    additionalProperties: false
+                    properties:
+                      checked:
+                        type: integer
+                        description: Number of sites whose usage was compared with a plan limit.
+                      over_quota:
+                        type: array
+                        description: Sites over their disk quota for 14 days or less.
+                        items:
+                          type: object
+                          required: [site, team, used_mib, limit_mib, started_on, days_over]
+                          additionalProperties: false
+                          properties:
+                            site:
+                              type: string
+                              description: Name of the site that is over its disk quota.
+                            team:
+                              type: [string, "null"]
+                              description: Team that owns the site.
+                            used_mib:
+                              type: integer
+                              description: Disk space the site uses now, in MiB (public and private files).
+                            limit_mib:
+                              type: integer
+                              description: Disk space the site plan allows, in MiB.
+                            started_on:
+                              type: string
+                              format: date
+                              description: First day the check found the site over its disk quota.
+                            days_over:
+                              type: integer
+                              description: Days since the first day of the overage.
+                      over_14_days:
+                        type: array
+                        description: Sites over their disk quota for more than 14 days. An operator decides what happens to them.
+                        items:
+                          type: object
+                          required: [site, team, used_mib, limit_mib, started_on, days_over]
+                          additionalProperties: false
+                          properties:
+                            site:
+                              type: string
+                              description: Name of the site that is over its disk quota.
+                            team:
+                              type: [string, "null"]
+                              description: Team that owns the site.
+                            used_mib:
+                              type: integer
+                              description: Disk space the site uses now, in MiB (public and private files).
+                            limit_mib:
+                              type: integer
+                              description: Disk space the site plan allows, in MiB.
+                            started_on:
+                              type: string
+                              format: date
+                              description: First day the check found the site over its disk quota.
+                            days_over:
+                              type: integer
+                              description: Days since the first day of the overage.
+                      warned:
+                        description: Sites whose team got the warning e-mail in this run.
+                        type: array
+                        items:
+                          type: string
+                      warning_failed:
+                        description: Sites whose warning could not be sent. The next run tries again.
+                        type: array
+                        items:
+                          type: string
+                      resolved:
+                        description: Sites that are back under their disk quota. Their overage is closed.
+                        type: array
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance.
   /api/method/press_tr.api.deletion_history.record_deletion_outcome:
     post:
       operationId: recordDeletionOutcome
@@ -1701,6 +2257,513 @@ paths:
                         type: boolean
         "403":
           description: The caller does not have permission to apply panel settings.
+  /api/method/press_tr.api.ops.record_bank_transfer:
+    post:
+      operationId: recordBankTransfer
+      summary: Record one bank transfer and add credit to a team once.
+      description: A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, amount, bank_account, bank_reference, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team that receives the transferred credit.
+                amount:
+                  type: [string, number]
+                  description: Positive transfer amount with at most two decimal places.
+                bank_account:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the receiving bank account.
+                bank_reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Bank transfer reference from the receipt.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the record comment.
+                currency:
+                  type: string
+                  pattern: '^[A-Za-z]{3}$'
+                  default: TRY
+                  description: Three-letter ISO currency code of the bank transfer.
+      responses:
+        "200":
+          description: Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, team, bank_account, bank_reference, amount, currency, balance_transaction]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the PTR Bank Transfer record.
+                      team:
+                        type: string
+                        description: Press team that received the credit.
+                      bank_account:
+                        type: string
+                        description: Receiving bank account identifier.
+                      bank_reference:
+                        type: string
+                        description: Trimmed uppercase bank transfer reference.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Recorded transfer amount formatted to two decimal places.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Uppercase three-letter currency code of the transfer.
+                      balance_transaction:
+                        type: string
+                        description: Name of the submitted Balance Transaction record.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: A required field is missing, blank or invalid, or the transfer currency does not match the team currency.
+        "422":
+          description: The bank account and reference are already recorded with a different team, amount or currency.
+  /api/method/press_tr.api.ops.allocate_credit:
+    post:
+      operationId: allocateTeamCredit
+      summary: Allocate credit to a team with an explicit source and reason.
+      description: A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, amount, source, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team that receives the allocated credit.
+                amount:
+                  type: [string, number]
+                  description: Positive credit amount with at most two decimal places.
+                source:
+                  type: string
+                  enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                  description: Credit source recorded on the Balance Transaction.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the record comment.
+      responses:
+        "200":
+          description: Submitted Balance Transaction summary and updated ending balance.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, team, amount, currency, source, ending_balance]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the submitted Balance Transaction record.
+                      team:
+                        type: string
+                        description: Press team that received the credit.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Allocated credit amount formatted to two decimal places.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the Balance Transaction.
+                      source:
+                        type: string
+                        enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                        description: Credit source recorded on the Balance Transaction.
+                      ending_balance:
+                        type: string
+                        pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                        description: Team ending balance after this transaction formatted to two decimal places.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team, amount, source or reason is missing or invalid.
+  /api/method/press_tr.api.ops.extend_payment_due:
+    post:
+      operationId: extendPaymentDue
+      summary: Move the due date of one unpaid invoice with a reason.
+      description: A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, due_date, reason]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the unpaid Press Invoice.
+                due_date:
+                  type: string
+                  format: date
+                  description: New due date in YYYY-MM-DD form.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: Saved due date and the submitted Payment Due Extension.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invoice, team, due_date, payment_due_extension]
+                    properties:
+                      invoice:
+                        type: string
+                        description: Name of the changed Invoice.
+                      team:
+                        type: string
+                        description: Press team of the invoice.
+                      due_date:
+                        type: string
+                        format: date
+                        description: Saved due date.
+                      payment_due_extension:
+                        type: string
+                        description: Name of the submitted Payment Due Extension.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The invoice does not exist.
+        "409":
+          description: The team already has an active Payment Due Extension. No record changes.
+        "417":
+          description: The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.
+  /api/method/press_tr.api.ops.suspend_team:
+    post:
+      operationId: suspendTeam
+      summary: Suspend the paid sites of one team with a reason.
+      description: A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: Sites that Press changed and sites that did not reach the Suspended status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, status, sites, failed_sites]
+                    properties:
+                      team:
+                        type: string
+                        description: Press team of the action.
+                      status:
+                        type: string
+                        enum: [suspended, partial]
+                        description: suspended when every selected site stopped, partial when at least one site is in failed_sites.
+                      sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Sites that Press selected for this action.
+                      failed_sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team or reason is missing, blank or too long.
+  /api/method/press_tr.api.ops.unsuspend_team:
+    post:
+      operationId: unsuspendTeam
+      summary: Start the suspended sites of one team again with a reason.
+      description: A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: Sites that Press changed and sites that did not reach the Active status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, status, sites, failed_sites]
+                    properties:
+                      team:
+                        type: string
+                        description: Press team of the action.
+                      status:
+                        type: string
+                        enum: [active]
+                        description: Requested team state.
+                      sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Sites that Press selected for this action.
+                      failed_sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team or reason is missing, blank or too long.
+        "500":
+          description: Press could not start one of the sites. No site and no comment changes.
+  /api/method/press_tr.api.ops.mark_as_uncollectible:
+    post:
+      operationId: markInvoiceUncollectible
+      summary: Mark one unpaid invoice as uncollectible with a reason.
+      description: A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, reason]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the unpaid Press Invoice.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: The invoice is now Uncollectible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invoice, team, status]
+                    properties:
+                      invoice:
+                        type: string
+                        description: Name of the changed Invoice.
+                      team:
+                        type: string
+                        description: Press team of the invoice.
+                      status:
+                        type: string
+                        enum: [Uncollectible]
+                        description: New invoice status.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The invoice does not exist.
+        "417":
+          description: The reason is blank or the invoice is not unpaid. No record changes.
+  /api/method/press_tr.api.ops.refund_invoice:
+    post:
+      operationId: refundInvoice
+      summary: Refund all or part of one paid invoice through iyzico.
+      description: A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, reason]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the paid Press invoice to refund.
+                amount:
+                  type: [string, number]
+                  description: Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the invoice comment.
+      responses:
+        "200":
+          description: The accepted refund, including on a repeated request with the same Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, invoice, amount, currency, status, balance_transaction, remaining]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.
+                      invoice:
+                        type: string
+                        description: Name of the refunded invoice.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Refunded amount formatted to two decimal places.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the refund.
+                      status:
+                        type: string
+                        enum: [SUCCESS]
+                        description: SUCCESS means iyzico accepted the refund.
+                      balance_transaction:
+                        type: string
+                        description: Name of the submitted negative Adjustment Balance Transaction.
+                      remaining:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Paid amount left to refund after this refund.
+        "400":
+          description: The Idempotency-Key header is missing or is not a lowercase UUID 4.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The invoice does not exist.
+        "409":
+          description: The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.
+        "417":
+          description: The invoice, amount or reason is missing or invalid.
+        "422":
+          description: The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.
+        "503":
+          description: iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp
@@ -1739,11 +2802,21 @@ components:
       in: cookie
       name: sid
       description: An authenticated System Manager session with standard Frappe CSRF protection.
+    billingOperatorSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.
     identitySync:
       type: http
       scheme: bearer
       bearerFormat: JWT
       description: A Keycloak access token with only press as audience and identity-sync as authorized party.
+    pressMetrics:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Keycloak access token with only press as audience and press-metrics as authorized party (CC-P195).
 
 x-press-machine-routes:
   /api/method/press.press.doctype.stripe_webhook_log.stripe_webhook_log.stripe_webhook_handler:

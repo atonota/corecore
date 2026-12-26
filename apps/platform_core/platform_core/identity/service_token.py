@@ -20,7 +20,13 @@ IDENTITY_ENDPOINTS = frozenset(
 )
 # Service endpoints of other modules that identity-sync calls with its service token (docs/sozlesmeler.md
 # section 7). They are checked before the mobile path rule, so a service token is never read as a phone token.
-OTHER_SERVICE_ENDPOINTS = frozenset(("/api/method/platform_core.api.mobile.revoke_user_installations",))
+# CC-P193: Prometheus scrapes the company metrics with the `platform-metrics` service token.
+OTHER_SERVICE_ENDPOINTS = frozenset(
+	(
+		"/api/method/platform_core.api.mobile.revoke_user_installations",
+		"/api/method/platform_core.api.observability.get_metrics",
+	)
+)
 SERVICE_ENDPOINTS = IDENTITY_ENDPOINTS | OTHER_SERVICE_ENDPOINTS
 CLAIMS_ATTR = "identity_service_claims"
 # Service operations run as the administrator. The path and azp restrictions confine the token to these endpoints.

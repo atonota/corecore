@@ -25,12 +25,15 @@ from press_tr.api.test___init__ import LogoutAccessTests
 from press_tr.api.test_account import AccountAccessTests
 from press_tr.api.test_auth import AuthAccessTests
 from press_tr.api.test_deletion_history import DeletionHistoryAccessTests
+from press_tr.api.test_disk_quota import DiskQuotaAccessTests
 from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
+from press_tr.api.test_ops import OpsAccessTests
 from press_tr.api.test_retention import RetentionAccessTests
 from press_tr.api.test_site_setup import SiteSetupAccessTests
 from press_tr.api.test_support import SupportAccessTests
 from press_tr.api.test_team import TeamAccessTests
+from press_tr.api.test_tenant_erasure import TenantErasureAccessTests
 from press_tr.api.test_trial import TrialAccessTests
 from press_tr.mcp.test___init__ import McpAccessTests
 from press_tr.test_ecb_rates import EcbRatesAccessTests
@@ -53,14 +56,17 @@ class IdentityHttpTest(
 	DeletionHistoryAccessTests,
 	EcbRatesAccessTests,
 	IdentityAccessTests,
+	DiskQuotaAccessTests,
 	MaintenanceAccessTests,
 	McpAccessTests,
+	OpsAccessTests,
 	PanelSettingsAccessTests,
 	PricingAccessTests,
 	RetentionAccessTests,
 	SiteSetupAccessTests,
 	SupportAccessTests,
 	TeamAccessTests,
+	TenantErasureAccessTests,
 	TrialAccessTests,
 	TeamMembershipTests,
 	PressHttpClient,

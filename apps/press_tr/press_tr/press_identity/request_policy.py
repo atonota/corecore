@@ -16,6 +16,7 @@ from press_tr.support.service import enforce_support_routes
 
 LEGACY_PAGES = frozenset({"/login", "/signup", "/dashboard/login"})
 GUEST_METHODS = (
+	"press_tr.outbound_email.feedback.receive",
 	"ping",
 	"press_tr.api.auth.get_login_url",
 	"press_tr.api.auth.keycloak_callback",
@@ -33,6 +34,9 @@ GUEST_METHODS = (
 	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
 	# raw body is checked before any record is read or written. The method is rate limited.
 	"press_tr.api.billing.iyzico_webhook",
+	# CC-P212: the operations site writes an e-invoice result over the private network. The HMAC
+	# signature over the timestamp and the raw body is checked before any record is read.
+	"press_tr.api.billing.record_e_invoice_result",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",
@@ -71,13 +75,33 @@ LOCAL_IDENTITY_METHODS = (
 API_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 # Desk methods for a System Manager. They answer only on Tailscale.
 ADMIN_METHOD = (
+	"press_tr.outbound_email.feedback.unblock",
 	"press_tr.api.maintenance.cleanup_expired_sessions",
+	# CC-P205: a System Manager reconciles the waiting iyzico payments.
+	"press_tr.api.billing.reconcile_payments",
+	# CC-P221: an operator suspends the active sites whose trial ended.
+	"press_tr.api.maintenance.suspend_expired_trials",
 	# CC-45: a System Manager removes one company's approved records whose retention ended.
 	"press_tr.api.retention.purge_expired_records",
+	# CC-P225: a System Manager erases a closed tenant whose deletion date passed.
+	"press_tr.api.tenant_erasure.erase_closed_tenant",
+	# CC-P252: a System Manager runs the disk quota check by hand.
+	"press_tr.api.disk_quota.check_disk_quota",
 	# CC-47: a System Manager records and reads sanitized company deletion count history.
 	"press_tr.api.deletion_history.record_deletion_outcome",
 	"press_tr.api.deletion_history.sync_deletion_history",
 	"press_tr.api.deletion_history.get_deletion_history",
+	# CC-P202: a registered Press Ops Billing operator records bank transfers and allocates credit.
+	"press_tr.api.ops.record_bank_transfer",
+	"press_tr.api.ops.allocate_credit",
+	# CC-P203: the same operator extends a payment due date, suspends or reopens a team and marks an
+	# unpaid invoice as uncollectible. Each call needs a reason.
+	"press_tr.api.ops.extend_payment_due",
+	"press_tr.api.ops.suspend_team",
+	"press_tr.api.ops.unsuspend_team",
+	"press_tr.api.ops.mark_as_uncollectible",
+	# CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
+	"press_tr.api.ops.refund_invoice",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
@@ -108,6 +132,11 @@ CUSTOMER_METHODS = (
 	# CC-P173: a team owner or admin starts a plan payment and reads its status.
 	"press_tr.api.billing.start_plan_checkout",
 	"press_tr.api.billing.get_checkout_status",
+	# CC-P212: a team owner or admin downloads the approved e-invoice PDF of an own invoice.
+	"press_tr.api.billing.download_e_invoice_pdf",
+	# CC-P206: a team owner or admin lists and removes the team's stored cards.
+	"press_tr.api.billing.list_stored_cards",
+	"press_tr.api.billing.delete_stored_card",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -119,6 +148,7 @@ PUBLIC_NAMES = {
 	"account.recover": "press_tr.api.account.request_recovery",
 	# B4b (AJA-5545): server-to-server notices. Both methods are in GUEST_METHODS.
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"email.feedback": "press_tr.outbound_email.feedback.receive",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 	# G-79 (AJA-5545): the trial pages. The request is a guest method, the other two are in
 	# CUSTOMER_METHODS.
@@ -138,6 +168,11 @@ PUBLIC_NAMES = {
 	# CC-P173: both are in CUSTOMER_METHODS.
 	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
 	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+	# CC-P212: in CUSTOMER_METHODS.
+	"billing.invoice_pdf": "press_tr.api.billing.download_e_invoice_pdf",
+	# CC-P206: both are in CUSTOMER_METHODS.
+	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 }
 
 

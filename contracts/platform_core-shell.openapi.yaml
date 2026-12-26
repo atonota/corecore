@@ -95,6 +95,147 @@
         }
       }
     },
+    "/api/method/platform_core.api.meta.count_unnormalized_text": {
+      "get": {
+        "operationId": "countUnnormalizedText",
+        "summary": "Count legacy plain-text fields and records outside Unicode NFC as a System Manager",
+        "description": "Scans stored Data, Small Text, Text and Long Text columns without changing any record or returning any field content. Code, Password and JSON columns are excluded. Returns only the count of affected fields, the count of affected records and per-field record counts. The hand-started command bench --site <site> count-unnormalized-text produces the same report.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": false,
+            "description": "Optional DocType name to scan. When omitted, every readable non-virtual DocType on the site is scanned.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "required": false,
+            "description": "Optional Frappe display language for error messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only count report of unnormalized plain-text fields and records.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["field_count", "record_count", "fields"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "field_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of plain-text fields holding at least one non-NFC value."
+                        },
+                        "record_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of distinct records holding at least one non-NFC plain-text value."
+                        },
+                        "fields": {
+                          "type": "array",
+                          "description": "Per-field counts without any record identifier or stored text.",
+                          "items": {
+                            "type": "object",
+                            "required": ["doctype", "fieldname", "fieldtype", "record_count"],
+                            "additionalProperties": false,
+                            "properties": {
+                              "doctype": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "DocType holding the plain-text field."
+                              },
+                              "fieldname": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Field name in the DocType schema."
+                              },
+                              "fieldtype": {
+                                "type": "string",
+                                "enum": ["Data", "Small Text", "Text", "Long Text"],
+                                "description": "Plain-text Frappe field type."
+                              },
+                              "record_count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": "Number of records where this field is not in Unicode NFC form."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "session_expired": 1
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "System Manager permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exc_type": "PermissionError"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported query parameter or an unknown DocType.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exc_type": "ValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.shell.get_bootstrap": {
       "get": {
         "operationId": "getBootstrap",
@@ -2204,6 +2345,9 @@
           "region",
           "time_zone",
           "transaction_currency",
+          "display_currency",
+          "settlement_currency",
+          "reporting_currency",
           "billing_country",
           "measurement_system",
           "text_direction",
@@ -2248,6 +2392,33 @@
             "default": null,
             "description": "ISO 4217 currency for prices and payments, such as EUR. The tenant setting comes first, then the currency of the selected market. Null when neither is set. With null the client shows no price and offers no priced action."
           },
+          "display_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency shown on reference price surfaces, such as TRY. Reads the tenant display_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
+          "settlement_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency in which payments are collected and settled, such as EUR. Reads the tenant settlement_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
+          "reporting_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency used for financial reporting amounts on issued invoices, such as TRY. Reads the tenant reporting_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
           "billing_country": {
             "type": [
               "string",
@@ -2264,7 +2435,7 @@
               "imperial"
             ],
             "default": "metric",
-            "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric."
+            "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric. The SDK type platform_core.sdk.quantity.Quantity shows stored quantities with the display profile of this system from contracts/units.json. A country can replace the profile, such as miles with kilograms in GB. The stored entered value never changes."
           },
           "text_direction": {
             "type": "string",
