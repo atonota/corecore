@@ -6,11 +6,15 @@
 # Brand page. The product page does not exist yet, so the root sends visitors to the demo panel.
 __BASE_HOST__ {
 	import security_headers
-	redir https://__FIRST_SITE__/panel 302
+	import security_txt __ENV__
+	handle {
+		redir https://__FIRST_SITE__/panel 302
+	}
 }
 
 __ID_HOST__ {
 	import security_headers
+	import security_txt __ENV__
 	# The admin console and the Admin REST API stay closed on the public host (P0 exit rule).
 	@admin path /admin /admin/* /realms/master /realms/master/*
 	respond @admin 404
@@ -29,6 +33,7 @@ __ID_HOST__ {
 # today, so every path gets 404.
 __ID_API_HOST__ {
 	import security_headers
+	import security_txt __ENV__
 	respond 404
 }
 
@@ -51,6 +56,7 @@ __ID_API_HOST__ {
 # "handle" blocks exclude each other. The first one that matches answers.
 __TENANT_SITES__ {
 	import security_headers
+	import security_txt __ENV__
 	# As on the sign-in host: the site never gets an address header a client wrote.
 	request_header -X-Real-IP
 	request_header -Forwarded
