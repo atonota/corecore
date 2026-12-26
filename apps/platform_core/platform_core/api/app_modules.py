@@ -181,14 +181,15 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	return set_state(module, _flag(enabled), market_gate())
 
 
-# CC-P271: frappe.only_for limits this to the System Manager. It reads only and closes nothing.
+# CC-P271: check_permission limits this to the System Manager. It reads only and closes nothing.
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def preview_market_closures() -> dict:
 	"""List the open modules whose market rule no longer allows the tenant. Read only. System Manager only."""
 	require_session()
-	frappe.only_for("System Manager")
-	return market_closure_preview(market_gate())
+	gate = market_gate()
+	gate.check_permission()
+	return market_closure_preview(gate)
 
 
 # CC-55: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.

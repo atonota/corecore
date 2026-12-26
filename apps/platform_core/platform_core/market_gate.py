@@ -181,6 +181,10 @@ class ModuleMarketGate:
 			raise TypeError("ModuleMarketGate needs a tenant market reader.")
 		self._tenant_reader = tenant_reader
 
+	def check_permission(self) -> None:
+		"""Only the System Manager reads the market state of the site's modules."""
+		frappe.only_for("System Manager")
+
 	def refusal(self, app: str) -> str | None:
 		rule = ModuleMarketRule.declared(app)
 		return rule.refusal(self._tenant_reader.read()) if rule.limits() else None
