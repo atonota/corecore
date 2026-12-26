@@ -340,7 +340,7 @@ Olay yolunun ek sınırları şunlardır:
 - Veritabanı yalnız şu anda denenebilecek işleri seçer. Bir olay en çok 3 iş okur. Uzun kuyruk baştan sona okunmaz.
 - Kuyruk sorgusu da son anda durur. Uygun iş bulamasa bile süreyi aşmaz.
 - Servis hedefi çağırırken iş kilidini tutmaz. Böylece elle çalışan komutlar beklemez.
-- Servis HTTP isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır öteki istekleri de korur.
+- Servis yazma isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır öteki yazmaları da korur. Okuma istekleri bu sırayı beklemez.
 
 Aynı iş için iki çağrı aynı anda çalışmaz:
 
@@ -613,7 +613,23 @@ docker --context colima-factory build -f identity/identity_sync/Dockerfile -t fs
 Bu imaj 22 Kasım 2026 Pazar günü `colima-factory` profilinde derlendi ve ağsız denendi. Deneme imajı ve container'ı sonra silindi.
 
 ## Performans ölçümü
-Sunucu işleri sırayla yürütür. Bağlantı kuyruğunun sınırı 128 olarak ayarlanır.
+### Aynı anda gelen istekler
+
+Sunucu her isteği ayrı bir iş parçacığında çalıştırır. İş parçacığı, aynı anda yürüyen ayrı bir iş koludur.
+
+- Okuma uçları birbirini ve yazmaları beklemez. Okuma uçları şunlardır: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`, `GET /v1/dead-letters`, `GET /v1/operations` ve `GET /v1/deletion-outcomes`.
+- Öteki bütün uçlar yazma ucudur. Yazma uçları ortak bir kilitle sırayla çalışır.
+- Örneğin Keycloak bir oturum silmeyi 3 saniye geciktirebilir. Bu sırada giriş yolları okuması yine hemen döner.
+- Aynı anda en çok 16 iş parçacığı çalışır. Sınırı `server.py` içindeki `MAX_REQUEST_THREADS` değeri belirler.
+- Sınırdan fazla istek gelirse fazla istekler bağlantı kuyruğunda bekler. Bir iş parçacığı boşalınca sıradaki istek çalışır.
+- Kilidi bekleyen yazma isteği iş parçacığı sınırına sayılmaz. Bu yüzden bekleyen yazmalar okumaları durdurmaz.
+- Aynı anda en çok 64 yazma isteği kilidi bekler. Fazladan gelen yazma isteği 503 `busy` yanıtı alır. İstemci isteği sonra yeniden gönderir.
+- Sunucu kapanırken kilidi bekleyen yazma başlamaz. Bu istek de 503 `busy` yanıtı alır.
+- Her iş parçacığı kendi SQLite bağlantısını açar. İstek bitince sunucu bu bağlantıyı kapatır.
+- `:memory:` veritabanı yalnız testte kullanılır. Bu veritabanında bütün iş parçacıkları tek bağlantıyı sırayla kullanır.
+- `tests.test_cc_p191` testi bu üç davranışı sahte Keycloak ile sınar. Test ağa çıkmaz.
+
+Bağlantı kuyruğunun sınırı 128 olarak ayarlanır.
 Bu kuyruk, aynı anda gelen 20 bağlantıya yer bırakır.
 Python sunucusunun varsayılan sınırı 5 olduğunda bağlantılar yanıt gelmeden kopabilir.
 `tests.test_connection_queue` testi, sunucu beklerken 20 bağlantı açar. Sonra her bağlantıda 200 yanıtını doğrular.
@@ -654,7 +670,10 @@ Sonucu okurken şunları bilin:
 - Süre istemcide ölçülür. Yani sunucu süresine yerel ağ gidiş dönüşü eklenir.
 - Sahte hedefler hemen yanıt verir. Sayılar bu servisin maliyetini gösterir. Keycloak, Press ve kiracı sitesinin süresini göstermez.
 - Mutabakat ve yeniden işletme uçları aynı anda tek onaylı planı yürütür. Aynı önizleme için verilen 20 onaydan biri çalışır. Ötekiler 409 alır ve hiçbir şey yazmaz. Rapor bunları hata saymaz, `concurrent_conflicts` alanında verir.
-- Sunucu istekleri tek tek işler. 20 istek aynı anda gelirse sonuncusu öncekileri bekler. Rapor bu bekleme süresini `concurrent_wait_p95_ms` alanında verir. Bu alan sınırla karşılaştırılmaz.
+- Rapor, 20 istek aynı anda gelince bir isteğin bekleme süresini `concurrent_wait_p95_ms` alanında verir. Bu alan sınırla karşılaştırılmaz.
+- Okuma uçları aynı anda çalışır. Okumada bu süre çoğunlukla tek isteğin süresine yakındır.
+- Yazma uçları sırayla çalışır. Yazmada bu süre önceki yazmaların bekleme süresini de içerir.
+- İş parçacığı sınırını aşan istek, boş bir iş parçacığını da bekler.
 
 ## Container doğrulaması
 

@@ -177,7 +177,8 @@ info:
     The database picks only jobs that may be tried now, at most 3 per event. A long queue is never read in full.
     The queue query itself stops at the deadline, even when it finds no job.
     The service does not hold the work lock while it calls a target. Other processes, for example a replay command, do not wait.
-    The service handles HTTP requests one at a time, so the 5-second limit also bounds the wait of the next request.
+    The service handles write requests one at a time, so the 5-second limit also bounds the wait of the next write.
+    Read requests do not wait for writes (CC-P191).
 
     Two calls for the same job never run at the same time. Before each try the service claims the job.
     The claim and the completion check are one database step. A job another process finished is not run again.
@@ -205,6 +206,11 @@ info:
     A storage file error returns 500 and `storage_failed`.
     If another process is handling an event, the service waits at most 10 seconds.
     If the time runs out, the service returns 503 and `busy`. The caller must send the request again.
+    Each request runs in its own thread, at most 16 at once (CC-P191). Extra requests wait in the connection queue.
+    These endpoints only read: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,
+    `GET /v1/dead-letters`, `GET /v1/operations` and `GET /v1/deletion-outcomes`. They run side by side.
+    Every other endpoint writes. Writes run one at a time. At most 64 writes wait for their turn.
+    A further write returns 503 and `busy`, and so does a waiting write while the service shuts down.
     On the event endpoint, a resend needs a new timestamp and a new signature.
     The connection of a request that does not complete its headers and body within 10 seconds is closed.
 

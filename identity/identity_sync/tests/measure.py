@@ -363,8 +363,10 @@ def _measure(
         + (one_at_a_time and 200 not in statuses),
         "concurrent_conflicts": sum(status == 409 for status in statuses) if one_at_a_time else 0,
         "concurrent_total_ms": round((time.perf_counter() - started) * 1000, 2),
-        # How long a caller waits when 20 arrive at once. The server handles one request at a
-        # time, so this includes the queue. It is reported, not judged: the limit is server time.
+        # How long a caller waits when 20 arrive at once (CC-P191). Reads run side by side, up to
+        # the server's thread cap. Writes share one lock and run in turn, so for a write this
+        # includes the wait for the earlier writes. Requests beyond the thread cap also wait for a
+        # free thread. It is reported, not judged: the limit is server time.
         "concurrent_wait_p95_ms": round(percentile(waits, 95), 2),
     }
 
