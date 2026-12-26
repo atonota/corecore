@@ -12,12 +12,15 @@ from platform_core.shell.error_response import (
 	error_response_service,
 )
 from platform_core.shell.session_locale import (
+	PHONE_REGION_RULES,
 	AddressCatalogueProvider,
 	FieldSensitivityPolicy,
 	FieldSensitivityRule,
 	IdentityTailFormatter,
 	IdentityViewMasker,
 	PhoneNumberParser,
+	PhoneNumberProvider,
+	PhonenumbersProvider,
 	PhoneRegionRule,
 	PhoneStandardizer,
 	ProvinceDistrictSelector,
@@ -40,8 +43,9 @@ from platform_core.shell.session_locale import (
 )
 
 __all__ = [
-	"AddressCatalogueProvider",
 	"BOOTSTRAP_KEY_PREFIX",
+	"PHONE_REGION_RULES",
+	"AddressCatalogueProvider",
 	"ErrorReporter",
 	"ErrorResponseService",
 	"FieldIssue",
@@ -52,8 +56,10 @@ __all__ = [
 	"IdentityViewMasker",
 	"InternalServerError",
 	"PhoneNumberParser",
+	"PhoneNumberProvider",
 	"PhoneRegionRule",
 	"PhoneStandardizer",
+	"PhonenumbersProvider",
 	"ProvinceDistrictSelector",
 	"ProvinceDistrictState",
 	"RoleReader",
