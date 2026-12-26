@@ -169,6 +169,11 @@ EXPECTED = {
     "press_tr.api.deletion_history.record_deletion_outcome": ADMIN,
     "press_tr.api.deletion_history.sync_deletion_history": ADMIN,
     "press_tr.api.deletion_history.get_deletion_history": ADMIN,
+    # CC-P202: a registered Press Ops Billing operator records bank transfers and allocates credit.
+    "press_tr.api.ops.record_bank_transfer": ADMIN,
+    "press_tr.api.ops.allocate_credit": ADMIN,
+    # CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
+    "press_tr.api.ops.refund_invoice": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,

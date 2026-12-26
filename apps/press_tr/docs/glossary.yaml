@@ -58,6 +58,14 @@
   code: ansible_bridge
   scope: press_tr package
   definition_tr: Bu paket Press'in Ansible geri çağrısını yeni Ansible sürümüne bağlar.
+- term_tr: banka havalesi kaydı
+  code: ptr_bank_transfer
+  doctype: PTR Bank Transfer
+  definition_tr: Bu kayıt bir takıma kredi ekleyen tek bir banka havalesini tutar. Banka hesabı ve referans birlikte tekildir.
+- term_tr: iyzico iade kaydı
+  code: ptr_iyzico_refund
+  doctype: PTR Iyzico Refund
+  definition_tr: Bu kayıt bir faturanın iyzico ile yapılan tek bir iadesini tutar. İş anahtarı tekildir.
 - term_tr: iyzico ödeme kaydı
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record

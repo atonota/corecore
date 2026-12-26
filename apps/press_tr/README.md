@@ -82,6 +82,20 @@ count history (`press_tr.api.deletion_history.get_deletion_history`). Only the o
 number, company, timestamp and deleted count are stored in `PTR Deletion History`. Record
 contents are discarded, and each operation number is recorded once per company.
 
+CC-P202: a registered billing operator with the `Press Ops Billing` role can record an
+incoming bank transfer once per `(bank_account, bank_reference)` pair
+(`press_tr.api.ops.record_bank_transfer`, stored in `PTR Bank Transfer`) and allocate
+manual credit (`press_tr.api.ops.allocate_credit`). Both endpoints require a reason and
+write the operator and reason to the record comment.
+
+CC-P204: the same operator refunds a paid invoice through iyzico
+(`press_tr.api.ops.refund_invoice`). The request carries an `Idempotency-Key`, and one
+`PTR Iyzico Refund` record is committed per key before iyzico is called, so a repeated key never
+sends a second refund. The refund uses the `paymentTransactionId` of the invoice's iyzico payment.
+Full and partial refunds are allowed up to the paid amount. An accepted refund marks the invoice
+"Refunded" and writes a negative "Adjustment" Balance Transaction. A declined refund changes
+neither and is written to the "Error Log".
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.
