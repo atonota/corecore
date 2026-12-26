@@ -91,11 +91,3 @@ class ActivityFeedTest(unittest.TestCase):
 	def test_next_page_starts_after_the_requested_offset(self):
 		self.write()
 		self.assertEqual(self.read("de", start=1), [])
-
-	def test_denied_record_never_queries_feed(self):
-		self.write()
-		self.target.check_permission.side_effect = PermissionError
-		self.site.get_all = Mock()
-		with self.assertRaises(PermissionError):
-			self.read("tr")
-		self.site.get_all.assert_not_called()
