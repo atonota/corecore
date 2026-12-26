@@ -894,9 +894,9 @@ class MaskedMachineTranslationTests(unittest.TestCase):
 		service = translation.TranslationTaskService(
 			settings_source=translation.SiteTranslationSettingsSource(
 				lambda: {
-					"ai_translation_route": "injected-route",
-					"model_gateway_secret_code_names": ["Sirius"],
-					"model_gateway_translation_quality_threshold": 0.7,
+					translation.ROUTE_CONFIG_KEY: "injected-route",
+					translation.CODE_NAMES_CONFIG_KEY: ["Sirius"],
+					translation.THRESHOLD_CONFIG_KEY: 0.7,
 				}
 			),
 			masker_factory=masking.ReversibleTextMasker,
@@ -912,11 +912,12 @@ class MaskedMachineTranslationTests(unittest.TestCase):
 		self.assertIsNotNone(memory_store.get(outcome["job"]))
 
 		for broken_conf in (
-			{"model_gateway_secret_code_names": "not-a-list"},
-			{"model_gateway_secret_code_names": [""]},
-			{"model_gateway_translation_quality_threshold": 1.2},
-			{"model_gateway_translation_quality_threshold": -0.1},
-			{"model_gateway_translation_quality_threshold": True},
+			{translation.CODE_NAMES_CONFIG_KEY: ["not-a-string", 7]},
+			{translation.CODE_NAMES_CONFIG_KEY: 42},
+			{translation.CODE_NAMES_CONFIG_KEY: [""]},
+			{translation.THRESHOLD_CONFIG_KEY: 1.2},
+			{translation.THRESHOLD_CONFIG_KEY: -0.1},
+			{translation.THRESHOLD_CONFIG_KEY: True},
 		):
 			bad_source = translation.SiteTranslationSettingsSource(lambda conf=broken_conf: conf)
 			with self.subTest(broken_conf=broken_conf), self.assertRaises(policy.Denied) as caught:
