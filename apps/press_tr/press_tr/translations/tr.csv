@@ -663,7 +663,7 @@ Local units per US dollar at plan creation. Leave empty for a fixed price.,Plan�
 Exchange Buffer (%),Kur tamponu (%),PTR Plan Price
 Percentage added after conversion and before rounding. Leave empty for zero.,"Sistem bu yüzdeyi kur hesabından sonra, yuvarlamadan önce ekler. Sıfır için boş bırakın.",PTR Plan Price
 Rounding Rule,Yuvarlama kuralı,PTR Plan Price
-"Round converted prices to cents, the nearest whole unit or up to the next .99.",Sistem tutarı iki basamağa veya en yakın tam sayıya yuvarlar. Sistem tutarı sonu ,99 olacak şekilde de yukarı yuvarlayabilir.,PTR Plan Price
+"Round converted prices to cents, the nearest whole unit or up to the next .99.",Sistem tutarı iki basamağa veya en yakın tam sayıya yuvarlar. Sistem tutarı sonu 19.99 örneğindeki gibi bitecek şekilde de yukarı yuvarlayabilir.,PTR Plan Price
 Cents,İki basamak,PTR Plan Price
 Whole,Tam sayı,PTR Plan Price
 End in .99,"Sonu ,99 olsun",PTR Plan Price
