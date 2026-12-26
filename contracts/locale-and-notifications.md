@@ -78,6 +78,47 @@ Bu kural e-postaya ve uygulama bildirimine uygulanır. Tarih ve sayı da seçile
 
 Kullanıcı bağlayıcı bir metni kabul edince sistem yeni bir kayıt yazar. Şema `contracts/terms_acceptance.schema.json` dosyasıdır.
 
+### Koşul sürümü
+
+Bağlayıcı metin bir ülke ve bir dil için yayımlanır. Bu kayda koşul sürümü denir. Şemadaki yeri `$defs.terms_version` bölümüdür.
+
+Koşul sürümü şu alanları taşır:
+
+| Alan | Anlamı |
+| --- | --- |
+| `terms_id` | Koşulun kimliği. Örneğin `terms-of-use` |
+| `terms_version` | Metnin sürümü. Yeni metin yeni sürüm alır |
+| `jurisdiction` | Metnin bağlı olduğu ülke. İki büyük harfle yazılır. Örneğin `TR` |
+| `locale` | Metnin dili. Örneğin `tr` ya da `en-GB` |
+| `document_type` | Metnin türü |
+| `text_sha256` | Metnin SHA-256 özeti. Sunucu bu özeti yayında hesaplar |
+
+SHA-256 özeti, metinden hesaplanan 64 karakterlik bir parmak izidir. Metnin tek harfi değişse özet de değişir.
+
+Metnin türü dört değerden biridir:
+
+- `terms_of_use`: kullanım koşulu
+- `data_processing_agreement`: veri işleme sözleşmesi
+- `imprint`: künye
+- `accessibility_statement`: erişilebilirlik beyanı
+
+Sunucu yayımlanmış sürümün metnini değiştirmez ve silmez. Metin değişecekse yeni bir sürüm yayımlanır. Aynı sürüm başka bir metinle yayımlanmak istenirse sunucu bunu reddeder. Bu durumda eski özet geçerli kalır.
+
+Metnin içeriğini hukuk danışmanı yazar. Bu sözleşme yalnız metnin nasıl saklandığını anlatır.
+
+### Metin seçimi
+
+Sunucu metni kullanıcının ülkesine ve diline göre seçer. Sıra şöyledir:
+
+1. Sunucu o ülkede kullanıcının dilindeki metni arar.
+2. Metin yoksa aynı ana dildeki metni arar. Örneğin `tr-TR` için `tr` metnine bakar.
+3. Metin yine yoksa o ülkenin `en-GB` metnini seçer.
+4. O ülkenin `en-GB` metni de yoksa sunucu isteği reddeder.
+
+Örneğin `GB` için Türkçe metin yoktur. Kullanıcı Türkçeyi seçerse ekranda `en-GB` metni görünür.
+
+### Kabul kaydı
+
 Kayıt şu alanları taşır:
 
 | Alan | Anlamı |
@@ -85,13 +126,17 @@ Kayıt şu alanları taşır:
 | `acceptance_id` | Kaydın tek kimliği |
 | `terms_id` | Koşulun kimliği. Örneğin `terms-of-use` |
 | `terms_version` | Ekranda gösterilen metnin sürümü |
+| `jurisdiction` | Ekranda gösterilen metnin ülkesi |
 | `shown_locale` | Ekranda gösterilen metnin dili |
+| `text_sha256` | Ekranda gösterilen metnin SHA-256 özeti |
 | `user` | Kabul eden kullanıcının Keycloak kimliği (`sub`) |
 | `accepted_at` | Kabul anı. UTC saatiyle ISO 8601 biçiminde yazılır |
 
 - Kayıt yalnız eklenir. Ürün eski kaydı değiştirmez ve silmez.
 - Yeni bir kabul yeni bir kayıttır.
 - Kullanıcı kayıt sırasında dili değiştirebilir. Bu durumda `shown_locale` son gösterilen metnin dilidir.
+- Kullanıcının dilinde metin yoksa `shown_locale` alanına `en-GB` yazılır.
+- Sunucu özeti yayımlanmış sürümden alır. Önce kayıtlı metnin özetini yeniden hesaplar. Özet uyuşmazsa kabulü reddeder.
 
 ## 5. Adres ve vergi numarası
 

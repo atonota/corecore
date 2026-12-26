@@ -8,7 +8,9 @@
  "field_order": [
   "terms_id",
   "terms_version",
+  "jurisdiction",
   "shown_locale",
+  "text_sha256",
   "user",
   "accepted_at"
  ],
@@ -36,6 +38,15 @@
    "length": 140
   },
   {
+   "description": "Country of the text that was shown. It is the jurisdiction of the published terms version.",
+   "fieldname": "jurisdiction",
+   "fieldtype": "Data",
+   "label": "Jurisdiction",
+   "read_only": 1,
+   "reqd": 1,
+   "length": 2
+  },
+  {
    "description": "Language of the text on the screen at the moment of acceptance. It is not the account language of the user.",
    "fieldname": "shown_locale",
    "fieldtype": "Data",
@@ -44,6 +55,15 @@
    "reqd": 1,
    "in_list_view": 1,
    "length": 16
+  },
+  {
+   "description": "SHA-256 digest of the text that was shown. It is copied from the published terms version after the stored text is checked against it.",
+   "fieldname": "text_sha256",
+   "fieldtype": "Data",
+   "label": "Text SHA-256",
+   "read_only": 1,
+   "reqd": 1,
+   "length": 64
   },
   {
    "description": "Keycloak subject (sub) of the user who accepted.",
@@ -69,7 +89,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-27 16:00:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "PLT Terms Acceptance",

@@ -568,14 +568,14 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 76,
-          "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a PLT Terms Version from two trimmed text values, and returns the old record when the version exists. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
+          "line": 128,
+          "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781, CC-P294). It inserts only a PLT Terms Version after it checks the id, version, country code, open language, document type and text. It returns the old record when the same text exists and refuses a different text under a published version. The controller computes the text digest. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 94,
-          "reason": "accept is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a new PLT Terms Acceptance after it checks the subject, the shown language and that the version is a published PLT Terms Version. The DocType grants only read to System Manager and the record is append-only, so the insert must skip the role check. An endpoint that calls it later must take the user from the session."
+          "line": 192,
+          "reason": "accept is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781, CC-P294). It inserts only a new PLT Terms Acceptance after it checks the subject, the shown language, the country, that the version is a published PLT Terms Version for that country and language, and that the stored text still matches its digest. The DocType grants only read to System Manager and the record is append-only, so the insert must skip the role check. An endpoint that calls it later must take the user from the session."
         },
         {
           "rule": "frappe-ignore-permissions",
