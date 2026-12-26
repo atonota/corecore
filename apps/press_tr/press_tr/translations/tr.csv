@@ -651,3 +651,12 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+A site-local block on outgoing mail after verified feedback.,Site doğrulanmış bildirimden sonra adrese e-posta gönderimini engeller.,PTR Email Suppression
+Address Key,Adres anahtarı,PTR Email Suppression
+SHA-256 digest of the normalized recipient address.,Sistem alıcı adresini küçük harfe çevirir. Ardından SHA-256 ile adresin özetini çıkarır.,PTR Email Suppression
+Reason,Engel nedeni,PTR Email Suppression
+The permanent bounce or complaint that blocked delivery.,Kalıcı geri dönüş veya şikâyet gönderimi engelledi.,PTR Email Suppression
+Process signed bounce and complaint reports.,İmzalı geri dönüş ve şikâyet bildirimlerini işleyin.,press_tr.openapi
+Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.,İstek gövdesini değiştirmeden HMAC-SHA256 ile imzalayın. Sitenin outbound_email_feedback_secret anahtarını kullanın. İmzayı küçük harflerle onaltılık biçimde gönderin. İmzalı Unix zamanı ile sunucu saati arasındaki fark 300 saniyeyi aşmamalıdır.,press_tr.openapi
+Restore email delivery for one address.,Bir adrese e-posta gönderimini yeniden açın.,press_tr.openapi
+Requires System Manager and delete permission on the suppression record.,Sistem yöneticisi rolü gerekir. Yöneticinin engel kaydını silme izni de olmalıdır.,press_tr.openapi
