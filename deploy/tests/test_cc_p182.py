@@ -96,7 +96,7 @@ class CcP182IdentityBackupEncryption(unittest.TestCase):
         self.release = self.root / "prod" / "releases" / "backend-0123456789ab-b1"
         self.release.mkdir(parents=True)
         (self.release / "host.env").write_text(
-            "ATONOTA_ENV=prod\nATONOTA_TENANT_SITES=\nATONOTA_TENANTLESS=1\nATONOTA_REQUIRE_OFFSITE_BACKUP=1\n"
+            "ATONOTA_ENV=prod\nATONOTA_TENANT_SITES=\nATONOTA_TENANTLESS=1\nATONOTA_REQUIRE_OFFSITE_BACKUP=1\nATONOTA_PRESS_ENABLED=0\n"
         )
         (self.release / "release.env").write_text("COMPOSE_PROFILES=\n")
         (self.release / "release.json").write_text(json.dumps({"release_id": "backend-0123456789ab-b1"}))
