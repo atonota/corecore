@@ -2540,6 +2540,18 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "press_tr_finance.api.invoice.create_fc_invoice",
+      "app": "press_tr_finance",
+      "file": "apps/press_tr_finance/press_tr_finance/api/invoice.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [
@@ -2869,6 +2881,14 @@
       "app": "platform_core",
       "owner_team": "platform-core",
       "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "create-fc-invoice",
+      "target": "press_tr_finance.api.invoice.create_fc_invoice",
+      "app": "press_tr_finance",
+      "owner_team": "press-tr",
+      "status": "new-custom",
       "version": "0.1.0"
     }
   ]

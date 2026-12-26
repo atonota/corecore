@@ -270,6 +270,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | planlanan |
+| Ödenmiş fatura: operasyon sitesinde belge açma | `press_tr_finance.api.invoice.create_fc_invoice` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Şirket sitesi: kurulum adımlarını görme | `press_tr.api.site_setup.company_site_progress` | okuma | hayır | gerekmez | gerekmez | var |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
@@ -283,6 +284,8 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Destek kaydı: kayıtları görme | `platform_core.api.support.list_tickets` | okuma | hayır | gerekmez | gerekmez | planlanan |
 | Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
 | Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
+
+Press `create-fc-invoice` adını çağırır. Operasyon sitesi bu adı `press_tr_finance.api.invoice.create_fc_invoice` işlevine bağlar. Bu uçta iş anahtarı Press fatura adıdır. Ayrıntı `contracts/press_tr_finance-events.md` belgesindedir.
 
 İzin uçları hedef durum türündedir. Yine de sürüm koşulu alırlar. Kullanıcı eski bilgiyle karar vermemelidir.
 

@@ -894,6 +894,18 @@ class GateTests(unittest.TestCase):
         )
         self.scan()
 
+    def test_hyphenated_public_method_override_needs_its_original(self):
+        # Press posts to /api/method/create-fc-invoice. Frappe accepts that key in the hook (CC-P210).
+        self.write(f"{APP}/api.py", "import frappe\n@frappe.whitelist()\ndef run():\n    pass\n")
+        self.write(f"{APP}/hooks.py", 'override_whitelisted_methods = {"create-fc-invoice": "sample_app.api.run"}')
+        self.write_contract()
+        self.scan("endpoint")
+        contract = self.root / CONTRACT
+        contract.write_text(
+            contract.read_text().replace("responses:", "x-frappe-original: [create-fc-invoice]\n      responses:")
+        )
+        self.scan()
+
     def test_imported_test_base_exempts_shared_subclasses(self):
         self.write(
             "dev/module-boundaries.json", json.dumps({"path_owners": {"sample_app.api.ai": "sample_app.ai"}})

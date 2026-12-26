@@ -9,6 +9,9 @@ from pathlib import Path
 
 HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 METHOD_PATH = re.compile(r"(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*\Z")
+# Frappe also routes a hyphenated name through override_whitelisted_methods, for example
+# Press's /api/method/create-fc-invoice.
+PUBLIC_METHOD = re.compile(r"(?:(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)\Z")
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/", "/method/")
 FIELDS = ("summary", "description")
 ORIGINAL = "x-frappe-original"
@@ -89,8 +92,8 @@ def json_operations(source: str, start: int) -> Iterator[tuple[str, int, tuple[s
 
 def original_methods(value, line):
     entries = value if isinstance(value, list) else [value]
-    if any(not isinstance(entry, str) or not METHOD_PATH.fullmatch(entry) for entry in entries):
-        raise ContractError(line, "x-frappe-original must contain dotted Frappe methods.")
+    if any(not isinstance(entry, str) or not PUBLIC_METHOD.fullmatch(entry) for entry in entries):
+        raise ContractError(line, "x-frappe-original must contain dotted or hyphenated Frappe methods.")
     return tuple(entries)
 
 

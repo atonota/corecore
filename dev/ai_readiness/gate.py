@@ -11,7 +11,7 @@ import tokenize
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from contracts import METHOD_PATH, operations
+from contracts import METHOD_PATH, PUBLIC_METHOD, operations
 from dependencies import FRAPPE_VERSION, dependency_checks
 from forbidden_name import (
     find_path_code,
@@ -589,7 +589,7 @@ def hook_checks(path, tree, bindings, emit, relative=None, imported=frozenset())
             entries = entry.elts if isinstance(entry, (ast.List, ast.Tuple)) else [entry]
             for target in entries:
                 name = string(target, bindings)
-                if name and METHOD_PATH.fullmatch(name) and METHOD_PATH.fullmatch(public):
+                if name and METHOD_PATH.fullmatch(name) and PUBLIC_METHOD.fullmatch(public):
                     overrides.setdefault(public, []).append((name, path, target.lineno))
                 else:
                     emit(path, target.lineno, "endpoint", "Cannot resolve whitelist override target.")
