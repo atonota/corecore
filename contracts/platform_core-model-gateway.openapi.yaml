@@ -10,7 +10,7 @@ paths:
         Requires an AI Manager or System Manager cookie session. Reads only this tenant's
         readable usage logs from the start of the current month through the request timestamp.
         Team means the records visible to this manager in the current tenant site, not multiple Press sites. Groups by user,
-        provider account and currency. Does not return prompts or credentials.
+        provider account, locale and currency. Does not return prompts or credentials.
       operationId: readUsageSummary
       security:
         - session: []
@@ -34,7 +34,7 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [period_start, as_of, team, users, accounts]
+                    required: [period_start, as_of, team, users, accounts, locales]
                     properties:
                       period_start:
                         type: string
@@ -66,6 +66,17 @@ paths:
                               properties:
                                 account:
                                   type: string
+                      locales:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: '#/components/schemas/UsageTotal'
+                            - type: object
+                              required: [locale]
+                              properties:
+                                locale:
+                                  type: string
+                                  description: BCP 47 locale tag recorded for the attempts in this group.
               example:
                 message:
                   period_start: '2026-11-01T00:00:00'
@@ -73,6 +84,7 @@ paths:
                   team: []
                   users: []
                   accounts: []
+                  locales: []
         '401':
           $ref: '#/components/responses/AuthenticationError'
         '403':
@@ -206,7 +218,7 @@ paths:
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
         Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started.
         A request with an image goes only to a model whose capabilities include vision.
-        When template_id is provided, the gateway pins a published prompt template version for the entire operation, returns template_id and template_version in the response, and rejects unpublished drafts with 400 template_not_published before dispatch.
+        When template_id is provided, the gateway selects a published prompt template for the user's locale in exact-tag, language-root, and en-GB order, pins that version for the entire operation, returns template_id, template_version, and template_locale in the response, and rejects unpublished drafts with 400 template_not_published before dispatch.
         When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint
         whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used.
         Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region.
@@ -1237,7 +1249,7 @@ components:
           minLength: 1
           maxLength: 140
           pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,139}$'
-          description: Optional prompt template identifier. Resolves and pins a published template version for this operation.
+          description: Optional prompt template identifier. Resolves a published template version for the user's locale (exact tag, language root, then en-GB) and pins it for this operation.
         template_version:
           type: integer
           minimum: 1
@@ -1287,6 +1299,9 @@ components:
           type: integer
           minimum: 1
           description: Published prompt template version pinned and executed for this completion.
+        template_locale:
+          type: string
+          description: BCP 47 locale tag of the published prompt template pinned for this completion.
     FieldDefinition:
       type: object
       additionalProperties: false

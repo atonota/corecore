@@ -434,7 +434,15 @@ def lock_row(doctype, name, fields):
 
 
 def _reserve(
-	route, target, request, tag=None, session=None, spending_limiter=None, *, pinned_template=None
+	route,
+	target,
+	request,
+	tag=None,
+	session=None,
+	spending_limiter=None,
+	*,
+	pinned_template=None,
+	locale=None,
 ):
 	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	input_tokens = input_token_bound(target.model, request)
@@ -490,8 +498,10 @@ def _reserve(
 				file_job=tag.job if tag else None,
 				chunk_index=tag.index if tag else None,
 				session_id=session,
+				locale=locale,
 				template_id=pinned_template.template_id if pinned_template else None,
 				template_version=pinned_template.version if pinned_template else None,
+				template_locale=pinned_template.locale if pinned_template else None,
 			)
 		except Exception:
 			frappe.db.rollback()
@@ -509,6 +519,7 @@ def _dispatch(
 	spending_limiter=None,
 	*,
 	pinned_template=None,
+	locale=None,
 ):
 	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	company_capped = limiter.applies()
@@ -564,6 +575,8 @@ def _dispatch(
 				reserve_options["spending_limiter"] = limiter
 			if pinned_template is not None:
 				reserve_options["pinned_template"] = pinned_template
+			if locale is not None:
+				reserve_options["locale"] = locale
 			log = _reserve(route, current, outbound, tag, session, **reserve_options)
 			result, retry, code = (
 				_attempt(
@@ -666,6 +679,7 @@ def complete(
 	template_version=None,
 	template_variables=None,
 	template_service=None,
+	locale_reader=None,
 ):
 	"""Complete a request on a route.
 
@@ -686,14 +700,18 @@ def complete(
 	deadline = started + turn_seconds
 	route, targets = route_targets(route)
 	pinned = None
+	explicit_locale = locale_reader.current_locale() if locale_reader is not None else None
 	if template_id is not None:
 		resolver = (
-			prompt_templates.for_current_site() if template_service is None else template_service
+			prompt_templates.for_current_site(locale_reader=locale_reader)
+			if template_service is None
+			else template_service
 		)
 		pinned = resolver.pin(
 			template_id,
 			version=template_version,
 			variables=template_variables,
+			locale=explicit_locale,
 		)
 		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
 	# Only a completion belongs to a conversation. A manager's test call never does.
@@ -708,12 +726,15 @@ def complete(
 			# describes this request, so it is set again here (CC-150, CC-152).
 			cached.pop("template_id", None)
 			cached.pop("template_version", None)
+			cached.pop("template_locale", None)
 			return pinned.stamp_response(cached) if pinned is not None else cached
 		dispatch_options = {}
 		if spending_limiter is not None:
 			dispatch_options["spending_limiter"] = spending_limiter
 		if pinned is not None:
 			dispatch_options["pinned_template"] = pinned
+		if explicit_locale is not None:
+			dispatch_options["locale"] = explicit_locale
 		if not dispatch_options:
 			answer = _dispatch(
 				route, targets, request, deadline, tag, session=session, provider_class=provider_class
