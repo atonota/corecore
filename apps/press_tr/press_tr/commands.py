@@ -3,7 +3,13 @@
 
 CC-P337: ``bench --site <site> update-ecb-rates`` fetches today's ECB rates by hand. The
 ``press_tr.ecb_rates.refresh_rates`` HTTP endpoint does the same work. No scheduled job runs it.
+
+CC-P350: ``bench --site <site> export-revenue-schedule`` builds the monthly revenue table and writes
+it as CSV. The ``press_tr.revenue_schedule.export_revenue_schedule`` HTTP endpoint does the same work.
 """
+
+import csv
+import io
 
 import click
 from frappe.commands import get_site, pass_context
@@ -26,4 +32,27 @@ def update_ecb_rates_command(context):
 		frappe.destroy()
 
 
-commands = [update_ecb_rates_command]
+@click.command("export-revenue-schedule", help="Build the monthly revenue table and print it as CSV.")
+@pass_context
+def export_revenue_schedule_command(context):
+	import frappe
+
+	frappe.init(get_site(context))
+	frappe.connect()
+	try:
+		from press_tr.revenue_schedule import EXPORT_FIELDS, build_and_export
+
+		table = build_and_export()
+		frappe.db.commit()
+		output = io.StringIO()
+		writer = csv.DictWriter(
+			output, fieldnames=[field for field in EXPORT_FIELDS if field != "name"], lineterminator="\n"
+		)
+		writer.writeheader()
+		writer.writerows(table["lines"])
+		click.echo(output.getvalue().rstrip("\n"))
+	finally:
+		frappe.destroy()
+
+
+commands = [update_ecb_rates_command, export_revenue_schedule_command]

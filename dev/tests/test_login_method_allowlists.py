@@ -191,6 +191,7 @@ EXPECTED = {
     # CC-45: a System Manager removes one company's approved records whose retention ended.
     "press_tr.api.retention.purge_expired_records": ADMIN,
     "press_tr.ecb_rates.refresh_rates": ADMIN,
+    "press_tr.revenue_schedule.export_revenue_schedule": ADMIN,
     # CC-P225: a System Manager erases a closed tenant whose deletion date passed.
     "press_tr.api.tenant_erasure.erase_closed_tenant": ADMIN,
     # CC-P252: a System Manager runs the disk quota check by hand.
