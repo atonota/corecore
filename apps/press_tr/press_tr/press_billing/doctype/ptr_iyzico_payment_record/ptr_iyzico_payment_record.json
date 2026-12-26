@@ -14,6 +14,7 @@
   "amount",
   "currency",
   "plan",
+  "provider",
   "status",
   "token",
   "payment_page_url",
@@ -73,6 +74,15 @@
    "options": "Site Plan",
    "description": "Plan this payment buys. Empty for a credit payment.",
    "read_only": 1
+  },
+  {
+   "fieldname": "provider",
+   "label": "Provider",
+   "fieldtype": "Data",
+   "description": "Name of the payment provider in the payment method setting. Empty or iyzico means iyzico.",
+   "read_only": 1,
+   "default": "iyzico",
+   "length": 64
   },
   {
    "fieldname": "status",

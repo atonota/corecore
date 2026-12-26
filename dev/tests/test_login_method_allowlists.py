@@ -155,6 +155,8 @@ EXPECTED = {
     # CC-P173: a team owner or admin starts a plan payment and reads its status.
     "press_tr.api.billing.start_plan_checkout": PANEL,
     "press_tr.api.billing.get_checkout_status": PANEL,
+    # CC-P290: a team owner or admin reads the open payment methods of a market.
+    "press_tr.api.billing.list_payment_methods": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,

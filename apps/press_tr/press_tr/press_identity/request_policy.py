@@ -106,6 +106,8 @@ CUSTOMER_METHODS = (
 	# CC-P173: a team owner or admin starts a plan payment and reads its status.
 	"press_tr.api.billing.start_plan_checkout",
 	"press_tr.api.billing.get_checkout_status",
+	# CC-P290: a team owner or admin reads the open payment methods of a market.
+	"press_tr.api.billing.list_payment_methods",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -136,6 +138,7 @@ PUBLIC_NAMES = {
 	# CC-P173: both are in CUSTOMER_METHODS.
 	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
 	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 }
 
 

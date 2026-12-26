@@ -55,10 +55,12 @@
     "apps/press_tr/press_tr/press_identity/team_invitations.py",
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/entitlement.py",
-    "apps/press_tr/press_tr/press_identity/organization_closure.py"
+    "apps/press_tr/press_tr/press_identity/organization_closure.py",
+    "apps/press_tr/press_tr/payment_providers.py",
+    "apps/press_tr/press_tr/fake_payment_provider.py"
   ],
-  "sha256": "de76154a61aa3d0f637e54396768f38916a0393554794f5f604d8965a08069d0",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
+  "sha256": "0260f8fa3d40fb24b2a89a8e5a17bcbe2194d17e1d6a4651a0a0bf861a3964fa",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P290: apps/press_tr/press_tr/api/billing.py list_payment_methods ucunu aldı. Uç team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. start_plan_checkout pazar ve yöntem alanlarını aldı. Kapalı yöntem kayıt yazılmadan 422 alır. İncelenen uç satırları 38, 53 ve 77 yerine 52, 67 ve 115 oldu. Yeni dosyalar payment_providers.py ve fake_payment_provider.py dört ignore_permissions satırı taşır. Sahte sağlayıcı yalnız allow_tests açık sitede çalışır. Gerekçeleri bulgu listesindedir. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -183,20 +185,26 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 38,
+      "line": 52,
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 53,
-      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details and amount fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key."
+      "line": 67,
+      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details, amount, market and method fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key. CC-P290: the method must be open in the market before any record is written, otherwise 422 with the code PaymentMethodClosed."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 77,
+      "line": 115,
       "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the conversation_id field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The payment is looked up by name and the session team together, so a payment of another team is not found. The call only reads."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 105,
+      "reason": "CC-P290. team_admin() requires a signed-in human identity, a matching CSRF token and only the market field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The call only reads the press_tr setting file config/payment_methods.json and returns no team data."
     },
     {
       "rule": "frappe-missing-permission",
@@ -383,6 +391,30 @@
       "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
       "line": 199,
       "reason": "A verified Identity Sync closure writes the internal closure record of the team it closed (CC-30). Only System Manager can read the record."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/fake_payment_provider.py",
+      "line": 67,
+      "reason": "CC-P290. The fake payment provider works only when the allow_tests site setting is on; require_test_site() refuses it otherwise. start_plan_checkout reaches it after team_admin(): the team comes from the session and the amount from the Site Plan record. The user picks no document."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/payment_providers.py",
+      "line": 264,
+      "reason": "CC-P290. PaymentService.apply holds the row lock of the payment record and marks it Failed only after the provider's own server side answer said Failed. A final record never changes again. The user sends no field of the record."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/payment_providers.py",
+      "line": 278,
+      "reason": "CC-P290. PaymentService.apply holds the row lock of the payment record and moves it to Review when the provider's answer has another amount or currency or no payment id. The team gets nothing and an operator checks the record."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/payment_providers.py",
+      "line": 292,
+      "reason": "CC-P290. PaymentService.apply holds the row lock of the payment record and settles it only after the provider's answer matched the stored amount and currency. The plan period is unique per payment record and payment id, so the right is written once."
     }
   ],
   "additionalReviews": [

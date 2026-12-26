@@ -8,6 +8,14 @@ CC-P173: a team owner or admin starts a plan payment and reads its status.
 - ``get_checkout_status`` returns the stored state of one payment of the caller's team. A payment
   of another team gets the same answer as a payment that does not exist.
 
+CC-P290: the payment methods of a market.
+
+- ``list_payment_methods`` returns the open methods of one market from
+  ``config/payment_methods.json``. A market without open methods gets 422.
+- ``start_plan_checkout`` takes the ``market`` and the ``method``. A closed method gets 422 with
+  the code ``PaymentMethodClosed``. The provider of the method starts the payment. A request
+  without both fields is an old panel request: it uses the ``TR`` market and the card method.
+
 iyzico's own page asks for the card. The server never receives or stores card data.
 """
 
@@ -20,6 +28,7 @@ from frappe.rate_limiter import rate_limit
 
 from press_tr import iyzico, plans
 from press_tr.api import rate_limit_namespace
+from press_tr.payment_providers import PaymentRequest, PaymentService
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 SITE_PLAN = "Site Plan"
@@ -27,7 +36,12 @@ PANEL_SETTING = "platform_panel_url"
 # The iyzico fields the panel may send. The server sets the price, the currency and the basket.
 DETAIL_FIELDS = ("buyer", "shippingAddress", "billingAddress", "callbackUrl")
 # The panel field "amount" is accepted and ignored, so an old panel gets the plan price, not 403.
-CHECKOUT_FIELDS = {"plan", "details", "amount"}
+CHECKOUT_FIELDS = {"plan", "details", "amount", "market", "method"}
+# CC-P290: an old panel sends no market and no method. It always paid by card in Turkey.
+DEFAULT_MARKET = "TR"
+DEFAULT_METHOD = "card"
+METHODS_LIMIT = 600
+METHODS_LIMIT_SECONDS = 3600
 CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
 # The panel asks for the status until the payment ends.
@@ -51,10 +65,11 @@ def iyzico_webhook():
 
 
 @frappe.whitelist(methods=["POST"])
-def start_plan_checkout(plan: str, details=None, amount=None) -> dict:
-	"""CC-P173: open the iyzico form for one paid plan of the caller's own team.
+def start_plan_checkout(plan: str, details=None, amount=None, market=None, method=None) -> dict:
+	"""CC-P173: open the payment form for one paid plan of the caller's own team.
 
 	The team comes from the session. ``amount`` is ignored: the price is the "Site Plan" price.
+	CC-P290: ``method`` must be open in ``market``. Its provider starts the payment.
 	"""
 	# The team check needs Press. A late import keeps the iyzico notification free of it.
 	from press_tr.press_identity.customer import limit_user_requests, team_admin
@@ -66,12 +81,35 @@ def start_plan_checkout(plan: str, details=None, amount=None) -> dict:
 		raise iyzico.IdempotencyKeyMissingError(
 			frappe._("Something went wrong. Reload the page.", context="press_tr")
 		)
+	if market is None and method is None:
+		market, method = DEFAULT_MARKET, DEFAULT_METHOD
+	service = PaymentService.default()
+	# The method check comes before the price and the details, so a closed method writes nothing.
+	service.provider_for(market, method)
 	price = plan_price(plan)
 	existing = iyzico.find_payment({"team": team.name, "idempotency_key": key})
 	if existing:
 		# A repeated request keeps the first price, so a price change does not refuse the same key.
 		price = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, existing, "amount")
-	return iyzico.start_checkout(team.name, key, price, details=checkout_details(details), plan=plan)
+	request = PaymentRequest(
+		team=team.name,
+		idempotency_key=key,
+		amount=iyzico.money(price),
+		plan=plan,
+		method=method,
+		details=checkout_details(details),
+	)
+	return service.start(market, request)
+
+
+@frappe.whitelist(methods=["POST"])
+def list_payment_methods(market: str) -> dict:
+	"""CC-P290: the open payment methods of one market, in the order of the setting file."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team_admin({"market"})
+	limit_user_requests("press_tr.api.billing.list_payment_methods", METHODS_LIMIT, METHODS_LIMIT_SECONDS)
+	return PaymentService.default().open_methods(market)
 
 
 @frappe.whitelist(methods=["POST"])

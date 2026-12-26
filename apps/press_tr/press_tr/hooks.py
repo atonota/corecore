@@ -367,6 +367,8 @@ override_whitelisted_methods = {
 	# CC-P173: a team admin starts a plan payment and reads its status.
 	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
 	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+	# CC-P290: a team admin reads the open payment methods of a market.
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

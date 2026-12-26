@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: AGPL-3.0
+"""CC-P290: payment providers and the open payment methods of each market.
+
+- ``PaymentProvider`` is the interface of a payment company. It starts a payment and reads the
+  state of a payment. iyzico is its first implementation (``IyzicoProvider``).
+- ``MethodCatalog`` reads the open methods of each market from ``config/payment_methods.json``.
+  The product owner changes only that file. Each method names the provider that serves it.
+- ``ProviderRegistry`` maps a provider name to its class. The ``payment_providers`` site setting
+  may replace a class, for example with the fake provider on a test site. Only ``press_tr``
+  classes that implement ``PaymentProvider`` are accepted.
+- ``PaymentService`` gets the catalog and the registry through its constructor. It refuses a
+  closed market or a closed method with HTTP 422. ``frappe.local.response["payment_error"]``
+  carries the machine-readable ``code``. ``confirm`` asks the provider for the state of a payment
+  and gives the plan right once.
+
+iyzico keeps its own signed notification and its own settlement (``press_tr.iyzico``). For an
+iyzico payment ``confirm`` uses that settlement, so the right is written in one place only.
+"""
+
+import importlib
+import inspect
+import json
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from decimal import Decimal
+from pathlib import Path
+
+import frappe
+
+from press_tr import entitlement, iyzico
+
+METHODS_FILE = Path(__file__).parent / "config" / "payment_methods.json"
+SETTING = "payment_providers"
+DEFAULT_PROVIDER = "iyzico"
+DEFAULT_PROVIDERS = {DEFAULT_PROVIDER: "press_tr.payment_providers.IyzicoProvider"}
+# A provider class must live in this app. A site setting cannot load another module.
+ALLOWED_PREFIX = "press_tr."
+PENDING, SUCCESS, FAILED, REVIEW = "Pending", "SUCCESS", "Failed", "Review"
+FINAL_STATES = (SUCCESS, FAILED, REVIEW)
+
+
+class PaymentMarketClosedError(frappe.ValidationError):
+	"""The market has no open payment method."""
+
+	http_status_code = 422
+
+
+class PaymentMethodClosedError(frappe.ValidationError):
+	"""The method is not open in the market."""
+
+	http_status_code = 422
+
+
+class PaymentProviderUnavailableError(frappe.ValidationError):
+	"""The provider of the method is not set up on this site."""
+
+	http_status_code = 503
+
+
+@dataclass(frozen=True)
+class PaymentRequest:
+	"""One payment start. The caller takes the team from the session and the amount from the plan."""
+
+	team: str
+	idempotency_key: str
+	amount: Decimal
+	plan: str | None
+	method: str
+	details: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PaymentState:
+	"""The state of one payment as the provider reports it."""
+
+	status: str
+	amount: Decimal | None = None
+	currency: str | None = None
+	payment_id: str | None = None
+
+
+class PaymentProvider(ABC):
+	"""The interface of a payment company."""
+
+	# The methods this provider can serve, for example "card".
+	methods: frozenset[str] = frozenset()
+
+	def __init__(self, name: str):
+		# The name in the method catalog. The payment record keeps it.
+		self.name = name
+
+	@abstractmethod
+	def start_payment(self, request: PaymentRequest) -> dict:
+		"""Open or reuse the payment of this team and key. Return its form."""
+
+	@abstractmethod
+	def payment_status(self, conversation_id: str) -> PaymentState:
+		"""Ask the provider for the state of one payment."""
+
+
+class IyzicoProvider(PaymentProvider):
+	"""The iyzico checkout form. iyzico's own page shows the card and the installment choices."""
+
+	methods = frozenset({"card", "installment"})
+
+	def start_payment(self, request: PaymentRequest) -> dict:
+		return iyzico.start_checkout(
+			request.team, request.idempotency_key, request.amount, details=request.details, plan=request.plan
+		)
+
+	def payment_status(self, conversation_id: str) -> PaymentState:
+		token = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "token")
+		status = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status")
+		if status == PENDING and token:
+			# iyzico's own answer decides. The settlement writes the right once.
+			iyzico.settle_payment(token, conversation_id)
+			status = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status")
+		return PaymentState(status=status)
+
+
+def refuse(error: type[frappe.ValidationError], details: dict, message: str):
+	frappe.local.response["payment_error"] = {"code": error.__name__.removesuffix("Error"), **details}
+	frappe.throw(message, error)
+
+
+def market_code(market) -> str:
+	return market.strip().upper() if isinstance(market, str) else ""
+
+
+class MethodCatalog:
+	"""The open payment methods of each market, in the order of the setting."""
+
+	def __init__(self, markets: dict[str, list[dict]]):
+		self.markets = {
+			market_code(code): [(row["method"], row["provider"]) for row in rows]
+			for code, rows in markets.items()
+		}
+
+	@classmethod
+	def from_file(cls, path: Path = METHODS_FILE) -> MethodCatalog:
+		return cls(json.loads(path.read_text(encoding="utf-8"))["markets"])
+
+	def methods(self, market) -> tuple[str, list[tuple[str, str]]]:
+		code = market_code(market)
+		rows = self.markets.get(code)
+		if not rows:
+			refuse(
+				PaymentMarketClosedError,
+				{"market": code or None, "open_markets": sorted(self.markets)},
+				frappe._("Payments are not open in this market.", context="press_tr"),
+			)
+		return code, rows
+
+
+class ProviderRegistry:
+	"""Provider classes by name. The site setting may replace the class of a name."""
+
+	def __init__(self, paths: dict[str, str]):
+		self.paths = dict(paths)
+
+	@classmethod
+	def from_conf(cls) -> ProviderRegistry:
+		"""A broken setting opens no provider. It never falls back to iyzico without notice."""
+		value = getattr(frappe.conf, SETTING, None)
+		if isinstance(value, str):
+			try:
+				value = json.loads(value)
+			except ValueError:
+				value = False
+		if value is None:
+			value = {}
+		if not isinstance(value, dict):
+			frappe.log_error(title="Payment provider setting is not valid", message=SETTING)
+			return cls({})
+		return cls({**DEFAULT_PROVIDERS, **value})
+
+	def get(self, name: str) -> PaymentProvider:
+		unavailable = PaymentProviderUnavailableError(
+			frappe._("This payment method is not set up.", context="press_tr")
+		)
+		path = self.paths.get(name)
+		if not isinstance(path, str) or not path.startswith(ALLOWED_PREFIX) or "." not in path:
+			raise unavailable
+		module_name, _dot, class_name = path.rpartition(".")
+		try:
+			provider_class = getattr(importlib.import_module(module_name), class_name)
+		except (ImportError, AttributeError):
+			raise unavailable from None
+		if (
+			not isinstance(provider_class, type)
+			or not issubclass(provider_class, PaymentProvider)
+			or inspect.isabstract(provider_class)
+		):
+			raise unavailable
+		return provider_class(name)
+
+
+class PaymentService:
+	"""Starts a payment with the provider of an open method and applies the provider's answer."""
+
+	def __init__(self, catalog: MethodCatalog, registry: ProviderRegistry):
+		self.catalog = catalog
+		self.registry = registry
+
+	@classmethod
+	def default(cls) -> PaymentService:
+		return cls(MethodCatalog.from_file(), ProviderRegistry.from_conf())
+
+	def open_methods(self, market) -> dict:
+		code, rows = self.catalog.methods(market)
+		return {
+			"market": code,
+			"methods": [{"method": method, "provider": provider} for method, provider in rows],
+		}
+
+	def provider_for(self, market, method) -> PaymentProvider:
+		code, rows = self.catalog.methods(market)
+		names = dict(rows)
+		if not isinstance(method, str) or method not in names:
+			refuse(
+				PaymentMethodClosedError,
+				{
+					"market": code,
+					"method": method if isinstance(method, str) else None,
+					"open_methods": list(names),
+				},
+				frappe._("This payment method is not open in this market.", context="press_tr"),
+			)
+		provider = self.registry.get(names[method])
+		if method not in provider.methods:
+			raise PaymentProviderUnavailableError(
+				frappe._("This payment method is not set up.", context="press_tr")
+			)
+		return provider
+
+	def start(self, market, request: PaymentRequest) -> dict:
+		provider = self.provider_for(market, request.method)
+		existing = iyzico.find_payment({"team": request.team, "idempotency_key": request.idempotency_key})
+		if existing and record_provider(existing) != provider.name:
+			raise key_reused()
+		form = provider.start_payment(request)
+		# Two first requests may race. The record that won must belong to this provider.
+		if record_provider(form["conversation_id"]) != provider.name:
+			raise key_reused()
+		return form
+
+	def confirm(self, conversation_id: str) -> str:
+		"""Ask the provider of the payment for its state and apply it. Return the stored state."""
+		provider = self.registry.get(record_provider(conversation_id))
+		return self.apply(conversation_id, provider.payment_status(conversation_id))
+
+	def apply(self, conversation_id: str, state: PaymentState) -> str:
+		"""Write the provider's final answer once. A final payment record never changes again."""
+		if state.status not in (SUCCESS, FAILED):
+			return frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status")
+		try:
+			payment = frappe.get_doc(iyzico.PAYMENT_DOCTYPE, conversation_id, for_update=True)
+			if payment.status in FINAL_STATES:
+				frappe.db.commit()
+				return payment.status
+			if state.status == FAILED:
+				payment.status = FAILED
+				# ignore-permissions: the locked record is marked Failed only after the provider's server side answer.
+				payment.save(ignore_permissions=True)
+				frappe.db.commit()
+				return FAILED
+			plan = payment.get("plan")
+			paid = iyzico.money(state.amount) if state.amount is not None else None
+			if (
+				not plan
+				or not state.payment_id
+				or paid != iyzico.money(payment.amount)
+				or state.currency != payment.currency
+			):
+				frappe.log_error(title="Payment answer mismatch", message=conversation_id)
+				payment.status = REVIEW
+				# ignore-permissions: the locked record moves to Review after the provider's answer did not match.
+				payment.save(ignore_permissions=True)
+				frappe.db.commit()
+				return REVIEW
+			for name, value in {
+				"transaction_amount": paid,
+				"transaction_fee": Decimal("0.00"),
+				"transaction_net": paid,
+				"exchange_rate": Decimal(1),
+				"amount_paid": paid,
+				"payment_id": state.payment_id,
+				"status": SUCCESS,
+			}.items():
+				setattr(payment, name, value)
+			# ignore-permissions: the locked record is settled only after the provider's answer matched the amount.
+			payment.save(ignore_permissions=True)
+			self.open_right(payment, state.payment_id)
+			iyzico.send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid, plan)
+			frappe.db.commit()
+			return SUCCESS
+		except Exception:
+			frappe.db.rollback()
+			raise
+
+	def open_right(self, payment, payment_id):
+		try:
+			iyzico.activate_period(payment, payment_id)
+		except Exception as error:
+			# CC-P174: no right, no charge. The payment stays open for the next notice.
+			frappe.db.rollback()
+			frappe.log_error(
+				title="Plan right could not be opened",
+				message=payment.name,
+				reference_doctype=iyzico.PAYMENT_DOCTYPE,
+				reference_name=payment.name,
+			)
+			frappe.db.commit()
+			if isinstance(error, entitlement.EntitlementError):
+				raise
+			raise entitlement.EntitlementError(
+				frappe._("The plan could not be opened. Try again in a moment.", context="press_tr")
+			) from error
+
+
+def key_reused() -> Exception:
+	return iyzico.IdempotencyKeyReusedError(
+		frappe._(
+			"This action was sent with different details. Reload the page and try again.",
+			context="press_tr",
+		)
+	)
+
+
+def record_provider(conversation_id: str) -> str:
+	"""The provider name of a payment record. Records from before CC-P290 are iyzico records."""
+	return frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "provider") or DEFAULT_PROVIDER
