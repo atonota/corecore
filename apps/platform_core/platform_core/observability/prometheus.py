@@ -133,7 +133,8 @@ class RQQueueReader:
 				SNAPSHOT_CACHE_KEY, snapshot, expires_in_sec=self._snapshot_ttl_seconds, shared=True
 			)
 		except Exception:
-			pass
+			# Without the shared cache every scrape scans again; the answer stays correct.
+			return snapshot
 		return snapshot
 
 	def _scan(self) -> dict:
