@@ -36,17 +36,11 @@ class ContentTranslations:
 			or IdentityViewMasker().masked_fields_for_view(doctype, {fieldname}, user)
 		):
 			raise frappe.PermissionError
-		doc = self.site.get_doc(schema["name"], name)
-		doc.check_permission("read")
-		if writing:
-			doc.check_permission("write")
-		value = doc.get(fieldname)
-		if value is not None and not isinstance(value, str):
-			raise frappe.ValidationError
-		return (doc.doctype, doc.name, fieldname), value
+		return self.site.get_doc(schema["name"], name)
 
-	def read(self, doctype, name, fieldname):
-		key, source = self.source(doctype, name, fieldname)
+	def read(self, doc, fieldname):
+		key = (doc.doctype, doc.name, fieldname)
+		source = source_value(doc, fieldname)
 		tag, root, _ = self.language_reader(self.site.session.user)
 		for language in dict.fromkeys((tag, root)):
 			row = self.site.db.get_value(
@@ -59,27 +53,35 @@ class ContentTranslations:
 				return {"value": row.translated_value, "stale": row.source_hash != source_hash(source)}
 		return {"value": source, "stale": False}
 
-	def write(self, doctype, name, fieldname, language, value):
-		key, source = self.source(doctype, name, fieldname, writing=True)
+	def write(self, doc, fieldname, language, value):
+		key = (doc.doctype, doc.name, fieldname)
+		source = source_value(doc, fieldname)
 		parsed = parse_language_tag(language)
 		if not parsed or not isinstance(value, str) or not value.strip():
 			raise frappe.ValidationError
 		tag = parsed[0]
 		row_name = translation_key(*key, tag)
+		# Only the authorized source supplies the key. Clients cannot set the digest or the row name.
+		values = {"translated_value": value, "source_hash": source_hash(source)}
 		if self.site.db.exists(TRANSLATION, row_name):
-			row = self.site.get_doc(TRANSLATION, row_name)
-		else:
-			row = self.site.get_doc(
-				doctype=TRANSLATION,
-				source_doctype=key[0],
-				source_name=key[1],
-				source_field=fieldname,
-				language=tag,
-			)
-		row.translated_value = value
-		row.source_hash = source_hash(source)
-		# ignore-permissions: Only source record and field writers may save through this private store.
-		row.save(ignore_permissions=True)
+			self.site.db.set_value(TRANSLATION, row_name, values)
+			return
+		self.site.get_doc(
+			doctype=TRANSLATION,
+			name=row_name,
+			source_doctype=doc.doctype,
+			source_name=doc.name,
+			source_field=fieldname,
+			language=tag,
+			**values,
+		).db_insert()
+
+
+def source_value(doc, fieldname):
+	value = doc.get(fieldname)
+	if value is not None and not isinstance(value, str):
+		raise frappe.ValidationError
+	return value
 
 
 def source_hash(value):

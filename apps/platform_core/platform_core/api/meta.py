@@ -127,7 +127,10 @@ def read_translation(doctype: str, name: str, fieldname: str) -> dict:
 	"""Read one field after checking source record and field permissions."""
 	require_session()
 	validate_query(TranslationQuery)
-	return content_translations().read(doctype, name, fieldname)
+	translations = content_translations()
+	source = translations.source(doctype, name, fieldname)
+	source.check_permission("read")
+	return translations.read(source, fieldname)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -136,4 +139,8 @@ def write_translation(doctype: str, name: str, fieldname: str, language: str, va
 	"""Save a translation only when the source field is writable."""
 	require_session()
 	validate_query(TranslationBody)
-	content_translations().write(doctype, name, fieldname, language, value)
+	translations = content_translations()
+	source = translations.source(doctype, name, fieldname, writing=True)
+	source.check_permission("read")
+	source.check_permission("write")
+	translations.write(source, fieldname, language, value)
