@@ -50,7 +50,7 @@ def split(text, level):
 
 
 def parse_steps(text):
-    """Return [(number, group, role, deadline hours)] for the numbered steps under Adımlar."""
+    """Return [(number, group, role, deadline hours)] for the numbered steps in the steps section."""
     body = dict(split(text, 2)).get("Adımlar", "")
     steps = []
     for group, group_body in split(body, 3):
