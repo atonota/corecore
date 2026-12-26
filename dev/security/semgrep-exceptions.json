@@ -388,7 +388,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "945acad5d97c178910abfece23eb09fafb0583097ecb239b6c82768e81068a7e",
+      "sha256": "a3b9ad88bf568b337e547e380f3f5722b9fb300c03a1464e826afb33a68c5f34",
       "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur. CC-P242 kapsamında üç yönetici işlemini ve anahtar kaydını inceledim. Mevcut altı işlemin satır numarası değişti.",
       "findings": [
         {

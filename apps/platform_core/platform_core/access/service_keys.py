@@ -41,7 +41,7 @@ class ServiceKeys:
 	def _check(self, service_user, issuer, operation):
 		if not isinstance(operation, str) or not self.scope.allows(service_user, operation):
 			_deny()
-		doctype, _, action = operation.rpartition(":")
+		doctype, _separator, action = operation.rpartition(":")
 		if not doctype or action not in {"read", "write", "delete"} or doctype == KEY:
 			_deny()
 		for user in (issuer, service_user):
@@ -135,8 +135,8 @@ class ServiceKeys:
 				if not doc.has_permission("read", user=key.owner):
 					_deny()
 				# Both API versions must update only the record checked above.
-				data = v1.get_request_form_data() if endpoint is v1.update_doc else form
-				if not isinstance(data, dict) or set(data) - set(
+				changes = v1.get_request_form_data() if endpoint is v1.update_doc else form
+				if not isinstance(changes, dict) or set(changes) - set(
 					doc.meta.get_permitted_fieldnames(user=key.owner, permission_type="write")
 				):
 					_deny()
@@ -154,6 +154,6 @@ def authenticate_request():
 	request = getattr(frappe.local, "request", None)
 	if request is None or request.method == "OPTIONS":
 		return
-	scheme, _, secret = request.headers.get("Authorization", "").partition(" ")
+	scheme, _separator, secret = request.headers.get("Authorization", "").partition(" ")
 	if scheme.lower() == "servicekey":
 		site_keys().authenticate(request, secret)

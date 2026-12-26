@@ -68,7 +68,7 @@ class TestScopedKeys(IntegrationTestCase):
 		original = ServiceAccountScope.__init__
 		self.enterContext(
 			patch.object(
-				ServiceAccountScope, "__init__", lambda obj, site, conf: original(obj, site, settings)
+				ServiceAccountScope, "__init__", lambda scope, site, conf: original(scope, site, settings)
 			)
 		)
 
@@ -94,13 +94,13 @@ class TestScopedKeys(IntegrationTestCase):
 		)
 
 	def test_read_only_key_cannot_delete(self):
-		manager = self.login(ADMIN)
-		response = self.issue(manager)
+		admin_client = self.login(ADMIN)
+		response = self.issue(admin_client)
 		self.assertEqual(response.status_code, 200)
 		key = response.json["message"]
 		stored = frappe.db.get_value("PLT Service Key", key["name"], "token_hash")
 		self.assertEqual(stored, sha256(key["secret"].encode()).hexdigest())
-		listed = self.send(manager, "GET", API + "list_api_keys")
+		listed = self.send(admin_client, "GET", API + "list_api_keys")
 		self.assertEqual(listed.status_code, 200)
 		self.assertNotIn(key["secret"], listed.text)
 		self.assertNotIn("token_hash", listed.text)
@@ -122,11 +122,11 @@ class TestScopedKeys(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("ToDo", self.shared))
 
 	def test_revoked_key_returns_401(self):
-		manager = self.login(ADMIN)
-		key = self.issue(manager).json["message"]
-		response = self.send(manager, "POST", API + "revoke_api_key", {"key_id": key["name"]})
+		admin_client = self.login(ADMIN)
+		key = self.issue(admin_client).json["message"]
+		response = self.send(admin_client, "POST", API + "revoke_api_key", {"key_id": key["name"]})
 		self.assertEqual(response.status_code, 200)
-		repeat = self.send(manager, "POST", API + "revoke_api_key", {"key_id": key["name"]})
+		repeat = self.send(admin_client, "POST", API + "revoke_api_key", {"key_id": key["name"]})
 		self.assertEqual(repeat.status_code, 200)
 		events = frappe.get_all(
 			"Activity Log",
@@ -138,16 +138,19 @@ class TestScopedKeys(IntegrationTestCase):
 		self.assertEqual(self.send(client, "GET", RESOURCE, secret=key["secret"]).status_code, 401)
 
 	def test_service_user_and_site_scope_are_required(self):
-		manager = self.login(ADMIN)
+		admin_client = self.login(ADMIN)
 		response = self.send(
-			manager, "POST", API + "create_api_key", {"service_user": MEMBER, "operations": ["ToDo:read"]}
+			admin_client,
+			"POST",
+			API + "create_api_key",
+			{"service_user": MEMBER, "operations": ["ToDo:read"]},
 		)
 		self.assertEqual(response.status_code, 403)
-		self.assertEqual(self.issue(manager, "ToDo:write").status_code, 403)
+		self.assertEqual(self.issue(admin_client, "ToDo:write").status_code, 403)
 
 	def test_delete_key_cannot_read_or_delete_another_managers_record(self):
-		manager = self.login(ADMIN)
-		key = self.issue(manager, "ToDo:delete").json["message"]
+		admin_client = self.login(ADMIN)
+		key = self.issue(admin_client, "ToDo:delete").json["message"]
 		client = get_test_client(use_cookies=False)
 		self.assertEqual(self.send(client, "GET", RESOURCE, secret=key["secret"]).status_code, 403)
 		self.assertEqual(
