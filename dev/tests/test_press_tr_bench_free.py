@@ -23,6 +23,7 @@ BENCH_FREE_MODULES = (
     "test_cc_p223",
     "test_cc_p202",
     "test_cc_p206",
+    "test_cc_p209",
     "test_cc_p203",
     "test_cc_p195",
     "test_cc_p204",

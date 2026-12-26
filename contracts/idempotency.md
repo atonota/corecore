@@ -261,6 +261,8 @@ Takım sahibi ya da takım yöneticisi ödemenin son durumunu `press_tr.api.bill
 
 Ödeme formu varsayılan olarak kart saklama seçeneğiyle açılır (CC-P206). Müşteri kartı saklamayı seçip ödemeyi tamamladığında sunucu `cardUserKey` ve `cardToken` değerlerini `PTR Iyzico Stored Card` kaydına yazar ve takımın `payment_mode` alanını `Card` yapar. Kart numarası ve güvenlik kodu hiçbir zaman alınmaz ve saklanmaz. Takım sahibi ya da takım yöneticisi saklı kartları `press_tr.api.billing.list_stored_cards` ile listeler ve `press_tr.api.billing.delete_stored_card` ile hem iyzico'dan hem yerel kayıttan kaldırır.
 
+Ödeme formu kartın taksit seçeneklerini gösterir (CC-P209). Takım sahibi ya da takım yöneticisi `press_tr.api.billing.get_installment_options` ucunu çağırır. İstek planı ve kartın ilk altı hanesini taşır. Sunucu kart numarasının tamamını reddeder. Sunucu tutarı istemciden almaz. Tutar `Site Plan` kaydından gelir. Yanıtta her taksit sayısı için toplam tutar ve aylık tutar vardır. iyzico hata verirse sunucu yalnız tek çekim seçeneğini döndürür. Sunucu hatayı “Error Log” kaydına yazar. Bu uç kayıt değiştirmez.
+
 SA-11 gereği fatura alanları geçişte bir kez yazılır. Bu alanlar `transaction_amount`, `transaction_net`, `transaction_fee`, `exchange_rate` ve `amount_paid` alanlarıdır. Tekrar bildirimi bu alanları yeniden yazmaz.
 
 ## 9. Banka havalesi
@@ -322,6 +324,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: ödeme durumunu görme | `press_tr.api.billing.get_checkout_status` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: saklı kartları görme | `press_tr.api.billing.list_stored_cards` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: saklı kartı silme | `press_tr.api.billing.delete_stored_card` | hedef durum | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: taksit seçeneklerini görme | `press_tr.api.billing.get_installment_options` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |

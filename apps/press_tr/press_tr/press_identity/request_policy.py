@@ -135,6 +135,8 @@ CUSTOMER_METHODS = (
 	# CC-P206: a team owner or admin lists and removes the team's stored cards.
 	"press_tr.api.billing.list_stored_cards",
 	"press_tr.api.billing.delete_stored_card",
+	# CC-P209: a team owner or admin reads the installment terms of a plan.
+	"press_tr.api.billing.get_installment_options",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -171,6 +173,8 @@ PUBLIC_NAMES = {
 	# CC-P206: both are in CUSTOMER_METHODS.
 	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
+	# CC-P209: in CUSTOMER_METHODS.
+	"billing.installment_options": "press_tr.api.billing.get_installment_options",
 }
 
 

@@ -10,6 +10,10 @@ CC-P173: a team owner or admin starts a plan payment and reads its status.
 
 iyzico's own page asks for the card. The server never receives or stores card data.
 
+CC-P209: ``get_installment_options`` shows the installment terms of a plan for a card. It takes only
+the first six digits of the card. The price comes from the "Site Plan" record. When iyzico fails,
+the single installment of the whole price returns and the error goes to the "Error Log".
+
 CC-P212: the e-invoice result of a Press invoice (``press_tr.e_invoice``).
 
 - ``record_e_invoice_result`` is called by the operations site over the private network. The
@@ -47,6 +51,10 @@ PDF_LIMIT_SECONDS = 3600
 CARD_LIST_LIMIT = 120
 CARD_DELETE_LIMIT = 30
 CARD_LIMIT_SECONDS = 3600
+# CC-P209: the panel asks again when the card prefix or the plan changes.
+INSTALLMENT_FIELDS = {"plan", "card_prefix"}
+INSTALLMENT_LIMIT = 120
+INSTALLMENT_LIMIT_SECONDS = 3600
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -146,6 +154,28 @@ def delete_stored_card(card: str) -> dict:
 	team = team_admin({"card"})
 	limit_user_requests("press_tr.api.billing.delete_stored_card", CARD_DELETE_LIMIT, CARD_LIMIT_SECONDS)
 	return iyzico.StoredCards().delete(team.name, card)
+
+
+@frappe.whitelist(methods=["POST"])
+def get_installment_options(plan: str, card_prefix: str) -> dict:
+	"""CC-P209: the installment terms of one paid plan for the first six digits of a card.
+
+	The team owner or a team admin asks. The price is the "Site Plan" price, never a client number.
+	Each option has the installment count, the total amount and the monthly amount.
+	"""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team_admin(INSTALLMENT_FIELDS)
+	limit_user_requests(
+		"press_tr.api.billing.get_installment_options", INSTALLMENT_LIMIT, INSTALLMENT_LIMIT_SECONDS
+	)
+	if not isinstance(card_prefix, str) or not iyzico.CARD_PREFIX.fullmatch(card_prefix):
+		raise iyzico.PaymentMismatchError(
+			frappe._("Enter the first six digits of the card.", context="press_tr")
+		)
+	price = plan_price(plan)
+	options = iyzico.InstallmentOptions().for_price(card_prefix, price)
+	return {"plan": plan, "price": str(price), "currency": iyzico.CURRENCY, **options}
 
 
 def plan_price(plan) -> Decimal:

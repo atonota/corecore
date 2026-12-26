@@ -179,6 +179,8 @@ EXPECTED = {
     # CC-P206: a team owner or admin lists and removes the team's stored cards.
     "press_tr.api.billing.list_stored_cards": PANEL,
     "press_tr.api.billing.delete_stored_card": PANEL,
+    # CC-P209: a team owner or admin reads the installment terms of a plan.
+    "press_tr.api.billing.get_installment_options": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
