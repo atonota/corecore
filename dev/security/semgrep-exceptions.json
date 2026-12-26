@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "a1e237939c4ba76ecf9d4584afe97781227fb83222407bdc3cc076f74b96d573",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur. CC-P242 kapsamında üç yönetici işlemini ve anahtar kaydını inceledim. Mevcut altı işlemin satır numarası değişti.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -718,37 +718,37 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 26,
+          "line": 27,
           "reason": "Lets only a System User or a “Tenant Admin” call it and checks DocType read permission (G-62). explain() refuses another user's explanation unless the caller is a System Manager."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 39,
+          "line": 40,
           "reason": "Checks DocType read permission before returning the session user’s access summary."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 65,
+          "line": 66,
           "reason": "Delegates to tenant_admin.list_role_permissions, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 71,
+          "line": 72,
           "reason": "Delegates to tenant_admin.set_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 84,
+          "line": 85,
           "reason": "Delegates to tenant_admin.remove_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 100,
+          "line": 101,
           "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
         },
         {
@@ -786,6 +786,30 @@
           "path": "apps/platform_core/platform_core/api/domains.py",
           "line": 28,
           "reason": "Requires the System Manager or Tenant Admin role in domain_ownership.require_admin before any field check, DNS read or site setting write (CC-74)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/access.py",
+          "line": 181,
+          "reason": "Only require_manager callers can issue a key. ServiceKeys.create checks the configured service account and both users’ operation permissions."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/access.py",
+          "line": 187,
+          "reason": "ServiceKeys.list_keys checks require_manager before reading the site. Its column allowlist excludes both secret and digest."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/access.py",
+          "line": 193,
+          "reason": "ServiceKeys.revoke checks require_manager before locking the site key and recording revocation in the audit history."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/service_keys.py",
+          "line": 75,
+          "reason": "ServiceKeys.create builds a new internal credential after checking the manager, site scope and both users. Direct DocType access is closed. Only the digest is inserted."
         }
       ],
       "files": [
@@ -797,6 +821,7 @@
         "apps/platform_core/platform_core/access/permission_log.py",
         "apps/platform_core/platform_core/access/reports.py",
         "apps/platform_core/platform_core/access/rules.py",
+        "apps/platform_core/platform_core/access/service_keys.py",
         "apps/platform_core/platform_core/access/subject.py",
         "apps/platform_core/platform_core/access/tenant_admin.py",
         "apps/platform_core/platform_core/access/workspace_layout.py",

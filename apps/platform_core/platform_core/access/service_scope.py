@@ -127,13 +127,17 @@ def _method_code(method: object, *, legacy: bool = False) -> str | None:
 	return resolved
 
 
+def current_scope() -> ServiceAccountScope:
+	return ServiceAccountScope(frappe.local.site, frappe.conf.get(CONFIG_KEY))
+
+
 def check_request() -> None:
 	"""Auth hook. Refuses a listed service account's request outside its allowlist."""
 	request = getattr(frappe.local, "request", None)
 	if request is None or request.method == "OPTIONS":
 		return
 	user = frappe.session.user
-	scope = ServiceAccountScope(frappe.local.site, frappe.conf.get(CONFIG_KEY))
+	scope = current_scope()
 	if not scope.covers(user):
 		return
 	if not scope.allows(user, operation_code(request, frappe.form_dict)):

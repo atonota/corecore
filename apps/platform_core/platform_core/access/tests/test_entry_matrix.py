@@ -55,6 +55,10 @@ EXPECTED = {
 	"remove_role_permission": (403, 403, 403, 403, 200),
 	"deliver_audit_events": (403, 403, 403, 403, 200),
 	# G-98: the “Tenant Admin” role also gets 200. Its tests are in `test_permission_log.py`.
+	# This matrix has no configured service user or issued key.
+	"create_api_key": (403, 403, 403, 403, 403),
+	"list_api_keys": (403, 403, 403, 403, 200),
+	"revoke_api_key": (403, 403, 403, 403, 404),
 	"list_permission_logs": (403, 403, 403, 403, 200),
 	# G-64: the “Tenant Admin” role also gets 200. Its tests are in `test_ai_action_log_view.py`.
 	"list_ai_action_logs": (403, 403, 403, 403, 200),
@@ -123,7 +127,9 @@ class TestEntryMatrix(AccessRuleTestCase):
 		requests = frappe.get_all(REQUEST, filters={"target_type": DOCTYPE}, pluck="name")
 		for doctype, names in ((LINK, links), (REQUEST, requests)):
 			if names:
-				frappe.db.delete("Activity Log", {"reference_doctype": doctype, "reference_name": ("in", names)})
+				frappe.db.delete(
+					"Activity Log", {"reference_doctype": doctype, "reference_name": ("in", names)}
+				)
 				frappe.db.delete(doctype, {"name": ("in", names)})
 		# Committed on purpose: the requests used another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
@@ -190,6 +196,13 @@ class TestEntryMatrix(AccessRuleTestCase):
 				{"body": {"doctype": DOCTYPE, "role": ROLE_NO_RULE}},
 			),
 			"deliver_audit_events": ("POST", ACCESS + "deliver_audit_events", {"body": {}}),
+			"create_api_key": (
+				"POST",
+				ACCESS + "create_api_key",
+				{"body": {"service_user": "Guest", "operations": ["ToDo:read"]}},
+			),
+			"list_api_keys": ("GET", ACCESS + "list_api_keys", {}),
+			"revoke_api_key": ("POST", ACCESS + "revoke_api_key", {"body": {"key_id": "missing"}}),
 			"list_permission_logs": ("GET", ACCESS + "list_permission_logs", {"query": {"page_length": 5}}),
 			"list_ai_action_logs": ("GET", ACCESS + "list_ai_action_logs", {"query": {"page_length": 5}}),
 			"search_link": ("POST", SEARCH_LINK, {"body": search}),
@@ -294,8 +307,8 @@ class TestEntryMatrix(AccessRuleTestCase):
 
 	def test_the_table_names_every_endpoint_of_the_engine(self):
 		"""A new endpoint must get its row here."""
-		from platform_core.api import access
 		from platform_core.access import link_search
+		from platform_core.api import access
 
 		endpoints = {
 			function.__name__
