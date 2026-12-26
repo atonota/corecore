@@ -69,6 +69,7 @@ class FakePress:
 		self.sent = []
 		self.suspended = []
 		self.locked = []
+		self.overage_write_denied = False
 
 	def add_site(self, name, team, *, public, private, status="Active", plan=PLAN):
 		self.sites[name] = {"name": name, "team": team, "plan": plan, "status": status}
@@ -140,7 +141,16 @@ class FakePress:
 		def log_error(title=None, message=None):
 			raise AssertionError(f"unexpected error log: {title}: {message}")
 
+		def has_permission(doctype, ptype):
+			expect((doctype, ptype) == (OVERAGE, "write"), "the endpoint must check the overage write right")
+			return "System Manager" in self.roles and not self.overage_write_denied
+
+		def throw(message, exc=None):
+			raise (exc or ValidationFailed)(message)
+
 		frappe.only_for = only_for
+		frappe.has_permission = has_permission
+		frappe.throw = throw
 		frappe.get_all = get_all
 		frappe.get_doc = get_doc
 		frappe.delete_doc = delete_doc
@@ -301,6 +311,16 @@ class DiskQuotaCheckTest(unittest.TestCase):
 
 	def test_cc_p252_user_without_operator_role_is_refused(self):
 		press = FakePress(roles=())
+		press.add_site("over.example.test", "team-a", public=6000, private=0)
+
+		with self.assertRaises(PermissionDenied):
+			call_check(press)
+		self.assertEqual(press.sent, [])
+		self.assertEqual(press.overages, {})
+
+	def test_cc_p252_operator_without_overage_write_right_is_refused(self):
+		press = FakePress()
+		press.overage_write_denied = True
 		press.add_site("over.example.test", "team-a", public=6000, private=0)
 
 		with self.assertRaises(PermissionDenied):

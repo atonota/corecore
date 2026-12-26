@@ -7,6 +7,7 @@ from press.press.doctype.communication_info.communication_info import get_commun
 
 from press_tr.disk_quota import (
 	OPERATOR_ROLE,
+	OVERAGE,
 	DiskQuotaCheck,
 	DiskQuotaWarningMail,
 	FrappeDiskQuotaStore,
@@ -26,6 +27,11 @@ def _log_failed_warning(site: str) -> None:
 def check_disk_quota() -> dict:
 	"""Warn the team of each site over its disk quota once and report the overages. No site stops."""
 	frappe.only_for(OPERATOR_ROLE)
+	# The check opens, changes and closes overage records, so the caller needs these rights.
+	if not frappe.has_permission(OVERAGE, "write"):
+		frappe.throw(
+			frappe._("You cannot run the disk quota check.", context="press_tr"), frappe.PermissionError
+		)
 	return DiskQuotaCheck(
 		FrappeDiskQuotaStore(frappe),
 		DiskQuotaWarningMail(frappe, _site_recipients),

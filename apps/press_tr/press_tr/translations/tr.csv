@@ -684,3 +684,4 @@ Sites over their disk quota for more than 14 days. An operator decides what happ
 Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmada uyarı e-postası alan sitelerdir.,press_tr.openapi
 Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
 Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
+You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
