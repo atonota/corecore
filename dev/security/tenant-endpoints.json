@@ -1372,6 +1372,24 @@
       "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.create_ticket",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P233. Website users need active site membership and Helpdesk permissions. Company and site come from server state."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.list_tickets",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P233. Website users need active site membership and Helpdesk permissions. Company and site come from server state."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"

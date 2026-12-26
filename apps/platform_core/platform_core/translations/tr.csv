@@ -1572,3 +1572,9 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+Support is unavailable on this site.,Bu sitede destek hizmeti kullanılamıyor.,
+Enter a subject and a description.,Konu ve açıklama yazın.,
+Platform Company,Platform şirketi,
+Platform Site,Platform sitesi,
+Platform Version,Platform sürümü,
+Invalid page offset.,Sayfanın başlangıç sırası geçersiz.,
