@@ -1572,3 +1572,10 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+{0} is not valid.,{0} geçerli değil.,platform_core.panel_reports
+The report filters are too large.,Rapor süzgeçleri çok büyük.,platform_core.panel_reports
+The report filters are not valid.,Rapor süzgeçleri geçerli değil.,platform_core.panel_reports
+You may not read this report result.,Bu rapor sonucunu okuma izniniz yok.,platform_core.panel_reports
+You may not run report {0}.,{0} raporunu çalıştırma izniniz yok.,platform_core.panel_reports
+You may not print this record.,Bu kaydı yazdırma izniniz yok.,platform_core.panel_reports
+This print format cannot print this record.,Bu yazdırma biçimi bu kaydı yazdıramaz.,platform_core.panel_reports

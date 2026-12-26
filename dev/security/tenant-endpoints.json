@@ -1372,6 +1372,24 @@
       "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.reports.run_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P246). Checks the Report role, the report right and the GuardedReport gate. Heavy reports run in the reports queue. Only the caller's company rows return. Contract: contracts/platform_core-reports.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.reports.download_pdf",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P246). Checks the read and print rights on the record and the print format before the PDF is made. Contract: contracts/platform_core-reports.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"
