@@ -28,7 +28,7 @@ class TestProfileEndpoints(IntegrationTestCase):
 		cls.password = secrets.token_urlsafe(30)
 		for email in PEOPLE:
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 			frappe.get_doc(
 				{
 					"doctype": "User",
@@ -39,7 +39,7 @@ class TestProfileEndpoints(IntegrationTestCase):
 					"send_welcome_email": 0,
 					"new_password": cls.password,
 				}
-			).insert(ignore_permissions=True)
+			).insert()
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 
 	@classmethod
@@ -47,7 +47,7 @@ class TestProfileEndpoints(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		for email in PEOPLE:
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		super().tearDownClass()
 
