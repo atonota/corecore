@@ -1408,6 +1408,24 @@
       "evidence": "CC-193 table import preview; no frontend call yet."
     },
     {
+      "route": "/api/method/platform_core.api.bulk.start_import",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P201 bulk table import (contracts/platform_core-table-import.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.bulk.retry_failed_rows",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P201 bulk table import retry of failed rows (contracts/platform_core-table-import.openapi.yaml); no frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
       "methods": [
         "GET"

@@ -58,12 +58,12 @@
    "reqd": 1
   },
   {
-   "description": "running while a request works on the job. done when every row succeeded. partial when some rows failed.",
+   "description": "waiting while queued behind the company or worker slot limit. running while a request works on the job. done when every row succeeded. partial when some rows failed.",
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
    "read_only": 1,
-   "options": "running\ndone\npartial",
+   "options": "waiting\nrunning\ndone\npartial",
    "reqd": 1
   },
   {
