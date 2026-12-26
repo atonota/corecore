@@ -1,27 +1,31 @@
-"""Billing address and tax number check by billing country (AJA-1779, AJA-1733, CC-P291).
+"""Billing address format, postal code and tax number check by billing country (AJA-1779, CC-P265, CC-P291).
 
-The contract is `contracts/billing_identity.schema.json` (AJA-1776). The billing country selects
-the address format in its `x-address-formats` part. The interface language never selects it, so
-a Turkish address needs a province on an English screen too. This module keeps no format list of
-its own: it reads the contract file.
+The contract is `contracts/billing_identity.schema.json` (AJA-1776, CC-P265, CC-P291). The billing
+country selects the address format in its `x-address-formats` table, derived from
+`google/libaddressinput` (Apache-2.0). The interface language never selects it, so a Turkish address
+needs a province on an English screen too. This module keeps no format list of its own: it reads the
+contract file.
 
-A refused draft gets HTTP 422. `billing_errors` in the response lists each problem with its
-field, a code, the translation key and the translated sentence. Every message is one whole
-sentence, so no sentence is built from parts.
+A refused draft gets HTTP 422. `billing_errors` in the response lists each problem with its field, a
+code, the translation key and the translated sentence. Every message is one whole sentence, so no
+sentence is built from parts. No external address validation service is called.
 
 The tax number check has three results: `valid`, `invalid` and `unavailable`. `invalid` has two
 sources. The format or check digit rule of the billing country (`x-tax-id-rules` in the contract)
-rejects the number before any service call. Or the tax service rejects the number. When the
-service is down or not set up, the result is `unavailable` and the draft is still saved. A
-country without a rule goes straight to the tax service, as before.
+rejects the number before any service call. Or the tax service rejects the number. When the service
+is down or not set up, the result is `unavailable` and the draft is still saved. A country without a
+rule goes straight to the tax service, as before.
 
 EU numbers go to a VIES checker. The site setting `tax_id_vies_checker` names it. Only the fake
 checker exists for now, so no real VIES request is ever sent from here.
 """
 
+from __future__ import annotations
+
 import json
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
@@ -30,21 +34,29 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from platform_core.sdk.genui import ComponentCatalog
+
 CONTRACT_NAME = "billing_identity.schema.json"
 COUNTRY_CODE = re.compile(r"^[A-Z]{2}$")
+CONTROL_CHARACTER = re.compile(r"[\r\n\t]")
 CONTEXT = "platform_core.billing_identity"
+DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
+DISTRICT_CATALOGUE_APP = "tr_localization"
+DISTRICT_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
 
-# One whole English sentence per field. Frappe uses the English source as the translation key.
+# One whole English sentence per field and error code. Frappe uses the English source as the key.
 MESSAGE_KEYS = {
 	"party.kind": "Choose whether the billing party is a person or a company.",
 	"party.name": "Enter the name or the company title.",
 	"billing_address.billing_country": "Choose the billing country.",
 	"billing_address.line1": "Enter the street address.",
 	"billing_address.district": "Enter the district.",
+	"billing_address.district.invalid": "Select a province and district from the installed district catalogue.",
 	"billing_address.province": "Enter the province.",
 	"billing_address.city": "Enter the city.",
 	"billing_address.region": "Enter the region.",
 	"billing_address.postal_code": "Enter the postal code.",
+	"billing_address.postal_code.invalid": "Enter a valid postal code for the selected billing country.",
 }
 
 TaxIdChecker = Callable[[str, str], bool]
@@ -206,8 +218,13 @@ class EuVatRule:
 def contract_file() -> Path:
 	here = Path(__file__).resolve()
 	# In the image the contract sits in the app folder. In the repository it sits at the root.
-	for root in (here.parents[1], here.parents[3]):
-		candidate = root / "contracts" / CONTRACT_NAME
+	# Packaged wheels fall back to the verified app copy under config/.
+	candidates = (
+		here.parents[1] / "contracts" / CONTRACT_NAME,
+		here.parents[3] / "contracts" / CONTRACT_NAME,
+		here.parent / "config" / CONTRACT_NAME,
+	)
+	for candidate in candidates:
 		if candidate.is_file():
 			return candidate
 	raise FileNotFoundError(CONTRACT_NAME)
@@ -216,12 +233,6 @@ def contract_file() -> Path:
 @cache
 def _contract() -> dict[str, Any]:
 	return json.loads(contract_file().read_text(encoding="utf-8"))
-
-
-def address_format(country: str) -> dict[str, list[str]]:
-	"""The address format of a billing country. Unknown countries use the default format."""
-	formats = _contract()["x-address-formats"]
-	return formats.get(country, formats["default"])
 
 
 def _eu_vies_codes() -> set[str]:
@@ -245,35 +256,254 @@ def _text(raw_text: Any) -> str:
 
 
 def _error(field: str, code: str = "required") -> dict[str, str]:
-	key = MESSAGE_KEYS[field]
+	key = MESSAGE_KEYS.get(f"{field}.{code}", MESSAGE_KEYS[field])
 	return {"field": field, "code": code, "message_key": key, "message": _(key, context=CONTEXT)}
+
+
+@dataclass(frozen=True, slots=True)
+class AddressFormatSpec:
+	"""Ordered fields, required fields and postal code rule for one billing country (CC-P265)."""
+
+	format_key: str
+	fields: tuple[str, ...]
+	required: tuple[str, ...]
+	postal_code_pattern: str | None = None
+
+	def __post_init__(self) -> None:
+		if not isinstance(self.format_key, str) or not self.format_key.strip():
+			raise ValueError("format_key must be a non-empty string.")
+		if not self.fields or not all(isinstance(name, str) and name.strip() for name in self.fields):
+			raise ValueError("fields must be a non-empty tuple of field names.")
+		if not set(self.required).issubset(self.fields):
+			raise ValueError("required fields must be a subset of fields.")
+		if self.postal_code_pattern is not None:
+			if not isinstance(self.postal_code_pattern, str) or not self.postal_code_pattern.strip():
+				raise ValueError("postal_code_pattern must be a non-empty regex string or None.")
+			re.compile(self.postal_code_pattern, re.ASCII)
+
+	def matches_postal_code(self, postal_code: str) -> bool:
+		if not isinstance(postal_code, str) or CONTROL_CHARACTER.search(postal_code):
+			return False
+		if self.postal_code_pattern is None:
+			return True
+		return re.fullmatch(self.postal_code_pattern, postal_code, re.ASCII) is not None
+
+	def as_contract_dict(self) -> dict[str, Any]:
+		return {
+			"fields": list(self.fields),
+			"required": list(self.required),
+			"postal_code_pattern": self.postal_code_pattern,
+		}
+
+
+class AddressFormatRepository(Protocol):
+	"""Collaborator that resolves the address format specification for a billing country."""
+
+	def resolve(self, billing_country: str) -> AddressFormatSpec: ...
+
+
+class ContractAddressFormatRepository:
+	"""Load country address formats from `contracts/billing_identity.schema.json` (CC-P265)."""
+
+	def __init__(self, format_table: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+		raw_table = _contract()["x-address-formats"] if format_table is None else format_table
+		if not isinstance(raw_table, Mapping) or "default" not in raw_table:
+			raise ValueError("Address format table must be a mapping containing 'default'.")
+		parsed: dict[str, AddressFormatSpec] = {}
+		for key, entry in raw_table.items():
+			if not isinstance(entry, Mapping):
+				raise ValueError(f"Address format entry {key!r} must be a mapping.")
+			parsed[str(key)] = AddressFormatSpec(
+				format_key=str(key),
+				fields=tuple(entry.get("fields") or ()),
+				required=tuple(entry.get("required") or ()),
+				postal_code_pattern=entry.get("postal_code_pattern"),
+			)
+		self._formats = parsed
+
+	def resolve(self, billing_country: str) -> AddressFormatSpec:
+		return self._formats.get(billing_country, self._formats["default"])
+
+
+class DistrictPairChecker(Protocol):
+	"""Collaborator that checks Turkish province and district pairs when a site catalogue is active."""
+
+	def is_valid_pair(self, province: str, district: str) -> bool: ...
+
+
+class SiteDistrictPairChecker:
+	"""Check Turkish province and district pairs against the active `TRL District` catalogue."""
+
+	def __init__(
+		self,
+		doctype: str = DISTRICT_CATALOGUE_DOCTYPE,
+		*,
+		app_name: str = DISTRICT_CATALOGUE_APP,
+	) -> None:
+		if not isinstance(doctype, str) or not doctype.strip():
+			raise TypeError("SiteDistrictPairChecker doctype must be a non-empty string.")
+		if not isinstance(app_name, str) or not app_name.strip():
+			raise TypeError("SiteDistrictPairChecker app_name must be a non-empty string.")
+		self._doctype = doctype.strip()
+		self._app_name = app_name.strip()
+
+	def _site_conf(self):
+		site_conf = getattr(frappe, "conf", None)
+		if hasattr(site_conf, "get"):
+			return site_conf
+		local_ctx = getattr(frappe, "local", None)
+		local_conf = getattr(local_ctx, "conf", None)
+		return local_conf if hasattr(local_conf, "get") else None
+
+	def _is_module_closed(self) -> bool:
+		site_conf = self._site_conf()
+		closed = site_conf.get("closed_app_modules") if site_conf is not None else None
+		return isinstance(closed, list) and self._app_name in closed
+
+	def is_catalogue_active(self) -> bool:
+		if self._is_module_closed():
+			return False
+		site_conf = self._site_conf()
+		if site_conf is None or site_conf.get(DISTRICT_CATALOGUE_READY_KEY) is not True:
+			return False
+		db = getattr(frappe, "db", None)
+		if db is None or not hasattr(db, "exists"):
+			return False
+		if not db.exists("DocType", self._doctype):
+			return False
+		return bool(db.exists(self._doctype, {"enabled": 1}))
+
+	def is_valid_pair(self, province: str, district: str) -> bool:
+		if not self.is_catalogue_active():
+			return True
+		return bool(
+			frappe.db.exists(
+				self._doctype,
+				{"province": province, "district": district, "enabled": 1},
+			)
+		)
+
+
+class BillingAddressValidator:
+	"""Validate billing party and country address fields with constructor-injected collaborators."""
+
+	def __init__(
+		self,
+		format_repository: AddressFormatRepository | None = None,
+		district_checker: DistrictPairChecker | None = None,
+	) -> None:
+		if format_repository is not None and not callable(getattr(format_repository, "resolve", None)):
+			raise TypeError("BillingAddressValidator requires a format_repository with resolve(country).")
+		if district_checker is not None and not callable(getattr(district_checker, "is_valid_pair", None)):
+			raise TypeError(
+				"BillingAddressValidator requires a district_checker with is_valid_pair(province, district)."
+			)
+		self._format_repository = (
+			ContractAddressFormatRepository() if format_repository is None else format_repository
+		)
+		self._district_checker = SiteDistrictPairChecker() if district_checker is None else district_checker
+
+	def validate_address(self, address_input: Mapping[str, Any]) -> list[dict[str, str]]:
+		errors: list[dict[str, str]] = []
+		country = address_input.get("billing_country")
+		if not isinstance(country, str) or not COUNTRY_CODE.fullmatch(country):
+			errors.append(_error("billing_address.billing_country", "invalid"))
+			return errors
+
+		spec = self._format_repository.resolve(country)
+		missing_fields: set[str] = set()
+		for field_name in spec.required:
+			if not _text(address_input.get(field_name)):
+				missing_fields.add(field_name)
+				errors.append(_error(f"billing_address.{field_name}"))
+
+		raw_postal = address_input.get("postal_code")
+		if "postal_code" not in missing_fields and raw_postal is not None:
+			if not isinstance(raw_postal, str) or CONTROL_CHARACTER.search(raw_postal):
+				errors.append(_error("billing_address.postal_code", "invalid"))
+			else:
+				postal_text = raw_postal.strip()
+				if postal_text and not spec.matches_postal_code(postal_text):
+					errors.append(_error("billing_address.postal_code", "invalid"))
+
+		if country == "TR" and not ({"province", "district"} & missing_fields):
+			province_text = _text(address_input.get("province"))
+			district_text = _text(address_input.get("district"))
+			if not self._district_checker.is_valid_pair(province_text, district_text):
+				errors.append(_error("billing_address.district", "invalid"))
+
+		return errors
+
+	def validate_billing(self, billing: Mapping[str, Any]) -> dict[str, Any]:
+		party = dict(billing.get("party") or {})
+		address = dict(billing.get("billing_address") or {})
+		errors: list[dict[str, str]] = []
+
+		if party.get("kind") not in ("person", "company"):
+			errors.append(_error("party.kind", "invalid"))
+		party["name"] = _text(party.get("name"))
+		if not party["name"]:
+			errors.append(_error("party.name"))
+		party["tax_id"] = _text(party.get("tax_id")) or None
+
+		errors.extend(self.validate_address(address))
+
+		if errors:
+			frappe.local.response["billing_errors"] = errors
+			frappe.throw(errors[0]["message"], BillingIdentityError)
+		if isinstance(address.get("postal_code"), str):
+			cleaned_postal = address["postal_code"].strip()
+			address["postal_code"] = cleaned_postal or None
+		return {**billing, "party": party, "billing_address": address}
+
+
+class AddressFormatReadService:
+	"""Return the validated address form format and registered GenUI base components (CC-P265)."""
+
+	def __init__(
+		self,
+		format_repository: AddressFormatRepository | None = None,
+		component_catalog: ComponentCatalog | None = None,
+	) -> None:
+		if format_repository is not None and not callable(getattr(format_repository, "resolve", None)):
+			raise TypeError("AddressFormatReadService requires a format_repository with resolve(country).")
+		if component_catalog is not None and not isinstance(component_catalog, ComponentCatalog):
+			raise TypeError("AddressFormatReadService requires a ComponentCatalog instance.")
+		self._format_repository = (
+			ContractAddressFormatRepository() if format_repository is None else format_repository
+		)
+		self._component_catalog = ComponentCatalog() if component_catalog is None else component_catalog
+
+	def read_format(self, billing_country: object) -> dict[str, Any]:
+		if not isinstance(billing_country, str) or not COUNTRY_CODE.fullmatch(billing_country):
+			errors = [_error("billing_address.billing_country", "invalid")]
+			frappe.local.response["billing_errors"] = errors
+			frappe.throw(errors[0]["message"], BillingIdentityError)
+
+		spec = self._format_repository.resolve(billing_country)
+		base_component = self._component_catalog.fallback_definition()
+		components = [
+			base_component.build({"field": field_name, "editable": True}) for field_name in spec.fields
+		]
+		return {
+			"billing_country": billing_country,
+			"format_key": spec.format_key,
+			"fields": list(spec.fields),
+			"required": list(spec.required),
+			"postal_code_pattern": spec.postal_code_pattern,
+			"components": components,
+		}
+
+
+def address_format(country: str) -> dict[str, Any]:
+	"""The address format of a billing country. Unknown countries use the default format."""
+	formats = _contract()["x-address-formats"]
+	return formats.get(country, formats["default"])
 
 
 def validate(billing: dict[str, Any]) -> dict[str, Any]:
 	"""Check the billing data. Return a cleaned copy or raise BillingIdentityError."""
-	party = dict(billing.get("party") or {})
-	address = dict(billing.get("billing_address") or {})
-	errors = []
-
-	if party.get("kind") not in ("person", "company"):
-		errors.append(_error("party.kind", "invalid"))
-	party["name"] = _text(party.get("name"))
-	if not party["name"]:
-		errors.append(_error("party.name"))
-	party["tax_id"] = _text(party.get("tax_id")) or None
-
-	country = address.get("billing_country")
-	if not isinstance(country, str) or not COUNTRY_CODE.fullmatch(country):
-		errors.append(_error("billing_address.billing_country", "invalid"))
-	else:
-		for field in address_format(country)["required"]:
-			if not _text(address.get(field)):
-				errors.append(_error(f"billing_address.{field}"))
-
-	if errors:
-		frappe.local.response["billing_errors"] = errors
-		frappe.throw(errors[0]["message"], BillingIdentityError)
-	return {**billing, "party": party, "billing_address": address}
+	return BillingAddressValidator().validate_billing(billing)
 
 
 def check_tax_id(country: str, tax_id: str, checker: TaxIdChecker | None) -> dict[str, str]:

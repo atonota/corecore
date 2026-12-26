@@ -41,7 +41,13 @@ def tr_billing(**address):
 def us_billing(**party):
 	return {
 		"party": {"kind": "person", "name": "Jane Doe", "tax_id": None, **party},
-		"billing_address": {"billing_country": "US", "line1": "1 Main Street", "city": "Springfield"},
+		"billing_address": {
+			"billing_country": "US",
+			"line1": "1 Main Street",
+			"city": "Springfield",
+			"region": "IL",
+			"postal_code": "62701",
+		},
 	}
 
 
@@ -115,7 +121,8 @@ class BillingIdentityTest(IntegrationTestCase):
 		contract = json.loads(billing_identity.contract_file().read_text(encoding="utf-8"))
 		formats = contract["x-address-formats"]
 		self.assertEqual(address_format("TR"), formats["TR"])
-		self.assertEqual(address_format("DE"), formats["default"])
+		self.assertEqual(address_format("DE"), formats["DE"])
+		self.assertEqual(address_format("SE"), formats["default"])
 
 	def test_lowercase_or_missing_country_is_refused(self):
 		for country in ("tr", "", None, "TUR"):

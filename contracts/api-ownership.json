@@ -1487,6 +1487,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.billing.get_address_format",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.invoices.download_invoice",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/invoices.py",

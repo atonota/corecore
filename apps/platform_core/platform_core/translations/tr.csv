@@ -1573,3 +1573,6 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+Enter a valid postal code for the selected billing country.,Seçilen fatura ülkesi için geçerli bir posta kodu yazın.,platform_core.billing_identity
+Select a province and district from the installed district catalogue.,Yüklü listeden bir il ve ilçe seçin.,platform_core.billing_identity
+Unsupported request parameters.,Desteklenmeyen istek alanları gönderildi.,platform_core.billing_identity

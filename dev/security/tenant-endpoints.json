@@ -1372,6 +1372,15 @@
       "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.billing.get_address_format",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P265). Verifies the signed-in user and active site company membership before returning the billing country address form format. Contract: contracts/platform_core-invoices.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"
