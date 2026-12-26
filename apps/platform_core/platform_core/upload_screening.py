@@ -10,10 +10,20 @@ The limits come from the site configuration (`frappe.conf`, so `site_config.json
 bench configuration). DevOps sets them like this:
 
 ```json
-"upload_archive_limits": {"max_uncompressed_bytes": 209715200, "max_entries": 10000, "max_ratio": 100}
+"upload_archive_limits": {
+	"max_uncompressed_bytes": 209715200,
+	"max_entries": 10000,
+	"max_ratio": 100,
+	"ratio_min_uncompressed_bytes": 1048576
+}
 ```
 
-A missing or invalid value uses the product default below.
+A missing or invalid value uses the product default below. The ratio limit applies only when the
+unpacked size is over `ratio_min_uncompressed_bytes`, so a small file of repeated text still passes.
+
+Only the table of contents is read, so some things are not seen: members that have only a local
+header, an earlier central directory, archives inside the archive and archives hidden in other
+file types. A real scanner covers those.
 
 A virus scanner comes from an app. The app registers its class in its own `hooks.py`:
 
@@ -29,8 +39,10 @@ The class extends `MalwareScanner`. The site selects it in its configuration:
 
 or, with settings for the scanner, `{"backend": "<registered name>", "...": "..."}`.
 No scanner selected means no scan, so the behaviour before CC-P240 continues. A selected scanner
-that is not registered, fails or cannot be reached refuses the upload: a file is never stored
-unscanned when the site asked for a scan.
+that is not registered, fails or cannot be reached refuses the upload.
+
+`UploadContentGuard` runs these checks on uploads made during a web request, like its type check.
+Files a background job or the console saves are not checked here.
 """
 
 from __future__ import annotations
@@ -50,6 +62,7 @@ ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06")
 DEFAULT_MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 DEFAULT_MAX_ENTRIES = 10_000
 DEFAULT_MAX_RATIO = 100
+DEFAULT_RATIO_MIN_UNCOMPRESSED_BYTES = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -59,6 +72,7 @@ class ArchiveLimits:
 	max_uncompressed_bytes: int = DEFAULT_MAX_UNCOMPRESSED_BYTES
 	max_entries: int = DEFAULT_MAX_ENTRIES
 	max_ratio: int = DEFAULT_MAX_RATIO
+	ratio_min_uncompressed_bytes: int = DEFAULT_RATIO_MIN_UNCOMPRESSED_BYTES
 
 
 @dataclass(frozen=True)
@@ -100,10 +114,10 @@ class MalwareScanner:
 		raise NotImplementedError
 
 
-def _positive_int(value, default: int) -> int:
-	if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+def _positive_int(configured, default: int) -> int:
+	if isinstance(configured, bool) or not isinstance(configured, int | float) or configured <= 0:
 		return default
-	return int(value)
+	return int(configured)
 
 
 def _site_conf() -> Mapping:
@@ -130,6 +144,9 @@ class SiteArchiveLimits:
 			),
 			max_entries=_positive_int(setting.get("max_entries"), DEFAULT_MAX_ENTRIES),
 			max_ratio=_positive_int(setting.get("max_ratio"), DEFAULT_MAX_RATIO),
+			ratio_min_uncompressed_bytes=_positive_int(
+				setting.get("ratio_min_uncompressed_bytes"), DEFAULT_RATIO_MIN_UNCOMPRESSED_BYTES
+			),
 		)
 
 
@@ -148,9 +165,14 @@ class SiteMalwareScanner:
 
 	def _registered(self) -> dict[str, str]:
 		reader = self._hooks_reader or frappe.get_hooks
+		declared = reader(SCANNER_HOOK) or {}
+		if not isinstance(declared, Mapping):
+			raise ScannerUnavailableError("misconfigured")
 		registered = {}
-		for name, paths in (reader(SCANNER_HOOK) or {}).items():
-			registered[name] = paths[-1] if isinstance(paths, list | tuple) else paths
+		for name, paths in declared.items():
+			path = paths[-1] if isinstance(paths, list | tuple) and paths else paths
+			if isinstance(path, str):
+				registered[name] = path
 		return registered
 
 	def scanner(self) -> MalwareScanner | None:
@@ -167,10 +189,16 @@ class SiteMalwareScanner:
 		if not path:
 			raise ScannerUnavailableError("unregistered")
 		loader = self._class_loader or frappe.get_attr
-		scanner_class = loader(path)
+		try:
+			scanner_class = loader(path)
+		except Exception as error:
+			raise ScannerUnavailableError("misconfigured") from error
 		if not (isinstance(scanner_class, type) and issubclass(scanner_class, MalwareScanner)):
 			raise ScannerUnavailableError("misconfigured")
-		return scanner_class(settings=settings)
+		try:
+			return scanner_class(settings=settings)
+		except Exception as error:
+			raise ScannerUnavailableError("misconfigured") from error
 
 
 class ArchiveInspector:
@@ -194,7 +222,9 @@ class ArchiveInspector:
 		unpacked = sum(member.file_size for member in members)
 		if unpacked > limits.max_uncompressed_bytes:
 			raise ArchiveLimitError("size")
-		if unpacked > limits.max_ratio * max(len(content), 1):
+		if unpacked > limits.ratio_min_uncompressed_bytes and unpacked > limits.max_ratio * max(
+			len(content), 1
+		):
 			raise ArchiveLimitError("ratio")
 
 
@@ -221,5 +251,5 @@ class UploadScreening:
 			raise ScannerUnavailableError("failed") from error
 		if not isinstance(verdict, ScanVerdict):
 			raise ScannerUnavailableError("failed")
-		if not verdict.clean:
+		if verdict.clean is not True:
 			raise MalwareFoundError(verdict.threat or "malware")

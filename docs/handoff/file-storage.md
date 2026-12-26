@@ -62,6 +62,8 @@ Yalnız arşivin içindekiler listesini okur.
 1. Açılmış toplam boyut sınırı aşarsa yükleme reddedilir.
 2. Dosya sayısı sınırı aşarsa yükleme reddedilir.
 3. Açılmış boyut, arşiv boyutunun sınır katını aşarsa yükleme reddedilir.
+   Bu oran sınırı yalnız büyük dosyada uygulanır.
+   Örneğin 400 KB tekrar eden satır taşıyan küçük bir zip kabul edilir.
 
 Okunamayan arşiv de reddedilir.
 
@@ -69,10 +71,17 @@ DevOps sorumlusu sınırları sitenin ayarına yazar.
 Ayar `site_config.json` ya da ortak ayar dosyasında durabilir.
 
 ```json
-"upload_archive_limits": {"max_uncompressed_bytes": 209715200, "max_entries": 10000, "max_ratio": 100}
+"upload_archive_limits": {
+  "max_uncompressed_bytes": 209715200,
+  "max_entries": 10000,
+  "max_ratio": 100,
+  "ratio_min_uncompressed_bytes": 1048576
+}
 ```
 
-Ayar yoksa bu üç değer kullanılır.
+Oran sınırı, açılmış boyut 1 MiB değerini geçince uygulanır.
+Bu eşiği `ratio_min_uncompressed_bytes` değeri belirler.
+Ayar yoksa bu dört değer kullanılır.
 Geçersiz bir değer de aynı varsayılan değere döner.
 
 ## Virüs taraması
@@ -106,6 +115,17 @@ Tarayıcının ayarı varsa ayar şöyle yazılır:
 3. Tarayıcı dosyayı zararlı bulursa dosya kaydedilmez.
 4. Seçilen tarayıcı kayıtlı değilse dosya kaydedilmez.
 5. Tarayıcı yanıt vermezse dosya kaydedilmez.
+
+Denetim yalnız web isteğiyle gelen yüklemede çalışır.
+Arka plan işinin ve konsolun kaydettiği dosya burada denetlenmez.
+
+İçindekiler listesi bazı durumları göstermez:
+
+- Arşivin içindeki başka bir arşiv açılmaz.
+- Başka türe gizlenmiş arşiv, arşiv olarak denetlenmez.
+- Listede adı olmayan parça sayılmaz.
+
+Bu durumları gerçek tarayıcı denetler.
 
 Corecore içinde hazır bir tarayıcı yoktur.
 Sunucuya tarayıcı kurmak DevOps sorumlusunun işidir.

@@ -39,6 +39,8 @@ class FakeMalwareScanner:
 
 	calls: list[tuple[str, int]] = []  # noqa: RUF012 - shared record of the trial
 	fail_with: Exception | None = None
+	# A value other than True or False here makes the fake answer with a malformed verdict.
+	verdict_clean: object = None
 
 
 def _fake_scanner_class(screening_module):
@@ -47,6 +49,8 @@ def _fake_scanner_class(screening_module):
 			FakeMalwareScanner.calls.append((file_name, len(content)))
 			if FakeMalwareScanner.fail_with is not None:
 				raise FakeMalwareScanner.fail_with
+			if FakeMalwareScanner.verdict_clean is not None:
+				return screening_module.ScanVerdict(clean=FakeMalwareScanner.verdict_clean)
 			if FAKE_THREAT_MARKER in content:
 				return screening_module.ScanVerdict(clean=False, threat="CC-P240.Fake.Sample")
 			return screening_module.ScanVerdict(clean=True)
@@ -133,13 +137,23 @@ class CCP240TrialArea(CC188TrialArea):
 				return other_hooks(hook, *args, **kwargs)
 			return {} if hook is None else []
 
-		self._stack.enter_context(patch.object(frappe_module, "conf", self.conf, create=True))
+		other_get_attr = getattr(frappe_module, "get_attr", None)
+
+		def get_attr(path):
+			if path in loaded:
+				return loaded[path]
+			if other_get_attr is None:
+				raise AttributeError(path)
+			return other_get_attr(path)
+
+		site_conf = dict(getattr(frappe_module, "conf", None) or {})
+		site_conf.update(self.conf)
+		self._stack.enter_context(patch.object(frappe_module, "conf", site_conf, create=True))
 		self._stack.enter_context(patch.object(frappe_module, "get_hooks", get_hooks, create=True))
-		self._stack.enter_context(
-			patch.object(frappe_module, "get_attr", lambda path: loaded[path], create=True)
-		)
+		self._stack.enter_context(patch.object(frappe_module, "get_attr", get_attr, create=True))
 		FakeMalwareScanner.calls = []
 		FakeMalwareScanner.fail_with = None
+		FakeMalwareScanner.verdict_clean = None
 		return self
 
 	def assert_nothing_stored(self, case: unittest.TestCase) -> None:
@@ -173,6 +187,15 @@ class TestCCP240ArchiveLimitsAndScan(unittest.TestCase):
 		generous = {"max_uncompressed_bytes": 16 * 1024 * 1024, "max_ratio": 1_000_000}
 		with CCP240TrialArea("a-allowed", ("zip",), {"upload_archive_limits": generous}) as area:
 			stored = area.upload("sample-archive.zip", bomb)
+			self.assertEqual(stored.file_type, "ZIP")
+			self.assertEqual(len(area.stored_rows), 1)
+
+	def test_small_archive_of_repeated_text_passes_the_ratio_limit(self):
+		"""The ratio limit applies only above its minimum unpacked size, so small files pass."""
+		rows = zip_bytes({"sample-rows.csv": b"sample,row,0\n" * 30_000})
+		self.assertGreater(len(b"sample,row,0\n" * 30_000), 100 * len(rows))
+		with CCP240TrialArea("a-small-ratio", ("zip",)) as area:
+			stored = area.upload("sample-rows.zip", rows)
 			self.assertEqual(stored.file_type, "ZIP")
 			self.assertEqual(len(area.stored_rows), 1)
 
@@ -214,10 +237,12 @@ class TestCCP240ArchiveLimitsAndScan(unittest.TestCase):
 			("unregistered", {"upload_malware_scanner": "not-registered"}, None),
 			("failing", {"upload_malware_scanner": FAKE_SCANNER_NAME}, ConnectionError("offline")),
 			("misconfigured", {"upload_malware_scanner": {"no_backend": True}}, None),
+			("unreadable-verdict", {"upload_malware_scanner": FAKE_SCANNER_NAME}, "no"),
 		)
 		for label, conf, failure in cases:
 			with self.subTest(case=label), CCP240TrialArea(f"b-{label}", ("txt",), conf) as area:
-				FakeMalwareScanner.fail_with = failure
+				FakeMalwareScanner.fail_with = failure if isinstance(failure, Exception) else None
+				FakeMalwareScanner.verdict_clean = failure if isinstance(failure, str) else None
 				with self.assertRaises(area.screening.frappe.ValidationError):
 					area.upload("sample-notes.txt", b"Made-up clean notes.\n")
 				area.assert_nothing_stored(self)
