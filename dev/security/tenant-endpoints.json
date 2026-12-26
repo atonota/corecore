@@ -1830,6 +1830,51 @@
       "access": "guest",
       "source": "integration",
       "evidence": "Press sends payment notices here. Press confirms each one through get_subscription_info (CC-170)."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.export_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.list_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.reports.run_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P246). Checks the Report role, the report right and the GuardedReport gate. Heavy reports run in the reports queue. Only the caller's company rows return. Contract: contracts/platform_core-reports.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.reports.download_pdf",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P246). Checks the read and print rights on the record and the print format before the PDF is made. Contract: contracts/platform_core-reports.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.work_calendar.import_work_calendar",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P261 work calendar import. A desk user with create and write permission on PLT Work Calendar starts it by hand. The bench command import-work-calendar does the same. No panel call."
     }
   ],
   "desk": [
