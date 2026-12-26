@@ -651,3 +651,35 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+Country and currency price for one Site Plan version.,"Bu fiyat bir plan sürümü, ülke ve para birimi için geçerlidir.",PTR Plan Price
+Country Code,Ülke kodu,PTR Plan Price
+"Two uppercase letters identifying the country, for example DE.",Ülke kodunu iki büyük harfle yazın. Örneğin Almanya için DE yazın.,PTR Plan Price
+Currency Code,Para birimi kodu,PTR Plan Price
+"Three uppercase letters identifying the currency, for example EUR.",Para birimini üç büyük harfle yazın. Örneğin avro için EUR yazın.,PTR Plan Price
+Fixed Price,Sabit fiyat,PTR Plan Price
+Exact local amount with up to two decimal places. Leave empty for conversion.,Fiyatı 19.99 örneğindeki gibi noktayla yazın. Noktadan sonra en fazla iki basamak kullanın. Kur hesabı için boş bırakın.,PTR Plan Price
+USD Rate,Dolar kuru,PTR Plan Price
+Local units per US dollar at plan creation. Leave empty for a fixed price.,Planı açarken bir doların yerel para karşılığını yazın. Sabit fiyat için boş bırakın.,PTR Plan Price
+Exchange Buffer (%),Kur tamponu (%),PTR Plan Price
+Percentage added after conversion and before rounding. Leave empty for zero.,"Sistem bu yüzdeyi kur hesabından sonra, yuvarlamadan önce ekler. Sıfır için boş bırakın.",PTR Plan Price
+Rounding Rule,Yuvarlama kuralı,PTR Plan Price
+"Round converted prices to cents, the nearest whole unit or up to the next .99.",Sistem tutarı iki basamağa veya en yakın tam sayıya yuvarlar. Sistem tutarı sonu 19.99 örneğindeki gibi bitecek şekilde de yukarı yuvarlayabilir.,PTR Plan Price
+Cents,İki basamak,PTR Plan Price
+Whole,Tam sayı,PTR Plan Price
+End in .99,"Sonu ,99 olsun",PTR Plan Price
+Regional Prices,Ülkeye göre fiyatlar,Site Plan
+Plan replaced by this revision.,Bu sürümün yerini aldığı plandır.,Site Plan
+Country and currency prices fixed when this plan is created.,Planı açarken ülkeye ve para birimine göre fiyatları belirleyin.,Site Plan
+Enter a two-letter country and a three-letter currency.,"Ülke kodunu iki, para birimi kodunu üç harfle yazın.",press_tr
+Enter a fixed price without a rate or buffer.,Sabit fiyat için kuru ve tamponu boş bırakın.,press_tr
+"Check the rate, buffer and rounding rule.","Kuru, tamponu ve yuvarlama kuralını kontrol edin.",press_tr
+Enter only one price per country and currency.,Aynı ülke ve para birimi için tek fiyat yazın.,press_tr
+Two-letter country code. Supply together with currency.,İki harfli ülke kodunu para birimiyle birlikte gönderin.,press_tr.openapi
+Three-letter currency code. Supply together with country.,Üç harfli para birimi kodunu ülkeyle birlikte gönderin.,press_tr.openapi
+List prices for the plans Press makes available to the caller.,"Press, kullanıcının görebildiği planların fiyatlarını listeler.",press_tr.openapi
+"Without parameters the panel keeps TRY and price_try. With both codes the price is the fixed local amount or the USD amount converted at the plan rate plus its percentage buffer, then rounded to cents, nearest integer or up to .99. A missing entry returns the original USD price. This query does not change billing.","Kod göndermezseniz panel TRY ve price_try değerlerini korur. İki kodu da gönderirseniz sistem varsa sabit fiyatı kullanır. Kur hesabında sistem dolar tutarını planın kuruyla çarpar. Ardından yüzde tamponunu ekler. Sonucu iki basamağa, en yakın tam sayıya veya yukarı doğru ,99 sonuna yuvarlar. Kayıt yoksa dolar fiyatını döndürür. Sorgu faturayı değiştirmez.",press_tr.openapi
+The Press plan list with the selected prices.,Press planları seçilen fiyatlarla listeler.,press_tr.openapi
+List panel plan prices by POST.,Paneldeki plan fiyatlarını POST isteğiyle listeleyin.,press_tr.openapi
+The Press plan list with the selected prices. The shape is the same as the GET response.,Press planları seçilen fiyatlarla listeler. Yanıtın biçimi GET yanıtıyla aynıdır.,press_tr.openapi
+Currency of the returned price.,Bu alan fiyatın para birimini gösterir.,press_tr.openapi
+Amount when both codes were supplied.,Bu alan iki kod da gönderildiğinde tutarı gösterir.,press_tr.openapi

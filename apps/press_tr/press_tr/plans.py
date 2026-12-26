@@ -115,7 +115,7 @@ def plan_names(*, self_service=None, trial=None):
 	]
 
 
-def public_plans():
+def public_plans(country=None, currency=None):
 	"""The plan list for the panel. Prices are US dollars with a Turkish lira price from the rate.
 
 	The Enterprise plan shows a contact message. ``rate_warning`` is set when there is no rate yet
@@ -124,7 +124,7 @@ def public_plans():
 	rate = exchange_rates.current_rate()
 	warning = exchange_rates.rate_warning(rate)
 	shown_rate = {key: rate[key] for key in ("rate", "rate_date", "source")} if rate else None
-	return [
+	plans = [
 		{
 			"name": plan["name"],
 			"title": plan["title"],
@@ -142,6 +142,11 @@ def public_plans():
 		}
 		for plan in PLANS
 	]
+	if country is not None or currency is not None:
+		from press_tr.price_book import PriceBook
+
+		return PriceBook(frappe.get_all).apply(plans, country, currency)
+	return plans
 
 
 def missing_limits(plan):

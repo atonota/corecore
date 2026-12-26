@@ -256,6 +256,49 @@ class PriceRevisionTest(unittest.TestCase):
         self.assertEqual(self.successor.allow_downgrading_from_other_plan, 1)
         self.assertEqual(self.successor.legacy_plan, 0)
 
+    def regional_plan(self, country="DE", **values):
+        plan = {"name": "new", "price_usd": 20}
+        site = SimpleNamespace(get_site_plans=lambda: [plan])
+        rows = [dict(parent="new", country_code="DE", currency_code="EUR", **values)]
+        self.frappe.get_all.return_value = rows if country == "DE" else []
+        with patch.dict(sys.modules, {"press.api": SimpleNamespace(site=site)}):
+            quoted_plan = self.pricing.get_panel_plans(country, "EUR")[0]
+        filters = self.frappe.get_all.call_args.kwargs["filters"]
+        self.assertEqual(filters["parent"], ["in", ["new"]])
+        self.assertEqual(filters["country_code"], country)
+        self.assertEqual(filters["currency_code"], "EUR")
+        return quoted_plan["currency"], quoted_plan["price"]
+
+    def test_regional_price_cannot_be_removed_or_replaced(self):
+        row = dict(country_code="DE", currency_code="EUR", fixed_price="19.99")
+        original = Record(regional_prices=[row])
+        for rows in ([], [dict(row, fixed_price="20")]):
+            plan = Record(regional_prices=rows, get_doc_before_save=lambda: original)
+            with self.assertRaises(ValidationError):
+                self.pricing.reject_price_edit(plan)
+
+    def test_duplicate_regional_price_is_rejected(self):
+        row = dict(country_code="DE", currency_code="EUR", fixed_price="19.99")
+        plan = Record(regional_prices=[row, row], get_doc_before_save=lambda: None)
+        with self.assertRaises(ValidationError):
+            self.pricing.reject_price_edit(plan)
+
+    def test_german_fixed_price(self):
+        self.assertEqual(self.regional_plan(fixed_price="19.99"), ("EUR", 19.99))
+
+    def test_buffer_precedes_rounding(self):
+        self.assertEqual(
+            self.regional_plan(usd_rate="0.94", buffer_percent="5", rounding_rule="Whole"),
+            ("EUR", 20),
+        )
+        self.assertEqual(
+            self.regional_plan(usd_rate="0.96", buffer_percent="5", rounding_rule="End in .99"),
+            ("EUR", 20.99),
+        )
+
+    def test_missing_book_keeps_usd(self):
+        self.assertEqual(self.regional_plan("FR"), ("USD", 20))
+
     def test_panel_plan_returns_currency_and_price_in_try(self):
         press_site = SimpleNamespace(get_site_plans=Mock(return_value=[Record(name="new", price_usd=6)]))
         self.frappe.get_all.return_value = [{"name": "new", "price_try": 125.5}]

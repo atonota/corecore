@@ -38,16 +38,25 @@ paths:
         "417":
           description: Invalid plan name, price, or effective date, or a subscriber team has no email address.
   /api/method/press_tr.pricing.get_panel_plans:
+    parameters:
+      - name: country
+        in: query
+        description: Two-letter country code. Supply together with currency.
+        schema: {type: string, pattern: '^[A-Z]{2}$'}
+      - name: currency
+        in: query
+        description: Three-letter currency code. Supply together with country.
+        schema: {type: string, pattern: '^[A-Z]{3}$'}
     get:
       operationId: getPanelPlans
-      summary: List the panel site plans with Turkish lira prices.
-      description: Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.
+      summary: List prices for the plans Press makes available to the caller.
+      description: Without parameters the panel keeps TRY and price_try. With both codes the price is the fixed local amount or the USD amount converted at the plan rate plus its percentage buffer, then rounded to cents, nearest integer or up to .99. A missing entry returns the original USD price. This query does not change billing.
       x-frappe-original: [press.api.site.get_site_plans]
       security:
         - pressSession: []
       responses:
         "200":
-          description: The Press plan list with Turkish lira prices.
+          description: The Press plan list with the selected prices.
           content:
             application/json:
               schema:
@@ -61,20 +70,21 @@ paths:
                       required: [name, currency]
                       properties:
                         name: {type: string}
-                        currency: {type: string, enum: [TRY]}
+                        currency: {type: string, pattern: '^[A-Z]{3}$', description: Currency of the returned price.}
+                        price: {type: [number, "null"], description: Amount when both codes were supplied.}
                         price_try: {type: [number, "null"]}
         "403":
           description: The caller is not signed in to Press.
     post:
       operationId: postPanelPlans
-      summary: List the panel site plans with Turkish lira prices by POST.
+      summary: List panel plan prices by POST.
       description: Same response as the GET operation. Press clients may call the original address by POST.
       x-frappe-original: [press.api.site.get_site_plans]
       security:
         - pressSession: []
       responses:
         "200":
-          description: The Press plan list with Turkish lira prices. The shape is the same as the GET response.
+          description: The Press plan list with the selected prices. The shape is the same as the GET response.
         "403":
           description: The caller is not signed in to Press.
   /api/method/press_tr.api.auth.get_login_url:

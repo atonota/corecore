@@ -78,3 +78,7 @@
   code: iyzico
   scope: press_tr module
   definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
+- term_tr: ülkeye göre plan fiyatı
+  code: ptr_plan_price
+  doctype: PTR Plan Price
+  definition_tr: Bu kayıt bir planın ülkeye ve para birimine göre fiyatını saklar.
