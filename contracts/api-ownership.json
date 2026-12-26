@@ -1881,6 +1881,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.outbound_email.feedback.receive",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/outbound_email/feedback.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "press_tr.api.billing.iyzico_webhook",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -2244,6 +2256,18 @@
       "endpoint": "press_tr.panel_settings.apply_panel_settings",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/panel_settings.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.outbound_email.feedback.unblock",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/outbound_email/feedback.py",
       "owner_team": "press-tr",
       "status": "new-custom",
       "version": "0.1.0",
@@ -2798,6 +2822,14 @@
     {
       "endpoint": "account.signed_out",
       "target": "press_tr.api.keycloak_backchannel_logout",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "email.feedback",
+      "target": "press_tr.outbound_email.feedback.receive",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

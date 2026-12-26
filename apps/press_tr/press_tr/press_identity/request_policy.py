@@ -16,6 +16,7 @@ from press_tr.support.service import enforce_support_routes
 
 LEGACY_PAGES = frozenset({"/login", "/signup", "/dashboard/login"})
 GUEST_METHODS = (
+	"press_tr.outbound_email.feedback.receive",
 	"ping",
 	"press_tr.api.auth.get_login_url",
 	"press_tr.api.auth.keycloak_callback",
@@ -71,6 +72,7 @@ LOCAL_IDENTITY_METHODS = (
 API_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 # Desk methods for a System Manager. They answer only on Tailscale.
 ADMIN_METHOD = (
+	"press_tr.outbound_email.feedback.unblock",
 	"press_tr.api.maintenance.cleanup_expired_sessions",
 	# CC-45: a System Manager removes one company's approved records whose retention ended.
 	"press_tr.api.retention.purge_expired_records",
@@ -117,6 +119,7 @@ PUBLIC_NAMES = {
 	"account.recover": "press_tr.api.account.request_recovery",
 	# B4b (AJA-5545): server-to-server notices. Both methods are in GUEST_METHODS.
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"email.feedback": "press_tr.outbound_email.feedback.receive",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 	# G-79 (AJA-5545): the trial pages. The request is a guest method, the other two are in
 	# CUSTOMER_METHODS.

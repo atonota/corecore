@@ -53,13 +53,14 @@ def press_site() -> str:
 
 class PressEdgePathTests(unittest.TestCase):
     def test_public_names_cover_the_notices(self):
-        # The list must hold the two server-to-server notices, or the edge test below misses them.
+        # The list must hold the server-to-server notices, or the edge test below misses them.
         methods = set(public_names().values())
         # CC-04 adds site_setup.request. CC-70 adds site_setup.progress. CC-08 adds the two team invitation link methods.
         # CC-32 adds the invitation list and the cancel. CC-20 adds subscription.stop_renewal.
         # CC-P173 adds the plan payment start and its status.
         self.assertIn("press_tr.renewal.stop_renewal", methods)
-        self.assertEqual(len(methods), 18)
+        self.assertIn("press_tr.outbound_email.feedback.receive", methods)
+        self.assertEqual(len(methods), 19)
         self.assertEqual(len([method for method in methods if method.startswith("press_tr.api.billing.")]), 3)
 
     def test_real_edge_opens_public_names_and_closes_internal_paths(self):

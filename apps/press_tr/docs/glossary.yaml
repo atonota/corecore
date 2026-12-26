@@ -78,3 +78,7 @@
   code: iyzico
   scope: press_tr module
   definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
+- term_tr: e-posta engeli
+  code: ptr_email_suppression
+  doctype: PTR Email Suppression
+  definition_tr: Bu kayıt, kalıcı geri dönüş veya şikâyet nedeniyle bir adrese e-posta gönderimini engeller.

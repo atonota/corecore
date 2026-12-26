@@ -1,6 +1,7 @@
 {
   "scope": ".",
   "files": [
+    "apps/press_tr/press_tr/outbound_email/feedback.py",
     "apps/press_tr/press_tr/api/__init__.py",
     "apps/press_tr/press_tr/api/account.py",
     "apps/press_tr/press_tr/api/auth.py",
@@ -57,9 +58,21 @@
     "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "de76154a61aa3d0f637e54396768f38916a0393554794f5f604d8965a08069d0",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
+  "sha256": "ab8d2ee1d90c5f2a281aefae5996f6d8c3a9269ec2f5e97a37ef2c13bb0d824b",
+  "reviewNote": "CC-P243 için bildirim yolunu ve site imzasını denetledim. Yönetici engeli kaldırırken kayıt izni gerekir. 26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/outbound_email/feedback.py",
+      "line": 55,
+      "reason": "Only a site-signed event within 300 seconds can create a block as Guest. The server fixes the DocType and hashes the address. Only hard_bounce and complaint can insert. No update or deletion is granted."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/outbound_email/feedback.py",
+      "line": 60,
+      "reason": "The external sender has no Desk session. The POST endpoint limits requests and checks the HMAC of the raw body using the current site secret. Unsigned, altered, expired and cross-site reports are denied before any write."
+    },
     {
       "rule": "frappe-guest-without-limit",
       "path": "apps/press_tr/press_tr/api/__init__.py",

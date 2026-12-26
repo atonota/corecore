@@ -348,6 +348,7 @@ override_whitelisted_methods = {
 	# B4b (AJA-5545): the identity server and the payment provider send their notices to neutral
 	# names too. The methods keep their rate limits and checks; only the address changes.
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"email.feedback": "press_tr.outbound_email.feedback.receive",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 	# AJA-5545: the trial pages post to neutral names (G-79).
 	"trial.request": "press_tr.api.trial.request_signup",
@@ -379,6 +380,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Email Suppression",
 	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
@@ -438,6 +440,7 @@ fixtures = [
 ]
 
 # G-17 and G-47 (AJA-103, O-69): checked delivery and Turkish subjects for outgoing e-mail.
+notification_email_blocked = "press_tr.outbound_email.hooks.is_blocked"
 override_email_send = "press_tr.outbound_email.hooks.send_queued"
 make_email_body_message = "press_tr.outbound_email.hooks.localize_subject"
 # G-17: the e-mail templates check their own data and links, because Press renders them directly.

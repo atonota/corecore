@@ -50,6 +50,7 @@ __PRESS_HOST__ {
 		path /account-deletion /account-deletion/ /assets/* /website_script.js
 		path /api/method/account.sign_in /api/method/account.sign_in_complete
 		path /api/method/account.delete /api/method/account.recover
+		path /api/method/email.feedback
 		path /api/method/account.signed_out /api/method/billing.payment_notice
 		path /api/method/trial.start /api/method/team.invite
 		path /api/method/team.create_invitation /api/method/team.accept_invitation

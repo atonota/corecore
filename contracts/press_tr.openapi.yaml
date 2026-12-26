@@ -3,6 +3,52 @@ info:
   title: Press TR
   version: 0.1.0
 paths:
+  /api/method/press_tr.outbound_email.feedback.receive:
+    post:
+      summary: Process signed bounce and complaint reports.
+      operationId: receiveEmailFeedback
+      x-frappe-original: [email.feedback]
+      description: Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.
+      security: []
+      parameters:
+        - in: header
+          name: X-Email-Signature
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, event, timestamp]
+              properties:
+                email: {type: string, format: email}
+                event: {type: string, enum: [hard_bounce, complaint, soft_bounce]}
+                timestamp: {type: integer}
+      responses:
+        "200": {description: Accepted. Temporary bounces leave the list unchanged.}
+        "400": {description: Invalid feedback}
+        "401": {description: Missing or invalid signature or expired timestamp}
+  /api/method/press_tr.outbound_email.feedback.unblock:
+    post:
+      summary: Restore email delivery for one address.
+      operationId: unblockEmail
+      description: Requires System Manager and delete permission on the suppression record.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        "200": {description: Address is no longer blocked}
+        "403": {description: Permission denied}
   /api/method/press_tr.pricing.create_price_revision:
     post:
       operationId: createPriceRevision

@@ -48,6 +48,7 @@ PRESS_ALIASES = {
     "account.recover": "press_tr.api.account.request_recovery",
     # B4b (AJA-5545): server-to-server notices. The identity server and the payment provider call them.
     "account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+    "email.feedback": "press_tr.outbound_email.feedback.receive",
     "billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
     # G-79 (AJA-5545): the trial pages post here. A new person asks for a trial as a guest, and a
     # signed-in person starts the trial or invites a team member.
