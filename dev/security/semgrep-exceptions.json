@@ -388,9 +388,15 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "a40b3c2f56542c206459da41c71a0afa4fae05945f8638b030a0cd62327dd6b1",
+      "reviewNote": "26 Aralık 2026, CC-P338: veri koruma kuralları ve alt işleyen listesi eklendi. api/data_protection.py iki herkese açık okuma ucu ekledi, ikisinde de nosemgrep gerekçesi vardır. hooks.py yalnız iki liste satırı aldı. Tek yeni bulgu privacy/data_protection.py içindeki liste sürümü yazımıdır.",
       "findings": [
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/privacy/data_protection.py",
+          "line": 185,
+          "reason": "CC-P338: server-side helper with no write endpoint publishes a new PLT Subprocessor List version. The DocType grants only read to System Manager and refuses changes and deletes, so an old version stays as it was."
+        },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/access/link_search.py",

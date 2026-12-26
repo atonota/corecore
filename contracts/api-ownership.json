@@ -1535,6 +1535,30 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.data_protection.country_rule",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/data_protection.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.data_protection.subprocessors",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/data_protection.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.api.privacy.request_personal_data",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/privacy.py",

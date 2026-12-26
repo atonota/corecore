@@ -1573,3 +1573,18 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+Choose a valid country.,Geçerli bir ülke seçin.,platform_core.privacy
+No data protection rule is recorded for this country.,Bu ülke için kayıtlı bir veri koruma kuralı yok.,platform_core.privacy
+The law of this country asks that personal data is first stored in the country.,Bu ülkenin yasası kişisel verinin önce bu ülkede saklanmasını ister.,platform_core.privacy
+The sub-processor entry has unknown fields.,Alt işleyen kaydında bilinmeyen alanlar var.,platform_core.privacy
+The sub-processor entry is not valid.,Alt işleyen kaydı geçerli değil.,platform_core.privacy
+Enter the name of the sub-processor.,Alt işleyenin adını girin.,platform_core.privacy
+No sub-processor list is published.,Yayımlanmış bir alt işleyen listesi yok.,platform_core.privacy
+This sub-processor list version does not exist.,Alt işleyen listesinin bu sürümü yok.,platform_core.privacy
+This sub-processor is already on the list.,Bu alt işleyen listede zaten var.,platform_core.privacy
+A published sub-processor list cannot be changed.,Yayımlanmış alt işleyen listesi değiştirilemez.,platform_core.privacy
+A published sub-processor list cannot be deleted.,Yayımlanmış alt işleyen listesi silinemez.,platform_core.privacy
+PLT Subprocessor List,Alt İşleyen Listesi,
+List Version,Liste Sürümü,PLT Subprocessor List
+Published At,Yayım Zamanı,PLT Subprocessor List
+Sub-processors,Alt İşleyenler,PLT Subprocessor List

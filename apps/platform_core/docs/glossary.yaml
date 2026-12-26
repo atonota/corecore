@@ -159,6 +159,10 @@
   code: plt_terms_acceptance
   doctype: PLT Terms Acceptance
   definition_tr: Bu kayıt bir kullanıcının kabul ettiği koşul sürümünü ve dili saklar.
+- term_tr: Taşeron veri işleyen listesi
+  code: plt_subprocessor_list
+  doctype: PLT Subprocessor List
+  definition_tr: Bu kayıt taşeron veri işleyen listesinin yayımlanan bir sürümünü saklar.
 - term_tr: Tur ilerlemesi
   code: plt_tour_progress
   doctype: PLT Tour Progress

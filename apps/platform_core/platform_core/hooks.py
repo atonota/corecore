@@ -115,6 +115,8 @@ after_install = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
 	"platform_core.subscription.assign_free_plan",
+	# CC-P338: version 1 of the sub-processor list, only when no list is published.
+	"platform_core.privacy.data_protection.ensure_first_list",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
@@ -136,6 +138,7 @@ after_migrate = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
 	"platform_core.config.pdf_settings.apply",
+	"platform_core.privacy.data_protection.ensure_first_list",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -223,6 +226,9 @@ user_data_fields = [
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
 	"platform_core.api.auth.get_csrf_token",
+	# CC-P338: public data protection rule and sub-processor list; they name no person and never write.
+	"platform_core.api.data_protection.country_rule",
+	"platform_core.api.data_protection.subprocessors",
 	# `atonota_login` reads (AJA-459). The server takes the person from the session, never from the request.
 	"platform_core.api.auth.list_login_providers",
 	"platform_core.api.auth.list_linked_accounts",
