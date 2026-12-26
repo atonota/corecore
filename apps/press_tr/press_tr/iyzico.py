@@ -132,6 +132,16 @@ def settings():
 
 def call_iyzico(path, body, method="POST"):
 	"""Send one signed request to iyzico (IYZWSv2). Any failure is ``IyzicoUnavailableError``."""
+	status_code, answer = send_iyzico(path, body, method)
+	if status_code != 200 or not isinstance(answer, dict) or answer.get("status") != "success":
+		raise IyzicoUnavailableError(
+			frappe._("Card payment is not available. Try again.", context="press_tr")
+		)
+	return answer
+
+
+def send_iyzico(path, body, method="POST"):
+	"""Send one signed request and return ``(HTTP status, answer)``. Only a lost answer raises."""
 	api_key, secret_key, base_url = settings()
 	raw = json.dumps(body, separators=(",", ":"))
 	random_key = f"{int(time.time() * 1000)}{secrets.token_hex(4)}"
@@ -157,11 +167,7 @@ def call_iyzico(path, body, method="POST"):
 		raise IyzicoUnavailableError(
 			frappe._("Card payment is not available. Try again.", context="press_tr")
 		) from error
-	if response.status_code != 200 or not isinstance(answer, dict) or answer.get("status") != "success":
-		raise IyzicoUnavailableError(
-			frappe._("Card payment is not available. Try again.", context="press_tr")
-		)
-	return answer
+	return response.status_code, answer
 
 
 class CardStorageGateway(Protocol):

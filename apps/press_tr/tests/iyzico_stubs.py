@@ -314,6 +314,8 @@ class FakeIyzico:
 	INITIALIZE = "/payment/iyzipos/checkoutform/initialize/auth/ecom"
 	RETRIEVE = "/payment/iyzipos/checkoutform/auth/ecom/detail"
 	CARD_STORAGE = "/cardstorage/card"
+	# CC-P207: a payment from a stored card, without a form.
+	CHARGE = "/payment/auth"
 
 	def __init__(self, base_url):
 		self.base_url = base_url
@@ -329,6 +331,9 @@ class FakeIyzico:
 		self.counter = 0
 		# A test sets this to run code while iyzico works on a form request, like a second tab.
 		self.during_initialize = None
+		# CC-P207: True makes the bank decline the next stored card charges.
+		self.decline_charge = False
+		self.charges = []
 
 	def post(self, url, headers=None, **options):
 		path = url.removeprefix(self.base_url)
@@ -393,7 +398,31 @@ class FakeIyzico:
 					**card_fields,
 				}
 			)
+		if path == self.CHARGE:
+			return self.charge(body)
 		return FakeResponse({"status": "failure", "errorMessage": "unknown path"}, 404)
+
+	def charge(self, body):
+		card = body.get("paymentCard") or {}
+		if (card.get("cardUserKey"), card.get("cardToken")) not in self.stored_cards:
+			return FakeResponse({"status": "failure", "errorCode": "10012", "errorMessage": "card not found"})
+		if self.decline_charge:
+			return FakeResponse({"status": "failure", "errorCode": "10051", "errorMessage": "Insufficient funds"})
+		self.counter += 1
+		self.charges.append(body)
+		return FakeResponse(
+			{
+				"status": "success",
+				"conversationId": body["conversationId"],
+				"paymentId": f"pay-{self.counter}",
+				"price": body["price"],
+				"paidPrice": body["paidPrice"],
+				"currency": body["currency"],
+				"basketId": body["basketId"],
+				"iyziCommissionRateAmount": "2.50",
+				"iyziCommissionFee": "0.25",
+			}
+		)
 
 	def delete(self, url, headers=None, **options):
 		path = url.removeprefix(self.base_url)

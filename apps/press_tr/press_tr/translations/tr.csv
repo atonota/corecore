@@ -677,3 +677,7 @@ The stored card was deleted at iyzico and removed from Press.,Saklı kart iyzico
 "A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.",Takım sahibinin ya da takım yöneticisinin insan Press oturumu gereklidir veya kart oturumdaki takıma ait değildir.,press_tr.openapi
 The user reached the stored card deletion limit.,Kullanıcı saklı kart silme sınırına ulaştı.,press_tr.openapi
 "Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.",Kartla ödeme kurulmadı ya da iyzico kartı silemedi. Yöneticinin yeniden deneyebilmesi için saklı kart kaydı korundu.,press_tr.openapi
+Your card payment did not go through,Kartınızdan ödeme alınamadı,press_tr
+"We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.","{1} numaralı fatura için kayıtlı kartınızdan {0} TL alamadık. Ödemeyi yeniden deneyeceğiz. Ödemeyi fatura sayfasından da yapabilirsiniz.",press_tr
+Invoice,Fatura,PTR Iyzico Payment Record
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,Bu ödeme kayıtlı karttan bu Press faturasını tahsil eder. Ödeme formuyla yapılan ödemede boş kalır.,PTR Iyzico Payment Record
