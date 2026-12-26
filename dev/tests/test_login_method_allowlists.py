@@ -247,6 +247,11 @@ EXPECTED = {
     "platform_core.api.tour.save_tour_progress": PANEL,
     # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
     "platform_core.api.privacy.request_personal_data": PANEL,
+    # CC-P323 legal hold. Only the legal hold manager places or releases a hold. Erasure needs the
+    # delete permission on the record. They are not on the Website User list.
+    "platform_core.api.privacy.place_legal_hold": ADMIN,
+    "platform_core.api.privacy.release_legal_hold": ADMIN,
+    "platform_core.api.privacy.erase_record": ADMIN,
     # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
     "platform_core.api.discovery.list_suggestions": PANEL,
     "platform_core.api.discovery.dismiss_suggestion": PANEL,

@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "7d7e35201eb39a4698d1ad28a2b9e5b2d9288c38f302997e67f82f682694b2d7",
+      "reviewNote": "26 Aralık 2026, CC-P323: hooks.py yeniden incelendi. PLT Legal Hold Manager rolü fixtures süzgecine, yasal bekletme denetimi on_trash listesine, PLT Legal Hold adı ai_write_closed_doctypes listesine eklendi. Yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-missing-permission",

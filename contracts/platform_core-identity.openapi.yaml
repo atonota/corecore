@@ -104,6 +104,10 @@ tags:
       The verification inbox endpoint (G-164) is the one exception: the provider calls it without a session.
   - name: company-address
     description: Company addresses of applications (CC-69). The session must hold the “System Manager” role.
+  - name: legal-hold
+    description: |
+      Legal hold and the erasure conflict rule (CC-P323). A held person, document type or record is never deleted or anonymized.
+      The order is legal hold, statutory retention, erasure.
 
 x-site-settings:
   description: |
@@ -1141,6 +1145,195 @@ paths:
         "429":
           $ref: "#/components/responses/IstekSiniri"
 
+  /platform_core.api.privacy.place_legal_hold:
+    post:
+      tags: [legal-hold]
+      operationId: placeLegalHold
+      summary: Places a legal hold on one person, one document type or one record.
+      description: |
+        The work item is CC-P323. Only the `PLT Legal Hold Manager` role can call it. Others get 403 before any input check.
+        The method needs a signed-in session and the CSRF token.
+        The server sets the status to Active, the start time and the manager from the session.
+        The hold and every later change go to the audit history (`Activity Log`) and the record's version history.
+        While the hold is active, account deletion, record erasure and every delete call keep the held data.
+        The limit is 60 requests per hour per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope, reason]
+              additionalProperties: false
+              properties:
+                scope: {type: string, enum: [Person, Document Type, Record], description: What the hold covers.}
+                reason: {type: string, minLength: 1, description: Why the data is held.}
+                user: {type: string, maxLength: 140, description: The person under hold. Required for the Person scope.}
+                reference_doctype: {type: string, maxLength: 140, description: The held DocType. Required for the Document Type and Record scopes.}
+                reference_name: {type: string, maxLength: 140, description: The held record. Required for the Record scope.}
+            examples:
+              kisi:
+                summary: Hold every record of one person.
+                value: {scope: Person, user: kiraci1.kullanici1@example.test, reason: Court order in an open case.}
+      responses:
+        "200":
+          description: The hold is placed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/LegalHold"}
+        "400":
+          description: The body has an unknown parameter. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The session has no `PLT Legal Hold Manager` role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The scope, the reason or the held person, DocType or record is missing. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.privacy.release_legal_hold:
+    post:
+      tags: [legal-hold]
+      operationId: releaseLegalHold
+      summary: Releases an active legal hold.
+      description: |
+        The work item is CC-P323. Only the `PLT Legal Hold Manager` role can call it (CC-P323-C). Others get 403 and the hold stays active.
+        The method needs a signed-in session and the CSRF token.
+        The server sets the status to Released, the release time and the manager from the session.
+        A released hold is final. The record is never deleted. The release goes to the audit history.
+        The limit is 60 requests per hour per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, release_reason]
+              additionalProperties: false
+              properties:
+                name: {type: string, maxLength: 140, description: Record name of the hold.}
+                release_reason: {type: string, minLength: 1, description: Why the hold is released.}
+      responses:
+        "200":
+          description: The hold is released.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/LegalHold"}
+        "400":
+          description: The body has an unknown parameter. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The session has no `PLT Legal Hold Manager` role, or the hold is already released. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "404":
+          description: The hold does not exist. The `exc_type` value is `DoesNotExistError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The release reason is missing. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.privacy.erase_record:
+    post:
+      tags: [legal-hold]
+      operationId: eraseRecord
+      summary: Answers an erasure request for one record by the order legal hold, statutory retention, erasure.
+      description: |
+        The work item is CC-P323. The caller needs the delete permission on the record. Others get 403 and nothing changes.
+        The method needs a signed-in session and the CSRF token.
+
+        1. Legal hold: an active hold on the record or its DocType keeps it. Nothing changes.
+        2. Statutory retention: a rule of the `legal_retention_rules` hook keeps the record (CC-P323-B).
+           Its personal fields are masked. The other fields, such as amounts and dates, stay.
+           A field is personal by the classes of `platform_core.privacy.masking`.
+        3. Erasure: the record is deleted with the normal Frappe delete.
+
+        The retention periods come from the country rule of the data protection law. This endpoint writes none.
+        The limit is 60 requests per hour per signed-in user.
+      x-yikici: true
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctype, name]
+              additionalProperties: false
+              properties:
+                doctype: {type: string, maxLength: 140, description: DocType of the record.}
+                name: {type: string, maxLength: 140, description: Name of the record.}
+      responses:
+        "200":
+          description: The decision and what changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ErasureResult"}
+        "400":
+          description: The body has an unknown parameter. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The session has no delete permission on the record. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "404":
+          description: The record does not exist. The `exc_type` value is `DoesNotExistError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The DocType or the record name is missing. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.api.auth.setup_keycloak_login:
     post:
       tags: [setup]
@@ -1772,6 +1965,8 @@ paths:
         If step 2 fails, its changes roll back. The record stays “Disabled”. A retry finishes the work.
         Two calls at the same time finish once. The second call returns the same body.
         If the request comes again after the work is done, it returns the same body.
+        CC-P323-A: if the person, or a record of the person, is under an active `PLT Legal Hold`, nothing changes.
+        The response then carries `anonymized: false`, `status: On Legal Hold`, `reason: legal_hold` and the hold name.
         A successful response includes `anonymized: true` and `found: true`.
         If neither the `(issuer, subject)` link nor a deletion record exists, it returns HTTP 200.
         The response then carries only `anonymized: true` and `found: false`.
@@ -1795,7 +1990,7 @@ paths:
                   subject: 11111111-1111-4111-8111-111111111111
       responses:
         "200":
-          description: The account is anonymized or the identity is unknown. A repeated request gets the same body.
+          description: The account is anonymized, the identity is unknown, or a legal hold keeps the account. A repeated request gets the same body.
           content:
             application/json:
               schema:
@@ -1815,6 +2010,17 @@ paths:
                 unknown_identity:
                   value:
                     message: {anonymized: true, found: false}
+                legal_hold:
+                  value:
+                    message:
+                      user: kiraci1.kullanici1@example.test
+                      anonymized: false
+                      found: true
+                      status: On Legal Hold
+                      decision: hold
+                      reason: legal_hold
+                      legal_hold: 7c1e2a9b4f
+
         "400":
           $ref: "#/components/responses/GirdiGecersiz"
         "401":
@@ -4035,6 +4241,94 @@ components:
       oneOf:
         - $ref: "#/components/schemas/AnonymizedIdentity"
         - $ref: "#/components/schemas/UnknownAnonymizeIdentity"
+        - $ref: "#/components/schemas/LegalHoldIdentity"
+
+    LegalHoldIdentity:
+      type: object
+      description: |
+        CC-P323-A. The person, or a record of the person, is under an active legal hold. The request is accepted.
+        Nothing changes: the user stays enabled, no deletion record is written and no data is anonymized.
+        A repeated request after the hold is released runs the deletion.
+      required: [user, anonymized, found, status, decision, reason, legal_hold]
+      additionalProperties: false
+      properties:
+        user:
+          type: string
+          maxLength: 140
+          description: The Frappe user under hold.
+        anonymized:
+          type: boolean
+          const: false
+          description: No data was anonymized.
+        found:
+          type: boolean
+          const: true
+          description: The identity is known.
+        status:
+          type: string
+          const: On Legal Hold
+          description: The account is kept because of a legal hold.
+        decision:
+          type: string
+          const: hold
+          description: The erasure decision. A legal hold comes first.
+        reason:
+          type: string
+          const: legal_hold
+          description: Why nothing was deleted.
+        legal_hold:
+          type: string
+          maxLength: 140
+          description: Name of the `PLT Legal Hold` record that keeps the data.
+
+    LegalHold:
+      type: object
+      description: One `PLT Legal Hold` record.
+      required: [name, scope, status, reason, started_at, started_by]
+      additionalProperties: false
+      properties:
+        name: {type: string, maxLength: 140, description: Record name of the hold.}
+        scope:
+          type: string
+          enum: [Person, Document Type, Record]
+          description: "Person: every record of one user. Document Type: every record of one DocType. Record: one record."
+        user: {type: [string, "null"], maxLength: 140, description: The person under hold. Set only for the Person scope.}
+        reference_doctype: {type: [string, "null"], maxLength: 140, description: The held DocType. Set for the Document Type and Record scopes.}
+        reference_name: {type: [string, "null"], maxLength: 140, description: The held record. Set only for the Record scope.}
+        status: {type: string, enum: [Active, Released], description: Active holds freeze the data. A released hold stays as a record.}
+        reason: {type: string, description: Why the data is held.}
+        started_at: {type: string, description: When the hold started. The server sets it.}
+        started_by: {type: string, maxLength: 140, description: The legal hold manager who placed the hold.}
+        released_at: {type: [string, "null"], description: When the hold was released.}
+        released_by: {type: [string, "null"], maxLength: 140, description: The legal hold manager who released the hold.}
+        release_reason: {type: [string, "null"], description: Why the hold was released.}
+
+    ErasureResult:
+      type: object
+      description: The answer to an erasure request for one record (CC-P323).
+      required: [doctype, name, decision, reason, erased, masked]
+      additionalProperties: false
+      properties:
+        doctype: {type: string, maxLength: 140, description: DocType of the record.}
+        name: {type: string, maxLength: 140, description: Name of the record.}
+        decision:
+          type: string
+          enum: [hold, retain_masked, erase]
+          description: |
+            hold: a legal hold keeps the record and nothing changes.
+            retain_masked: a statutory retention rule keeps the record, its personal fields are masked.
+            erase: the record is deleted.
+        reason:
+          type: string
+          enum: [legal_hold, statutory_retention, erasure]
+          description: The rule that decided.
+        legal_hold: {type: string, maxLength: 140, description: Name of the hold. Only when the decision is hold.}
+        retention_basis: {type: string, description: Legal basis given by the retention rule. Only when the decision is retain_masked.}
+        erased: {type: boolean, description: True only when the record was deleted.}
+        masked:
+          type: array
+          items: {type: string}
+          description: Field names whose value was masked. Text becomes `[REDACTED]`, other values become empty.
 
     UnknownAnonymizeIdentity:
       type: object

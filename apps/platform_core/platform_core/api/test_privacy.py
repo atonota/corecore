@@ -30,6 +30,11 @@ DOCTYPE = "Personal Data Download Request"
 OWNER = "privacy-owner@example.test"
 OTHER = "privacy-other@example.test"
 PEOPLE = (OWNER, OTHER)
+# CC-P323: the legal hold endpoints. Neither person holds the legal hold manager role.
+LEGAL_HOLD = "PLT Legal Hold"
+PLACE_HOLD = "/api/method/platform_core.api.privacy.place_legal_hold"
+RELEASE_HOLD = "/api/method/platform_core.api.privacy.release_legal_hold"
+ERASE_RECORD = "/api/method/platform_core.api.privacy.erase_record"
 
 
 class TestPersonalDataRequest(IntegrationTestCase):
@@ -58,6 +63,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		cls.delete_requests()
+		cls.delete_holds()
 		for email in PEOPLE:
 			if frappe.db.exists("User", email):
 				frappe.delete_doc("User", email, force=True)
@@ -68,9 +74,15 @@ class TestPersonalDataRequest(IntegrationTestCase):
 	def delete_requests():
 		frappe.db.delete(DOCTYPE, {"user": ("in", PEOPLE)})
 
+	@staticmethod
+	def delete_holds():
+		# A hold is never deleted through the controller. The test removes its own rows directly.
+		frappe.db.delete(LEGAL_HOLD, {"user": ("in", PEOPLE)})
+
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.delete_requests()
+		self.delete_holds()
 		frappe.db.commit()
 		self.held_file_steps = []
 
@@ -176,3 +188,60 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		response = self.send(self.login(OTHER), "GET", f"/api/resource/{DOCTYPE}/{name}")
 
 		self.assertEqual(response.status_code, 403)
+
+	# --- CC-P323: legal hold endpoints. Only the legal hold manager changes a hold. ---
+
+	def holds_of(self, user: str) -> list:
+		return frappe.get_all(LEGAL_HOLD, filters={"user": user}, fields=["name", "status"])
+
+	def place_hold(self, user: str) -> str:
+		hold = frappe.get_doc(
+			{"doctype": LEGAL_HOLD, "scope": "Person", "user": user, "reason": "cc-p323 trial"}
+		).insert()
+		frappe.db.commit()
+		return hold.name
+
+	def test_place_legal_hold_guest_denied(self):
+		body = {"scope": "Person", "user": OWNER, "reason": "cc-p323 trial"}
+		response = self.send(self.anonymous(), "POST", PLACE_HOLD, body=body)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(self.holds_of(OWNER), [])
+
+	def test_place_legal_hold_foreign_data_denied(self):
+		"""A signed-in user without the role cannot freeze another person's data."""
+		body = {"scope": "Person", "user": OWNER, "reason": "cc-p323 trial"}
+		response = self.send(self.login(OTHER), "POST", PLACE_HOLD, body=body)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(self.holds_of(OWNER), [])
+
+	def test_release_legal_hold_guest_denied(self):
+		name = self.place_hold(OWNER)
+		body = {"name": name, "release_reason": "cc-p323 trial"}
+		response = self.send(self.anonymous(), "POST", RELEASE_HOLD, body=body)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(self.holds_of(OWNER), [{"name": name, "status": "Active"}])
+
+	def test_release_legal_hold_foreign_data_denied(self):
+		"""CC-P323-C: a user without the legal hold manager role gets 403. The hold stays active."""
+		name = self.place_hold(OWNER)
+		body = {"name": name, "release_reason": "cc-p323 trial"}
+		response = self.send(self.login(OTHER), "POST", RELEASE_HOLD, body=body)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(self.holds_of(OWNER), [{"name": name, "status": "Active"}])
+
+	def test_erase_record_guest_denied(self):
+		response = self.send(self.anonymous(), "POST", ERASE_RECORD, body={"doctype": "User", "name": OWNER})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertTrue(frappe.db.exists("User", OWNER))
+
+	def test_erase_record_foreign_data_denied(self):
+		"""A user cannot erase another person's record without the delete permission."""
+		response = self.send(self.login(OTHER), "POST", ERASE_RECORD, body={"doctype": "User", "name": OWNER})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertTrue(frappe.db.exists("User", OWNER))

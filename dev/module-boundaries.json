@@ -3,7 +3,8 @@
     "platform_core.identity": [
       "atonota_login",
       "oidc_verify",
-      "platform_core.shell"
+      "platform_core.shell",
+      "platform_core.privacy"
     ],
     "platform_core.shell": [],
     "platform_core.ai": [
@@ -114,7 +115,8 @@
       "platform_core.conversation"
     ],
     "platform_core.privacy": [
-      "platform_core.privacy.masking"
+      "platform_core.privacy.masking",
+      "platform_core.privacy.legal_hold"
     ]
   },
   "path_owners": {

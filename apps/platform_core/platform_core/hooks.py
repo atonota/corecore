@@ -143,12 +143,15 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 
 # The panel roles and profiles are not fixtures: Frappe rewrites every fixture on each migrate,
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
-fixtures = [{"dt": "Role", "filters": [["name", "=", "PLT AI Manager"]]}]
+# CC-P323: only the legal hold manager places or releases a legal hold.
+fixtures = [{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Legal Hold Manager"]]]}]
 
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
 ai_write_closed_doctypes = [
 	"PLT Identity Link",
+	# CC-P323: a legal hold changes only through the legal hold manager's endpoints.
+	"PLT Legal Hold",
 	"PLT Identity Deletion",
 	"PLT AI API",
 	"PLT AI Account",
@@ -399,7 +402,11 @@ doc_events = {
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
 		],
-		"on_trash": ["platform_core.maintenance_window.guard_document"],
+		"on_trash": [
+			"platform_core.maintenance_window.guard_document",
+			# CC-P323: a record under legal hold is never deleted.
+			"platform_core.privacy.legal_hold.guard_trash",
+		],
 	},
 	"User": {
 		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
