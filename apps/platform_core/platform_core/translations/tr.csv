@@ -1586,3 +1586,4 @@ Repeat rule. Empty for a one-off event. Weekly: each occurrence is on the same w
 "UTC instant calculated from the wall time and the time zone, in the form 2027-10-25T08:00:00+00:00. It is written on save and by the recalculation command only.",Duvar saati ve saat diliminden hesaplanan UTC anı. Biçim 2027-10-25T08:00:00+00:00 şeklindedir. Bu değeri yalnız kaydetme işlemi ve yeniden hesaplama komutu yazar.,PLT Wall Clock Event
 Pass apply as 0 for a preview or 1 to write.,"Önizleme için apply değerini 0, yazmak için 1 gönderin.",platform_core.wall_clock
 Choose a wall time that happens once in {0}: {1},{0} saat diliminde bir kez yaşanan bir duvar saati seçin: {1},platform_core.wall_clock
+You may not recalculate wall-time events.,Duvar saati etkinliklerini yeniden hesaplama yetkiniz yok.,platform_core.wall_clock

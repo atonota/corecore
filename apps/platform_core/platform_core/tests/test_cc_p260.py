@@ -283,6 +283,9 @@ class CCP260Sandbox:
 			_=lambda text, context=None: text,
 			throw=self._throw,
 			only_for=self._only_for,
+			has_permission=lambda doctype, ptype="read", **_options: (
+				doctype == EVENT_DOCTYPE and "System Manager" in self.roles
+			),
 			get_all=self.db.get_all,
 			get_roles=lambda _user=None: list(self.roles),
 			get_cached_value=lambda _doctype, _name, _field: None,
@@ -303,7 +306,7 @@ class CCP260Sandbox:
 	def _framework(self, stack: ExitStack, tzdb):
 		framework_utils = _module("frappe.utils", cint=int, get_system_timezone=lambda: "UTC")
 		stack.enter_context(patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": framework_utils}))
-		for module in (shell_api, bootstrap, session_locale, market_gate, wall_clock_events):
+		for module in (shell_api, bootstrap, session_locale, market_gate, wall_clock_events, wall_clock_api):
 			stack.enter_context(patch.object(module, "frappe", self.frappe))
 		for api in (shell_api, wall_clock_api):
 			stack.enter_context(patch.object(api, "require_session", lambda: self.frappe.session.user))
