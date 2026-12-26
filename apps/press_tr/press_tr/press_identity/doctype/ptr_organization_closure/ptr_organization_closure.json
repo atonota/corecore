@@ -1,6 +1,6 @@
 {
  "autoname": "hash",
- "description": "Records the result of an organization closure (CC-30). The team and its data stay. Only access stops.",
+ "description": "Records the closure and retention of an organization.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -8,7 +8,10 @@
   "organization_id",
   "closed_at",
   "revoked_session_count",
-  "kept_member_count"
+  "kept_member_count",
+  "delete_on",
+  "legal_hold",
+  "pending_backups"
  ],
  "fields": [
   {
@@ -55,6 +58,28 @@
    "fieldname": "kept_member_count",
    "fieldtype": "Int",
    "label": "Members With Another Open Organization",
+   "read_only": 1
+  },
+  {
+   "description": "End of the retention period. Closure does not delete data.",
+   "fieldname": "delete_on",
+   "fieldtype": "Date",
+   "label": "Deletion Date",
+   "read_only": 1
+  },
+  {
+   "description": "Keep the data beyond the deletion date for legal reasons.",
+   "fieldname": "legal_hold",
+   "fieldtype": "Check",
+   "label": "Legal Hold",
+   "read_only": 1
+  },
+  {
+   "description": "Sites awaiting offsite backup verification.",
+   "fieldname": "pending_backups",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Pending Backups",
    "read_only": 1
   }
  ],

@@ -1,6 +1,6 @@
 """Bulk jobs: one result per row, retries of failed rows only, one attachment per file (G-125).
 
-Contract `contracts/idempotency.md`, bulk action type (AJA-1752). The job key is the
+Contract `contracts/idempotency.md`, bulk action type (AJA-1752, CC-P201). The job key is the
 `Idempotency-Key` of the shared layer (`platform_core.idempotency.core`). The job row's name is the
 layer's `key_name`, so a job is valid together with the organization, the account and the endpoint.
 Another organization never sees the job.
@@ -27,9 +27,9 @@ in background jobs, never inside another transaction.
 A file part that comes twice is stored once: the layer looks for an attachment of the job with the
 same content before it saves a new one.
 
-Bulk jobs share the worker slots by company (CC-23). `job_queue` gives a
-`CompanyJobQueue` that starts a job on the background queue only when a slot is free and the
-company is under its limit. Otherwise the job waits. Site settings `bulk_job_slots` and
+Bulk jobs share the worker slots by company (CC-23, CC-P201). `job_queue` gives a
+`CompanyJobQueue` backed by `PLT Bulk Job` records so every worker process sees the active running
+counts and waiting jobs without relying on process memory. Site settings `bulk_job_slots` and
 `bulk_job_company_limit` replace the defaults of two slots and one slot per company.
 """
 
@@ -42,7 +42,7 @@ from frappe.core.doctype.file.utils import get_content_hash
 from frappe.model.document import Document
 from frappe.utils import get_datetime, now_datetime
 
-from platform_core.idempotency.company_queue import CompanyJobQueue
+from platform_core.idempotency.company_queue import RUNNING, WAITING, CompanyJobQueue
 from platform_core.idempotency.core import (
 	CONTEXT,
 	UUID4,
@@ -56,7 +56,6 @@ from platform_core.idempotency.core import (
 
 JOB_DOCTYPE = "PLT Bulk Job"
 ROW_DOCTYPE = "PLT Bulk Job Row"
-RUNNING = "running"
 DONE = "done"
 PARTIAL = "partial"
 FAILED = "failed"
@@ -66,13 +65,181 @@ BACKGROUND_QUEUE = "long"
 DEFAULT_SLOTS = 2
 DEFAULT_COMPANY_LIMIT = 1
 
-__all__ = ["attach_file", "job_queue", "job_status", "lock_end", "row_results", "run_bulk_job"]
+__all__ = [
+	"BulkJobSlotStore",
+	"DONE",
+	"FAILED",
+	"PARTIAL",
+	"RUNNING",
+	"WAITING",
+	"attach_file",
+	"checked_scope",
+	"inspect_job",
+	"job_queue",
+	"job_status",
+	"lock_end",
+	"queue_waiting_job",
+	"row_results",
+	"run_bulk_job",
+]
+
+
+class BulkJobSlotStore:
+	"""Database-backed `JobSlotStore` counting running and waiting jobs from `PLT Bulk Job`."""
+
+	def __init__(self, endpoint: str = "platform_core.api.bulk.start_import") -> None:
+		self._endpoint = endpoint
+
+	def _running_filters(self, company: str | None = None) -> dict[str, object]:
+		filters: dict[str, object] = {
+			"status": RUNNING,
+			"lock_expires_at": (">", now_datetime()),
+		}
+		if company is not None:
+			filters["organization"] = company
+		return filters
+
+	def has_job(self, job_id: str) -> bool:
+		job = frappe.db.get_value(JOB_DOCTYPE, job_id, ["status", "lock_expires_at"], as_dict=True)
+		if job is None:
+			return False
+		if job.status == WAITING:
+			return True
+		return bool(
+			job.status == RUNNING
+			and job.lock_expires_at
+			and get_datetime(job.lock_expires_at) > now_datetime()
+		)
+
+	def count_running(self, company: str | None = None) -> int:
+		return int(frappe.db.count(JOB_DOCTYPE, self._running_filters(company)))
+
+	def add_running(self, company: str, job_id: str) -> None:
+		if frappe.db.exists(JOB_DOCTYPE, job_id):
+			frappe.db.set_value(
+				JOB_DOCTYPE,
+				job_id,
+				{"status": RUNNING, "lock_expires_at": lock_end()},
+				update_modified=False,
+			)
+		else:
+			self._insert_slot_row(company=company, job_id=job_id, status=RUNNING, expires_at=lock_end())
+		frappe.db.commit()
+
+	def remove_running(self, job_id: str) -> bool:
+		job = frappe.db.get_value(
+			JOB_DOCTYPE, job_id, ["status", "lock_expires_at", "total_rows"], as_dict=True
+		)
+		if job is None or job.status == WAITING:
+			return False
+		if job.status == RUNNING:
+			next_status = DONE if not job.total_rows else RUNNING
+			frappe.db.set_value(
+				JOB_DOCTYPE,
+				job_id,
+				{"status": next_status, "lock_expires_at": None},
+				update_modified=False,
+			)
+			frappe.db.commit()
+			return True
+		if job.lock_expires_at is not None:
+			frappe.db.set_value(JOB_DOCTYPE, job_id, "lock_expires_at", None, update_modified=False)
+			frappe.db.commit()
+		return True
+
+	def add_waiting(self, company: str, job_id: str) -> None:
+		if frappe.db.exists(JOB_DOCTYPE, job_id):
+			frappe.db.set_value(
+				JOB_DOCTYPE,
+				job_id,
+				{"status": WAITING, "lock_expires_at": None},
+				update_modified=False,
+			)
+		else:
+			self._insert_slot_row(company=company, job_id=job_id, status=WAITING, expires_at=None)
+		frappe.db.commit()
+
+	def remove_waiting(self, job_id: str) -> None:
+		del job_id
+
+	def running_jobs(self) -> dict[str, str]:
+		# list-limit: at most bulk_job_slots jobs hold an active running lock at once.
+		rows = frappe.get_all(
+			JOB_DOCTYPE,
+			filters=self._running_filters(),
+			fields=["name", "organization"],
+			order_by="creation asc",
+		)
+		return {row["name"]: row["organization"] for row in rows}
+
+	def waiting_jobs(self) -> list[tuple[str, str]]:
+		# list-limit: waiting bulk jobs are read in arrival order to fill free worker slots.
+		rows = frappe.get_all(
+			JOB_DOCTYPE,
+			filters={"status": WAITING},
+			fields=["name", "organization"],
+			order_by="creation asc",
+		)
+		return [(row["name"], row["organization"]) for row in rows]
+
+	def _insert_slot_row(
+		self,
+		*,
+		company: str,
+		job_id: str,
+		status: str,
+		expires_at: object,
+	) -> None:
+		account = getattr(getattr(frappe, "session", None), "user", None) or "Administrator"
+		moment = now_datetime()
+		table = frappe.qb.DocType(JOB_DOCTYPE)
+		(
+			frappe.qb.into(table)
+			.columns(
+				"name",
+				"creation",
+				"modified",
+				"owner",
+				"modified_by",
+				"docstatus",
+				"organization",
+				"account",
+				"endpoint",
+				"idempotency_key",
+				"request_digest",
+				"status",
+				"lock_expires_at",
+				"total_rows",
+				"succeeded_rows",
+				"failed_rows",
+			)
+			.insert(
+				job_id,
+				moment,
+				moment,
+				account,
+				account,
+				0,
+				company,
+				account,
+				self._endpoint,
+				job_id,
+				"",
+				status,
+				expires_at,
+				0,
+				0,
+				0,
+			)
+			.run()
+		)
 
 
 def job_queue(method: str) -> CompanyJobQueue:
 	"""Queue that runs `method(organization=...)` on the background queue, within the company limit.
 
-	The caller calls `finish(job_id)` on the same queue when the job ends.
+	Running counts and waiting jobs come from `PLT Bulk Job` records, never from process memory.
+	The caller calls `finish(job_id)` on the queue when the job ends.
 	"""
 
 	def start(organization: str, job_id: str) -> None:
@@ -85,9 +252,129 @@ def job_queue(method: str) -> CompanyJobQueue:
 		)
 
 	return CompanyJobQueue(
-		slots=frappe.conf.get("bulk_job_slots") or DEFAULT_SLOTS,
-		per_company=frappe.conf.get("bulk_job_company_limit") or DEFAULT_COMPANY_LIMIT,
+		slots=int(frappe.conf.get("bulk_job_slots") or DEFAULT_SLOTS),
+		per_company=int(frappe.conf.get("bulk_job_company_limit") or DEFAULT_COMPANY_LIMIT),
 		start=start,
+		store=BulkJobSlotStore(endpoint=method),
+	)
+
+
+def inspect_job(
+	*,
+	endpoint: str,
+	key: str | None,
+	rows: list[dict],
+	organization: str,
+	account: str,
+) -> dict | None:
+	"""Return `{name, status}` of an existing job after verifying its digest and active lock."""
+	scope = checked_scope(endpoint=endpoint, key=key, organization=organization, account=account)
+	checked_row_keys(rows)
+	name = key_name(**scope)
+	if not frappe.db.exists(JOB_DOCTYPE, name):
+		return None
+	request_digest = digest({"rows": rows})
+	job = locked_job(name, ["request_digest", "status", "lock_expires_at"])
+	if job.request_digest != request_digest:
+		frappe.db.rollback()
+		frappe.throw(
+			_("This action was sent with different details. Reload the page and try again.", context=CONTEXT),
+			IdempotencyKeyReusedError,
+		)
+	if job.status == RUNNING and job.lock_expires_at and get_datetime(job.lock_expires_at) > now_datetime():
+		frappe.db.rollback()
+		in_progress()
+	frappe.db.commit()
+	return {"name": name, "status": job.status}
+
+
+def queue_waiting_job(
+	*,
+	endpoint: str,
+	key: str | None,
+	rows: list[dict],
+	organization: str,
+	account: str,
+) -> dict:
+	"""Open or keep a bulk job in `waiting` state while the company's running limit is full."""
+	scope = checked_scope(endpoint=endpoint, key=key, organization=organization, account=account)
+	checked_row_keys(rows)
+	request_digest = digest({"rows": rows})
+	name = key_name(**scope)
+	table = frappe.qb.DocType(JOB_DOCTYPE)
+	moment = now_datetime()
+	try:
+		(
+			frappe.qb.into(table)
+			.columns(
+				"name",
+				"creation",
+				"modified",
+				"owner",
+				"modified_by",
+				"docstatus",
+				"organization",
+				"account",
+				"endpoint",
+				"idempotency_key",
+				"request_digest",
+				"status",
+				"lock_expires_at",
+				"total_rows",
+				"succeeded_rows",
+				"failed_rows",
+			)
+			.insert(
+				name,
+				moment,
+				moment,
+				scope["account"],
+				scope["account"],
+				0,
+				scope["organization"],
+				scope["account"],
+				scope["endpoint"],
+				scope["key"],
+				request_digest,
+				WAITING,
+				None,
+				len(rows),
+				0,
+				0,
+			)
+			.run()
+		)
+	except Exception as error:
+		if not frappe.db.is_duplicate_entry(error):
+			raise
+		job = locked_job(name, ["request_digest", "status", "lock_expires_at"])
+		if job.request_digest != request_digest:
+			frappe.throw(
+				_(
+					"This action was sent with different details. Reload the page and try again.",
+					context=CONTEXT,
+				),
+				IdempotencyKeyReusedError,
+			)
+		if (
+			job.status == RUNNING
+			and job.lock_expires_at
+			and get_datetime(job.lock_expires_at) > now_datetime()
+		):
+			in_progress()
+		if job.status not in (DONE, PARTIAL):
+			frappe.db.set_value(
+				JOB_DOCTYPE,
+				name,
+				{"status": WAITING, "lock_expires_at": None},
+				update_modified=False,
+			)
+	frappe.db.commit()
+	return job_status(
+		endpoint=endpoint,
+		key=key,
+		organization=organization,
+		account=account,
 	)
 
 
@@ -99,8 +386,9 @@ def run_bulk_job(
 	process_row: Callable[[dict], Document],
 	organization: str,
 	account: str,
+	failed_only: bool = False,
 ) -> dict:
-	"""Process each row once. A retry with the same key processes only rows without a result.
+	"""Process each row once. When `failed_only` is true, only rows recorded as `failed` run again.
 
 	`process_row` returns the Document it created for the row, or raises an error.
 	Returns the job's state, as `job_status` does.
@@ -110,9 +398,17 @@ def run_bulk_job(
 	name = open_job(scope, digest({"rows": rows}), len(rows))
 	# list-limit: the rows of one job. The request already holds every row, so the count is known.
 	finished = set(frappe.get_all(ROW_DOCTYPE, filters={"job": name, "status": DONE}, pluck="row_key"))
+	failed_targets: set[str] = set()
+	if failed_only:
+		# list-limit: the failed rows of one job. A job has at most the rows of one request.
+		failed_targets = set(
+			frappe.get_all(ROW_DOCTYPE, filters={"job": name, "status": FAILED}, pluck="row_key")
+		)
 	try:
 		for row_key, row in zip(row_keys, rows, strict=True):
 			if row_key in finished:
+				continue
+			if failed_only and row_key not in failed_targets:
 				continue
 			run_row(name, row_key, row, process_row)
 	except BaseException:

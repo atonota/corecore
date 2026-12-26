@@ -86,7 +86,7 @@
     "LOGIN_ERROR",
     "UPDATE_EMAIL"
   ],
-  "eventsExpiration": 2592000,
+  "eventsExpiration": 65836800,
   "eventsListeners": [
     "webhook"
   ],
@@ -1201,6 +1201,42 @@
       "optionalClientScopes": [
         "aud-site-tenant1",
         "mobile"
+      ]
+    },
+    {
+      "clientId": "login-audit-cli",
+      "name": "Login audit reader CLI",
+      "description": "Public PKCE S256 client for authorized login-audit-reader operators (G-117).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": true,
+      "consentRequired": false,
+      "redirectUris": [
+        "http://127.0.0.1/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "always.use.lightweight.access.token.enabled": "false",
+        "client.session.idle.timeout": "3600",
+        "client.session.max.lifespan": "86400",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "pkce.code.challenge.method": "S256",
+        "use.refresh.tokens": "false"
+      },
+      "defaultClientScopes": [
+        "acr",
+        "roles",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "kc-admin-api"
       ]
     }
   ],
@@ -2522,6 +2558,19 @@
         "name": "strong-key-enrollment",
         "description": "A realm administrator opened the first strong key registration for this platform administrator (G-163). After the password, the user must register a key. Remove the role after the registration.",
         "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "login-audit-reader",
+        "description": "Reads realm sign-in events and verifies daily login event integrity digests (G-117). Grants only view-events on realm-management.",
+        "composite": true,
+        "composites": {
+          "client": {
+            "realm-management": [
+              "view-events"
+            ]
+          }
+        },
         "clientRole": false
       }
     ]

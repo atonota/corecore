@@ -58,6 +58,9 @@ class EventPayloadsTest {
             Map<String, Object> expected = new java.util.HashMap<>(Map.of(
                     "time", event.getTime(), "type", type.name(), "realmId", "realm-uuid",
                     "clientId", "account", "userId", "user-uuid"));
+            if (type != EventType.UPDATE_EMAIL) {
+                expected.put("ipAddress", "203.0.113.7");
+            }
             if (type == EventType.LOGIN_ERROR) {
                 expected.put("error", "invalid_user_credentials");
             }
