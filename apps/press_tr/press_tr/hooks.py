@@ -334,6 +334,8 @@ extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
+	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
+	"Invoice": ["press_tr.invoice_tax.InvoiceVat"],
 }
 
 override_whitelisted_methods = {

@@ -39,7 +39,7 @@ class TestSessionLocale(IntegrationTestCase):
 		self.keep_user_value("language")
 		self.keep_user_value("time_zone")
 		self.keep_tenant_language()
-		for key in ("market", "measurement_system"):
+		for key in ("market", "country", "measurement_system"):
 			self.keep_default(key, self.user)
 		for key in ("market", "transaction_currency", "billing_country"):
 			self.keep_default(key, "__default")
@@ -112,14 +112,17 @@ class TestSessionLocale(IntegrationTestCase):
 		frappe.db.set_value("User", self.user, "time_zone", "Mars/Olympus_Mons")
 		self.assertEqual(self.locale()["time_zone"], get_system_timezone())
 
-	def test_region_selects_the_measurement_system(self):
-		self.set_languages("en-GB", None)
+	def test_country_selects_the_measurement_system(self):
+		# The language region never decides. A user without a country gets metric (CC-P247).
+		self.set_languages("en-US", None)
+		self.assertEqual(self.locale()["measurement_system"], "metric")
+		frappe.db.set_default("country", "US", self.user)
 		self.assertEqual(self.locale()["measurement_system"], "imperial")
-		self.set_languages("tr-TR", None)
+		frappe.db.set_default("country", "TR", self.user)
 		self.assertEqual(self.locale()["measurement_system"], "metric")
 
-	def test_user_choice_of_metric_wins_over_region_gb(self):
-		self.set_languages("en-GB", None)
+	def test_user_choice_of_metric_wins_over_country_gb(self):
+		frappe.db.set_default("country", "GB", self.user)
 		session_locale.set_measurement_system(self.user, "metric")
 		self.assertEqual(frappe.db.get_default("measurement_system", self.user), "metric")
 		self.assertEqual(self.locale()["measurement_system"], "metric")

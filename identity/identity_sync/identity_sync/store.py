@@ -18,6 +18,9 @@ There are two separate protections:
 - `work_lock()` serializes event processing. The server and `replay-dead-letters` command
   run in separate processes. A lock file uses `flock`, which is released automatically when the process dies.
   The lock does not lock the database, so signature claims and reads do not wait for long operations.
+
+Each thread of a file store has its own connection (CC-P191). The server closes it with
+`release_thread_connection()` when the request thread ends.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -157,6 +160,46 @@ class DeadLetter:
         }
 
 
+class _Rows:
+    """The rows and the row count of one finished statement."""
+
+    def __init__(self, rows: list[tuple], rowcount: int) -> None:
+        self._rows = rows
+        self.rowcount = rowcount
+
+    def fetchone(self) -> tuple | None:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[tuple]:
+        return list(self._rows)
+
+    def __iter__(self) -> Iterator[tuple]:
+        return iter(self._rows)
+
+
+class _OneAtATime(sqlite3.Connection):
+    """A shared connection that runs one statement at a time across threads (CC-P191).
+
+    Python's sqlite3 connection is not safe for two threads at once. Each statement runs and
+    returns all of its rows under the lock, so no cursor is read after the lock is released.
+    The store sets `lock` right after it opens the connection.
+    """
+
+    lock: threading.RLock
+
+    # The store reads only `fetchone`, `fetchall`, `rowcount` and the rows of a result, so a
+    # finished `_Rows` replaces the cursor.
+    def execute(self, sql: str, parameters: object = (), /) -> _Rows:  # type: ignore[override]
+        with self.lock:
+            # The parameters are passed on unchanged; sqlite3 checks them.
+            cursor = super().execute(sql, parameters)  # type: ignore[arg-type]
+            return _Rows(cursor.fetchall(), cursor.rowcount)
+
+    def executescript(self, script: str, /) -> sqlite3.Cursor:
+        with self.lock:
+            return super().executescript(script)
+
+
 class Store:
     def __init__(self, path: str, *, clock: Callable[[], float] = time.time, lock_timeout: float = 10.0) -> None:
         """`lock_timeout` is the maximum wait for the work lock, in seconds."""
@@ -168,16 +211,74 @@ class Store:
             os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
             os.chmod(path, 0o600)
             self._lock_fd = os.open(f"{path}.lock", os.O_CREAT | os.O_RDWR, 0o600)
-        # Each write has a short transaction (`isolation_level=None`: this class manages transactions).
-        self._db = sqlite3.connect(
-            path, timeout=_SQLITE_TIMEOUT_SECONDS, isolation_level=None, check_same_thread=False
-        )
+        self._path = path
+        # A file store gives every thread its own connection (CC-P191). The server runs requests in
+        # threads, and a read on one connection never waits for a transaction on another one.
+        # An in-memory store exists only on its connection, so its threads share that one.
+        self._shared = path == ":memory:"
+        self._local = threading.local()
+        self._connections: list[sqlite3.Connection] = []
+        self._connections_lock = threading.Lock()
         self._thread_lock = threading.Lock()
-        # One connection serves every thread. A repeat of a deletion job writes without the work
-        # lock (H-5), so the transactions of two threads must not interleave on the connection.
+        # A repeat of a deletion job writes without the work lock (H-5). On a shared connection the
+        # transactions of two threads must not interleave. The lock also keeps the writes of one
+        # process in turn, so the SQLite file lock is only contended by other processes.
         self._db_lock = threading.RLock()
+        self._main = self._connect()
+        self._local.db = self._main
         self._db.executescript(_SCHEMA)
         self._migrate()
+
+    def _connect(self) -> sqlite3.Connection:
+        # Each write has a short transaction (`isolation_level=None`: this class manages transactions).
+        connection = sqlite3.connect(
+            self._path,
+            timeout=_SQLITE_TIMEOUT_SECONDS,
+            isolation_level=None,
+            check_same_thread=False,
+            factory=_OneAtATime if self._shared else sqlite3.Connection,
+        )
+        if isinstance(connection, _OneAtATime):
+            connection.lock = self._db_lock
+        with self._connections_lock:
+            self._connections.append(connection)
+        return connection
+
+    @property
+    def _db(self) -> sqlite3.Connection:
+        """The connection of the calling thread. A file store opens it on first use.
+
+        The shared in-memory connection is used by one thread at a time: one statement and its
+        rows run under the connection lock.
+        """
+        if self._shared:
+            return self._main
+        connection = getattr(self._local, "db", None)
+        if connection is None:
+            connection = self._connect()
+            self._local.db = connection
+        return connection
+
+    @_db.setter
+    def _db(self, connection: sqlite3.Connection) -> None:
+        # Tests replace the connection to inject a storage failure.
+        if self._shared:
+            self._main = connection
+        else:
+            self._local.db = connection
+
+    def release_thread_connection(self) -> None:
+        """Close the calling thread's own connection. The server calls this when a request thread ends."""
+        if self._shared:
+            return
+        connection = getattr(self._local, "db", None)
+        self._local.db = None
+        if connection is None or connection is self._main:
+            return
+        with self._connections_lock:
+            if connection in self._connections:
+                self._connections.remove(connection)
+        connection.close()
 
     def _migrate(self) -> None:
         """Add the missing column to a store file from an older version."""
@@ -192,10 +293,16 @@ class Store:
                     self._db.execute(f"ALTER TABLE dead_letters ADD COLUMN {name} {definition}")
 
     def close(self) -> None:
-        self._db.close()
+        with self._connections_lock:
+            connections, self._connections = self._connections, []
+        for connection in connections:
+            connection.close()
         if self._lock_fd is not None:
             os.close(self._lock_fd)
             self._lock_fd = None
+
+    def clock_time(self) -> float:
+        return self._clock()
 
     @contextmanager
     def work_lock(self) -> Iterator[None]:
@@ -472,7 +579,44 @@ class Store:
             )
             return cursor.rowcount == 1
 
-    def mark_processed(self, event_id: str, status: str, *, forget_subject: str | None = None) -> None:
+    def _outcomes_by_team(self, job_id: str, subject: str) -> dict[str, int]:
+        member_teams = [
+            str(team_row[0])
+            for team_row in self._db.execute(
+                "SELECT DISTINCT team FROM team_memberships WHERE subject = ?",
+                (subject,),
+            ).fetchall()
+        ]
+        pending_rows = self._db.execute(
+            "SELECT COALESCE(t.team, p.team), p.deleted_count "
+            "FROM pending_deletion_teams AS p "
+            "LEFT JOIN tenant_teams AS t ON t.organization_alias = p.team "
+            "WHERE p.job_id = ?",
+            (job_id,),
+        ).fetchall()
+        outcomes_by_team: dict[str, int] = {}
+        for team_name in member_teams:
+            outcomes_by_team[team_name] = 1
+        for resolved_team, deleted_count in pending_rows:
+            team_key = str(resolved_team)
+            if not member_teams or team_key in outcomes_by_team:
+                outcomes_by_team[team_key] = max(outcomes_by_team.get(team_key, 0), int(deleted_count))
+        return outcomes_by_team
+
+    def resolved_deletion_teams(self, job_id: str, subject: str) -> list[str]:
+        """Return sorted team names linked to `subject` or recorded during deletion job `job_id`."""
+        with self._db_lock:
+            return sorted(self._outcomes_by_team(job_id, subject))
+
+    def mark_processed(
+        self,
+        event_id: str,
+        status: str,
+        *,
+        forget_subject: str | None = None,
+        completed_at: float | None = None,
+        seed_teams: Sequence[str] = (),
+    ) -> None:
         """Count the event as processed and take it out of the queue. One transaction.
 
         `forget_subject`: the account of this user is deleted. In the same transaction every
@@ -480,7 +624,7 @@ class Store:
         queued event of that user. Either the job is finished and no record names the user, or
         neither happened and a retry does both. A finished job can never leave the id behind.
         """
-        now = self._clock()
+        now = self._clock() if completed_at is None else completed_at
         with self._transaction(bound="record"):
             self._db.execute(
                 "INSERT OR IGNORE INTO processed_events (event_id, status, processed_at) VALUES (?, ?, ?)",
@@ -489,27 +633,11 @@ class Store:
             self._db.execute("DELETE FROM dead_letters WHERE event_id = ?", (event_id,))
             self._db.execute("DELETE FROM job_repeats WHERE job_id = ?", (event_id,))
             if forget_subject:
-                member_teams = [
-                    str(team_row[0])
-                    for team_row in self._db.execute(
-                        "SELECT DISTINCT team FROM team_memberships WHERE subject = ?",
-                        (forget_subject,),
-                    ).fetchall()
-                ]
-                pending_rows = self._db.execute(
-                    "SELECT COALESCE(t.team, p.team), p.deleted_count "
-                    "FROM pending_deletion_teams AS p "
-                    "LEFT JOIN tenant_teams AS t ON t.organization_alias = p.team "
-                    "WHERE p.job_id = ?",
-                    (event_id,),
-                ).fetchall()
-                outcomes_by_team: dict[str, int] = {}
-                for team_name in member_teams:
-                    outcomes_by_team[team_name] = 1
-                for resolved_team, deleted_count in pending_rows:
-                    team_key = str(resolved_team)
-                    if not member_teams or team_key in outcomes_by_team:
-                        outcomes_by_team[team_key] = max(outcomes_by_team.get(team_key, 0), int(deleted_count))
+                outcomes_by_team = self._outcomes_by_team(event_id, forget_subject)
+                if not outcomes_by_team:
+                    for seeded_team in seed_teams:
+                        if seeded_team:
+                            outcomes_by_team[seeded_team] = 1
                 deleted_timestamp = _utc_timestamp(now)
                 for team_name in sorted(outcomes_by_team):
                     self._db.execute(

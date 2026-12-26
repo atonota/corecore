@@ -596,7 +596,8 @@ The outcome records share the same later end as in a deletion request.
 The database picks only jobs that may be tried now, at most 3 per event. A long queue is never read in full.
 The queue query itself stops at the deadline, even when it finds no job.
 The service does not hold the work lock while it calls a target. Other processes, for example a replay command, do not wait.
-The service handles HTTP requests one at a time, so the 5-second limit also bounds the wait of the next request.
+The service handles write requests one at a time, so the 5-second limit also bounds the wait of the next write.
+Read requests do not wait for writes (CC-P191).
 
 Two calls for the same job never run at the same time. Before each try the service claims the job.
 The claim and the completion check are one database step. A job another process finished is not run again.
@@ -624,6 +625,11 @@ An invalid `Content-Length` header also returns 413. The service does not suppor
 A storage file error returns 500 and `storage_failed`.
 If another process is handling an event, the service waits at most 10 seconds.
 If the time runs out, the service returns 503 and `busy`. The caller must send the request again.
+Each request runs in its own thread, at most 16 at once (CC-P191). Extra requests wait in the connection queue.
+These endpoints only read: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,
+`GET /v1/dead-letters`, `GET /v1/operations` and `GET /v1/deletion-outcomes`. They run side by side.
+Every other endpoint writes. Writes run one at a time. At most 64 writes wait for their turn.
+A further write returns 503 and `busy`, and so does a waiting write while the service shuts down.
 On the event endpoint, a resend needs a new timestamp and a new signature.
 The connection of a request that does not complete its headers and body within 10 seconds is closed.
 
@@ -846,7 +852,8 @@ Sonuç kayıtları silme isteğindeki gibi ortak ve daha geç bir son an kullan�
 Veritabanı yalnız şu anda denenebilecek işleri seçer. Bir olay en çok 3 iş okur. Uzun kuyruk baştan sona okunmaz.
 Kuyruk sorgusu da son anda durur. Uygun iş bulamasa bile süreyi aşmaz.
 Servis hedefi çağırırken iş kilidini tutmaz. Öteki süreçler, örneğin yeniden işletme komutu, beklemez.
-Servis HTTP isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır sonraki isteğin beklemesini de sınırlar.
+Servis yazma isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır sonraki yazmanın beklemesini de sınırlar.
+Okuma istekleri yazmaları beklemez (CC-P191).
 
 Aynı iş için iki çağrı aynı anda çalışmaz. Servis her denemeden önce işi kendine ayırır.
 Ayırma ve tamamlanma denetimi aynı veritabanı adımıdır. Başka bir sürecin bitirdiği iş yeniden çalışmaz.
@@ -874,6 +881,11 @@ Geçersiz `Content-Length` başlığı da 413 döner. Servis parçalı gövdeyi 
 Kayıt dosyası hatası 500 ve `storage_failed` döner.
 Başka bir süreç bir olayı işliyorsa servis en çok 10 saniye bekler.
 Süre dolarsa servis 503 ve `busy` döner. Çağıran isteği yeniden göndermelidir.
+Her istek kendi iş parçacığında çalışır. Aynı anda en çok 16 istek çalışır (CC-P191). Fazla istekler bağlantı kuyruğunda bekler.
+Şu uçlar yalnız okur: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,
+`GET /v1/dead-letters`, `GET /v1/operations` ve `GET /v1/deletion-outcomes`. Bu uçlar aynı anda çalışır.
+Öteki bütün uçlar yazar. Yazmalar sırayla çalışır. Sırasını en çok 64 yazma bekler.
+Fazladan gelen yazma 503 ve `busy` döner. Servis kapanırken bekleyen yazma da 503 ve `busy` döner.
 Olay ucunda yeniden gönderim yeni zaman damgası ve yeni imza ister.
 Başlığını ve gövdesini 10 saniyede tamamlamayan isteğin bağlantısı kapanır.
 
@@ -1613,3 +1625,42 @@ The identifier of the completed deletion job. It is a keyed digest and does not 
 "The completion time of the deletion job in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).","Silme işinin UTC zaman dilimindeki tamamlanma anıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).",identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.deleted_at.description
 The number of deleted records for this team in this operation.,Bu işlemde bu takım için silinen kayıtların sayısıdır.,identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.deleted_count.description
 The completed deletion outcomes of the requested team.,İstenen takımın tamamlanmış silme sonuçlarıdır.,identity_sync.openapi.yaml: components.schemas.DeletionOutcomeList.properties.outcomes.description
+Replays completed account deletions from the deletion ledger since a given UTC time.,Silme defterindeki tamamlanmış hesap silmelerini verilen UTC anından itibaren yeniden uygular.,identity_sync.openapi.yaml: paths./v1/deletions/replay.post.summary
+"The source is task CC-P186. This endpoint is the HTTP counterpart of the `replay-deletions` command.
+Completed account deletions are appended to a separate deletion ledger file outside the SQLite database.
+Each ledger line holds only `issuer`, `subject`, `team` and `deleted_at`, and carries no email.
+
+When the system is restored from an older backup, accounts deleted after the backup reappear in Keycloak, Press and the tenants.
+An operator runs this endpoint with `since` set to the backup timestamp in UTC.
+The service reads every ledger entry for the configured issuer whose `deleted_at` is at or after `since`.
+
+A preview request carries `dry_run: true`. The service changes no record and returns the planned steps and `preview_digest`.
+An execute request carries `dry_run: false`, `preview_digest` and `approval_id`.
+Only `IDENTITY_SYNC_OPERATOR_AZP` clients can preview or execute this operation. Other clients get 403.
+If the plan changed after the preview, the service returns 409 and executes nothing.
+Running the command a second time with the same ledger skips finished jobs as `duplicate` and changes nothing.
+","Kaynak CC-P186 görevidir. Bu uç `replay-deletions` komutunun HTTP karşılığıdır.
+Tamamlanan hesap silmeleri SQLite veritabanının dışında duran ayrı bir silme defteri dosyasına eklenir.
+Her defter satırı yalnız `issuer`, `subject`, `team` ve `deleted_at` alanlarını tutar ve e-posta taşımaz.
+
+Sistem eski bir yedekten döndüğünde yedekten sonra silinen hesaplar Keycloak, Press ve kiracılarda yeniden ortaya çıkar.
+Operatör `since` alanına yedeğin UTC zaman damgasını vererek bu ucu çalıştırır.
+Servis yapılandırılmış yayıncı için `deleted_at` değeri `since` anında veya sonrasında olan her defter kaydını okur.
+
+Önizleme isteği `dry_run: true` taşır. Servis hiçbir kaydı değiştirmez; planlanan adımları ve `preview_digest` değerini döner.
+Yürütme isteği `dry_run: false`, `preview_digest` ve `approval_id` alanlarını taşır.
+Bu işlemi yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcileri önizleyebilir ve yürütebilir. Diğer istemciler 403 alır.
+Plan önizlemeden sonra değiştiyse servis 409 döner ve hiçbir iş yürütmez.
+Komut aynı defterle ikinci kez çalıştırıldığında tamamlanmış işleri `duplicate` olarak atlar ve hiçbir şeyi değiştirmez.
+",identity_sync.openapi.yaml: paths./v1/deletions/replay.post.description
+The replay outcome of each selected deletion ledger entry. In a preview it also returns `preview_digest`.,Seçilen her silme defteri kaydının yeniden uygulama sonucudur. Önizlemede `preview_digest` alanı da döner.,identity_sync.openapi.yaml: paths./v1/deletions/replay.post.responses.200.description
+"The body is invalid. For example, `dry_run` or `since` is missing, `since` is not a UTC timestamp, or the approval fields are missing in an execution.","Gövde geçersizdir. Örneğin `dry_run` ya da `since` eksiktir, `since` geçerli bir UTC zaman damgası değildir veya yürütmede onay alanları eksiktir.",identity_sync.openapi.yaml: paths./v1/deletions/replay.post.responses.400.description
+"A timestamp in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).","UTC zaman diliminde bir zaman damgasıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).",identity_sync.openapi.yaml: components.schemas.UtcTimestamp.description
+The caller must write the `dry_run` and `since` fields explicitly. One of two forms is valid.,Çağıran `dry_run` ve `since` alanlarını açıkça yazmalıdır. İki biçimden biri geçerlidir.,identity_sync.openapi.yaml: components.schemas.DeletionReplayRequest.description
+A preview request for replaying completed deletions from the ledger. The service changes no record.,Defterden tamamlanmış silmeleri yeniden uygulamak için önizleme isteğidir. Servis hiçbir kaydı değiştirmez.,identity_sync.openapi.yaml: components.schemas.DeletionReplayPreviewRequest.description
+An execute request for replaying completed deletions from the ledger. Only the operator approval client can send it.,Defterden tamamlanmış silmeleri yeniden uygulamak için yürütme isteğidir. Yalnız operatör onay istemcisi gönderebilir.,identity_sync.openapi.yaml: components.schemas.DeletionReplayExecuteRequest.description
+The replay status of each deletion ledger entry at or after `since`.,`since` anında veya sonrasındaki her silme defteri kaydının yeniden uygulama durumudur.,identity_sync.openapi.yaml: components.schemas.DeletionReplayReport.properties.results.description
+The replay result of one deletion ledger entry. It carries the keyed job id and no email or raw user id.,Bir silme defteri kaydının yeniden uygulama sonucudur. Anahtarlı iş kimliğini taşır; e-posta ya da ham kullanıcı kimliği taşımaz.,identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.description
+The keyed digest identifier of the account deletion job (`del-...`).,Hesap silme işinin anahtarlı özet kimliğidir (`del-...`).,identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.event_id.description
+"The ledger deletion time in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).","Defterdeki UTC silme zamanıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).",identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.deleted_at.description
+"The team recorded in the deletion ledger, or an empty string when the account had no team.","Silme defterine kaydedilen takımdır; hesabın takımı yoksa boş metindir.",identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.team.description
