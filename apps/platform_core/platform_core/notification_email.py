@@ -172,8 +172,9 @@ class NotificationDelivery:
 class ChannelPreferences:
 	"""Read the channels a recipient enabled in Notification Settings."""
 
-	def __init__(self, db):
+	def __init__(self, db, email_blocked=None):
 		self._db = db
+		self._email_blocked = email_blocked
 
 	def allowed_channels(self, recipient: str, event_type: str | None = None) -> tuple[str, ...]:
 		if not isinstance(recipient, str) or not recipient.strip() or recipient == "Guest":
@@ -185,7 +186,7 @@ class ChannelPreferences:
 		permitted: list[str] = []
 		if _is_flag_open(self._db.get_value("Notification Settings", user, "enabled")):
 			permitted.append(IN_APP_CHANNEL)
-		if self._allows_email(user, event_type):
+		if self._allows_email(user, event_type) and not (self._email_blocked and self._email_blocked(user)):
 			permitted.append(EMAIL_CHANNEL)
 		return tuple(permitted)
 
@@ -526,12 +527,17 @@ class NotificationDispatcher:
 		return tuple(channel for channel in permitted if channel in wanted)
 
 
+def _email_blocked(email: str) -> bool:
+	checks = frappe.get_hooks("notification_email_blocked") or ()
+	return any(frappe.get_attr(check)(email) for check in checks)
+
+
 def _default_dispatcher() -> NotificationDispatcher:
 	site_conf = getattr(frappe, "conf", None) or {}
 	has_perm = getattr(frappe, "has_permission", lambda *_args, **_kwargs: True)
 	enqueue_fn = getattr(frappe, "enqueue", None)
 	return NotificationDispatcher(
-		preferences=ChannelPreferences(frappe.db),
+		preferences=ChannelPreferences(frappe.db, _email_blocked),
 		queue_selector=EventQueueSelector(),
 		in_app_channel=FrappeInAppChannel(frappe.db),
 		email_channel=FrappeEmailChannel(frappe.db, frappe.sendmail),

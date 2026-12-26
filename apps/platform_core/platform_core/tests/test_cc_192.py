@@ -77,6 +77,7 @@ def _install_frappe_boundary_if_missing() -> None:
 	frappe_module._dict = _AttributeDict
 	frappe_module.throw = raise_validation
 	frappe_module._ = lambda text, **_options: text
+	frappe_module.get_hooks = lambda key: []
 	frappe_module.conf = {}
 	frappe_module.local = SimpleNamespace(site="standin.localhost")
 	frappe_module.db = SimpleNamespace(
@@ -292,6 +293,7 @@ class CC192NotificationArena:
 			throw=throw_error,
 			_=self._translate,
 			conf=self.site_config,
+			get_hooks=lambda key: [],
 			local=SimpleNamespace(site=self.site_name),
 			db=SimpleNamespace(
 				exists=self._db_exists,

@@ -1,0 +1,29 @@
+{
+ "doctype": "DocType",
+ "name": "PTR Email Suppression",
+ "module": "Press Identity",
+ "autoname": "field:address_key",
+ "engine": "InnoDB",
+ "field_order": ["address_key", "reason"],
+ "fields": [
+  {
+   "fieldname": "address_key",
+   "fieldtype": "Data",
+   "label": "Address Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Select",
+   "label": "Reason",
+   "options": "hard_bounce\ncomplaint",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "delete": 1}
+ ]
+}
