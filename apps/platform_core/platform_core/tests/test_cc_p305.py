@@ -155,6 +155,7 @@ class TrialFrappeSite:
 		self.local = SimpleNamespace()
 		self.queue: list[tuple[str, dict[str, object]]] = []
 		self.sent_emails: list[dict[str, object]] = []
+		self._ = self.translate
 		self.utils = SimpleNamespace(escape_html=str)
 		self.DoesNotExistError = LookupError
 		self.db = SimpleNamespace(
@@ -227,7 +228,7 @@ class TrialFrappeSite:
 		module_name, attr_name = dotted_path.rsplit(".", 1)
 		return getattr(importlib.import_module(module_name), attr_name)
 
-	def _(self, message: str, lang: str | None = None, context: str | None = None) -> str:
+	def translate(self, message: str, lang: str | None = None, context: str | None = None) -> str:
 		if not hasattr(self.local, "lang"):
 			self.local.lang = lang or self.site_default_language
 		effective = lang
