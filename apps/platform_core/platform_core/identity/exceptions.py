@@ -55,6 +55,12 @@ class EmailMismatch(frappe.ValidationError):
 	http_status_code = 409
 
 
+class EmailChangeNotAllowed(frappe.ValidationError):
+	"""The own-profile endpoint never changes the e-mail. Keycloak owns it (CC-P245)."""
+
+	http_status_code = 400
+
+
 class EmailNotVerified(frappe.ValidationError):
 	http_status_code = 409
 

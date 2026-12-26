@@ -247,6 +247,11 @@ EXPECTED = {
     "platform_core.api.tour.save_tour_progress": PANEL,
     # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
     "platform_core.api.privacy.request_personal_data": PANEL,
+    # CC-P245 (G-99) own profile. A signed-in panel account reads and changes only its own profile.
+    "platform_core.api.profile.get_my_profile": PANEL,
+    "platform_core.api.profile.update_my_profile": PANEL,
+    "platform_core.api.profile.get_my_notification_settings": PANEL,
+    "platform_core.api.profile.update_my_notification_settings": PANEL,
     # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
     "platform_core.api.discovery.list_suggestions": PANEL,
     "platform_core.api.discovery.dismiss_suggestion": PANEL,

@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "ff79c6e8fa4bc27586f158bc2de8351c1ee7c93ce9495bd14c92f72cb45bbc2d",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur. 26 Aralık 2026 Cumartesi günü CC-P245 için hooks.py dosyasını inceledim. website_user_allowed_methods listesine yalnız platform_core.api.profile altındaki dört uç eklendi. Bu uçlar kişiyi oturumdan alır. Başka kişiyi adlandıran istek 403 alır. Yeni Semgrep bulgusu yoktur. Bulgu listesi değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",

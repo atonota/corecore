@@ -275,6 +275,11 @@ website_user_allowed_methods = [
 	"platform_core.api.tour.save_tour_progress",
 	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
 	"platform_core.api.privacy.request_personal_data",
+	# CC-P245 (G-99): each user reads and changes only their own profile and notification settings.
+	"platform_core.api.profile.get_my_profile",
+	"platform_core.api.profile.update_my_profile",
+	"platform_core.api.profile.get_my_notification_settings",
+	"platform_core.api.profile.update_my_notification_settings",
 	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
 	"platform_core.api.discovery.list_suggestions",
 	"platform_core.api.discovery.dismiss_suggestion",
