@@ -225,3 +225,25 @@ class TestRumCollectionPoint(IntegrationTestCase):
 		self.assertEqual(summary["company"], active_company)
 		self.assertNotIn(950.0, summary["durations_ms"])
 		self.assertNotIn("foreign-company.example.test", own_response.get_data(as_text=True))
+
+	def test_get_label_fallbacks_guest_denied(self):
+		"""The public HTTP route must refuse anonymous scrapes."""
+		response = self.read_label_fallbacks(self.anonymous())
+		self.assertEqual(response.status_code, 403)
+
+	def test_get_label_fallbacks_foreign_data_denied(self):
+		"""A member gets no series. A company administrator can read Prometheus text."""
+		response = self.read_label_fallbacks(self.login(OTHER))
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("platform_label_fallbacks_total", response.get_data(as_text=True))
+		allowed = self.read_label_fallbacks(self.login(COMPANY_ADMIN))
+		self.assertEqual(allowed.status_code, 200)
+		self.assertIn("# TYPE platform_label_fallbacks_total counter", allowed.get_data(as_text=True))
+
+	def read_label_fallbacks(self, client):
+		return make_request(
+			client.open,
+			args=(),
+			kwargs={"path": "/api/method/platform_core.api.observability.get_label_fallbacks", "method": "GET"},
+			site=frappe.local.site,
+		)

@@ -1291,7 +1291,7 @@ def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> s
 	return f"{'-' if exact < 0 else ''}{sign}{grouped}{marks[1]}{fraction}"
 
 
-def label_translator(user: str):
+def label_translator(user: str, *, misses=None):
 	"""Return a function that translates a label for the user (CC-159).
 
 	The user's language comes first, then the company's language. An English language ends the
@@ -1300,7 +1300,9 @@ def label_translator(user: str):
 	"""
 	languages = _label_languages(user)
 
-	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
+	def translate(
+		source: str, *, context: str | None = None, fallback_title: str = "", is_label: bool = True
+	) -> str:
 		if not isinstance(source, str) or not source.strip():
 			return source
 		readable = (fallback_title or _key_title(source)) if is_translation_key(source) else source
@@ -1312,6 +1314,8 @@ def label_translator(user: str):
 				translated = catalog.get(lookup)
 				if isinstance(translated, str) and translated.strip() and not is_translation_key(translated):
 					return translated
+		if is_label and misses is not None and languages and languages[0].split("-")[0] != SOURCE_LANGUAGE:
+			misses[languages[0]] += 1
 		return readable
 
 	return translate

@@ -43,3 +43,22 @@ def get_response_times(**query) -> dict:
 			frappe.PermissionError,
 		)
 	return response_time.read_current_company_summary()
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_label_fallbacks(**query):
+	"""Expose only the active site's label counters to its administrators."""
+	from werkzeug.wrappers import Response
+
+	from platform_core.observability.label_fallbacks import LabelFallbacks
+
+	query.pop("cmd", None)
+	reader = response_time.authorize_reader(query)
+	if not frappe.has_permission("User", "read", doc=reader):
+		frappe.throw(
+			frappe._("Only a company administrator may read label counters."), frappe.PermissionError
+		)
+	return Response(
+		LabelFallbacks(frappe.cache).render(), content_type="text/plain; version=0.0.4; charset=utf-8"
+	)

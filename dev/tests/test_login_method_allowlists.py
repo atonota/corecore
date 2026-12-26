@@ -192,6 +192,7 @@ EXPECTED = {
     # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
     "platform_core.api.observability.collect_rum": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
+    "platform_core.api.observability.get_label_fallbacks": PANEL,
     "platform_core.api.observability.get_response_times": PANEL,
     "platform_core.api.ai.issue_agent_token": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
