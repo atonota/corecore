@@ -1036,6 +1036,9 @@ components:
                 $ref: '#/components/schemas/Result'
           example:
             message:
+              ai_generated: true
+              disclosure_key: ai_generated
+              disclosure_text: AI generated this response.
               text: Fixture response.
               tool_calls: []
               usage: {input: 4, output: 3}
@@ -1250,8 +1253,17 @@ components:
           description: Variable bindings substituted into braced placeholders of the pinned prompt template.
     Result:
       type: object
-      required: [text, tool_calls, usage, model, api]
+      required: [text, tool_calls, usage, model, api, ai_generated, disclosure_key]
       properties:
+        ai_generated:
+          type: boolean
+          const: true
+        disclosure_key:
+          type: string
+          const: ai_generated
+        disclosure_text:
+          type: string
+          description: Show this localized notice when present. Only configured billing markets include it.
         text:
           type: string
         tool_calls:

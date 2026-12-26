@@ -5,6 +5,7 @@ import secrets
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
+from pathlib import Path
 from time import monotonic, time
 from types import SimpleNamespace
 from uuid import UUID
@@ -652,6 +653,17 @@ def _turn_setting(key, minimum, maximum):
 	return configured
 
 
+def _with_disclosure(answer):
+	"""Localize after cache lookup so users never share a translated notice."""
+	result = {**answer, "ai_generated": True, "disclosure_key": "ai_generated"}
+	result.pop("disclosure_text", None)
+	market = (frappe.db.get_default("billing_country") or "").strip().upper()
+	settings = Path(__file__).with_name("disclosure.json")
+	if market in json.loads(settings.read_text(encoding="utf-8"))["markets"]:
+		result["disclosure_text"] = frappe._("AI generated this response.")
+	return result
+
+
 def complete(
 	route,
 	messages,
@@ -708,7 +720,7 @@ def complete(
 			# describes this request, so it is set again here (CC-150, CC-152).
 			cached.pop("template_id", None)
 			cached.pop("template_version", None)
-			return pinned.stamp_response(cached) if pinned is not None else cached
+			return _with_disclosure(pinned.stamp_response(cached) if pinned is not None else cached)
 		dispatch_options = {}
 		if spending_limiter is not None:
 			dispatch_options["spending_limiter"] = spending_limiter
@@ -731,7 +743,7 @@ def complete(
 			)
 		if slot:
 			slot.write(answer)
-		return answer
+		return _with_disclosure(answer)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
@@ -753,6 +765,6 @@ def test_api(api, model):
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)
 	try:
-		return _dispatch(None, [target], request, deadline)
+		return _with_disclosure(_dispatch(None, [target], request, deadline))
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
