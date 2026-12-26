@@ -256,6 +256,12 @@ class CCP246Sandbox:
 		]
 		return {"columns": columns, "result": [dict(row) for row in self.report_rows]}
 
+	def _require_session(self):
+		# `platform_core.shell.http.require_session` refuses a request without a signed-in session.
+		if self.frappe.session.user == "Guest":
+			raise StandInPermissionError("Log in to access this resource.")
+		return self.frappe.session.user
+
 	def _companies(self, user):
 		return list(self.user_companies.get(user, []))
 
@@ -267,9 +273,7 @@ class CCP246Sandbox:
 			stack.enter_context(patch.dict(sys.modules, {"frappe": self.frappe}))
 			for module in (reports_api, panel_reports):
 				stack.enter_context(patch.object(module, "frappe", self.frappe))
-			stack.enter_context(
-				patch.object(reports_api, "require_session", lambda: self.frappe.session.user)
-			)
+			stack.enter_context(patch.object(reports_api, "require_session", self._require_session))
 			stack.enter_context(patch.object(panel_reports, "report_gate", self._guard))
 			stack.enter_context(patch.object(panel_reports, "execute_report", self._run_report))
 			stack.enter_context(patch.object(panel_reports, "user_companies", self._companies))
