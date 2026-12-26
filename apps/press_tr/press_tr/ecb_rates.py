@@ -85,10 +85,10 @@ def parse_ruble(body: bytes) -> tuple[date, Decimal]:
 		raise ValueError("Missing or ambiguous euro quotation.")
 	day = datetime.strptime(root.attrib.get("Date", ""), "%d.%m.%Y").date()
 	nominal = euros[0].child_text("Nominal") or ""
-	value = euros[0].child_text("Value") or ""
-	if not re.fullmatch(r"[1-9][0-9]*", nominal) or not re.fullmatch(r"[0-9]+(?:,[0-9]+)?", value):
+	quoted_rubles = euros[0].child_text("Value") or ""
+	if not re.fullmatch(r"[1-9][0-9]*", nominal) or not re.fullmatch(r"[0-9]+(?:,[0-9]+)?", quoted_rubles):
 		raise ValueError("Invalid euro quotation.")
-	rate = exchange_rates._positive(value.replace(",", ".")) / Decimal(nominal)
+	rate = exchange_rates._positive(quoted_rubles.replace(",", ".")) / Decimal(nominal)
 	return day, exchange_rates._positive(rate)
 
 

@@ -36,9 +36,9 @@ def update_cbr_rate_command(context):
 	try:
 		from press_tr.ecb_rates import update_ruble_rate
 
-		result = update_ruble_rate()
+		update_summary = update_ruble_rate()
 		frappe.db.commit()
-		click.echo(f"CBR {result['rate_date']}: RUB")
+		click.echo(f"CBR {update_summary['rate_date']}: RUB")
 	finally:
 		frappe.destroy()
 

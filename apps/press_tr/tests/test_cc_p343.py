@@ -34,7 +34,7 @@ class RubleRateTest(EcbInvoiceCase):
 	def test_unavailable_bank_blocks_issue(self):
 		with self.assertRaisesRegex(Rejected, "Bank of Russia"):
 			self.save(self.invoice(currency="RUB"))
-		self.assertEqual([url for url, _ in self.requests.calls], [CBR])
+		self.assertEqual([url for url, _options in self.requests.calls], [CBR])
 
 	def test_http_update_requires_manager(self):
 		self.requests.answers = {CBR: BULLETIN}

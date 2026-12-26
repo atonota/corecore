@@ -62,8 +62,8 @@
     "libs/oidc_verify/src/oidc_verify/verification.py",
     "apps/press_tr/press_tr/ecb_rates.py"
   ],
-  "sha256": "e8416533a37765f48aa7281936110f4eae423b7d036d5b1cc1e7c65d7c16be38",
-  "reviewNote": "CC-P343 için CC-P337 denetimlerini koruduk. Yalnız sistem yöneticisi HTTP üzerinden kur günceller. Komut aynı kayıt yolunu kullanır.",
+  "sha256": "1cfe395c9b3e973a69db72f75e9c044149bef8e0f9c3d26acb933f55a6e783f5",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. CC-P343 için CC-P337 denetimlerini koruduk. Yalnız sistem yöneticisi HTTP üzerinden kur günceller. Komut aynı kayıt yolunu kullanır.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
