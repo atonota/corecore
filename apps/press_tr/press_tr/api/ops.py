@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""CC-P202: HTTP endpoints for billing operator bank transfers and credit allocation."""
+"""CC-P202 and CC-P203: HTTP endpoints for billing operator money and account actions."""
 
 from decimal import Decimal
 
@@ -9,15 +9,32 @@ from frappe import _
 from press_tr.press_billing.ops import (
 	BALANCE_TRANSACTION_DOCTYPE,
 	BANK_TRANSFER_DOCTYPE,
+	INVOICE_DOCTYPE,
+	PAYMENT_DUE_EXTENSION_DOCTYPE,
 	BankReferenceConflictError,
+	FrappeAccountActions,
 	FrappeBillingLedger,
+	OperatorAccountService,
 	OperatorAuthorizer,
 	OperatorBillingService,
+	PaymentDueExtensionConflictError,
+	parse_due_date,
+	require_document_name,
+	require_reason,
 	require_team_name,
 )
 from press_tr.press_identity import operators
 
-__all__ = ["BankReferenceConflictError", "allocate_credit", "record_bank_transfer"]
+__all__ = [
+	"BankReferenceConflictError",
+	"PaymentDueExtensionConflictError",
+	"allocate_credit",
+	"extend_payment_due",
+	"mark_as_uncollectible",
+	"record_bank_transfer",
+	"suspend_team",
+	"unsuspend_team",
+]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -85,4 +102,85 @@ def allocate_credit(
 		amount=amount,
 		source=source,
 		reason=reason,
+	)
+
+
+def _deny_financial_change() -> None:
+	frappe.throw(
+		_("Financial changes require a billing operator.", context="press_tr"),
+		frappe.PermissionError,
+	)
+
+
+def _open_invoice_for_change(invoice: str | None):
+	invoice_name = require_document_name(invoice, _("Choose the invoice to change.", context="press_tr"))
+	invoice_document = frappe.get_doc(INVOICE_DOCTYPE, invoice_name)
+	invoice_document.check_permission("write")
+	return invoice_document
+
+
+def _team_for_action(team: str | None):
+	team_document = frappe.get_doc("Team", require_team_name(team))
+	team_document.check_permission("read")
+	return team_document
+
+
+def _account_service() -> OperatorAccountService:
+	return OperatorAccountService(FrappeAccountActions(frappe))
+
+
+@frappe.whitelist(methods=["POST"])
+def extend_payment_due(
+	invoice: str | None = None,
+	due_date: str | None = None,
+	reason: str | None = None,
+) -> dict:
+	"""Move the due date of one unpaid invoice and record an active Payment Due Extension."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	normalized_date = parse_due_date(due_date)
+	invoice_document = _open_invoice_for_change(invoice)
+	if not frappe.has_permission(PAYMENT_DUE_EXTENSION_DOCTYPE, "create"):
+		_deny_financial_change()
+	return _account_service().extend_payment_due(
+		operator_user=operator_user,
+		invoice_document=invoice_document,
+		due_date=normalized_date,
+		reason=normalized_reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def suspend_team(team: str | None = None, reason: str | None = None) -> dict:
+	"""Suspend the paid sites of one team through Press Team.suspend_sites."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	return _account_service().suspend_team(
+		operator_user=operator_user,
+		team_document=_team_for_action(team),
+		reason=normalized_reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def unsuspend_team(team: str | None = None, reason: str | None = None) -> dict:
+	"""Start the suspended sites of one team again through Press Team.unsuspend_sites."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	return _account_service().unsuspend_team(
+		operator_user=operator_user,
+		team_document=_team_for_action(team),
+		reason=normalized_reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_as_uncollectible(invoice: str | None = None, reason: str | None = None) -> dict:
+	"""Mark one unpaid invoice as Uncollectible with a mandatory reason."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	return _account_service().mark_as_uncollectible(
+		operator_user=operator_user,
+		invoice_document=_open_invoice_for_change(invoice),
+		reason=normalized_reason,
 	)

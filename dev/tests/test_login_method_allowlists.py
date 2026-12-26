@@ -172,6 +172,11 @@ EXPECTED = {
     # CC-P202: a registered Press Ops Billing operator records bank transfers and allocates credit.
     "press_tr.api.ops.record_bank_transfer": ADMIN,
     "press_tr.api.ops.allocate_credit": ADMIN,
+    # CC-P203: the same operator changes due dates, team suspension and uncollectible invoices.
+    "press_tr.api.ops.extend_payment_due": ADMIN,
+    "press_tr.api.ops.suspend_team": ADMIN,
+    "press_tr.api.ops.unsuspend_team": ADMIN,
+    "press_tr.api.ops.mark_as_uncollectible": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,

@@ -81,6 +81,12 @@ ADMIN_METHOD = (
 	# CC-P202: a registered Press Ops Billing operator records bank transfers and allocates credit.
 	"press_tr.api.ops.record_bank_transfer",
 	"press_tr.api.ops.allocate_credit",
+	# CC-P203: the same operator extends a payment due date, suspends or reopens a team and marks an
+	# unpaid invoice as uncollectible. Each call needs a reason.
+	"press_tr.api.ops.extend_payment_due",
+	"press_tr.api.ops.suspend_team",
+	"press_tr.api.ops.unsuspend_team",
+	"press_tr.api.ops.mark_as_uncollectible",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",

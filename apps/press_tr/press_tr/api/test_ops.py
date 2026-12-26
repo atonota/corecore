@@ -4,6 +4,13 @@ from uuid import uuid4
 
 RECORD_TRANSFER_ROUTE = "/api/method/press_tr.api.ops.record_bank_transfer?team=company-a"
 ALLOCATE_CREDIT_ROUTE = "/api/method/press_tr.api.ops.allocate_credit?team=company-a"
+# CC-P203: operator account actions. Each route is denied before any record is read.
+ACCOUNT_ACTION_ROUTES = (
+	"/api/method/press_tr.api.ops.extend_payment_due?invoice=inv-a&due_date=2099-01-01&reason=r",
+	"/api/method/press_tr.api.ops.suspend_team?team=company-a&reason=r",
+	"/api/method/press_tr.api.ops.unsuspend_team?team=company-a&reason=r",
+	"/api/method/press_tr.api.ops.mark_as_uncollectible?invoice=inv-a&reason=r",
+)
 
 
 class OpsAccessTests:
@@ -28,3 +35,14 @@ class OpsAccessTests:
 	def test_allocate_credit_foreign_data_denied(self):
 		headers = self._customer_csrf_headers_for_ops()
 		self.assertEqual(self.exchange("POST", ALLOCATE_CREDIT_ROUTE, headers)[0], 403)
+
+	def test_account_actions_guest_denied(self):
+		for route in ACCOUNT_ACTION_ROUTES:
+			with self.subTest(route=route):
+				self.assertEqual(self.exchange("POST", route)[0], 403)
+
+	def test_account_actions_customer_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		for route in ACCOUNT_ACTION_ROUTES:
+			with self.subTest(route=route):
+				self.assertEqual(self.exchange("POST", route, headers)[0], 403)

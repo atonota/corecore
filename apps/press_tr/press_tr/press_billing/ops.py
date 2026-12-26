@@ -8,6 +8,8 @@ human operators who hold the ``Press Ops Billing`` role.
 import html
 import math
 import re
+from contextlib import contextmanager
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import frappe
@@ -412,4 +414,208 @@ class OperatorBillingService:
 			"currency": str(currency),
 			"source": normalized_source,
 			"ending_balance": f"{ending_balance:.2f}",
+		}
+
+
+# CC-P203: payment due extension, team suspension and uncollectible invoices.
+INVOICE_DOCTYPE = "Invoice"
+PAYMENT_DUE_EXTENSION_DOCTYPE = "Payment Due Extension"
+SITE_DOCTYPE = "Site"
+OPEN_INVOICE_STATUS = "Unpaid"
+UNCOLLECTIBLE_STATUS = "Uncollectible"
+ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+class PaymentDueExtensionConflictError(frappe.ValidationError):
+	"""The team already has an active Payment Due Extension."""
+
+	http_status_code = 409
+
+
+def require_document_name(raw_name: str | None, message: str) -> str:
+	if not isinstance(raw_name, str):
+		frappe.throw(message, frappe.ValidationError)
+	cleaned = raw_name.strip()
+	if not cleaned or len(cleaned) > MAX_IDENTIFIER_LENGTH:
+		frappe.throw(message, frappe.ValidationError)
+	return cleaned
+
+
+def parse_due_date(raw_date: str | None) -> str:
+	message = _("Enter the new due date as YYYY-MM-DD.", context="press_tr")
+	if not isinstance(raw_date, str) or not ISO_DATE.fullmatch(raw_date.strip()):
+		frappe.throw(message, frappe.ValidationError)
+	cleaned = raw_date.strip()
+	try:
+		return date.fromisoformat(cleaned).isoformat()
+	except ValueError:
+		frappe.throw(message, frappe.ValidationError)
+
+
+def stored_date(stored_value) -> str | None:
+	if stored_value in (None, ""):
+		return None
+	return str(stored_value)[:10]
+
+
+class FrappeAccountActions:
+	"""Persistence adapter that calls the Press document methods for operator account actions."""
+
+	def __init__(self, framework):
+		self._framework = framework
+
+	def today(self) -> str:
+		return str(self._framework.utils.today())
+
+	def lock_team(self, team_name: str) -> None:
+		# Two requests for one team wait here, so only one of them can create the active extension.
+		self._framework.db.get_value("Team", team_name, "name", for_update=True)
+
+	def has_active_extension(self, team_name: str, today: str) -> bool:
+		# Same filter as PaymentDueExtension.before_insert in Press.
+		return bool(
+			self._framework.db.exists(
+				PAYMENT_DUE_EXTENSION_DOCTYPE,
+				{"team": team_name, "docstatus": 1, "extension_date": (">=", today)},
+			)
+		)
+
+	def save_invoice_due_date(self, invoice_document, due_date: str) -> None:
+		# Invoice.save would run Press validate_dates, which resets due_date to period_end, and would
+		# recalculate the totals of an issued invoice. Only the due date changes here. The endpoint has
+		# already checked Invoice write permission.
+		self._framework.db.set_value(INVOICE_DOCTYPE, invoice_document.name, "due_date", due_date)
+		saved = stored_date(self._framework.db.get_value(INVOICE_DOCTYPE, invoice_document.name, "due_date"))
+		if saved != due_date:
+			frappe.throw(_("The new due date was not saved.", context="press_tr"), frappe.ValidationError)
+		invoice_document.due_date = due_date
+
+	def create_payment_due_extension(self, team_name: str, due_date: str, reason: str):
+		extension = self._framework.get_doc(
+			{
+				"doctype": PAYMENT_DUE_EXTENSION_DOCTYPE,
+				"team": team_name,
+				"extension_date": due_date,
+				"reason": reason,
+			}
+		)
+		extension.insert()
+		# Press PaymentDueExtension.on_submit sets Team.extend_payment_due_suspension.
+		previous = extension.flags.ignore_permissions
+		# ignore-permissions: the billing role has no submit right, so desk and REST cannot activate an extension; only this authorized endpoint submits it after its checks and comments.
+		extension.flags.ignore_permissions = True
+		try:
+			extension.submit()
+		finally:
+			extension.flags.ignore_permissions = previous
+		return extension
+
+	def mark_invoice_uncollectible(self, invoice_document) -> None:
+		# Same change as press/press/doctype/invoice/mark_as_uncollectible.py.
+		invoice_document.status = UNCOLLECTIBLE_STATUS
+		invoice_document.save()
+
+	@contextmanager
+	def as_press_job(self):
+		"""Run a Press site action with the rights of the Press job that normally runs it.
+
+		Press runs Team.suspend_sites from its own scheduled job as Administrator. Site.suspend and
+		Site.unsuspend then save the Site and insert Site Activity and Agent Job rows, which the billing
+		role cannot write. The caller is authorized before this block, and the session is restored after.
+		"""
+		previous_session = self._framework.session.copy()
+		self._framework.set_user("Administrator")
+		try:
+			yield
+		finally:
+			self._framework.set_user(previous_session["user"])
+			self._framework.session.update(previous_session)
+
+	def suspend_team_sites(self, team_document, reason: str):
+		with self.as_press_job():
+			return team_document.suspend_sites(reason=reason)
+
+	def unsuspend_team_sites(self, team_document, reason: str):
+		with self.as_press_job():
+			return team_document.unsuspend_sites(reason=reason)
+
+	def site_status(self, site_name: str):
+		return self._framework.db.get_value(SITE_DOCTYPE, site_name, "status")
+
+	def add_operator_comment(self, document, operator_user: str, reason: str) -> None:
+		FrappeBillingLedger(self._framework).add_operator_comment(document, operator_user, reason)
+
+
+class OperatorAccountService:
+	"""Domain service for operator payment due, suspension and uncollectible actions."""
+
+	def __init__(self, actions: FrappeAccountActions):
+		self._actions = actions
+
+	@staticmethod
+	def require_open_invoice(invoice_document) -> None:
+		if (
+			getattr(invoice_document, "status", None) != OPEN_INVOICE_STATUS
+			or getattr(invoice_document, "docstatus", None) != 0
+		):
+			frappe.throw(_("Only an unpaid invoice can be changed.", context="press_tr"), frappe.ValidationError)
+
+	def extend_payment_due(self, *, operator_user: str, invoice_document, due_date: str, reason: str) -> dict:
+		self.require_open_invoice(invoice_document)
+		today = self._actions.today()
+		if due_date < today:
+			frappe.throw(_("The new due date must be today or later.", context="press_tr"), frappe.ValidationError)
+		current_due = stored_date(getattr(invoice_document, "due_date", None))
+		if current_due is not None and due_date <= current_due:
+			frappe.throw(
+				_("The new due date must be later than the current due date.", context="press_tr"),
+				frappe.ValidationError,
+			)
+		team_name = invoice_document.team
+		self._actions.lock_team(team_name)
+		if self._actions.has_active_extension(team_name, today):
+			raise PaymentDueExtensionConflictError(
+				_("This team already has an active payment due extension.", context="press_tr")
+			)
+		self._actions.save_invoice_due_date(invoice_document, due_date)
+		extension = self._actions.create_payment_due_extension(team_name, due_date, reason)
+		self._actions.add_operator_comment(invoice_document, operator_user, reason)
+		self._actions.add_operator_comment(extension, operator_user, reason)
+		return {
+			"invoice": invoice_document.name,
+			"team": team_name,
+			"due_date": due_date,
+			"payment_due_extension": extension.name,
+		}
+
+	def _site_result(self, team_document, sites, wanted_status: str, label: str) -> dict:
+		names = [str(site) for site in sites or []]
+		failed = [name for name in names if self._actions.site_status(name) != wanted_status]
+		return {
+			"team": team_document.name,
+			"status": "partial" if failed else label,
+			"sites": names,
+			"failed_sites": failed,
+		}
+
+	def suspend_team(self, *, operator_user: str, team_document, reason: str) -> dict:
+		# Press Team.suspend_sites logs a failed site and continues. failed_sites reports it.
+		sites = self._actions.suspend_team_sites(team_document, reason)
+		self._actions.add_operator_comment(team_document, operator_user, reason)
+		return self._site_result(team_document, sites, "Suspended", "suspended")
+
+	def unsuspend_team(self, *, operator_user: str, team_document, reason: str) -> dict:
+		# Press Team.unsuspend_sites stops at the first failing site, and the request rolls back.
+		sites = self._actions.unsuspend_team_sites(team_document, reason)
+		self._actions.add_operator_comment(team_document, operator_user, reason)
+		return self._site_result(team_document, sites, "Active", "active")
+
+	def mark_as_uncollectible(self, *, operator_user: str, invoice_document, reason: str) -> dict:
+		self.require_open_invoice(invoice_document)
+		self._actions.mark_invoice_uncollectible(invoice_document)
+		self._actions.add_operator_comment(invoice_document, operator_user, reason)
+		return {
+			"invoice": invoice_document.name,
+			"team": invoice_document.team,
+			"status": UNCOLLECTIBLE_STATUS,
 		}

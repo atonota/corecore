@@ -88,6 +88,16 @@ incoming bank transfer once per `(bank_account, bank_reference)` pair
 manual credit (`press_tr.api.ops.allocate_credit`). Both endpoints require a reason and
 write the operator and reason to the record comment.
 
+CC-P203: the same operator can move the due date of an unpaid invoice
+(`press_tr.api.ops.extend_payment_due`), suspend and reopen the sites of a team through Press
+`Team.suspend_sites` and `Team.unsuspend_sites` (`press_tr.api.ops.suspend_team`,
+`press_tr.api.ops.unsuspend_team`) and mark an unpaid invoice as `Uncollectible`
+(`press_tr.api.ops.mark_as_uncollectible`). A due date change writes only the invoice
+`due_date` field and submits a Press `Payment Due Extension`. The billing role has no `submit`
+right on that DocType, so only this endpoint can activate an extension. Site actions run with the
+rights of the Press suspension job after the operator check. Every call needs a reason.
+The operator and reason are written to the record comment. No scheduled job is added.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.
