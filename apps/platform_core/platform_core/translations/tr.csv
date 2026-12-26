@@ -1572,6 +1572,7 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
 The data region of this organization is not set up correctly.,Bu kurumun veri bölgesi doğru kurulmamış.,platform_core.data_region
 The target {0} is outside the data region {1} of this organization. Nothing was written.,{0} hedefi bu kurumun {1} veri bölgesinin dışında. Hiçbir şey yazılmadı.,platform_core.data_region
 The backup target of this organization is not set up correctly.,Bu kurumun yedek hedefi doğru kurulmamış.,platform_core.backup_target
