@@ -51,6 +51,7 @@ class SiteWallClockEventStore:
 	"""
 
 	def future_events(self, now: datetime) -> list[tuple[str, dict]]:
+		# list-limit: every future event must be checked. A partial run would leave stale instants.
 		rows = frappe.get_all(
 			EVENT_DOCTYPE,
 			filters={"at_utc": (">=", utc_text(now))},

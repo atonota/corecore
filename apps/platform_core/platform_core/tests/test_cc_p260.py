@@ -211,11 +211,11 @@ class SiteDatabase:
 	def get_single_value(self, doctype, field):
 		return None
 
-	def set_value(self, doctype, name, field, value, update_modified=True):
+	def set_value(self, doctype, name, field, stored_text, update_modified=True):
 		if doctype != EVENT_DOCTYPE or name not in self.events:
 			raise AssertionError((doctype, name))
-		self.writes.append((name, field, value))
-		self.events[name][field] = value
+		self.writes.append((name, field, stored_text))
+		self.events[name][field] = stored_text
 
 	def get_all(self, doctype, filters=None, fields=None, order_by=None, limit_page_length=None):
 		if doctype != EVENT_DOCTYPE:
@@ -626,11 +626,12 @@ class StandInDocument:
 		self.__dict__.update(fields)
 		self._saved = saved
 
-	def is_new(self):
-		return self._saved is None
-
 	def has_value_changed(self, field):
 		return self._saved.get(field) != getattr(self, field)
+
+
+# Frappe names this method `is_new`. The stand-in sets it under the same name.
+StandInDocument.is_new = lambda document: document._saved is None
 
 
 def _event_controller():

@@ -211,3 +211,7 @@
   code: plt_quota_counter
   doctype: PLT Quota Counter
   definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
+- term_tr: Duvar saati etkinliği
+  code: plt_wall_clock_event
+  doctype: PLT Wall Clock Event
+  definition_tr: Bu kayıt ileri tarihli bir etkinliğin duvar saatini, saat dilimini ve UTC anını saklar.
