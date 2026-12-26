@@ -108,8 +108,8 @@ class InvoiceVatCase(unittest.TestCase):
 		self.fake = FakeFrappe(self)
 		self.fake.records["Team"] = {
 			"team-tr-cc-p208": {"country": "Türkiye", "currency": "TRY"},
-			"team-de-cc-p208": {"country": "Germany", "currency": "EUR"},
-			"team-de-try-cc-p208": {"country": "Germany", "currency": "TRY"},
+			"team-us-cc-p208": {"country": "United States", "currency": "USD"},
+			"team-us-try-cc-p208": {"country": "United States", "currency": "TRY"},
 			"team-old-tr-cc-p208": {"country": "Turkey", "currency": "TRY"},
 		}
 		self.fake.singles[(SETTINGS, "vat_percentage")] = 20
@@ -167,8 +167,9 @@ class CcP208Test(InvoiceVatCase):
 		self.assertEqual(invoice.amount_due_with_tax, 1481.4)
 		self.assertEqual(invoice.gst, 0)
 
-	def test_cc_p208_b_german_team_invoice_has_no_vat(self):
-		for team, currency in (("team-de-cc-p208", "EUR"), ("team-de-try-cc-p208", "TRY")):
+	def test_cc_p208_b_team_outside_the_vat_markets_has_no_vat(self):
+		# CC-P335 gave Germany its own VAT rule, so a country without a VAT rule is used here.
+		for team, currency in (("team-us-cc-p208", "USD"), ("team-us-try-cc-p208", "TRY")):
 			with self.subTest(team=team):
 				invoice = self.invoice(team, currency)
 				invoice.finalize_invoice()
