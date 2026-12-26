@@ -45,6 +45,6 @@ setuptools==84.2.1
 jsonschema>=4.24.0,<5.0.0
 # press_tr
 packaging>=24
-redis~=7.1.0
+redis~=8.2.1
 urllib3>=2.2.0,<3
 Werkzeug~=3.1.9
