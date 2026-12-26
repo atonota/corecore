@@ -94,3 +94,23 @@ class TestCommercialConsent(IntegrationTestCase):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			sync_commercial_consents()
+
+	def test_sync_reads_decisions_after_first_page(self):
+		from platform_core.commercial_consent import provider, sync_commercial_consents
+
+		registry = provider()
+		for index in range(101):
+			recipient = f"page-{index}@example.test"
+			self.addCleanup(frappe.cache.hdel, "fake_iys:Email", recipient)
+			frappe.get_doc(
+				{
+					"doctype": "PLT Commercial Consent",
+					"recipient": recipient,
+					"channel": "Email",
+					"status": "Rejected",
+					"source": "Test",
+				}
+			).insert()
+			registry.report(recipient, "Email", "Approved", frappe.utils.now_datetime())
+		self.assertEqual(sync_commercial_consents(), 101)
+		self.assertEqual(sync_commercial_consents(), 0)

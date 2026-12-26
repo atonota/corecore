@@ -65,10 +65,20 @@ class CommercialConsent:
 			frappe.logger().warning("IYS_PROVIDER_UNAVAILABLE")
 			return False
 
+	@staticmethod
+	def _record_names():
+		# Use the immutable name as a cursor. Saving a decision changes its modified time.
+		last = ""
+		while names := frappe.get_list(
+			DOCTYPE, filters={"name": [">", last]}, pluck="name", order_by="name asc", limit=100
+		):
+			yield from names
+			last = names[-1]
+
 	def sync(self) -> int:
 		registry = self.provider_factory()
 		changed = 0
-		for name in frappe.get_list(DOCTYPE, pluck="name", limit_page_length=0):
+		for name in self._record_names():
 			doc = frappe.get_doc(DOCTYPE, name)
 			doc.check_permission("write")
 			decision = registry.decision(doc.recipient, doc.channel)
