@@ -651,3 +651,15 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+A period cannot be negative.,Süre eksi bir sayı olamaz.,press_tr
+The suspension day must be between 2 and 28.,Askıya alma günü 2 ile 28 arasında olmalıdır.,press_tr
+The archive warning must come before the archive day.,Arşiv uyarısı arşiv gününden önce gelmelidir.,press_tr
+Suspension and Archival,Askıya Alma ve Arşivleme,Press Settings
+Suspension Day,Askıya Alma Günü,Press Settings
+"Day of the month when the sites of a team with an unpaid invoice are suspended. Leave it blank for the Press value, day 16.","Ödenmemiş faturası olan takımın siteleri ayın bu gününde askıya alınır. Alan boş kalırsa Press değeri geçerlidir. Bu değer ayın 16. günüdür.",Press Settings
+Archive After Suspension (Days),Askıya Almadan Sonra Arşiv (Gün),Press Settings
+"Days after suspension when a suspended site is archived. Leave it blank for the Press value, 21 days.","Askıya alınan site bu kadar gün sonra arşivlenir. Alan boş kalırsa Press değeri geçerlidir. Bu değer 21 gündür.",Press Settings
+Archive Warning (Days Before),Arşiv Uyarısı (Kaç Gün Önce),Press Settings
+"Days before archival when the site owner gets the warning e-mail. Leave it blank for the Press value, 2 days.","Site sahibi uyarı e-postasını arşivden bu kadar gün önce alır. Alan boş kalırsa Press değeri geçerlidir. Bu değer 2 gündür.",Press Settings
+Backup Retention After Archival (Days),Arşivden Sonra Yedek Saklama (Gün),Press Settings
+"Days after archival when the backups of an archived site are deleted. Leave it blank for the Press value, 6 months.","Arşivlenen sitenin yedekleri arşivden bu kadar gün sonra silinir. Alan boş kalırsa Press değeri geçerlidir. Bu değer 6 aydır.",Press Settings

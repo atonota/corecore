@@ -91,6 +91,8 @@ after_install = [
 	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
+	# CC-P218: the suspension and archival periods in "Press Settings".
+	"press_tr.lifecycle_periods.sync_settings_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 # G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
@@ -100,6 +102,7 @@ after_migrate = [
 	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
+	"press_tr.lifecycle_periods.sync_settings_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
@@ -277,7 +280,8 @@ before_request = [
 	# CC-31: a share link of a closed company shows no record.
 	"press_tr.press_identity.share_links.guard_share_link",
 ]
-before_job = ["press_tr.ansible_bridge.activate"]
+# CC-P218: a Press scheduled job reads its suspension and archival period from "Press Settings".
+before_job = ["press_tr.ansible_bridge.activate", "press_tr.lifecycle_periods.before_job"]
 
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
@@ -291,6 +295,7 @@ auth_hooks = [
 before_login = "press_tr.press_identity.request_policy.block_native_login"
 on_logout = "press_tr.press_identity.sessions.remove_mapping"
 doc_events = {
+	"Press Settings": {"validate": "press_tr.lifecycle_periods.validate_settings"},
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
