@@ -1263,9 +1263,9 @@ def _formatting_preferences(tag: str, user: str) -> dict[str, str]:
 	for source in (keywords, stored):
 		if isinstance(source, dict):
 			for key, pattern in PREFERENCE_PATTERNS.items():
-				value = source.get(key)
-				if isinstance(value, str) and pattern.fullmatch(value):
-					preferences[key] = value
+				preference = source.get(key)
+				if isinstance(preference, str) and pattern.fullmatch(preference):
+					preferences[key] = preference
 	return preferences
 
 
