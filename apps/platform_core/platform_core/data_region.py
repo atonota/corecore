@@ -181,4 +181,6 @@ def mismatch_report() -> dict:
 def region_mismatches() -> dict:
 	"""Targets outside the organization's data region. `System Manager` only. Read only."""
 	frappe.only_for(AUDIT_ROLE)
+	if not frappe.has_permission("System Settings", "read"):
+		frappe.throw(_("You cannot read the settings of this site."), frappe.PermissionError)
 	return mismatch_report()

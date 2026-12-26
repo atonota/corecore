@@ -218,7 +218,9 @@ class TestCCP270DataRegion(IntegrationTestCase):
 		self.assertEqual(SampleRegionBackup.stored, {})
 
 		self.configure(backup_target={"backend": BACKUP_BACKEND, "region": "tr"})
-		self.assertEqual(backup_target.copy_backup_files([path]), [f"{frappe.local.site}/ccp270-sample.sql.gz"])
+		self.assertEqual(
+			backup_target.copy_backup_files([path]), [f"{frappe.local.site}/ccp270-sample.sql.gz"]
+		)
 		self.assertEqual(
 			SampleRegionBackup.stored, {f"{frappe.local.site}/ccp270-sample.sql.gz": b"CC-P270 ornek yedek"}
 		)
