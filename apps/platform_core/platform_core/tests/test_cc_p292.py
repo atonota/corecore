@@ -4,6 +4,7 @@
 import unittest
 from copy import deepcopy
 from datetime import date
+from uuid import uuid4
 
 from platform_core.tax_invoice import InMemoryInvoiceStore, InvoiceBook, PurchaseBlockedError, purchase
 from platform_core.tax_quote import quote
@@ -29,7 +30,7 @@ class TestWithholding(unittest.TestCase):
 			book=self.book,
 			invoice_number=number,
 			issued_on=date(2026, 12, 26),
-			idempotency_key="3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b",
+			idempotency_key=str(uuid4()),
 		)
 
 	def test_vat_split_is_frozen_with_the_invoice(self):
