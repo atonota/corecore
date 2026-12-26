@@ -1,32 +1,39 @@
 {
- "doctype": "DocType",
- "name": "PTR Email Suppression",
- "description": "A site-local block on outgoing mail after verified feedback.",
- "module": "Press Identity",
  "autoname": "field:address_key",
+ "description": "A site-local block on outgoing mail after verified feedback.",
+ "doctype": "DocType",
  "engine": "InnoDB",
- "field_order": ["address_key", "reason"],
+ "field_order": [
+  "address_key",
+  "reason"
+ ],
  "fields": [
   {
+   "description": "SHA-256 digest of the normalized recipient address.",
    "fieldname": "address_key",
    "fieldtype": "Data",
    "label": "Address Key",
-   "description": "SHA-256 digest of the normalized recipient address.",
    "read_only": 1,
    "reqd": 1,
    "unique": 1
   },
   {
+   "description": "The permanent bounce or complaint that blocked delivery.",
    "fieldname": "reason",
    "fieldtype": "Select",
    "label": "Reason",
-   "description": "The permanent bounce or complaint that blocked delivery.",
    "options": "hard_bounce\ncomplaint",
    "read_only": 1,
    "reqd": 1
   }
  ],
+ "module": "Press Identity",
+ "name": "PTR Email Suppression",
  "permissions": [
-  {"role": "System Manager", "read": 1, "delete": 1}
+  {
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager"
+  }
  ]
 }

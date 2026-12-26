@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Site-local feedback from an authenticated email provider."""
 
 import hashlib
@@ -50,7 +51,7 @@ class FeedbackService:
 	def accept(self, body, signature):
 		email, event = self.provider.verify(body, signature)
 		if event in ("hard_bounce", "complaint"):
-			# Only verified callbacks may create records as Guest. The primary key deduplicates retries.
+			# ignore-permissions: Only a verified provider can create a block as Guest on this site.
 			self.get_doc({"doctype": BLOCK, "address_key": address_key(email), "reason": event}).insert(
 				ignore_permissions=True, ignore_if_duplicate=True
 			)

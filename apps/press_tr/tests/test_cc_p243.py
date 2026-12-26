@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 import hashlib
 import hmac
 import importlib
