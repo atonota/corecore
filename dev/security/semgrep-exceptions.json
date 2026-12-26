@@ -59,7 +59,8 @@
     "libs/oidc_verify/src/oidc_verify/__init__.py",
     "libs/oidc_verify/src/oidc_verify/errors.py",
     "libs/oidc_verify/src/oidc_verify/jwks.py",
-    "libs/oidc_verify/src/oidc_verify/verification.py"
+    "libs/oidc_verify/src/oidc_verify/verification.py",
+    "apps/press_tr/press_tr/ecb_rates.py"
   ],
   "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
   "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
@@ -483,6 +484,18 @@
       "path": "apps/press_tr/press_tr/site_setup.py",
       "line": 116,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 108,
+      "reason": "No role may create PTR ECB Rate records. Only the System Manager rate update and the Administrator bench command write them."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 228,
+      "reason": "Requires the System Manager role before fetching and recording ECB rates."
     }
   ],
   "additionalReviews": [

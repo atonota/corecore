@@ -324,9 +324,10 @@ doc_events = {
 	},
 	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
+	# CC-P337: an invoice in another currency keeps the ECB rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
-		"validate": "press_tr.exchange_rates.set_invoice_rate",
+		"validate": ["press_tr.exchange_rates.set_invoice_rate", "press_tr.ecb_rates.set_invoice_ecb_rate"],
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
 	},
 	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
@@ -408,6 +409,7 @@ ai_write_closed_doctypes = [
 	"PTR Identity Link",
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
+	"PTR ECB Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Stored Card",
 	"PTR Iyzico Refund",

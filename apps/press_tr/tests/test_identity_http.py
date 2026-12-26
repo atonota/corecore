@@ -36,6 +36,7 @@ from press_tr.api.test_team import TeamAccessTests
 from press_tr.api.test_tenant_erasure import TenantErasureAccessTests
 from press_tr.api.test_trial import TrialAccessTests
 from press_tr.mcp.test___init__ import McpAccessTests
+from press_tr.test_ecb_rates import EcbRatesAccessTests
 from press_tr.test_panel_settings import PanelSettingsAccessTests
 from press_tr.test_pricing import PricingAccessTests
 
@@ -53,6 +54,7 @@ class IdentityHttpTest(
 	AccountAccessTests,
 	AuthAccessTests,
 	DeletionHistoryAccessTests,
+	EcbRatesAccessTests,
 	IdentityAccessTests,
 	DiskQuotaAccessTests,
 	MaintenanceAccessTests,

@@ -7,7 +7,8 @@ CC-P217 (G-25): the Turkish lira team limit fields of "Press Settings" and the T
 alert field of "Team" are installed here too. ``press_tr.team_limits`` reads them.
 
 ``press_tr.exchange_rates.set_invoice_rate`` fills these fields once, when the invoice leaves
-Draft. No Turkish lira price field is created on Site Plan: plan prices stay in US dollars.
+Draft. ``press_tr.ecb_rates.set_invoice_ecb_rate`` fills the ECB fields of an invoice in
+another currency (CC-P337). No Turkish lira price field is created on Site Plan: plan prices stay in US dollars.
 
 CC-P212 (G-22, SA-35): the read-only e-invoice fields. Only ``press_tr.e_invoice.record_result``
 writes them, after it checked the signature of the operations site.
@@ -54,6 +55,45 @@ def sync_invoice_fields():
 					"read_only": 1,
 					"no_copy": 1,
 					"insert_after": "try_exchange_rate_source",
+				},
+				# CC-P337: an invoice in another currency keeps the ECB rate of its day.
+				{
+					"fieldname": "ecb_rate",
+					"fieldtype": "Float",
+					"label": "ECB Rate",
+					"precision": "6",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "try_total",
+					"description": "ECB reference rate on the invoice day: invoice currency for one euro.",
+				},
+				{
+					"fieldname": "ecb_rate_date",
+					"fieldtype": "Date",
+					"label": "ECB Rate Date",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "ecb_rate",
+					"description": "Date ECB published the rate written on this invoice.",
+				},
+				{
+					"fieldname": "ecb_rate_source",
+					"fieldtype": "Data",
+					"label": "ECB Rate Source",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "ecb_rate_date",
+					"description": "Source of the rate written on this invoice.",
+				},
+				{
+					"fieldname": "ecb_first_invoice",
+					"fieldtype": "Link",
+					"options": "Invoice",
+					"label": "First Invoice",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "ecb_rate_source",
+					"description": "For a refund or a subscription change: the first invoice. Its ECB rate is used.",
 				},
 				{
 					"fieldname": "e_invoice_type",
