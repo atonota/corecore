@@ -330,7 +330,8 @@ extend_doctype_class = {
 	"Subscription": ["press_tr.renewal.SubscriptionPeriod"],
 	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
-	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	# CC-P220: a trial site moves to a paid plan only with a stored card.
+	"Site": ["press_tr.support.service.SiteSupportPolicy", "press_tr.trial_upgrade.TrialUpgradeCardPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
 	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
 	"Invoice": ["press_tr.invoice_tax.InvoiceVat"],
@@ -367,6 +368,9 @@ override_whitelisted_methods = {
 	# CC-P173: a team admin starts a plan payment and reads its status.
 	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
 	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+	# CC-P206: a team admin lists and removes the team's stored cards.
+	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -378,6 +382,7 @@ ai_write_closed_doctypes = [
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
+	"PTR Iyzico Stored Card",
 	"PTR Iyzico Webhook Log",
 	"PTR Team Invitation",
 	"PTR MCP Call",

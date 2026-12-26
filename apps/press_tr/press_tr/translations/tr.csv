@@ -651,3 +651,29 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+The card deletion answer does not match this request.,Kart silme yanıtı bu istekle uyuşmuyor.,press_tr
+This stored card cannot be removed.,Bu saklı kart kaldırılamaz.,press_tr
+Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.,Bir Press takımı için iyzico'da saklanan kart kaydı. Kart numarası ve güvenlik kodu saklanmaz.,PTR Iyzico Stored Card
+Team,Takım,PTR Iyzico Stored Card
+Team that owns this stored card.,Bu saklı kartın sahibi olan takım.,PTR Iyzico Stored Card
+Card User Key,Kart Kullanıcı Anahtarı,PTR Iyzico Stored Card
+iyzico cardUserKey of the team.,Takımın iyzico cardUserKey değeri.,PTR Iyzico Stored Card
+Card Token,Kart Anahtarı,PTR Iyzico Stored Card
+iyzico cardToken of the stored card. Unique per stored card.,Saklı kartın iyzico cardToken değeri. Her saklı kart için tekildir.,PTR Iyzico Stored Card
+Store Card,Kartı Sakla,PTR Iyzico Payment Record
+Whether the checkout form offers card storage at iyzico.,Ödeme formunun iyzico'da kart saklama seçeneğiyle açılıp açılmadığı.,PTR Iyzico Payment Record
+Default Payment Provider,Varsayılan Ödeme Sağlayıcısı,Team
+Payment provider used for card charges of this Press team.,Bu Press takımının kart ödemelerinde kullanılan ödeme sağlayıcısı.,Team
+"Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.",iyzico ödeme formunda kart saklama seçeneğini sunar (CC-P206). Varsayılan değeri true olur. Müşteri kartı sakladığında Press cardUserKey ve cardToken değerlerini kaydeder ve takımın payment_mode alanını Card yapar.,press_tr.openapi
+List the stored card identifiers of your team.,Takımınızın saklı kart kayıtlarını listeleyin.,press_tr.openapi
+"The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi oturumdaki takımın saklı kart kayıtlarını listeler (CC-P206). Yanıt yalnız kayıt kimliğini döndürür; cardUserKey, cardToken, kart numarası ve güvenlik kodu sunucudan çıkmaz. Bir kullanıcı 3600 saniyede en çok 120 kez liste okuyabilir.",press_tr.openapi
+Stored card identifiers of the caller's team.,Çağıran kişinin takımına ait saklı kart kimlikleri.,press_tr.openapi
+Name of the PTR Iyzico Stored Card record.,PTR Iyzico Stored Card kaydının adı.,press_tr.openapi
+The user reached the stored card list limit.,Kullanıcı saklı kart listeleme sınırına ulaştı.,press_tr.openapi
+Delete one stored card of your team.,Takımınızın bir saklı kartını silin.,press_tr.openapi
+The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.,Takım sahibi ya da takım yöneticisi oturumdaki takımın bir saklı kartını siler (CC-P206). Press önce iyzico'ya imzalı bir DELETE /cardstorage/card isteği gönderir ve yalnız iyzico silmeyi onayladıktan sonra PTR Iyzico Stored Card kaydını kalıcı olarak kaldırır. Başka bir takımın kartı ya da bilinmeyen bir kart 403 yanıtı alır ve iyzico'ya istek gitmez. Bir kullanıcı 3600 saniyede en çok 30 saklı kart silebilir.,press_tr.openapi
+Name of the PTR Iyzico Stored Card record to remove.,Silinecek PTR Iyzico Stored Card kaydının adı.,press_tr.openapi
+The stored card was deleted at iyzico and removed from Press.,Saklı kart iyzico'da silindi ve Press'ten kaldırıldı.,press_tr.openapi
+"A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.",Takım sahibinin ya da takım yöneticisinin insan Press oturumu gereklidir veya kart oturumdaki takıma ait değildir.,press_tr.openapi
+The user reached the stored card deletion limit.,Kullanıcı saklı kart silme sınırına ulaştı.,press_tr.openapi
+"Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.",Kartla ödeme kurulmadı ya da iyzico kartı silemedi. Yöneticinin yeniden deneyebilmesi için saklı kart kaydı korundu.,press_tr.openapi

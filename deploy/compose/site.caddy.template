@@ -59,6 +59,7 @@ __PRESS_HOST__ {
 		path /api/method/site_setup.request /api/method/site_setup.progress
 		path /api/method/subscription.stop_renewal
 		path /api/method/billing.start_plan_checkout /api/method/billing.checkout_status
+		path /api/method/billing.list_stored_cards /api/method/billing.delete_stored_card
 	}
 	@press_private remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
 	handle @press_private {

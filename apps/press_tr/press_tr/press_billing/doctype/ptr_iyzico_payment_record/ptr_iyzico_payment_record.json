@@ -14,6 +14,7 @@
   "amount",
   "currency",
   "plan",
+  "store_card",
   "status",
   "token",
   "payment_page_url",
@@ -72,6 +73,14 @@
    "fieldtype": "Link",
    "options": "Site Plan",
    "description": "Plan this payment buys. Empty for a credit payment.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "store_card",
+   "label": "Store Card",
+   "fieldtype": "Check",
+   "default": "1",
+   "description": "Whether the checkout form offers card storage at iyzico.",
    "read_only": 1
   },
   {

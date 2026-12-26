@@ -435,6 +435,12 @@ class McpServerTest(unittest.TestCase):
 		self.assertEqual(self.subscription.plan, "crm-pro")
 		self.subscription.save.assert_called_once_with()
 
+	def test_site_plan_change_reports_a_missing_card(self):
+		# CC-P220: the Site rule keeps a trial plan and answers with the payment form.
+		self.site.change_plan.return_value = {"card_required": True, "plan_changed": False}
+		answer = self.tools()["change_site_plan"](site="demo.example.test", plan="business", confirm=True)
+		self.assertEqual(answer["status"], "card_required")
+
 	def test_app_plan_must_belong_to_the_app(self):
 		tools = self.tools()
 		self.frappe.docs[("Marketplace App Plan", "crm-pro")].app = "other_app"
