@@ -362,6 +362,7 @@ The MCP service account is disabled.,MCP servis hesabı devre dışı.,press_tr
 The MCP service account must be a System User.,MCP servis hesabının türü “System User” olmalıdır.,press_tr
 The MCP service account needs the System Manager role.,MCP servis hesabının “System Manager” rolü olmalıdır.,press_tr
 This network may not use the MCP server.,Bu ağ MCP sunucusunu kullanamaz.,press_tr
+The MCP service account may not see this team.,MCP servis hesabı bu takımı göremez.,press_tr
 Enter a valid record name.,Geçerli bir kayıt adı yazın.,press_tr
 {0} {1} was not found.,{0} {1} bulunamadı.,press_tr
 The plan does not belong to this app.,Bu plan bu uygulamaya ait değil.,press_tr

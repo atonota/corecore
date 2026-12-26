@@ -6,7 +6,7 @@ MCP, yapay zekâ aracının bir sunucudaki araçları çağırma yöntemidir. pr
 
 ## Sunucudaki araçlar
 
-Sunucuda sekiz araç vardır:
+Sunucuda on araç vardır:
 
 - `list_marketplace_apps`
 - `get_app_plans`
@@ -15,9 +15,19 @@ Sunucuda sekiz araç vardır:
 - `change_site_plan`
 - `get_invoices`
 - `get_upcoming_invoice`
+- `get_team`
+- `get_balance_transactions`
 - `get_agent_job_status`
 
 Üç araç siteyi ya da faturayı değiştirir. Bunlar `install_app`, `change_app_plan` ve `change_site_plan` araçlarıdır. Bu araçlar `confirm` değeri `true` değilse yalnız önizleme döndürür.
+
+## Takım araçları
+
+Dört araç bir takımın fatura bilgisini okur. Bunlar `get_invoices`, `get_upcoming_invoice`, `get_team` ve `get_balance_transactions` araçlarıdır. Dört araç da yalnız okur. Hiçbir kaydı değiştirmez.
+
+Servis hesabı yalnız izinli takımları görebilir. İzinli takımlar `press_tr_mcp_allowed_teams` site ayarındadır. Takım listede yoksa araç isteği reddeder. Liste boşsa araç her takımı reddeder.
+
+Araç yanıtındaki kişisel veri maskelidir. Örneğin `ayse@example.test` adresi `a***@example.test` olur. Telefon numarasının yalnız son iki rakamı görünür. Gizli alanların değeri `[REDACTED]` olur. Geçmiş de aynı maskeyi kullanır.
 
 ## Sunucu ne zaman isteği kabul eder
 
@@ -68,18 +78,27 @@ Geçmiş için üç kural vardır:
 
    Liste boşsa sunucu her isteği reddeder. Yanlış yazılmış bir öğe hiçbir ağa izin vermez.
 
-6. DevOps sorumlusu Press ayarında MCP'yi açar. “Press Settings” ekranında “Enable MCP” kutusunu işaretler.
-7. DevOps sorumlusu ters vekil sunucunun gerçek istemci adresini Frappe'ye ilettiğini denetler. Frappe adresi `X-Forwarded-For` başlığından okur. Başlık yanlışsa ağ izni yanlış adresi denetler.
+6. DevOps sorumlusu servis hesabının görebileceği takımları site ayarına yazar. Değer, takım adlarının listesidir:
+
+   ```bash
+   bench --site <site> set-config --parse press_tr_mcp_allowed_teams '["<takım adı>"]'
+   ```
+
+   Liste boşsa takım araçları her isteği reddeder.
+
+7. DevOps sorumlusu Press ayarında MCP'yi açar. “Press Settings” ekranında “Enable MCP” kutusunu işaretler.
+8. DevOps sorumlusu ters vekil sunucunun gerçek istemci adresini Frappe'ye ilettiğini denetler. Frappe adresi `X-Forwarded-For` başlığından okur. Başlık yanlışsa ağ izni yanlış adresi denetler.
 
 ## Doğrulama ölçütü
 
 DevOps sorumlusu şu denemeleri izinli ağdaki bir makineden yapar:
 
-1. Servis hesabının anahtarıyla `tools/list` isteği gönderin. Yanıtta sekiz aracın adı bulunmalıdır.
+1. Servis hesabının anahtarıyla `tools/list` isteği gönderin. Yanıtta on aracın adı bulunmalıdır.
 2. `install_app` aracını `confirm` olmadan çağırın. Yanıtta `"preview": true` bulunmalıdır. Sitede yeni uygulama kurulmamalıdır.
 3. Aynı isteği başka bir “System Manager” hesabıyla gönderin. Sunucu 401 yanıtı vermelidir.
 4. Aynı isteği izinli olmayan bir ağdan gönderin. Sunucu 401 yanıtı vermelidir.
-5. “PTR MCP Call” listesini açın. Her deneme için bir satır olmalıdır. Önizleme satırının durumu “Preview” olmalıdır. Reddedilen isteklerin durumu “Refused” olmalıdır.
+5. `get_invoices` aracını listede olmayan bir takım adıyla çağırın. Araç isteği reddetmelidir.
+6. “PTR MCP Call” listesini açın. Her deneme için bir satır olmalıdır. Önizleme satırının durumu “Preview” olmalıdır. Reddedilen isteklerin durumu “Refused” olmalıdır.
 
 Bir adım ölçütü karşılamazsa MCP'yi kapatın. “Enable MCP” kutusunun işaretini kaldırın. Sonra sorunu geliştirme ekibine bildirin.
 
