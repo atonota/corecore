@@ -33,6 +33,8 @@ ALL_TOOLS = {
 	"change_site_plan",
 	"get_invoices",
 	"get_upcoming_invoice",
+	"get_team",
+	"get_balance_transactions",
 	"get_agent_job_status",
 }
 
@@ -91,6 +93,7 @@ def fake_modules():
 	frappe.conf = {
 		"press_tr_mcp_service_user": SERVICE_USER,
 		"press_tr_mcp_allowed_networks": ["10.20.0.0/24"],
+		"press_tr_mcp_allowed_teams": ["team-a"],
 	}
 	frappe.users = {
 		SERVICE_USER: {"enabled": 1, "user_type": "System User", "roles": ["System Manager"]},
@@ -503,6 +506,8 @@ class McpServerTest(unittest.TestCase):
 			("change_site_plan", {"site": "demo.example.test", "plan": "business"}),
 			("get_invoices", {"team": "team-a"}),
 			("get_upcoming_invoice", {"team": "team-a"}),
+			("get_team", {"team": "team-a"}),
+			("get_balance_transactions", {"team": "team-a"}),
 			("get_agent_job_status", {"job": "job-1"}),
 		]
 		self.assertEqual({name for name, _arguments in calls}, ALL_TOOLS)

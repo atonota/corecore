@@ -3,6 +3,9 @@
 
 A tool that changes billing or a site takes `confirm`. Without `confirm=True` it changes nothing
 and returns only a preview. Every call goes through `history.recorded`.
+
+A billing tool reads one team. It first checks that the service account may see the team
+(`access.check_team`, CC-P251). Its result goes through `history.mask`, the mask of the history.
 """
 
 import contextlib
@@ -11,8 +14,8 @@ import json
 import frappe
 from frappe import _
 
-from press_tr.mcp import mcp
-from press_tr.mcp.history import recorded
+from press_tr.mcp import access, mcp
+from press_tr.mcp.history import mask, recorded
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
@@ -45,6 +48,13 @@ def _require(doctype: str, name: str) -> str:
 			frappe.DoesNotExistError,
 		)
 	return cleaned_name
+
+
+def _visible_team(team: str) -> str:
+	"""Return the team name when the service account may see the team and the team exists."""
+	cleaned_team = _clean_name(team)
+	access.check_team(cleaned_team)
+	return _require("Team", cleaned_team)
 
 
 def _is_on(flag) -> bool:
@@ -206,8 +216,8 @@ def change_site_plan(site: str, plan: str, confirm: bool = False) -> dict:
 @mcp.tool()
 @recorded
 def get_invoices(team: str, limit: int = DEFAULT_LIMIT) -> list:
-	"""List the latest invoices of a team. Read only."""
-	cleaned_team = _clean_name(team)
+	"""List the latest invoices of a team the service account may see. Read only."""
+	cleaned_team = _visible_team(team)
 	rows = frappe.get_all(
 		"Invoice",
 		filters={"team": cleaned_team},
@@ -225,24 +235,68 @@ def get_invoices(team: str, limit: int = DEFAULT_LIMIT) -> list:
 		order_by="creation desc, name desc",
 		limit_page_length=_limit(limit),
 	)
-	return _json_safe(rows)
+	return mask(_json_safe(rows))
 
 
 @mcp.tool()
 @recorded
 def get_upcoming_invoice(team: str) -> dict | None:
-	"""Show the open invoice of a team for the current period. Read only."""
-	cleaned_team = _require("Team", team)
+	"""Show the open invoice of a team the service account may see, for the current period. Read only."""
+	cleaned_team = _visible_team(team)
 	invoice = frappe.get_doc("Team", cleaned_team).get_upcoming_invoice()
 	if not invoice:
 		return None
-	return {
-		"name": invoice.name,
-		"currency": invoice.currency,
-		"total": invoice.total,
-		"period_start": str(invoice.period_start) if invoice.period_start is not None else None,
-		"period_end": str(invoice.period_end) if invoice.period_end is not None else None,
-	}
+	return mask(
+		{
+			"name": invoice.name,
+			"currency": invoice.currency,
+			"total": invoice.total,
+			"period_start": str(invoice.period_start) if invoice.period_start is not None else None,
+			"period_end": str(invoice.period_end) if invoice.period_end is not None else None,
+		}
+	)
+
+
+@mcp.tool()
+@recorded
+def get_team(team: str) -> dict:
+	"""Show the billing summary of a team the service account may see. E-mail and phone are masked. Read only."""
+	cleaned_team = _visible_team(team)
+	row = frappe.db.get_value(
+		"Team",
+		cleaned_team,
+		["name", "team_title", "enabled", "user", "billing_email", "currency", "country", "payment_mode"],
+		as_dict=True,
+	)
+	return mask(_json_safe(row or {}))
+
+
+@mcp.tool()
+@recorded
+def get_balance_transactions(team: str, limit: int = DEFAULT_LIMIT) -> list:
+	"""List the latest submitted balance transactions of a team the service account may see.
+
+	E-mail addresses and phone numbers in the result are masked. Read only.
+	"""
+	cleaned_team = _visible_team(team)
+	rows = frappe.get_all(
+		"Balance Transaction",
+		filters={"team": cleaned_team, "docstatus": 1},
+		fields=[
+			"name",
+			"type",
+			"source",
+			"amount",
+			"currency",
+			"ending_balance",
+			"description",
+			"invoice",
+			"creation",
+		],
+		order_by="creation desc, name desc",
+		limit_page_length=_limit(limit),
+	)
+	return mask(_json_safe(rows))
 
 
 @mcp.tool()
