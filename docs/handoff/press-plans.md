@@ -134,7 +134,7 @@ Hiç kur yoksa sistem faturayı engellemez. Sistem bir hata kaydı yazar. Fatura
 
 ## Başka para birimiyle fatura (CC-P337)
 
-Proje sahibi bu kuralı 26 Aralık 2026 Cumartesi günü koydu. Türk lirası dışındaki faturalar ECB kurunu kullanır. ECB, Avrupa Merkez Bankası demektir.
+Proje sahibi bu kuralı 26 Aralık 2026 Cumartesi günü koydu. Türk lirası ve ruble dışındaki faturalar ECB kurunu kullanır. ECB, Avrupa Merkez Bankası demektir.
 
 ECB her kuru bir avro karşılığı olarak yayımlar. Sistem ECB günlük dosyasındaki bütün para birimlerini kaydeder. Kayıtlar `PTR ECB Rate` kaydındadır.
 
@@ -145,7 +145,7 @@ Kurları yalnız bir yönetici elle günceller. Bunun iki yolu vardır:
 
 Zamanlanmış iş yoktur.
 
-Fatura taslaktan çıkınca sistem o günün en yeni ECB kurunu faturaya yazar. Kur 7 günden eskiyse sistem faturayı kesmez. İşi `ecb_rates.set_invoice_ecb_rate` işlevi yapar. Alanlar şunlardır:
+Fatura taslaktan çıkınca sistem ilgili bankanın geçerli kurunu faturaya yazar. Kur 7 günden eskiyse sistem faturayı kesmez. İşi `ecb_rates.set_invoice_ecb_rate` işlevi yapar. Alanlar şunlardır:
 
 - `ecb_rate`
 - `ecb_rate_date`
@@ -156,7 +156,16 @@ Kur, tarih ve kaynak sonradan değişmez. Biri bunları değiştirmeye çalış�
 
 İade ve abonelik değişikliği ilk faturanın kurunu kullanır. Bu faturayı oluşturan kod `ecb_first_invoice` alanına ilk faturanın adını yazar.
 
-ECB ruble kuru yayımlamaz. Ruble faturası istenirse sistem faturayı kesmez. Hata mesajı nedeni yazar. Ruble kaynağını proje sahibi seçecek.
+### Ruble faturası (CC-P343)
+
+Rusya Merkez Bankası (CBR) günlük ruble kurunu yayımlar. Sistem bir avronun ruble karşılığını kullanır. Günün kuru kayıtlıysa sistem bu kuru alır. Kayıt yoksa sistem bankadan o günün bültenini ister. Geçerli yanıt gelmezse sistem faturayı kesmez. Kullanıcı hata mesajında nedeni görür.
+
+Yönetici ruble kurunu iki yolla güncelleyebilir.
+
+1. Yönetici `bench --site <site> update-cbr-rate` komutunu çalıştırabilir.
+2. Yönetici `POST /api/method/press_tr.ecb_rates.refresh_rates` adresine `{"currency":"RUB"}` gönderebilir.
+
+### Türk lirası faturası
 
 Türk lirası faturasına ECB kuru yazılmaz. Bu faturalarda TCMB kuralı aynen sürer. Dolar ve lira dışındaki faturaya Türk lirası kuru yazılmaz. Bu faturaların toplamı dolar değildir.
 

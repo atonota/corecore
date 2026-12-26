@@ -494,7 +494,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/ecb_rates.py",
-      "line": 271,
+      "line": 270,
       "reason": "Requires the System Manager role before fetching and recording ECB or CBR rates."
     }
   ],
