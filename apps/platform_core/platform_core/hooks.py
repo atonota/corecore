@@ -40,6 +40,7 @@ persistent_cache_keys = [
 	"kimlik_kc_check:",
 	"kimlik_kc_refresh:",
 	"plt_support_approval:",
+	"plt_support_impersonation:",
 ]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
@@ -93,6 +94,8 @@ override_whitelisted_methods = {
 	"frappe.desk.doctype.notification_log.notification_log.mark_as_read": "platform_core.notification_inbox.mark_as_read",
 	# CC-P244: "mark all as read" marks only the signed-in member's rows and returns the new count.
 	"frappe.desk.doctype.notification_log.notification_log.mark_all_as_read": "platform_core.notification_inbox.mark_all_as_read",
+	# CC-P231: impersonation opens only inside an active scoped support session with target user consent.
+	"frappe.core.doctype.user.user.impersonate": "platform_core.api.auth.impersonate",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -153,7 +156,13 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 
 # The panel roles and profiles are not fixtures: Frappe rewrites every fixture on each migrate,
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
-fixtures = [{"dt": "Role", "filters": [["name", "=", "PLT AI Manager"]]}]
+fixtures = [
+	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session"]]]},
+	{
+		"dt": "Custom DocPerm",
+		"filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]],
+	},
+]
 
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
@@ -252,6 +261,9 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.start_link",
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
+	# CC-P231: a signed-in member grants and withdraws explicit impersonation consent for own account only.
+	"platform_core.api.auth.grant_impersonation_consent",
+	"platform_core.api.auth.revoke_impersonation_consent",
 	"platform_core.api.shell.get_bootstrap",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
@@ -419,10 +431,14 @@ doc_events = {
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
-		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
+		"before_insert": [
+			"platform_core.shell.app_modules.refuse_closed_module_insert",
+			"platform_core.identity.impersonation.guard_impersonated_write",
+		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -436,20 +452,26 @@ doc_events = {
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"before_update_after_submit": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
 		"before_rename": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
+		"after_rename": ["platform_core.identity.impersonation.audit_impersonated_rename"],
+		"on_change": ["platform_core.identity.impersonation.audit_impersonated_write"],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
+			"platform_core.identity.impersonation.audit_impersonated_delete",
 		],
 	},
 	"User": {

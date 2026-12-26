@@ -89,6 +89,10 @@ EXPECTED = {
     "platform_core.api.auth.list_linked_accounts": PANEL,
     # A support agent's browser opens the consented tenant session with a Press ticket (G-18, O-65).
     "platform_core.api.auth.start_support_session": GUEST,
+    # CC-P231: consent-bound impersonation runs only from an active scoped support session; members grant/revoke consent in the panel.
+    "platform_core.api.auth.impersonate": ADMIN,
+    "platform_core.api.auth.grant_impersonation_consent": PANEL,
+    "platform_core.api.auth.revoke_impersonation_consent": PANEL,
     # The account page links and unlinks one platform of the signed-in person (G-160, AJA-473).
     "platform_core.api.auth.start_link": PANEL,
     "platform_core.api.auth.unlink_account": PANEL,

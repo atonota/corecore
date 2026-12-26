@@ -1723,3 +1723,17 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+PLT Support Session,Destek Oturumu,
+The impersonation session could not be opened.,Temsil oturumu açılamadı.,platform_core.identity
+Support session {0} started an impersonation session on your account.,{0} destek oturumu hesabınızda bir temsil oturumu başlattı.,platform_core.identity
+This user account cannot be impersonated.,Bu kullanıcı hesabı temsil edilemez.,platform_core.identity
+A System Manager account cannot be impersonated.,Sistem yöneticisi hesabı temsil edilemez.,platform_core.identity
+Impersonation consent requires a direct user session.,Temsil rızası için doğrudan kullanıcı oturumu gerekir.,platform_core.identity
+An active support session with impersonation scope is required.,Temsil kapsamı taşıyan etkin bir destek oturumu gerekir.,platform_core.identity
+Impersonation consent duration is not valid.,Temsil rızası süresi geçerli değil.,platform_core.identity
+No active impersonation consent was found.,Etkin bir temsil rızası bulunamadı.,platform_core.identity
+Enter a valid reason for impersonation.,Temsil için geçerli bir gerekçe girin.,platform_core.identity
+Target user consent is required for impersonation.,Temsil işlemi için hedef kullanıcının rızası gerekir.,platform_core.identity
+The impersonation session has ended.,Temsil oturumu sona erdi.,platform_core.identity
+This operation is not permitted during impersonation.,Temsil sırasında bu işleme izin verilmez.,platform_core.identity
+This record type cannot be modified during impersonation.,Temsil sırasında bu kayıt türü değiştirilemez.,platform_core.identity
