@@ -17,16 +17,23 @@ SUMMARY = ("name", "subject", "status")
 
 class TicketStore(Protocol):
 	def create(self, ticket_fields: dict) -> Document: ...
-	def list_tickets(self, filters: dict) -> list[dict]: ...
+	def list_tickets(self, filters: dict, start: int) -> list[dict]: ...
 
 
 class Helpdesk:
 	def create(self, ticket_fields: dict) -> Document:
 		return frappe.get_doc({"doctype": TICKET, **ticket_fields}).insert()
 
-	def list_tickets(self, filters: dict) -> list[dict]:
+	def list_tickets(self, filters: dict, start: int) -> list[dict]:
 		# Keep Helpdesk's record permissions in addition to the tenant filters.
-		return frappe.get_list(TICKET, filters=filters, fields=list(SUMMARY), page_length=0)
+		return frappe.get_list(
+			TICKET,
+			filters=filters,
+			fields=list(SUMMARY),
+			start=start,
+			page_length=50,
+			order_by="creation desc, name desc",
+		)
 
 
 def _scope() -> dict:
@@ -64,8 +71,10 @@ class SupportService:
 			}
 		)
 
-	def list_tickets(self) -> list[dict]:
-		return self.store.list_tickets(_scope())
+	def list_tickets(self, start: int) -> list[dict]:
+		if not isinstance(start, int) or start < 0:
+			frappe.throw(_("Invalid page offset."))
+		return self.store.list_tickets(_scope(), start)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -75,5 +84,5 @@ def create_ticket(subject: str, description: str) -> Document:
 
 
 @frappe.whitelist(methods=["GET"])
-def list_tickets() -> list[dict]:
-	return SupportService(Helpdesk()).list_tickets()
+def list_tickets(start: int = 0) -> list[dict]:
+	return SupportService(Helpdesk()).list_tickets(start)

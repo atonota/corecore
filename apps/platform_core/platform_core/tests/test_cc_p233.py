@@ -33,12 +33,12 @@ class FakeHelpdesk:
 			return next(ticket for ticket in self.tickets if ticket.name == name)
 		return Ticket(store=self.tickets, **ticket_fields)
 
-	def get_list(self, doctype, *, filters, fields, **kwargs):
+	def get_list(self, doctype, *, filters, fields, start, page_length, **kwargs):
 		return [
 			Row({field: getattr(ticket, field) for field in fields})
 			for ticket in self.tickets
 			if ticket.doctype == doctype and all(getattr(ticket, k) == v for k, v in filters.items())
-		]
+		][start : start + page_length]
 
 
 def throw(message, error=ValueError):
@@ -118,6 +118,7 @@ class SupportTests(unittest.TestCase):
 		self.assertEqual(ticket.raised_by, "ada@example.test")
 		self.assertEqual(ticket.custom_platform_version, __version__)
 		self.assertEqual(self.api.list_tickets(), [created_ticket])
+		self.assertEqual(self.api.list_tickets(start=1), [])
 
 	def test_same_key_creates_one_ticket(self):
 		first = self.api.create_ticket(**self.body)
