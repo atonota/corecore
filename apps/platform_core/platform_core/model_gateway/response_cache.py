@@ -59,6 +59,10 @@ class Slot:
 		self.owner = PREFIX + _digest({"site": frappe.local.site, "user": user})
 		self.marker = self.owner + ":access"
 		self.version = access_version(user, route)
+		request_key = [request.messages, request.tools, request.schema, request.limit]
+		request_task = getattr(request, "task", "completion")
+		if request_task != "completion":
+			request_key.append(request_task)
 		self.key = ":".join(
 			(
 				self.owner,
@@ -68,7 +72,7 @@ class Slot:
 					{
 						"route": getattr(route, "name", None),
 						"provider": getattr(provider_class, "__qualname__", None),
-						"request": [request.messages, request.tools, request.schema, request.limit],
+						"request": request_key,
 					}
 				),
 			)

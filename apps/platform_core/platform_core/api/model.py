@@ -40,6 +40,14 @@ class CompletionResult(TypedDict):
 	api: str
 	template_id: NotRequired[str]
 	template_version: NotRequired[int]
+	task: NotRequired[Literal["translation"]]
+	job: NotRequired[str]
+	status: NotRequired[Literal["Draft", "Approved"]]
+	review_required: NotRequired[bool]
+	quality_score: NotRequired[float]
+	quality_threshold: NotRequired[float]
+	target_language: NotRequired[str]
+	source_language: NotRequired[str | None]
 
 
 class ResolvedUsage(TypedDict):
@@ -206,9 +214,19 @@ def complete(
 	template_id: str | None = None,
 	template_version: int | None = None,
 	template_variables: dict[str, str] | None = None,
+	task: Literal["completion", "translation"] = "completion",
+	target_language: str | None = None,
+	source_language: str | None = None,
 ) -> CompletionResult | ErrorResponse:
 	"""Generate a response through one tenant route. Provider use may incur a charge."""
-	if template_id is None and template_version is None and template_variables is None:
+	if (
+		template_id is None
+		and template_version is None
+		and template_variables is None
+		and task == "completion"
+		and target_language is None
+		and source_language is None
+	):
 		return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
 	return _respond(
 		lambda: api.complete(
@@ -220,6 +238,9 @@ def complete(
 			template_id=template_id,
 			template_version=template_version,
 			template_variables=template_variables,
+			task=task,
+			target_language=target_language,
+			source_language=source_language,
 		),
 		allow_api_key=True,
 	)

@@ -7,6 +7,7 @@ supports every capability the request needs.
 """
 
 import logging
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -21,6 +22,8 @@ TOOLS = "tools"
 JSON_SCHEMA = "json_schema"
 # A model that reads images declares this capability (CC-145).
 VISION = "vision"
+# A model that serves the machine translation task declares this capability (CC-P300).
+TRANSLATION = "translation"
 
 
 # The failure codes the gateway knows. A provider may raise only these (CC-147).
@@ -70,6 +73,18 @@ def _count(tokens):
 	return tokens is None or (type(tokens) is int and tokens >= 0)
 
 
+def _valid_quality_score(score):
+	return (
+		score is None
+		or (
+			isinstance(score, (int, float))
+			and not isinstance(score, bool)
+			and math.isfinite(score)
+			and 0.0 <= float(score) <= 1.0
+		)
+	)
+
+
 @dataclass(frozen=True)
 class ModelResult:
 	"""The one result shape that every provider returns."""
@@ -80,6 +95,7 @@ class ModelResult:
 	tool_calls: tuple = ()
 	input_tokens: int | None = None
 	output_tokens: int | None = None
+	quality_score: float | None = None
 
 	def __post_init__(self):
 		if (
@@ -88,17 +104,23 @@ class ModelResult:
 			or any(not isinstance(call, dict) for call in self.tool_calls)
 			or not _count(self.input_tokens)
 			or not _count(self.output_tokens)
+			or not _valid_quality_score(self.quality_score)
 		):
 			raise adapters.GatewayError("invalid_response")
+		if self.quality_score is not None:
+			object.__setattr__(self, "quality_score", float(self.quality_score))
 
 	def as_dict(self):
-		return {
+		payload = {
 			"api": self.api,
 			"model": self.model,
 			"text": self.text,
 			"tool_calls": [dict(call) for call in self.tool_calls],
 			"usage": {"input": self.input_tokens, "output": self.output_tokens},
 		}
+		if self.quality_score is not None:
+			payload["quality_score"] = self.quality_score
+		return payload
 
 
 def input_capabilities(request):
@@ -108,6 +130,12 @@ def input_capabilities(request):
 
 def required_capabilities(request):
 	"""Return the capabilities a parsed request needs from a provider."""
+	request_task = getattr(request, "task", "completion")
+	if request_task == TRANSLATION:
+		needed = {TRANSLATION, *input_capabilities(request)}
+		if request.tools:
+			needed.add(TOOLS)
+		return frozenset(needed)
 	needed = {TEXT, *input_capabilities(request)}
 	if request.tools:
 		needed.add(TOOLS)
@@ -140,7 +168,7 @@ class ModelProvider(ABC):
 class HttpProvider(ModelProvider):
 	"""The built-in provider. It uses the HTTP adapters of the gateway."""
 
-	capabilities = frozenset({TEXT, TOOLS, JSON_SCHEMA, VISION})
+	capabilities = frozenset({TEXT, TOOLS, JSON_SCHEMA, VISION, TRANSLATION})
 
 	def send(self, model, request, **options):
 		endpoint = self.endpoint

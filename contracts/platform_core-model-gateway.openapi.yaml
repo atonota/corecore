@@ -207,6 +207,7 @@ paths:
         Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started.
         A request with an image goes only to a model whose capabilities include vision.
         When template_id is provided, the gateway pins a published prompt template version for the entire operation, returns template_id and template_version in the response, and rejects unpublished drafts with 400 template_not_published before dispatch.
+        When task is translation, target_language is required, personal data and site-configured secret code names (model_gateway_secret_code_names) are masked before dispatch, only route models declaring translation are eligible, returned translations containing scripts, template expressions, or instructions are rejected with 400 unsafe_translation without writing a record, masks are reopened on clean translations, and a PLT AI Translation Job record is stored as Approved or left in Draft when quality_score falls below model_gateway_translation_quality_threshold.
         When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint
         whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used.
         Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region.
@@ -1143,7 +1144,8 @@ components:
                     endpoint_unavailable, gateway_unavailable, provider_unavailable, provider_timeout, preview_required, preview_invalid,
                     unknown_provider, invalid_fields, catalog_unavailable, unsupported_file, job_not_planned,
                     chunk_not_found, chunk_not_failed, unsupported_capability,
-                    region_unavailable, region_policy_invalid, template_not_published]
+                    region_unavailable, region_policy_invalid, template_not_published,
+                    unsafe_translation, invalid_translation_response]
                 fields:
                   type: array
                   description: Names of the connection fields that failed validation
@@ -1248,6 +1250,23 @@ components:
           additionalProperties:
             type: string
           description: Variable bindings substituted into braced placeholders of the pinned prompt template.
+        task:
+          type: string
+          enum: [completion, translation]
+          default: completion
+          description: Gateway task to run. Selecting translation requires target_language, masks personal data and secret code names before dispatch, and enforces output safety and the site quality threshold.
+        source_language:
+          type: string
+          minLength: 2
+          maxLength: 35
+          pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
+          description: Optional BCP 47 language tag of the source text when task is translation.
+        target_language:
+          type: string
+          minLength: 2
+          maxLength: 35
+          pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
+          description: Target BCP 47 language tag required when task is translation.
     Result:
       type: object
       required: [text, tool_calls, usage, model, api]
@@ -1287,6 +1306,36 @@ components:
           type: integer
           minimum: 1
           description: Published prompt template version pinned and executed for this completion.
+        task:
+          type: string
+          enum: [translation]
+          description: Present as translation when the gateway executed the masked machine translation task.
+        job:
+          type: string
+          description: PLT AI Translation Job document name persisted for a safe machine translation.
+        status:
+          type: string
+          enum: [Draft, Approved]
+          description: Review state of the translation job; Draft when quality_score is below quality_threshold.
+        review_required:
+          type: boolean
+          description: True when quality_score is below the site quality_threshold and awaits post-editing review.
+        quality_score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Quality score between 0 and 1 reported for the machine translation.
+        quality_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Minimum quality score configured on this site to approve a translation automatically.
+        source_language:
+          type: [string, 'null']
+          description: Source BCP 47 language tag supplied for a translation task, or null when omitted.
+        target_language:
+          type: string
+          description: Target BCP 47 language tag of a translation task.
     FieldDefinition:
       type: object
       additionalProperties: false

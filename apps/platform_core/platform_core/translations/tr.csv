@@ -1575,3 +1575,35 @@ Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Task,Görev,PLT AI Route
+Gateway task served by this route: completion or translation.,Bu yolun sunduğu geçit görevi: tamamlama ya da çeviri.,PLT AI Route
+Select a valid gateway task.,Geçerli bir geçit görevi seçin.,PLT AI Route
+PLT AI Translation Job,Yapay Zekâ Çeviri İşi,
+"Stores masked machine translation jobs, quality scores, and human review state.","Maskeli makine çevirisi işlerini, kalite puanlarını ve insan inceleme durumunu saklar.",PLT AI Translation Job
+Route,Yol,PLT AI Translation Job
+Route used to dispatch the machine translation request.,Makine çevirisi isteğini iletmek için kullanılan yol.,PLT AI Translation Job
+Source Language,Kaynak Dil,PLT AI Translation Job
+Optional BCP 47 language tag of the source text.,Kaynak metnin isteğe bağlı BCP 47 dil etiketi.,PLT AI Translation Job
+Target Language,Hedef Dil,PLT AI Translation Job
+Target BCP 47 language tag requested for the translation.,Çeviri için istenen hedef BCP 47 dil etiketi.,PLT AI Translation Job
+Review Status,İnceleme Durumu,PLT AI Translation Job
+"Review status of the translation job: Draft when awaiting review, or Approved.","Çeviri işinin inceleme durumu: inceleme beklerken Taslak ya da Onaylandı.",PLT AI Translation Job
+Draft,Taslak,PLT AI Translation Job
+Approved,Onaylandı,PLT AI Translation Job
+Review Required,İnceleme Gerekli,PLT AI Translation Job
+Whether the translation fell below the quality threshold and awaits human review.,Çevirinin kalite eşiğinin altında kalıp insan incelemesi bekleyip beklemediği.,PLT AI Translation Job
+Quality Score,Kalite Puanı,PLT AI Translation Job
+Quality score between 0 and 1 reported for this machine translation.,Bu makine çevirisi için bildirilen 0 ile 1 arasındaki kalite puanı.,PLT AI Translation Job
+Quality Threshold,Kalite Eşiği,PLT AI Translation Job
+Minimum quality score required on this site to pass without human review.,Bu sitede insan incelemesi olmadan geçmek için gereken en düşük kalite puanı.,PLT AI Translation Job
+Source Text,Kaynak Metin,PLT AI Translation Job
+Original source text submitted for machine translation.,Makine çevirisi için gönderilen özgün kaynak metin.,PLT AI Translation Job
+Translated Text,Çevrilmiş Metin,PLT AI Translation Job
+Unmasked translation text produced by the model gateway.,Model geçidinin ürettiği maskesi geri açılmış çeviri metni.,PLT AI Translation Job
+Enter a valid source language tag.,Geçerli bir kaynak dil etiketi girin.,PLT AI Translation Job
+Enter a valid target language tag.,Geçerli bir hedef dil etiketi girin.,PLT AI Translation Job
+Select a valid translation review status.,Geçerli bir çeviri inceleme durumu seçin.,PLT AI Translation Job
+Quality score must be between 0 and 1.,Kalite puanı 0 ile 1 arasında olmalıdır.,PLT AI Translation Job
+Quality threshold must be between 0 and 1.,Kalite eşiği 0 ile 1 arasında olmalıdır.,PLT AI Translation Job
+Enter source text.,Kaynak metni girin.,PLT AI Translation Job
+Enter translated text.,Çevrilmiş metni girin.,PLT AI Translation Job
