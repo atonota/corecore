@@ -500,14 +500,11 @@ class FrappeAccountActions:
 			}
 		)
 		extension.insert()
+		# The billing role has no submit right on this DocType, so desk and REST calls cannot activate
+		# an extension. Only this endpoint submits it, after its operator check, as Press staff would.
 		# Press PaymentDueExtension.on_submit sets Team.extend_payment_due_suspension.
-		previous = extension.flags.ignore_permissions
-		# ignore-permissions: the billing role has no submit right, so desk and REST cannot activate an extension; only this authorized endpoint submits it after its checks and comments.
-		extension.flags.ignore_permissions = True
-		try:
+		with self.as_press_job():
 			extension.submit()
-		finally:
-			extension.flags.ignore_permissions = previous
 		return extension
 
 	def mark_invoice_uncollectible(self, invoice_document) -> None:
@@ -517,11 +514,12 @@ class FrappeAccountActions:
 
 	@contextmanager
 	def as_press_job(self):
-		"""Run a Press site action with the rights of the Press job that normally runs it.
+		"""Run a Press action with the rights of the Press job or staff user that normally runs it.
 
 		Press runs Team.suspend_sites from its own scheduled job as Administrator. Site.suspend and
 		Site.unsuspend then save the Site and insert Site Activity and Agent Job rows, which the billing
-		role cannot write. The caller is authorized before this block, and the session is restored after.
+		role cannot write. A Payment Due Extension is submitted by Press staff. The caller is authorized
+		before this block, and the session is restored after.
 		"""
 		previous_session = self._framework.session.copy()
 		self._framework.set_user("Administrator")

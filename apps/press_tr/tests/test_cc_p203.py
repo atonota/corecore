@@ -127,6 +127,10 @@ class FakePressOpsSite(billing_fixture.FakePressBillingSite):
 		self.failing_sites: set[str] = set()
 		self.locked_teams: list[str] = []
 
+	def has_permission(self, doctype: str, ptype: str = "read", doc=None) -> bool:
+		# Frappe grants every permission to Administrator.
+		return self.user == "Administrator" or super().has_permission(doctype, ptype, doc=doc)
+
 	def get_doc(self, doctype_or_mapping, name: str | None = None, for_update: bool = False):
 		if isinstance(doctype_or_mapping, dict):
 			return FakeOpsDocument(self, copy.deepcopy(doctype_or_mapping))
