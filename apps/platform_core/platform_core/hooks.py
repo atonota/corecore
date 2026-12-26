@@ -183,6 +183,10 @@ ai_write_closed_doctypes = [
 	"PLT Tenant Branding",
 	# AJA-5886: the Panel path switch of a SaaS owner changes only by a System Manager in the desk.
 	"PLT SaaS Connection",
+	# CC-P175: issued invoices and refund ledgers are immutable records written only by the billing services.
+	"PLT Tax Invoice",
+	"PLT Tax Refund",
+	"PLT Subscription Refund",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
