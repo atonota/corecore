@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "dcfd227baab73ed582d97aeedba7f0c1e5ada610d4a459064a2b58221b750f8e",
+      "reviewNote": "26 Aralık 2026 Cumartesi günü CC-P278 için değişen dosyaları inceledim. identity/user_admin.py dosyasına sdk.idn içe aktarma satırı eklendi. Kayıtlı ignore-permissions satırı 258'den 259'a kaydı. Kontrol ve kod aynı kaldı. provisioning.py, domain_ownership.py, notification_email.py ve sdk/idn.py dosyalarında yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -700,7 +700,7 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 258,
+          "line": 259,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {
