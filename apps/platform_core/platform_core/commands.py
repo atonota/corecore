@@ -104,4 +104,30 @@ def sync_commercial_consents(context):
 	click.echo(f"Updated {count} consent records.")
 
 
-commands = [export_organization_memberships, deliver_audit_events, verify_audit_chain, sync_commercial_consents]
+@click.command("count-unnormalized-text")
+@click.option("--doctype", default=None, help="Scan only one DocType. Omit to scan all site DocTypes.")
+@pass_context
+def count_unnormalized_text(context, doctype=None):
+	"""Count stored plain-text fields and legacy records outside Unicode NFC (CC-P254).
+
+	The same report comes from `platform_core.api.meta.count_unnormalized_text`. The command only
+	reads the site. It changes no record and prints no stored field text.
+	"""
+	from platform_core.shell import text_normalization
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = text_normalization.count_unnormalized_text_report(doctype=doctype)
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(report, sort_keys=True))
+
+
+commands = [
+	export_organization_memberships,
+	deliver_audit_events,
+	verify_audit_chain,
+	sync_commercial_consents,
+	count_unnormalized_text,
+]

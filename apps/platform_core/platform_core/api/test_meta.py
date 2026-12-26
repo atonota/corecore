@@ -450,6 +450,26 @@ class TestMetadataHTTP(ShellHTTPFixture):
 				{"valid": True, "errors": []},
 			)
 
+	def test_count_unnormalized_text_guest_denied(self):
+		path = "/api/method/platform_core.api.meta.count_unnormalized_text"
+		self.assertEqual(self.request(path)[0], 403)
+
+	def test_count_unnormalized_text_foreign_data_denied(self):
+		path = "/api/method/platform_core.api.meta.count_unnormalized_text"
+		self.assertEqual(self.request(path, self.reader_sid)[0], 403)
+		self.assertEqual(self.request(path, self.desk_sid)[0], 403)
+
+	def test_system_manager_can_count_unnormalized_text(self):
+		path = "/api/method/platform_core.api.meta.count_unnormalized_text"
+		request = Request.from_values(path=path)
+		with (
+			patch.object(frappe.local, "request", request, create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "form_dict", frappe._dict({"doctype": DOCTYPE})),
+		):
+			report = frappe.get_attr("platform_core.api.meta.count_unnormalized_text")(doctype=DOCTYPE)
+			self.assertEqual(report, {"field_count": 0, "record_count": 0, "fields": []})
+
 	def test_website_user_can_call_allowlisted_identity_method(self):
 		method = "frappe.auth.get_logged_user"
 		for path in (
