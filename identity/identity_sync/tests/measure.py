@@ -32,6 +32,7 @@ import urllib.request
 from collections.abc import Callable, Sequence
 
 from identity_sync.auth import TokenRejected
+from identity_sync.deletion_ledger import DeletionLedgerEntry
 from identity_sync.events import Event
 from identity_sync.server import make_server
 
@@ -274,6 +275,30 @@ class _Bench:
         body = {"dry_run": False, "preview_digest": preview["preview_digest"], "approval_id": self.fresh("onay")}
         return self.call("POST", "/v1/dead-letters/replay", body, OPERATOR)
 
+    def preview_deletion_replay(self) -> Callable[[], int]:
+        return self.call("POST", "/v1/deletions/replay", {"dry_run": True, "since": "2026-11-18T00:00:00Z"}, OPERATOR)
+
+    def execute_deletion_replay(self) -> Callable[[], int]:
+        subject = self.fresh("ledger-gone")
+        self.add_account(subject)
+        self.stack.app.ledger.record(
+            DeletionLedgerEntry(
+                issuer=self.issuer,
+                subject=subject,
+                team="tenant1",
+                deleted_at="2026-11-18T03:33:20Z",
+            )
+        )
+        since = "2026-11-18T00:00:00Z"
+        _status, preview = self.request("POST", "/v1/deletions/replay", {"dry_run": True, "since": since}, OPERATOR)
+        body = {
+            "dry_run": False,
+            "since": since,
+            "preview_digest": preview["preview_digest"],
+            "approval_id": self.fresh("onay"),
+        }
+        return self.call("POST", "/v1/deletions/replay", body, OPERATOR)
+
     def open_operation(self) -> str:
         operation_id = self.fresh("op")
         self.stack.app.store.operation_begin(operation_id, "invite_user", ORG_ID, ["keycloak.create_user"])
@@ -311,7 +336,13 @@ class _Bench:
 
 
 # One approved plan runs at a time on these endpoints. See `_measure`.
-ONE_AT_A_TIME = frozenset({"POST /v1/reconcile (execute)", "POST /v1/dead-letters/replay (execute)"})
+ONE_AT_A_TIME = frozenset(
+    {
+        "POST /v1/reconcile (execute)",
+        "POST /v1/dead-letters/replay (execute)",
+        "POST /v1/deletions/replay (execute)",
+    }
+)
 
 
 def _measure(
@@ -378,7 +409,7 @@ def run(
     write_limit_ms: float = WRITE_LIMIT_MS,
 ) -> dict[str, object]:
     # Every row costs samples + concurrency requests. A row with an execute form costs a preview too.
-    bench = _Bench(users, requests_needed=25 * (samples + concurrency))
+    bench = _Bench(users, requests_needed=30 * (samples + concurrency))
     try:
         store = bench.stack.app.store
         plan: list[tuple[str, str, Callable[[], Callable[[], int]]]] = [
@@ -389,6 +420,7 @@ def run(
             ("GET /v1/login-providers", "read", bench.login_providers),
             ("POST /v1/linked-accounts", "read", bench.linked_accounts),
             ("GET /v1/deletion-outcomes", "read", bench.list_deletion_outcomes),
+            ("POST /v1/deletions/replay (preview)", "read", bench.preview_deletion_replay),
         ]
         rows = [{"endpoint": name, "kind": kind, **_measure(prepare, samples, concurrency)} for name, kind, prepare in plan]
         # The two list endpoints and the replay preview are measured on a filled queue and journal.
@@ -405,6 +437,7 @@ def run(
             store.remove_dead_letter(letter.event.id)
         writes = [
             ("POST /v1/dead-letters/replay (execute)", "write", bench.execute_replay),
+            ("POST /v1/deletions/replay (execute)", "write", bench.execute_deletion_replay),
             ("POST /v1/operations/{operation_id}/resolve", "write", bench.resolve_operation),
             ("POST /v1/events", "write", bench.event),
             ("POST /v1/invitations (execute)", "write", bench.execute_invitation),

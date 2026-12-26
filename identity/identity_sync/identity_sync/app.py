@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from identity_sync.config import Settings
+from identity_sync.deletion_ledger import DeletionLedger
 from identity_sync.keycloak_admin import KeycloakAdmin, snapshot_from_user
 from identity_sync.mapping import Action, Organization, digest_of
 from identity_sync.pipeline import PreviewChanged, Processor, plan_digest
@@ -52,6 +53,7 @@ class App:
     press: PressClient
     tenant_client: TenantClient
     processor: Processor
+    ledger: DeletionLedger = field(default_factory=lambda: DeletionLedger(":memory:"))
 
     @property
     def digest_key(self) -> bytes:
@@ -124,6 +126,7 @@ class App:
 
     def close(self) -> None:
         self.store.close()
+        self.ledger.close()
 
 
 def build_app(
@@ -136,6 +139,7 @@ def build_app(
         settings.token_url, settings.client_id, settings.client_secret, timeout=settings.http_timeout
     )
     store = Store(settings.db_path, clock=clock, lock_timeout=settings.lock_timeout)
+    ledger = DeletionLedger(settings.resolved_ledger_path, lock_timeout=settings.lock_timeout)
     keycloak = KeycloakAdmin(
         settings.keycloak_base_url,
         settings.realm,
@@ -158,7 +162,8 @@ def build_app(
         tenant_client=tenant_client,
         store=store,
         digest_key=settings.digest_key.encode("utf-8"),
+        ledger=ledger,
         sleep=sleep,
         anonymize_timeout=settings.anonymize_timeout,
     )
-    return App(settings, store, keycloak, press, tenant_client, processor)
+    return App(settings, store, keycloak, press, tenant_client, processor, ledger)

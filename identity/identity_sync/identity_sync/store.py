@@ -28,7 +28,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -196,6 +196,9 @@ class Store:
         if self._lock_fd is not None:
             os.close(self._lock_fd)
             self._lock_fd = None
+
+    def clock_time(self) -> float:
+        return self._clock()
 
     @contextmanager
     def work_lock(self) -> Iterator[None]:
@@ -472,7 +475,44 @@ class Store:
             )
             return cursor.rowcount == 1
 
-    def mark_processed(self, event_id: str, status: str, *, forget_subject: str | None = None) -> None:
+    def _outcomes_by_team(self, job_id: str, subject: str) -> dict[str, int]:
+        member_teams = [
+            str(team_row[0])
+            for team_row in self._db.execute(
+                "SELECT DISTINCT team FROM team_memberships WHERE subject = ?",
+                (subject,),
+            ).fetchall()
+        ]
+        pending_rows = self._db.execute(
+            "SELECT COALESCE(t.team, p.team), p.deleted_count "
+            "FROM pending_deletion_teams AS p "
+            "LEFT JOIN tenant_teams AS t ON t.organization_alias = p.team "
+            "WHERE p.job_id = ?",
+            (job_id,),
+        ).fetchall()
+        outcomes_by_team: dict[str, int] = {}
+        for team_name in member_teams:
+            outcomes_by_team[team_name] = 1
+        for resolved_team, deleted_count in pending_rows:
+            team_key = str(resolved_team)
+            if not member_teams or team_key in outcomes_by_team:
+                outcomes_by_team[team_key] = max(outcomes_by_team.get(team_key, 0), int(deleted_count))
+        return outcomes_by_team
+
+    def resolved_deletion_teams(self, job_id: str, subject: str) -> list[str]:
+        """Return sorted team names linked to `subject` or recorded during deletion job `job_id`."""
+        with self._db_lock:
+            return sorted(self._outcomes_by_team(job_id, subject))
+
+    def mark_processed(
+        self,
+        event_id: str,
+        status: str,
+        *,
+        forget_subject: str | None = None,
+        completed_at: float | None = None,
+        seed_teams: Sequence[str] = (),
+    ) -> None:
         """Count the event as processed and take it out of the queue. One transaction.
 
         `forget_subject`: the account of this user is deleted. In the same transaction every
@@ -480,7 +520,7 @@ class Store:
         queued event of that user. Either the job is finished and no record names the user, or
         neither happened and a retry does both. A finished job can never leave the id behind.
         """
-        now = self._clock()
+        now = self._clock() if completed_at is None else completed_at
         with self._transaction(bound="record"):
             self._db.execute(
                 "INSERT OR IGNORE INTO processed_events (event_id, status, processed_at) VALUES (?, ?, ?)",
@@ -489,27 +529,11 @@ class Store:
             self._db.execute("DELETE FROM dead_letters WHERE event_id = ?", (event_id,))
             self._db.execute("DELETE FROM job_repeats WHERE job_id = ?", (event_id,))
             if forget_subject:
-                member_teams = [
-                    str(team_row[0])
-                    for team_row in self._db.execute(
-                        "SELECT DISTINCT team FROM team_memberships WHERE subject = ?",
-                        (forget_subject,),
-                    ).fetchall()
-                ]
-                pending_rows = self._db.execute(
-                    "SELECT COALESCE(t.team, p.team), p.deleted_count "
-                    "FROM pending_deletion_teams AS p "
-                    "LEFT JOIN tenant_teams AS t ON t.organization_alias = p.team "
-                    "WHERE p.job_id = ?",
-                    (event_id,),
-                ).fetchall()
-                outcomes_by_team: dict[str, int] = {}
-                for team_name in member_teams:
-                    outcomes_by_team[team_name] = 1
-                for resolved_team, deleted_count in pending_rows:
-                    team_key = str(resolved_team)
-                    if not member_teams or team_key in outcomes_by_team:
-                        outcomes_by_team[team_key] = max(outcomes_by_team.get(team_key, 0), int(deleted_count))
+                outcomes_by_team = self._outcomes_by_team(event_id, forget_subject)
+                if not outcomes_by_team:
+                    for seeded_team in seed_teams:
+                        if seeded_team:
+                            outcomes_by_team[seeded_team] = 1
                 deleted_timestamp = _utc_timestamp(now)
                 for team_name in sorted(outcomes_by_team):
                     self._db.execute(
