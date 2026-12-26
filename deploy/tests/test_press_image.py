@@ -408,6 +408,8 @@ class StackServesPress(unittest.TestCase):
         # CC-P173: a team admin starts a plan payment and reads its status.
         "/api/method/billing.start_plan_checkout",
         "/api/method/billing.checkout_status",
+        # CC-P212: a team admin downloads the approved e-invoice PDF.
+        "/api/method/billing.invoice_pdf",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",

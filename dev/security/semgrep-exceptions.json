@@ -55,10 +55,11 @@
     "apps/press_tr/press_tr/press_identity/team_invitations.py",
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/entitlement.py",
-    "apps/press_tr/press_tr/press_identity/organization_closure.py"
+    "apps/press_tr/press_tr/press_identity/organization_closure.py",
+    "apps/press_tr/press_tr/e_invoice.py"
   ],
-  "sha256": "337b813f29988d76aae8bf04fe0c22d9f726d7739d097115cc404989dd19a4b0",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı.",
+  "sha256": "ac15e8148df4345ee3e36688cf28ffa9f575f41a7dfa39efa9dbe0e88142dbc0",
+  "reviewNote": "CC-P212 on task/cc-p212, 26 Aralık 2026. apps/press_tr/press_tr/api/billing.py gained the e-invoice result endpoint (line 161) and the e-invoice PDF endpoint (line 172) at the end of the file, ten lines of module notes and constants, and e_invoice in one existing import line. The reviewed iyzico_webhook, start_plan_checkout and get_checkout_status statements moved from lines 38, 53 and 77 to 48, 63 and 87 and are unchanged. Added apps/press_tr/press_tr/e_invoice.py with one reviewed File insert at line 143. apps/press_tr/press_tr/hooks.py and apps/press_tr/press_tr/press_identity/request_policy.py gained one public name, one guest tenant method and one customer method, with no Semgrep finding. No other exception changed. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -183,20 +184,32 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 38,
+      "line": 48,
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 53,
+      "line": 63,
       "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details and amount fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 77,
+      "line": 87,
       "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the conversation_id field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The payment is looked up by name and the session team together, so a payment of another team is not found. The call only reads."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 161,
+      "reason": "CC-P212. The operations site calls this endpoint over the private network without a Press session; it is a tenant method in GUEST_METHODS and stays off the customer edge. e_invoice.record_result first requires the press_e_invoice_result_secret setting (at least 32 characters) and then the X-PTR-Signature HMAC-SHA256 over the X-PTR-Timestamp value, a dot and the raw body, compared with hmac.compare_digest. A timestamp more than 300 seconds away is refused. A missing or wrong signature gets 401 before the body or any record is read. The body is checked field by field and the invoice row is locked before the write. A per-IP rate_limit of 120 requests in 60 seconds sits below the decorator."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 172,
+      "reason": "CC-P212. team_admin() requires a signed-in human identity, a matching CSRF token and only the invoice field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. e_invoice.approved_pdf looks the invoice up by name, the session team and the Approved GIB status together, so an invoice of another team is not found. The call only reads."
     },
     {
       "rule": "frappe-missing-permission",
@@ -383,6 +396,12 @@
       "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
       "line": 199,
       "reason": "A verified Identity Sync closure writes the internal closure record of the team it closed (CC-30). Only System Manager can read the record."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/e_invoice.py",
+      "line": 143,
+      "reason": "CC-P212. _attach inserts the private PDF or XML File of one invoice only inside record_result, after verify() checked the operations site HMAC signature and the timestamp and after read_result checked the body. The caller has no session, so no user permission applies. The file is private (is_private 1) and attached to that Invoice only."
     }
   ],
   "additionalReviews": [
