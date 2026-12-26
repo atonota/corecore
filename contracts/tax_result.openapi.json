@@ -675,6 +675,38 @@
           "TAX_SERVICE_TIMEOUT"
         ]
       },
+      "withholding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "rate",
+          "seller_tax",
+          "buyer_tax",
+          "payable"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "vat",
+              "income"
+            ]
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^(0\\.0*[1-9][0-9]*|1(\\.0+)?)$"
+          },
+          "seller_tax": {
+            "$ref": "#/components/schemas/money"
+          },
+          "buyer_tax": {
+            "$ref": "#/components/schemas/money"
+          },
+          "payable": {
+            "$ref": "#/components/schemas/money"
+          }
+        }
+      },
       "line": {
         "type": "object",
         "additionalProperties": false,
@@ -700,6 +732,9 @@
           },
           "net": {
             "$ref": "#/components/schemas/money"
+          },
+          "withholding": {
+            "$ref": "#/components/schemas/withholding"
           },
           "tax_rate": {
             "oneOf": [
@@ -750,6 +785,16 @@
           }
         },
         "allOf": [
+          {
+            "if": {
+              "required": ["withholding"]
+            },
+            "then": {
+              "properties": {
+                "tax_status": { "const": "calculated" }
+              }
+            }
+          },
           {
             "if": {
               "properties": {
