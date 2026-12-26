@@ -660,6 +660,18 @@ class SiteCheck(unittest.TestCase):
         self.assertIn(self.SITE, problems[0])
         self.assertIn("keycloak_client_secret", problems[0])
 
+    def test_cc_p180_c_missing_company_setting_stops_deployment(self):
+        # CC-P180: a Keycloak-only site without its company would open sessions without a membership check.
+        self.assertIn("keycloak_organization_id", required("tenant-site"))
+        for env in ("rc", "prod"):
+            with self.subTest(env=env):
+                report = self.complete()
+                report["set"] = sorted(set(report["set"]) | {"identity_keycloak_only"})
+                report["set"].remove("keycloak_organization_id")
+                problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], env)
+                self.assertEqual(
+                    problems, [f"site {self.SITE}, site_config.json: keycloak_organization_id (missing)"])
+
     def test_missing_site_is_refused_after_the_first_install(self):
         problems = settings.check_sites(SETTINGS, {}, [self.SITE], "alpha")
         self.assertTrue(any("does not exist" in line for line in problems), problems)
