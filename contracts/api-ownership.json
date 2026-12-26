@@ -2350,6 +2350,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.work_calendar.import_work_calendar",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/work_calendar.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.app_modules.preview_module_removal",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/app_modules.py",

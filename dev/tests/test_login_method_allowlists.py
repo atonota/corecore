@@ -266,6 +266,9 @@ EXPECTED = {
     # CC-193 table import preview. A desk user with create permission on the type calls it.
     # It writes nothing and stays off the Website User list.
     "platform_core.api.table_import.preview_table": ADMIN,
+    # CC-P261 work calendar import. A desk user with write permission on "PLT Work Calendar" calls it.
+    # It stays off the Website User list.
+    "platform_core.api.work_calendar.import_work_calendar": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
