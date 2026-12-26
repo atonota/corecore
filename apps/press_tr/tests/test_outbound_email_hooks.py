@@ -31,6 +31,8 @@ class FakeCache:
 
 def fake_frappe(conf=None, in_test=False, testing_email=False):
 	module = types.ModuleType("frappe")
+	module.db = Mock()
+	module.db.exists.return_value = False
 	module.conf = conf or {}
 	module.local = types.SimpleNamespace(site="tenant-a.example.test")
 	module.in_test = in_test

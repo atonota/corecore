@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: platform_core identity endpoints
-  version: 0.8.0
+  version: 0.9.0
   summary: Endpoints for Keycloak sign-in, callback, sign-out and user sync.
   description: |
     This contract describes the identity endpoints of the `platform_core` app.
@@ -104,6 +104,14 @@ tags:
       The verification inbox endpoint (G-164) is the one exception: the provider calls it without a session.
   - name: company-address
     description: Company addresses of applications (CC-69). The session must hold the “System Manager” role.
+  - name: terms
+    description: |
+      Terms of use acceptance (CC-P215). The record shape is `contracts/terms_acceptance.schema.json`.
+      A user with a Keycloak identity link who has not accepted the current version gets 403 on panel pages and API calls.
+  - name: consent
+    description: |
+      Measurement consent of a visitor or a user (CC-P216, G-154). A visitor without a session may call these endpoints.
+      The consent screen is not in this repository. It calls these endpoints.
 
 x-site-settings:
   description: |
@@ -111,6 +119,10 @@ x-site-settings:
     The `iss` value is `<keycloak_public_url>/realms/<keycloak_realm>`.
     The key list address is `<keycloak_internal_url or keycloak_public_url>/realms/<keycloak_realm>/protocol/openid-connect/certs`.
   settings:
+    - key: measurement_vendor_urls
+      example: {performance: "https://measure.example.test/collect"}
+      required: false
+      note: Maps a consent purpose to the HTTPS address of its measurement vendor (CC-P216). Without an address the server sends no event for that purpose.
     - key: mcp_oauth_enabled
       example: false
       required: false
@@ -676,13 +688,17 @@ paths:
         A Press support agent gets a single-use ticket from Press. The ticket lives for 60 seconds.
         This endpoint sends the ticket and this site's name to Press over the private network.
         Press checks the customer consent again and returns a session key bound to this site.
-        The endpoint opens a session for the `support_session_user` site setting.
+        The endpoint opens a session for the `support_session_user` site setting and persists an
+        append-only `PLT Support Session` audit record carrying the consent version, the operator's
+        verified `iss` and `sub`, the operator's Keycloak session identifier, the approved record
+        scope and the start time.
         That user must exist, be enabled and hold neither `Administrator` nor `System Manager`.
         An Administrator session needs its own consent and is not opened here.
         The browser never receives the Press session key.
 
         Every later request of that user is checked with Press again.
-        Expiry, revocation, a transferred site or an unreachable Press ends the session with 403.
+        Expiry, revocation, a transferred site or an unreachable Press records the end time on
+        the `PLT Support Session` audit record and ends the session with 403.
         The check runs as an auth hook after the credential hooks.
         The support user may use only its cookie session.
         A request with an `Authorization` header gets 403. So does `frappe.realtime.get_user_info`.
@@ -1141,6 +1157,291 @@ paths:
         "429":
           $ref: "#/components/responses/IstekSiniri"
 
+  /platform_core.api.profile.get_my_profile:
+    get:
+      tags: [login]
+      operationId: getMyProfile
+      summary: Reads the signed-in user's own profile.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        The reply carries the name, the profile image, the language and the time zone.
+        The e-mail is read only. Keycloak owns it.
+        `account_url` is Keycloak's account page. Passwords and sessions change only there.
+        The reply carries `Cache-Control: private, no-store`. The limit is 120 requests per minute per user.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: user
+          in: query
+          required: false
+          description: Optional. Only the session user's own name is accepted. Another name returns 403.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The profile of the session user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [user, email, first_name, last_name, full_name, user_image, language, time_zone, account_url]
+                    additionalProperties: false
+                    properties:
+                      user: {type: string}
+                      email:
+                        type: string
+                        description: Read only. Keycloak owns the e-mail.
+                      first_name: {type: string}
+                      last_name: {type: [string, "null"]}
+                      full_name: {type: string}
+                      user_image: {type: [string, "null"]}
+                      language: {type: [string, "null"]}
+                      time_zone: {type: [string, "null"]}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.profile.update_my_profile:
+    post:
+      tags: [login]
+      operationId: updateMyProfile
+      summary: Changes the signed-in user's own name, profile image, language and time zone.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        The checks run in this order: session, person, fields. So another person's profile is 403, never 400.
+        Only five fields change: `first_name`, `last_name`, `user_image`, `language` and `time_zone`.
+        Send at least one of them. A missing field keeps its value.
+        An `email` field returns 400 and `EmailChangeNotAllowed`. The e-mail changes only in Keycloak.
+        Nothing is saved when one field is refused.
+        `language` must be an open language of `contracts/locales.json`, for example `tr` or `en-GB`.
+        `time_zone` must be an IANA time zone name, for example `Europe/Istanbul`.
+        `user_image` is a file address of this site that starts with `/files/` or `/private/files/`. An empty value removes it.
+        The reply has the `get_my_profile` shape.
+        The limit is 30 requests per minute per user.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                user:
+                  type: string
+                  description: Optional. Only the session user's own name is accepted. Another name returns 403.
+                first_name: {type: string, minLength: 1, maxLength: 140, description: First name. Required to be non-empty when sent.}
+                last_name: {type: [string, "null"], maxLength: 140, description: Last name. An empty value removes it.}
+                user_image: {type: [string, "null"], maxLength: 1000, description: File address of this site. An empty value removes it.}
+                language: {type: string, description: An open language, for example `tr`.}
+                time_zone: {type: string, description: An IANA time zone, for example `Europe/Istanbul`.}
+      responses:
+        "200":
+          description: The profile is saved. The reply is the new profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [user, email, first_name, last_name, full_name, user_image, language, time_zone, account_url]
+                    additionalProperties: false
+                    properties:
+                      user: {type: string}
+                      email:
+                        type: string
+                        description: Read only. Keycloak owns the e-mail.
+                      first_name: {type: string}
+                      last_name: {type: [string, "null"]}
+                      full_name: {type: string}
+                      user_image: {type: [string, "null"]}
+                      language: {type: [string, "null"]}
+                      time_zone: {type: [string, "null"]}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: |
+            A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+            An `email` field gives `EmailChangeNotAllowed`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.profile.get_my_notification_settings:
+    get:
+      tags: [login]
+      operationId: getMyNotificationSettings
+      summary: Reads the signed-in user's own notification settings.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        The switches are Frappe's `Notification Settings` of the user. An unset switch counts as on.
+        A new user has no record yet. Frappe creates it with its defaults on the first read.
+        The reply carries `Cache-Control: private, no-store`. The limit is 120 requests per minute per user.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: user
+          in: query
+          required: false
+          description: Optional. Only the session user's own name is accepted. Another name returns 403.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The notification switches of the session user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, enable_email_notifications, enable_email_mention, enable_email_assignment, enable_email_threads_on_assigned_document, enable_email_event_reminders, enable_email_share, account_url]
+                    additionalProperties: false
+                    properties:
+                      enabled: {type: boolean}
+                      enable_email_notifications: {type: boolean}
+                      enable_email_mention: {type: boolean}
+                      enable_email_assignment: {type: boolean}
+                      enable_email_threads_on_assigned_document: {type: boolean}
+                      enable_email_event_reminders: {type: boolean}
+                      enable_email_share: {type: boolean}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.profile.update_my_notification_settings:
+    post:
+      tags: [login]
+      operationId: updateMyNotificationSettings
+      summary: Changes the signed-in user's own notification settings.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        Send at least one switch. Each value is `true` or `false`. A missing switch keeps its value.
+        Nothing is saved when one value is refused.
+        The reply has the `get_my_notification_settings` shape.
+        The limit is 30 requests per minute per user.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                user:
+                  type: string
+                  description: Optional. Only the session user's own name is accepted. Another name returns 403.
+                enabled: {type: boolean, description: "Frappe Notification Settings switch `enabled`."}
+                enable_email_notifications: {type: boolean, description: "Frappe Notification Settings switch `enable_email_notifications`."}
+                enable_email_mention: {type: boolean, description: "Frappe Notification Settings switch `enable_email_mention`."}
+                enable_email_assignment: {type: boolean, description: "Frappe Notification Settings switch `enable_email_assignment`."}
+                enable_email_threads_on_assigned_document: {type: boolean, description: "Frappe Notification Settings switch `enable_email_threads_on_assigned_document`."}
+                enable_email_event_reminders: {type: boolean, description: "Frappe Notification Settings switch `enable_email_event_reminders`."}
+                enable_email_share: {type: boolean, description: "Frappe Notification Settings switch `enable_email_share`."}
+      responses:
+        "200":
+          description: The settings are saved. The reply is the new settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, enable_email_notifications, enable_email_mention, enable_email_assignment, enable_email_threads_on_assigned_document, enable_email_event_reminders, enable_email_share, account_url]
+                    additionalProperties: false
+                    properties:
+                      enabled: {type: boolean}
+                      enable_email_notifications: {type: boolean}
+                      enable_email_mention: {type: boolean}
+                      enable_email_assignment: {type: boolean}
+                      enable_email_threads_on_assigned_document: {type: boolean}
+                      enable_email_event_reminders: {type: boolean}
+                      enable_email_share: {type: boolean}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.api.auth.setup_keycloak_login:
     post:
       tags: [setup]
@@ -1451,6 +1752,7 @@ paths:
                       enabled: true
                       linked: true
                       user_type: Website User
+                      warnings: []
         "400":
           description: |
             The input was not accepted. The `exc_type` value is one of these.
@@ -1460,6 +1762,9 @@ paths:
             - If a field is missing or malformed, it returns `InvalidInput`. Examples are these.
               `email` is missing. `email_verified` is missing. `enabled` is not true or false.
               `first_name` is not text. `role_profiles` has a role profile that does not exist.
+              `first_name`, `last_name` or the local part of `email` has a word that mixes Latin letters
+              with Cyrillic or Greek letters, for example "paypal" with the Cyrillic "а" (CC-P256).
+              `first_name` or `last_name` has an invisible character, such as the zero-width joiner U+200D.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -2396,6 +2701,346 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           $ref: "#/components/responses/OturumBitti"
+
+  /platform_core.identity.terms_acceptance.current_terms:
+    get:
+      tags: [terms]
+      operationId: getCurrentTerms
+      summary: Returns the current terms of use version for the signed-in user (CC-P215).
+      description: |
+        The current version is the newest published `PLT Terms Version` of the `terms-of-use` text.
+        The answer says whether the signed-in user accepted this version.
+        The user comes only from the session. A `user` parameter is ignored.
+
+        The panel gate does not hold this endpoint. The panel reads it when another call returns 403 and `TermsNotAccepted`.
+        The gate works as follows:
+
+        - It holds a user who has a Keycloak identity link with the site issuer.
+        - It holds the user only while a version is published and the user has not accepted it.
+        - It answers panel pages (`/panel` and below) and every `/api/` call with 403 and `TermsNotAccepted`.
+        - It does not hold these calls: `current_terms`, `accept_terms`, `logout`, `platform_core.api.auth.logout` and `platform_core.api.auth.get_csrf_token`.
+        - `Administrator` and service accounts have no identity link, so the gate does not hold them.
+
+        A guest gets 403 and `PermissionError`. The endpoint only reads. The reply carries `Cache-Control: private, no-store`.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The current version and the state of the signed-in user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/TermsStatus"}
+              examples:
+                not-accepted:
+                  value:
+                    message: {terms_id: terms-of-use, terms_version: "2026-12-01", accepted: false, required: true}
+        "403":
+          description: Guest request. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+
+  /platform_core.identity.terms_acceptance.accept_terms:
+    post:
+      tags: [terms]
+      operationId: acceptTerms
+      summary: Writes the terms acceptance of the signed-in user (CC-P215).
+      description: |
+        The client names the version it showed and the language of the shown text.
+        The server takes the Keycloak subject (`sub`) only from the session. It must match an identity link of the user.
+        A `user` parameter is ignored.
+
+        The server writes one `PLT Terms Acceptance` record. The record is append-only.
+        The same user may accept the same version again. Then the server returns the first record and writes nothing.
+        The server locks the published version row while it checks, so two parallel calls write one record.
+        After the call the panel gate lets the user through, if the accepted version is the current one.
+
+        The panel gate does not hold this endpoint. The body is form data or JSON.
+      x-yikici: false
+      security:
+        - frappeSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [terms_version, shown_locale]
+              properties:
+                terms_version: {type: string, minLength: 1, description: Version of the shown text. It must be published.}
+                shown_locale: {type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: Language of the shown text. It must be open in contracts/locales.json.}
+                terms_id: {type: string, minLength: 1, default: terms-of-use, description: Id of the binding text.}
+            examples:
+              turkish:
+                value: {terms_version: "2026-12-01", shown_locale: tr}
+      responses:
+        "200":
+          description: The acceptance record, and the new state of the user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/TermsAcceptanceResult"}
+              examples:
+                accepted:
+                  value:
+                    message:
+                      acceptance_id: "3f9c2a7d1b"
+                      terms_id: terms-of-use
+                      terms_version: "2026-12-01"
+                      shown_locale: tr
+                      user: "00000000-0000-4000-8000-000000000215"
+                      accepted_at: "2026-12-26T09:30:00Z"
+                      accepted: true
+                      required: false
+        "403":
+          description: |
+            Guest request, or the session has no Keycloak subject of the user's identity link.
+            The `exc_type` value is `PermissionError` or `IdentityLinkMissing`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "400":
+          description: The CSRF header is missing or wrong. The `exc_type` value is `CSRFTokenError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: A required field is missing. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The version is not published, or the language is not open. The `exc_type` value is `TermsAcceptanceRefused`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+
+  /platform_core.identity.consent_preferences.save_preferences:
+    post:
+      tags: [consent]
+      operationId: saveConsentPreferences
+      summary: Saves the four measurement purposes of one visitor or one user (CC-P216).
+      description: |
+        The consent screen calls this endpoint when the person saves a choice.
+        The record shape is `contracts/consent_preference.schema.json`.
+
+        - The body names each purpose with true or false. A purpose that is not named is closed.
+          An unknown purpose or a value that is not true or false gets 417 and `ValidationError`. Nothing is stored.
+        - A signed-in user has one record. The server finds it by the session user. A sent `consent_id` is not used then.
+        - A visitor without a session sends the `consent_id` of an earlier answer.
+          Without a `consent_id`, or with an unknown one, the server makes a new random id and a new record.
+          A visitor can never reach the record of a signed-in user.
+        - Every saved change writes one `Activity Log` entry through the audit history (CC-204).
+          The entry holds the record name and the four values. It holds no IP address and no browser name.
+          Saving the same values again writes no entry.
+
+        At most 60 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preferences]
+              properties:
+                consent_id:
+                  type: string
+                  description: Id from an earlier answer. Only a visitor without a session sends it.
+                preferences:
+                  type: object
+                  additionalProperties: false
+                  description: True opens a purpose. False or a missing purpose keeps it closed.
+                  properties:
+                    performance: {type: boolean}
+                    product_analytics: {type: boolean}
+                    advertising_measurement: {type: boolean}
+                    personalization: {type: boolean}
+            examples:
+              only-performance:
+                value:
+                  preferences: {performance: true, product_analytics: false, advertising_measurement: false, personalization: false}
+      responses:
+        "200":
+          description: The saved record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConsentPreference"}
+        "417":
+          description: A purpose or a value is not valid. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.identity.consent_preferences.get_preferences:
+    get:
+      tags: [consent]
+      operationId: getConsentPreferences
+      summary: Reads the measurement purposes of one visitor or one user (CC-P216).
+      description: |
+        A signed-in user gets the own record. A visitor without a session sends the `consent_id`.
+        Without a record the answer has `has_record: false` and every purpose is closed.
+        Then the answer gives a new random `consent_id`, but it stores nothing.
+        The endpoint only reads. It writes no record and no audit entry.
+
+        At most 120 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      parameters:
+        - name: consent_id
+          in: query
+          required: false
+          description: Id from an earlier answer. Only a visitor without a session sends it.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The record, or the closed default.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConsentPreference"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.identity.consent_preferences.withdraw_consent:
+    post:
+      tags: [consent]
+      operationId: withdrawConsent
+      summary: Closes every measurement purpose in one step (CC-P216).
+      description: |
+        The endpoint finds the record like `save_preferences`. It closes all four purposes and sets `withdrawn_at`.
+        It writes one `Activity Log` entry through the audit history (CC-204), also when every purpose was already closed.
+        Without a record it writes a new closed record, so the withdrawal is kept too.
+        From this moment the server sends no event of this person to a measurement vendor.
+
+        At most 60 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                consent_id:
+                  type: string
+                  description: Id from an earlier answer. Only a visitor without a session sends it.
+      responses:
+        "200":
+          description: The closed record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConsentPreference"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.identity.consent_preferences.measure:
+    post:
+      tags: [consent]
+      operationId: sendMeasurementEvent
+      summary: Passes one measurement event to the vendor of its purpose, only with consent (CC-P216).
+      description: |
+        The browser sends measurement events here, never straight to a vendor.
+        The server reads the consent record of the person first.
+
+        - The purpose is closed, or there is no record: the server sends nothing.
+          The answer is `forwarded: false` and `reason: no_consent`.
+        - The purpose is open, but the site has no vendor address for it: the server sends nothing.
+          The answer is `reason: no_vendor`.
+        - The purpose is open and a vendor address exists: the server posts the event once.
+          The address comes from the `measurement_vendor_urls` site setting. The setting maps a purpose to an HTTPS address.
+          The request goes through `platform_core.net.safe_fetch`. A failed request gives `reason: vendor_error`.
+
+        The event holds a `name` and at most 20 plain `properties`. The server adds no user, IP address or consent id.
+        An event in another shape gets 417 and `ValidationError`.
+
+        At most 300 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, event]
+              properties:
+                consent_id:
+                  type: string
+                  description: Id from an earlier answer. Only a visitor without a session sends it.
+                purpose:
+                  type: string
+                  enum: [performance, product_analytics, advertising_measurement, personalization]
+                event:
+                  type: object
+                  additionalProperties: false
+                  required: [name]
+                  properties:
+                    name: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}
+                    properties:
+                      type: object
+                      maxProperties: 20
+                      additionalProperties: {type: [string, number, boolean, "null"]}
+      responses:
+        "200":
+          description: Whether the event reached the vendor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [forwarded, reason]
+                    properties:
+                      forwarded: {type: boolean}
+                      reason:
+                        type: string
+                        enum: [sent, no_consent, no_vendor, vendor_error]
+              examples:
+                no-consent:
+                  value:
+                    message: {forwarded: false, reason: no_consent}
+        "417":
+          description: The purpose or the event is not valid. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
 
   /platform_core.identity.login_policy.reset_password:
     post:
@@ -3478,9 +4123,10 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [dry_run, subject, previews]
+                    required: [dry_run, subject, previews, warnings]
                     properties:
                       dry_run: {type: boolean}
+                      warnings: {$ref: "#/components/schemas/NameWarnings"}
                       subject:
                         type: [string, "null"]
                         description: The Keycloak id of the user. Null in a preview when the user does not exist yet.
@@ -3497,7 +4143,11 @@ paths:
                         type: string
                         description: Only in a preview. The run must send it back.
         "400":
-          description: An unknown field, a wrong e-mail, a missing `dry_run` or a run without its `preview_digest`. `exc_type` is `InvalidInput`.
+          description: |
+            An unknown field, a wrong e-mail, a missing `dry_run` or a run without its `preview_digest`. `exc_type` is `InvalidInput`.
+            A name or an e-mail local part with a word that mixes Latin letters with Cyrillic or Greek letters also gets `InvalidInput` (CC-P256).
+            For example "pаypal" with the Cyrillic "а" is refused. identity-sync is not called.
+            A name with an invisible character, such as the zero-width joiner U+200D, also gets `InvalidInput`.
         "403":
           description: The caller has neither of the two manager roles, or identity-sync refused the organization.
         "409":
@@ -3840,6 +4490,32 @@ components:
             Keycloak logout address. It carries `client_id` and `post_logout_redirect_uri`.
             It does not carry `id_token_hint`.
 
+    TermsStatus:
+      type: object
+      description: The current terms of use version and the state of the signed-in user (CC-P215).
+      required: [terms_id, terms_version, accepted, required]
+      properties:
+        terms_id: {type: string, const: terms-of-use, description: Id of the binding text that the panel gate checks.}
+        terms_version: {type: [string, "null"], description: Newest published version. Null when no version is published.}
+        accepted: {type: boolean, description: True when the user accepted the current version.}
+        required: {type: boolean, description: True when the panel gate holds the user until the user accepts.}
+
+    TermsAcceptanceResult:
+      type: object
+      description: |
+        The fields of `contracts/terms_acceptance.schema.json`, and the fields of `TermsStatus` after the acceptance.
+      additionalProperties: false
+      required: [acceptance_id, terms_id, terms_version, shown_locale, user, accepted_at, accepted, required]
+      properties:
+        acceptance_id: {type: string, minLength: 1, description: Unique id of the acceptance record.}
+        terms_id: {type: string, minLength: 1, description: Id of the accepted text.}
+        terms_version: {type: string, minLength: 1, description: Accepted version.}
+        shown_locale: {type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: Language of the text the user saw.}
+        user: {type: string, minLength: 1, description: Keycloak subject (sub) of the session.}
+        accepted_at: {type: string, format: date-time, description: Moment of the first acceptance in UTC.}
+        accepted: {type: boolean, description: True when the user accepted the current version.}
+        required: {type: boolean, description: True when the panel gate still holds the user.}
+
     LoginProviderList:
       type: object
       required: [providers]
@@ -3951,7 +4627,7 @@ components:
 
     ProvisionResult:
       type: object
-      required: [user, enabled, linked, user_type]
+      required: [user, enabled, linked, user_type, warnings]
       properties:
         user: {$ref: "#/components/schemas/Email"}
         enabled:
@@ -3965,6 +4641,22 @@ components:
           type: string
           const: Website User
           description: The type of the user. This endpoint creates only “Website User” users.
+        warnings: {$ref: "#/components/schemas/NameWarnings"}
+
+    NameWarnings:
+      type: array
+      description: |
+        Warnings about the person's name (CC-P256). The list is empty when there is nothing to say.
+        `similar_name` means that another active member of this site has a name that looks the same.
+        Only enabled “Website User” accounts are compared. Staff and disabled accounts are not.
+        The two names have the same UTS #39 skeleton. For example the Cyrillic "Ерос" and the Latin "Epoc".
+        The name is still saved. The warning does not name the other user.
+      items:
+        type: object
+        required: [code, message]
+        properties:
+          code: {type: string, enum: [similar_name]}
+          message: {type: string}
 
     SetEnabledRequest:
       type: object
@@ -4165,6 +4857,25 @@ components:
         status:
           type: string
           enum: [accepted, duplicate]
+    ConsentPreference:
+      type: object
+      description: The shape is `contracts/consent_preference.schema.json`.
+      additionalProperties: false
+      required: [consent_id, has_record, purposes, updated_at, withdrawn_at]
+      properties:
+        consent_id: {type: string, pattern: "^[A-Za-z0-9_-]{22,64}$"}
+        has_record: {type: boolean}
+        purposes:
+          type: object
+          additionalProperties: false
+          required: [performance, product_analytics, advertising_measurement, personalization]
+          properties:
+            performance: {type: boolean}
+            product_analytics: {type: boolean}
+            advertising_measurement: {type: boolean}
+            personalization: {type: boolean}
+        updated_at: {type: [string, "null"], format: date-time}
+        withdrawn_at: {type: [string, "null"], format: date-time}
     FrappeError:
       type: object
       description: |

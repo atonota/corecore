@@ -428,6 +428,14 @@ Gönderen aynı olayı yeniden gönderecekse yeni zaman damgasıyla yeniden imza
 The service receives the event. Then it reads the current state of the user from Keycloak.
 It chooses the actions from this current state. So the result does not change even if the same event arrives twice.
 
+## Request id
+
+Every endpoint accepts an optional `X-Request-Id` request header (CC-P196).
+The tenant site sends the id that the edge gave to its own request.
+The service writes the id at the end of each log line for that request.
+The value has only letters, digits and hyphens, up to 128 characters. The service ignores any other value.
+The header never changes the answer.
+
 ## Endpoint markers
 
 The status extension key tells whether the endpoint exists in code. It is the `x-` key that takes the value below.
@@ -683,6 +691,14 @@ Press then disables the user and invalidates the API keys.
 
 Servis olayı alır. Sonra kullanıcının güncel durumunu Keycloak'tan okur.
 Eylemleri bu güncel duruma göre seçer. Bu yüzden aynı olay iki kez gelse de sonuç değişmez.
+
+## İstek kimliği
+
+Her uç isteğe bağlı bir `X-Request-Id` başlığı kabul eder (CC-P196).
+Kiracı sitesi, kenar vekilinin kendi isteğine verdiği kimliği gönderir.
+Hizmet bu kimliği o isteğin her günlük satırının sonuna yazar.
+Değer yalnız harf, rakam ve tire içerir. Değer en çok 128 karakter olur. Hizmet başka değerleri yok sayar.
+Başlık yanıtı hiç değiştirmez.
 
 ## Uçların işaretleri
 

@@ -1,8 +1,8 @@
-"""The seven G-17 e-mail kinds. This module does not import Frappe.
+"""The seven G-17 e-mail kinds and the CC-P252 disk quota warning. This module does not import Frappe.
 
 Each kind has its own template in `templates/emails/`. Seven templates use the Press template name, so Frappe's
 Jinja loader reads the press_tr file first and Press code stays unchanged (M-4). `ptr_invoice` is new: Press
-v0.154.1 sends no invoice e-mail of its own.
+v0.154.1 sends no invoice e-mail of its own. `ptr_disk_quota_exceeded` is new too (CC-P252).
 
 Press writes its subjects as plain strings, not through `_()`. `localized_subject` maps those exact subjects
 to the Turkish subject of their kind. An unknown subject is left alone (O-69).
@@ -30,6 +30,8 @@ KINDS = {
 	"product_trial_email": ("Your trial has ended", ("message",), ()),
 	"payment_method_invalid": ("Update your card details", ("amount", "billing_link"), ("billing_link",)),
 	"invite_team_member": ("You have been invited to a team", ("invited_by", "link"), ("link",)),
+	# CC-P252: press_tr sends this kind itself when a site goes over its disk quota.
+	"ptr_disk_quota_exceeded": ("Your site is over its disk quota", ("site_name", "used", "limit"), ()),
 }
 
 KINDS["payment_failed_partner"] = KINDS["payment_failed"]
