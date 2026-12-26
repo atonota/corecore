@@ -58,5 +58,9 @@ Veri dosyası ve işlev başka bir koda bağlı değildir. İkisi birlikte silin
 - Yalnız Kiril harfli ad kabul edilir. Örneğin “Иван” geçer.
 - Türkçe harfler Latin harfidir. Örneğin “Ayşe Işık” geçer.
 - E-posta adresinin “@” işaretinden önceki kısmı da aynı kurala uyar.
+- Görünmeyen karakter taşıyan ad da reddedilir. Örneğin sıfır genişlikli birleştirici (U+200D) böyledir. Bu karakter ekranda görünmez. Karışık bir sözcüğü iki temiz sözcüğe bölebilirdi.
+- İskelet, Unicode'un yok sayılan karakterlerini siler. Bu adım UTS #39 belgesinin 4. bölümündedir.
 - Yeni ad sitedeki başka bir adla aynı iskelete sahip olabilir. Bu durumda ad kaydedilir. Yanıt `similar_name` uyarısını taşır. Uyarı öteki kişinin adını vermez.
+- Uyarı yine de bir evet ya da hayır yanıtıdır. Bu yüzden yalnız etkin üyeler karşılaştırılır. Etkin üye, açık “Website User” hesabıdır. Personel ve kapalı hesaplar karşılaştırılmaz.
+- Türkçe “ı” harfinin iskeleti “i” olur. Bu yüzden “Yılmaz” ile “Yilmaz” birbirine benzer sayılır ve uyarı verir.
 - Şirket adresinin kuralı değişmedi.

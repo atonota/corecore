@@ -173,7 +173,7 @@ class TrialUser:
 class CCP256Sandbox:
 	"""One isolated cc-p256 trial site with its users and its identity-sync stand-in."""
 
-	def __init__(self, site: str, users: dict[str, str] | None = None):
+	def __init__(self, site: str, users: dict[str, str] | None = None, user_type: str = "Website User"):
 		self.site = site
 		self.users: dict[str, dict] = {}
 		self.links: list[tuple[str, str, str]] = []
@@ -186,14 +186,18 @@ class CCP256Sandbox:
 				"first_name": first,
 				"last_name": last,
 				"full_name": full_name,
-				"user_type": "Website User",
+				"user_type": user_type,
 				"enabled": 1,
 			}
 
 	def _get_all(self, doctype, filters=None, fields=None, pluck=None, limit=None, **_ignored):
 		if doctype != "User":
 			raise AssertionError(f"unexpected table {doctype}")
-		rows = [{"name": name, **row} for name, row in self.users.items()]
+		rows = [
+			{"name": name, **row}
+			for name, row in self.users.items()
+			if all(row.get(field) == wanted for field, wanted in (filters or {}).items())
+		]
 		if pluck:
 			return [row[pluck] for row in rows]
 		return [SimpleNamespace(**{field: row.get(field) for field in fields or ["name"]}) for row in rows]
@@ -389,6 +393,40 @@ class TestCCP256MixedScriptNames(unittest.TestCase):
 		self.assertEqual(sandbox.users, {})
 		self.assertEqual(sandbox.invitations, [])
 
+	def test_invisible_character_inside_a_name_is_refused(self):
+		"""A zero-width or other invisible character cannot split a mixed word into two clean words."""
+		sandbox = CCP256Sandbox("cc-p256-g.test")
+		for name in ("\u0410\u200dli", "p\u200b\u0430ypal", "A\u00adli", "Ali\ufe0f"):
+			with self.subTest(name=ascii(name)), self.assertRaises(exceptions.InvalidInput):
+				sandbox.provision("trial.g@cc-p256-g.test", name)
+		with self.assertRaises(exceptions.InvalidInput):
+			sandbox.invite("p\u200b\u0430ypal@cc-p256-g.test", "Ali")
+
+		self.assertEqual(sandbox.users, {})
+		self.assertEqual(sandbox.invitations, [])
+
+	def test_greek_letter_in_a_latin_word_is_refused(self):
+		sandbox = CCP256Sandbox("cc-p256-h.test")
+
+		with self.assertRaises(exceptions.InvalidInput):
+			sandbox.provision("trial.h@cc-p256-h.test", "\u03a1aul")
+		reply = sandbox.provision("trial.h2@cc-p256-h.test", "\u0391\u03bb\u03ad\u03be\u03b7\u03c2")
+
+		self.assertEqual(reply["warnings"], [])
+
+	def test_staff_and_disabled_users_are_not_compared(self):
+		"""Only active members of the company are compared, so the warning tells nothing about staff."""
+		sandbox = CCP256Sandbox("cc-p256-i.test", {"staff@cc-p256-i.test": "Epoc"}, user_type="System User")
+		sandbox.users["old@cc-p256-i.test"] = {
+			"full_name": "Epoc",
+			"user_type": "Website User",
+			"enabled": 0,
+		}
+
+		reply = sandbox.provision("trial.i@cc-p256-i.test", "\u0415\u0440\u043e\u0441")
+
+		self.assertEqual(reply["warnings"], [])
+
 
 class TestCCP256Skeleton(unittest.TestCase):
 	"""The SDK function `platform_core.sdk.homoglyph.skeleton` of UTS #39."""
@@ -397,6 +435,24 @@ class TestCCP256Skeleton(unittest.TestCase):
 		self.assertEqual(homoglyph.skeleton("p\u0430ypal"), homoglyph.skeleton("paypal"))
 		self.assertEqual(homoglyph.skeleton("\u0415\u0440\u043e\u0441"), homoglyph.skeleton("Epoc"))
 		self.assertNotEqual(homoglyph.skeleton("Ay\u015fe"), homoglyph.skeleton("Ali"))
+
+	def test_skeleton_drops_default_ignorable_characters(self):
+		"""UTS #39 section 4 removes Default_Ignorable_Code_Point characters after the first NFD."""
+		self.assertEqual(homoglyph.skeleton("A\u200dli"), homoglyph.skeleton("Ali"))
+		self.assertEqual(homoglyph.skeleton("pa\u00adypal"), homoglyph.skeleton("paypal"))
+
+	def test_mixed_script_words_keep_marks_and_width_forms_inside_the_word(self):
+		self.assertEqual(homoglyph.mixed_script_words("Jose\u0301 \u0130smail"), [])
+		self.assertEqual(len(homoglyph.mixed_script_words("\uff50\u0430ypal")), 1)
+		self.assertEqual(len(homoglyph.mixed_script_words("pa\u1dc0\u0430ypal")), 1)
+		# Words are checked one by one. A hyphen separates two words in one script each.
+		self.assertEqual(homoglyph.mixed_script_words("Anne-\u041c\u0430\u0440\u0438\u044f O'Brien"), [])
+
+	def test_data_file_is_the_copied_unicode_file(self):
+		import hashlib
+
+		digest = hashlib.sha256(homoglyph.CONFUSABLES.read_bytes()).hexdigest()
+		self.assertEqual(digest, "95bd0aad6dced5ebc63436f459c06ab21a8d107cd842fb57f5c3a1e91bca8611")
 
 	def test_data_file_is_the_unicode_version_of_python(self):
 		import unicodedata
