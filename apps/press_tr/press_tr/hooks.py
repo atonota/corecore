@@ -291,6 +291,8 @@ auth_hooks = [
 before_login = "press_tr.press_identity.request_policy.block_native_login"
 on_logout = "press_tr.press_identity.sessions.remove_mapping"
 doc_events = {
+	"Remote File": {"after_insert": "press_tr.press_identity.organization_closure.on_remote_file"},
+	"Site Backup": {"on_update": "press_tr.press_identity.organization_closure.on_backup_update"},
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.

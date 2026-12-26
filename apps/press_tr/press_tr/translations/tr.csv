@@ -565,7 +565,15 @@ The company and the names of the removed records.,Şirket ve kaldırılan kayıt
 The caller cannot run System Manager maintenance or has no write permission on the company.,Çağıran kişi Sistem Yöneticisi bakımını çalıştıramaz ya da şirkette yazma yetkisi yoktur.,press_tr.openapi
 The company name is missing.,Şirket adı eksiktir.,press_tr.openapi
 This organization is closed.,Bu kurum kapalı.,press_tr
-Records the result of an organization closure (CC-30). The team and its data stay. Only access stops.,Kurum kapanışının sonucunu kaydeder (CC-30). Takım ve verileri kalır. Yalnız erişim durur.,PTR Organization Closure
+Records the closure and retention of an organization.,Kurumun kapanışını ve saklama süresini kaydeder.,PTR Organization Closure
+Deletion Date,Silme Günü,PTR Organization Closure
+End of the retention period. Closure does not delete data.,Saklama süresi bu gün biter. Kapanışta veri silinmez.,PTR Organization Closure
+Legal Hold,Yasal Koruma,PTR Organization Closure
+Keep the data beyond the deletion date for legal reasons.,Yasal nedenlerle verileri silme gününden sonra da saklayın.,PTR Organization Closure
+Pending Backups,Bekleyen Yedekler,PTR Organization Closure
+Sites awaiting offsite backup verification.,Bu sitelerin dış depodaki yedekleri doğrulama bekliyor.,PTR Organization Closure
+Organization Closure Retention (Days),Kurum Kapandıktan Sonra Saklama Süresi (Gün),Press Settings
+Set a positive closure retention period.,Kapanış için sıfırdan büyük bir saklama süresi girin.,press_tr
 Team,Takım,PTR Organization Closure
 Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organization Closure
 Organization ID,Kurum Kimliği,PTR Organization Closure
@@ -577,7 +585,7 @@ Number of Press sessions the closure revoked. A repeated event adds the sessions
 Members With Another Open Organization,Başka Açık Kurumu Olan Üyeler,PTR Organization Closure
 Number of members who kept their sessions because they belong to another open organization.,Başka bir açık kuruma üye olduğu için oturumu açık kalan üye sayısı.,PTR Organization Closure
 Stop access for a closed Keycloak organization.,Kapanan Keycloak kurumunun erişimini durdurun.,press_tr.openapi
-"CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.","CC-30. Press eşlenen takımı kapatır. Bütün takımları kapalı olan kişinin yeni girişini reddeder. Bu kişinin açık Press oturumlarını kapatır. Başka açık takıma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz. Takım, üyeler ve kayıtlar silinmez. Sonuç bir kez “PTR Organization Closure” kaydına yazılır. Aynı olay yeniden gelirse aynı kayıt döner. Press yalnız o arada açılan oturumları kapatır. Kurum yeniden açılıp kapanırsa Press aynı kaydı günceller. Press'in başka bir nedenle kapattığı takım kapanmış kurum sayılmaz.",press_tr.openapi
+"CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after verifying its offsite backup. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.","CC-30. Press eşlenen takımı kapatır. Bütün takımları kapalı olan kişinin yeni girişini reddeder. Bu kişinin açık Press oturumlarını kapatır. Başka açık takıma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz. Takım, üyeler ve kayıtlar silinmez. Press her sitenin dış depodaki yedeğini doğruladıktan sonra siteyi arşivler. Press silme gününü ayarlardaki süreye göre kaydeder. Varsa yasal koruma sürer. Kapanışta veri silinmez. Sonuç bir kez “PTR Organization Closure” kaydına yazılır. Aynı olay yeniden gelirse aynı kayıt döner. Press yalnız o arada açılan oturumları kapatır. Kurum yeniden açılıp kapanırsa Press aynı kaydı günceller. Press'in başka bir nedenle kapattığı takım kapanmış kurum sayılmaz.",press_tr.openapi
 Keycloak organization identifier of the closed organization.,Kapanan kurumun Keycloak kurum kimliği.,press_tr.openapi
 "The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","Kurum kapanır. Aynı istek yeniden gelirse de sonuç aynıdır. Kuruma bağlı takım yoksa `team` boş, `closed` yanlış olur.",press_tr.openapi
 Press team of the closed organization.,Kapanan kurumun Press takımı.,press_tr.openapi
@@ -651,3 +659,30 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+"Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).","Kapanan kiracının yedeklerinin, anahtarlarının ve Keycloak istemcilerinin silindiğini gösteren imzalı teyit (CC-P225).",PTR Tenant Erasure
+Organization Closure,Kurum Kapanışı,PTR Tenant Erasure
+Organization closure whose retention ended.,Saklama süresi biten kurum kapanışı.,PTR Tenant Erasure
+Team,Takım,PTR Tenant Erasure
+Press team of the erased tenant. Billing records of the team are kept.,Silinen kiracının Press takımı. Takımın fatura kayıtları silinmez.,PTR Tenant Erasure
+Organization ID,Kurum Kimliği,PTR Tenant Erasure
+Keycloak organization identifier of the erased tenant.,Silinen kiracının Keycloak kurum kimliği.,PTR Tenant Erasure
+Erased At,Silinme Zamanı,PTR Tenant Erasure
+Time when the erasure finished.,Silme işleminin bittiği zaman.,PTR Tenant Erasure
+Erased By,Silen Kişi,PTR Tenant Erasure
+Operator who started the erasure.,Silme işlemini başlatan operatör.,PTR Tenant Erasure
+Details,Ayrıntılar,PTR Tenant Erasure
+"What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.","Silinenlerin listesi. Site adları, yedek ve dosya sayıları, temizlenen sunucular, silinen gizli değerler ve Keycloak istemcileri burada durur. Gizli değerin kendisi saklanmaz.",PTR Tenant Erasure
+Signature,İmza,PTR Tenant Erasure
+HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.,Teyidin HMAC-SHA256 imzası. İmza anahtarı Press sitesinin şifreleme anahtarından türetilir.,PTR Tenant Erasure
+Choose the organization closure to erase.,Silinecek kurum kapanışını seçin.,press_tr
+The organization closure {0} was not found.,{0} kurum kapanışı bulunamadı.,press_tr
+Keycloak refused the request {0} {1}. HTTP {2}.,Keycloak {0} {1} isteğini reddetti. HTTP {2}.,press_tr
+Set the Keycloak admin service account for this Press site before erasing a tenant.,Kiracıyı silmeden önce bu Press sitesine Keycloak yönetici servis hesabını girin.,press_tr
+"Erase a closed tenant's backups, keys and Keycloak clients after retention.","Saklama süresi bitince kapanan kiracının yedeklerini, anahtarlarını ve Keycloak istemcilerini silin.",press_tr.openapi
+"CC-P225. A System Manager starts this erasure by hand for one organization closure. It runs only when the deletion date of the closure has passed, the closure has no legal hold, the team is still closed and every site of the team is archived. Otherwise nothing is deleted and the reason is returned. The erasure deletes the offsite backup files and the server-side backups of the team's sites, the Password rows and encryption keys in their site configuration, and the tenant's Keycloak clients and audience scope. Billing records are kept. A signed PTR Tenant Erasure record confirms the result. A repeated request returns that record and deletes nothing again.",CC-P225. Sistem Yöneticisi bu silme işlemini bir kurum kapanışı için elle başlatır. İşlem dört koşulda çalışır. Kapanışın silme günü geçmiş olmalıdır. Kapanışta yasal koruma olmamalıdır. Takım hâlâ kapalı olmalıdır. Takımın bütün siteleri arşivlenmiş olmalıdır. Koşullardan biri eksikse işlem hiçbir şey silmez ve nedenini döndürür. İşlem takım sitelerinin dış depodaki ve sunucudaki yedeklerini siler. Site ayarındaki parola satırlarını ve şifreleme anahtarlarını siler. Kiracının Keycloak istemcilerini ve hedef kapsamını siler. Fatura kayıtları silinmez. İmzalı bir “PTR Tenant Erasure” kaydı sonucu doğrular. Aynı istek yeniden gelirse aynı kayıt döner ve hiçbir şey yeniden silinmez.,press_tr.openapi
+Name of the PTR Organization Closure record to erase.,Silinecek “PTR Organization Closure” kaydının adı.,press_tr.openapi
+The erasure result. Erased is false and a reason is given when nothing was deleted.,Silme sonucu. Hiçbir şey silinmediyse `erased` yanlış olur ve neden yazılır.,press_tr.openapi
+Name of the signed PTR Tenant Erasure record.,İmzalı “PTR Tenant Erasure” kaydının adı.,press_tr.openapi
+Why nothing was deleted.,Hiçbir şeyin silinmeme nedeni.,press_tr.openapi
+The caller is not a System Manager.,Çağıran kişi Sistem Yöneticisi değildir.,press_tr.openapi
+"The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Kapanış adı eksiktir, kapanış yoktur, Keycloak yönetici servis hesabı girilmemiştir ya da Keycloak bir isteği reddetmiştir.",press_tr.openapi

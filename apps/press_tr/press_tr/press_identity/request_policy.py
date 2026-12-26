@@ -74,6 +74,8 @@ ADMIN_METHOD = (
 	"press_tr.api.maintenance.cleanup_expired_sessions",
 	# CC-45: a System Manager removes one company's approved records whose retention ended.
 	"press_tr.api.retention.purge_expired_records",
+	# CC-P225: a System Manager erases a closed tenant whose deletion date passed.
+	"press_tr.api.tenant_erasure.erase_closed_tenant",
 	# CC-47: a System Manager records and reads sanitized company deletion count history.
 	"press_tr.api.deletion_history.record_deletion_outcome",
 	"press_tr.api.deletion_history.sync_deletion_history",

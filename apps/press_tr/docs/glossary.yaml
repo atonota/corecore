@@ -30,6 +30,10 @@
   code: ptr_organization_closure
   doctype: PTR Organization Closure
   definition_tr: Bu kayıt kurum kapanışının sonucunu tutar. Takım ve verileri silinmez.
+- term_tr: Press kiracı silme teyidi
+  code: ptr_tenant_erasure
+  doctype: PTR Tenant Erasure
+  definition_tr: Bu kayıt saklama süresi biten kiracının yedeklerinin, anahtarlarının ve giriş istemcilerinin silindiğini imzayla doğrular.
 - term_tr: Press silme geçmişi
   code: ptr_deletion_history
   doctype: PTR Deletion History
