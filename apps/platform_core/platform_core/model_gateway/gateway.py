@@ -655,13 +655,13 @@ def _turn_setting(key, minimum, maximum):
 
 def _with_disclosure(answer):
 	"""Localize after cache lookup so users never share a translated notice."""
-	result = {**answer, "ai_generated": True, "disclosure_key": "ai_generated"}
-	result.pop("disclosure_text", None)
+	marked_answer = {**answer, "ai_generated": True, "disclosure_key": "ai_generated"}
+	marked_answer.pop("disclosure_text", None)
 	market = (frappe.db.get_default("billing_country") or "").strip().upper()
 	settings = Path(__file__).with_name("disclosure.json")
 	if market in json.loads(settings.read_text(encoding="utf-8"))["markets"]:
-		result["disclosure_text"] = frappe._("AI generated this response.")
-	return result
+		marked_answer["disclosure_text"] = frappe._("AI generated this response.")
+	return marked_answer
 
 
 def complete(
