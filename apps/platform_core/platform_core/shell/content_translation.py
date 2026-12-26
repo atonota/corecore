@@ -78,7 +78,7 @@ class ContentTranslations:
 			)
 		row.translated_value = value
 		row.source_hash = source_hash(source)
-		# The private store has no role grants. The source document and field authorize this write.
+		# ignore-permissions: Only source record and field writers may save through this private store.
 		row.save(ignore_permissions=True)
 
 

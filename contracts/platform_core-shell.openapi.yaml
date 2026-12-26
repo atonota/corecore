@@ -3,7 +3,7 @@
   "info": {
     "title": "Platform Core shell API",
     "version": "0.1.0",
-    "description": "Read-only shell contract for Frappe 16. Effective permissions are checked for every request. Observed image frappe/erpnext:v16.55.0 contains Frappe 16.56.0 and the new Sidebar model."
+    "description": "Shell contract for Frappe 16. Effective permissions are checked for every request. Observed image frappe/erpnext:v16.55.0 contains Frappe 16.56.0 and the new Sidebar model."
   },
   "security": [
     {
@@ -11,6 +11,153 @@
     }
   ],
   "paths": {
+    "/api/method/platform_core.api.meta.read_translation": {
+      "get": {
+        "operationId": "readTranslation",
+        "summary": "Read a field in the current user language",
+        "description": "Try the regional tag, then its base language. Return the source if neither exists. A stale translation is returned with stale set to true.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doctype",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "in": "query",
+            "name": "fieldname",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Translated or original value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "stale"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Source access denied."
+          },
+          "417": {
+            "description": "Invalid parameters."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.write_translation": {
+      "post": {
+        "operationId": "writeTranslation",
+        "summary": "Save a translation for a writable source field",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "fieldname": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "doctype",
+                  "name",
+                  "fieldname",
+                  "language",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Translation saved."
+          },
+          "403": {
+            "description": "Source access denied."
+          },
+          "417": {
+            "description": "Invalid parameters."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.shell.record_preview_image": {
       "get": {
         "operationId": "recordPreviewImage",
