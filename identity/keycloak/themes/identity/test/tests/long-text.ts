@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 import { expect, type Page } from '@playwright/test';
 
 /**

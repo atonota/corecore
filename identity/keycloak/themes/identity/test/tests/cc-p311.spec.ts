@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 import { existsSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { openLogin } from './helpers';
