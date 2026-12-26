@@ -1038,6 +1038,24 @@
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.privacy.erase_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. Needs the delete permission on the record. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.place_legal_hold",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.privacy.request_personal_data",
       "methods": [
         "POST"
@@ -1045,6 +1063,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.release_legal_hold",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
     },
     {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",

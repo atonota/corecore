@@ -376,7 +376,7 @@ class RetentionConflictTest(unittest.TestCase):
 			name="LED-7",
 			owner=CUSTOMER,
 			customer_email=CUSTOMER,
-			customer_phone="+90 555 000 03 23",
+			customer_phone="+90 555 000 00 00",
 			tax_id="1234567890",
 			amount=2500,
 			posting_date="2026-12-26",

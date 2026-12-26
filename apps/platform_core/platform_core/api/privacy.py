@@ -44,6 +44,8 @@ def place_legal_hold(
 	"""Place a legal hold on one person, one document type or one record. Legal hold manager only."""
 	require_session()
 	legal_hold.require_manager()
+	if not frappe.has_permission(legal_hold.LEGAL_HOLD, "create"):
+		frappe.throw(_denied(), frappe.PermissionError)
 	login_accounts.reject_parameters("scope", "reason", "user", "reference_doctype", "reference_name")
 	doc = frappe.get_doc(
 		{
@@ -65,6 +67,8 @@ def release_legal_hold(name: str | None = None, release_reason: str | None = Non
 	"""Release an active legal hold. Legal hold manager only. A released hold stays as a record."""
 	require_session()
 	legal_hold.require_manager()
+	if not frappe.has_permission(legal_hold.LEGAL_HOLD, "write", doc=name):
+		frappe.throw(_denied(), frappe.PermissionError)
 	login_accounts.reject_parameters("name", "release_reason")
 	doc = frappe.get_doc(legal_hold.LEGAL_HOLD, name)
 	doc.status = legal_hold.RELEASED
@@ -84,7 +88,8 @@ def erase_record(doctype: str | None = None, name: str | None = None) -> dict:
 			_("Name the document type and the record.", context=legal_hold.TRANSLATION_CONTEXT),
 			frappe.ValidationError,
 		)
-	# `RecordErasure.erase` checks the delete permission on the record before anything else.
+	if not frappe.has_permission(doctype, "delete", doc=name):
+		frappe.throw(_denied(), frappe.PermissionError)
 	return legal_hold.erase_record(doctype, name)
 
 
@@ -98,6 +103,10 @@ HOLD_RESULT_FIELDS = (
 	"released_by",
 	"release_reason",
 )
+
+
+def _denied() -> str:
+	return _("You are not allowed to do this.", context=legal_hold.TRANSLATION_CONTEXT)
 
 
 def _hold(doc) -> dict:
