@@ -62,7 +62,7 @@
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
   "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -489,7 +489,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
