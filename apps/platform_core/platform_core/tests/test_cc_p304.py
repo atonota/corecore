@@ -303,7 +303,8 @@ class SiteDatabase:
 		self.rows = rows
 
 	def get_all(self, doctype, filters=None, fields=None, order_by=None, limit=None):
-		assert doctype == "Translation"
+		if doctype != "Translation":
+			raise LookupError(doctype)
 		found = [frappe._dict(row) for row in self.rows if row["language"] == filters["language"]]
 		return sorted(found, key=lambda row: (row.source_text, row.name))[:limit]
 
