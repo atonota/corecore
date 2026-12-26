@@ -104,6 +104,10 @@ tags:
       The verification inbox endpoint (G-164) is the one exception: the provider calls it without a session.
   - name: company-address
     description: Company addresses of applications (CC-69). The session must hold the “System Manager” role.
+  - name: consent
+    description: |
+      Measurement consent of a visitor or a user (CC-P216, G-154). A visitor without a session may call these endpoints.
+      The consent screen is not in this repository. It calls these endpoints.
 
 x-site-settings:
   description: |
@@ -111,6 +115,10 @@ x-site-settings:
     The `iss` value is `<keycloak_public_url>/realms/<keycloak_realm>`.
     The key list address is `<keycloak_internal_url or keycloak_public_url>/realms/<keycloak_realm>/protocol/openid-connect/certs`.
   settings:
+    - key: measurement_vendor_urls
+      example: {performance: "https://measure.example.test/collect"}
+      required: false
+      note: Maps a consent purpose to the HTTPS address of its measurement vendor (CC-P216). Without an address the server sends no event for that purpose.
     - key: mcp_oauth_enabled
       example: false
       required: false
@@ -2397,6 +2405,220 @@ paths:
         "401":
           $ref: "#/components/responses/OturumBitti"
 
+  /platform_core.identity.consent_preferences.save_preferences:
+    post:
+      tags: [consent]
+      operationId: saveConsentPreferences
+      summary: Saves the four measurement purposes of one visitor or one user (CC-P216).
+      description: |
+        The consent screen calls this endpoint when the person saves a choice.
+        The record shape is `contracts/consent_preference.schema.json`.
+
+        - The body names each purpose with true or false. A purpose that is not named is closed.
+          An unknown purpose or a value that is not true or false gets 417 and `ValidationError`. Nothing is stored.
+        - A signed-in user has one record. The server finds it by the session user. A sent `consent_id` is not used then.
+        - A visitor without a session sends the `consent_id` of an earlier answer.
+          Without a `consent_id`, or with an unknown one, the server makes a new random id and a new record.
+          A visitor can never reach the record of a signed-in user.
+        - Every saved change writes one `Activity Log` entry through the audit history (CC-204).
+          The entry holds the record name and the four values. It holds no IP address and no browser name.
+          Saving the same values again writes no entry.
+
+        At most 60 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preferences]
+              properties:
+                consent_id:
+                  type: string
+                  description: Id from an earlier answer. Only a visitor without a session sends it.
+                preferences:
+                  type: object
+                  additionalProperties: false
+                  description: True opens a purpose. False or a missing purpose keeps it closed.
+                  properties:
+                    performance: {type: boolean}
+                    product_analytics: {type: boolean}
+                    advertising_measurement: {type: boolean}
+                    personalization: {type: boolean}
+            examples:
+              only-performance:
+                value:
+                  preferences: {performance: true, product_analytics: false, advertising_measurement: false, personalization: false}
+      responses:
+        "200":
+          description: The saved record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConsentPreference"}
+        "417":
+          description: A purpose or a value is not valid. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.identity.consent_preferences.get_preferences:
+    get:
+      tags: [consent]
+      operationId: getConsentPreferences
+      summary: Reads the measurement purposes of one visitor or one user (CC-P216).
+      description: |
+        A signed-in user gets the own record. A visitor without a session sends the `consent_id`.
+        Without a record the answer has `has_record: false` and every purpose is closed.
+        Then the answer gives a new random `consent_id`, but it stores nothing.
+        The endpoint only reads. It writes no record and no audit entry.
+
+        At most 120 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      parameters:
+        - name: consent_id
+          in: query
+          required: false
+          description: Id from an earlier answer. Only a visitor without a session sends it.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The record, or the closed default.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConsentPreference"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.identity.consent_preferences.withdraw_consent:
+    post:
+      tags: [consent]
+      operationId: withdrawConsent
+      summary: Closes every measurement purpose in one step (CC-P216).
+      description: |
+        The endpoint finds the record like `save_preferences`. It closes all four purposes and sets `withdrawn_at`.
+        It writes one `Activity Log` entry through the audit history (CC-204), also when every purpose was already closed.
+        Without a record it writes a new closed record, so the withdrawal is kept too.
+        From this moment the server sends no event of this person to a measurement vendor.
+
+        At most 60 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                consent_id:
+                  type: string
+                  description: Id from an earlier answer. Only a visitor without a session sends it.
+      responses:
+        "200":
+          description: The closed record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConsentPreference"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.identity.consent_preferences.measure:
+    post:
+      tags: [consent]
+      operationId: sendMeasurementEvent
+      summary: Passes one measurement event to the vendor of its purpose, only with consent (CC-P216).
+      description: |
+        The browser sends measurement events here, never straight to a vendor.
+        The server reads the consent record of the person first.
+
+        - The purpose is closed, or there is no record: the server sends nothing.
+          The answer is `forwarded: false` and `reason: no_consent`.
+        - The purpose is open, but the site has no vendor address for it: the server sends nothing.
+          The answer is `reason: no_vendor`.
+        - The purpose is open and a vendor address exists: the server posts the event once.
+          The address comes from the `measurement_vendor_urls` site setting. The setting maps a purpose to an HTTPS address.
+          The request goes through `platform_core.net.safe_fetch`. A failed request gives `reason: vendor_error`.
+
+        The event holds a `name` and at most 20 plain `properties`. The server adds no user, IP address or consent id.
+        An event in another shape gets 417 and `ValidationError`.
+
+        At most 300 requests per minute are accepted from the same IP address. Extra requests get 429.
+      x-yikici: false
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, event]
+              properties:
+                consent_id:
+                  type: string
+                  description: Id from an earlier answer. Only a visitor without a session sends it.
+                purpose:
+                  type: string
+                  enum: [performance, product_analytics, advertising_measurement, personalization]
+                event:
+                  type: object
+                  additionalProperties: false
+                  required: [name]
+                  properties:
+                    name: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}
+                    properties:
+                      type: object
+                      maxProperties: 20
+                      additionalProperties: {type: [string, number, boolean, "null"]}
+      responses:
+        "200":
+          description: Whether the event reached the vendor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [forwarded, reason]
+                    properties:
+                      forwarded: {type: boolean}
+                      reason:
+                        type: string
+                        enum: [sent, no_consent, no_vendor, vendor_error]
+              examples:
+                no-consent:
+                  value:
+                    message: {forwarded: false, reason: no_consent}
+        "417":
+          description: The purpose or the event is not valid. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.identity.login_policy.reset_password:
     post:
       tags: [yerel-giris-kapisi]
@@ -4165,6 +4387,25 @@ components:
         status:
           type: string
           enum: [accepted, duplicate]
+    ConsentPreference:
+      type: object
+      description: The shape is `contracts/consent_preference.schema.json`.
+      additionalProperties: false
+      required: [consent_id, has_record, purposes, updated_at, withdrawn_at]
+      properties:
+        consent_id: {type: string, pattern: "^[A-Za-z0-9_-]{22,64}$"}
+        has_record: {type: boolean}
+        purposes:
+          type: object
+          additionalProperties: false
+          required: [performance, product_analytics, advertising_measurement, personalization]
+          properties:
+            performance: {type: boolean}
+            product_analytics: {type: boolean}
+            advertising_measurement: {type: boolean}
+            personalization: {type: boolean}
+        updated_at: {type: [string, "null"], format: date-time}
+        withdrawn_at: {type: [string, "null"], format: date-time}
     FrappeError:
       type: object
       description: |

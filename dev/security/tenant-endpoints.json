@@ -1137,6 +1137,42 @@
       "evidence": "Needs a human session with CSRF; agent tokens are refused (docstring). No panel call."
     },
     {
+      "route": "/api/method/platform_core.identity.consent_preferences.get_preferences",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 consent screen reads the purposes. The screen is not in this repository. It only reads."
+    },
+    {
+      "route": "/api/method/platform_core.identity.consent_preferences.measure",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 browser measurement events pass here. The server sends nothing to a vendor without consent. No client in this repository yet."
+    },
+    {
+      "route": "/api/method/platform_core.identity.consent_preferences.save_preferences",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 consent screen saves the four purposes. The screen is not in this repository. Each person reaches only the own record."
+    },
+    {
+      "route": "/api/method/platform_core.identity.consent_preferences.withdraw_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 consent screen withdraws the consent in one step. The screen is not in this repository."
+    },
+    {
       "route": "/api/method/platform_core.identity.enterprise_sync.active_memberships",
       "methods": [
         "GET"

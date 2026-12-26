@@ -126,6 +126,11 @@ EXPECTED = {
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,
     # CC-P183: the operator reads the active memberships for the comparison command.
     "platform_core.identity.enterprise_sync.active_memberships": ADMIN,
+    # CC-P216: the consent screen calls these before and after sign-in. Each person reaches the own record.
+    "platform_core.identity.consent_preferences.save_preferences": PUBLIC,
+    "platform_core.identity.consent_preferences.get_preferences": PUBLIC,
+    "platform_core.identity.consent_preferences.withdraw_consent": PUBLIC,
+    "platform_core.identity.consent_preferences.measure": PUBLIC,
     **{f"platform_core.identity.login_policy.{name}": CLOSED for name in LOCAL_SIGN_IN_WRAPPERS},
     # Press sign-in and account.
     "press_tr.api.auth.get_login_url": GUEST,
