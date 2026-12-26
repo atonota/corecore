@@ -123,7 +123,12 @@ def tr_billing(kind, tax_id):
 def de_billing(tax_id):
 	return {
 		"party": {"kind": "company", "name": "Beispiel GmbH", "tax_id": tax_id},
-		"billing_address": {"billing_country": "DE", "line1": "Musterstraße 5", "city": "Berlin"},
+		"billing_address": {
+			"billing_country": "DE",
+			"line1": "Musterstraße 5",
+			"postal_code": "10115",
+			"city": "Berlin",
+		},
 	}
 
 

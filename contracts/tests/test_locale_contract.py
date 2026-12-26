@@ -28,6 +28,7 @@ MEASUREMENT_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" 
 CRITICAL = CONTRACTS / "critical_messages.json"
 TERMS = CONTRACTS / "terms_acceptance.schema.json"
 BILLING = CONTRACTS / "billing_identity.schema.json"
+BILLING_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "billing_identity.schema.json"
 DOC = CONTRACTS / "locale-and-notifications.md"
 CONTRACTS_DOC = ROOT / "docs" / "contracts.md"
 KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "identity"
@@ -316,18 +317,58 @@ class BillingIdentityTest(unittest.TestCase):
         self.assertIn("province", self.schema["x-address-formats"]["TR"]["required"])
         self.assertNotIn("province", self.schema["x-address-formats"]["default"]["required"])
 
-    def test_address_schema_enforces_country_required_fields(self):
-        # A schema validator must reject a TR address without province.
+    def test_priority_markets_and_libaddressinput_source(self):
+        source_meta = self.schema["x-address-formats-source"]
+        self.assertEqual(source_meta["name"], "google/libaddressinput")
+        self.assertEqual(source_meta["license"], "Apache-2.0")
         formats = self.schema["x-address-formats"]
+        for market in ("TR", "DE", "GB", "US", "JP", "default"):
+            with self.subTest(market=market):
+                self.assertIn(market, formats)
+                entry = formats[market]
+                self.assertEqual(set(entry), {"fields", "required", "postal_code_pattern"})
+                self.assertTrue(entry["fields"])
+                self.assertTrue(set(entry["required"]).issubset(entry["fields"]))
+                for field_name in entry["fields"]:
+                    self.assertIn(field_name, self.schema["$defs"]["address"]["properties"])
+        self.assertIsNone(formats["default"]["postal_code_pattern"])
+        self.assertIsNone(re.fullmatch(formats["DE"]["postal_code_pattern"], "1011", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["DE"]["postal_code_pattern"], "10115", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["GB"]["postal_code_pattern"], "SW1A 1AA", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["US"]["postal_code_pattern"], "94043-1351", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["JP"]["postal_code_pattern"], "100-0001", re.ASCII))
+        self.assertEqual(formats["JP"]["fields"], ["postal_code", "region", "line1", "line2"])
+
+    def test_address_schema_enforces_country_required_fields(self):
+        # A schema validator must enforce each listed country rule and fall back to default.
+        formats = self.schema["x-address-formats"]
+        countries = [code for code in formats if code != "default"]
         rules = self.schema["$defs"]["address"].get("allOf", [])
-        self.assertEqual(len(rules), 1, "the address needs one if/then/else rule for the billing country")
-        rule = rules[0]
-        self.assertEqual(rule["if"]["properties"]["billing_country"]["const"], "TR")
-        self.assertIn("billing_country", rule["if"]["required"])
-        self.assertEqual(set(rule["then"]["required"]), set(formats["TR"]["required"]))
-        self.assertEqual(set(rule["else"]["required"]), set(formats["default"]["required"]))
-        for field in formats["TR"]["required"] + formats["default"]["required"]:
-            self.assertIn(field, self.schema["$defs"]["address"]["properties"])
+        self.assertEqual(len(rules), len(countries) + 1)
+        by_country = {
+            rule["if"]["properties"]["billing_country"]["const"]: rule
+            for rule in rules
+            if "const" in rule["if"]["properties"]["billing_country"]
+        }
+        self.assertEqual(set(by_country), set(countries))
+        for code, rule in by_country.items():
+            with self.subTest(country=code):
+                self.assertIn("billing_country", rule["if"]["required"])
+                self.assertEqual(set(rule["then"]["required"]), set(formats[code]["required"]))
+                postal_prop = rule["then"]["properties"]["postal_code"]
+                self.assertEqual(postal_prop["pattern"], formats[code]["postal_code_pattern"])
+        fallback_rules = [
+            rule for rule in rules if "not" in rule["if"]["properties"]["billing_country"]
+        ]
+        self.assertEqual(len(fallback_rules), 1)
+        self.assertEqual(
+            set(fallback_rules[0]["if"]["properties"]["billing_country"]["not"]["enum"]),
+            set(countries),
+        )
+        self.assertEqual(set(fallback_rules[0]["then"]["required"]), set(formats["default"]["required"]))
+
+    def test_app_copy_matches_the_billing_contract(self):
+        self.assertEqual(load(BILLING_COPY), self.schema)
 
     def test_single_part_name_is_allowed(self):
         name = self.schema["$defs"]["party"]["properties"]["name"]

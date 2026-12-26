@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "804483ce8fc3a6e5ab8985eb1f447f4177613f4a97bc3b38d8a56c9c60a99e2d",
+      "reviewNote": "26 Aralık 2026, CC-P265: hooks.py website_user_allowed_methods listesine platform_core.api.billing.get_address_format eklendi. Uç User okuma iznini ve etkin şirket üyeliğini denetler. Yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
