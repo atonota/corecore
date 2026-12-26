@@ -37,7 +37,7 @@ def check_data_region(context):
 	"""List the targets outside the organization's `data_region` (CC-P270).
 
 	The same list comes from `platform_core.data_region.region_mismatches`. The command only reads
-	the site settings. It changes no setting and reaches no storage, model or backup target. It
+	the site settings. It changes no setting and sends nothing to a storage, model or backup target. It
 	exits with code 1 when it lists a mismatch.
 	"""
 	from platform_core import data_region

@@ -55,7 +55,10 @@ class BackupTarget:
 
 	@property
 	def region(self) -> str | None:
-		"""The region code of the target. By default the `region` entry of the setting names it."""
+		"""The region code of the target. By default the `region` entry of the setting names it.
+
+		A subclass must not reach the target here: the data region audit reads this value.
+		"""
 		return self.settings.get("region")
 
 	def check(self) -> None:

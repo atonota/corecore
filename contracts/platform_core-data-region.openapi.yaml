@@ -20,7 +20,7 @@ paths:
         A `data_region` value that is not a region code gives one `setting_invalid` entry.
 
         Only the `System Manager` role may call the endpoint. Any other caller gets 403 and `PermissionError`.
-        The endpoint only reads. It changes no setting and reaches no storage, model or backup target.
+        The endpoint only reads. It changes no setting and sends nothing to a storage, model or backup target.
         The hand-started command `bench --site <site> check-data-region` prints the same list.
       x-yikici: false
       security:

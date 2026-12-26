@@ -76,9 +76,10 @@ class FileStorage:
 
 	@property
 	def region(self) -> str | None:
-		"""The region code of the area, such as `eu`. A subclass may report it from its connection.
+		"""The region code of the area, such as `eu`.
 
-		By default the `region` entry of the `file_storage` value names it.
+		By default the `region` entry of the `file_storage` value names it. A subclass must not reach
+		the area here: the data region audit reads this value and reaches no target.
 		"""
 		return self.settings.get("region")
 

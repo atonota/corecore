@@ -299,3 +299,19 @@ class TestCCP270DataRegion(IntegrationTestCase):
 				self.assertRaises(data_region.DataRegionError, data_region.require_region, "x", "tr")
 				report = data_region.mismatch_report()
 				self.assertEqual(report["mismatches"][0]["problem"], "setting_invalid")
+
+	def test_audit_reports_a_broken_backend_and_a_gateway_region_entry(self):
+		self.configure(
+			data_region="tr",
+			file_storage={"backend": STORAGE_BACKEND, "region": "tr"},
+			ai_data_regions=["tr", "eu.west"],
+		)
+		with patch.object(file_storage, "configured_storage", side_effect=ImportError("missing")):
+			report = data_region.mismatch_report()
+		self.assertEqual(
+			report["mismatches"],
+			[
+				{"target": "ai_data_regions", "name": "eu.west", "region": "eu.west", "problem": "region_mismatch"},
+				{"target": "file_storage", "name": STORAGE_BACKEND, "region": None, "problem": "setting_invalid"},
+			],
+		)

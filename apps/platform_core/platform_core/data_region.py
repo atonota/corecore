@@ -22,7 +22,7 @@ every write, so a typing error never opens all regions.
 
 `mismatch_report` lists the targets that do not match. The hand-started command
 `bench --site <site> check-data-region` and the endpoint `region_mismatches` show that list. Both
-only read: they change no setting and reach no target.
+only read: they change no setting. They read `region` of each target, which must not reach it.
 """
 
 from __future__ import annotations
@@ -120,12 +120,17 @@ def _backend_entries(target, setting, build, expected) -> list[dict]:
 	name = setting.get("backend") if isinstance(setting, dict) else None
 	try:
 		backend = build()
-	except frappe.ValidationError:
+		region = backend.region if backend else None
+	except Exception:
+		# The audit reports a broken setting or backend class. It never stops on one.
 		return [_entry(target, name if isinstance(name, str) else None, None, INVALID)]
-	return _compare(target, name, backend.region, expected) if backend else []
+	return _compare(target, name, region, expected) if backend else []
 
 
 def _model_entries(config, expected) -> list[dict]:
+	# The model gateway reads `ai_data_regions` with its own rule, so the audit uses that rule too.
+	from platform_core.model_gateway.residency import _region
+
 	entries = []
 	policy = config.get("ai_data_regions")
 	if policy is not None:
@@ -133,7 +138,7 @@ def _model_entries(config, expected) -> list[dict]:
 			entries.append(_entry("ai_data_regions", None, None, INVALID))
 		else:
 			for region in policy:
-				code = normalize(region)
+				code = _region(region)
 				if code is None:
 					entries.append(_entry("ai_data_regions", None, None, INVALID))
 				elif code != expected:
