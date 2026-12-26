@@ -115,7 +115,7 @@
           "annotations": {
             "summary": "{{ $labels.env }} has no local backup timestamp.",
             "description": "Check the local backup and the node exporter textfile collector.",
-            "runbook_url": "deploy/runbooks/backup.md"
+            "runbook_url": "deploy/runbooks/alerts.md#backupmetricabsent"
           }
         },
         {
@@ -125,7 +125,7 @@
           "annotations": {
             "summary": "{{ $labels.env }} has no verified offsite backup timestamp.",
             "description": "Check the verified offsite backup and the node exporter textfile collector.",
-            "runbook_url": "deploy/runbooks/backup.md"
+            "runbook_url": "deploy/runbooks/alerts.md#offsitebackupmetricabsent"
           }
         },
         {
@@ -135,7 +135,7 @@
           "annotations": {
             "summary": "The identity backup timestamp is missing or older than 26 hours.",
             "description": "Check the identity backup and the node exporter textfile collector.",
-            "runbook_url": "deploy/runbooks/backup.md"
+            "runbook_url": "deploy/runbooks/alerts.md#identitybackupmissing"
           }
         },
         {
