@@ -52,5 +52,8 @@ class PressOpenAPIContractTest(unittest.TestCase):
         self.assertCountEqual(page["required"], ["identities", "has_next_page"])
         self.assertFalse(page["additionalProperties"])
         row = page["properties"]["identities"]["items"]
-        self.assertCountEqual(row["required"], ["issuer", "subject", "enabled"])
+        # CC-P184: the row carries the e-mail and the team organization ids for reconciliation.
+        self.assertCountEqual(row["required"], ["issuer", "subject", "enabled", "email", "organization_ids"])
         self.assertFalse(row["additionalProperties"])
+        self.assertEqual(row["properties"]["email"]["type"], "string")
+        self.assertEqual(row["properties"]["organization_ids"]["items"]["type"], "string")
