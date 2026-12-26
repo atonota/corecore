@@ -135,9 +135,10 @@ class TrialSite:
 		self.PermissionError = ForbiddenError
 		self.ValidationError = BadRequestError
 		self.db = SimpleNamespace(exists=self._db_exists)
+		self.__dict__["_"] = self._translate_message
 
 	@staticmethod
-	def _(message: str, context: str | None = None) -> str:
+	def _translate_message(message: str, context: str | None = None) -> str:
 		return message
 
 	@staticmethod
