@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Site configuration: employee_monitoring.locations maps User IDs to work locations.
 
 employee_monitoring.rules maps those locations to on, anonymized or off.

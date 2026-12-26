@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Employee reporting is optional. Security evidence is independent."""
 
 from unittest.mock import patch
@@ -24,7 +25,7 @@ class TestLocationMonitoring(IntegrationTestCase):
 		self.enterContext(patch.dict(frappe.conf, config))
 
 	def record(self):
-		with patch.object(frappe.local, "request_ip", "192.0.2.1", create=True):
+		with patch.object(frappe.local, "request_ip", "192.0.2.1"):
 			return access.record(
 				"call", decision="allowed", user="Administrator", principal_type=access.HUMAN
 			)
