@@ -31,13 +31,16 @@ CLIENT = (
 )
 SERVICE_CLIENT = CLIENT.parents[1] / "identity" / "service_client.py"
 REQUEST_ID = CLIENT.parents[1] / "observability" / "request_id.py"
+# request_id.py takes its pure helpers from the shell module.
+REQUEST_HEADER = CLIENT.parents[1] / "shell" / "request_header.py"
 SID = "55555555-5555-4555-8555-555555555555"
 OTHER_USER = "99999999-9999-4999-8999-999999999999"
 OTHER_SID = "66666666-6666-4666-8666-666666666666"
 
 
 @unittest.skipUnless(
-    CLIENT.is_file() and SERVICE_CLIENT.is_file() and REQUEST_ID.is_file(), "the platform_core mobile client is not in this checkout"
+    CLIENT.is_file() and SERVICE_CLIENT.is_file() and REQUEST_ID.is_file() and REQUEST_HEADER.is_file(),
+    "the platform_core mobile client is not in this checkout",
 )
 class MobileClientTest(ServerCase):
     two_tenants = True
@@ -91,13 +94,19 @@ class MobileClientTest(ServerCase):
             "platform_core.identity.service_client",
             "platform_core.observability",
             "platform_core.observability.request_id",
+            "platform_core.shell",
+            "platform_core.shell.request_header",
         )
         previous = {name: sys.modules.get(name) for name in names}
         sys.modules["frappe"] = frappe
         sys.modules["platform_core"] = types.ModuleType("platform_core")
         sys.modules["platform_core.identity"] = types.ModuleType("platform_core.identity")
         sys.modules["platform_core.observability"] = types.ModuleType("platform_core.observability")
+        sys.modules["platform_core.shell"] = types.ModuleType("platform_core.shell")
         try:
+            sys.modules["platform_core.shell.request_header"] = self.load_file(
+                "platform_core.shell.request_header", REQUEST_HEADER
+            )
             sys.modules["platform_core.observability.request_id"] = self.load_file(
                 "platform_core.observability.request_id", REQUEST_ID
             )
