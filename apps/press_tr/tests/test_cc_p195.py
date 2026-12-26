@@ -33,8 +33,8 @@ class Flags(dict):
 
 	__getattr__ = dict.get
 
-	def __setattr__(self, name, value):
-		self[name] = value
+	def __setattr__(self, name, flag):
+		self[name] = flag
 
 
 class SetupTable:
@@ -47,7 +47,7 @@ class SetupTable:
 	def count(self, doctype, filters):
 		assert doctype == REQUEST_DOCTYPE, doctype
 		self.reads += 1
-		return sum(all(row[key] == value for key, value in filters.items()) for row in self.rows)
+		return sum(all(row[key] == wanted for key, wanted in filters.items()) for row in self.rows)
 
 	def get_value(self, doctype, filters, fieldname, order_by=None, **options):
 		if doctype == "User":
@@ -56,7 +56,7 @@ class SetupTable:
 		assert order_by == "creation asc", order_by
 		self.reads += 1
 		matches = sorted(
-			(row for row in self.rows if all(row[key] == value for key, value in filters.items())),
+			(row for row in self.rows if all(row[key] == wanted for key, wanted in filters.items())),
 			key=lambda row: row["creation"],
 		)
 		return matches[0][fieldname] if matches else None
@@ -201,7 +201,7 @@ class SiteSetupMetricsTest(unittest.TestCase):
 			return error.http_status_code, None
 		return response.status_code, response
 
-	def test_cc_p195_a_two_failed_setups_give_failed_count_2(self):
+	def test_cc_p195_a_two_failed_setups_are_counted(self):
 		# Two made-up setups failed. One still runs since 10 minutes, one finished.
 		self.table.rows = [
 			setup_row("Failed", 90, 1),
