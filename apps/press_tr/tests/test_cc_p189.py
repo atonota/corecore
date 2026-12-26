@@ -96,7 +96,7 @@ class TestPress:
 		return [
 			Row({"name": name, **{field: row.get(field) for field in fields if field != "name"}})
 			for name, row in self.rows.items()
-			if all(row.get(key) == value for key, value in filters.items())
+			if all(row.get(key) == expected for key, expected in filters.items())
 		]
 
 	def set_value(self, doctype, name, values, update_modified=True):
@@ -106,7 +106,7 @@ class TestPress:
 
 	def delete(self, doctype, filters):
 		row = self.rows.get(filters["name"])
-		if row and all(row.get(key) == value for key, value in filters.items() if key != "name"):
+		if row and all(row.get(key) == expected for key, expected in filters.items() if key != "name"):
 			del self.rows[filters["name"]]
 
 	# Press side. These stand for Press code, not for press_tr code.
@@ -154,7 +154,9 @@ def fake_frappe(press):
 			self.values = dict(values)
 
 		def insert(self, ignore_permissions=False, set_name=None):
-			press.insert(set_name, {key: value for key, value in self.values.items() if key != "doctype"})
+			press.insert(
+				set_name, {key: field_value for key, field_value in self.values.items() if key != "doctype"}
+			)
 			return self
 
 	def get_doc(doctype, name=None):
