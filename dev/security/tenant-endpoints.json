@@ -1453,6 +1453,15 @@
       "evidence": "CC-195 resumable chunked file upload missing-chunk status (contracts/platform_core-access.openapi.yaml); no frontend call yet."
     },
     {
+      "route": "/api/method/platform_core.api.file_upload.purge_expired_file_uploads",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P222 manual cleanup of expired resumable uploads; System Manager only (contracts/platform_core-access.openapi.yaml); no frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.file_upload.start_file_upload",
       "methods": [
         "POST"

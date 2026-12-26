@@ -263,6 +263,8 @@ EXPECTED = {
     "platform_core.api.file_upload.upload_file_chunk": ADMIN,
     "platform_core.api.file_upload.get_file_upload_status": ADMIN,
     "platform_core.api.file_upload.complete_file_upload": ADMIN,
+    # CC-P222 manual cleanup of expired uploads. Only the System Manager runs it.
+    "platform_core.api.file_upload.purge_expired_file_uploads": ADMIN,
     # CC-193 table import preview. A desk user with create permission on the type calls it.
     # It writes nothing and stays off the Website User list.
     "platform_core.api.table_import.preview_table": ADMIN,

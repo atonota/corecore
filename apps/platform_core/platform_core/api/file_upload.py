@@ -146,3 +146,20 @@ def complete_file_upload(upload_id: str) -> dict[str, object]:
 	_mark_private_response()
 	completed = files.default_resumable_upload_service().complete_upload(upload_id=upload_id)
 	return completed.to_dict()
+
+
+@frappe.whitelist(methods=["POST"])
+def purge_expired_file_uploads() -> dict[str, object]:
+	"""Remove expired upload sessions of the active company site and their chunks (System Manager only).
+
+	The service refuses every caller without the "System Manager" role before it reads any upload.
+	"""
+	user = frappe.session.user
+	if not frappe.has_permission("User", "read", doc=user, user=user):
+		frappe.throw(
+			frappe._("No permission to remove expired uploads.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	purged = files.default_resumable_upload_service().purge_expired_uploads()
+	return purged.to_dict()

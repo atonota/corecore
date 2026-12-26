@@ -1322,6 +1322,8 @@ paths:
         Public uploads (`is_private=0`) are allowed only for the “System Manager” role.
         When a target record is given, the caller must hold both read and write permission on that
         record in the active company site. Returns the upload identifier and the missing chunk indices.
+        The session ends 24 hours (86400 seconds) after it opens. After the end time the server refuses
+        new chunks, and `purge_expired_file_uploads` removes the session and its chunks.
       security:
         - frappeSession: []
       requestBody:
@@ -1439,7 +1441,7 @@ paths:
         "403":
           description: Guest request, upload belongs to another company site or user, or target record access was lost.
         "417":
-          description: Invalid chunk index, malformed chunk payload or byte size overflow.
+          description: Invalid chunk index, malformed chunk payload, byte size overflow or the upload has expired.
 
   /platform_core.api.file_upload.get_file_upload_status:
     get:
@@ -1474,6 +1476,8 @@ paths:
           $ref: "#/components/responses/SessionExpired"
         "403":
           description: Guest request, unknown upload identifier, foreign company site or unauthorized user.
+        "417":
+          description: The upload has expired.
 
   /platform_core.api.file_upload.complete_file_upload:
     post:
@@ -1514,7 +1518,36 @@ paths:
         "403":
           description: Guest request, upload belongs to another company site or user, or target record access was lost.
         "417":
-          description: One or more chunks are still missing, total byte length mismatches or content type check failed.
+          description: One or more chunks are still missing, total byte length mismatches, content type check failed or the upload has expired.
+
+  /platform_core.api.file_upload.purge_expired_file_uploads:
+    post:
+      operationId: purgeExpiredFileUploads
+      summary: Remove expired resumable upload sessions and their chunks on the active company site.
+      description: |
+        Every upload session ends 24 hours (86400 seconds) after `start_file_upload` opens it.
+        After the end time the server refuses new chunks, status checks and completion with 417.
+        A “System Manager” starts this cleanup by hand. No scheduled job runs it. The cleanup removes
+        every expired session of the active company site with all of its chunks and leaves sessions
+        that have not expired untouched. Uploads of other company sites are never read or removed.
+        Calling it again removes nothing more, so the call is safe to repeat without a key.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: Expired upload sessions removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/PurgedResumableUploads"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request, cross-site request or caller without the “System Manager” role.
 
 x-replaced-endpoints:
   description: |
@@ -1893,6 +1926,21 @@ components:
         complete:
           type: boolean
           description: True when every expected chunk has been received.
+
+    PurgedResumableUploads:
+      type: object
+      required: [removed_uploads, removed_chunks]
+      properties:
+        removed_uploads:
+          type: array
+          items:
+            type: string
+            pattern: "^[a-f0-9]{32}$"
+          description: Sorted identifiers of the expired upload sessions removed in this run.
+        removed_chunks:
+          type: integer
+          minimum: 0
+          description: Number of stored chunk files removed with those sessions.
 
     CompletedResumableUpload:
       type: object

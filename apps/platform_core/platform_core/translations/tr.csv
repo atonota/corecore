@@ -1572,3 +1572,5 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+This upload has expired. Start a new upload.,Bu yüklemenin süresi doldu. Yeni bir yükleme başlatın.,platform_core.access
+No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkiniz yok.,platform_core.access

@@ -24,6 +24,12 @@ Large uploads can be split into ordered chunks bound to a server-issued upload i
 (CC-195). Each upload session is bound to one company site, one authenticated owner and the
 optional target record. After an interruption, the status check lists received and missing
 chunks so only missing chunks are sent again before assembling and verifying the final file.
+
+Every upload session ends `UPLOAD_SESSION_LIFETIME_SECONDS` after it opens (CC-P222). After the end
+time the server refuses new chunks, status checks and completion for the session. A System
+Manager removes expired sessions and their chunks by hand with `purge_expired_uploads`. No
+scheduled job runs the cleanup. A session written before CC-P222 has no stored end time, so its
+end time is counted from the time its manifest was written.
 """
 
 from __future__ import annotations
@@ -59,6 +65,8 @@ UPLOAD_ID_PATTERN = re.compile(r"[a-f0-9]{32}")
 MAX_UPLOAD_CHUNKS = 1024
 MAX_IDENTIFIER_LENGTH = 140
 UPLOAD_FOLDER = "resumable_uploads"
+UPLOAD_SESSION_LIFETIME_SECONDS = 24 * 60 * 60
+UPLOAD_EXPIRED = "This upload has expired. Start a new upload."
 TRANSLATION_CONTEXT = "platform_core.access"
 
 
@@ -241,6 +249,10 @@ class UploadSession:
 	is_private: bool = True
 	attached_to_doctype: str | None = None
 	attached_to_name: str | None = None
+	expires_at: int = 0
+
+	def expired(self, now: int) -> bool:
+		return now >= self.expires_at
 
 	def to_dict(self) -> dict[str, object]:
 		return {
@@ -253,6 +265,21 @@ class UploadSession:
 			"is_private": self.is_private,
 			"attached_to_doctype": self.attached_to_doctype,
 			"attached_to_name": self.attached_to_name,
+			"expires_at": self.expires_at,
+		}
+
+
+@dataclass(frozen=True, slots=True)
+class PurgedUploads:
+	"""Upload sessions and chunk files removed by one expired-upload cleanup run."""
+
+	removed_uploads: tuple[str, ...]
+	removed_chunks: int
+
+	def to_dict(self) -> dict[str, object]:
+		return {
+			"removed_uploads": list(self.removed_uploads),
+			"removed_chunks": self.removed_chunks,
 		}
 
 
@@ -333,6 +360,9 @@ class UploadAccessGateway(Protocol):
 	def verify_file_content(self, *, file_name: str, content: bytes) -> None:
 		"""Verify that assembled file bytes match the declared extension and contain no executable."""
 
+	def authorize_cleanup(self, *, company_site: str, user: str) -> None:
+		"""Allow the expired-upload cleanup only to a System Manager of the active company site."""
+
 	def deny(self, message: str) -> NoReturn:
 		"""Abort with a permission error."""
 
@@ -360,6 +390,9 @@ class UploadChunkStore(Protocol):
 
 	def remove_session(self, company_site: str, upload_id: str) -> None:
 		"""Delete the temporary upload session and all stored chunks."""
+
+	def list_upload_ids(self, company_site: str) -> tuple[str, ...]:
+		"""Return the identifiers of every stored upload session under `company_site`."""
 
 
 class AssembledFileWriter(Protocol):
@@ -428,6 +461,7 @@ class ResumableUploadService:
 		access_gateway: UploadAccessGateway,
 		chunk_store: UploadChunkStore,
 		file_writer: AssembledFileWriter,
+		clock: Callable[[], int] | None = None,
 	) -> None:
 		if access_gateway is None or not callable(getattr(access_gateway, "authorize_upload", None)):
 			raise TypeError("access_gateway must implement UploadAccessGateway.")
@@ -438,6 +472,7 @@ class ResumableUploadService:
 		self._access_gateway = access_gateway
 		self._chunk_store = chunk_store
 		self._file_writer = file_writer
+		self._clock = clock or _now
 
 	def start_upload(
 		self,
@@ -498,6 +533,7 @@ class ResumableUploadService:
 			is_private=bool(is_private),
 			attached_to_doctype=target_doctype,
 			attached_to_name=target_name,
+			expires_at=int(self._clock()) + UPLOAD_SESSION_LIFETIME_SECONDS,
 		)
 		self._chunk_store.create_session(session)
 		return UploadProgress(
@@ -526,6 +562,8 @@ class ResumableUploadService:
 			attached_to_doctype=session.attached_to_doctype,
 			attached_to_name=session.attached_to_name,
 		)
+		if session.expired(int(self._clock())):
+			self._access_gateway.reject_input(UPLOAD_EXPIRED)
 		return session
 
 	def _build_progress(self, session: UploadSession) -> UploadProgress:
@@ -606,6 +644,28 @@ class ResumableUploadService:
 		completed = self._file_writer.write_file(session, assembled_bytes)
 		self._chunk_store.remove_session(session.company_site, session.upload_id)
 		return completed
+
+	def purge_expired_uploads(self) -> PurgedUploads:
+		"""Remove every expired upload session of the active company site with all of its chunks."""
+		active_site = normalize_site_name(self._access_gateway.active_site())
+		user = self._access_gateway.current_user()
+		if not active_site or not user or user == "Guest":
+			self._access_gateway.deny("No permission to remove expired uploads.")
+		self._access_gateway.authorize_cleanup(company_site=active_site, user=user)
+
+		now = int(self._clock())
+		removed_uploads: list[str] = []
+		removed_chunks = 0
+		for upload_id in self._chunk_store.list_upload_ids(active_site):
+			session = self._chunk_store.read_session(active_site, upload_id)
+			if session is None or not session.expired(now):
+				continue
+			removed_chunks += len(
+				self._chunk_store.received_indices(active_site, upload_id, session.chunk_count)
+			)
+			self._chunk_store.remove_session(active_site, upload_id)
+			removed_uploads.append(upload_id)
+		return PurgedUploads(removed_uploads=tuple(removed_uploads), removed_chunks=removed_chunks)
 
 
 class ResumableUploadTransfer:
@@ -734,6 +794,14 @@ class FrappeUploadAccessGateway:
 				FileTypeNotAllowed,
 			)
 
+	def authorize_cleanup(self, *, company_site: str, user: str) -> None:
+		verify_current_request(after_auth=True)
+		active = self.active_site()
+		if not active or normalize_site_name(company_site) != active:
+			self.deny("No permission to remove expired uploads.")
+		if not user or user == "Guest" or "System Manager" not in frappe.get_roles(user):
+			self.deny("No permission to remove expired uploads.")
+
 
 class SiteDirectoryChunkStore:
 	"""Stores each upload session and its chunks inside the active Frappe site's private directory."""
@@ -787,6 +855,15 @@ class SiteDirectoryChunkStore:
 			return None
 		if normalize_site_name(manifest.get("company_site")) != normalize_site_name(company_site):
 			return None
+		stored_end = manifest.get("expires_at")
+		if type(stored_end) is int:
+			expires_at = stored_end
+		else:
+			# Sessions written before CC-P222 have no end time. Count it from the manifest write time.
+			try:
+				expires_at = int(manifest_path.stat().st_mtime) + UPLOAD_SESSION_LIFETIME_SECONDS
+			except OSError:
+				return None
 		return UploadSession(
 			upload_id=str(manifest["upload_id"]),
 			company_site=str(manifest["company_site"]),
@@ -797,6 +874,7 @@ class SiteDirectoryChunkStore:
 			is_private=bool(manifest["is_private"]),
 			attached_to_doctype=manifest.get("attached_to_doctype"),
 			attached_to_name=manifest.get("attached_to_name"),
+			expires_at=expires_at,
 		)
 
 	@staticmethod
@@ -834,6 +912,20 @@ class SiteDirectoryChunkStore:
 		session_dir = self._session_dir(company_site, upload_id)
 		if session_dir is not None and session_dir.is_dir():
 			shutil.rmtree(session_dir, ignore_errors=True)
+
+	def list_upload_ids(self, company_site: str) -> tuple[str, ...]:
+		if not normalize_site_name(company_site):
+			return ()
+		base_dir = self._directory_resolver()
+		if not base_dir.is_dir():
+			return ()
+		return tuple(
+			sorted(
+				entry.name
+				for entry in base_dir.iterdir()
+				if entry.is_dir() and not entry.is_symlink() and UPLOAD_ID_PATTERN.fullmatch(entry.name)
+			)
+		)
 
 
 class FrappeAssembledFileWriter:
