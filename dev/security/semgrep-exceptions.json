@@ -63,7 +63,7 @@
     "apps/press_tr/press_tr/ecb_rates.py",
     "apps/press_tr/press_tr/revenue_schedule.py"
   ],
-  "sha256": "87538ae861d1175ec04e8c6c3ecbca211f05c4ea62d108e251e23a8c9f59e593",
+  "sha256": "c0c3da86059c409adaa8bc9e04d0135385619e3f129f6f2499e0e407bc6e5c16",
   "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 26 Aralık 2026, CC-P337 ve CC-P350 ana dalla birleşti. apps/press_tr/press_tr/ecb_rates.py ve apps/press_tr/press_tr/revenue_schedule.py dosya listesine girdi. revenue_schedule.py satır 242 PTR Revenue Line kaydını yazar. Bu kaydı hiçbir rol oluşturamaz. Satır 318 export_revenue_schedule ucudur ve frappe.only_for ile yalnız System Manager rolüne açıktır. Başka Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {

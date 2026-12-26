@@ -80,12 +80,12 @@ class RevenueScheduleCase(unittest.TestCase):
 		for path in paths if isinstance(paths, list) else [paths]:
 			module, function = path.rsplit(".", 1)
 			getattr(importlib.import_module(module), function)(doc, "validate")
-		row = {key: value for key, value in vars(doc).items() if not key.startswith("_")}
+		row = {key: field_value for key, field_value in vars(doc).items() if not key.startswith("_")}
 		row.pop("get_doc_before_save", None)
 		self.fake.records.setdefault("Invoice", {})[name] = row
 		return doc
 
-	def pay_yearly_krona_subscription(self):
+	def issue_annual_sek_invoice(self):
 		return self.issue(
 			"INV-1",
 			status="Paid",
@@ -104,7 +104,7 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 	"""CC-P350-A: a paid 12-month subscription gives 12 equal monthly revenue lines."""
 
 	def test_endpoint_exports_twelve_equal_monthly_lines_with_rate_and_lira_amount(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		export = self.revenue.export_revenue_schedule()
 		lines = export["lines"]
 		self.assertEqual(len(lines), 12)
@@ -128,7 +128,7 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		self.assertEqual(export["built"], 12)
 
 	def test_bench_command_exports_the_same_table_as_csv(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		rows = self.run_command()
 		self.assertEqual(len(rows), 12)
 		self.assertEqual({row["invoice"] for row in rows}, {"INV-1"})
@@ -136,7 +136,7 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		self.assertEqual(["init", "connect", "commit", "destroy"], [event[0] for event in self.events])
 
 	def test_float_fields_read_back_from_the_database_keep_their_text(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		first = self.revenue.export_revenue_schedule()["lines"]
 		# Frappe reads Float fields back as floats.
 		for row in self.fake.records[LINE_DOCTYPE].values():
@@ -145,14 +145,14 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		self.assertEqual(self.revenue.export_revenue_schedule()["lines"], first)
 
 	def test_export_twice_writes_no_second_line(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.revenue.export_revenue_schedule()
 		again = self.revenue.export_revenue_schedule()
 		self.assertEqual(again["built"], 0)
 		self.assertEqual(len(self.fake.records[LINE_DOCTYPE]), 12)
 
 	def test_rate_of_a_line_does_not_follow_a_later_ecb_rate(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		first = self.revenue.export_revenue_schedule()["lines"]
 		# A later SEK rate record does not change the frozen invoice rate or its lines.
 		self.fake.records["PTR ECB Rate"]["ECB-SEK-2026-12-24"] = {
@@ -210,7 +210,7 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		self.assertEqual(self.revenue.export_revenue_schedule()["lines"], [])
 
 	def test_float_total_read_from_the_database_gives_money_text(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.fake.records["Invoice"]["INV-1"]["total"] = 1200.0
 		lines = self.revenue.export_revenue_schedule()["lines"]
 		self.assertEqual({line["amount"] for line in lines}, {"100.00"})
@@ -230,7 +230,7 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		self.assertEqual(export["skipped"], [{"invoice": "INV-9", "reason": "Invoice has no ECB rate."}])
 
 	def test_endpoint_is_for_system_managers_only(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.fake.roles = ["Press User"]
 		with self.assertRaises(PermissionError):
 			self.revenue.export_revenue_schedule()
@@ -241,7 +241,7 @@ class RefundInSixthMonthTest(RevenueScheduleCase):
 	"""CC-P350-B: the subscription is refunded in month 6. The lines of the last 6 months are cancelled."""
 
 	def refund_from_july(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.revenue.export_revenue_schedule()
 		# The refund is issued in June and refunds July to December (CC-P337 first invoice rate).
 		self.fake.today = date(2026, 12, 24)
@@ -269,7 +269,7 @@ class RefundInSixthMonthTest(RevenueScheduleCase):
 		self.assertEqual({line["invoice"] for line in lines}, {"INV-1"})
 
 	def test_iyzico_refund_in_month_six_cancels_the_last_six_lines(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.revenue.export_revenue_schedule()
 		self.fake.records["PTR Iyzico Refund"] = {
 			"REF-1": {
@@ -296,7 +296,7 @@ class RefundInSixthMonthTest(RevenueScheduleCase):
 		self.assertEqual(export["cancelled"], 6)
 
 	def test_refund_seen_on_the_first_export_still_cancels_six_lines(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.issue(
 			"INV-R",
 			status="Paid",
@@ -315,7 +315,7 @@ class RefundInSixthMonthTest(RevenueScheduleCase):
 		self.assertEqual(self.revenue.export_revenue_schedule()["cancelled"], 0)
 
 	def test_refund_of_another_team_cancels_nothing(self):
-		self.pay_yearly_krona_subscription()
+		self.issue_annual_sek_invoice()
 		self.revenue.export_revenue_schedule()
 		self.fake.records["Invoice"]["INV-R"] = {
 			"name": "INV-R",

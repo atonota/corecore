@@ -112,33 +112,33 @@ def _field(row, name):
 	return ecb_rates._field(row, name)
 
 
-def _text(value):
-	if value is None:
+def _text(field_value):
+	if field_value is None:
 		return None
-	if isinstance(value, date):
-		return value.isoformat()
-	if isinstance(value, Decimal):
-		return str(value)
-	if isinstance(value, float):
-		return str(Decimal(str(value)))
-	if isinstance(value, int) and not isinstance(value, bool):
-		return value
-	return str(value)
+	if isinstance(field_value, date):
+		return field_value.isoformat()
+	if isinstance(field_value, Decimal):
+		return str(field_value)
+	if isinstance(field_value, float):
+		return str(Decimal(str(field_value)))
+	if isinstance(field_value, int) and not isinstance(field_value, bool):
+		return field_value
+	return str(field_value)
 
 
 MONEY_FIELDS = ("amount", "try_amount")
 RATE_FIELDS = ("ecb_rate", "try_rate")
 
 
-def _export_value(field, value):
+def _export_value(field, field_value):
 	"""Frappe reads Float fields as floats. Money keeps two places and a rate keeps its digits."""
-	if value is not None and field in MONEY_FIELDS:
-		return str(exchange_rates.commercial_round(Decimal(str(value))))
-	if value is not None and field in RATE_FIELDS:
-		return format(Decimal(str(value)).normalize(), "f")
-	if value is not None and field in ("line_no", "line_count"):
-		return int(value)
-	return _text(value)
+	if field_value is not None and field in MONEY_FIELDS:
+		return str(exchange_rates.commercial_round(Decimal(str(field_value))))
+	if field_value is not None and field in RATE_FIELDS:
+		return format(Decimal(str(field_value)).normalize(), "f")
+	if field_value is not None and field in ("line_no", "line_count"):
+		return int(field_value)
+	return _text(field_value)
 
 
 class RevenueSchedule:
@@ -297,7 +297,7 @@ class RevenueSchedule:
 
 	def export(self, invoice=None, team=None) -> list[dict]:
 		"""Return the table rows in invoice and month order. Dates and amounts are text."""
-		filters = {key: value for key, value in (("invoice", invoice), ("team", team)) if value}
+		filters = {key: wanted for key, wanted in (("invoice", invoice), ("team", team)) if wanted}
 		rows = self._frappe.get_all(
 			DOCTYPE, filters=filters, fields=list(EXPORT_FIELDS), order_by="invoice asc, line_no asc"
 		)
