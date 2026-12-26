@@ -12,7 +12,7 @@ pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementati
 pydantic==2.12.5
 pydantic-core==2.41.5
 pyjwt==2.15.1
-pypdf==6.21.4
+pypdf==7.4.2
 pypika @ git+https://github.com/frappe/pypika@7ef6e40215d46cd531e8c4e58650b84c11abbd04
 redis==7.1.1
 requests==2.33.1
