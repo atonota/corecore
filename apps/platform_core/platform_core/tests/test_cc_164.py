@@ -489,7 +489,7 @@ class CC164Sandbox:
 					return False
 		return True
 
-	def _capture_csv(self, table: list[list], filename: str) -> None:
+	def _capture_csv(self, table: list[list], filename: str, _layout=None) -> None:
 		buffer = io.StringIO()
 		writer = csv.writer(buffer)
 		for row in table:
@@ -541,7 +541,9 @@ class CC164Sandbox:
 			patch.object(collection_api, "require_session", return_value=user),
 			patch.object(subscription_mod, "frappe", fake_frappe),
 			patch.object(list_export_mod, "frappe", fake_frappe),
-			patch.object(list_export_mod, "build_csv_response", self._capture_csv),
+			patch.object(list_export_mod, "send_csv_file", self._capture_csv),
+			# The region of the file layout has its own test (CC-P276).
+			patch.object(list_export_mod, "user_region", lambda account: None),
 			patch.object(metadata_mod, "frappe", fake_frappe),
 			patch.object(metadata_mod, "has_permission", fake_frappe.has_permission),
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
