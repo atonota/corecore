@@ -257,6 +257,10 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
+    # CC-P234 customer support replies, private verified chunk attachments and versioned ticket edits.
+    "platform_core.api.support.add_reply": PANEL,
+    "platform_core.api.support.upload_attachment_chunk": PANEL,
+    "platform_core.api.support.update_ticket": PANEL,
     # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
     # they can write; Website Users stay off direct file upload endpoints (G-48).
     "platform_core.api.file_upload.start_file_upload": ADMIN,

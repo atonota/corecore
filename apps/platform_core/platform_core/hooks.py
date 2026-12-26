@@ -243,6 +243,10 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-P234: active company members reply, attach private verified chunks and edit tickets by version.
+	"platform_core.api.support.add_reply",
+	"platform_core.api.support.upload_attachment_chunk",
+	"platform_core.api.support.update_ticket",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",

@@ -1372,6 +1372,33 @@
       "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.add_reply",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission before recording an idempotent customer reply. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.update_ticket",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, then enforces optimistic version checking via update_with_version (HTTP 409 on stale version). Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.upload_attachment_chunk",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, stores private-only chunks via ResumableUploadService and verifies content with upload_guard. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"

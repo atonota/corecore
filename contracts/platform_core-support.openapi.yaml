@@ -1,0 +1,304 @@
+openapi: 3.1.0
+info:
+  title: Platform Core customer support
+  version: 0.1.0
+  description: >-
+    Tenant customer support ticket reply, private chunked attachment upload and version-checked
+    ticket editing operations (CC-P234, SA-30). Every operation verifies the active Frappe site,
+    the company of the site, active company membership and Helpdesk ticket permissions on the
+    server.
+security:
+  - frappeSession: []
+paths:
+  /api/method/platform_core.api.support.add_reply:
+    post:
+      operationId: addSupportTicketReply
+      summary: Add a customer reply to a company support ticket
+      description: >-
+        An active member of the current site's company with read and write permission on the
+        Helpdesk ticket posts a reply. Optional attachments must be private File records already
+        attached to the same ticket. Idempotency-Key prevents duplicate replies and rechecks
+        membership and ticket access on every replay.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ticket, message]
+              properties:
+                ticket:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the company support ticket.
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 20000
+                  description: Plain customer reply body.
+                attachments:
+                  type: array
+                  maxItems: 20
+                  description: Private File identifiers attached to the same ticket.
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 140
+      responses:
+        "200":
+          description: Created ticket reply or permitted replay of an earlier request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/TicketReply"
+        "400":
+          description: Missing or invalid Idempotency-Key header.
+        "403":
+          description: Caller is a guest, lacks active company membership, or cannot access the ticket.
+        "409":
+          description: Another request with the same Idempotency-Key is still in progress.
+        "417":
+          description: Reply message, ticket identifier, or attachment reference is invalid.
+        "422":
+          description: The Idempotency-Key was reused with a different request body.
+  /api/method/platform_core.api.support.upload_attachment_chunk:
+    post:
+      operationId: uploadSupportAttachmentChunk
+      summary: Upload one private attachment chunk for a company support ticket
+      description: >-
+        Stores one binary chunk through the resumable chunked upload service and enforces
+        upload_guard content verification when all chunks arrive. Attachments are always saved
+        as private files attached to the company's support ticket. Executable programs, active
+        browser markup, disallowed file types and mismatched file signatures are rejected.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ticket]
+              properties:
+                ticket:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the company support ticket receiving the private attachment.
+                file_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Original attachment file name; required when starting a new upload.
+                chunk_index:
+                  type: integer
+                  minimum: 0
+                  maximum: 1023
+                  default: 0
+                  description: Zero-based position of this chunk in the assembled file.
+                chunk_count:
+                  type: integer
+                  minimum: 1
+                  maximum: 1024
+                  default: 1
+                  description: Total number of chunks in the file.
+                total_size:
+                  type: integer
+                  minimum: 1
+                  description: Total assembled size in bytes; defaults to the single chunk size when chunk_count is 1.
+                upload_id:
+                  type: string
+                  pattern: "^[a-f0-9]{32}$"
+                  description: Server-issued upload session identifier returned by an earlier chunk.
+                file_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Client file key grouping chunks of one attachment on this ticket.
+                content:
+                  type: string
+                  format: byte
+                  minLength: 1
+                  description: Base64-encoded chunk bytes when not uploaded as multipart file field.
+      responses:
+        "200":
+          description: Chunk progress or completed private attachment summary when all chunks have arrived.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/AttachmentChunkResponse"
+        "400":
+          description: Missing or invalid Idempotency-Key header.
+        "403":
+          description: Caller is a guest, lacks active company membership, or cannot write to the ticket.
+        "409":
+          description: Another request with the same Idempotency-Key is still in progress.
+        "417":
+          description: Invalid chunk parameters, conflicting chunk bytes, or executable/disallowed file content.
+        "422":
+          description: The Idempotency-Key was reused with a different request body.
+  /api/method/platform_core.api.support.update_ticket:
+    post:
+      operationId: updateSupportTicket
+      summary: Edit a company support ticket with optimistic version checking
+      description: >-
+        Updates allowed customer fields on a company support ticket only when the supplied
+        version matches the locked record's current modified timestamp. A stale version changes
+        nothing and returns HTTP 409 VersionConflictError with conflict metadata.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ticket, version]
+              properties:
+                ticket:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the company support ticket to update.
+                version:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: Last modified timestamp read by the client before editing.
+                subject:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Updated ticket subject.
+                description:
+                  type: string
+                  minLength: 1
+                  maxLength: 20000
+                  description: Updated ticket description.
+                status:
+                  type: string
+                  enum: [Open, Closed]
+                  description: Customer-controlled ticket status transition.
+      responses:
+        "200":
+          description: Updated ticket identifier and new modified version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/UpdatedTicketVersion"
+        "403":
+          description: Caller is a guest, lacks active company membership, or cannot write to the ticket.
+        "409":
+          description: Stale ticket version rejected with VersionConflictError and current_version details.
+        "417":
+          description: Missing version, invalid field content, or no editable fields supplied.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Lowercase UUID version 4 identifying one logical customer action.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    TicketReply:
+      type: object
+      additionalProperties: false
+      required: [name, ticket, message, author, attachments]
+      properties:
+        name:
+          type: string
+        ticket:
+          type: string
+        message:
+          type: string
+        author:
+          type: string
+        attachments:
+          type: array
+          items:
+            type: string
+    AttachmentChunkResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - upload_id
+        - ticket
+        - chunk_index
+        - chunk_count
+        - chunk_sha256
+        - received_chunks
+        - missing_chunks
+        - complete
+        - is_private
+      properties:
+        upload_id:
+          type: string
+        ticket:
+          type: string
+        chunk_index:
+          type: integer
+        chunk_count:
+          type: integer
+        chunk_sha256:
+          type: string
+        received_chunks:
+          type: array
+          items:
+            type: integer
+        missing_chunks:
+          type: array
+          items:
+            type: integer
+        complete:
+          type: boolean
+        is_private:
+          type: boolean
+          const: true
+        file_id:
+          type: string
+        file_name:
+          type: string
+        file_url:
+          type: string
+        file_size:
+          type: integer
+        content_hash:
+          type: string
+        attached_to_doctype:
+          type: string
+          const: HD Ticket
+        attached_to_name:
+          type: string
+    UpdatedTicketVersion:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name:
+          type: string
+        version:
+          type: string
