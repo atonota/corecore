@@ -39,6 +39,7 @@ from press_tr.mcp.test___init__ import McpAccessTests
 from press_tr.test_ecb_rates import EcbRatesAccessTests
 from press_tr.test_panel_settings import PanelSettingsAccessTests
 from press_tr.test_pricing import PricingAccessTests
+from press_tr.test_revenue_schedule import RevenueScheduleAccessTests
 
 ISSUER = "http://keycloak.example.test/realms/platform"
 KID = uuid4().hex
@@ -63,6 +64,7 @@ class IdentityHttpTest(
 	PanelSettingsAccessTests,
 	PricingAccessTests,
 	RetentionAccessTests,
+	RevenueScheduleAccessTests,
 	SiteSetupAccessTests,
 	SupportAccessTests,
 	TeamAccessTests,
