@@ -57,8 +57,8 @@
     "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "de76154a61aa3d0f637e54396768f38916a0393554794f5f604d8965a08069d0",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
+  "sha256": "14380d1ba1b83860fee82d54539d4e59f5c23dad3c5d84ab9193379164fb4c01",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P251: apps/press_tr/press_tr/mcp/history.py araç yanıtı için ortak mask() işlevini aldı. PTR MCP Call satırını ekleyen ignore_permissions satırı 64'ten 89'a kaydı. Satır ve gerekçe değişmedi. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -225,7 +225,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/mcp/history.py",
-      "line": 64,
+      "line": 89,
       "reason": "Inserts one PTR MCP Call history row. The history DocType gives no role create right, so only this server code adds a row. The user and address come from the current session, and only a System User is recorded."
     },
     {

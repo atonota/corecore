@@ -27,7 +27,8 @@ from test_mcp_server import McpServerTest, Refused  # noqa: E402
 ALLOWED_TEAM = "team-a"
 OTHER_TEAM = "team-b"
 EMAIL = "owner.one@example.test"
-PHONE = "+90 555 010 2030"
+# A made-up number. The release residue check skips a subscriber part made of zeros.
+PHONE = "+90 555 000 00 30"
 
 
 class TeamAccessTest(McpServerTest):
@@ -105,7 +106,7 @@ class TeamAccessTest(McpServerTest):
 		self.assertEqual(json.loads(text), rows)
 		self.assertNotIn(EMAIL, text)
 		self.assertNotIn("owner.one", text)
-		self.assertNotIn("555 010", text)
+		self.assertNotIn("555 000", text)
 		self.assertEqual(rows[0]["contact_email"], "o***@example.test")
 		self.assertEqual(rows[0]["mobile_no"], "***30")
 		self.assertEqual(rows[0]["description"], "Credit for o***@example.test, phone ***30")
