@@ -729,9 +729,14 @@ Temel kurallar kiracı sitesi (`platform_core.api.identity.anonymize_user`) ve P
 - Kiracı servis istemcisi yalnız kendi kuruluşu için iş yürütür. `POST /v1/invitations` isteği yalnız istemcinin kendi kuruluşuna kullanıcı ekler. `/v1/operations/{operation_id}/resolve` isteği yalnız kendi kuruluşunun işlemini sonuçlandırır. Başka kuruluşun işlemi için yanıt 403 olur.
 - Bütün platformu etkileyen uçları yalnız operatör istemcisi çağırır. Bu uçlar `POST /v1/reconcile`, `POST /v1/dead-letters/replay`, `GET /v1/dead-letters` ve `GET /v1/operations` uçlarıdır. İzinli istemciler `IDENTITY_SYNC_OPERATOR_AZP` ayarındadır. Kiracı istemcisi bu uçları çağırırsa yanıt 403 olur.
 - `IDENTITY_SYNC_OPERATOR_AZP`, `IDENTITY_SYNC_PREVIEW_AZP` ve `IDENTITY_SYNC_DELETION_AZP` listelerinde `site-` ile başlayan istemci bulunmaz. Bu üç liste birbirinden ve kiracı listelerinden ayrıdır. Servis kuralı bozan ayarla açılmaz.
-- Mutabakat için Press ve kiracı sitesi `list_identities` ucunu sunar. Uç yalnız identity-sync servis belirtecini kabul eder. Yanıt sayfalıdır ve her satırda yalnız `issuer`, `subject` ve hesabın açık ya da kapalı durumu bulunur. E-posta ve ad dönmez. Uç adları `press_tr.api.identity.list_identities` ve `platform_core.api.identity.list_identities` olur.
+- Mutabakat için Press ve kiracı sitesi `list_identities` ucunu sunar. Uç yalnız identity-sync servis belirtecini kabul eder. Yanıt sayfalıdır. Satırda `issuer`, `subject` ve hesabın açık ya da kapalı durumu (`enabled`) bulunur. Ad dönmez. Uç adları `press_tr.api.identity.list_identities` ve `platform_core.api.identity.list_identities` olur.
   - Uç `GET` ile çağrılır. İstek `start` ve `page_length` sorgu alanlarını alır. `cursor` ve `limit` alanları kullanılmaz. `start` varsayılan 0 olur. `page_length` en çok 500, varsayılan 500 olur. Sıra `subject` değerine göre artandır.
   - Yanıt `{"identities": [...], "has_next_page": true|false}` biçimindedir.
+  - Press satırı iki alan daha taşır (CC-P184). `email`, Press kullanıcısının e-postasıdır. Bağ bir kullanıcıya ulaşmıyorsa değer boş olur.
+  - `organization_ids`, kullanıcının takımlarının Keycloak kuruluş kimlikleridir. Kimlik takımın `custom_ptr_keycloak_org_id` alanından gelir. Liste sıralıdır.
+  - Bu alanı boş takım listeye girmez. Kapatılmış takım da listeye girmez (CC-30).
+  - identity-sync bu iki alanla Press farklarını bulur. E-posta farklıysa fark `email_mismatch` olur. Fazla takım üyeliği `unexpected_team_membership` farkıdır. Farkları sistem kendiliğinden düzeltmez.
+  - Kiracı satırı bu iki alanı taşımayabilir. Alan yoksa identity-sync o farkı karşılaştırmaz.
   - identity-sync bütün sayfaları toplar. Farkları ancak son sayfadan sonra hesaplar.
 - identity-sync, Keycloak'ta istemci açmaz. Servis hesabı `manage-clients` rolünü almaz. Yeni kiracının Keycloak istemcisini kimlik-realm işinin elle başlatılan komutu açar. Komut insan onayıyla çalışır.
 - Hesap silme akışının 3. ve 4. adımı şu uçları çağırır: `platform_core.api.mobile.revoke_user_installations`, `platform_core.api.identity.anonymize_user` ve `press_tr.api.identity.anonymize_user`.

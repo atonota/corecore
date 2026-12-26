@@ -110,7 +110,9 @@ Message cleared after account anonymization.,Hesap anonim yapıldı. İleti metn
 This Press request is not allowed.,Press bu isteğe izin vermiyor.,press_tr
 Send a valid identity page start and length.,Geçerli ilk sıra ve kayıt sayısı gönderin.,press_tr
 List Press identities for reconciliation.,Karşılaştırma için Press kimliklerini listeleyin.,press_tr.openapi
-Lists identities for the configured issuer in subject order. Anonymous deletion records are omitted.,"Liste, ayarlı kaynağın kimliklerini kullanıcı kimliğine göre sıralar. Anonim silme kayıtları listeden çıkarılır.",press_tr.openapi
+Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.,"Liste, ayarlı kaynağın kimliklerini kullanıcı kimliğine göre sıralar. Her satır kullanıcının e-postasını ve takımlarının Keycloak kuruluş kimliklerini taşır. Anonim silme kayıtları listeden çıkarılır.",press_tr.openapi
+E-mail of the linked Press user. Empty when the link names no user.,Bağlı Press kullanıcısının e-postası. Bağ bir kullanıcıya ulaşmıyorsa değer boştur.,press_tr.openapi
+"Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.","Kullanıcının açık takımlarının Keycloak kuruluş kimlikleri, sıralı. Kuruluş kimliği olmayan takımlar ve kapatılmış takımlar listeye girmez.",press_tr.openapi
 Number of matching records to skip.,Listede atlanacak kayıt sayısı.,press_tr.openapi
 An identity page and a flag that indicates whether another page exists.,Yanıt kimlikleri verir. Sonraki sayfanın var olup olmadığını da gösterir.,press_tr.openapi
 The page start or length is invalid.,İlk sıra veya kayıt sayısı geçersiz.,press_tr.openapi

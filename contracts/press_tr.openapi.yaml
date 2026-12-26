@@ -414,7 +414,7 @@ paths:
     get:
       operationId: listIdentities
       summary: List Press identities for reconciliation.
-      description: Lists identities for the configured issuer in subject order. Anonymous deletion records are omitted.
+      description: Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.
       security:
         - identitySync: []
       parameters:
@@ -453,7 +453,7 @@ paths:
                         items:
                           type: object
                           additionalProperties: false
-                          required: [issuer, subject, enabled]
+                          required: [issuer, subject, enabled, email, organization_ids]
                           properties:
                             issuer:
                               type: string
@@ -461,6 +461,15 @@ paths:
                               type: string
                             enabled:
                               type: boolean
+                            email:
+                              type: string
+                              description: E-mail of the linked Press user. Empty when the link names no user.
+                            organization_ids:
+                              type: array
+                              uniqueItems: true
+                              description: Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.
+                              items:
+                                type: string
                       has_next_page:
                         type: boolean
         "400":

@@ -312,7 +312,7 @@ def list_identities(start: Any = 0, page_length: Any = IDENTITY_PAGE_SIZE) -> di
 		frappe.qb.from_(links)
 		.left_join(users)
 		.on(users.name == links.user)
-		.select(links.issuer, links.subject, users.enabled)
+		.select(links.issuer, links.subject, links.user, users.enabled, users.email)
 		.where(links.issuer == issuer)
 		.where(Cast(links.issuer, "BINARY") == issuer)
 		.orderby(links.subject)
@@ -320,10 +320,49 @@ def list_identities(start: Any = 0, page_length: Any = IDENTITY_PAGE_SIZE) -> di
 		.offset(start)
 		.run(as_dict=True)
 	)
+	has_next_page = len(rows) > page_length
+	rows = rows[:page_length]
+	organizations = organization_ids_by_user([row["user"] for row in rows if row["user"]])
 	return {
 		"identities": [
-			{"issuer": row["issuer"], "subject": row["subject"], "enabled": bool(row["enabled"])}
-			for row in rows[:page_length]
+			{
+				"issuer": row["issuer"],
+				"subject": row["subject"],
+				"enabled": bool(row["enabled"]),
+				"email": row["email"] or "",
+				"organization_ids": organizations.get(row["user"], []),
+			}
+			for row in rows
 		],
-		"has_next_page": len(rows) > page_length,
+		"has_next_page": has_next_page,
 	}
+
+
+def organization_ids_by_user(users: list[str]) -> dict[str, list[str]]:
+	"""CC-P184: the Keycloak organization ids of the open teams of each user, sorted.
+
+	A team without `custom_ptr_keycloak_org_id` has no organization, so it is left out. A closed
+	team (CC-30) keeps its members only as a record, so it is left out too.
+	"""
+	if not users:
+		return {}
+	members = frappe.qb.DocType("Team Member")
+	teams = frappe.qb.DocType("Team")
+	# This verified service operation reads at most one page of users.
+	rows = (
+		frappe.qb.from_(members)
+		.inner_join(teams)
+		.on(teams.name == members.parent)
+		.select(members.user, teams.custom_ptr_keycloak_org_id)
+		.distinct()
+		.where(members.parenttype == "Team")
+		.where(members.user.isin(users))
+		.where(teams.enabled == 1)
+		.where(teams.custom_ptr_keycloak_org_id.isnotnull())
+		.where(teams.custom_ptr_keycloak_org_id != "")
+		.run(as_dict=True)
+	)
+	organizations: dict[str, set[str]] = {}
+	for row in rows:
+		organizations.setdefault(row["user"], set()).add(row["custom_ptr_keycloak_org_id"])
+	return {user: sorted(ids) for user, ids in organizations.items()}
