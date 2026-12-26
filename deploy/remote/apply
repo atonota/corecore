@@ -12,6 +12,7 @@
 #      front, workers, socket and scheduler, identity-sync and Keycloak
 #   3. back up the sites, Keycloak and identity-sync (remote/backup); nothing writes any more
 #   4. migrate: Keycloak migrates its own database at start; then "bench migrate" per site
+#      and on the Press site when the Press profile is on (CC-P181)
 #   5. start the new release, wait for healthy containers, end maintenance mode
 #   6. move the links: backend-previous <- old current, backend-current <- new, drop backend-pending
 # A failure stops the script. The "phase" file of the release tells rollback how far it got.
@@ -358,7 +359,13 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
         migrate_sites=()
         stack "$folder" up --detach --wait --wait-timeout 600 keycloak-db keycloak
     else
-        stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue keycloak-db keycloak
+        # CC-P181: the Press site needs its own Redis for "bench migrate" (press_data in common.sh).
+        press_services=()
+        if press_data "$folder"; then
+            press_services=(press-redis-cache press-redis-queue)
+        fi
+        stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue \
+            ${press_services[@]+"${press_services[@]}"} keycloak-db keycloak
         # G-97: a failed job keeps its arguments in tenant-redis-queue, which writes to disk (AOF).
         # A personal data download job carries every record of the person. Frappe keeps failed
         # jobs 7 days by default; one hour is enough to read the error. Error Log keeps the trace.
@@ -392,6 +399,12 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
             fail "cannot read enable_scheduler for site $site"
         [[ "$scheduler_enabled" == 1 ]] || fail "site $site requires System Settings.enable_scheduler=1"
     done
+    # CC-P181: with the Press profile on, the Press site migrates too. It runs on the tenant
+    # MariaDB of this stack; a tenantless release has no Press here (press_data in common.sh).
+    if press_data "$folder"; then
+        say "migrate the Press site $ATONOTA_PRESS_HOST"
+        stack "$folder" run --rm --no-deps press-web bench --site "$ATONOTA_PRESS_HOST" migrate
+    fi
     phase "$folder" migrated
 fi
 
