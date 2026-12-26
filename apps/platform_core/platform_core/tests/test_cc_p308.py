@@ -119,14 +119,14 @@ class CCP308TrialSite:
 		self._folder = folder
 		self.rules_file = Path(folder.name) / "quiet_hours.json"
 		self.rules_file.write_text(json.dumps(FAKE_RULES), encoding="utf-8")
-		utils = SimpleNamespace(
+		framework_helpers = SimpleNamespace(
 			escape_html=lambda text: text, get_system_timezone=lambda: self.db.system_settings["time_zone"]
 		)
 		self.frappe = SimpleNamespace(
 			db=self.db,
 			conf={},
 			local=SimpleNamespace(site=self.site),
-			utils=utils,
+			utils=framework_helpers,
 			_=lambda text, *args, **kwargs: text,
 			throw=self._throw,
 			sendmail=lambda **message: self._record(message),
