@@ -16,6 +16,8 @@ before_request = [
 	# CC-68: fix the site from the registered domain table before any hook reads site data.
 	# No fallback to the first site. Only the G-40 refusal and the clock run earlier.
 	"platform_core.net.site_routing.pin_request_site",
+	# CC-P196: keep the edge's X-Request-Id for logs, error tracking and outbound calls.
+	"platform_core.observability.request_id.remember_request_id",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -626,6 +628,8 @@ has_permission = {"*": "platform_core.access.hooks.has_permission"}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
+	# CC-P196: an Error Log record keeps the request id of the edge in its metadata.
+	"Error Log": ["platform_core.observability.request_id.RequestIdErrorLog"],
 	"Personal Data Download Request": ["platform_core.identity.personal_data.OwnDownload"],
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],

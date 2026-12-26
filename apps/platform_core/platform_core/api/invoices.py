@@ -8,8 +8,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import frappe
-from frappe.rate_limiter import rate_limit
 import requests
+from frappe.rate_limiter import rate_limit
 
 from platform_core.identity import site_membership
 from platform_core.invoice_export import (
@@ -17,6 +17,7 @@ from platform_core.invoice_export import (
 	InvoiceDownloadService,
 	InvoiceRepository,
 )
+from platform_core.observability.request_id import outbound_headers
 
 TRANSLATION_CONTEXT = "platform_core.invoices"
 DOWNLOAD_ROLES = frozenset({"System Manager", "Tenant Admin"})
@@ -146,7 +147,7 @@ class PressInvoiceGateway:
 			response = self._http_post(
 				base + PRESS_INVOICE_METHOD,
 				json={"name": invoice_number, "site": site},
-				headers={"Authorization": f"Bearer {token}", "X-Press-Site": site},
+				headers={"Authorization": f"Bearer {token}", "X-Press-Site": site, **outbound_headers()},
 				timeout=PRESS_TIMEOUT_SECONDS,
 				allow_redirects=False,
 			)
