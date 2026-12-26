@@ -32,10 +32,13 @@ import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from threading import Lock
 from urllib.parse import urlsplit
 
 import frappe
 from werkzeug.exceptions import NotFound
+
+from platform_core.net.site_changes import SiteChanges
 
 SITE_CONFIG = "site_config.json"
 SITE_HEADER = "X-Frappe-Site-Name"
@@ -102,7 +105,7 @@ def read_site_config(sites_path: str | Path, site: str) -> Mapping | None:
 	try:
 		text = (Path(sites_path) / site / SITE_CONFIG).read_text(encoding="utf-8")
 		config = json.loads(text)
-	except (OSError, ValueError):
+	except OSError, ValueError:
 		return None
 	return config if isinstance(config, Mapping) else None
 
@@ -113,6 +116,60 @@ def is_site_folder(sites_path: str | Path, name: str) -> bool:
 	except OSError:
 		# An unreadable folder still counts as taken. Refusing is the safe answer.
 		return True
+
+
+class AliasIndex:
+	"""Keep one bench per worker. Never publish a partial or changing ownership table."""
+
+	def __init__(self, observe):
+		self._observe = observe
+		self._lock = Lock()
+		self._changes = None
+		self._root = None
+		self._owners = {}
+
+	def lookup(self, root: Path, name: str) -> str | None:
+		with self._lock:
+			if self._changes is not None:
+				if self._root == root and not self._changes.changed():
+					return self._owners.get(name)
+				self._changes.close()
+				self._changes = None
+
+			changes = self._observe()
+			try:
+				changes.watch(root, directory=True)
+				owners = {}
+				for folder in root.iterdir():
+					if folder.is_symlink() or not folder.is_dir():
+						continue
+					changes.watch(folder, directory=True)
+					if not is_site_folder(root, folder.name):
+						continue
+					changes.watch(folder / SITE_CONFIG)
+					config = read_site_config(root, folder.name)
+					if config is None:
+						return None
+					for alias in registered_names(config):
+						# Site folders always take precedence over aliases.
+						if alias in owners or is_site_folder(root, alias):
+							owners[alias] = None
+						elif (root / alias).is_symlink():
+							raise OSError("Cannot track a linked alias directory")
+						else:
+							owners[alias] = folder.name
+				if changes.changed():
+					return None
+				self._root = root
+				self._owners = owners
+				self._changes = changes
+				return self._owners.get(name)
+			finally:
+				if self._changes is not changes:
+					changes.close()
+
+
+_aliases = AliasIndex(SiteChanges)
 
 
 def site_for_host(
@@ -133,8 +190,16 @@ def site_for_host(
 		if not isinstance(allowed, list) or name not in allowed:
 			return None
 		return site if isinstance(site_header, str) and site_header.strip() == site else None
+	try:
+		owner = _aliases.lookup(Path(sites_path).absolute(), name)
+	except OSError:
+		# Unsupported filesystem or exhausted watch limit. Use the original safe scan.
+		return _scan_alias(sites_path, site, name)
+	return site if owner == site else None
+
+
+def _scan_alias(sites_path: str | Path, site: str, name: str) -> str | None:
 	if is_site_folder(sites_path, name):
-		# The name is another site's folder name. That site owns it.
 		return None
 	if name not in registered_names(read_site_config(sites_path, site) or {}):
 		return None
