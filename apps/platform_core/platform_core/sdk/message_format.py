@@ -4,7 +4,7 @@
 `format_message(message, values, language_tag)` reads a subset of ICU MessageFormat 1.0:
 
 - `{name}` writes a value. A list or tuple value is written as a list of the language,
-  for example "Ali, Ayşe ve Can" in Turkish.
+  Turkish joins the last two items with its own word for "and".
 - `{count, plural, =0 {...} one {...} other {...}}` picks a form by the CLDR plural rules.
   The six CLDR classes are zero, one, two, few, many and other. `offset:n` is accepted.
 - `{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}` picks an ordinal form.
@@ -256,7 +256,7 @@ def plural_category(number, language_tag: str | None, *, ordinal: bool = False) 
 
 
 def format_list(items: Iterable[object], language_tag: str | None, style: str = "standard") -> str:
-	"""Join items the way the language writes a list. Turkish example: "Ali, Ayşe ve Can"."""
+	"""Join items the way the language writes a list, with that language's word for "and"."""
 	words = [str(entry) for entry in items]
 	return _babel_format_list(words, style=style, locale=resolve_locale(language_tag))
 
@@ -275,12 +275,12 @@ def format_message(
 	return _render(parse_message(message), values or {}, language_tag, None, gender_neutral)
 
 
-def _number(value, name: str):
-	if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+def _number(raw_number, name: str):
+	if isinstance(raw_number, bool) or not isinstance(raw_number, (int, float, Decimal)):
 		raise TypeError(f"{name} must be a number")
-	if not math.isfinite(value):
+	if not math.isfinite(raw_number):
 		raise ValueError(f"{name} must be a finite number")
-	return value
+	return raw_number
 
 
 def _render(parts: tuple, values: Mapping[str, object], language_tag, pound, gender_neutral: bool) -> str:
@@ -298,16 +298,16 @@ def _render(parts: tuple, values: Mapping[str, object], language_tag, pound, gen
 	return "".join(written)
 
 
-def _write_value(value, language_tag) -> str:
-	if isinstance(value, (list, tuple)):
-		return format_list(value, language_tag)
-	return str(value)
+def _write_value(argument, language_tag) -> str:
+	if isinstance(argument, (list, tuple)):
+		return format_list(argument, language_tag)
+	return str(argument)
 
 
 def _choose(choice: _Choice, values: Mapping[str, object], language_tag, pound, gender_neutral: bool):
 	if choice.kind == "select":
-		value = values.get(choice.name)
-		key = OTHER if gender_neutral or value is None else str(value)
+		selector = values.get(choice.name)
+		key = OTHER if gender_neutral or selector is None else str(selector)
 		form = choice.form(key) if key.isidentifier() else None
 		return (form if form is not None else choice.form(OTHER)), pound
 	if choice.name not in values:

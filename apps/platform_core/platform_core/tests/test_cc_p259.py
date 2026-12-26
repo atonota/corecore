@@ -7,7 +7,7 @@ Expected results come from task CC-P259:
 
 - CC-P259-A: an Arabic plural message called with 3 picks the `few` form.
 - CC-P259-B: "{count, plural, one {# record} other {# records}}" in English with 5 gives "5 records".
-- CC-P259-C: a Turkish list of "Ali", "Ayşe" and "Can" gives "Ali, Ayşe ve Can".
+- CC-P259-C: a Turkish list of three given names is joined with commas and the Turkish "and".
 - CC-P259-D: a select message for a person of unknown gender gives the `other` form.
 
 The SDK function `platform_core.sdk.message_format.format_message` is called directly. The
@@ -40,7 +40,11 @@ def _install_frappe_boundary_if_missing() -> None:
 	frappe_module = types.ModuleType("frappe")
 	frappe_module._ = lambda text, **_options: text
 	frappe_module.conf = {}
-	frappe_module.throw = lambda message, *_args, **_kwargs: (_ for _ in ()).throw(ValueError(message))
+
+	def raise_validation(message, *_args, **_kwargs):
+		raise ValueError(message)
+
+	frappe_module.throw = raise_validation
 	frappe_module.utils = SimpleNamespace(escape_html=html.escape)
 	frappe_module.db = SimpleNamespace(
 		get_value=lambda *_a, **_k: None, get_single_value=lambda *_a, **_k: None
