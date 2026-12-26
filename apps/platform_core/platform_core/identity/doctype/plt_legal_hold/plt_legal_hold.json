@@ -63,11 +63,11 @@
    "set_only_once": 1
   },
   {
-   "description": "Name of the held record. Required when the scope is Record. Empty for the other scopes.",
+   "description": "Name of the held record. Required when the scope is Record. Empty for the other scopes. It is plain text, so a released hold never blocks the later deletion of the record.",
    "fieldname": "reference_name",
-   "fieldtype": "Dynamic Link",
+   "fieldtype": "Data",
    "label": "Reference Name",
-   "options": "reference_doctype",
+   "length": 140,
    "set_only_once": 1
   },
   {
