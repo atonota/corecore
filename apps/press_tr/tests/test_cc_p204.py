@@ -11,6 +11,7 @@ identifiers are used.
 import copy
 import importlib
 import json
+import secrets
 import sys
 import unittest
 from decimal import Decimal
@@ -41,6 +42,12 @@ ERROR_LOG_DOCTYPE = "Error Log"
 BASE_URL = "https://sandbox-api.iyzipay.com"
 DETAIL_PATH = "/payment/detail"
 REFUND_PATH = "/payment/refund"
+# Random fake keys, made for each run. They are not iyzico keys. The fake server checks no signature.
+IYZICO_CONF = dict(
+	iyzico_api_key=secrets.token_hex(8),
+	iyzico_secret_key=secrets.token_hex(16),
+	iyzico_base_url=BASE_URL,
+)
 FIRST_KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 SECOND_KEY = "7c9d2e4f-1a3b-4c5d-8e6f-0a1b2c3d4e5f"
 THIRD_KEY = "0d1e2f3a-4b5c-4d6e-9f0a-1b2c3d4e5f6a"
@@ -67,9 +74,9 @@ class FakeIyzicoRefunds:
 		self.lose_refund_answer = False
 		self.payments = {"pay-0001": [{"itemId": "INV-0001", "paymentTransactionId": "ptx-0001"}]}
 
-	def post(self, url, data=None, **_options):
+	def post(self, url, **options):
 		path = url.removeprefix(BASE_URL)
-		body = json.loads(data)
+		body = json.loads(options["data"])
 		self.calls.append((path, body))
 		if path == DETAIL_PATH:
 			return FakeResponse(
@@ -120,12 +127,7 @@ class FakeRefundSite(FakePressBillingSite):
 
 	def __init__(self):
 		super().__init__()
-		self.conf = AttributeDict(
-			self.conf,
-			iyzico_api_key="sandbox-api-key",
-			iyzico_secret_key="sandbox-secret-key",
-			iyzico_base_url=BASE_URL,
-		)
+		self.conf = AttributeDict({**self.conf, **IYZICO_CONF})
 		self.request_headers: dict[str, str] = {}
 		self.records[INVOICE_DOCTYPE] = {
 			"INV-0001": {

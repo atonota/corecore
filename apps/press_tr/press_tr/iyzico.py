@@ -344,7 +344,7 @@ def read_notification(raw, signature):
 	_api_key, secret_key, _base_url = settings()
 	try:
 		body = json.loads(raw)
-	except ValueError, TypeError:
+	except (ValueError, TypeError):
 		body = None
 	fields = (*SIGNED_FIELDS, "iyziReferenceCode")
 	if not isinstance(body, dict) or not all(isinstance(body.get(field), str) for field in fields):
