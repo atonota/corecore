@@ -61,6 +61,33 @@
           "totals": {
             "$ref": "#/components/schemas/totals"
           },
+          "reporting_currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "Effective ISO 4217 reporting currency when an invoice is issued. Falls back to currency when no separate reporting_currency setting is configured."
+          },
+          "reporting_amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/reportingAmount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Invoice gross total converted into reporting_currency with the issue-date exchange rate, or null when no rate existed for issued_on."
+          },
+          "reporting_reason_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/reportingReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when reporting_amount is recorded; MISSING_EXCHANGE_RATE when the rate provider had no rate for issued_on."
+          },
           "invoice": {
             "oneOf": [
               {
@@ -627,6 +654,204 @@
               }
             },
             "invoice": null
+          },
+          {
+            "operation": "purchase",
+            "idempotency_key": "00000000-0000-4000-8000-000000000003",
+            "billing_country": "ZZ",
+            "currency": "EUR",
+            "lines": [
+              {
+                "line_id": "L1",
+                "description": "Plan A",
+                "net": {
+                  "value": "100.00",
+                  "currency": "EUR"
+                },
+                "tax_rate": "20.00",
+                "tax": {
+                  "value": "20.00",
+                  "currency": "EUR"
+                },
+                "gross": {
+                  "value": "120.00",
+                  "currency": "EUR"
+                },
+                "tax_status": "calculated",
+                "reason_code": "TAX_STANDARD_RATE",
+                "label_key_short": "tax.status.calculated.short",
+                "label_key_long": "tax.status.calculated.long"
+              }
+            ],
+            "totals": {
+              "net": {
+                "value": "100.00",
+                "currency": "EUR"
+              },
+              "tax": {
+                "value": "20.00",
+                "currency": "EUR"
+              },
+              "gross": {
+                "value": "120.00",
+                "currency": "EUR"
+              }
+            },
+            "reporting_currency": "TRY",
+            "reporting_amount": {
+              "amount": "120.00",
+              "currency": "EUR",
+              "base_currency": "TRY",
+              "rate": "36.50",
+              "rate_date": "2026-11-27",
+              "source": "Fake Rate 2026-11-27",
+              "base_amount": "4380.0000"
+            },
+            "reporting_reason_code": null,
+            "invoice": {
+              "invoice_number": "INV-TEST-0003",
+              "issued_on": "2026-11-27",
+              "currency": "EUR",
+              "lines": [
+                {
+                  "line_id": "L1",
+                  "description": "Plan A",
+                  "net": {
+                    "value": "100.00",
+                    "currency": "EUR"
+                  },
+                  "tax_rate": "20.00",
+                  "tax": {
+                    "value": "20.00",
+                    "currency": "EUR"
+                  },
+                  "gross": {
+                    "value": "120.00",
+                    "currency": "EUR"
+                  },
+                  "tax_status": "calculated",
+                  "reason_code": "TAX_STANDARD_RATE",
+                  "label_key_short": "tax.status.calculated.short",
+                  "label_key_long": "tax.status.calculated.long"
+                }
+              ],
+              "totals": {
+                "net": {
+                  "value": "100.00",
+                  "currency": "EUR"
+                },
+                "tax": {
+                  "value": "20.00",
+                  "currency": "EUR"
+                },
+                "gross": {
+                  "value": "120.00",
+                  "currency": "EUR"
+                }
+              },
+              "reporting_currency": "TRY",
+              "reporting_amount": {
+                "amount": "120.00",
+                "currency": "EUR",
+                "base_currency": "TRY",
+                "rate": "36.50",
+                "rate_date": "2026-11-27",
+                "source": "Fake Rate 2026-11-27",
+                "base_amount": "4380.0000"
+              },
+              "reporting_reason_code": null
+            }
+          },
+          {
+            "operation": "purchase",
+            "idempotency_key": "00000000-0000-4000-8000-000000000004",
+            "billing_country": "ZZ",
+            "currency": "EUR",
+            "lines": [
+              {
+                "line_id": "L1",
+                "description": "Plan A",
+                "net": {
+                  "value": "100.00",
+                  "currency": "EUR"
+                },
+                "tax_rate": "20.00",
+                "tax": {
+                  "value": "20.00",
+                  "currency": "EUR"
+                },
+                "gross": {
+                  "value": "120.00",
+                  "currency": "EUR"
+                },
+                "tax_status": "calculated",
+                "reason_code": "TAX_STANDARD_RATE",
+                "label_key_short": "tax.status.calculated.short",
+                "label_key_long": "tax.status.calculated.long"
+              }
+            ],
+            "totals": {
+              "net": {
+                "value": "100.00",
+                "currency": "EUR"
+              },
+              "tax": {
+                "value": "20.00",
+                "currency": "EUR"
+              },
+              "gross": {
+                "value": "120.00",
+                "currency": "EUR"
+              }
+            },
+            "reporting_currency": "TRY",
+            "reporting_amount": null,
+            "reporting_reason_code": "MISSING_EXCHANGE_RATE",
+            "invoice": {
+              "invoice_number": "INV-TEST-0004",
+              "issued_on": "2026-12-20",
+              "currency": "EUR",
+              "lines": [
+                {
+                  "line_id": "L1",
+                  "description": "Plan A",
+                  "net": {
+                    "value": "100.00",
+                    "currency": "EUR"
+                  },
+                  "tax_rate": "20.00",
+                  "tax": {
+                    "value": "20.00",
+                    "currency": "EUR"
+                  },
+                  "gross": {
+                    "value": "120.00",
+                    "currency": "EUR"
+                  },
+                  "tax_status": "calculated",
+                  "reason_code": "TAX_STANDARD_RATE",
+                  "label_key_short": "tax.status.calculated.short",
+                  "label_key_long": "tax.status.calculated.long"
+                }
+              ],
+              "totals": {
+                "net": {
+                  "value": "100.00",
+                  "currency": "EUR"
+                },
+                "tax": {
+                  "value": "20.00",
+                  "currency": "EUR"
+                },
+                "gross": {
+                  "value": "120.00",
+                  "currency": "EUR"
+                }
+              },
+              "reporting_currency": "TRY",
+              "reporting_amount": null,
+              "reporting_reason_code": "MISSING_EXCHANGE_RATE"
+            }
           }
         ]
       },
@@ -855,6 +1080,92 @@
           },
           "totals": {
             "$ref": "#/components/schemas/totals"
+          },
+          "reporting_currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "ISO 4217 reporting currency effective when the invoice was issued. Falls back to currency when no separate reporting_currency setting is configured."
+          },
+          "reporting_amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/reportingAmount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frozen reporting currency conversion calculated from the exact issue-date rate, or null when no rate existed for issued_on."
+          },
+          "reporting_reason_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/reportingReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when reporting_amount is recorded; MISSING_EXCHANGE_RATE when the rate provider had no rate for issued_on."
+          }
+        }
+      },
+      "reportingReasonCode": {
+        "enum": [
+          "MISSING_EXCHANGE_RATE"
+        ],
+        "description": "Reason why reporting_amount was not written on the invoice issue date."
+      },
+      "reportingAmount": {
+        "type": "object",
+        "readOnly": true,
+        "additionalProperties": false,
+        "description": "Invoice gross total converted into the tenant reporting currency using the rate published for the exact invoice issue date.",
+        "required": [
+          "amount",
+          "currency",
+          "base_currency",
+          "rate",
+          "rate_date",
+          "source",
+          "base_amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$",
+            "description": "Invoice gross total in the transaction currency as exact decimal text."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "ISO 4217 transaction currency of the invoice."
+          },
+          "base_currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "ISO 4217 reporting currency of the tenant."
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+            "description": "Reporting currency units per one unit of the transaction currency on rate_date."
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "description": "Calendar date of the applied exchange rate, equal to issued_on."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Identifier of the rate record or provider."
+          },
+          "base_amount": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+            "description": "Exact product of amount and rate in base_currency."
           }
         }
       }

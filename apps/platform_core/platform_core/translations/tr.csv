@@ -1573,3 +1573,5 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
+Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale

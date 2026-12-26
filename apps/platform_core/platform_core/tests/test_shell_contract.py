@@ -157,6 +157,9 @@ LOCALE_FIELDS = {
 	"region",
 	"time_zone",
 	"transaction_currency",
+	"display_currency",
+	"settlement_currency",
+	"reporting_currency",
 	"billing_country",
 	"measurement_system",
 	"text_direction",
@@ -172,6 +175,9 @@ LOCALE_MIXED = {
 	"region": "DE",
 	"time_zone": "Europe/Istanbul",
 	"transaction_currency": "EUR",
+	"display_currency": "TRY",
+	"settlement_currency": "EUR",
+	"reporting_currency": "TRY",
 	"billing_country": "TR",
 	"measurement_system": "metric",
 	"text_direction": "ltr",
@@ -187,6 +193,9 @@ LOCALE_EMPTY = {
 	"region": "GB",
 	"time_zone": "Europe/Istanbul",
 	"transaction_currency": None,
+	"display_currency": None,
+	"settlement_currency": None,
+	"reporting_currency": None,
 	"billing_country": None,
 	"measurement_system": "metric",
 	"text_direction": "ltr",
@@ -225,6 +234,9 @@ class TestLocaleContract(unittest.TestCase):
 		self.assertEqual(properties["text_direction"]["default"], "ltr")
 		self.assertEqual(properties["density_hint"]["default"], "comfortable")
 		self.assertIsNone(properties["transaction_currency"]["default"])
+		self.assertIsNone(properties["display_currency"]["default"])
+		self.assertIsNone(properties["settlement_currency"]["default"])
+		self.assertIsNone(properties["reporting_currency"]["default"])
 		self.assertIsNone(properties["billing_country"]["default"])
 		self.assertTrue(self.valid("Locale", LOCALE_EMPTY))
 
@@ -240,6 +252,9 @@ class TestLocaleContract(unittest.TestCase):
 			("time_zone", "+03:00"),
 			("transaction_currency", "eur"),
 			("transaction_currency", "EURO"),
+			("display_currency", "try"),
+			("settlement_currency", "EURO"),
+			("reporting_currency", "12"),
 			("billing_country", "TUR"),
 			("measurement_system", "us"),
 			("text_direction", "auto"),

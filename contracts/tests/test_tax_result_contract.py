@@ -65,7 +65,16 @@ class TaxResultContract(unittest.TestCase):
         self.assertEqual(info_block["version"], "1.0.0")
         self.assertIn("contracts/tax-result.md", info_block["description"])
         self.assertEqual(self.openapi["paths"], {})
-        for name in ("money", "taxStatus", "reasonCode", "line", "totals", "invoiceSnapshot"):
+        for name in (
+            "money",
+            "taxStatus",
+            "reasonCode",
+            "line",
+            "totals",
+            "invoiceSnapshot",
+            "reportingAmount",
+            "reportingReasonCode",
+        ):
             self.assertIn(name, self.defs)
         for name in ("$schema", "$id", "$defs"):
             self.assertNotIn(name, self.openapi)
@@ -241,6 +250,43 @@ class TaxResultContract(unittest.TestCase):
             self.assertEqual(snap["lines"], ex["lines"])
             self.assertEqual(snap["totals"], ex["totals"])
             self.assertEqual(snap["currency"], ex["currency"])
+            if "reporting_currency" in snap:
+                self.assertRegex(snap["reporting_currency"], r"^[A-Z]{3}$")
+                self.assertEqual(snap.get("reporting_currency"), ex.get("reporting_currency"))
+                self.assertEqual(snap.get("reporting_amount"), ex.get("reporting_amount"))
+                self.assertEqual(
+                    snap.get("reporting_reason_code"), ex.get("reporting_reason_code")
+                )
+                reporting = snap.get("reporting_amount")
+                if reporting is None:
+                    self.assertEqual(snap.get("reporting_reason_code"), "MISSING_EXCHANGE_RATE")
+                else:
+                    self.assertIsNone(snap.get("reporting_reason_code"))
+                    self.assertEqual(reporting["amount"], snap["totals"]["gross"]["value"])
+                    self.assertEqual(reporting["currency"], snap["currency"])
+                    self.assertEqual(reporting["base_currency"], snap["reporting_currency"])
+                    self.assertEqual(reporting["rate_date"], snap["issued_on"])
+                    self.assertEqual(
+                        Decimal(reporting["amount"]) * Decimal(reporting["rate"]),
+                        Decimal(reporting["base_amount"]),
+                    )
+
+    def test_reporting_amount_schema_is_read_only_and_dated(self) -> None:
+        reporting = self.defs["reportingAmount"]
+        self.assertTrue(reporting.get("readOnly"))
+        self.assertEqual(
+            set(reporting["required"]),
+            {
+                "amount",
+                "currency",
+                "base_currency",
+                "rate",
+                "rate_date",
+                "source",
+                "base_amount",
+            },
+        )
+        self.assertEqual(self.defs["reportingReasonCode"]["enum"], ["MISSING_EXCHANGE_RATE"])
 
 
 if __name__ == "__main__":

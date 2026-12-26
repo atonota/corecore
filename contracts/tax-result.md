@@ -140,6 +140,12 @@ Satın alma ve iade bir fatura üretir. Sunucu fatura kesilince sonucun kopyası
 
 Kopya şu alanları taşır: fatura numarası, faturanın özgün tarihi, para birimi, satırlar ve toplamlar. Her satır kendi oranını taşır.
 
+Satın alma faturası ayrıca raporlama para birimi bilgisini taşır:
+
+- `reporting_currency` kiracının raporlama para birimidir. Bu ayar boşsa değer işlem para birimine düşer.
+- `reporting_amount` brüt fatura tutarının raporlama para birimindeki karşılığıdır. Bu tutar yalnız fatura günündeki (`issued_on`) kurdan hesaplanır. Nesne işlem tutarını (`amount`), işlem para birimini (`currency`), raporlama para birimini (`base_currency`), kuru (`rate`), kur tarihini (`rate_date`), kur kaynağını (`source`) ve raporlama tutarını (`base_amount`) birlikte saklar.
+- `reporting_reason_code` kur bulunduğunda `null` olur. Sağlayıcının fatura günü için kuru yoksa `reporting_amount` yazılmaz (`null` kalır), bugünün kuru kullanılmaz ve yanıt `MISSING_EXCHANGE_RATE` nedenini taşır.
+
 Kopya salt okunurdur. Oran sonra değişebilir. Sunucu yine de kopyayı değiştirmez. Belge ve muhasebe kaydı her zaman bu kopyayı okur.
 
 Vergisi bilinmeyen satır faturaya giremez. Bu yüzden `not_calculated` ya da `service_unavailable` satırı olan sonuçta fatura kesilmez.
