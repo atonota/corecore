@@ -5,6 +5,7 @@
     "tr_localization"
   ],
   "excluded_apps": {
+    "press_tr_finance": "Optional ERPNext app installed per site. Neither tenant image installs ERPNext or this app.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it."
   },
   "sources": {

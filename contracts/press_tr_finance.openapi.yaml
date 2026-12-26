@@ -1,0 +1,52 @@
+openapi: 3.1.0
+info:
+  title: Electronic document delivery
+  version: 0.1.0
+paths:
+  /api/method/press_tr_finance.delivery.retry:
+    post:
+      operationId: press_tr_finance.delivery.retry
+      summary: Retry one pending Sales Invoice on the current site
+      description: Requires submit permission on the invoice and read access to its company and customer.
+      security:
+        - cookieAuth: []
+        - tokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: The document was sent, remains pending or was skipped.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    enum: [Sent, Pending, Skipped]
+        '403':
+          description: The session or record permission is missing.
+        '404':
+          description: The invoice does not exist.
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe session; POST also requires X-Frappe-CSRF-Token
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Native Frappe token credentials for an authorized account
