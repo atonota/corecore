@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+from platform_core import audit_history
 from platform_core.access import audit_delivery
 
 URL = "https://cc-187.example.test/events"
@@ -16,6 +17,20 @@ URL = "https://cc-187.example.test/events"
 
 def event(name):
 	return dict(name=name, creation="2026-01-01 12:00:00.000001", for_doctype="Role", status="Updated")
+
+
+def chained_event(row, *, sequence, previous_digest):
+	payload = {
+		"doctype": "Permission Log",
+		"name": row["name"],
+		"creation": row["creation"],
+		"for_doctype": row["for_doctype"],
+		"status": row["status"],
+		"sequence": sequence,
+		"previous_digest": previous_digest,
+	}
+	payload["digest"] = audit_delivery.compute_event_digest(payload)
+	return payload
 
 
 class TestAuditDelivery(unittest.TestCase):
@@ -39,9 +54,11 @@ class TestAuditDelivery(unittest.TestCase):
 		self.send = runpy.run_path(str(Path(__file__).parents[1] / "api/access.py"))["deliver_audit_events"]
 
 	def get_list(self, doctype, *, fields, filters, order_by, limit):
-		self.assertEqual(doctype, "Permission Log")
+		self.assertIn(doctype, audit_history.CORE_AUDIT_DOCTYPES)
 		self.assertEqual(order_by, "creation asc, name asc")
-		self.assertEqual(set(fields), {"name", "creation", "for_doctype", "status"})
+		self.assertEqual(set(fields), set(audit_delivery.DOCTYPE_FIELDS[doctype]))
+		if doctype != "Permission Log":
+			return []
 		rows = sorted(self.rows, key=lambda row: (row["creation"], row["name"]))
 		for field, (op, boundary) in filters.items():
 			self.assertIn(op, ("=", ">"))
@@ -52,13 +69,16 @@ class TestAuditDelivery(unittest.TestCase):
 		self.rows = [event("b"), event("a")]
 		self.assertEqual(self.send()["delivered"], 2)
 		self.assertEqual(self.send()["delivered"], 0)
+		first = chained_event(event("a"), sequence=1, previous_digest=audit_delivery.GENESIS_DIGEST)
+		second = chained_event(event("b"), sequence=2, previous_digest=first["digest"])
 		self.assertEqual(
-			[c.kwargs["json"] for c in self.transport.request.call_args_list], [event("a"), event("b")]
+			[c.kwargs["json"] for c in self.transport.request.call_args_list], [first, second]
 		)
 
 	def test_third_event_excludes_sensitive_fields(self):
 		self.rows = [event("a"), event("b")]
 		self.send()
+		second_digest = self.transport.request.call_args_list[-1].kwargs["json"]["digest"]
 		self.transport.request.reset_mock()
 		self.rows.append(
 			dict(
@@ -72,7 +92,10 @@ class TestAuditDelivery(unittest.TestCase):
 		self.transport.request.assert_called_once()
 		call = self.transport.request.call_args
 		self.assertEqual(call.args, ("POST", URL))
-		self.assertEqual(call.kwargs["json"], event("c"))
+		self.assertEqual(
+			call.kwargs["json"],
+			chained_event(event("c"), sequence=3, previous_digest=second_digest),
+		)
 		self.assertNotIn("private", repr(call))
 
 	def test_retries_from_first_unconfirmed_event(self):
@@ -97,10 +120,14 @@ class TestAuditDelivery(unittest.TestCase):
 	def test_unreachable_receiver_keeps_checkpoint(self):
 		self.rows = [event("b")]
 		self.send()
+		first_digest = self.transport.request.call_args.kwargs["json"]["digest"]
 		later = dict(event("a"), creation="2026-01-01 12:00:01.000001")
 		self.rows.append(later)
 		self.transport.request.side_effect = ConnectionError
 		self.assertEqual(self.send(), {"delivered": 0, "failed": True})
 		self.transport.request.side_effect = None
 		self.assertEqual(self.send()["delivered"], 1)
-		self.assertEqual(self.transport.request.call_args.kwargs["json"], later)
+		self.assertEqual(
+			self.transport.request.call_args.kwargs["json"],
+			chained_event(later, sequence=2, previous_digest=first_digest),
+		)

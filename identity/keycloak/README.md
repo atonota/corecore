@@ -16,6 +16,7 @@ Bu klasör Atonota kimlik servisinin geliştirme kurulumunu tutar. Atonota, Keyc
 | `event-listener/` | Olay dinleyici eklentisi. `sashyo/keycloak-webhook-listener` çatalıdır. Lisans `LICENSE`, kaynak ve değişiklikler `NOTICE` dosyasındadır. |
 | `event-sink/` | Olay testlerinin kayıt servisi. Yalnız geliştirmede çalışır. |
 | `bin/kc-dev.sh` | Ortamı açan, kapatan ve testleri çalıştıran betik |
+| `bin/login-audit.py` | Giriş kayıtlarının günlük bütünlük özetini elle üreten, doğrulayan ve HTTP ucunu açan komut (G-117) |
 | `Dockerfile` | Realm dosyalarını, ayarı ve üç eklentiyi imaja ekler. Keycloak sürümü ve Maven imajı tek yerde yazılıdır. |
 | `tests/` | Realm dosyası testleri, canlı Keycloak testleri ve eklenti testleri |
 

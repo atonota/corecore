@@ -1,0 +1,60 @@
+{
+ "description": "Settings of the Press invoice receiver on the operations site.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "sales_item",
+  "credit_top_up_document_type",
+  "credit_top_up_account"
+ ],
+ "fields": [
+  {
+   "description": "Company that issues the documents for Press invoices.",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "description": "Item used on every Sales Invoice line made from a Press invoice.",
+   "fieldname": "sales_item",
+   "fieldtype": "Link",
+   "label": "Sales Item",
+   "options": "Item"
+  },
+  {
+   "description": "Document made for a paid Press credit top-up. While empty, credit top-ups are rejected and nothing is written.",
+   "fieldname": "credit_top_up_document_type",
+   "fieldtype": "Select",
+   "label": "Credit Top-up Document Type",
+   "options": "\nSales Invoice\nPayment Entry"
+  },
+  {
+   "depends_on": "eval:doc.credit_top_up_document_type=='Payment Entry'",
+   "description": "Bank or cash account that receives a credit top-up Payment Entry.",
+   "fieldname": "credit_top_up_account",
+   "fieldtype": "Link",
+   "label": "Credit Top-up Account",
+   "mandatory_depends_on": "eval:doc.credit_top_up_document_type=='Payment Entry'",
+   "options": "Account"
+  }
+ ],
+ "issingle": 1,
+ "module": "Press Finance",
+ "name": "PTF Settings",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+{
+  "info": {"title": "Consent preference record", "version": "0.1.0"},
+  "paths": {},
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "consent_preference.schema.json",
+  "title": "Consent preference record",
+  "description": "The measurement consent of one visitor or one signed-in user (CC-P216, G-154). The record keeps four purposes apart. A purpose is closed until the person opens it. Every change writes one audit history entry. The server sends no event to a measurement vendor for a closed purpose.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["consent_id", "has_record", "purposes", "updated_at", "withdrawn_at"],
+  "properties": {
+    "consent_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22,64}$",
+      "description": "Random id of the consent record. The server makes it. A visitor without a session keeps it and sends it back on the next call."
+    },
+    "has_record": {
+      "type": "boolean",
+      "description": "False when no choice was saved yet. Then every purpose is closed."
+    },
+    "purposes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["performance", "product_analytics", "advertising_measurement", "personalization"],
+      "description": "One value for each purpose. True means the person allowed this purpose.",
+      "properties": {
+        "performance": {"type": "boolean", "description": "Speed and error measurement of the site."},
+        "product_analytics": {"type": "boolean", "description": "Measurement of how the product is used."},
+        "advertising_measurement": {"type": "boolean", "description": "Measurement of advertising results."},
+        "personalization": {"type": "boolean", "description": "Content chosen for the person."}
+      }
+    },
+    "updated_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Moment of the last change in UTC, ISO 8601 with a Z suffix. Null without a record."
+    },
+    "withdrawn_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Moment of the last withdrawal in UTC. Null when the consent was never withdrawn, or when a purpose was opened again after the withdrawal."
+    }
+  },
+  "examples": [
+    {
+      "consent_id": "Zm9vYmFyLWNjLXAyMTYtMDAwMDAx",
+      "has_record": true,
+      "purposes": {
+        "performance": true,
+        "product_analytics": false,
+        "advertising_measurement": false,
+        "personalization": false
+      },
+      "updated_at": "2026-12-26T09:30:00Z",
+      "withdrawn_at": null
+    }
+  ]
+}

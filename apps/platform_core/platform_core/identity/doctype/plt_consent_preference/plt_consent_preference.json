@@ -1,0 +1,114 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 10:00:00.000000",
+ "description": "Measurement consent of one visitor or one signed-in user (CC-P216, G-154). The shape is contracts/consent_preference.schema.json. The record keeps four purposes apart. Only the endpoints of platform_core.identity.consent_preferences change it, and every change writes one audit history entry.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "consent_id",
+  "user",
+  "performance",
+  "product_analytics",
+  "advertising_measurement",
+  "personalization",
+  "updated_at",
+  "withdrawn_at"
+ ],
+ "fields": [
+  {
+   "description": "Random id that the server makes. A visitor without a session sends it back on the next call.",
+   "fieldname": "consent_id",
+   "fieldtype": "Data",
+   "label": "Consent ID",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Signed-in user who owns the record. Empty for a visitor without a session.",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "default": "0",
+   "description": "The person allows speed and error measurement of the site.",
+   "fieldname": "performance",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Performance",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "The person allows measurement of how the product is used.",
+   "fieldname": "product_analytics",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Product Analytics",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "The person allows measurement of advertising results.",
+   "fieldname": "advertising_measurement",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Advertising Measurement",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "The person allows content chosen for the person.",
+   "fieldname": "personalization",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Personalization",
+   "read_only": 1
+  },
+  {
+   "description": "Moment of the last change in UTC, ISO 8601 with a Z suffix.",
+   "fieldname": "updated_at",
+   "fieldtype": "Data",
+   "label": "Updated At (UTC)",
+   "length": 32,
+   "read_only": 1
+  },
+  {
+   "description": "Moment of the last withdrawal in UTC. Empty when a purpose was opened again after it.",
+   "fieldname": "withdrawn_at",
+   "fieldtype": "Data",
+   "label": "Withdrawn At (UTC)",
+   "length": 32,
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Consent Preference",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

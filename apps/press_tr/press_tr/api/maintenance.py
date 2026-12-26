@@ -2,6 +2,8 @@ import frappe
 from frappe.sessions import get_expired_threshold
 from frappe.utils import get_datetime
 
+from press_tr import plans
+
 
 @frappe.whitelist(methods=["POST"])
 def cleanup_expired_sessions() -> dict[str, int]:
@@ -30,3 +32,11 @@ def cleanup_expired_sessions() -> dict[str, int]:
 			break
 		filters = {"name": [">", names[-1]]}
 	return {"removed": removed}
+
+
+@frappe.whitelist(methods=["POST"])
+def suspend_expired_trials() -> dict:
+	"""Suspend each active site whose trial ended (CC-P221). An operator starts this by hand."""
+	frappe.only_for(plans.OPERATOR_ROLE)
+	sites = plans.suspend_expired_trials()
+	return {"suspended": len(sites), "sites": sites}
