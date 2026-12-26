@@ -36,7 +36,7 @@ from unittest.mock import patch
 APP = Path(__file__).resolve().parents[1]
 HOOKS = APP / "hooks.py"
 HOOK = "platform_core.observability.request_id.remember_request_id"
-ERROR_LOG_HOOK = "platform_core.observability.request_id.add_to_error_log"
+ERROR_LOG_CLASS = "platform_core.observability.request_id.RequestIdErrorLog"
 EDGE_ID = "6f1c2b9e-4d3a-4e5f-8a7b-0c1d2e3f4a5b"
 BAD_IDS = [
 	"",
@@ -64,10 +64,29 @@ def _hooks_value(name: str):
 	raise AssertionError(f"hooks.py has no {name}")
 
 
+def _resolve(path: str):
+	module_name, _dot, attribute = path.rpartition(".")
+	return getattr(importlib.import_module(module_name), attribute)
+
+
 def _call_hook(path: str, *args):
-	module_name, _dot, function_name = path.rpartition(".")
-	module = importlib.import_module(module_name)
-	return getattr(module, function_name)(*args)
+	return _resolve(path)(*args)
+
+
+class _StoredErrorLog:
+	"""Stands in for Frappe's "Error Log" controller: a record built from its fields."""
+
+	def __init__(self, fields: dict):
+		self.metadata = None
+		self.__dict__.update(fields)
+
+	def get(self, key):
+		return self.__dict__.get(key)
+
+
+def _error_log_class():
+	"""The "Error Log" class as Frappe builds it: the extension from hooks.py comes first."""
+	return type("ExtendedErrorLog", (_resolve(ERROR_LOG_CLASS), _StoredErrorLog), {})
 
 
 class _Recorder(BaseHTTPRequestHandler):
@@ -102,12 +121,25 @@ class RequestIdTest(unittest.TestCase):
 		self.request_id = importlib.import_module("platform_core.observability.request_id")
 		self.addCleanup(logging.setLogRecordFactory, logging.getLogRecordFactory())
 		self.addCleanup(self._forget)
-		self.tags: list[tuple[str, str]] = []
+		# The error tracker is a stand-in. It keeps the processors the site registers.
+		self.processors: list = []
 		fake_sentry = types.ModuleType("sentry_sdk")
-		fake_sentry.set_tag = lambda key, value: self.tags.append((key, value))
-		patcher = patch.dict(sys.modules, {"sentry_sdk": fake_sentry})
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		fake_scope = types.ModuleType("sentry_sdk.scope")
+		fake_scope.add_global_event_processor = self.processors.append
+		fake_sentry.scope = fake_scope
+		for patcher in (
+			patch.dict(sys.modules, {"sentry_sdk": fake_sentry, "sentry_sdk.scope": fake_scope}),
+			patch.object(self.request_id, "_error_tracking_installed", False),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
+
+	def send_error_event(self) -> dict:
+		"""The tracker sends an error event from the current thread. Return its tags."""
+		event = {"tags": {"site": "alpha.example.test"}}
+		for processor in self.processors:
+			event = processor(event, {})
+		return event["tags"]
 
 	def _forget(self):
 		if hasattr(self.frappe.local, "edge_request_id"):
@@ -148,13 +180,13 @@ class RequestIdTest(unittest.TestCase):
 			before_request.index(HOOK),
 			before_request.index("platform_core.identity.login_policy.before_request"),
 		)
-		doc_events = _hooks_value("doc_events")
-		events = {
+		extensions = _hooks_value("extend_doctype_class")
+		classes = {
 			ast.literal_eval(key): ast.literal_eval(value)
-			for key, value in zip(doc_events.keys, doc_events.values, strict=True)
+			for key, value in zip(extensions.keys, extensions.values, strict=True)
 			if isinstance(key, ast.Constant) and key.value == "Error Log"
 		}
-		self.assertEqual(events, {"Error Log": {"before_insert": [ERROR_LOG_HOOK]}})
+		self.assertEqual(classes, {"Error Log": [ERROR_LOG_CLASS]})
 
 	# --- CC-P196: the site writes the id to its log and its error records ---
 
@@ -168,12 +200,42 @@ class RequestIdTest(unittest.TestCase):
 			f"identity-sync read failed: endpoint=/v1/login-providers outcome=timeout x-request-id={EDGE_ID}",
 			line,
 		)
-		self.assertEqual(self.tags, [("X-Request-Id", EDGE_ID)])
-		error_log = SimpleNamespace(metadata=json.dumps({"type": "http_request", "path": "/api/method/ping"}))
-		_call_hook(ERROR_LOG_HOOK, error_log, "before_insert")
+		self.assertEqual(self.send_error_event(), {"site": "alpha.example.test", "X-Request-Id": EDGE_ID})
+		error_log = _error_log_class()(
+			{"metadata": json.dumps({"type": "http_request", "path": "/api/method/ping"})}
+		)
 		self.assertEqual(
 			json.loads(error_log.metadata),
 			{"type": "http_request", "path": "/api/method/ping", "x-request-id": EDGE_ID},
+		)
+
+	def test_a_later_request_does_not_get_the_tag_of_an_earlier_one(self):
+		# The tracker's scope lives as long as the worker thread. Request B must not show A's id.
+		self.open_request(EDGE_ID)
+		self.assertEqual(self.send_error_event()["X-Request-Id"], EDGE_ID)
+		self._forget()
+		# Request B fails before its own hook runs, so the site has no id for it.
+		self.assertEqual(self.send_error_event(), {"site": "alpha.example.test"})
+		self.open_request(None)
+		self.assertEqual(self.send_error_event(), {"site": "alpha.example.test"})
+		self.assertEqual(len(self.processors), 1)
+
+	def test_error_log_written_later_by_a_job_keeps_the_request_id(self):
+		# A server error stores its record in the queue and a background job inserts it later.
+		self.open_request(EDGE_ID)
+		built_in_request = _error_log_class()({"metadata": json.dumps({"type": "http_request"})})
+		stored = {**vars(built_in_request), "creation": "2026-12-26 10:00:00"}
+		self._forget()
+		inserted_by_job = _error_log_class()(stored)
+		self.assertEqual(
+			json.loads(inserted_by_job.metadata), {"type": "http_request", "x-request-id": EDGE_ID}
+		)
+
+	def test_an_error_log_read_from_the_database_is_not_changed(self):
+		self.open_request(EDGE_ID)
+		old = json.dumps({"type": "background_job"})
+		self.assertEqual(
+			_error_log_class()({"metadata": old, "creation": "2026-12-01 09:00:00"}).metadata, old
 		)
 
 	def test_error_tracking_tag_name_matches_the_monitoring_settings(self):
@@ -183,20 +245,18 @@ class RequestIdTest(unittest.TestCase):
 	def test_an_id_with_other_characters_is_ignored(self):
 		for bad in BAD_IDS:
 			with self.subTest(value=bad):
-				self.tags.clear()
 				self.open_request(bad)
 				self.assertIsNone(self.request_id.current_request_id())
 				self.assertEqual(self.request_id.outbound_headers(), {})
 				self.assertNotIn("x-request-id", self.log_line("plain line"))
-				self.assertEqual(self.tags, [])
+				self.assertNotIn("X-Request-Id", self.send_error_event())
 
 	def test_a_request_without_the_header_adds_nothing(self):
 		self.open_request(None)
 		self.assertEqual(self.request_id.outbound_headers(), {})
 		self.assertEqual(self.log_line("plain line"), "WARNING login_reads plain line\n")
-		error_log = SimpleNamespace(metadata=None)
-		_call_hook(ERROR_LOG_HOOK, error_log, "before_insert")
-		self.assertIsNone(error_log.metadata)
+		self.assertIsNone(_error_log_class()({}).metadata)
+		self.assertEqual(self.send_error_event(), {"site": "alpha.example.test"})
 
 	# --- CC-P196: the site sends the same id to identity-sync and Press ---
 

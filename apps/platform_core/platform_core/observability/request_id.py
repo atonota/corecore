@@ -49,26 +49,49 @@ def outbound_headers() -> dict[str, str]:
 
 
 def remember_request_id(request=None) -> None:
-	"""`before_request` hook. Keep the edge's id for this request and tag the error tracker."""
+	"""`before_request` hook. Keep the edge's id for this request only."""
 	request = request if request is not None else getattr(frappe, "request", None)
 	headers = getattr(request, "headers", None)
 	request_id = valid_request_id(headers.get(HEADER)) if headers is not None else None
 	setattr(frappe.local, _LOCAL_KEY, request_id)
 	install_log_records()
-	if request_id:
-		_tag_error_tracking(request_id)
+	install_error_tracking()
 
 
-def _tag_error_tracking(request_id: str) -> None:
-	try:
-		import sentry_sdk
-	except ImportError:
+def tag_error_event(event, hint=None):
+	"""Error tracking event processor. Tag the event with the id of the request that sends it.
+
+	The id is read when the event is sent, not stored on the tracker's scope. The scope lives as
+	long as the worker thread, so a stored tag could reach the error of a later request.
+	"""
+	request_id = current_request_id()
+	if request_id and isinstance(event, dict):
+		tags = event.get("tags")
+		if not isinstance(tags, dict):
+			tags = event["tags"] = {}
+		tags[ERROR_TRACKING_TAG] = request_id
+	return event
+
+
+_error_tracking_installed = False
+
+
+def install_error_tracking(add_processor=None) -> None:
+	"""Register `tag_error_event` once per process. Without the tracker library nothing happens."""
+	global _error_tracking_installed
+	if _error_tracking_installed:
 		return
-	sentry_sdk.set_tag(ERROR_TRACKING_TAG, request_id)
+	if add_processor is None:
+		try:
+			from sentry_sdk.scope import add_global_event_processor as add_processor
+		except ImportError:
+			return
+	add_processor(tag_error_event)
+	_error_tracking_installed = True
 
 
-def add_to_error_log(doc, method=None) -> None:
-	"""`Error Log` before_insert hook. Keep the id in the record's metadata."""
+def add_to_error_log(doc) -> None:
+	"""Keep the id of the current request in the metadata of a new "Error Log" record."""
 	request_id = current_request_id()
 	if not request_id:
 		return
@@ -80,6 +103,21 @@ def add_to_error_log(doc, method=None) -> None:
 		metadata = {}
 	metadata[LOG_KEY] = request_id
 	doc.metadata = json.dumps(metadata, default=str)
+
+
+class RequestIdErrorLog:
+	"""`extend_doctype_class` for "Error Log". The id is added when the record is built.
+
+	A request that fails with a server error writes its record later, from a background job
+	(`log_error(..., defer_insert=True)`). The job has no request id, so an insert hook would miss
+	it. The record is built inside the request, so the id is already in the stored metadata.
+	A record read from the database has a creation time and is not changed.
+	"""
+
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
+		if not self.get("creation"):
+			add_to_error_log(self)
 
 
 class RequestIdRecordFactory:

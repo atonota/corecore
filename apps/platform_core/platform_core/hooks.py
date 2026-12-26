@@ -371,8 +371,6 @@ clear_cache = [
 ]
 
 doc_events = {
-	# CC-P196: an Error Log record keeps the request id of the edge in its metadata.
-	"Error Log": {"before_insert": ["platform_core.observability.request_id.add_to_error_log"]},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -630,6 +628,8 @@ has_permission = {"*": "platform_core.access.hooks.has_permission"}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
+	# CC-P196: an Error Log record keeps the request id of the edge in its metadata.
+	"Error Log": ["platform_core.observability.request_id.RequestIdErrorLog"],
 	"Personal Data Download Request": ["platform_core.identity.personal_data.OwnDownload"],
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],

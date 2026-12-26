@@ -2,6 +2,7 @@
 
 # CC-P196: every site writes a new X-Request-Id on each request. It replaces any value the
 # client sent, so the services behind the edge log and pass on only the edge's own id.
+# The Press host is the one exception: a service on Tailscale keeps its valid id there.
 
 # Brand page. The product page does not exist yet, so the root sends visitors to the demo panel.
 __BASE_HOST__ {
@@ -44,7 +45,15 @@ __ID_API_HOST__ {
 # IPv6 client can reach Caddy from the Docker gateway address.
 __PRESS_HOST__ {
 	import security_headers
-	request_header X-Request-Id {http.request.uuid}
+	# CC-P196: a Tailscale caller is a service, such as the tenant site. It keeps a valid request
+	# id, so Press logs the same id as its caller. Every other request gets a new id.
+	@request_id_new {
+		not {
+			remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+			header_regexp X-Request-Id ^[A-Za-z0-9-]{1,128}$
+		}
+	}
+	request_header @request_id_new X-Request-Id {http.request.uuid}
 	# The refusals below hold only outside Tailscale. Desk record names may carry "%2F".
 	# Frappe 16 runs a "cmd" field before it reads the path, so "?cmd=" would reach any method.
 	# Dot segments and encoded slashes could reach another path behind nginx. Caddy cleans the path
