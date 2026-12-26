@@ -628,9 +628,7 @@ class IdentityTailFormatter:
 		return isinstance(candidate, str) and self._mask_char in candidate
 
 	def mask(self, raw_identity: object, visible_tail_digits: int = DEFAULT_VISIBLE_TAIL_DIGITS) -> object:
-		if type(visible_tail_digits) is not int or not (
-			0 <= visible_tail_digits <= MAX_VISIBLE_TAIL_DIGITS
-		):
+		if type(visible_tail_digits) is not int or not (0 <= visible_tail_digits <= MAX_VISIBLE_TAIL_DIGITS):
 			raise ValueError("visible_tail_digits must be an integer between 0 and 4.")
 		if raw_identity is None:
 			return None
@@ -759,13 +757,24 @@ def mask_identity_for_view(
 
 @dataclass(frozen=True, slots=True)
 class StandardizedPhoneNumber:
-	"""Canonical E.164 stored value kept separate from its human-readable display text (CC-162)."""
+	"""Canonical E.164 stored value kept separate from local and international display text (CC-162, CC-P266)."""
 
 	region: str
 	country_code: str
 	national_number: str
 	standard: str
 	display: str
+	local_display: str = ""
+	international_display: str = ""
+
+	def __post_init__(self) -> None:
+		if not self.international_display and self.display:
+			object.__setattr__(self, "international_display", self.display)
+		if not self.display and self.international_display:
+			object.__setattr__(self, "display", self.international_display)
+
+
+E164_PHONE = re.compile(r"^\+[1-9][0-9]{1,14}$", re.ASCII)
 
 
 @dataclass(frozen=True, slots=True)
@@ -780,15 +789,29 @@ class PhoneRegionRule:
 	national_pattern: re.Pattern[str]
 	display_groups: tuple[int, ...]
 
-	def format_display(self, national_number: str) -> str:
-		parts = []
+	def _group_national_digits(self, national_number: str) -> list[str]:
+		parts: list[str] = []
 		cursor = 0
 		for width in self.display_groups:
 			parts.append(national_number[cursor : cursor + width])
 			cursor += width
 		if cursor < len(national_number):
 			parts.append(national_number[cursor:])
+		return parts
+
+	def format_local_display(self, national_number: str) -> str:
+		parts = self._group_national_digits(national_number)
+		if not parts:
+			return self.trunk_prefix
+		first_group = f"{self.trunk_prefix}{parts[0]}"
+		return " ".join([first_group, *parts[1:]])
+
+	def format_international_display(self, national_number: str) -> str:
+		parts = self._group_national_digits(national_number)
 		return f"+{self.country_code} " + " ".join(parts)
+
+	def format_display(self, national_number: str) -> str:
+		return self.format_international_display(national_number)
 
 
 TURKEY_PHONE_RULE = PhoneRegionRule(
@@ -801,12 +824,32 @@ TURKEY_PHONE_RULE = PhoneRegionRule(
 	display_groups=(3, 3, 2, 2),
 )
 PHONE_REGION_RULES: dict[str, PhoneRegionRule] = {"TR": TURKEY_PHONE_RULE}
+_DEFAULT_PHONE_PROVIDER = object()
 
 
 class RegionReader(Protocol):
 	"""Service that resolves the phone region of a session or tenant."""
 
 	def region_for(self, user: str | None = None) -> str | None: ...
+
+
+class PhoneNumberProvider(Protocol):
+	"""Service that parses and validates phone numbers for countries outside static rules (CC-P266)."""
+
+	def parse(self, raw_phone: str, region: str | None = None) -> StandardizedPhoneNumber: ...
+
+
+def _resolve_country_setting(db: Any, raw_country: object) -> str | None:
+	if not isinstance(raw_country, str) or not raw_country.strip():
+		return None
+	cleaned_country = raw_country.strip()
+	if cleaned_country in COUNTRY_NAMES:
+		return COUNTRY_NAMES[cleaned_country]
+	if country_code := _code(cleaned_country, COUNTRY):
+		return country_code
+	if db is not None and hasattr(db, "get_value"):
+		return _code(db.get_value("Country", cleaned_country, "code"), COUNTRY)
+	return None
 
 
 class SessionRegionReader:
@@ -817,9 +860,11 @@ class SessionRegionReader:
 		db = getattr(frappe, "db", None)
 		if db is not None and hasattr(db, "get_default"):
 			if active_user:
+				if user_country_code := _resolve_country_setting(db, db.get_default("country", active_user)):
+					return user_country_code
 				if user_market := _code(db.get_default("market", active_user), COUNTRY):
 					return user_market
-			if billing_country := _code(db.get_default("billing_country"), COUNTRY):
+			if billing_country := _resolve_country_setting(db, db.get_default("billing_country")):
 				return billing_country
 			if tenant_market := _code(db.get_default("market", TENANT), COUNTRY):
 				return tenant_market
@@ -829,12 +874,8 @@ class SessionRegionReader:
 			)
 			if not raw_country and hasattr(db, "get_default"):
 				raw_country = db.get_default("country")
-			if isinstance(raw_country, str):
-				cleaned_country = raw_country.strip()
-				if cleaned_country in COUNTRY_NAMES:
-					return COUNTRY_NAMES[cleaned_country]
-				if country_code := _code(cleaned_country, COUNTRY):
-					return country_code
+			if resolved_country := _resolve_country_setting(db, raw_country):
+				return resolved_country
 			for raw_language in (
 				db.get_value("User", active_user, "language")
 				if active_user and hasattr(db, "get_value")
@@ -853,53 +894,169 @@ class SessionRegionReader:
 		return None
 
 
-class PhoneNumberParser:
-	"""Parse phone text for an explicit region without inventing missing digits (CC-162)."""
+class PhonenumbersProvider:
+	"""Multi-country phone provider backed by Frappe 16's installed `phonenumbers` library (CC-P266)."""
 
-	def __init__(self, rules: Mapping[str, PhoneRegionRule] | None = None) -> None:
+	def __init__(self, backend: Any | None = None) -> None:
+		if backend is not None and not callable(getattr(backend, "parse", None)):
+			raise TypeError("PhonenumbersProvider needs a backend with a parse() function.")
+		self._backend = backend
+
+	def _load_backend(self) -> Any:
+		if self._backend is not None:
+			return self._backend
+		try:
+			import phonenumbers as phonenumbers_backend
+		except ModuleNotFoundError as error:
+			raise ValueError("No phone rule for this region.") from error
+		return phonenumbers_backend
+
+	def parse(self, raw_phone: str, region: str | None = None) -> StandardizedPhoneNumber:
+		region_code = _resolve_phone_region(region)
+		has_plus, digits = _extract_phone_digits(raw_phone)
+		if not has_plus and region_code is None:
+			raise ValueError("No phone rule for this region.")
+		backend = self._load_backend()
+		supported = getattr(backend, "supported_regions", None)
+		if not has_plus and callable(supported) and region_code not in supported():
+			raise ValueError("No phone rule for this region.")
+		candidate = f"+{digits}" if has_plus else digits
+		parse_region = None if has_plus else region_code
+		parse_error = getattr(backend, "NumberParseException", ValueError)
+		try:
+			parsed_number = backend.parse(candidate, parse_region)
+		except parse_error as error:
+			raise ValueError("The phone number could not be parsed for this region.") from error
+		if not backend.is_valid_number(parsed_number):
+			raise ValueError("The phone number is incomplete or invalid for this region.")
+		formats = backend.PhoneNumberFormat
+		e164_number = backend.format_number(parsed_number, formats.E164)
+		if not E164_PHONE.fullmatch(e164_number):
+			raise ValueError("The phone number is not valid E.164.")
+		if has_plus and e164_number != f"+{digits}":
+			raise ValueError("The phone number is malformed for international format.")
+		valid_for_region = getattr(backend, "is_valid_number_for_region", None)
+		if (
+			region_code is not None
+			and callable(valid_for_region)
+			and valid_for_region(parsed_number, region_code)
+		):
+			number_region = region_code
+		else:
+			number_region = backend.region_code_for_number(parsed_number)
+		if not isinstance(number_region, str) or not COUNTRY.match(number_region):
+			raise ValueError("Unsupported phone country code.")
+		national_digits = backend.national_significant_number(parsed_number)
+		local_text = backend.format_number(parsed_number, formats.NATIONAL)
+		international_text = backend.format_number(parsed_number, formats.INTERNATIONAL)
+		return StandardizedPhoneNumber(
+			region=number_region,
+			country_code=str(parsed_number.country_code),
+			national_number=national_digits,
+			standard=e164_number,
+			display=international_text,
+			local_display=local_text,
+			international_display=international_text,
+		)
+
+
+class PhoneNumberParser:
+	"""Parse phone text for an explicit region without inventing missing digits (CC-162, CC-P266)."""
+
+	def __init__(
+		self,
+		rules: Mapping[str, PhoneRegionRule] | None = None,
+		provider: Any = _DEFAULT_PHONE_PROVIDER,
+	) -> None:
 		if rules is not None and not isinstance(rules, Mapping):
 			raise TypeError("PhoneNumberParser rules must be a mapping.")
+		if provider is _DEFAULT_PHONE_PROVIDER:
+			resolved_provider: PhoneNumberProvider | None = PhonenumbersProvider()
+		elif provider is None:
+			resolved_provider = None
+		elif callable(getattr(provider, "parse", None)):
+			resolved_provider = provider
+		else:
+			raise TypeError("PhoneNumberParser needs a provider with a parse() method.")
 		source_rules = PHONE_REGION_RULES if rules is None else rules
 		self._rules = dict(source_rules)
 		self._by_country_code = {rule.country_code: rule for rule in self._rules.values()}
+		self._provider = resolved_provider
 
 	def parse(self, raw_phone: object, region: object = None) -> StandardizedPhoneNumber:
 		region_code = _resolve_phone_region(region)
 		has_plus, digits = _extract_phone_digits(raw_phone)
 		if has_plus:
-			rule, national_digits = self._split_country_code(digits)
-		else:
-			rule = self._rules.get(region_code) if region_code else None
-			if rule is None:
+			matched = self._match_country_code(digits)
+			if matched is not None:
+				rule, national_digits = matched
+				return self._build_from_rule(rule, national_digits)
+			if self._provider is None:
+				raise ValueError("Unsupported phone country code.")
+			return self._parse_with_provider(f"+{digits}", region_code)
+		rule = self._rules.get(region_code) if region_code else None
+		if rule is None:
+			if region_code is None or self._provider is None:
 				raise ValueError("No phone rule for this region.")
-			if rule.international_prefix and digits.startswith(rule.international_prefix):
-				after_prefix = digits[len(rule.international_prefix) :]
-				rule, national_digits = self._split_country_code(after_prefix)
-			elif rule.trunk_prefix and digits.startswith(rule.trunk_prefix):
-				national_digits = digits[len(rule.trunk_prefix) :]
-			else:
-				national_digits = digits
+			return self._parse_with_provider(str(raw_phone), region_code)
+		if rule.international_prefix and digits.startswith(rule.international_prefix):
+			after_prefix = digits[len(rule.international_prefix) :]
+			if not after_prefix:
+				raise ValueError("The phone number is incomplete or invalid for this region.")
+			matched = self._match_country_code(after_prefix)
+			if matched is not None:
+				target_rule, national_digits = matched
+				return self._build_from_rule(target_rule, national_digits)
+			if self._provider is None:
+				raise ValueError("Unsupported phone country code.")
+			return self._parse_with_provider(f"+{after_prefix}", None)
+		if rule.trunk_prefix and digits.startswith(rule.trunk_prefix):
+			national_digits = digits[len(rule.trunk_prefix) :]
+		else:
+			national_digits = digits
+		return self._build_from_rule(rule, national_digits)
+
+	def _match_country_code(self, digits: str) -> tuple[PhoneRegionRule, str] | None:
+		for code, rule in self._by_country_code.items():
+			if digits.startswith(code):
+				return rule, digits[len(code) :]
+		return None
+
+	@staticmethod
+	def _build_from_rule(rule: PhoneRegionRule, national_digits: str) -> StandardizedPhoneNumber:
 		if len(national_digits) != rule.national_length or not rule.national_pattern.fullmatch(
 			national_digits
 		):
 			raise ValueError("The phone number is incomplete or invalid for this region.")
+		e164_number = f"+{rule.country_code}{national_digits}"
+		if not E164_PHONE.fullmatch(e164_number):
+			raise ValueError("The phone number is not valid E.164.")
+		local_text = rule.format_local_display(national_digits)
+		international_text = rule.format_international_display(national_digits)
 		return StandardizedPhoneNumber(
 			region=rule.region,
 			country_code=rule.country_code,
 			national_number=national_digits,
-			standard=f"+{rule.country_code}{national_digits}",
-			display=rule.format_display(national_digits),
+			standard=e164_number,
+			display=international_text,
+			local_display=local_text,
+			international_display=international_text,
 		)
 
-	def _split_country_code(self, digits: str) -> tuple[PhoneRegionRule, str]:
-		for code, rule in self._by_country_code.items():
-			if digits.startswith(code):
-				return rule, digits[len(code) :]
-		raise ValueError("Unsupported phone country code.")
+	def _parse_with_provider(self, raw_phone: str, region_code: str | None) -> StandardizedPhoneNumber:
+		if self._provider is None:
+			raise ValueError("No phone rule for this region.")
+		parsed = self._provider.parse(raw_phone, region_code)
+		if not E164_PHONE.fullmatch(parsed.standard):
+			raise ValueError("The phone number is not valid E.164.")
+		static_rule = self._rules.get(parsed.region)
+		if static_rule is not None:
+			return self._build_from_rule(static_rule, parsed.national_number)
+		return parsed
 
 
 class PhoneStandardizer:
-	"""Standardize phone numbers using constructor-injected parser and region services (CC-162)."""
+	"""Standardize phone numbers using constructor-injected parser and region services (CC-162, CC-P266)."""
 
 	def __init__(
 		self,
@@ -931,6 +1088,24 @@ class PhoneStandardizer:
 		user: str | None = None,
 	) -> str:
 		return self.standardize(raw_phone, region=region, user=user).standard
+
+	def for_local_display(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).local_display
+
+	def for_international_display(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).international_display
 
 	def for_display(
 		self,
