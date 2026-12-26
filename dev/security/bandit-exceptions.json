@@ -5378,5 +5378,32 @@
     "reason": "Test runs the repository's own backup scripts, gpg and sha256sum by a resolved path, with fixed arguments and no shell.",
     "owner": "canli-dagitim",
     "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_cc_p235.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_cc_p235.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "37e303b908cfcfd23c035ebfa85f121fdd021a7baf7a1f0a295132fc7500383d",
+    "reason": "The helper runs the identity sync step script read from the repository's own CI workflow in Bash without profile files, as a list. Fake sudo, unshare, setpriv and ip scripts that the test writes come first on PATH. It runs in a temporary folder with a copy of the identity sync package.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_cc_p235.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "37e303b908cfcfd23c035ebfa85f121fdd021a7baf7a1f0a295132fc7500383d",
+    "reason": "Bash is found on PATH on purpose, as on the CI runner. The arguments are a fixed list and the script is the repository's own CI step.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
   }
 ]
