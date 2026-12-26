@@ -1436,6 +1436,101 @@ paths:
           description: The caller cannot run System Manager maintenance or has no write permission on the company.
         "417":
           description: The company name is missing.
+  /api/method/press_tr.api.disk_quota.check_disk_quota:
+    post:
+      operationId: checkDiskQuota
+      summary: Find the sites that use more disk than their plan allows and warn their teams.
+      description: A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: The disk quota report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [checked, over_quota, over_14_days, warned, warning_failed, resolved]
+                    additionalProperties: false
+                    properties:
+                      checked:
+                        type: integer
+                        description: Number of sites whose usage was compared with a plan limit.
+                      over_quota:
+                        type: array
+                        description: Sites over their disk quota for 14 days or less.
+                        items:
+                          type: object
+                          required: [site, team, used_mib, limit_mib, started_on, days_over]
+                          additionalProperties: false
+                          properties:
+                            site:
+                              type: string
+                              description: Name of the site that is over its disk quota.
+                            team:
+                              type: [string, "null"]
+                              description: Team that owns the site.
+                            used_mib:
+                              type: integer
+                              description: Disk space the site uses now, in MiB (public and private files).
+                            limit_mib:
+                              type: integer
+                              description: Disk space the site plan allows, in MiB.
+                            started_on:
+                              type: string
+                              format: date
+                              description: First day the check found the site over its disk quota.
+                            days_over:
+                              type: integer
+                              description: Days since the first day of the overage.
+                      over_14_days:
+                        type: array
+                        description: Sites over their disk quota for more than 14 days. An operator decides what happens to them.
+                        items:
+                          type: object
+                          required: [site, team, used_mib, limit_mib, started_on, days_over]
+                          additionalProperties: false
+                          properties:
+                            site:
+                              type: string
+                              description: Name of the site that is over its disk quota.
+                            team:
+                              type: [string, "null"]
+                              description: Team that owns the site.
+                            used_mib:
+                              type: integer
+                              description: Disk space the site uses now, in MiB (public and private files).
+                            limit_mib:
+                              type: integer
+                              description: Disk space the site plan allows, in MiB.
+                            started_on:
+                              type: string
+                              format: date
+                              description: First day the check found the site over its disk quota.
+                            days_over:
+                              type: integer
+                              description: Days since the first day of the overage.
+                      warned:
+                        description: Sites whose team got the warning e-mail in this run.
+                        type: array
+                        items:
+                          type: string
+                      warning_failed:
+                        description: Sites whose warning could not be sent. The next run tries again.
+                        type: array
+                        items:
+                          type: string
+                      resolved:
+                        description: Sites that are back under their disk quota. Their overage is closed.
+                        type: array
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance.
   /api/method/press_tr.api.deletion_history.record_deletion_outcome:
     post:
       operationId: recordDeletionOutcome

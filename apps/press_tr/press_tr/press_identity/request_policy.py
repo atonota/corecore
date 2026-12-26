@@ -74,6 +74,8 @@ ADMIN_METHOD = (
 	"press_tr.api.maintenance.cleanup_expired_sessions",
 	# CC-45: a System Manager removes one company's approved records whose retention ended.
 	"press_tr.api.retention.purge_expired_records",
+	# CC-P252: a System Manager runs the disk quota check by hand.
+	"press_tr.api.disk_quota.check_disk_quota",
 	# CC-47: a System Manager records and reads sanitized company deletion count history.
 	"press_tr.api.deletion_history.record_deletion_outcome",
 	"press_tr.api.deletion_history.sync_deletion_history",

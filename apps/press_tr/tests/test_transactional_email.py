@@ -113,6 +113,12 @@ class TransactionalEmailTest(unittest.TestCase):
 				"Takıma davet edildiniz",
 				"Example Team",
 			),
+			(
+				"ptr_disk_quota_exceeded",
+				{"site_name": "site.example.test", "used": "5,9 GB", "limit": "5,0 GB"},
+				"Siteniz disk kotasını aştı",
+				"5,9 GB",
+			),
 		]
 		selected = set()
 		for name, args, expected_subject, fact in cases:

@@ -1,0 +1,82 @@
+{
+ "autoname": "field:site",
+ "description": "A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "site",
+  "team",
+  "started_on",
+  "warned_at",
+  "storage_used_mib",
+  "storage_limit_mib"
+ ],
+ "fields": [
+  {
+   "description": "Site that is over its disk quota. One site has at most one open overage.",
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Site",
+   "options": "Site",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Team that owns the site and gets the warning e-mail.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "description": "First day the check found the site over its disk quota.",
+   "fieldname": "started_on",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Started On",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Time the warning e-mail was queued. Empty when no warning went yet.",
+   "fieldname": "warned_at",
+   "fieldtype": "Datetime",
+   "label": "Warned At",
+   "read_only": 1
+  },
+  {
+   "description": "Disk space the site used at the last check, in MiB (public and private files).",
+   "fieldname": "storage_used_mib",
+   "fieldtype": "Int",
+   "label": "Storage Used (MiB)",
+   "read_only": 1
+  },
+  {
+   "description": "Disk space the site plan allowed at the last check, in MiB.",
+   "fieldname": "storage_limit_mib",
+   "fieldtype": "Int",
+   "label": "Storage Limit (MiB)",
+   "read_only": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR Disk Quota Overage",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}
