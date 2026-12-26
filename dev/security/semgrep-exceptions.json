@@ -54,10 +54,11 @@
     "apps/press_tr/press_tr/press_identity/doctype/ptr_team_invitation/ptr_team_invitation.py",
     "apps/press_tr/press_tr/press_identity/team_invitations.py",
     "apps/press_tr/press_tr/renewal.py",
+    "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "71599f58c5cdd3e25e71fc076ba0218639692ba116a04995d206646fb0351e5b",
-  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "848cc99dfcd29b33c58de4030fc6c5b54c0633620d4aface17a8173446191c19",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -182,8 +183,20 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 10,
+      "line": 38,
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 53,
+      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details and amount fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 77,
+      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the conversation_id field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The payment is looked up by name and the session team together, so a payment of another team is not found. The call only reads."
     },
     {
       "rule": "frappe-missing-permission",
@@ -230,37 +243,37 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 181,
+      "line": 186,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 271,
+      "line": 279,
       "reason": "activate_period writes the one plan period of a payment inside settle_payment, under the payment lock, only after iyzico's own server side answer said SUCCESS with the expected team record, amount, currency and plan basket. The caller is iyzico without a session. The period is unique per payment record and per iyzico paymentId, and the DocType is closed to AI writes in hooks.py (CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 348,
+      "line": 357,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 415,
+      "line": 423,
       "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 429,
+      "line": 437,
       "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount, currency or plan basket; no credit and no plan period is written (AJA-1753, CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 448,
+      "line": 456,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {
@@ -302,20 +315,20 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/renewal.py",
-      "line": 14,
+      "line": 15,
       "reason": "CC-20. The endpoint rejects guests. team_admin verifies human identity, CSRF, request fields and the owner or admin role. The locked Marketplace App subscription must belong to that session team."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/renewal.py",
-      "line": 28,
+      "line": 29,
       "reason": "CC-20. Customers cannot edit Press Subscription records. After the locked team and app checks, only the last paid day is assigned, from the current team invoice. No caller-supplied date or plan is saved."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/renewal.py",
-      "line": 32,
-      "reason": "CC-20. The private tenant endpoint rejects empty keys and extra fields. Press DeveloperApiHandler resolves an enabled subscription by its secret key. Only that subscription supplies the plan and deadline. The customer edge exposes no route to this method."
+      "line": 33,
+      "reason": "CC-20. The private tenant endpoint rejects empty keys and extra fields. Press DeveloperApiHandler resolves an enabled subscription by its secret key. Only that subscription supplies the plan and deadline. The customer edge exposes no route to this method. CC-P174: the team of that subscription then gives its paid PTR Subscription Period, read by press_tr.entitlement.current. The caller supplies no team, plan or date."
     },
     {
       "rule": "frappe-missing-permission",
@@ -375,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "b52c2fb3677f568030d45cd691daf8433536a0dc7784ad1a59cbbf4806a4ece2",
-      "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
+      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -759,7 +772,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/subscription.py",
-          "line": 2057,
+          "line": 2390,
           "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
         },
         {

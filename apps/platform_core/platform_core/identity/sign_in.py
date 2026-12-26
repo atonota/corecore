@@ -231,10 +231,14 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 	if not site_membership.may_open_session(user):
 		# CC-22: the verified identity opens a session only with an active membership of this site's
 		# company. The sign-in never creates a membership. The refusal rolls back the new identity link.
-		raise SignInRefusedError(
-			403,
-			_("You have no active membership in this company.", context="platform_core.identity"),
-		)
+		# CC-P180: a Keycloak-only site without a company setting refuses every user but Administrator.
+		if site_membership.company_missing():
+			message = _(
+				"This site has no company identity. Sign-in is closed.", context="platform_core.identity"
+			)
+		else:
+			message = _("You have no active membership in this company.", context="platform_core.identity")
+		raise SignInRefusedError(403, message)
 	needs_admin = is_admin(user)
 	decision = session_policy.check_fresh_authentication(user, claims, record)
 	if record.get("max_age") == 0 and not session_policy.fresh_for_attempt(claims, record):

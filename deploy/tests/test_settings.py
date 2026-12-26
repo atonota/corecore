@@ -454,7 +454,8 @@ class CodeScan(unittest.TestCase):
         self.assertIn("ATONOTA_ACME_EMAIL", required("edge"))
 
     def test_remote_script_variables(self):
-        known = set(release.load_environments()["alpha"]) | SCRIPT_CONTROLS | listed("offsite")
+        known = (set(release.load_environments()["alpha"]) | SCRIPT_CONTROLS | listed("offsite")
+                 | listed("press-backup"))
         for path in sorted((DEPLOY / "remote").iterdir()):
             if path.suffix == ".py":
                 continue
@@ -659,6 +660,18 @@ class SiteCheck(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn(self.SITE, problems[0])
         self.assertIn("keycloak_client_secret", problems[0])
+
+    def test_cc_p180_c_missing_company_setting_stops_deployment(self):
+        # CC-P180: a Keycloak-only site without its company would open sessions without a membership check.
+        self.assertIn("keycloak_organization_id", required("tenant-site"))
+        for env in ("rc", "prod"):
+            with self.subTest(env=env):
+                report = self.complete()
+                report["set"] = sorted(set(report["set"]) | {"identity_keycloak_only"})
+                report["set"].remove("keycloak_organization_id")
+                problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], env)
+                self.assertEqual(
+                    problems, [f"site {self.SITE}, site_config.json: keycloak_organization_id (missing)"])
 
     def test_missing_site_is_refused_after_the_first_install(self):
         problems = settings.check_sites(SETTINGS, {}, [self.SITE], "alpha")
