@@ -30,15 +30,15 @@ PENDING = "Pending"
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 
 
-def whole_number(value, default: int, minimum: int) -> int:
+def whole_number(setting, default: int, minimum: int) -> int:
 	"""Read a whole number setting. A number written as text counts. Anything else gives the default."""
-	if isinstance(value, bool):
+	if isinstance(setting, bool):
 		return default
-	if isinstance(value, str) and value.strip().isdigit():
-		value = int(value.strip())
-	if not isinstance(value, int) or value < minimum:
+	if isinstance(setting, str) and setting.strip().isdigit():
+		setting = int(setting.strip())
+	if not isinstance(setting, int) or setting < minimum:
 		return default
-	return value
+	return setting
 
 
 class PendingPaymentMetrics:
