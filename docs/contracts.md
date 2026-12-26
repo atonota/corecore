@@ -407,6 +407,9 @@ Her değer ayrı bir alandadır. İstemci bir alanı başka bir alandan çıkarm
 | `transaction_currency` | Metin ya da `null`. ISO 4217 para kodu. | `EUR` | `null` |
 | `billing_country` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `TR` | `null` |
 | `measurement_system` | Metin. Değer `metric` ya da `imperial` olur. | `metric` | `metric` |
+| `text_direction` | Metin. Değer `ltr` ya da `rtl` olur. | `rtl` | `ltr` |
+| `trend_colors` | Nesne. `increase` ve `decrease` alanları `red` ya da `green` olur. | `{"increase": "red", "decrease": "green"}` | `{"increase": "green", "decrease": "red"}` |
+| `density_hint` | Metin. Değer `comfortable` ya da `compact` olur. | `compact` | `comfortable` |
 | `selected_market` | Metin ya da `null`. İki büyük harfli pazar kodu. | `TR` | `open_markets` listesinin ilk öğesi |
 | `open_markets` | Metin listesi. Öğeler tekrar etmez. | `["TR"]` | `["TR"]` |
 | `fallback_chain` | Metin listesi. Öğeler BCP 47 dil etiketidir. | `["de-AT", "de", "en-GB"]` | `["en-GB", "en-001", "en"]` |
@@ -421,6 +424,10 @@ Alanların kuralları şunlardır:
 - Para `null` ise istemci fiyat göstermez. İstemci fiyatlı bir eylem de sunmaz.
 - `billing_country` alanı kiracının fatura adresindeki ülkedir. Fatura adresi yoksa değer `null` olur.
 - `selected_market` her zaman `open_markets` listesindedir. Kayıtlı pazar listede yoksa sunucu `null` yazar. Bu durumda istemci kullanıcıdan pazar seçmesini ister.
+- `text_direction` alanı yazı yönüdür. `ltr` soldan sağa, `rtl` sağdan sola demektir. Yönü dilin yazısı belirler. Örneğin `ar`, `he`, `fa` ve `ur` dilleri `rtl` olur. Dil etiketindeki yazı kodu önce gelir. Örneğin `az-Arab` etiketi `rtl` olur.
+- Sunucu e-posta ve PDF üretir. Bu belgelerin kök öğesine aynı kuralla `dir` özniteliği yazılır. E-postada belgenin dili, PDF'te yazdırma dili karar verir.
+- `trend_colors` alanı grafikteki artış ve azalış rengidir. Bölge karar verir. Önce kullanıcının ülkesine, sonra dil etiketinin bölgesine bakılır. `CN`, `JP` ve `KR` bölgelerinde artış kırmızı olur. Öteki bölgelerde artış yeşil olur. İstemci yönü yalnız renkle göstermez. Örneğin ok ya da işaret de ekler.
+- `density_hint` alanı ekran yoğunluğu önerisidir. Kullanıcının seçimi önce gelir. Seçim yoksa bölgenin varsayılanı kullanılır. `CN`, `JP` ve `KR` bölgelerinde değer `compact` olur. Öteki bölgelerde değer `comfortable` olur. İstemci bu öneri için yazıyı küçültmez.
 - Ürün sahibi pazar listesini henüz ilan etmedi. Liste gelene kadar yalnız `TR` pazarı açıktır.
 
 Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şöyledir:
@@ -453,7 +460,7 @@ Sunucu ayarları Frappe varsayılanlarından okur:
 
 1. Dil önce kullanıcının `User.language` alanından okunur. Bu alan boşsa `System Settings.language` okunur. İkisi de boşsa `en-GB` kullanılır.
 2. Saat dilimi önce `User.time_zone` alanından okunur. Değer geçersizse sitenin saat dilimi kullanılır.
-3. Kullanıcı ayarları `market`, `country` ve `measurement_system` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
+3. Kullanıcı ayarları `market`, `country`, `measurement_system` ve `density_hint` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
 4. Kiracı ayarları `market`, `transaction_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
 5. Kullanıcı ölçü sistemi seçmediyse kullanıcının ülkesi karar verir. Ülkenin değeri `contracts/locales.json` dosyasındaki `measurement_systems` tablosundan okunur. Örneğin `TR` için değer `metric`, `US` için değer `imperial` olur.
 6. Ülke bilinmiyorsa değer `metric` olur. Arayüz dili ve dil bölgesi ölçü sistemini seçmez.
@@ -461,6 +468,8 @@ Sunucu ayarları Frappe varsayılanlarından okur:
 Uygulama kurulurken `contracts/` klasörü gelmez. Bu yüzden uygulama tablonun bir kopyasını `platform_core/config/measurement_systems.json` dosyasında tutar. Kopya sözleşmeden farklıysa `contracts/tests/test_locale_contract.py` testi düşer.
 
 Kullanıcının ölçü seçimini `set_measurement_system` işlevi yazar. Bu işlev yalnız `metric` ve `imperial` değerini kabul eder.
+
+Kullanıcının yoğunluk seçimini `set_density_hint` işlevi yazar. Bu işlev yalnız `comfortable` ve `compact` değerini kabul eder.
 
 Açılış yanıtının önbellek anahtarı bütün `locale` alanını içerir. Böylece iki pazar ya da iki para birimi aynı yanıtı paylaşmaz.
 

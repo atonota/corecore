@@ -5,7 +5,8 @@ default. Choosing a language does not open a market or change the currency.
 
 Settings live in Frappe defaults. They need no new DocType field:
 
-- The user writes `market`, `country` and `measurement_system` with the user as parent.
+- The user writes `market`, `country`, `measurement_system` and `density_hint` with the user as
+  parent.
 - The user's country selects the measurement system from `config/measurement_systems.json`, a
   copy of `contracts/locales.json` (CC-P247). An unknown country gives metric.
 - The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
@@ -15,6 +16,9 @@ Settings live in Frappe defaults. They need no new DocType field:
   configuration) and en-GB. A closed session language is skipped. Its CLDR parents and en-GB
   form `fallback_chain`. Labels and notification emails read the same chain.
 - The time zone comes from `User.time_zone`, then from the site time zone.
+
+The script of the language gives `text_direction` (CC-P275). The user's country, then the language
+region, gives `trend_colors` and the default `density_hint`.
 
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
@@ -43,11 +47,16 @@ from platform_core.locale_chain import (
 	resolve_locale_chain,
 )
 from platform_core.market_gate import open_markets
+from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
 
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
 MEASUREMENT_SYSTEMS = ("metric", "imperial")
 # Copy of `measurement_systems` in contracts/locales.json. The app is installed without that folder.
+# CC-P275: regions where a rising value is red and the screen is dense by default.
+RED_RISE_REGIONS = frozenset({"CN", "JP", "KR"})
+COMPACT_REGIONS = frozenset({"CN", "JP", "KR"})
+DENSITY_HINTS = ("comfortable", "compact")
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 
 TENANT = "__default"
@@ -946,6 +955,7 @@ def get_locale(user: str) -> dict:
 	# One list for the bootstrap and the purchase gate: `config/open_markets.json` (AJA-1932).
 	markets = open_markets()
 	market = _market(user, markets)
+	cultural_region = user_region(user, region)
 	return {
 		"language_tag": language_tag,
 		"language": language,
@@ -955,6 +965,9 @@ def get_locale(user: str) -> dict:
 		or MARKET_CURRENCIES.get(market),
 		"billing_country": _code(frappe.db.get_default("billing_country"), COUNTRY),
 		"measurement_system": MeasurementSystemResolver().for_user(user),
+		"text_direction": text_direction(language_tag),
+		"trend_colors": trend_colors(cultural_region),
+		"density_hint": density_hint(user, cultural_region),
 		"selected_market": market,
 		"open_markets": markets,
 		"fallback_chain": list(chain.fallback_chain),
@@ -1014,6 +1027,36 @@ def user_country(user: str) -> str | None:
 	if code := _code(cleaned, COUNTRY):
 		return code
 	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
+
+
+def user_region(user: str, language_region: str | None) -> str | None:
+	"""Region of the user for cultural defaults: the user's country, then the language region."""
+	return user_country(user) or _code(language_region, COUNTRY)
+
+
+def trend_colors(region: str | None) -> dict[str, str]:
+	"""Colours of a rise and a fall (CC-P275). A rise is red in CN, JP and KR, green elsewhere."""
+	if region in RED_RISE_REGIONS:
+		return {"increase": "red", "decrease": "green"}
+	return {"increase": "green", "decrease": "red"}
+
+
+def density_hint(user: str, region: str | None) -> str:
+	"""Suggested screen density (CC-P275). The user's choice first, then the region default."""
+	choice = frappe.db.get_default("density_hint", user)
+	if choice in DENSITY_HINTS:
+		return choice
+	return "compact" if region in COMPACT_REGIONS else "comfortable"
+
+
+def set_density_hint(user: str, density: str) -> None:
+	"""Write the user's own choice of screen density to the user setting."""
+	if density not in DENSITY_HINTS:
+		frappe.throw(
+			frappe._("Choose comfortable or compact.", context="platform_core.locale"),
+			frappe.ValidationError,
+		)
+	frappe.db.set_default("density_hint", density, user)
 
 
 def show_instant(instant, user: str) -> dict[str, str]:

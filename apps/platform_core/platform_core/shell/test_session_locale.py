@@ -26,8 +26,12 @@ LOCALE_FIELDS = {
 	"transaction_currency",
 	"billing_country",
 	"measurement_system",
+	"text_direction",
+	"trend_colors",
+	"density_hint",
 	"selected_market",
 	"open_markets",
+	"fallback_chain",
 }
 
 
@@ -39,7 +43,7 @@ class TestSessionLocale(IntegrationTestCase):
 		self.keep_user_value("language")
 		self.keep_user_value("time_zone")
 		self.keep_tenant_language()
-		for key in ("market", "country", "measurement_system"):
+		for key in ("market", "country", "measurement_system", "density_hint"):
 			self.keep_default(key, self.user)
 		for key in ("market", "transaction_currency", "billing_country"):
 			self.keep_default(key, "__default")
@@ -102,6 +106,9 @@ class TestSessionLocale(IntegrationTestCase):
 				"transaction_currency": "EUR",
 				"billing_country": "TR",
 				"measurement_system": "metric",
+				"text_direction": "ltr",
+				"trend_colors": {"increase": "green", "decrease": "red"},
+				"density_hint": "comfortable",
 				"selected_market": "TR",
 				"open_markets": ["TR"],
 				"fallback_chain": ["de-DE", "de", "en-GB"],
@@ -121,6 +128,17 @@ class TestSessionLocale(IntegrationTestCase):
 		self.assertEqual(self.locale()["measurement_system"], "imperial")
 		frappe.db.set_default("country", "TR", self.user)
 		self.assertEqual(self.locale()["measurement_system"], "metric")
+
+	def test_script_region_and_choice_give_direction_colours_and_density(self):
+		# CC-P275: the language script gives the direction. The country gives colours and density.
+		self.set_languages("ar-EG", None)
+		frappe.db.set_default("country", "JP", self.user)
+		locale = self.locale()
+		self.assertEqual(locale["text_direction"], "rtl")
+		self.assertEqual(locale["trend_colors"], {"increase": "red", "decrease": "green"})
+		self.assertEqual(locale["density_hint"], "compact")
+		session_locale.set_density_hint(self.user, "comfortable")
+		self.assertEqual(self.locale()["density_hint"], "comfortable")
 
 	def test_user_choice_of_metric_wins_over_country_gb(self):
 		frappe.db.set_default("country", "GB", self.user)
