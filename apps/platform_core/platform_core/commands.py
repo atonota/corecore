@@ -124,10 +124,33 @@ def count_unnormalized_text(context, doctype=None):
 	click.echo(json.dumps(report, sort_keys=True))
 
 
+@click.command("import-work-calendar")
+@click.option("--country", required=True, help="Country record name, for example Türkiye.")
+@click.option("--year", required=True, type=int, help="Calendar year, for example 2027.")
+@pass_context
+def import_work_calendar(context, country, year):
+	"""Import one work calendar from the site's holiday source (CC-P261).
+
+	The HTTP endpoint `platform_core.api.work_calendar.import_work_calendar` does the same import.
+	"""
+	from platform_core.sdk import work_calendar
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		frappe.set_user("Administrator")
+		summary = work_calendar.import_calendar(country, year)
+		frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(f"{summary['name']}: {summary['holidays']} holidays, {summary['working_day_exceptions']} make-up working days.")
+
+
 commands = [
 	export_organization_memberships,
 	deliver_audit_events,
 	verify_audit_chain,
 	sync_commercial_consents,
 	count_unnormalized_text,
+	import_work_calendar,
 ]

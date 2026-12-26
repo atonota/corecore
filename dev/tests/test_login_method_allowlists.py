@@ -324,6 +324,9 @@ EXPECTED = {
     # target type calls them; they stay off the Website User list like preview_table.
     "platform_core.api.bulk.start_import": ADMIN,
     "platform_core.api.bulk.retry_failed_rows": ADMIN,
+    # CC-P261 work calendar import. A desk user with write permission on "PLT Work Calendar" calls it.
+    # It stays off the Website User list.
+    "platform_core.api.work_calendar.import_work_calendar": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
