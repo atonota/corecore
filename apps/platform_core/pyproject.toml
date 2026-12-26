@@ -16,7 +16,7 @@ dependencies = [
     # Large file jobs (G-156) read PDF text on the server. Frappe 16 pins pypdf 6.21.4.
     "pypdf~=6.21.4",
     "PyPika @ git+https://github.com/frappe/pypika@7ef6e40215d46cd531e8c4e58650b84c11abbd04",
-    "redis~=7.1.0",
+    "redis>=7.1,<8.3",
     "requests~=2.33.0",
     "urllib3>=2.2.0,<3",
     "Werkzeug~=3.1.9",
