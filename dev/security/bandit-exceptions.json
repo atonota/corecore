@@ -5360,5 +5360,23 @@
     "reason": "Runs the policy script by an absolute path with a synthetic address and the test listener port.",
     "owner": "Team B DevOps",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_cc_p176.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the deploy scripts it checks (CC-P176).",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p176.py",
+    "code": "return subprocess.run([program, *command[1:]], capture_output=True, timeout=120, **options)",
+    "statementSha256": "f5223cb9c7ff8a8db2292dc71f9d6175271758b3e49370cd2572ed97ddad5180",
+    "reason": "Test runs the repository's own backup scripts, gpg and sha256sum by a resolved path, with fixed arguments and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   }
 ]
