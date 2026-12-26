@@ -74,6 +74,10 @@ CC-45: a System Manager can run `press_tr.api.retention.purge_expired_records`
 with an authenticated POST and a `team`. It removes only that company's `PTR Retention Record`
 rows that the company approved and whose `retain_until` has passed. Pending rows and rows with
 `legal_hold` stay. Other companies' rows are not read.
+CC-P223: the cleanup deletes permanently, so no copy stays in "Deleted Document". When it
+removes a row, it also removes the company's personal records. Their types are listed in
+`TEAM_PERSONAL_DOCTYPES` (`press_tr/press_identity/retention.py`). A legal hold on any row of
+the company keeps every record of that company.
 
 CC-47: a System Manager with company permission can record or sync completed deletion
 outcomes for one company (`press_tr.api.deletion_history.record_deletion_outcome` and

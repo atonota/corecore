@@ -1397,7 +1397,7 @@ paths:
     post:
       operationId: purgeExpiredRetentionRecords
       summary: Remove a company's approved records whose retention period ended.
-      description: A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.
+      description: A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records stay. Removal is permanent, so no copy stays in Deleted Document. When a record is removed, the company's personal records (for example its team invitations) are removed permanently too. A legal hold on any record of the company keeps every record of that company. Records of other companies are not read or changed. The retention period does not change. A second run finds nothing and returns an empty list.
       security:
         - deskSession: []
       requestBody:

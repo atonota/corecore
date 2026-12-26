@@ -11,6 +11,11 @@ only when all of these are true:
 Pending records and records under legal hold stay. The cleanup never reads or removes the records
 of another company. It never changes a retention period.
 
+CC-P223: the cleanup deletes permanently. Frappe keeps no copy in "Deleted Document". When at least
+one record of the company is removed, the company's personal records are removed too. Their
+document types are in ``TEAM_PERSONAL_DOCTYPES``. A legal hold on any record of the company stops
+the whole cleanup of that company: nothing is removed.
+
 A System Manager starts the cleanup for one company through ``press_tr.api.retention.purge_expired_records``.
 """
 
@@ -20,6 +25,9 @@ RETENTION_RECORD = "PTR Retention Record"
 APPROVED = "Approved"
 OPERATOR_ROLE = "System Manager"
 PAGE_SIZE = 100
+# CC-P223: every document type that holds the personal data of one company. Each type has a
+# ``team`` link. Add a new type here so the retention cleanup removes it too.
+TEAM_PERSONAL_DOCTYPES = ("PTR Team Invitation",)
 FIELDS = ("name", "team", "deletion_status", "approved_by", "approved_at", "retain_until", "legal_hold")
 
 
@@ -73,9 +81,33 @@ class FrappeRetentionStore:
 		"""Read the record again under a row lock, so a new hold or a new period is seen."""
 		return self.frappe.db.get_value(RETENTION_RECORD, name, list(FIELDS), as_dict=True, for_update=True)
 
+	def has_legal_hold(self, team: str) -> bool:
+		"""True when any record of the company is under legal hold. The read locks the row."""
+		held = self.frappe.db.get_value(
+			RETENTION_RECORD, {"team": team, "legal_hold": 1}, "name", for_update=True
+		)
+		return bool(held)
+
 	def remove(self, name: str) -> None:
 		# delete_doc checks the delete permission of the current user on this record.
-		self.frappe.delete_doc(RETENTION_RECORD, name)
+		# delete_permanently keeps no copy in "Deleted Document" (CC-P223).
+		self.frappe.delete_doc(RETENTION_RECORD, name, delete_permanently=True)
+
+	def remove_personal_records(self, team: str) -> int:
+		"""Remove every personal record of one company permanently. Return the count."""
+		count = 0
+		for doctype in TEAM_PERSONAL_DOCTYPES:
+			while True:
+				names = self.frappe.get_all(
+					doctype, filters={"team": team}, pluck="name", order_by="name asc", limit=PAGE_SIZE
+				)
+				for name in names:
+					# ignore-permissions: purge_expired_records checked the System Manager role and the company write permission. These types grant no delete permission to any role.
+					self.frappe.delete_doc(doctype, name, ignore_permissions=True, delete_permanently=True)
+				count += len(names)
+				if len(names) < PAGE_SIZE:
+					break
+		return count
 
 
 class RetentionCleanup:
@@ -86,12 +118,20 @@ class RetentionCleanup:
 		self.now = now
 
 	def run(self, team: str) -> list[str]:
-		removed = []
+		# A legal hold on any record of the company keeps every record of the company (CC-P223).
+		if self.store.has_legal_hold(team):
+			return []
+		removable = []
 		for row in list(self.store.candidates(team, self.now)):
 			record = self.store.current(row["name"])
 			# The database filter is a first pass. The decision uses the locked row only.
 			if not record or record.get("team") != team or not is_removable(record, self.now):
 				continue
-			self.store.remove(record["name"])
-			removed.append(record["name"])
-		return removed
+			removable.append(record["name"])
+		if not removable:
+			return []
+		# The personal records go first. If this fails, the retention records stay for the next run.
+		self.store.remove_personal_records(team)
+		for name in removable:
+			self.store.remove(name)
+		return removable
