@@ -19,8 +19,10 @@ from types import ModuleType, SimpleNamespace
 from typing import ClassVar
 from unittest.mock import patch
 
-from iyzico_stubs import FakeFrappe, FakeIyzico, FakeResponse, FakeTimeout, load
+from iyzico_stubs import FakeFrappe, FakeIyzico, FakeResponse, FakeTimeout, load, load_file
 from test_iyzico_webhook import BASE_URL, CONF
+
+InstallmentAccessTests = load_file("press_tr/api/test_billing.py").InstallmentAccessTests
 
 PLAN = "press-tr-starter"
 PLAN_PRICE = "16000.00"
@@ -133,6 +135,10 @@ class InstallmentCase(unittest.TestCase):
 		return self.billing.get_installment_options(**payload)
 
 
+class Access(InstallmentAccessTests, InstallmentCase):
+	pass
+
+
 class InstallmentList(InstallmentCase):
 	"""CC-P209-A: a plan and a card prefix return the installment list."""
 
@@ -184,22 +190,6 @@ class InstallmentList(InstallmentCase):
 		self.fake.records["Site Plan"][PLAN]["enabled"] = 0
 
 		with self.assertRaises(self.iyzico.PaymentMismatchError):
-			self.options()
-
-		self.assertEqual(self.server.installment_calls(), [])
-
-	def test_guest_is_refused(self):
-		self.customer.signed_in = False
-
-		with self.assertRaises(PermissionError):
-			self.options()
-
-		self.assertEqual(self.server.installment_calls(), [])
-
-	def test_member_without_admin_role_is_refused(self):
-		self.customer.admin = False
-
-		with self.assertRaises(PermissionError):
 			self.options()
 
 		self.assertEqual(self.server.installment_calls(), [])
