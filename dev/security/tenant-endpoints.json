@@ -1408,6 +1408,15 @@
       "evidence": "CC-193 table import preview; no frontend call yet."
     },
     {
+      "route": "/api/method/platform_core.api.work_calendar.import_work_calendar",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P261 work calendar import. A desk user with create and write permission on PLT Work Calendar starts it by hand. The bench command import-work-calendar does the same. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
       "methods": [
         "GET"
