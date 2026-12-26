@@ -129,7 +129,7 @@ class TrialSite:
 			QueryDeadlockError=type("QueryDeadlockError", (Exception,), {}),
 			session=SimpleNamespace(user=user),
 			flags=SimpleNamespace(),
-			conf={"kimlik_deletion_hmac_key": "cc-p323-trial-key"},
+			conf={"kimlik_deletion_hmac_key": "test-deletion-key-fake"},
 			db=db,
 			throw=self._throw,
 			get_all=self._get_all,
