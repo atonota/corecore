@@ -1587,3 +1587,4 @@ A consent purpose is not known.,Bu izin amacı tanınmıyor.,platform_core.ident
 A consent choice must be true or false.,İzin seçimi true ya da false olmalıdır.,platform_core.identity
 The measurement event is not valid.,Ölçüm olayı geçerli değil.,platform_core.identity
 The metrics endpoint accepts no parameters.,Ölçüm ucu parametre kabul etmez.,
+The table file has no data rows.,Tablo dosyasında veri satırı yok.,

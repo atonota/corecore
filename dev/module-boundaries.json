@@ -6,7 +6,9 @@
       "platform_core.observability",
       "platform_core.shell"
     ],
-    "platform_core.shell": [],
+    "platform_core.shell": [
+      "platform_core.idempotency"
+    ],
     "platform_core.ai": [
       "platform_core.identity",
       "platform_core.shell",
@@ -77,7 +79,8 @@
       "platform_core.api.discovery",
       "platform_core.api.list_view",
       "platform_core.shell.http",
-      "platform_core.api.table_import"
+      "platform_core.api.table_import",
+      "platform_core.api.bulk"
     ],
     "platform_core.model_gateway": [
       "platform_core.model_gateway.api",
@@ -135,6 +138,7 @@
     "platform_core.api.discovery": "platform_core.shell",
     "platform_core.api.list_view": "platform_core.shell",
     "platform_core.api.table_import": "platform_core.shell",
+    "platform_core.api.bulk": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
     "platform_core.api.file_upload": "platform_core.access",

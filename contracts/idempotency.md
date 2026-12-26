@@ -314,8 +314,8 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Destek kaydı: dosya parçası yükleme | `platform_core.api.support.upload_attachment_chunk` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Destek kaydı: kaydı düzenleme | `platform_core.api.support.update_ticket` | sürümlü düzenleme | hayır | gerekmez | gerekir | planlanan |
 | Destek kaydı: kayıtları görme | `platform_core.api.support.list_tickets` | okuma | hayır | gerekmez | gerekmez | planlanan |
-| Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
-| Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
+| Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | var |
+| Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | var |
 
 Press `create-fc-invoice` adını çağırır. Operasyon sitesi bu adı `press_tr_finance.api.invoice.create_fc_invoice` işlevine bağlar. Bu uçta iş anahtarı Press fatura adıdır. Ayrıntı `contracts/press_tr_finance-events.md` belgesindedir.
 

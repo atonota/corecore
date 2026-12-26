@@ -35,6 +35,7 @@ import re
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from decimal import Decimal
 
 import frappe
 from frappe import _
@@ -165,7 +166,7 @@ def plain_value(request_value):
 		content = request_value.stream.read()
 		request_value.stream.seek(position)
 		return {"filename": request_value.filename, "sha256": hashlib.sha256(content).hexdigest()}
-	if isinstance(request_value, datetime | bytes):
+	if isinstance(request_value, datetime | bytes | Decimal):
 		return str(request_value)
 	raise TypeError(f"The request body holds a value of type {type(request_value).__name__}.")
 
