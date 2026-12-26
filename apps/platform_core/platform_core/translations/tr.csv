@@ -1588,3 +1588,4 @@ A consent choice must be true or false.,İzin seçimi true ya da false olmalıd�
 The measurement event is not valid.,Ölçüm olayı geçerli değil.,platform_core.identity
 The metrics endpoint accepts no parameters.,Ölçüm ucu parametre kabul etmez.,
 The table file has no data rows.,Tablo dosyasında veri satırı yok.,
+events must be a list of audit event objects.,events bir denetim kaydı listesi olmalı.,platform_core.access

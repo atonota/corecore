@@ -54,6 +54,7 @@ EXPECTED = {
 	"set_role_permission": (403, 403, 403, 403, 200),
 	"remove_role_permission": (403, 403, 403, 403, 200),
 	"deliver_audit_events": (403, 403, 403, 403, 200),
+	"verify_audit_chain": (403, 403, 403, 403, 200),
 	# G-98: the “Tenant Admin” role also gets 200. Its tests are in `test_permission_log.py`.
 	"list_permission_logs": (403, 403, 403, 403, 200),
 	# G-64: the “Tenant Admin” role also gets 200. Its tests are in `test_ai_action_log_view.py`.
@@ -190,6 +191,7 @@ class TestEntryMatrix(AccessRuleTestCase):
 				{"body": {"doctype": DOCTYPE, "role": ROLE_NO_RULE}},
 			),
 			"deliver_audit_events": ("POST", ACCESS + "deliver_audit_events", {"body": {}}),
+			"verify_audit_chain": ("POST", ACCESS + "verify_audit_chain", {"body": {}}),
 			"list_permission_logs": ("GET", ACCESS + "list_permission_logs", {"query": {"page_length": 5}}),
 			"list_ai_action_logs": ("GET", ACCESS + "list_ai_action_logs", {"query": {"page_length": 5}}),
 			"search_link": ("POST", SEARCH_LINK, {"body": search}),
@@ -219,6 +221,15 @@ class TestEntryMatrix(AccessRuleTestCase):
 	@patch(
 		"platform_core.access.audit_delivery.AuditDelivery.deliver",
 		new=lambda self: {"delivered": 0, "failed": False},
+	)
+	@patch(
+		"platform_core.access.audit_delivery.AuditDelivery.verify",
+		new=lambda self, events=None: {
+			"valid": True,
+			"checked": 0,
+			"head_digest": "0" * 64,
+			"broken_at": None,
+		},
 	)
 	def test_every_endpoint_for_every_kind_of_caller(self):
 		clients = {caller: self.login(user) for caller, user in USERS.items()}
