@@ -38,16 +38,17 @@ class TestRegionMismatchesAccess(IntegrationTestCase):
 		self.assert_denied(self.request({}))
 
 	def test_region_mismatches_foreign_data_denied(self):
+		frappe.set_user("Administrator")
 		email = f"ccp270-plain-{frappe.generate_hash(length=8)}@example.test"
 		user = frappe.get_doc(
 			{"doctype": "User", "email": email, "first_name": "CCP270", "send_welcome_email": 0}
-		).insert(ignore_permissions=True)
+		).insert()
 		user.api_key = frappe.generate_hash(length=15)
 		user.api_secret = frappe.generate_hash(length=15)
-		user.save(ignore_permissions=True)
+		user.save()
 		frappe.db.commit()
 		self.addCleanup(frappe.db.commit)
-		self.addCleanup(frappe.delete_doc, "User", email, ignore_permissions=True, force=True)
+		self.addCleanup(frappe.delete_doc, "User", email, force=True)
 		token = f"token {user.api_key}:{user.get_password('api_secret')}"
 
 		self.assert_denied(self.request({"Authorization": token}))
