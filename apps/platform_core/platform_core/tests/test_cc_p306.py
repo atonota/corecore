@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT
-# ruff: noqa: RUF003
 # Turkish texts use the dotless letter on purpose.
 """CC-P306: an SMS provider interface and the segment count of an SMS text.
 
@@ -7,7 +6,7 @@ Expected behaviour comes from task CC-P306 and from contracts/locale-and-notific
 section 5:
 
 - CC-P306-A: a 160 character English text fits one GSM-7 segment.
-- CC-P306-B: a 71 character text with the letter ş needs two UCS-2 segments.
+- CC-P306-B: a 71 character text with the letter s-cedilla (U+015F) needs two UCS-2 segments.
 - CC-P306-C: the segment count is over the template limit. Sending stops with a reason code.
 - The sender name and the template registration number come from the country setting.
 - The text is written in the recipient's language.
@@ -109,7 +108,8 @@ class TestCCP306SegmentCount(unittest.TestCase):
 				self.assertEqual((counted.encoding, counted.segments), (encoding, segments))
 
 	def test_turkish_letters_inside_gsm7_stay_gsm7(self):
-		# Ç, ü, ö, Ü, Ö are in the GSM-7 basic alphabet. ş, ğ, ı, İ are not.
+		# C-cedilla, u-umlaut and o-umlaut are in the GSM-7 basic alphabet. s-cedilla, g-breve,
+		# the dotless i and the dotted capital I are not.
 		self.assertEqual(count_segments("Çüö ÜÖ").encoding, "gsm7")
 		for letter in "şğıİŞĞç":
 			with self.subTest(letter=letter):
