@@ -1355,6 +1355,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.observability.get_metrics",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/observability.py",
+      "owner_team": "platform-core-olcum",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.reseller.approve_customer_request",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/reseller.py",

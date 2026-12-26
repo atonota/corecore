@@ -46,7 +46,7 @@
     "platform_core.conversation": [],
     "tr_localization": [],
     "press_tr.localization": [],
-    "platform_core.observability": [],
+    "platform_core.observability": ["platform_core.identity"],
     "platform_core.privacy": []
   },
   "public_paths": {
