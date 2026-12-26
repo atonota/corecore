@@ -56,8 +56,8 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
-  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "ebe05664c790b8f170f69658ffe0894dc387562d8d1a40db3a8ada1f79863e66",
+  "reviewNote": "26 Aralık 2026 Cumartesi günü CC-P208 için hooks.py dosyasını inceledim. Yalnız extend_doctype_class listesine Invoice satırı eklendi. Yeni uç, izin yolu ya da Semgrep bulgusu yok. Bulgu listesi değişmedi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
