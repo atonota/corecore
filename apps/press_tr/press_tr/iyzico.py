@@ -157,7 +157,10 @@ def call_iyzico(path, body, method="POST"):
 
 
 def send_iyzico(path, body, method="POST"):
-	"""Send one signed request and return ``(HTTP status, answer)``. Only a lost answer raises."""
+	"""Send one signed request and return ``(HTTP status, answer)``. Only a lost answer raises.
+
+	CC-P204: the refund needs to tell a decline of iyzico from a lost answer.
+	"""
 	api_key, secret_key, base_url = settings()
 	raw = json.dumps(body, separators=(",", ":"))
 	random_key = f"{int(time.time() * 1000)}{secrets.token_hex(4)}"

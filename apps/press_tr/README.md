@@ -112,6 +112,14 @@ right on that DocType, so only this endpoint can activate an extension. Site act
 rights of the Press suspension job after the operator check. Every call needs a reason.
 The operator and reason are written to the record comment. No scheduled job is added.
 
+CC-P204: the same operator refunds a paid invoice through iyzico
+(`press_tr.api.ops.refund_invoice`). The request carries an `Idempotency-Key`, and one
+`PTR Iyzico Refund` record is committed per key before iyzico is called, so a repeated key never
+sends a second refund. The refund uses the `paymentTransactionId` of the invoice's iyzico payment.
+Full and partial refunds are allowed up to the paid amount. An accepted refund marks the invoice
+"Refunded" and writes a negative "Adjustment" Balance Transaction. A declined refund changes
+neither and is written to the "Error Log".
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.

@@ -11,6 +11,7 @@ EXTEND_PAYMENT_DUE_ROUTE = (
 SUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.suspend_team?team=company-a&reason=r"
 UNSUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.unsuspend_team?team=company-a&reason=r"
 MARK_AS_UNCOLLECTIBLE_ROUTE = "/api/method/press_tr.api.ops.mark_as_uncollectible?invoice=inv-a&reason=r"
+REFUND_INVOICE_ROUTE = "/api/method/press_tr.api.ops.refund_invoice?invoice=INV-company-a"
 
 
 class OpsAccessTests:
@@ -63,3 +64,10 @@ class OpsAccessTests:
 	def test_mark_as_uncollectible_foreign_data_denied(self):
 		headers = self._customer_csrf_headers_for_ops()
 		self.assertEqual(self.exchange("POST", MARK_AS_UNCOLLECTIBLE_ROUTE, headers)[0], 403)
+
+	def test_refund_invoice_guest_denied(self):
+		self.assertEqual(self.exchange("POST", REFUND_INVOICE_ROUTE)[0], 403)
+
+	def test_refund_invoice_foreign_data_denied(self):
+		headers = {**self._customer_csrf_headers_for_ops(), "Idempotency-Key": str(uuid4())}
+		self.assertEqual(self.exchange("POST", REFUND_INVOICE_ROUTE, headers)[0], 403)

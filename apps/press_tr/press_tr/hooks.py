@@ -410,6 +410,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Stored Card",
+	"PTR Iyzico Refund",
 	"PTR Iyzico Webhook Log",
 	"PTR Email Suppression",
 	"PTR Team Invitation",
