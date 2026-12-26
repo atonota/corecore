@@ -105,7 +105,7 @@ def read_site_config(sites_path: str | Path, site: str) -> Mapping | None:
 	try:
 		text = (Path(sites_path) / site / SITE_CONFIG).read_text(encoding="utf-8")
 		config = json.loads(text)
-	except OSError, ValueError:
+	except (OSError, ValueError):
 		return None
 	return config if isinstance(config, Mapping) else None
 
