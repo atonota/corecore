@@ -33,6 +33,7 @@ from zoneinfo import ZoneInfo
 import frappe
 
 from platform_core.market_gate import open_markets
+from platform_core.sdk.search import SearchAnalyzer, TurkishStemmer, WordSegmenter
 from platform_core.time_values import instant_payload
 
 # Decision 44: British English when the user and the tenant have no language.
@@ -1064,9 +1065,107 @@ def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 	return unicodedata.normalize("NFC", text.casefold())
 
 
-def search_text_matches(query, title, language_tag: str = "tr-TR") -> bool:
-	"""True when the query is found in the title. Both texts pass the same case rule (CC-158)."""
-	return fold_search_text(query, language_tag).strip() in fold_search_text(title, language_tag)
+class SimpleTurkishStemmer:
+	"""Small stand-in for a morphological provider. Only strip known suffixes."""
+
+	def stem(self, word: str) -> str:
+		for suffix in ("lardan", "lerden", "lar", "ler", "dan", "den"):
+			if word.endswith(suffix) and len(word) >= len(suffix) + 3:
+				return word.removesuffix(suffix)
+		return word
+
+
+class SimpleWordSegmenter:
+	"""Stand-in for dictionary segmentation. Keep combining marks with their base."""
+
+	def segment(self, text: str, language: str) -> tuple[str, ...]:
+		parts = []
+		for char in text:
+			if parts and unicodedata.category(char).startswith("M"):
+				parts[-1] += char
+			elif char.isalnum():
+				parts.append(char)
+		return tuple(parts)
+
+
+class DefaultSearchAnalyzer:
+	def __init__(
+		self,
+		*,
+		ignore_accents: bool = False,
+		stemmer: TurkishStemmer | None = None,
+		segmenter: WordSegmenter | None = None,
+		synonyms: Mapping[str, list[str]] | None = None,
+	):
+		self.ignore_accents = ignore_accents
+		self.stemmer = stemmer or SimpleTurkishStemmer()
+		self.segmenter = segmenter or SimpleWordSegmenter()
+		self.synonyms = synonyms or {}
+
+	def normalize(self, text: str, language_tag: str) -> str:
+		folded = fold_search_text(text, language_tag)
+		if not self.ignore_accents:
+			return folded
+		# Fold Turkic I before decomposing accents. Keep marks in non-Latin scripts.
+		result = []
+		latin = False
+		for char in unicodedata.normalize("NFD", folded):
+			if not unicodedata.category(char).startswith("M"):
+				latin = unicodedata.name(char, "").startswith("LATIN ")
+			elif latin:
+				continue
+			result.append(char)
+		return unicodedata.normalize("NFC", "".join(result))
+
+	def analyze(self, text: str, language_tag: str) -> tuple[frozenset[str], ...]:
+		language = _base_language(language_tag)
+		folded = self.normalize(text, language_tag)
+		if language in {"ja", "zh", "th"}:
+			words = self.segmenter.segment(folded, language)
+		else:
+			words = re.findall(r"\w+", folded)
+
+		def key(word: str) -> str:
+			return self.stemmer.stem(word) if language == "tr" else word
+
+		groups = {}
+		for name, aliases in self.synonyms.items():
+			if not isinstance(name, str) or not isinstance(aliases, list):
+				continue
+			group = {
+				key(self.normalize(value.strip(), language_tag))
+				for value in (name, *aliases)
+				if isinstance(value, str) and value.strip()
+			}
+			for member in group:
+				groups.setdefault(member, set()).update(group)
+		return tuple(frozenset(groups.get(root, (root,))) for root in map(key, words))
+
+
+def search_text_matches(
+	query,
+	title,
+	language_tag: str = "tr-TR",
+	*,
+	ignore_accents: bool = False,
+	analyzer: SearchAnalyzer | None = None,
+) -> bool:
+	"""Preserve substring search and match contiguous sequences of equivalent words."""
+	if analyzer is None:
+		synonyms = (getattr(frappe, "conf", None) or {}).get("search_synonyms")
+		default = DefaultSearchAnalyzer(
+			ignore_accents=ignore_accents,
+			synonyms=synonyms if isinstance(synonyms, Mapping) else None,
+		)
+		if default.normalize(query, language_tag).strip() in default.normalize(title, language_tag):
+			return True
+		analyzer = default
+	query_keys = analyzer.analyze(query, language_tag)
+	title_keys = analyzer.analyze(title, language_tag)
+	return bool(query_keys) and any(
+		all(keys & title_keys[start + offset] for offset, keys in enumerate(query_keys))
+		for start in range(len(title_keys) - len(query_keys) + 1)
+	)
 
 
 def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:

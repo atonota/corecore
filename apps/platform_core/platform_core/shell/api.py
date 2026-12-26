@@ -13,6 +13,7 @@ from platform_core.shell.error_response import (
 )
 from platform_core.shell.session_locale import (
 	AddressCatalogueProvider,
+	DefaultSearchAnalyzer,
 	FieldSensitivityPolicy,
 	FieldSensitivityRule,
 	IdentityTailFormatter,
@@ -40,8 +41,9 @@ from platform_core.shell.session_locale import (
 )
 
 __all__ = [
-	"AddressCatalogueProvider",
 	"BOOTSTRAP_KEY_PREFIX",
+	"AddressCatalogueProvider",
+	"DefaultSearchAnalyzer",
 	"ErrorReporter",
 	"ErrorResponseService",
 	"FieldIssue",
