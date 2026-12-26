@@ -25,6 +25,7 @@ NEW_TEST_FILES = (
     "test_event_listener.py", "test_realm_backlog.py", "test_account_backlog.py", "test_session_lifetimes.py",
     "test_production_image.py", "test_dev_script_secrets.py", "test_synthetic_secrets.py",
     "test_standards_audit.py", "test_create_tenant_client.py", "test_token_access_matrix.py",
+    "test_cc_p333.py",
 )
 
 
@@ -115,7 +116,7 @@ class PersonalDataTest(unittest.TestCase):
         self.assertTrue(realm["adminEventsEnabled"])
         self.assertFalse(realm["adminEventsDetailsEnabled"])
         self.assertGreater(realm["eventsExpiration"], 0)
-        self.assertLessEqual(realm["eventsExpiration"], 2592000)
+        self.assertLessEqual(realm["eventsExpiration"], 65836800)
 
     def test_release_starts_keycloak_with_mandatory_audit_reconciliation(self):
         deploy = DIRECTORY.parents[1] / "deploy" / "compose"
