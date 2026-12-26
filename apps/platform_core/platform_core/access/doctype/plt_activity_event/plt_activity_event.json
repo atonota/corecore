@@ -1,0 +1,63 @@
+{
+ "autoname": "hash",
+ "description": "Site activity rendered in the language of each reader.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "reference_doctype",
+  "reference_name",
+  "event_code",
+  "parameters",
+  "recorded_at"
+ ],
+ "fields": [
+  {
+   "description": "Type of the record that controls access to this event.",
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference DocType",
+   "options": "DocType",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Record that the reader must be allowed to open.",
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Stable key for the source message in the activity catalog.",
+   "fieldname": "event_code",
+   "fieldtype": "Data",
+   "label": "Event Code",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Ordered JSON values inserted after translation.",
+   "fieldname": "parameters",
+   "fieldtype": "Long Text",
+   "label": "Parameters",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Time when the audit entry was written.",
+   "fieldname": "recorded_at",
+   "fieldtype": "Datetime",
+   "label": "Recorded At",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Access",
+ "name": "PLT Activity Event",
+ "permissions": [],
+ "sort_field": "recorded_at",
+ "sort_order": "DESC"
+}

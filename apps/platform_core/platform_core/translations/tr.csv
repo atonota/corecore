@@ -1573,3 +1573,8 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+Record {0} was approved.,{0} kaydı onaylandı.,platform_core.activity
+Link {0} was created.,{0} bağlantısı oluşturuldu.,platform_core.activity
+Link {0} was revoked.,{0} bağlantısı iptal edildi.,platform_core.activity
+Access request {0} was submitted.,{0} erişim isteği gönderildi.,platform_core.activity
+Approval step {1} for record {0} was completed.,{0} kaydının {1}. onay adımı tamamlandı.,platform_core.activity

@@ -9,6 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, validate_email_address
 
+from platform_core.audit_history import AuditEvent, append_audit_event
+
 LINK = "PLT Reseller Customer Link"
 REQUEST = "PLT Reseller Customer Request"
 RESELLER_ADMIN = "Reseller Admin"
@@ -126,4 +128,5 @@ def approve_customer_request(request: str) -> dict:
 	doc.approved_by = frappe.session.user
 	doc.approved_on = now_datetime()
 	doc.save()
+	append_audit_event(AuditEvent.activity("record.approved", REQUEST, doc.name), runtime=frappe)
 	return {"name": doc.name, "status": doc.status}
