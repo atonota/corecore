@@ -17,6 +17,7 @@ from platform_core.access import (
 	files,
 	permission_log,
 	record_links,
+	service_keys,
 	tenant_admin,
 )
 from platform_core.identity import step_up
@@ -175,3 +176,21 @@ def list_ai_action_logs(
 			permission_log.InvalidInput,
 		)
 	return ai_action_log.list_ai_action_logs(target_doctype, target_name, decision, start, page_length)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_api_key(service_user: str, operations: list[str]) -> dict:
+	"""Issue a secret once for a service user of the current site."""
+	return service_keys.site_keys().create(service_user, operations)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_api_keys() -> list[dict]:
+	"""List the site's service keys without credentials."""
+	return service_keys.site_keys().list_keys()
+
+
+@frappe.whitelist(methods=["POST"])
+def revoke_api_key(key_id: str) -> dict:
+	"""Revoke a service key on the current site."""
+	return service_keys.site_keys().revoke(key_id)

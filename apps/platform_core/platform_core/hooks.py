@@ -39,6 +39,7 @@ persistent_cache_keys = [
 ]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
+	"platform_core.access.service_keys.authenticate_request",
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
@@ -323,6 +324,9 @@ website_user_allowed_methods = [
 	"platform_core.api.access.remove_role_permission",
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
+	"platform_core.api.access.create_api_key",
+	"platform_core.api.access.list_api_keys",
+	"platform_core.api.access.revoke_api_key",
 	# G-64: the panel's AI action log. The endpoint refuses everyone but the two manager roles.
 	"platform_core.api.access.list_ai_action_logs",
 	"platform_core.api.identity.set_user_role_profiles",

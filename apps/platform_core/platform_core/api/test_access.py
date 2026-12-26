@@ -139,6 +139,48 @@ class TestAccessEndpoints(AccessRuleTestCase):
 		response = self.api(self.login(EMPLOYEE_1), "POST", "deliver_audit_events", body={})
 		self.assertEqual(response.status_code, 403)
 
+	def test_create_api_key_guest_denied(self):
+		response = self.api(
+			self.anonymous(),
+			"POST",
+			"create_api_key",
+			body={"service_user": EMPLOYEE_2, "operations": ["ToDo:read"]},
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_create_api_key_foreign_data_denied(self):
+		response = self.api(
+			self.login(EMPLOYEE_1),
+			"POST",
+			"create_api_key",
+			body={"service_user": EMPLOYEE_2, "operations": ["ToDo:read"]},
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_api_keys_guest_denied(self):
+		response = self.api(self.anonymous(), "GET", "list_api_keys")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_api_keys_foreign_data_denied(self):
+		response = self.api(self.login(EMPLOYEE_1), "GET", "list_api_keys")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_revoke_api_key_guest_denied(self):
+		response = self.api(self.anonymous(), "POST", "revoke_api_key", body={"key_id": "another-users-key"})
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_revoke_api_key_foreign_data_denied(self):
+		response = self.api(
+			self.login(EMPLOYEE_1), "POST", "revoke_api_key", body={"key_id": "another-users-key"}
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
 	def test_list_permission_logs_guest_denied(self):
 		response = self.api(self.anonymous(), "GET", "list_permission_logs", query={"for_doctype": DOCTYPE})
 

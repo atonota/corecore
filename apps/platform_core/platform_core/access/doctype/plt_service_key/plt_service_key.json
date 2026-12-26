@@ -1,0 +1,40 @@
+{
+ "autoname": "hash",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["service_user", "operations", "token_hash", "revoked_at"],
+ "fields": [
+  {
+   "fieldname": "service_user",
+   "fieldtype": "Link",
+   "label": "Service user",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "operations",
+   "fieldtype": "Small Text",
+   "label": "Operations",
+   "reqd": 1
+  },
+  {
+   "fieldname": "token_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Token hash",
+   "length": 64,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "revoked_at",
+   "fieldtype": "Datetime",
+   "label": "Revoked at"
+  }
+ ],
+ "module": "Access",
+ "name": "PLT Service Key",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}
