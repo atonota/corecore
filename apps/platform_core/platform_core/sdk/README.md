@@ -154,3 +154,15 @@ Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB de
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+
+## Dış alıcıya giden belge
+
+Dış alıcı, sitede kullanıcısı olmayan kişidir. Örneğin teklif alan bir müşteri dış alıcıdır. Sunucu dış alıcının dilini kullanıcı kaydından okuyamaz. Bu yüzden çağıran kod `CounterpartyProfile` nesnesi verir. Bu nesne alıcının e-posta adresini, dil etiketini ve bölgesini taşır. Örnek: `CounterpartyProfile(email="satin.alma@ornek.test", language="de-DE", region="DE")`.
+
+`CounterpartyDocumentService().render_quote(teklif, alici)` teklifi alıcının dilinde üretir. Göndericinin dili belgeye hiç girmez. Alıcının dili bilinmiyorsa belge kiracı dilinde üretilir. Kiracı dili, sitenin `System Settings` ayarındaki dildir. Bu durumda yanıtın `warnings` alanı uyarı taşır. Alıcının dili için belge metni yoksa da aynı kural uygulanır.
+
+`mode="bilingual"` seçilirse belge iki dilli üretilir. Her satır iki sütunda yazılır. Bir sütun kiracı dilinde, öteki alıcının dilindedir. Sütun sırasını site ayarı belirler. Örnek: `"counterparty_document": {"column_order": "counterparty_first", "legal_language": "tr"}`. Varsayılan sıra `tenant_first` değeridir. Bu değer kiracı dilini öne koyar.
+
+Belgenin hukuken geçerli dili her sütunda açıkça yazar. Bu dili `legal_language` ayarı belirler. Ayar boşsa iki dilli belgede kiracı dili geçerlidir. Tek dilli belgede ise belgenin kendi dili geçerlidir.
+
+Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p281` şeklindedir.
