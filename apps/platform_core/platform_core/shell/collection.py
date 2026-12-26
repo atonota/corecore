@@ -445,7 +445,7 @@ def read_list(
 		user=user,
 	)
 	if text_fields and rows:
-		language = session_locale._language(user)[0]
+		language = session_locale.resolve_locale_chain(user, site=frappe).language_tag
 		for field, direction in reversed(explicit):
 
 			def sort_key(row, field=field):
