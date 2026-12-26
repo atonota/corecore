@@ -51,7 +51,7 @@ def get_label_fallbacks(**query):
 	"""Expose only the active site's label counters to its administrators."""
 	from werkzeug.wrappers import Response
 
-	from platform_core.observability.label_fallbacks import LabelFallbacks
+	from platform_core.label_fallbacks import LabelFallbacks
 
 	query.pop("cmd", None)
 	reader = response_time.authorize_reader(query)

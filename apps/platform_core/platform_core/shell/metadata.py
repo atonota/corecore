@@ -6,7 +6,7 @@ import frappe
 from frappe.model import NO_VALUE_FIELDS
 from frappe.permissions import has_permission, is_system_user
 
-from platform_core.observability.label_fallbacks import LabelFallbacks
+from platform_core.label_fallbacks import LabelFallbacks
 from platform_core.shell.cache import permission_version
 from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.field_purpose import (
