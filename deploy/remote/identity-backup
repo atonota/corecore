@@ -28,4 +28,7 @@ remote="${ATONOTA_OFFSITE_REMOTE%/}/$env/identity/${pending##*/}"
 rclone copy --immutable "$pending" "$remote"
 rclone check --download "$pending" "$remote"
 trap - EXIT
+if [[ -n "${ATONOTA_TEXTFILE_COLLECTOR_DIR:-}" ]]; then
+    write_backup_metric identity_backup "$env"
+fi
 printf '%s\n' "$pending"

@@ -32,6 +32,20 @@ check_env_name() {
     case "$1" in alpha | beta | rc | prod) ;; *) fail "unknown environment: $1" ;; esac
 }
 
+# Publish only complete samples. Keep cleanup separate from the caller's EXIT trap.
+write_backup_metric() (
+    local name="$1" environment="$2" dir="$ATONOTA_TEXTFILE_COLLECTOR_DIR" tmp now
+    umask 022
+    mkdir -p -- "$dir"
+    now="$(date +%s)"
+    tmp="$(mktemp "$dir/.${name}_${environment}.XXXXXXXX")"
+    trap 'rm -f -- "$tmp"' EXIT
+    printf 'platform_%s_last_success_timestamp_seconds{env="%s"} %s\n' \
+        "$name" "$environment" "$now" >"$tmp"
+    chmod 0644 "$tmp"
+    mv -f -- "$tmp" "$dir/${name}_${environment}.prom"
+)
+
 load_host_env() {
     local file="$1" settings key value
     settings="$(python3 -I "$(dirname -- "${BASH_SOURCE[0]}")/settings.py" host-env "$file")" ||

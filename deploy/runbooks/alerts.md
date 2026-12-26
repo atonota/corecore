@@ -83,6 +83,32 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. Yedek betiğinin `rclone` çıktısını okuyun.
 2. Object Storage erişimini denetleyin. Erişim bilgisini hiçbir yere yazmayın.
 
+### `BackupMetricAbsent`
+
+İzleme sistemi yerel yedeğin başarı zamanını alamıyor.
+
+1. Uyarıdaki ortamın son yedek kaydını inceleyin.
+2. `ATONOTA_TEXTFILE_COLLECTOR_DIR` ayarının gösterdiği klasörü açın.
+3. Ortama ait `backup_<env>.prom` dosyasını bulun.
+4. Ölçümleri toplayan `node_exporter` hizmetinin dosyayı okuyabildiğini doğrulayın.
+
+### `OffsiteBackupMetricAbsent`
+
+İzleme sistemi dış kopyanın doğrulama zamanını alamıyor.
+
+1. Uyarıdaki ortamın `rclone copy` çıktısını inceleyin.
+2. `rclone check` komutunun başarılı olduğunu doğrulayın.
+3. Ölçüm klasöründe `offsite_backup_<env>.prom` dosyasını arayın.
+4. Dosya yoksa `ATONOTA_TEXTFILE_COLLECTOR_DIR` ayarını kontrol edin.
+
+### `IdentityBackupMissing`
+
+Kimlik yedeğinin başarı zamanı yok veya 26 saatten eski.
+
+1. `identity-backup` betiğinin son çalışma kaydını inceleyin.
+2. Şifreleme ve dış kopya doğrulama sonuçlarını kontrol edin.
+3. Ölçüm klasöründe `identity_backup_<env>.prom` dosyasının içeriğini kontrol edin.
+
 ### `BinlogBackupStalled`
 
 1. `deploy/remote/binlog-backup` çıktısını okuyun.
