@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""Opt-in background job. Site bindings own GİB envelope/report and HSM hardware details."""
+"""Opt-in background job. Site bindings own GIB envelope/report and HSM hardware details."""
 
 from urllib.parse import urlsplit
 
@@ -38,7 +38,7 @@ class DirectClient:
 		url = self.endpoints[kind]
 		parsed = urlsplit(url)
 		if parsed.scheme != "https" or not parsed.hostname or parsed.username:
-			raise ValueError("Invalid GİB address")
+			raise ValueError("Invalid GIB address")
 		# The e-Archive binding sends a report, the e-Invoice binding sends an envelope.
 		headers, body = self.binding.envelope(kind, signed, ettn)
 		try:
@@ -69,7 +69,7 @@ def deliver(name):
 		invoice.company = issuer["name"]
 	mode = settings["mode"]
 	if mode not in ("test", "live"):
-		raise ValueError("Invalid GİB mode")
+		raise ValueError("Invalid GIB mode")
 	endpoints = settings[mode]
 	binding = frappe.get_attr(settings["binding"])(endpoints, issuer)
 	signer = frappe.get_attr(settings["signer"])()

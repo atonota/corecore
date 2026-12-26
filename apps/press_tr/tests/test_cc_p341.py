@@ -93,3 +93,51 @@ class DirectTest(unittest.TestCase):
 		with self.assertRaises(DocumentInvalid):
 			self.send()
 		self.client.submit.assert_not_called()
+
+	def test_press_job_sends_once(self):
+		self.check_job(True, "E-Invoice")
+
+	def test_press_job_uses_archive_endpoint(self):
+		self.check_job(False, "E-Archive")
+
+	def check_job(self, registered, kind):
+		import runpy
+		import sys
+
+		frappe = Mock()
+		http = Mock()
+		self.invoice.type = "Subscription"
+		self.invoice.get = vars(self.invoice).get
+		self.client.receiver.return_value["registered"] = registered
+		self.client.envelope.side_effect = lambda route, xml, ettn: ({}, xml)
+		self.client.receipt.return_value = self.client.submit.return_value
+		frappe.local.site = "cc-p341.test"
+		endpoints = {"E-Invoice": "https://invoice.invalid", "E-Archive": "https://archive.invalid"}
+		frappe.conf = {
+			"press_tr_gib": dict(
+				site=frappe.local.site,
+				issuer=self.provider.issuer,
+				mode="test",
+				test=endpoints,
+				binding="binding",
+				signer="signer",
+				key="seal",
+				schema=self.provider.schema,
+			)
+		}
+		frappe.get_doc.return_value = self.invoice
+		frappe.get_attr.side_effect = {
+			"binding": Mock(return_value=self.client),
+			"signer": Mock(return_value=self.signer),
+		}.__getitem__
+		with patch.dict(sys.modules, {"frappe": frappe, "requests": http}):
+			job = runpy.run_path(str(Path(__file__).parents[1] / "press_tr" / "gib_delivery.py"))
+			job["enqueue_invoice"](self.invoice)
+			frappe.enqueue.assert_called_once_with(
+				"press_tr.gib_delivery.deliver", name="INV1", enqueue_after_commit=True
+			)
+			for _ in range(2):
+				self.assertEqual(job["deliver"]("INV1"), "ABC2026000000001")
+			http.post.assert_called_once()
+			self.assertEqual(http.post.call_args.args[0], endpoints[kind])
+			frappe.db.commit.assert_called_once()

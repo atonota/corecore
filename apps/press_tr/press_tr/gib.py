@@ -53,7 +53,7 @@ class DirectProvider:
 		if invoice.gib_state == "Sent":
 			return invoice.gib_xml.encode()
 		if invoice.gib_state == "Sending":
-			raise RuntimeError("Check GİB status before retry")
+			raise RuntimeError("Check GIB status before retry")
 		number = self.client.next_number(document.ettn, document.kind)
 		xml = gib_ubl.build(invoice, document, self.issuer, self.buyer, number)
 		try:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""Single-service Press subscription invoices, validated against the local GİB package."""
+"""Single-service Press subscription invoices, validated against the local GIB package."""
 
 from decimal import Decimal
 
