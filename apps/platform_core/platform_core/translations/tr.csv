@@ -1572,3 +1572,25 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+No permission to manage event subscriptions.,Olay bildirimi aboneliklerini yönetme izniniz yok.,platform_core.webhooks
+The receiver address is not allowed. Use a public HTTPS address.,Alıcı adresine izin verilmiyor. Herkese açık bir HTTPS adresi girin.,platform_core.webhooks
+"Event name, company and receiver address are required.","Olay adı, şirket ve alıcı adresi zorunludur.",platform_core.webhooks
+The undelivered notification was not found.,Teslim edilemeyen bildirim bulunamadı.,platform_core.webhooks
+This notification is already queued or already redelivered.,Bu bildirim zaten sırada ya da yeniden gönderildi.,platform_core.webhooks
+Event Name,Olay Adı,PLT Event Subscription
+Company,Şirket,PLT Event Subscription
+Receiver URL,Alıcı Adresi,PLT Event Subscription
+Enabled,Etkin,PLT Event Subscription
+Signing Secret,İmza Anahtarı,PLT Event Subscription
+Subscription,Abonelik,PLT Undelivered Event
+Event Name,Olay Adı,PLT Undelivered Event
+Company,Şirket,PLT Undelivered Event
+Delivery ID,Teslim Kimliği,PLT Undelivered Event
+Body,İçerik,PLT Undelivered Event
+Attempts,Deneme Sayısı,PLT Undelivered Event
+Last HTTP Status,Son HTTP Durumu,PLT Undelivered Event
+Status,Durum,PLT Undelivered Event
+Pending,Bekliyor,PLT Undelivered Event
+Queued,Sırada,PLT Undelivered Event
+Redelivered,Yeniden Gönderildi,PLT Undelivered Event
+Queued At,Sıraya Alınma Zamanı,PLT Undelivered Event

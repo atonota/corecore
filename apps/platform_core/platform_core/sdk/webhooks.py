@@ -1,13 +1,27 @@
 # SPDX-License-Identifier: MIT
-"""Signed JSON deliveries for site modules using the Standard Webhooks wire format."""
+"""Signed JSON deliveries for site modules using the Standard Webhooks wire format.
+
+Stored subscriptions (CC-P241, contract `contracts/platform_core-webhooks.openapi.yaml`):
+
+- A subscription is a `PLT Event Subscription` record. Its receiver address passes the request
+  forgery guard of `platform_core.net.safe_fetch` before it is stored.
+- `publish_event` only queues one background job per matching subscription. The request that
+  publishes does not wait for any receiver.
+- Each job makes one try. A failed try queues the next try as a new job, so no worker sleeps.
+- After `MAX_ATTEMPTS` failed tries the notification becomes a `PLT Undelivered Event` record.
+  Only a manual redelivery (`EventDelivery.redeliver`) sends it again. Nothing retries on a schedule.
+"""
 
 import base64
+import datetime
 import hmac
+import secrets
 import time
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 from uuid import uuid4
 
-from platform_core.net.safe_fetch import FetchError
+from platform_core.net.safe_fetch import FetchError, check_url, resolve_addresses
 
 
 def _record_for_review(delivery_id: str, status: int | None):
@@ -53,6 +67,13 @@ class WebhookSender:
 				return response
 		self._review(delivery_id, response.status_code)
 		return response
+
+	def deliver_once(self, url: str, body: bytes, delivery_id: str) -> int:
+		"""Make one signed try without waiting. Return the HTTP status, or 0 when no answer came."""
+		try:
+			return self._attempt(url, body, delivery_id).status_code
+		except FetchError:
+			return 0
 
 	def _attempt(self, url: str, body: bytes, delivery_id: str):
 		timestamp = str(int(time.time()))
@@ -103,3 +124,330 @@ class EventPublisher:
 			self._sender_factory(s.key, request=self._request).send(s.url, body)
 			for s in self.matching(event, company)
 		]
+
+
+SUBSCRIPTION_DOCTYPE = "PLT Event Subscription"
+UNDELIVERED_DOCTYPE = "PLT Undelivered Event"
+DELIVERY_JOB = "platform_core.sdk.webhooks.run_delivery"
+REDELIVERY_JOB = "platform_core.sdk.webhooks.run_redelivery"
+MAX_ATTEMPTS = 3
+SIGNING_KEY_PREFIX = "whsec_"
+SECRET_BYTES = 32
+MAX_NAME_LENGTH = 140
+MAX_URL_LENGTH = 2000
+# A redelivery job that has not finished after this time is taken as lost. Its record may be queued again.
+REDELIVERY_CLAIM_TIMEOUT = datetime.timedelta(minutes=15)
+# Status values of a `PLT Undelivered Event` record.
+PENDING = "Pending"
+QUEUED = "Queued"
+REDELIVERED = "Redelivered"
+
+
+class TargetRefusedError(ValueError):
+	"""The receiver address is not a public HTTPS address. The message never repeats the address."""
+
+
+class SubscriptionFieldError(ValueError):
+	"""An event name, company or address is missing or too long."""
+
+
+class UndeliveredNotFoundError(LookupError):
+	"""No stored undelivered notification has this name."""
+
+
+class AlreadyQueuedError(RuntimeError):
+	"""The stored notification is already queued or already redelivered."""
+
+
+def check_target(url: object) -> str:
+	"""Return the address when it may receive notifications. Raise `TargetRefusedError` otherwise.
+
+	The address must be plain HTTPS. Its host must be a public IP or a DNS name whose whole answer
+	holds public addresses only. The delivery checks the answer again when it connects.
+	"""
+	if not isinstance(url, str) or not url or len(url) > MAX_URL_LENGTH:
+		raise TargetRefusedError("The receiver address is not allowed")
+	try:
+		check_url(url)
+		parsed = urlsplit(url)
+		resolve_addresses(parsed.hostname, parsed.port or 443)
+	except FetchError:
+		raise TargetRefusedError("The receiver address is not allowed") from None
+	return url
+
+
+def new_secret() -> str:
+	"""A signing secret in the Standard Webhooks format: `whsec_` and 32 random bytes in base64."""
+	return SIGNING_KEY_PREFIX + base64.b64encode(secrets.token_bytes(SECRET_BYTES)).decode("ascii")
+
+
+def secret_key(secret: str) -> bytes:
+	return base64.b64decode(secret.removeprefix(SIGNING_KEY_PREFIX), validate=True)
+
+
+def _required_name(raw: object, label: str) -> str:
+	text = raw.strip() if isinstance(raw, str) else ""
+	if not text or len(text) > MAX_NAME_LENGTH:
+		raise SubscriptionFieldError(f"A {label} of at most {MAX_NAME_LENGTH} characters is required")
+	return text
+
+
+@dataclass(frozen=True)
+class StoredSubscription:
+	"""One stored receiver. The secret belongs to this receiver only."""
+
+	name: str
+	event: str
+	company: str
+	url: str
+	secret: str = field(repr=False)
+	enabled: bool = True
+
+
+@dataclass(frozen=True)
+class UndeliveredEvent:
+	"""A notification that was not delivered after its tries. `last_status` is 0 without an answer."""
+
+	name: str
+	subscription: str
+	event: str
+	company: str
+	delivery_id: str
+	body: str
+	attempts: int
+	last_status: int
+	status: str
+
+
+class FrappeEventStore:
+	"""Reads and writes the subscription records of the open site. Callers check permissions first."""
+
+	def add_subscription(self, event: str, company: str, url: str, secret: str) -> str:
+		import frappe
+
+		doc = frappe.get_doc(
+			{
+				"doctype": SUBSCRIPTION_DOCTYPE,
+				"event_name": event,
+				"company": company,
+				"url": url,
+				"signing_secret": secret,
+				"enabled": 1,
+			}
+		)
+		# ignore-permissions: only the create_event_subscription endpoint calls this after its admin role check. The DocType has no create right.
+		doc.insert(ignore_permissions=True)
+		return doc.name
+
+	def subscription(self, name: str) -> StoredSubscription | None:
+		import frappe
+		from frappe.utils.password import get_decrypted_password
+
+		row = frappe.db.get_value(
+			SUBSCRIPTION_DOCTYPE, name, ["name", "event_name", "company", "url", "enabled"], as_dict=True
+		)
+		if not row:
+			return None
+		secret = get_decrypted_password(SUBSCRIPTION_DOCTYPE, name, "signing_secret", raise_exception=False)
+		return StoredSubscription(
+			row.name, row.event_name, row.company, row.url, secret or "", bool(row.enabled) and bool(secret)
+		)
+
+	def matching_subscriptions(self, event: str, company: str) -> list[StoredSubscription]:
+		import frappe
+
+		# list-limit: every receiver of the event must get the notification. The table is a small setting.
+		names = frappe.get_all(
+			SUBSCRIPTION_DOCTYPE,
+			filters={"event_name": event, "company": company, "enabled": 1},
+			pluck="name",
+			order_by="creation asc",
+		)
+		found = (self.subscription(name) for name in names)
+		return [subscription for subscription in found if subscription and subscription.enabled]
+
+	def add_undelivered(self, record: dict) -> str:
+		import frappe
+
+		doc = frappe.get_doc({"doctype": UNDELIVERED_DOCTYPE, **record})
+		# ignore-permissions: server-side delivery job only, never an endpoint. The DocType has no create right.
+		doc.insert(ignore_permissions=True)
+		return doc.name
+
+	def undelivered_event(self, name: str) -> UndeliveredEvent | None:
+		import frappe
+
+		fields = list(UndeliveredEvent.__dataclass_fields__)
+		row = frappe.db.get_value(UNDELIVERED_DOCTYPE, name, fields, as_dict=True)
+		if not row:
+			return None
+		return UndeliveredEvent(**{key: row.get(key) for key in fields})
+
+	def claim_undelivered(self, name: str, now: datetime.datetime) -> bool | None:
+		"""Move a record to `Queued` under a row lock. None when the record does not exist.
+
+		A `Pending` record is claimed. A `Queued` record is claimed again only when its job is lost.
+		"""
+		import frappe
+
+		row = frappe.db.get_value(
+			UNDELIVERED_DOCTYPE, name, ["status", "queued_at"], as_dict=True, for_update=True
+		)
+		if not row:
+			return None
+		if not may_claim(row.status, row.queued_at, now):
+			return False
+		frappe.db.set_value(UNDELIVERED_DOCTYPE, name, {"status": QUEUED, "queued_at": now})
+		return True
+
+	def finish_undelivered(self, name: str, status: str, last_status: int, attempts: int) -> None:
+		import frappe
+
+		frappe.db.set_value(
+			UNDELIVERED_DOCTYPE,
+			name,
+			{"status": status, "last_status": last_status, "attempts": attempts},
+		)
+
+
+def may_claim(status: str, queued_at: datetime.datetime | None, now: datetime.datetime) -> bool:
+	"""A `Pending` record, or a `Queued` record whose job did not finish within the timeout."""
+	if status == PENDING:
+		return True
+	return status == QUEUED and (queued_at is None or now - queued_at >= REDELIVERY_CLAIM_TIMEOUT)
+
+
+def _site_now() -> datetime.datetime:
+	from frappe.utils import now_datetime
+
+	return now_datetime()
+
+
+def _site_queue(method: str, **kwargs):
+	from platform_core.sdk.jobs import SiteJobs
+
+	# The job starts only after the request commits, so it always finds the stored records.
+	return SiteJobs().enqueue(method, enqueue_after_commit=True, **kwargs)
+
+
+class EventDelivery:
+	"""Stored subscriptions, background delivery and manual redelivery for one site."""
+
+	def __init__(
+		self, store, *, queue=_site_queue, request=None, sender_factory=WebhookSender, clock=_site_now
+	):
+		self._store = store
+		self._queue = queue
+		self._request = request
+		self._sender_factory = sender_factory
+		self._clock = clock
+
+	def subscribe(self, event: object, company: object, url: object) -> dict:
+		"""Store a subscription and return it with its signing secret. The secret is shown only here."""
+		event = _required_name(event, "event name")
+		company = _required_name(company, "company")
+		url = check_target(url)
+		secret = new_secret()
+		name = self._store.add_subscription(event, company, url, secret)
+		return {"name": name, "event": event, "company": company, "url": url, "secret": secret}
+
+	def publish(self, event: str, company: str, body: bytes) -> list[str]:
+		"""Queue one delivery for each matching subscription and return the delivery ids."""
+		event = _required_name(event, "event name")
+		company = _required_name(company, "company")
+		if not isinstance(body, bytes) or not body:
+			raise ValueError("Expected a non-empty JSON body as bytes")
+		text = body.decode("utf-8")
+		delivery_ids = []
+		for subscription in self._store.matching_subscriptions(event, company):
+			delivery_id = str(uuid4())
+			self._queue(
+				DELIVERY_JOB, subscription=subscription.name, delivery_id=delivery_id, body=text, attempt=1
+			)
+			delivery_ids.append(delivery_id)
+		return delivery_ids
+
+	def run_delivery(self, subscription: str, delivery_id: str, body: str, attempt: int = 1) -> str:
+		"""Make one try. Queue the next try, or store the notification after the last try."""
+		target = self._store.subscription(subscription)
+		if target is None or not target.enabled:
+			return "dropped"
+		status = self._try(target, delivery_id, body)
+		if 200 <= status < 300:
+			return "delivered"
+		if attempt < MAX_ATTEMPTS:
+			self._queue(
+				DELIVERY_JOB,
+				subscription=subscription,
+				delivery_id=delivery_id,
+				body=body,
+				attempt=attempt + 1,
+			)
+			return "retrying"
+		self._store.add_undelivered(
+			{
+				"subscription": target.name,
+				"event": target.event,
+				"company": target.company,
+				"delivery_id": delivery_id,
+				"body": body,
+				"attempts": attempt,
+				"last_status": status,
+				"status": PENDING,
+			}
+		)
+		return "stored"
+
+	def redeliver(self, name: object) -> dict:
+		"""Queue one new try for a stored notification. A second call before it finishes is refused."""
+		if not isinstance(name, str) or not name:
+			raise UndeliveredNotFoundError(name)
+		claimed = self._store.claim_undelivered(name, self._clock())
+		if claimed is None:
+			raise UndeliveredNotFoundError(name)
+		if not claimed:
+			raise AlreadyQueuedError(name)
+		self._queue(REDELIVERY_JOB, undelivered=name)
+		return {"name": name, "status": QUEUED}
+
+	def run_redelivery(self, undelivered: str) -> str:
+		"""Send the stored body once with its original delivery id."""
+		record = self._store.undelivered_event(undelivered)
+		if record is None or record.status != QUEUED:
+			return "skipped"
+		status = 0
+		try:
+			target = self._store.subscription(record.subscription)
+			if target and target.enabled:
+				status = self._try(target, record.delivery_id, record.body)
+		finally:
+			# An error in this job still frees the record, so it can be redelivered again.
+			done = 200 <= status < 300
+			self._store.finish_undelivered(
+				undelivered, REDELIVERED if done else PENDING, status, int(record.attempts or 0) + 1
+			)
+		return "delivered" if done else "pending"
+
+	def _try(self, target: StoredSubscription, delivery_id: str, body: str) -> int:
+		sender = self._sender_factory(secret_key(target.secret), request=self._request)
+		return sender.deliver_once(target.url, body.encode("utf-8"), delivery_id)
+
+
+def for_current_site() -> EventDelivery:
+	"""The delivery service of the open site, backed by its database and its job queue."""
+	return EventDelivery(FrappeEventStore())
+
+
+def publish_event(event: str, company: str, body: bytes) -> list[str]:
+	"""Queue the event for every stored subscription of the event and company. See `EventDelivery`."""
+	return for_current_site().publish(event, company, body)
+
+
+def run_delivery(subscription: str, delivery_id: str, body: str, attempt: int = 1) -> str:
+	"""The queued delivery job. The worker calls it through `platform_core.sdk.jobs.run_site_job`."""
+	return for_current_site().run_delivery(subscription, delivery_id, body, attempt)
+
+
+def run_redelivery(undelivered: str) -> str:
+	"""The queued manual redelivery job."""
+	return for_current_site().run_redelivery(undelivered)

@@ -115,6 +115,9 @@ EXPECTED = {
     # The company administrator proves and binds a custom domain in the panel (CC-74).
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
+    # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
+    "platform_core.api.webhooks.create_event_subscription": ADMIN,
+    "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
