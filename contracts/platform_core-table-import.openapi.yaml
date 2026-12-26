@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
-  title: platform_core table import preview
-  version: 0.1.0
-  summary: Check a table file against the fields of a document type before an import (CC-193).
+  title: platform_core table import and bulk import
+  version: 0.2.0
+  summary: Check and import table files into a document type with row-level idempotency (CC-193, CC-P201).
   description: |
-    The endpoint reads the text of a table file and checks it. It writes no record.
-    The rule is in `apps/platform_core/platform_core/shell/table_import.py`.
+    `preview_table` reads the text of a table file, validates headers and cells, and writes no record.
+    `start_import` runs the same validation and imports the checked rows as an idempotent bulk job.
+    `retry_failed_rows` re-runs only failed rows of an existing bulk import job.
+    The rules live in `apps/platform_core/platform_core/shell/table_import.py` and
+    `apps/platform_core/platform_core/idempotency/bulk.py`.
 servers:
   - url: /api/method
 paths:
@@ -28,14 +31,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [doctype, content]
-              properties:
-                doctype: {type: string, maxLength: 140, description: "Document type the rows are meant for."}
-                content:
-                  type: string
-                  maxLength: 2000000
-                  description: Text of the table file. The first row is the header. The delimiter is `,`, `;` or a tab.
+              $ref: "#/components/schemas/TableImportRequest"
       responses:
         "200":
           description: The checked rows and the errors. Nothing is written.
@@ -82,8 +78,202 @@ paths:
         "417":
           description: The content is not text or is longer than 2000000 characters.
 
+  /platform_core.api.bulk.start_import:
+    post:
+      operationId: startBulkImport
+      summary: Validate a table file and import its rows as an idempotent bulk job (CC-P201).
+      description: |
+        Checks that the caller has the `create` permission on the target document type and validates
+        every column and cell with the same rules as `platform_core.api.table_import.preview_table`.
+        Requires a lowercase UUID 4 in the `Idempotency-Key` header.
+
+        Each data row runs in its own savepoint and stores its outcome in `PLT Bulk Job Row`.
+        A duplicate request with the same `Idempotency-Key` and the same table returns the existing job
+        with `Idempotent-Replayed: true` without opening a second job. When the company's running job
+        count in `PLT Bulk Job` has reached `bulk_job_company_limit` (or all `bulk_job_slots` are held),
+        the job is recorded with status `waiting` while jobs of other companies under their limit still start.
+      security:
+        - frappeSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableImportRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/BulkImportJobResponse"
+        "400":
+          description: The `Idempotency-Key` header is missing or is not a lowercase UUID 4 (`IdempotencyKeyMissingError`).
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The document type does not exist or the caller may not create records of it.
+        "409":
+          description: A request with the same `Idempotency-Key` is currently running (`IdempotencyInProgressError`).
+          headers:
+            Retry-After:
+              description: Seconds to wait before asking again.
+              schema: {type: string, const: "2"}
+        "417":
+          description: The table failed preview validation or contains no data rows (`ValidationError`).
+        "422":
+          description: The `Idempotency-Key` was already used with a different document type or table (`IdempotencyKeyReusedError`).
+
+  /platform_core.api.bulk.retry_failed_rows:
+    post:
+      operationId: retryFailedBulkRows
+      summary: Retry only the failed rows of an existing bulk table import job (CC-P201).
+      description: |
+        Checks that the caller has the `create` permission on the target document type, validates the
+        table with the `preview_table` rules, and verifies that the rows match the existing `PLT Bulk Job`
+        digest. Only rows recorded as `failed` in `PLT Bulk Job Row` are executed again; rows already
+        recorded as `done` keep their original records untouched.
+      security:
+        - frappeSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkRetryRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/BulkImportJobResponse"
+        "400":
+          description: The `Idempotency-Key` header (or `job_key`) is missing or is not a lowercase UUID 4 (`IdempotencyKeyMissingError`).
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The document type does not exist or the caller may not create records of it.
+        "404":
+          description: No matching bulk job exists for this organization and account (`DoesNotExistError`).
+        "409":
+          description: The job is currently running (`IdempotencyInProgressError`).
+          headers:
+            Retry-After:
+              description: Seconds to wait before asking again.
+              schema: {type: string, const: "2"}
+        "417":
+          description: The table failed preview validation or contains no data rows (`ValidationError`).
+        "422":
+          description: The table differs from the rows of the original bulk job (`IdempotencyKeyReusedError`).
+
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Lowercase UUID 4 identifying the bulk import job within the organization and account.
+      schema:
+        type: string
+        pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+  schemas:
+    TableImportRequest:
+      type: object
+      required: [doctype, content]
+      properties:
+        doctype:
+          type: string
+          maxLength: 140
+          description: Document type the rows are meant for.
+        content:
+          type: string
+          maxLength: 2000000
+          description: Text of the table file. The first row is the header. The delimiter is `,`, `;` or a tab.
+    BulkRetryRequest:
+      type: object
+      required: [doctype, content]
+      properties:
+        doctype:
+          type: string
+          maxLength: 140
+          description: Document type the rows are meant for.
+        content:
+          type: string
+          maxLength: 2000000
+          description: Text of the original table file. Must match the original job digest.
+        job_key:
+          type: [string, "null"]
+          pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          description: Optional `Idempotency-Key` of the original bulk job when the retry request sends a new header key.
+    BulkRowOutcome:
+      type: object
+      required: [row, row_key, status, result_doctype, result_name]
+      properties:
+        row:
+          type: integer
+          minimum: 1
+          description: Data row number in the table (1-indexed).
+        row_key:
+          type: string
+          maxLength: 140
+          description: Stable row identifier (`<job key>:<row number>`).
+        status:
+          type: string
+          enum: [done, failed]
+          description: Outcome of the row's last run.
+        result_doctype:
+          type: [string, "null"]
+          description: Document type of the created record when `status` is `done`.
+        result_name:
+          type: [string, "null"]
+          description: Name of the created record when `status` is `done`.
+    BulkJobResult:
+      type: object
+      required: [job, doctype, status, total_rows, succeeded_rows, failed_rows, failed_row_keys, rows]
+      properties:
+        job:
+          type: string
+          description: Scoped `PLT Bulk Job` identifier.
+        doctype:
+          type: string
+          description: Target document type of the import.
+        status:
+          type: string
+          enum: [waiting, running, done, partial]
+          description: Current state of the bulk job.
+        total_rows:
+          type: integer
+          minimum: 1
+          description: Number of validated data rows in the job.
+        succeeded_rows:
+          type: integer
+          minimum: 0
+          description: Number of rows whose records were created.
+        failed_rows:
+          type: integer
+          minimum: 0
+          description: Number of rows that failed in the last run.
+        failed_row_keys:
+          type: array
+          description: Keys of rows currently recorded as `failed`.
+          items: {type: string}
+        rows:
+          type: array
+          description: Stored row outcomes ordered by data row number. Empty while `status` is `waiting`.
+          items:
+            $ref: "#/components/schemas/BulkRowOutcome"
   responses:
+    BulkImportJobResponse:
+      description: Current state and stored row results of the bulk import job.
+      headers:
+        Idempotent-Replayed:
+          description: Set to `true` when returning an already-recorded job for the same `Idempotency-Key`.
+          schema: {type: string, enum: ["true"]}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                $ref: "#/components/schemas/BulkJobResult"
     SessionExpired:
       description: The session cookie refers to a missing or expired session. Sign in again.
   securitySchemes:

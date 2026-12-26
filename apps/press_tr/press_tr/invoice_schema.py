@@ -3,8 +3,14 @@
 CC-P208 (G-20): the VAT fields of the invoice and the VAT rate of "Press Settings" are installed here
 too. ``press_tr.invoice_tax.InvoiceVat`` fills the invoice fields.
 
+CC-P217 (G-25): the Turkish lira team limit fields of "Press Settings" and the Turkish lira budget
+alert field of "Team" are installed here too. ``press_tr.team_limits`` reads them.
+
 ``press_tr.exchange_rates.set_invoice_rate`` fills these fields once, when the invoice leaves
 Draft. No Turkish lira price field is created on Site Plan: plan prices stay in US dollars.
+
+CC-P212 (G-22, SA-35): the read-only e-invoice fields. Only ``press_tr.e_invoice.record_result``
+writes them, after it checked the signature of the operations site.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -50,6 +56,55 @@ def sync_invoice_fields():
 					"insert_after": "try_exchange_rate_source",
 				},
 				{
+					"fieldname": "e_invoice_type",
+					"fieldtype": "Select",
+					"label": "E-Invoice Type",
+					"options": "\nE-Invoice\nE-Archive",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "try_total",
+					"description": "E-invoice or e-archive invoice, as the operations site issued it.",
+				},
+				{
+					"fieldname": "ettn",
+					"fieldtype": "Data",
+					"label": "ETTN",
+					"read_only": 1,
+					"no_copy": 1,
+					"in_standard_filter": 1,
+					"insert_after": "e_invoice_type",
+					"description": "Unique e-invoice number (ETTN) that GIB knows the document by.",
+				},
+				{
+					"fieldname": "gib_status",
+					"fieldtype": "Select",
+					"label": "GIB Status",
+					"options": "\nPending\nApproved\nRejected\nCancelled",
+					"read_only": 1,
+					"no_copy": 1,
+					"in_list_view": 1,
+					"insert_after": "ettn",
+					"description": "Last e-invoice status that the operations site reported from GIB.",
+				},
+				{
+					"fieldname": "e_invoice_pdf",
+					"fieldtype": "Attach",
+					"label": "Approved E-Invoice PDF",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "gib_status",
+					"description": "Private PDF of the approved e-invoice. The customer downloads this file.",
+				},
+				{
+					"fieldname": "e_invoice_xml",
+					"fieldtype": "Attach",
+					"label": "Approved E-Invoice XML",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "e_invoice_pdf",
+					"description": "Private UBL XML of the approved e-invoice.",
+				},
+				{
 					"fieldname": "vat_rate",
 					"fieldtype": "Percent",
 					"label": "VAT Rate",
@@ -76,6 +131,72 @@ def sync_invoice_fields():
 					"label": "VAT Percentage",
 					"insert_after": "gst_percentage",
 					"description": "VAT percentage for Turkish lira invoices of teams in Türkiye.",
+				},
+				{
+					"fieldname": "try_team_spending_limit",
+					"fieldtype": "Currency",
+					"label": "Team Spending Limit (TRY)",
+					"options": "TRY",
+					"insert_after": "vat_percentage",
+					"description": "Spending limit of a new team in Türkiye, in Turkish lira. "
+					"The team gets its US dollar value at the rate of the day.",
+				},
+				{
+					"fieldname": "try_budget_alert_threshold",
+					"fieldtype": "Currency",
+					"label": "Budget Alert Threshold (TRY)",
+					"options": "TRY",
+					"insert_after": "try_team_spending_limit",
+					"description": "Monthly budget alert amount of a new team in Türkiye, in Turkish lira. "
+					"The team gets its US dollar value at the rate of the day.",
+				},
+			],
+			"Team": [
+				{
+					"fieldname": "budget_alert_threshold_try",
+					"fieldtype": "Currency",
+					"label": "Monthly Alert Limit (TRY)",
+					"options": "TRY",
+					"insert_after": "monthly_alert_threshold",
+					"description": "Monthly budget alert amount in Turkish lira. "
+					"Monthly Alert Limit gets its US dollar value at the rate of the day.",
+				},
+			],
+		}
+	)
+
+
+
+def sync_billing_fields():
+	"""Keep the exact field names consumed by the operations site's invoice endpoint."""
+	create_custom_fields(
+		{
+			"Address": [
+				{
+					"fieldname": "tax_id",
+					"fieldtype": "Data",
+					"label": "Tax or Identity Number",
+					"insert_after": "country",
+				},
+				{
+					"fieldname": "tax_office",
+					"fieldtype": "Data",
+					"label": "Tax Office",
+					"insert_after": "tax_id",
+				},
+			],
+			"Team": [
+				{
+					"fieldname": "is_efatura_taxpayer",
+					"fieldtype": "Check",
+					"label": "e-Invoice Taxpayer",
+					"insert_after": "custom_ptr_keycloak_org_id",
+				},
+				{
+					"fieldname": "kep_address",
+					"fieldtype": "Data",
+					"label": "KEP Address",
+					"insert_after": "is_efatura_taxpayer",
 				},
 			],
 		}

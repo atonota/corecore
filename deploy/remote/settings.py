@@ -63,6 +63,12 @@ HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[
 # The mail sender of the sign-in product (AJA-7096): one address. release.py has the same rule.
 MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
+SECURITY_HTTPS_CONTACT = re.compile(
+    r"https://(?=.{1,253}(?:/|$))[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}"
+    r"(?:/[A-Za-z0-9._~:/?\[\]@!$&'()*+,;=%-]*)?"
+)
+SECURITY_CONTACT_PLACEHOLDER = "__SECURITY_CONTACT__"
 # The tenant of the one site of every environment before the last (plan AJA-6767, H-9).
 DEMO_TENANT = "demo"
 # Lists the deployment does not check yet, with the reason in docs/dagitim/ortamlar.md.
@@ -154,6 +160,44 @@ def compare(entries, present):
         elif value is not None and entry.fixed and value != entry.value:
             problems.append(f"{entry.key} (must be {entry.value})")
     return problems
+
+
+def check_security_contact_uri(contact):
+    """Validate an RFC 9116 Contact URI (mailto: or https://) without spaces or person names."""
+    if not contact or any(ch.isspace() for ch in contact) or "<" in contact or ">" in contact:
+        raise SettingsError("ATONOTA_SECURITY_CONTACT must be one mailto: or https:// URI")
+    if contact.startswith("mailto:") and MAIL_ADDRESS.fullmatch(contact[len("mailto:") :]):
+        return str(contact)
+    if "#" not in contact and SECURITY_HTTPS_CONTACT.fullmatch(contact):
+        return str(contact)
+    raise SettingsError("ATONOTA_SECURITY_CONTACT must be one mailto: or https:// URI")
+
+
+def resolve_security_contact(edge_env_path, fallback_contact):
+    """Return the validated security.txt Contact URI from edge.env when set, else fallback_contact."""
+    chosen = fallback_contact
+    edge_path = Path(edge_env_path)
+    if edge_path.is_file():
+        configured = parse_env(edge_path).get("ATONOTA_SECURITY_CONTACT", "")
+        if configured:
+            if getattr(configured, "expands", False):
+                raise SettingsError(f"{edge_path}: ATONOTA_SECURITY_CONTACT (has $; write the value in single quotes)")
+            chosen = configured
+    return check_security_contact_uri(chosen)
+
+
+def render_security_txt(template_path, contact):
+    """Render deploy/compose/security.txt with the validated Contact URI from settings."""
+    validated = check_security_contact_uri(contact)
+    template_text = Path(template_path).read_text(encoding="utf-8")
+    if f"Contact: {SECURITY_CONTACT_PLACEHOLDER}" not in template_text.splitlines():
+        raise SettingsError(f"{template_path}: expected Contact: {SECURITY_CONTACT_PLACEHOLDER}")
+    rendered = template_text.replace(SECURITY_CONTACT_PLACEHOLDER, validated)
+    if not rendered.endswith("\n"):
+        rendered += "\n"
+    if not any(line.startswith("Expires: ") for line in rendered.splitlines()):
+        raise SettingsError(f"{template_path}: missing Expires field")
+    return rendered
 
 
 def site_upstream(etc, env, sites=()):
@@ -262,6 +306,13 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
             continue
         for problem in compare(parse_list(Path(lists) / target.list_file), present):
             problems.append(f"{path}: {problem}")
+        if name == "edge":
+            contact = present.get("ATONOTA_SECURITY_CONTACT", "")
+            if contact and not getattr(contact, "expands", False) and not is_placeholder(contact):
+                try:
+                    check_security_contact_uri(contact)
+                except SettingsError:
+                    problems.append(f"{path}: ATONOTA_SECURITY_CONTACT (must be one mailto: or https:// URI)")
         sender = present.get("ATONOTA_SMTP_FROM", "")
         if name == "keycloak" and sender and not is_placeholder(sender) and not MAIL_ADDRESS.fullmatch(sender):
             problems.append(f"{path}: ATONOTA_SMTP_FROM (must be one mail address)")
@@ -361,8 +412,20 @@ def main(argv=None):
     trust.add_argument("words", nargs="*")
     host = commands.add_parser("host-env", help="read generated host values without shell evaluation")
     host.add_argument("path")
+    sec_contact = commands.add_parser("security-contact", help="resolve security.txt contact URI")
+    sec_contact.add_argument("edge_env")
+    sec_contact.add_argument("fallback")
+    sec_render = commands.add_parser("render-security-txt", help="render security.txt from settings")
+    sec_render.add_argument("template")
+    sec_render.add_argument("contact")
     arguments = parser.parse_args(argv)
     try:
+        if arguments.command == "security-contact":
+            print(resolve_security_contact(arguments.edge_env, arguments.fallback))
+            return 0
+        if arguments.command == "render-security-txt":
+            sys.stdout.write(render_security_txt(arguments.template, arguments.contact))
+            return 0
         if arguments.command == "host-env":
             for key, value in parse_env(arguments.path).items():
                 if key == "PRODUCT_NAME":

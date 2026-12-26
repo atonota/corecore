@@ -16,6 +16,7 @@ Authentication rules:
 from __future__ import annotations
 
 import hashlib
+import contextvars
 import hmac
 import io
 import json
@@ -68,6 +69,32 @@ _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _TIMESTAMP = re.compile(r"^[0-9]{1,12}$")
 _CONTENT_LENGTH = re.compile(r"^[0-9]{1,12}$")
 _LOG = logging.getLogger("identity_sync")
+# CC-P196: the edge gives every request an id. The tenant site sends the same id here. Only
+# letters, digits and hyphens are taken; any other value is ignored.
+REQUEST_ID_HEADER = "X-Request-Id"
+REQUEST_ID_LOG_KEY = "x-request-id"
+_REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,128}")
+_CURRENT_REQUEST_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
+
+
+def request_id(header_value: object) -> str | None:
+    """Return the header value when it has only letters, digits and hyphens."""
+    return header_value if isinstance(header_value, str) and _REQUEST_ID.fullmatch(header_value) else None
+
+
+class _RequestIdFilter(logging.Filter):
+    """End each log line written during a request with the caller's request id."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        current = _CURRENT_REQUEST_ID.get()
+        if current and getattr(record, "request_id_logged", None) is None:
+            record.request_id_logged = current
+            # The id has no "%", so the line still formats its arguments as before.
+            record.msg = f"{record.msg} {REQUEST_ID_LOG_KEY}={current}"
+        return True
+
+
+_LOG.addFilter(_RequestIdFilter())
 RESOLUTIONS = ("completed", "abandoned")
 _RESOLVE_PATH = re.compile(r"^/v1/operations/([A-Za-z0-9_-]{1,128})/resolve$")
 RESOLVE_ROUTE = "/v1/operations/{operation_id}/resolve"
@@ -1018,16 +1045,20 @@ def make_server(
             self.rfile = io.BufferedReader(_DeadlineReader(self.connection, deadline))
 
         def do_GET(self) -> None:
-            status, body = self._guarded()
-            raw = json.dumps(body).encode("utf-8")
-            self.connection.settimeout(request_timeout)
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            if self.command != "HEAD":
-                self.wfile.write(raw)
+            token = _CURRENT_REQUEST_ID.set(request_id(self.headers.get(REQUEST_ID_HEADER)))
+            try:
+                status, body = self._guarded()
+                raw = json.dumps(body).encode("utf-8")
+                self.connection.settimeout(request_timeout)
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(raw)
+            finally:
+                _CURRENT_REQUEST_ID.reset(token)
 
         do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = do_GET
 

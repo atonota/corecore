@@ -112,7 +112,12 @@ def add_invoice(fake, team, start, end, status, amount_due):
 class RetryAfterFailedPayment(unittest.TestCase):
 	def setUp(self):
 		self.fake = FakeFrappe(CONF)
-		self.fake.records["Team"]["team-b"] = {"user": "second-owner@example.test"}
+		self.fake.records["Team"]["team-b"] = {
+			"user": "second-owner@example.test",
+			"country": "Türkiye",
+			"billing_address": "address-b",
+		}
+		self.fake.records["Address"]["address-b"] = {"country": "Türkiye"}
 		self.fake.commit()
 		self.server = FakeIyzico(BASE_URL)
 		# Load iyzico first. The endpoint module then calls this same fresh module.
@@ -123,7 +128,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 
 	def submit_payment(self, team, key, payment_status, reference):
 		"""Open the iyzico form, let iyzico answer, then post its signed notification."""
-		form = self.iyzico.start_checkout(team, key, Decimal("100.00"))
+		form = self.iyzico.start_checkout(team, key, Decimal("100.00"), terms_accepted=True)
 		self.server.payment_status = payment_status
 		body = notification(form["token"], form["conversation_id"], reference=reference, status=payment_status)
 		self.fake.request.body = json.dumps(body).encode()
