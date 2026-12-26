@@ -456,7 +456,7 @@ paths:
                   name: SST-0001
                   version: '2026-12-23 09:00:07.120000'
         '400':
-          description: Invalid parameters, invalid field value (such as a malformed date) or a field that cannot be saved this way.
+          description: Invalid parameters, invalid field value (such as a malformed date or text exceeding the field's perceived character limit) or a field that cannot be saved this way.
           content:
             application/json:
               schema:
@@ -476,6 +476,17 @@ paths:
                         - field: due_date
                           code: invalid_date
                           message: Enter a valid date in YYYY-MM-DD format.
+                maxLengthExceeded:
+                  value:
+                    exc_type: FieldValidationError
+                    error:
+                      code: max_length_exceeded
+                      field: summary
+                      message: Enter at most 140 characters.
+                      fields:
+                        - field: summary
+                          code: max_length_exceeded
+                          message: Enter at most 140 characters.
         '401':
           description: The supplied session has expired or is invalid.
           content:

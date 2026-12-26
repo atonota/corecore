@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Protocol, TypeVar
 import frappe
 from frappe import _
 
+from platform_core.sdk.grapheme import GraphemeSegmenter
 from platform_core.time_values import CalendarDay
 
 if TYPE_CHECKING:
@@ -195,6 +196,23 @@ ActionOutcome = TypeVar("ActionOutcome")
 ERROR_CONTEXT = "platform_core.shell"
 UNIFIED_ERROR_KEYS = frozenset({"code", "field", "fields", "message"})
 FIELD_ISSUE_KEYS = frozenset({"code", "field", "message"})
+DEFAULT_DATA_MAX_GRAPHEMES = 140
+TEXT_LENGTH_FIELDTYPES = frozenset(
+	{
+		"Data",
+		"Small Text",
+		"Text",
+		"Long Text",
+		"Text Editor",
+		"Markdown Editor",
+		"HTML Editor",
+		"Code",
+		"Autocomplete",
+		"Barcode",
+		"Color",
+		"Icon",
+	}
+)
 _VALIDATION_BASE: type[Exception] = getattr(frappe, "ValidationError", Exception)
 
 
@@ -344,16 +362,46 @@ def _clean_unified_envelope(raw_error: Mapping[str, object], fallback_message: s
 	return {key: envelope[key] for key in ("code", "field", "message", "fields") if key in envelope}
 
 
+def _field_max_graphemes(definition: object) -> int | None:
+	fieldtype = getattr(definition, "fieldtype", None)
+	if fieldtype not in TEXT_LENGTH_FIELDTYPES:
+		return None
+	if fieldtype == "Data" and getattr(definition, "options", None) == "Phone":
+		return None
+	raw_limit = getattr(definition, "length", None)
+	if raw_limit is None and callable(getattr(definition, "get", None)):
+		raw_limit = definition.get("length")
+	declared_limit = 0
+	if type(raw_limit) is int:
+		declared_limit = raw_limit
+	elif isinstance(raw_limit, str) and raw_limit.strip().isdigit():
+		declared_limit = int(raw_limit.strip())
+	if declared_limit > 0:
+		return declared_limit
+	if fieldtype == "Data":
+		return DEFAULT_DATA_MAX_GRAPHEMES
+	return None
+
+
 class ErrorResponseService:
 	"""Unify field validation errors and unexpected server failures without leaking traces."""
 
-	def __init__(self, translator: Translator, reporter: ErrorReporter) -> None:
+	def __init__(
+		self,
+		translator: Translator,
+		reporter: ErrorReporter,
+		*,
+		segmenter: GraphemeSegmenter | None = None,
+	) -> None:
 		if translator is None or not callable(getattr(translator, "translate", None)):
 			raise MissingDependencyError("ErrorResponseService requires a translator with translate().")
 		if reporter is None or not callable(getattr(reporter, "report", None)):
 			raise MissingDependencyError("ErrorResponseService requires a reporter with report().")
+		if segmenter is not None and not callable(getattr(segmenter, "length", None)):
+			raise MissingDependencyError("ErrorResponseService requires a segmenter with length().")
 		self._translator = translator
 		self._reporter = reporter
+		self._segmenter = GraphemeSegmenter() if segmenter is None else segmenter
 
 	def validate_field_values(self, meta: object, values: Mapping[str, object]) -> None:
 		"""Validate typed field inputs against DocType metadata and raise mapped field errors."""
@@ -375,6 +423,20 @@ class ErrorResponseService:
 								"Enter a valid date in YYYY-MM-DD format.",
 								context=ERROR_CONTEXT,
 							),
+						)
+					)
+					continue
+			if isinstance(raw_input, str) and raw_input != "":
+				max_graphemes = _field_max_graphemes(definition)
+				if max_graphemes is not None and self._segmenter.length(raw_input) > max_graphemes:
+					issues.append(
+						FieldIssue(
+							field=fieldname,
+							code="max_length_exceeded",
+							message=self._translator.translate(
+								"Enter at most {0} characters.",
+								context=ERROR_CONTEXT,
+							).format(max_graphemes),
 						)
 					)
 		if issues:
@@ -514,6 +576,6 @@ class ErrorResponseService:
 		response.set_data(json.dumps(kept))
 
 
-def error_response_service() -> ErrorResponseService:
+def error_response_service(segmenter: GraphemeSegmenter | None = None) -> ErrorResponseService:
 	"""Construct the production ErrorResponseService with Frappe collaborators."""
-	return ErrorResponseService(FrappeTranslator(), FrappeErrorReporter())
+	return ErrorResponseService(FrappeTranslator(), FrappeErrorReporter(), segmenter=segmenter)

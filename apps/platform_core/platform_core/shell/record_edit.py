@@ -11,6 +11,7 @@ definition saves nothing. The reply asks the member to refresh the form and retu
 values, so the refreshed form loses no field.
 """
 
+import inspect
 import json
 import re
 import unicodedata
@@ -21,6 +22,7 @@ import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
 from platform_core.audit_history import refuse_audit_history_update
+from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length
 from platform_core.shell import number_bounds
 from platform_core.shell.error_response import error_response_service
 from platform_core.shell.schema_version import schema_version
@@ -59,7 +61,12 @@ def invalid() -> None:
 
 
 def short_text(parameter: object, limit: int) -> str:
-	if not isinstance(parameter, str) or not parameter.strip() or len(parameter) > limit:
+	if (
+		not isinstance(parameter, str)
+		or not parameter.strip()
+		or len(parameter) > limit * 8
+		or grapheme_length(parameter) > limit
+	):
 		invalid()
 	return parameter.strip()
 
@@ -354,7 +361,79 @@ class RecordPhoneStandardizer:
 		return prepared
 
 
-def save_record(user: str, district_selector=None, phone_standardizer=None) -> dict[str, str]:
+class RecordGraphemeLengthGuard:
+	"""Evaluate Document._validate_length on perceived grapheme counts for varchar fields (CC-P257)."""
+
+	def __init__(self, segmenter: GraphemeSegmenter | None = None) -> None:
+		if segmenter is not None and not callable(getattr(segmenter, "length", None)):
+			raise TypeError("RecordGraphemeLengthGuard requires a segmenter with length().")
+		self._segmenter = GraphemeSegmenter() if segmenter is None else segmenter
+
+	def needs_guard(self, submitted_values: Mapping[str, Any]) -> bool:
+		for candidate in submitted_values.values():
+			if isinstance(candidate, str) and not candidate.isascii():
+				if len(candidate) != self._segmenter.length(candidate):
+					return True
+		return False
+
+	def install(self, doc) -> None:
+		original_validate = getattr(doc, "_validate_length", None)
+		get_valid_dict = getattr(doc, "get_valid_dict", None)
+		throw_exceeded = getattr(doc, "throw_length_exceeded_error", None)
+		doc_meta = getattr(doc, "meta", None)
+		if not (callable(original_validate) and callable(get_valid_dict) and callable(throw_exceeded) and doc_meta):
+			return
+
+		segmenter = self._segmenter
+
+		def _validate_grapheme_length() -> None:
+			flags = getattr(frappe, "flags", None)
+			if getattr(flags, "in_install", False) or getattr(doc_meta, "issingle", 0):
+				return
+			type_map = getattr(getattr(frappe, "db", None), "type_map", None)
+			if not isinstance(type_map, Mapping):
+				original_validate()
+				return
+			temporarily_cleared: dict[str, object] = {}
+			for fieldname, raw_entry in get_valid_dict(ignore_virtual=True).items():
+				field_def = doc_meta.get_field(fieldname)
+				if not field_def or getattr(field_def, "fieldtype", None) == "Check":
+					continue
+				column_spec = type_map.get(field_def.fieldtype)
+				column_kind = column_spec[0] if column_spec else None
+				if column_kind != "varchar":
+					continue
+				default_limit = int(column_spec[1] or 0) if len(column_spec) > 1 else 0
+				declared_raw = field_def.get("length")
+				declared_limit = int(declared_raw) if isinstance(declared_raw, int | str) and str(declared_raw).isdigit() else 0
+				max_graphemes = declared_limit or default_limit
+				if max_graphemes <= 0:
+					continue
+				text_entry = "" if raw_entry is None else str(raw_entry)
+				if segmenter.length(text_entry) > max_graphemes:
+					throw_exceeded(field_def, max_graphemes, raw_entry)
+				elif len(text_entry) > max_graphemes:
+					temporarily_cleared[fieldname] = getattr(doc, fieldname, raw_entry)
+			if not temporarily_cleared:
+				original_validate()
+				return
+			try:
+				for fieldname in temporarily_cleared:
+					setattr(doc, fieldname, "")
+				original_validate()
+			finally:
+				for fieldname, preserved in temporarily_cleared.items():
+					setattr(doc, fieldname, preserved)
+
+		doc._validate_length = _validate_grapheme_length
+
+
+def save_record(
+	user: str,
+	district_selector=None,
+	phone_standardizer=None,
+	segmenter: GraphemeSegmenter | None = None,
+) -> dict[str, str]:
 	"""Save the changed fields of one record. Return its name and its new version."""
 	form = frappe.form_dict
 	doctype = short_text(form.get("doctype"), MAX_NAME_LENGTH)
@@ -367,16 +446,26 @@ def save_record(user: str, district_selector=None, phone_standardizer=None) -> d
 		check_schema_version(doctype, name, user, short_text(sent_schema, MAX_SCHEMA_VERSION_LENGTH), values)
 	check_writable(doctype, user, values)
 	meta = frappe.get_meta(doctype)
-	service = error_response_service()
+	service = error_response_service(segmenter)
 	service.validate_field_values(meta, values)
 	# CC-162: phone fields are stored in canonical E.164 form. An incomplete number answers 400.
 	values = RecordPhoneStandardizer(phone_standardizer).prepare(meta, user, values)
 	linker = RecordProvinceDistrictLinker(district_selector)
-	prepare_callback = (
-		(lambda doc, incoming_values: linker.prepare(meta, doc, user, incoming_values))
-		if linker.linked_pair(meta, values) is not None
-		else None
+	length_guard = RecordGraphemeLengthGuard(segmenter)
+	needs_linker = linker.linked_pair(meta, values) is not None
+	needs_guard = length_guard.needs_guard(values)
+	accepts_prepare = any(
+		param_name == "prepare" or param.kind == inspect.Parameter.VAR_KEYWORD
+		for param_name, param in inspect.signature(update_with_version).parameters.items()
 	)
+	prepare_callback = None
+	if needs_linker or needs_guard or accepts_prepare:
+
+		def prepare_callback(doc, incoming_values):
+			length_guard.install(doc)
+			if needs_linker:
+				return linker.prepare(meta, doc, user, incoming_values)
+			return incoming_values
 
 	def _persist() -> dict[str, str]:
 		try:
