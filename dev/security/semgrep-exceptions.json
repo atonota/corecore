@@ -55,10 +55,11 @@
     "apps/press_tr/press_tr/press_identity/team_invitations.py",
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/entitlement.py",
-    "apps/press_tr/press_tr/press_identity/organization_closure.py"
+    "apps/press_tr/press_tr/press_identity/organization_closure.py",
+    "apps/press_tr/press_tr/press_identity/retention.py"
   ],
-  "sha256": "848cc99dfcd29b33c58de4030fc6c5b54c0633620d4aface17a8173446191c19",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
+  "sha256": "06f503380caffe69a003bd75c472eae08e905490709d3aa6d834eaac97db6aae",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P223: apps/press_tr/press_tr/press_identity/retention.py incelemeye girdi. Satır 106, süresi dolan saklama kaydının şirketine ait kişisel kayıtları kalıcı siler. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -383,6 +384,12 @@
       "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
       "line": 199,
       "reason": "A verified Identity Sync closure writes the internal closure record of the team it closed (CC-30). Only System Manager can read the record."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/retention.py",
+      "line": 106,
+      "reason": "CC-P223. Only purge_expired_records calls this, after frappe.only_for('System Manager') and the write permission check on the company Team. It deletes only the TEAM_PERSONAL_DOCTYPES records whose team is that company, and only after an approved, expired retention record of the same company without any legal hold. These types grant no delete permission to any role."
     }
   ],
   "additionalReviews": [
