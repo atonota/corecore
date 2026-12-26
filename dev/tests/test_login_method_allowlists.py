@@ -148,6 +148,8 @@ EXPECTED = {
     "press_tr.api.site_setup.request_company_site": PANEL,
     # CC-70: the same owner or admin reads the steps of the own setup request.
     "press_tr.api.site_setup.company_site_progress": PANEL,
+    # CC-P195: Prometheus reads the setup counts with the press-metrics service token.
+    "press_tr.api.site_setup.site_setup_metrics": SERVICE,
     "press_tr.renewal.stop_renewal": PANEL,
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).

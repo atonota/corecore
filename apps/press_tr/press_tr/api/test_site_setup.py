@@ -4,6 +4,7 @@ from uuid import uuid4
 
 ROUTE = "/api/method/press_tr.api.site_setup.request_company_site"
 PROGRESS_ROUTE = "/api/method/press_tr.api.site_setup.company_site_progress"
+METRICS_ROUTE = "/api/method/press_tr.api.site_setup.site_setup_metrics"
 
 
 class SiteSetupAccessTests:
@@ -39,3 +40,16 @@ class SiteSetupAccessTests:
 				self.assertEqual(self.exchange("GET", route, headers)[0], 403)
 		# Without a foreign field the access check passes. The number is unknown, so the answer is 404.
 		self.assertEqual(self.exchange("GET", f"{PROGRESS_ROUTE}?request_id={uuid4()}", headers)[0], 404)
+
+	def test_site_setup_metrics_guest_denied(self):
+		# CC-P195: only the press-metrics service token may read the setup counts.
+		self.assertEqual(self.exchange("GET", METRICS_ROUTE)[0], 403)
+
+	def test_site_setup_metrics_foreign_data_denied(self):
+		# A token of another Keycloak client and a signed-in customer session get no setup counts.
+		identity_sync = {"Authorization": f"Bearer {self.token()}"}
+		self.assertEqual(self.exchange("GET", METRICS_ROUTE, identity_sync)[0], 403)
+		self.assertEqual(self.exchange("GET", METRICS_ROUTE, self.customer_headers())[0], 403)
+		# The endpoint takes no query field, so no caller can ask for one team.
+		metrics = {"Authorization": f"Bearer {self.token(authorized_party='press-metrics')}"}
+		self.assertEqual(self.exchange("GET", f"{METRICS_ROUTE}?team={uuid4().hex}", metrics)[0], 403)
