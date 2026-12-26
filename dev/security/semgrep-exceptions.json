@@ -56,7 +56,7 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
+  "sha256": "71599f58c5cdd3e25e71fc076ba0218639692ba116a04995d206646fb0351e5b",
   "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
