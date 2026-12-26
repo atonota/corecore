@@ -129,7 +129,7 @@ class DatedRateTable:
 		self.source = source
 
 	@classmethod
-	def from_mapping(cls, data: Mapping) -> DatedRateTable:
+	def from_mapping(cls, table: Mapping) -> DatedRateTable:
 		rates = [
 			DatedRate(
 				country=row["country"].upper(),
@@ -138,9 +138,9 @@ class DatedRateTable:
 				rate=Decimal(row["rate"]),
 				valid_from=datetime.date.fromisoformat(row["valid_from"]),
 			)
-			for row in data["rates"]
+			for row in table["rates"]
 		]
-		return cls(rates, source=data["source"])
+		return cls(rates, source=table["source"])
 
 	@classmethod
 	def default(cls) -> DatedRateTable:
