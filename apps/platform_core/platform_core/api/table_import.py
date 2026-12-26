@@ -7,10 +7,16 @@ Contract: `contracts/platform_core-table-import.openapi.yaml`.
 import frappe
 from frappe import _
 
+from platform_core.company_rate_limit import company_rate_limit
 from platform_core.shell import table_import
+
+# CC-P199: all users of one company share 60 previews per 60 seconds.
+PREVIEW_COMPANY_LIMIT = 60
+COMPANY_WINDOW_SECONDS = 60
 
 
 @frappe.whitelist(methods=["POST"])
+@company_rate_limit(limit=PREVIEW_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def preview_table(doctype: str, content: str) -> dict:
 	"""Checks a table file against the fields of a document type (CC-193). Writes no record.
 

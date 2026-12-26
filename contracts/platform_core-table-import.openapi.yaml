@@ -81,6 +81,22 @@ paths:
           description: The document type does not exist or the caller may not create records of it.
         "417":
           description: The content is not text or is longer than 2000000 characters.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.table_import.preview_table`: the default company limit is 60 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
 components:
   responses:
