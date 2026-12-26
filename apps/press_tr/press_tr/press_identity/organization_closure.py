@@ -257,7 +257,7 @@ def process_site(team: str, site: str, start: bool = False):
 		frappe.set_user("Administrator")
 		archive = ClosureArchive(document)
 		if start:
-			pending[site] = archive.start_backup()
+			pending[site] = archive.request_offsite_copy()
 		elif archive.finish(frappe.get_doc("Site Backup", pending[site])):
 			del pending[site]
 		else:
@@ -273,7 +273,7 @@ class ClosureArchive:
 	def __init__(self, site):
 		self.site = site
 
-	def start_backup(self) -> str:
+	def request_offsite_copy(self) -> str:
 		try:
 			return self.site.backup(with_files=True, offsite=True, force=True).name
 		except Exception:

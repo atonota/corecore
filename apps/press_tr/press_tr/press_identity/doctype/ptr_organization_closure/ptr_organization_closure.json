@@ -61,26 +61,26 @@
    "read_only": 1
   },
   {
+   "description": "End of the retention period. Closure does not delete data.",
    "fieldname": "delete_on",
-   "label": "Deletion Date",
    "fieldtype": "Date",
-   "read_only": 1,
-   "description": "End of the retention period. Closure does not delete data."
+   "label": "Deletion Date",
+   "read_only": 1
   },
   {
+   "description": "Keep the data beyond the deletion date for legal reasons.",
    "fieldname": "legal_hold",
-   "label": "Legal Hold",
    "fieldtype": "Check",
-   "read_only": 1,
-   "description": "Keep the data beyond the deletion date for legal reasons."
+   "label": "Legal Hold",
+   "read_only": 1
   },
   {
+   "description": "Sites awaiting offsite backup verification.",
    "fieldname": "pending_backups",
-   "label": "Pending Backups",
    "fieldtype": "Long Text",
-   "read_only": 1,
    "hidden": 1,
-   "description": "Sites awaiting offsite backup verification."
+   "label": "Pending Backups",
+   "read_only": 1
   }
  ],
  "module": "Press Identity",
