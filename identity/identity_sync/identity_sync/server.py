@@ -846,7 +846,7 @@ class _ThreadedHTTPServer(ThreadingHTTPServer):
     def __init__(
         self,
         address: tuple[str, int],
-        handler: type[BaseHTTPRequestHandler],
+        request_handler: type[BaseHTTPRequestHandler],
         *,
         max_threads: int,
         on_thread_end: Callable[[], None],
@@ -856,7 +856,7 @@ class _ThreadedHTTPServer(ThreadingHTTPServer):
         self._slots = threading.BoundedSemaphore(max_threads)
         self._on_thread_end = on_thread_end
         self._stopping = threading.Event()
-        super().__init__(address, handler)
+        super().__init__(address, request_handler)
 
     def process_request(self, request: socket.socket, client_address: tuple[str, int]) -> None:
         # Poll, so `shutdown()` still ends the accept loop while every thread is busy.

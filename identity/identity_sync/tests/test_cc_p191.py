@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """CC-P191: a slow request must not hold up the others.
 
 The server runs every request in its own thread. Reads run side by side. Writes share one lock
@@ -93,11 +94,11 @@ class ConcurrentServerCase(ServerCase):
         keycloak.routes[key] = count.slow(keycloak.routes[key], pause)
 
     def in_thread(self, call: Callable[[], object]) -> tuple[threading.Thread, list]:
-        result: list = []
-        thread = threading.Thread(target=lambda: result.append(call()), daemon=True)
+        replies: list = []
+        thread = threading.Thread(target=lambda: replies.append(call()), daemon=True)
         thread.start()
         self.addCleanup(thread.join, 15)
-        return thread, result
+        return thread, replies
 
     def revoke(self, sid: str = SID) -> tuple[int, object]:
         return self.post_json("/v1/sessions/revoke", {"sid": sid, "subject": SUBJECT}, SESSION_TOKEN)
@@ -141,11 +142,11 @@ class WritesRunOneAfterAnotherTest(ConcurrentServerCase):
         ]
         for thread, _ in calls:
             thread.join(15)
-        results = [result for _, result in calls]
+        results = [replies for _, replies in calls]
 
         self.assertEqual(results[0], [(200, {"sid": SID, "revoked": True})])
         self.assertEqual(results[1], [(200, {"sid": SECOND_SID, "revoked": True})])
-        self.assertEqual([result[0][0] for result in results[2:]], [202, 202])
+        self.assertEqual([replies[0][0] for replies in results[2:]], [202, 202])
         self.assertEqual(deletes.most, 1, "two writes reached Keycloak at the same time")
         self.assertEqual(keycloak.sessions[SUBJECT], [])
         self.assertTrue(self.stack.app.store.is_processed("e-p191-1"))
@@ -167,7 +168,7 @@ class ExtraRequestsWaitTest(ConcurrentServerCase):
             thread.join(15)
         elapsed = time.monotonic() - started
 
-        self.assertEqual([result for _, result in calls], [[(200, {"providers": []})]] * 6)
+        self.assertEqual([replies for _, replies in calls], [[(200, {"providers": []})]] * 6)
         self.assertEqual(reads.most, 2, "the reads did not run side by side up to the cap")
         # Six reads, two at a time, 0.3 s each: the extra reads waited for a free thread.
         self.assertGreaterEqual(elapsed, 0.85)
