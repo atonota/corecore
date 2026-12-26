@@ -622,6 +622,13 @@ A System Manager with read permission on the company and on PTR Deletion History
 Name of the company (Press Team) whose deletion history is requested.,Silme geçmişi istenen kurumun (Press Team) adı.,press_tr.openapi
 "The caller lacks System Manager role, company read permission or history read permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum okuma izni veya geçmiş okuma izni yok.",press_tr.openapi
 The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.openapi
+VAT,KDV,Invoice
+VAT Rate,KDV Oranı,Invoice
+VAT percentage used on this invoice. Zero when no VAT applies.,Bu faturada kullanılan KDV oranıdır. KDV yoksa değer sıfırdır.,Invoice
+VAT added to the amount due of a Turkish team's Turkish lira invoice.,Türkiye'deki takımın Türk lirası faturasına eklenen KDV tutarıdır.,Invoice
+VAT Percentage,KDV Oranı,Press Settings
+VAT percentage for Turkish lira invoices of teams in Türkiye.,Türkiye'deki takımların Türk lirası faturalarında kullanılan KDV oranıdır.,Press Settings
+Set the VAT percentage in Press Settings.,Press ayarlarında KDV oranını girin.,press_tr
 Start the card payment of one paid plan for your team.,Takımınız için ücretli bir planın kartla ödemesini başlatın.,press_tr.openapi
 "The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.",Takım sahibi ya da takım yöneticisi internetten satılan ücretli bir plan seçer (CC-P173). Press takımı oturumdan alır. Press Türk lirası fiyatını planın Site Plan kaydından okur. İstekteki tutarı kullanmaz. Press ödeme formunu iyzico'dan istemeden önce bir PTR Iyzico Payment Record yazar (contracts/idempotency.md 8. bölüm). Idempotency-Key başlığı istek numarasını taşır. Aynı numarayla gelen ikinci istek aynı formu alır. Press ilk fiyatı korur ve ikinci ödeme kaydı açmaz. Kart bilgisini iyzico'nun kendi sayfası ister. Press kart bilgisini almaz ve saklamaz. Bir kullanıcı 3600 saniyede en çok 30 ödeme başlatabilir.,press_tr.openapi
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","Açık, ücretli ve internetten satılan bir Site Plan kaydının adı. Örneğin press-tr-starter.",press_tr.openapi

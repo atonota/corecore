@@ -39,11 +39,12 @@ from identity_sync.events import (
     parse_event,
 )
 from identity_sync.deadline import remaining
+from identity_sync.deletion_ledger import LedgerError, parse_utc_timestamp
 from identity_sync.httpjson import HttpError, TransportError, deadline
 from identity_sync.keycloak_admin import TRIAL_ACTIONS, InviteResult, PlanChanged
 from identity_sync.mapping import Tenant, service_client_id
 from identity_sync import login_reads, pipeline
-from identity_sync.pipeline import PreviewChanged, replay_report
+from identity_sync.pipeline import PreviewChanged, deletion_replay_report, replay_report
 from identity_sync.store import Busy
 
 __all__ = ["TokenRejected", "make_server"]
@@ -286,7 +287,7 @@ class _Api:
 
     def _approved_digest(self, operation: str, payload: Mapping[str, object], azp: str) -> str:
         """Check who asks and the shape of the approval. Consumes nothing."""
-        platform_operation = operation in {"reconcile", "replay_dead_letters"}
+        platform_operation = operation in {"reconcile", "replay_dead_letters", "replay_deletions"}
         allowed = self._settings.operator_azp if platform_operation else self._settings.execute_azp
         wrong_domain = azp.startswith("site-") if platform_operation else self._tenant_of(azp) is None
         if azp not in allowed or wrong_domain:
@@ -343,6 +344,33 @@ class _Api:
             return 409, {"error": "preview_changed"}
         self._audit("replay_dead_letters", payload, azp, "executed")
         return 200, {"results": replay_report(results)}
+
+    def post_deletion_replay(self, body: bytes, azp: str) -> Reply:
+        payload = _json_object(body)
+        dry_run = _flag(payload, "dry_run")
+        allowed_fields = {"dry_run", "since"} if dry_run else {"dry_run", "since", "preview_digest", "approval_id"}
+        if set(payload) != allowed_fields:
+            raise _BadRequest
+        since = _text(payload, "since", required=True, max_length=32)
+        try:
+            parse_utc_timestamp(since)
+        except ValueError:
+            raise _BadRequest from None
+        if dry_run:
+            outcomes = self._app.processor.replay_deletions(since=since, dry_run=True)
+            return 200, {
+                "since": since,
+                "results": deletion_replay_report(outcomes),
+                "preview_digest": self._app.processor.deletion_replay_digest(since, outcomes),
+            }
+        digest = self._approval("replay_deletions", payload, azp)
+        try:
+            outcomes = self._app.processor.replay_deletions(since=since, expected_digest=digest)
+        except PreviewChanged:
+            self._audit("replay_deletions", payload, azp, "preview_changed")
+            return 409, {"error": "preview_changed"}
+        self._audit("replay_deletions", payload, azp, "executed")
+        return 200, {"since": since, "results": deletion_replay_report(outcomes)}
 
     def post_invitation(self, body: bytes, azp: str) -> Reply:
         payload = _json_object(body)
@@ -832,6 +860,7 @@ def make_server(
     token_routes: dict[str, tuple[str, TokenHandler]] = {
         "/v1/reconcile": ("POST", api.post_reconcile),
         "/v1/dead-letters/replay": ("POST", api.post_replay),
+        "/v1/deletions/replay": ("POST", api.post_deletion_replay),
         "/v1/invitations": ("POST", api.post_invitation),
         "/v1/sessions/revoke": ("POST", api.post_revoke_session),
         "/v1/login-providers": ("GET", api.get_login_providers),
@@ -860,7 +889,13 @@ def make_server(
         # G-79: Press asks for a trial account. No approval layer: the email owner opens the link.
         "/v1/trial-signups": settings.trial_azp,
     }
-    operator_routes = {"/v1/reconcile", "/v1/dead-letters/replay", "/v1/dead-letters", "/v1/operations"}
+    operator_routes = {
+        "/v1/reconcile",
+        "/v1/dead-letters/replay",
+        "/v1/deletions/replay",
+        "/v1/dead-letters",
+        "/v1/operations",
+    }
     methods = {
         "/healthz": "GET",
         "/v1/events": "POST",
@@ -924,7 +959,7 @@ def make_server(
             except Busy:
                 # Another process is handling an event. The caller must retry.
                 return 503, {"error": "busy"}
-            except sqlite3.Error:
+            except (sqlite3.Error, LedgerError):
                 _LOG.error("storage failed on %s", route_name(parts.path))
                 return 500, {"error": "storage_failed"}
             except (HttpError, TransportError) as error:
