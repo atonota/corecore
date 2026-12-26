@@ -40,12 +40,21 @@ def sync_pricing_fields():
 				},
 				{
 					"fieldname": "price_previous_plan",
+					"description": "Plan replaced by this revision.",
 					"fieldtype": "Link",
 					"label": "Previous Plan",
 					"options": "Site Plan",
 					"read_only": 1,
 					"no_copy": 1,
 					"insert_after": "price_effective_date",
+				},
+				{
+					"fieldname": "regional_prices",
+					"fieldtype": "Table",
+					"label": "Regional Prices",
+					"options": "PTR Plan Price",
+					"insert_after": "price_previous_plan",
+					"description": "Country and currency prices fixed when this plan is created.",
 				},
 			],
 		}
