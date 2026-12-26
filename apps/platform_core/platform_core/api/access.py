@@ -17,6 +17,7 @@ from platform_core.access import (
 	files,
 	permission_log,
 	record_links,
+	service_keys,
 	tenant_admin,
 )
 from platform_core.identity import step_up
@@ -200,3 +201,21 @@ def verify_audit_chain(events: object = None) -> dict:
 			)
 	with filelock("audit_delivery"):
 		return audit_delivery.AuditDelivery(frappe).verify(parsed_events)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_api_key(service_user: str, operations: list[str]) -> dict:
+	"""Issue a secret once for a service user of the current site."""
+	return service_keys.site_keys().create(service_user, operations)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_api_keys(start: int = 0) -> list[dict]:
+	"""List the site's service keys without credentials."""
+	return service_keys.site_keys().list_keys(start)
+
+
+@frappe.whitelist(methods=["POST"])
+def revoke_api_key(key_id: str) -> dict:
+	"""Revoke a service key on the current site."""
+	return service_keys.site_keys().revoke(key_id)

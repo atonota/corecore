@@ -22,6 +22,7 @@ DATA_USER_FIELDS = {"PLT Terms Acceptance": "user"}
 
 # Records bound to a person that stay out of the hook, with the reason.
 LEFT_OUT = {
+    "PLT Service Key": "Site credentials link to a service account. Never export a credential digest.",
     "PLT AI Action Proposal": (
         "args, preview and revert JSON copy other records; the AI Action Log row of each step is in the file"
     ),
