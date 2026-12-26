@@ -35,7 +35,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import frappe
 from frappe import _
 
-from platform_core.observability.request_id import outbound_headers
+from platform_core.shell.request_header import outbound_headers
 
 SUPPORT_SESSION_DOCTYPE = "PLT Support Session"
 PRESS_URL_KEY = "support_press_url"

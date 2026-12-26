@@ -3,7 +3,6 @@
     "platform_core.identity": [
       "atonota_login",
       "oidc_verify",
-      "platform_core.observability",
       "platform_core.shell"
     ],
     "platform_core.shell": [
@@ -50,7 +49,10 @@
     "platform_core.conversation": [],
     "tr_localization": [],
     "press_tr.localization": [],
-    "platform_core.observability": ["platform_core.identity"],
+    "platform_core.observability": [
+      "platform_core.identity",
+      "platform_core.shell"
+    ],
     "platform_core.privacy": []
   },
   "public_paths": {
@@ -80,7 +82,8 @@
       "platform_core.api.list_view",
       "platform_core.shell.http",
       "platform_core.api.table_import",
-      "platform_core.api.bulk"
+      "platform_core.api.bulk",
+      "platform_core.shell.request_header"
     ],
     "platform_core.model_gateway": [
       "platform_core.model_gateway.api",

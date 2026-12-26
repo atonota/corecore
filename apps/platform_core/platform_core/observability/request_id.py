@@ -16,36 +16,22 @@ a log line or a header can never carry a control character, a space or a separat
 
 import json
 import logging
-import re
 
 import frappe
 
-HEADER = "X-Request-Id"
+# The pure request id helpers live in the shell module (no dependency on observability).
+from platform_core.shell.request_header import (  # noqa: E402,F401
+	HEADER,
+	MAX_LENGTH,
+	current_request_id,
+	outbound_headers,
+	valid_request_id,
+)
+from platform_core.shell.request_header import LOCAL_KEY as _LOCAL_KEY  # noqa: E402
+
 # The tag name in deploy/monitoring/error-tracking.json, "shared_tags".
 ERROR_TRACKING_TAG = HEADER
 LOG_KEY = "x-request-id"
-MAX_LENGTH = 128
-_FORMAT = re.compile(rf"[A-Za-z0-9-]{{1,{MAX_LENGTH}}}")
-_LOCAL_KEY = "edge_request_id"
-
-
-def valid_request_id(header_value: object) -> str | None:
-	"""Return the value when it has only letters, digits and hyphens. Otherwise return None."""
-	if isinstance(header_value, str) and _FORMAT.fullmatch(header_value):
-		return header_value
-	return None
-
-
-def current_request_id() -> str | None:
-	"""The id of the request this code runs in, or None outside a request."""
-	local = getattr(frappe, "local", None)
-	return valid_request_id(getattr(local, _LOCAL_KEY, None))
-
-
-def outbound_headers() -> dict[str, str]:
-	"""The header for a call to another service. Empty when this request has no id."""
-	request_id = current_request_id()
-	return {HEADER: request_id} if request_id else {}
 
 
 def remember_request_id(request=None) -> None:
