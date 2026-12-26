@@ -2,6 +2,9 @@
 # Back up one environment from its running release and print the backup folder.
 # Usage: backup <env> <release folder>
 # Holds: every tenant site (database and files), the Keycloak database, the identity-sync database.
+# The append-only account deletion ledger is never placed in the dated backup folder. When offsite
+# storage is configured, it is encrypted with GnuPG (ATONOTA_IDENTITY_BACKUP_RECIPIENT) and copied
+# to a separate offsite folder ($ATONOTA_OFFSITE_REMOTE/<env>/deletion-ledger) (CC-P187).
 # When Press runs (press_data in common.sh) it also holds the Press site database and the Press
 # Agent job database (CC-P176). Both are encrypted with GnuPG, each with a digest file beside it.
 # Their settings are in $ATONOTA_ETC/<env>/press-backup.env.
@@ -25,6 +28,7 @@ if press_data "$folder"; then
     load_press_backup_settings
 fi
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+since="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
 out="$ATONOTA_ROOT/$env/backups/$stamp"
 install -d -m 0700 "$out"
 
@@ -89,14 +93,59 @@ with open("/tmp/backup.sqlite3", "rb") as data:
         backup_press "$folder" "$out"
     fi
     json_field "$folder/release.json" release_id >"$out/release-id"
+    printf '%s\n' "$since" >"$out/created-at"
     (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum >"$out.sums" && mv "$out.sums" SHA256SUMS)
 } >&2
+
+# backup_deletion_ledger <env> <release folder> <stamp>: encrypt and copy the deletion ledger to
+# its own offsite folder, outside the dated backup folder.
+backup_deletion_ledger() {
+    local target_env="$1" release_folder="$2" snapshot_stamp="$3" work cipher remote_folder
+    work="$(mktemp -d)"
+    chmod 0700 "$work"
+    stack "$release_folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
+import fcntl, os, sys
+from identity_sync.deletion_ledger import default_ledger_path
+path = os.environ.get("IDENTITY_SYNC_DELETION_LEDGER", "").strip() or default_ledger_path(os.environ.get("IDENTITY_SYNC_DB", "/data/identity_sync.sqlite3"))
+if os.path.isfile(path):
+    lock = os.open(path + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        with open(path, "rb") as stream:
+            sys.stdout.buffer.write(stream.read())
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        os.close(lock)' >"$work/plain.jsonl" ||
+        { rm -rf -- "$work"; fail "the account deletion ledger could not be read"; }
+    if [[ -z "${ATONOTA_IDENTITY_BACKUP_RECIPIENT:-}" ]]; then
+        if [[ -s "$work/plain.jsonl" ]]; then
+            rm -rf -- "$work"
+            fail "$ATONOTA_ETC/$target_env/offsite.env: ATONOTA_IDENTITY_BACKUP_RECIPIENT is required for the offsite deletion ledger"
+        fi
+        rm -rf -- "$work"
+        return 0
+    fi
+    [[ "$ATONOTA_IDENTITY_BACKUP_RECIPIENT" =~ ^[A-Fa-f0-9]{40}$ ]] || {
+        rm -rf -- "$work"
+        fail "$ATONOTA_ETC/$target_env/offsite.env: ATONOTA_IDENTITY_BACKUP_RECIPIENT is not a 40 character GPG fingerprint"
+    }
+    install -d -m 0700 "$work/stage"
+    cipher="$snapshot_stamp-deletion-ledger.jsonl.gpg"
+    gpg --batch --yes --no-tty --trust-model always --recipient "$ATONOTA_IDENTITY_BACKUP_RECIPIENT" \
+        --output "$work/stage/$cipher" --encrypt <"$work/plain.jsonl" || { rm -rf -- "$work"; exit 1; }
+    (cd "$work/stage" && sha256sum -- "$cipher" >"$cipher.sha256") || { rm -rf -- "$work"; exit 1; }
+    remote_folder="${ATONOTA_OFFSITE_REMOTE%/}/$target_env/deletion-ledger"
+    rclone copy --immutable "$work/stage" "$remote_folder" >&2 || { rm -rf -- "$work"; exit 1; }
+    rclone check --one-way "$work/stage" "$remote_folder" >&2 || { rm -rf -- "$work"; exit 1; }
+    rm -rf -- "$work"
+}
 
 # Offsite copy: rclone remote from $ATONOTA_ETC/<env>/offsite.env (Hetzner Object Storage).
 if [[ -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
     load_host_env "$ATONOTA_ETC/$env/offsite.env"
     rclone copy --immutable "$out" "${ATONOTA_OFFSITE_REMOTE:?}/$env/$stamp" >&2
     rclone check "$out" "$ATONOTA_OFFSITE_REMOTE/$env/$stamp" >&2
+    backup_deletion_ledger "$env" "$folder" "$stamp"
 elif [[ "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 ]]; then
     fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
 fi

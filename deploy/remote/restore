@@ -6,6 +6,9 @@
 # job database. The GnuPG private key of the Press backup must be in the keyring of this user, and
 # Press Agent must be stopped. On an empty stack open the Press site first (bench new-site): the
 # dump goes into the database that the site_config.json of that site names.
+# After the databases are restored and before maintenance mode closes, restore fetches the newest
+# encrypted offsite deletion ledger when no local ledger exists and runs replay-deletions since the
+# backup UTC timestamp (CC-P187). A failure keeps maintenance mode on.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
@@ -71,6 +74,31 @@ check_part_names() {
     done
 }
 
+cleanup_dirs=()
+cleanup_temp() {
+    local dir
+    for dir in ${cleanup_dirs[@]+"${cleanup_dirs[@]}"}; do
+        rm -rf -- "$dir"
+    done
+}
+trap cleanup_temp EXIT
+
+# Resolve the checked UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) of the backup before anything changes.
+backup_since=""
+if [[ -e "$backup/created-at" ]]; then
+    is_listed "./created-at" || fail "backup $backup does not list created-at"
+    backup_since="$(<"$backup/created-at")"
+else
+    backup_name="$(basename "$backup")"
+    if [[ "$backup_name" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$ ]]; then
+        backup_since="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}T${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}Z"
+    else
+        backup_since="$backup_name"
+    fi
+fi
+[[ "$backup_since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] ||
+    fail "backup $backup has no valid UTC timestamp"
+
 # The Press dumps are checked and opened before anything changes. A damaged dump or a missing
 # key leaves every database as it is.
 press=0
@@ -95,7 +123,7 @@ elif [[ -e "$backup/${PRESS_DUMPS[0]}" ]]; then
 fi
 if [[ "$press" == 1 ]]; then
     plain="$(mktemp -d -t press-restore.XXXXXXXX)"
-    trap 'rm -rf -- "$plain"' EXIT
+    cleanup_dirs+=("$plain")
     for name in "${PRESS_DUMPS[@]}"; do
         if ! is_listed "./$name" || ! is_listed "./$name.sha256"; then
             fail "backup $backup does not list $name or its digest"
@@ -142,10 +170,15 @@ for site in $sites; do
             --db-root-password \"\$MARIADB_ROOT_PASSWORD\"
         rm -rf '$inside'"
 done
+if [[ -n "$sites" ]]; then
+    stack "$folder" run --rm --no-deps --user frappe --entrypoint sh tenant-web \
+        -c "cd /home/frappe/frappe-bench && bench --site all set-maintenance-mode on"
+fi
 stack "$folder" exec -T keycloak-db dropdb --username keycloak --if-exists --force keycloak
 stack "$folder" exec -T keycloak-db createdb --username keycloak keycloak
 stack "$folder" exec -T keycloak-db pg_restore --username keycloak --dbname keycloak --no-owner <"$backup/keycloak.dump"
-stack "$folder" run --rm --no-deps -T --entrypoint sh identity-sync -c 'cat >/data/identity_sync.sqlite3' \
+stack "$folder" run --rm --no-deps -T --entrypoint sh identity-sync \
+    -c 'rm -f /data/identity_sync.sqlite3-wal /data/identity_sync.sqlite3-shm && cat >/data/identity_sync.sqlite3' \
     <"$backup/identity-sync.sqlite3"
 if [[ "$press" == 1 ]]; then
     stack "$folder" up --detach --wait tenant-db
@@ -162,4 +195,112 @@ if [[ "$press" == 1 ]]; then
     read -r sites_count subscriptions_count <<<"$counts"
     say "press: $sites_count sites, $subscriptions_count subscriptions restored into $db"
 fi
+
+# fetch_offsite_deletion_ledger <env> <release folder>: download and decrypt the newest offsite
+# deletion ledger snapshot when no local ledger exists on the identity-sync volume (CC-P187).
+fetch_offsite_deletion_ledger() {
+    local target_env="$1" release_folder="$2" remote_folder remote_files list_status=0 line latest_cipher fetch_dir
+    local candidates=()
+    load_host_env "$ATONOTA_ETC/$target_env/offsite.env"
+    remote_folder="${ATONOTA_OFFSITE_REMOTE:?}/$target_env/deletion-ledger"
+    remote_files="$(rclone lsf --files-only "$remote_folder")" || list_status=$?
+    if ((list_status == 3)); then
+        return 0
+    elif ((list_status != 0)); then
+        fail "cannot list offsite deletion ledger in $remote_folder"
+    fi
+    while IFS= read -r line; do
+        [[ -n "$line" ]] || continue
+        if [[ "$line" =~ ^[0-9]{8}T[0-9]{6}Z-deletion-ledger\.jsonl\.gpg$ ]]; then
+            candidates+=("$line")
+        elif [[ "$line" != *.sha256 ]]; then
+            fail "unexpected file in offsite deletion ledger folder: $line"
+        fi
+    done <<<"$remote_files"
+    ((${#candidates[@]} > 0)) || return 0
+    latest_cipher="$(printf '%s\n' "${candidates[@]}" | LC_ALL=C sort | tail -n 1)"
+    fetch_dir="$(mktemp -d -t ledger-restore.XXXXXXXX)"
+    chmod 0700 "$fetch_dir"
+    cleanup_dirs+=("$fetch_dir")
+    rclone copy "$remote_folder/$latest_cipher" "$fetch_dir" >&2 ||
+        fail "cannot download offsite deletion ledger $latest_cipher"
+    if grep -qxF -- "$latest_cipher.sha256" <<<"$remote_files"; then
+        rclone copy "$remote_folder/$latest_cipher.sha256" "$fetch_dir" >&2 ||
+            fail "cannot download digest of offsite deletion ledger $latest_cipher"
+        (cd "$fetch_dir" && sha256sum --quiet --check -- "$latest_cipher.sha256") ||
+            fail "offsite deletion ledger $latest_cipher is damaged"
+    fi
+    gpg --batch --no-tty --quiet --output "$fetch_dir/deletion_ledger.jsonl" \
+        --decrypt "$fetch_dir/$latest_cipher" ||
+        fail "cannot decrypt offsite deletion ledger $latest_cipher; import the identity backup private key"
+    stack "$release_folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
+import os, sys
+from identity_sync.deletion_ledger import default_ledger_path
+path = os.environ.get("IDENTITY_SYNC_DELETION_LEDGER", "").strip() or default_ledger_path(os.environ.get("IDENTITY_SYNC_DB", "/data/identity_sync.sqlite3"))
+parent = os.path.dirname(path)
+if parent:
+    os.makedirs(parent, exist_ok=True)
+staged = path + ".restore"
+descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+try:
+    payload = sys.stdin.buffer.read()
+    written = 0
+    while written < len(payload):
+        written += os.write(descriptor, payload[written:])
+    os.fsync(descriptor)
+finally:
+    os.close(descriptor)
+os.replace(staged, path)' <"$fetch_dir/deletion_ledger.jsonl" ||
+        fail "cannot install decrypted deletion ledger"
+}
+
+local_ledger_state="$(stack "$folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
+import os
+from identity_sync.deletion_ledger import default_ledger_path
+path = os.environ.get("IDENTITY_SYNC_DELETION_LEDGER", "").strip() or default_ledger_path(os.environ.get("IDENTITY_SYNC_DB", "/data/identity_sync.sqlite3"))
+print("present" if os.path.isfile(path) else "missing")')"
+if [[ "$local_ledger_state" == missing && -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
+    fetch_offsite_deletion_ledger "$env" "$folder"
+fi
+
+# Replay completed deletions at or after the backup time before maintenance mode turns off.
+if tenantless "$folder"; then
+    stack "$folder" up --detach --wait --wait-timeout 600 keycloak
+elif [[ "$press" == 1 ]]; then
+    stack "$folder" up --detach --wait --wait-timeout 600 keycloak tenant-web tenant-frontend \
+        press-redis-cache press-redis-queue press-web press-frontend
+else
+    stack "$folder" up --detach --wait --wait-timeout 600 keycloak tenant-web tenant-frontend
+fi
+stack "$folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
+import contextlib, io, json, sys, uuid
+from identity_sync import cli
+since = sys.argv[1]
+preview_out = io.StringIO()
+with contextlib.redirect_stdout(preview_out):
+    code = cli.main(["replay-deletions", "--since", since])
+if code != 0:
+    sys.exit(code)
+report = json.loads(preview_out.getvalue())
+if not any(row.get("status") == "preview" for row in report.get("results", [])):
+    sys.exit(0)
+execute_out = io.StringIO()
+with contextlib.redirect_stdout(execute_out):
+    code = cli.main([
+        "replay-deletions",
+        "--since",
+        since,
+        "--execute",
+        "--preview-digest",
+        report["preview_digest"],
+        "--approval-id",
+        "restore-" + uuid.uuid4().hex,
+    ])
+if code != 0:
+    sys.exit(code)
+outcomes = json.loads(execute_out.getvalue())
+if any(row.get("status") not in ("processed", "duplicate") for row in outcomes.get("results", [])):
+    sys.stderr.write("replay-deletions left unfinished deletion entries\n")
+    sys.exit(1)' "$backup_since" || fail "replay-deletions failed for $backup_since"
+
 say "restored $backup into $env"
