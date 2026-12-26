@@ -154,3 +154,26 @@ Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB de
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+
+## Çoğul, cinsiyet ve liste biçimli iletiler
+
+`platform_core.sdk.message_format.format_message(message, values, language_tag)` sunucu iletisini dile göre yazar. İleti ICU MessageFormat 1.0 biçimindedir. ICU, iletideki seçenekleri ayraçla yazan ortak bir biçimdir.
+
+Bu çağrı "5 records" yazar: `format_message("{count, plural, one {# record} other {# records}}", {"count": 5}, "en")`.
+
+İşlev şu yapıları okur:
+
+- `plural`, sayıya göre biçim seçer. Kurallar CLDR'nin altı sınıfını taşır: `zero`, `one`, `two`, `few`, `many`, `other`. CLDR, dillerin ortak kural veri tabanıdır.
+- `selectordinal`, sıra sayısına göre biçim seçer. Örneğin İngilizcede 2 için "2nd" yazılır.
+- `select`, bir anahtara göre biçim seçer. Örneğin kişinin cinsiyetine göre cümle seçilir.
+- Değer liste ise dilin liste biçimiyle yazılır. Türkçe örnek: "Ali, Ayşe ve Can".
+
+Her `plural`, `selectordinal` ve `select` yapısı `other` dalını taşımalıdır. Dal yoksa işlev `MessageFormatError` hatası verir.
+
+Kişinin cinsiyeti bilinmiyorsa `select` yapısı `other` dalını yazar. Kurum cinsiyetsiz dil isterse site ayarına `"gender_neutral_language": true` yazılır. Bu durumda bildirimlerdeki her `select` yapısı `other` dalını yazar.
+
+Çevrilmiş iki parçayı `+` ile birleştirmeyin. Başka bir dilde sözcük sırası değişebilir. Tek bir tam ileti yazın. `dev/check_translations.py` bu birleştirmeyi bulur.
+
+Çoğul ve liste kuralları Babel paketinden gelir. Frappe 16 bu paketi kurar.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p259` şeklindedir.

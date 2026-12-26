@@ -1572,3 +1572,5 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+"{count, plural, one {# new task} other {# new tasks}}","{count, plural, one {# yeni iş} other {# yeni iş}}",platform_core.notification
+"{assigner} gave you {count, plural, one {# task} other {# tasks}}: {titles}. {assigner_gender, select, female {She waits for your answer.} male {He waits for your answer.} other {They wait for your answer.}}","{assigner} size {count, plural, one {# iş} other {# iş}} verdi: {titles}. {assigner_gender, select, other {Yanıtınızı bekliyor.}}",platform_core.notification
