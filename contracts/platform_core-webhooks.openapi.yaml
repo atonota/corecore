@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: platform_core event notification subscriptions
+  version: 0.1.0
+  summary: Stored event subscriptions, background delivery and manual redelivery (CC-P241).
+  description: |
+    An event subscription names one event, one company and one HTTPS receiver address.
+    Subscriptions are stored in the site database as `PLT Event Subscription` records.
+
+    Delivery runs in a background job of the same site. The request that publishes an event does not
+    wait for the receiver. Each delivery is signed with the Standard Webhooks headers `webhook-id`,
+    `webhook-timestamp` and `webhook-signature`.
+
+    A delivery is tried at most 3 times. Each retry is a new background job, so no worker sleeps.
+    After the third failed try the notification is stored as a `PLT Undelivered Event` record with
+    the status `Pending`. Only a manual redelivery sends it again. Nothing retries on a schedule.
+
+    The receiver address passes the request forgery guard of `platform_core.net.safe_fetch`.
+    Only HTTPS addresses whose DNS answer holds public addresses only are accepted.
+    The same guard checks the address again on every delivery.
+
+    The rules are in `apps/platform_core/platform_core/sdk/webhooks.py`.
+servers:
+  - url: /api/method
+paths:
+  /platform_core.api.webhooks.create_event_subscription:
+    post:
+      operationId: createEventSubscription
+      summary: Store a new event subscription (CC-P241).
+      description: |
+        Stores one subscription after the receiver address passes the request forgery guard.
+        An address in a private, loopback, link-local or otherwise internal network is refused.
+        A host name whose DNS answer holds such an address is refused too.
+
+        The answer holds the signing secret once. The secret is stored encrypted and is never
+        returned again. The receiver checks the `webhook-signature` header with this secret.
+        Only a “System Manager” or a “Tenant Admin” of the site may call the endpoint.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, company, url]
+              properties:
+                event: {type: string, minLength: 1, maxLength: 140, description: "Event name, for example `invoice.issued`."}
+                company: {type: string, minLength: 1, maxLength: 140, description: "Company whose events are delivered."}
+                url: {type: string, format: uri, maxLength: 2000, description: "HTTPS address of the receiver."}
+      responses:
+        "200":
+          description: The stored subscription and its signing secret.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name, event, company, url, secret]
+                    properties:
+                      name: {type: string, description: "Name of the `PLT Event Subscription` record."}
+                      event: {type: string, description: "The stored event name."}
+                      company: {type: string, description: "The stored company."}
+                      url: {type: string, description: "The stored receiver address."}
+                      secret:
+                        type: string
+                        pattern: "^whsec_[A-Za-z0-9+/]+=*$"
+                        description: Signing secret in the Standard Webhooks format. It is shown only in this answer.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not a “System Manager” or a “Tenant Admin” of the site.
+        "417":
+          description: |
+            A field is missing, or the receiver address is refused by the request forgery guard.
+            No subscription is stored.
+
+  /platform_core.api.webhooks.redeliver_undelivered_event:
+    post:
+      operationId: redeliverUndeliveredEvent
+      summary: Send one stored undelivered notification again (CC-P241).
+      description: |
+        Queues one new delivery try for a `PLT Undelivered Event` record with the status `Pending`.
+        The record becomes `Queued` at once, so a second call cannot send the same notification twice.
+        A `Queued` record whose job has not finished after 15 minutes may be queued again.
+        An error in the job sets the status `Pending` again.
+        The background job sends the stored body with the original `webhook-id`.
+        A successful try sets the status `Redelivered`. A failed try sets the status `Pending` again.
+        Only a “System Manager” or a “Tenant Admin” of the site may call the endpoint.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 140, description: "Name of the `PLT Undelivered Event` record."}
+      responses:
+        "200":
+          description: The new delivery try is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name, status]
+                    properties:
+                      name: {type: string, description: "Name of the `PLT Undelivered Event` record."}
+                      status: {type: string, const: Queued, description: "The record waits for the background job."}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not a “System Manager” or a “Tenant Admin” of the site.
+        "404":
+          description: The name is missing, or no undelivered notification has this name.
+        "409":
+          description: The notification is already queued or already redelivered. Nothing is queued.
+
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header.

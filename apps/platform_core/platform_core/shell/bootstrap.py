@@ -10,6 +10,8 @@ from frappe.locale import get_date_format, get_first_day_of_the_week, get_time_f
 from frappe.translate import get_all_languages
 from frappe.utils import cint, get_system_timezone
 
+from platform_core import subscription
+from platform_core.shell.app_modules import closed_modules
 from platform_core.shell.branding import site_branding
 from platform_core.shell.cache import (
 	BOOTSTRAP_KEY_PREFIX,
@@ -138,12 +140,23 @@ def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: 
 	return f"{BOOTSTRAP_KEY_PREFIX}{version}:{scope}"
 
 
+def _app_workspace_visible(app: str | None, closed: set[str], workspace: str | None = None) -> bool:
+	if not isinstance(app, str) or not app:
+		return True
+	if app in closed:
+		return False
+	checker = getattr(subscription, "module_workspace_visible", None)
+	return True if not callable(checker) else bool(checker(app, workspace))
+
+
 def _build_bootstrap(user: str, version: str, language: str, roles: list[str], locale: dict) -> dict:
+	closed = closed_modules()
 	context = SidebarContext.for_modules(get_navigable_modules(), user)
 	pages = [
 		page
 		for page in get_workspaces()["pages"]
 		if not page.get("is_hidden")
+		and _app_workspace_visible(page.get("app"), closed, page.get("name"))
 		and (not page.get("for_user") or page.get("for_user") == user)
 		and workspace_target_allowed(page, context.perm_ctx)
 	]
@@ -163,7 +176,9 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 	sidebars = []
 	for shell in context.bases:
 		resolved = resolve_sidebar(shell, user, context)
-		if not resolved or (resolved.app and resolved.app not in apps):
+		if not resolved or (
+			resolved.app and (resolved.app not in apps or not _app_workspace_visible(resolved.app, closed))
+		):
 			continue
 		data = project_sidebar(resolved.as_boot_entry())
 		if any(item.get("type") == "Link" for item in data["items"]):

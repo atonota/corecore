@@ -48,11 +48,16 @@ def _framework_stand_in() -> types.ModuleType:
 	frappe.DoesNotExistError = LookupError
 	frappe._ = lambda text, *args, **kwargs: text
 	frappe.utils = types.ModuleType("frappe.utils")
+	frappe.whitelist = lambda *args, **kwargs: lambda function: function
 	return frappe
 
 
 def _load():
-	names = ("platform_core.quiet_hours", "platform_core.notification_email")
+	names = (
+		"platform_core.quiet_hours",
+		"platform_core.commercial_consent",
+		"platform_core.notification_email",
+	)
 	if REAL_FRAPPE:
 		return [importlib.import_module(name) for name in names]
 	stand_in = _framework_stand_in()
@@ -65,7 +70,7 @@ def _load():
 		return [importlib.import_module(name) for name in names]
 
 
-quiet_hours, notification_email = _load()
+quiet_hours, commercial_consent, notification_email = _load()
 
 # Fake rule for the trial site. The legal hours are set by legal counsel, not by this test.
 FAKE_RULES = {
@@ -80,6 +85,19 @@ FAKE_RULES = {
 CAMPAIGN = {"subject": "Spring offer", "message": "Spring offer for you."}
 
 
+class TrialRegistryCache:
+	"""Cache of the fake IYS provider on the trial site. No real registry is called."""
+
+	def __init__(self):
+		self.values: dict[tuple[str, str], object] = {}
+
+	def hset(self, key, field, decision):
+		self.values[(key, field)] = decision
+
+	def hget(self, key, field):
+		return self.values.get((key, field))
+
+
 class TrialSiteDatabase:
 	"""User rows, Frappe defaults and System Settings of one synthetic cc-p308 site."""
 
@@ -89,8 +107,12 @@ class TrialSiteDatabase:
 		self.system_settings = {"time_zone": tenant_zone, "language": "en", "country": "Turkey"}
 		self.countries = {"Turkey": "tr", "Germany": "de"}
 		self.email_queue: list[str] = []
+		# The recipient approved commercial email locally. CC-P307 checks this before CC-P308.
+		self.consent = {user: ("Approved", datetime(2026, 12, 1, 9, 0, tzinfo=UTC))}
 
 	def get_value(self, doctype, name, field):
+		if doctype == commercial_consent.DOCTYPE:
+			return self.consent.get(name["recipient"]) if name.get("channel") == "Email" else None
 		if doctype == "User":
 			return self.users.get(name, {}).get(field)
 		if doctype == "Country" and field == "code":
@@ -115,6 +137,8 @@ class CCP308TrialSite:
 		self.user = f"trial.{name}@cc-p308-{name}.test"
 		self.db = TrialSiteDatabase(self.user, time_zone, country, tenant_zone)
 		self.sent: list[dict] = []
+		self.registry = TrialRegistryCache()
+		self.registry.hset("fake_iys:Email", self.user.lower(), commercial_consent.Decision("Approved"))
 		folder = tempfile.TemporaryDirectory()
 		self._folder = folder
 		self.rules_file = Path(folder.name) / "quiet_hours.json"
@@ -124,7 +148,13 @@ class CCP308TrialSite:
 		)
 		self.frappe = SimpleNamespace(
 			db=self.db,
-			conf={},
+			conf={"iys_provider": "fake"},
+			cache=self.registry,
+			logger=lambda *args, **kwargs: SimpleNamespace(
+				info=lambda *_args: None, warning=lambda *_args: None
+			),
+			get_attr=lambda path: None,
+			get_hooks=lambda name: [],
 			local=SimpleNamespace(site=self.site),
 			utils=framework_helpers,
 			_=lambda text, *args, **kwargs: text,
@@ -147,6 +177,9 @@ class CCP308TrialSite:
 		with (
 			patch.object(notification_email, "frappe", self.frappe),
 			patch.object(quiet_hours, "frappe", self.frappe),
+			patch.object(commercial_consent, "frappe", self.frappe),
+			# The dispatcher imports the consent module when it first sends a commercial message.
+			patch.dict(sys.modules, {"platform_core.commercial_consent": commercial_consent}),
 			patch.object(quiet_hours, "RULES_FILE", self.rules_file),
 			patch.object(quiet_hours, "utc_now", lambda: now),
 		):
@@ -174,7 +207,7 @@ class TestCCP308QuietHoursRefusal(unittest.TestCase):
 
 		self.assertEqual(site.sent, [])
 		self.assertEqual(delivery.delivered_channels, ())
-		self.assertEqual(delivery.refusal_reason, "QUIET_HOURS")
+		self.assertEqual(delivery.reason_code, "QUIET_HOURS")
 		# 08:00 on 15 January 2027 in Istanbul is 05:00 UTC.
 		self.assertEqual(delivery.retry_at, "2027-01-15T05:00:00Z")
 
@@ -200,7 +233,7 @@ class TestCCP308QuietHoursRefusal(unittest.TestCase):
 		delivery = _send_campaign(site, datetime(2027, 1, 15, 5, 0, tzinfo=UTC), "cc-p308-a-day")
 
 		self.assertEqual(delivery.delivered_channels, ("email",))
-		self.assertIsNone(delivery.refusal_reason)
+		self.assertIsNone(delivery.reason_code)
 		self.assertIsNone(delivery.retry_at)
 		self.assertEqual(len(site.sent), 1)
 
@@ -221,6 +254,27 @@ class TestCCP308QuietHoursRefusal(unittest.TestCase):
 		)
 		self.assertTrue(sent)
 		self.assertEqual(len(site.sent), 1)
+
+	def test_commercial_event_type_is_also_checked(self):
+		site = _site(self, "a-event", time_zone="Europe/Istanbul", country="TR", tenant_zone="UTC")
+		delivery = site.call(
+			"deliver_notification",
+			datetime(2027, 1, 14, 20, 30, tzinfo=UTC),
+			event_key="cc-p308-a-event",
+			notification=CAMPAIGN,
+			args={},
+			event_type="marketing",
+			channels=("email",),
+		)
+		self.assertEqual(delivery.reason_code, "QUIET_HOURS")
+		self.assertEqual(site.sent, [])
+
+	def test_missing_consent_is_refused_before_quiet_hours(self):
+		site = _site(self, "a-consent", time_zone="Europe/Istanbul", country="TR", tenant_zone="UTC")
+		site.db.consent.clear()
+		delivery = _send_campaign(site, datetime(2027, 1, 14, 20, 30, tzinfo=UTC), "cc-p308-a-consent")
+		self.assertEqual(delivery.reason_code, "IYS_CONSENT_REQUIRED")
+		self.assertIsNone(delivery.retry_at)
 
 	def test_country_without_a_rule_is_not_limited(self):
 		site = _site(self, "a-jp", time_zone="Asia/Tokyo", country="JP", tenant_zone="UTC")

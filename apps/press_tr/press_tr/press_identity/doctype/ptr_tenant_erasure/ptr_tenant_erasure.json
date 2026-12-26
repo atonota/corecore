@@ -1,0 +1,105 @@
+{
+ "autoname": "hash",
+ "description": "Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "closure",
+  "team",
+  "organization_id",
+  "erased_at",
+  "erased_by",
+  "details",
+  "signature"
+ ],
+ "fields": [
+  {
+   "description": "Organization closure whose retention ended.",
+   "fieldname": "closure",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Organization Closure",
+   "options": "PTR Organization Closure",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "description": "Press team of the erased tenant. Billing records of the team are kept.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Keycloak organization identifier of the erased tenant.",
+   "fieldname": "organization_id",
+   "fieldtype": "Data",
+   "label": "Organization ID",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Time when the erasure finished.",
+   "fieldname": "erased_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Erased At",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Operator who started the erasure.",
+   "fieldname": "erased_by",
+   "fieldtype": "Link",
+   "label": "Erased By",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.",
+   "fieldname": "details",
+   "fieldtype": "Long Text",
+   "label": "Details",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.",
+   "fieldname": "signature",
+   "fieldtype": "Data",
+   "label": "Signature",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Tenant Erasure",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 0
+}

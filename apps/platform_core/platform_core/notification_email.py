@@ -22,7 +22,13 @@ from datetime import date
 
 import frappe
 
-from platform_core.quiet_hours import COMMERCIAL, TRANSACTIONAL, QuietHoursGuard, require_message_class
+from platform_core.quiet_hours import (
+	COMMERCIAL,
+	QUIET_HOURS_REASON,
+	TRANSACTIONAL,
+	QuietHoursGuard,
+	require_message_class,
+)
 from platform_core.text_direction import with_root_direction
 
 # Copy of contracts/locales.json. The app is installed without that folder.
@@ -79,6 +85,9 @@ EVENT_QUEUES = {
 	"report": LONG_QUEUE,
 	"summary": LONG_QUEUE,
 }
+
+# Event types that always carry a commercial message. `message_class="commercial"` marks others.
+COMMERCIAL_EVENT_TYPES = frozenset({"commercial", "marketing", "promotional"})
 
 EMAIL_FEATURE_FIELDS = {
 	"assignment": "enable_email_assignment",
@@ -170,12 +179,9 @@ class NotificationDelivery:
 	allowed_channels: tuple[str, ...]
 	delivered_channels: tuple[str, ...]
 	locale: str
-	# CC-P308: set when a commercial message falls in the recipient's quiet hours.
+	reason_code: str | None = None
+	# CC-P308: details of a quiet hours refusal, such as the first allowed instant in UTC.
 	refusal: Mapping[str, str] | None = None
-
-	@property
-	def refusal_reason(self) -> str | None:
-		return self.refusal["reason"] if self.refusal else None
 
 	@property
 	def retry_at(self) -> str | None:
@@ -186,8 +192,9 @@ class NotificationDelivery:
 class ChannelPreferences:
 	"""Read the channels a recipient enabled in Notification Settings."""
 
-	def __init__(self, db):
+	def __init__(self, db, email_blocked=None):
 		self._db = db
+		self._email_blocked = email_blocked
 
 	def allowed_channels(self, recipient: str, event_type: str | None = None) -> tuple[str, ...]:
 		if not isinstance(recipient, str) or not recipient.strip() or recipient == "Guest":
@@ -199,7 +206,7 @@ class ChannelPreferences:
 		permitted: list[str] = []
 		if _is_flag_open(self._db.get_value("Notification Settings", user, "enabled")):
 			permitted.append(IN_APP_CHANNEL)
-		if self._allows_email(user, event_type):
+		if self._allows_email(user, event_type) and not (self._email_blocked and self._email_blocked(user)):
 			permitted.append(EMAIL_CHANNEL)
 		return tuple(permitted)
 
@@ -391,8 +398,10 @@ class NotificationDispatcher:
 		translate=None,
 		escape_html=None,
 		id_builder=None,
+		consent=None,
 		quiet_hours: QuietHoursGuard | None = None,
 	):
+		self._consent = consent
 		self._quiet_hours = quiet_hours
 		self._preferences = preferences
 		self._queue_selector = queue_selector
@@ -404,6 +413,18 @@ class NotificationDispatcher:
 		self._translate = translate or frappe._
 		self._escape_html = escape_html or frappe.utils.escape_html
 		self._id_builder = id_builder or message_id
+
+	def _blocked_reason(self, recipient, record, commercial: bool):
+		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
+			return "ACCESS_DENIED"
+		if commercial:
+			if self._consent is None:
+				from platform_core.commercial_consent import CommercialConsent, provider
+
+				self._consent = CommercialConsent(frappe.db, provider)
+			if not self._consent.allows_email(recipient):
+				return "IYS_CONSENT_REQUIRED"
+		return None
 
 	def deliver(
 		self,
@@ -421,13 +442,17 @@ class NotificationDispatcher:
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
-		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
+		commercial = message_class == COMMERCIAL or event_kind in COMMERCIAL_EVENT_TYPES
+		if reason := self._blocked_reason(recipient, record, commercial):
+			if reason == "IYS_CONSENT_REQUIRED":
+				frappe.logger().info(reason)
 			return NotificationDelivery(
 				recipient=recipient,
 				event_key=clean_key,
 				event_type=event_kind,
 				queue=selected_queue,
 				allowed_channels=(),
+				reason_code=reason,
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
@@ -444,7 +469,7 @@ class NotificationDispatcher:
 				locale=DEFAULT_LOCALE,
 			)
 		if refused := self._quiet_hours_refusal(
-			recipient, clean_key, event_kind, selected_queue, permitted, message_class
+			recipient, clean_key, event_kind, selected_queue, permitted, commercial
 		):
 			return refused
 		locale = self._locale_resolver(recipient)
@@ -497,13 +522,17 @@ class NotificationDispatcher:
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
-		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
+		commercial = message_class == COMMERCIAL or event_kind in COMMERCIAL_EVENT_TYPES
+		if reason := self._blocked_reason(recipient, record, commercial):
+			if reason == "IYS_CONSENT_REQUIRED":
+				frappe.logger().info(reason)
 			return NotificationDelivery(
 				recipient=recipient,
 				event_key=clean_key,
 				event_type=event_kind,
 				queue=selected_queue,
 				allowed_channels=(),
+				reason_code=reason,
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
@@ -520,7 +549,7 @@ class NotificationDispatcher:
 				locale=DEFAULT_LOCALE,
 			)
 		if refused := self._quiet_hours_refusal(
-			recipient, clean_key, event_kind, selected_queue, permitted, message_class
+			recipient, clean_key, event_kind, selected_queue, permitted, commercial
 		):
 			return refused
 		delivery_id = self._id_builder(clean_key, recipient)
@@ -536,7 +565,7 @@ class NotificationDispatcher:
 			event_type=event_kind,
 			record=record,
 			channels=target_channels,
-			message_class=message_class,
+			message_class=COMMERCIAL if commercial else TRANSACTIONAL,
 		)
 		return NotificationDelivery(
 			recipient=recipient,
@@ -555,14 +584,16 @@ class NotificationDispatcher:
 		event_kind: str,
 		queue: str,
 		permitted: tuple[str, ...],
-		message_class: str,
+		commercial: bool,
 	) -> NotificationDelivery | None:
-		"""Refuse a commercial message in the recipient's local quiet hours (CC-P308)."""
-		if message_class != COMMERCIAL:
+		"""Refuse a commercial message in the recipient's local quiet hours (CC-P308).
+
+		Nothing is scheduled. The refusal carries `retry_at` and the caller sends again then.
+		"""
+		if not commercial:
 			return None
 		if self._quiet_hours is None:
-			# Fail closed: a commercial message never goes out without the quiet hours check.
-			raise RuntimeError("A quiet hours guard is required to send commercial messages.")
+			self._quiet_hours = QuietHoursGuard()
 		refusal = self._quiet_hours.check(recipient)
 		if refusal is None:
 			return None
@@ -574,6 +605,7 @@ class NotificationDispatcher:
 			allowed_channels=permitted,
 			delivered_channels=(),
 			locale=DEFAULT_LOCALE,
+			reason_code=QUIET_HOURS_REASON,
 			refusal=refusal.to_dict(),
 		)
 
@@ -585,12 +617,17 @@ class NotificationDispatcher:
 		return tuple(channel for channel in permitted if channel in wanted)
 
 
+def _email_blocked(email: str) -> bool:
+	checks = frappe.get_hooks("notification_email_blocked") or ()
+	return any(frappe.get_attr(check)(email) for check in checks)
+
+
 def _default_dispatcher() -> NotificationDispatcher:
 	site_conf = getattr(frappe, "conf", None) or {}
 	has_perm = getattr(frappe, "has_permission", lambda *_args, **_kwargs: True)
 	enqueue_fn = getattr(frappe, "enqueue", None)
 	return NotificationDispatcher(
-		preferences=ChannelPreferences(frappe.db),
+		preferences=ChannelPreferences(frappe.db, _email_blocked),
 		queue_selector=EventQueueSelector(),
 		in_app_channel=FrappeInAppChannel(frappe.db),
 		email_channel=FrappeEmailChannel(frappe.db, frappe.sendmail),
@@ -618,7 +655,7 @@ def deliver_notification(
 ) -> NotificationDelivery:
 	"""Deliver a localized notification across the channels permitted by the recipient.
 
-	A commercial message (`message_class="commercial"`) is refused in the recipient's local quiet
+	A commercial message (`message_class="commercial"` or a commercial event type) is refused in the recipient's local quiet
 	hours. The refusal carries `retry_at` in UTC (CC-P308).
 	"""
 	return _default_dispatcher().deliver(
@@ -692,15 +729,16 @@ def send_commercial_notification(
 ) -> NotificationDelivery:
 	"""Queue a commercial email unless the recipient's local quiet hours forbid it (CC-P308).
 
-	A refused delivery has `refusal_reason` "QUIET_HOURS" and `retry_at`, the first allowed
-	instant in UTC. Nothing is scheduled. The caller sends again at or after `retry_at`.
+	The commercial consent check of the dispatcher runs first. A send in the quiet hours has
+	`reason_code` "QUIET_HOURS" and `retry_at`, the first allowed instant in UTC. Nothing is
+	scheduled. The caller sends again at or after `retry_at`.
 	"""
 	return deliver_notification(
 		recipient=recipient,
 		event_key=event_key,
 		notification=notification,
 		args=args,
-		event_type=event_type,
+		event_type=event_type or COMMERCIAL,
 		record=record,
 		channels=(EMAIL_CHANNEL,),
 		message_class=COMMERCIAL,
