@@ -9,6 +9,10 @@ info:
     and unread count do not change. Frappe's mark_as_read endpoint is replaced
     through override_whitelisted_methods, so the desk uses the same rule.
     Refusal texts use the translation context platform_core.notification.
+    CC-P244 adds the merged list and "mark all as read". The list joins the
+    member's rows with the notifications that Press keeps for this site. Press
+    is read with a server-owned service token. When Press does not answer, the
+    list holds only this site's rows.
 x-implementation-status: implemented
 security:
   - session: []
@@ -79,6 +83,117 @@ paths:
                   message:
                     type: integer
                     minimum: 0
+        '403':
+          description: No session.
+  /platform_core.notification_inbox.list_notifications:
+    get:
+      operationId: listOwnNotificationsWithPress
+      summary: The signed-in member's notifications and this site's Press notifications
+      description: >-
+        Returns the signed-in member's Notification Log rows and the Press
+        notifications of this site in one list, newest first. Rows of other
+        members are never read. The server reads Press at
+        press.api.notifications.get_notifications on the server-owned
+        press_subscription_url. It sends the server-owned service token
+        press_notification_token as a Bearer header, the site name in
+        X-Press-Site and the member in for_user. Press records for another
+        member are dropped. Press gets at most 3 seconds. When Press does not
+        answer, answers with an error or sends a malformed body, the list holds
+        only this site's rows and press_available is false. A caller without a
+        session receives 403. The endpoint changes nothing.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Most items to return. The default is 20. Values above 100 become 100.
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+      responses:
+        '200':
+          description: The merged list, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: object
+                    required: [notifications, press_available]
+                    properties:
+                      press_available:
+                        type: boolean
+                        description: True when Press answered and its notifications are in the list.
+                      notifications:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          required: [name, source, subject, read, creation]
+                          properties:
+                            name:
+                              type: string
+                              description: Notification Log name, or "press:" and the Press record name.
+                            source:
+                              type: string
+                              enum: [tenant, press]
+                              description: Where the notification comes from.
+                            subject:
+                              type: string
+                              description: Short text of the notification.
+                            type:
+                              type: [string, 'null']
+                              description: Notification type.
+                            document_type:
+                              type: [string, 'null']
+                              description: Linked document type of a tenant row.
+                            document_name:
+                              type: [string, 'null']
+                              description: Linked document name of a tenant row.
+                            from_user:
+                              type: [string, 'null']
+                              description: Sender of a tenant row.
+                            read:
+                              type: integer
+                              enum: [0, 1]
+                              description: 1 when the notification is read.
+                            creation:
+                              type: string
+                              description: Creation time in the site time zone, YYYY-MM-DD HH:MM:SS.
+        '403':
+          description: No session.
+        '417':
+          description: The limit is not a whole number.
+  /platform_core.notification_inbox.mark_all_as_read:
+    post:
+      x-frappe-original: [frappe.desk.doctype.notification_log.notification_log.mark_all_as_read]
+      operationId: markAllOwnNotificationsAsRead
+      summary: Mark every notification of the signed-in member as read
+      description: >-
+        Frappe puts this function in place of
+        frappe.desk.doctype.notification_log.notification_log.mark_all_as_read,
+        so the desk uses the same rule. Every unread Notification Log row of
+        the signed-in member becomes read. Rows of other members do not change.
+        Press notifications keep their read state in Press. A caller without a
+        session receives 403. While the site is read only the endpoint changes
+        nothing and returns no message.
+      responses:
+        '200':
+          description: All rows are read. The reply holds the member's new unread count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: object
+                    required: [unread]
+                    properties:
+                      unread:
+                        type: integer
+                        minimum: 0
+                        description: Unread notification count of the signed-in member.
         '403':
           description: No session.
 components:

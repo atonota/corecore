@@ -1552,6 +1552,24 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-191). Frappe Desk calls the original notification_log.mark_as_read path; only the member's own row is marked."
     },
     {
+      "route": "/api/method/platform_core.notification_inbox.list_notifications",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P244 merged list of the signed-in member's rows and this site's Press notifications (contracts/platform_core-notifications.openapi.yaml). Press is read with the server-owned service token. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.notification_inbox.mark_all_as_read",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "override",
+      "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
+    },
+    {
       "route": "/api/method/platform_core.notification_inbox.unread_count",
       "methods": [
         "GET"

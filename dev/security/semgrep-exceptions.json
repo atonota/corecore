@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "38ed13c014a7ae62b22f20b5c4cfb72865a54069ebfa61ccd13814b31d39c580",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur. 26 Aralık 2026, CC-P244: notification_inbox.py iki yeni uç aldı. list_notifications ve mark_all_as_read önce misafiri reddeder. İki uç yalnız oturumdaki üyenin satırlarını okur ya da işaretler. Press okuması sunucu ayarındaki servis belirteciyle yapılır. hooks.py yeni yönlendirmeyi ekledi. Eski satırlar kaydı. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -754,20 +754,32 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/notification_inbox.py",
-          "line": 36,
+          "line": 52,
           "reason": "Server-side delivery helper, not an endpoint. It writes one Notification Log row for the named member (CC-191)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/notification_inbox.py",
-          "line": 93,
+          "line": 276,
           "reason": "Refuses Guest, then marks a Notification Log row only when its for_user is the signed-in member. Another member's row and a missing row get the same refusal (CC-191)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/notification_inbox.py",
-          "line": 102,
+          "line": 285,
           "reason": "Refuses Guest and counts only the signed-in member's own Notification Log rows (CC-191)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 291,
+          "reason": "Refuses Guest, then reads only the signed-in member's own Notification Log rows. Press is read with the server-owned service token and Press records for another member are dropped (CC-P244)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/notification_inbox.py",
+          "line": 298,
+          "reason": "Refuses Guest, then marks only the signed-in member's own Notification Log rows as read (CC-P244)."
         },
         {
           "rule": "frappe-missing-permission",

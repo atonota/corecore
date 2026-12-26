@@ -1521,6 +1521,7 @@ The row has more cells than the header.,Satırda başlıktan fazla hücre var.,
 "{0} must be one of: {1}.","{0} alanına şunlardan birini yazın: {1}.",
 You can mark only your own notification as read.,Yalnız kendi bildiriminizi okundu yapabilirsiniz.,platform_core.notification
 Sign in to see your notifications.,Bildirimlerinizi görmek için giriş yapın.,platform_core.notification
+The notification limit must be a whole number.,Bildirim sınırı tam sayı olmalı.,platform_core.notification
 This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platform_core.identity
 You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
