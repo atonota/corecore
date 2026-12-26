@@ -1507,6 +1507,15 @@
       "evidence": "CC-187: System Manager triggers delivery to the configured site receiver. No panel client."
     },
     {
+      "route": "/api/method/platform_core.api.access.verify_audit_chain",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P227: System Manager verifies the exported audit hash chain by hand. Hand-started command and HTTP endpoint; no panel client."
+    },
+    {
       "route": "/api/method/platform_core.api.domains.confirm_domain_verification",
       "methods": [
         "POST"

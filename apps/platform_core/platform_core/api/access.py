@@ -175,3 +175,28 @@ def list_ai_action_logs(
 			permission_log.InvalidInput,
 		)
 	return ai_action_log.list_ai_action_logs(target_doctype, target_name, decision, start, page_length)
+
+
+@frappe.whitelist(methods=["POST"])
+def verify_audit_chain(events: object = None) -> dict:
+	"""Verify the SHA-256 hash chain of exported audit history records by hand (CC-P227)."""
+	frappe.only_for("System Manager")
+	if not frappe.has_permission("Permission Log", "read"):
+		frappe.throw(_("No permission to read this document type."), frappe.PermissionError)
+	unknown = sorted(set(frappe.form_dict) - {"events", "cmd"})
+	if unknown:
+		frappe.throw(
+			_("Unknown field: {0}", context="platform_core.access").format(", ".join(unknown)),
+			permission_log.InvalidInput,
+		)
+	parsed_events = events
+	if isinstance(events, str):
+		try:
+			parsed_events = frappe.parse_json(events)
+		except ValueError:
+			frappe.throw(
+				_("events must be a list of audit event objects.", context="platform_core.access"),
+				permission_log.InvalidInput,
+			)
+	with filelock("audit_delivery"):
+		return audit_delivery.AuditDelivery(frappe).verify(parsed_events)

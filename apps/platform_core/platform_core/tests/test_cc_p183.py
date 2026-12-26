@@ -135,9 +135,18 @@ def _command_module():
 	bench = _module(
 		"frappe.commands", pass_context=lambda function: function, get_site=lambda context: context.sites[0]
 	)
+	sync = _module("frappe.utils.synchronization", filelock=lambda _key: contextlib.nullcontext())
 	spec = importlib.util.spec_from_file_location("platform_core_commands_cc_p183", PACKAGE / "commands.py")
 	module = importlib.util.module_from_spec(spec)
-	with patch.dict(sys.modules, {"click": click, "frappe.commands": bench, "frappe": _module("frappe")}):
+	with patch.dict(
+		sys.modules,
+		{
+			"click": click,
+			"frappe.commands": bench,
+			"frappe.utils.synchronization": sync,
+			"frappe": _module("frappe"),
+		},
+	):
 		spec.loader.exec_module(module)
 	return module
 
@@ -259,7 +268,7 @@ class TestCCP183ActiveMembershipList(SiteTest):
 	def test_bench_command_writes_the_same_list_to_a_private_file(self):
 		commands = _command_module()
 		names = [command.name for command in commands.commands]
-		self.assertEqual(names, ["export-organization-memberships"])
+		self.assertIn("export-organization-memberships", names)
 		folder = tempfile.TemporaryDirectory()
 		self.addCleanup(folder.cleanup)
 		path = os.path.join(folder.name, "memberships.json")

@@ -2482,6 +2482,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.access.verify_audit_chain",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.domains.confirm_domain_verification",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/domains.py",

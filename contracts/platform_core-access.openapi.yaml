@@ -406,12 +406,23 @@ paths:
     post:
       tags: [role-permissions]
       operationId: deliverAuditEvents
-      summary: Send up to ten Permission Log events in creation and name order.
+      summary: Send up to ten chained audit history events in creation, type and name order (CC-187, CC-P227).
       description: |
-        A System Manager with read access calls this without parameters. The site setting
-        audit_delivery_url selects the HTTPS receiver. Each POST carries only name, creation,
-        for_doctype and status. Deduplicate by name within the site. Only a 2xx response
-        advances the site's checkpoint. Retry after a failure to resume delivery.
+        A System Manager with read access across the site's audit history types calls this by hand
+        without parameters. No scheduled job invokes it. The site setting `audit_delivery_url`
+        selects the HTTPS receiver.
+
+        Events are collected across every audit document type declared by `platform_core.audit_history`
+        (`Activity Log`, `Access Log`, `Permission Log`, `Version`, `PLT Role Change`,
+        `PLT AI Action Log`, `PLT Terms Acceptance` and module-declared `audit_history_doctypes`)
+        in strict `(creation, doctype, name)` order. Sensitive personal and raw-content fields stay out.
+
+        Each POST carries `doctype`, `name`, `creation`, the allowlisted structural fields of that
+        audit type, a 1-based `sequence`, `previous_digest` (64 lowercase hex zeros for the first
+        event, or the SHA-256 `digest` of the preceding event) and `digest` (SHA-256 over the
+        canonical JSON of the event without `digest`). Only a 2xx response records the event in the
+        site's delivery chain and advances the checkpoint. Retry after an interruption to resume from
+        the first unconfirmed event without skipping records.
       security:
         - frappeSession: []
       responses:
@@ -432,7 +443,55 @@ paths:
         "401":
           description: Session expired.
         "403":
-          description: The caller cannot export permission logs.
+          description: The caller cannot export audit history records.
+
+  /platform_core.api.access.verify_audit_chain:
+    post:
+      tags: [role-permissions]
+      operationId: verifyAuditChain
+      summary: Verify the SHA-256 hash chain of exported audit records by hand (CC-P227).
+      description: |
+        A System Manager with read access across the site's audit history types calls this by hand.
+        No scheduled job invokes it; the same check is also available through the `verify-audit-chain`
+        bench command. The operation writes no record.
+
+        When `events` is omitted, the endpoint verifies the site's recorded exported audit chain
+        against the current audit history records in `(creation, doctype, name)` order. When `events`
+        is given, it verifies the SHA-256 chain links (`sequence`, `previous_digest` and `digest`) of
+        that exported list and cross-checks against the site's recorded delivery chain when present.
+        If any record was altered, deleted or inserted out of order, `valid` is `false` and
+        `broken_at` names the exact zero-based `index`, 1-based `sequence`, `doctype`, `name` and
+        failure `reason`. Unknown request fields get 400.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                events:
+                  type: [array, "null"]
+                  description: Optional exported audit events to verify in sequence order.
+                  items: {$ref: "#/components/schemas/ExportedAuditEvent"}
+      responses:
+        "200":
+          description: Verification outcome for the audit hash chain.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/AuditChainVerificationReport"}
+        "400":
+          description: Unknown request field or malformed `events` list.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller lacks System Manager and audit read permissions.
   /platform_core.api.access.list_permission_logs:
     get:
       tags: [role-permissions]
@@ -1927,3 +1986,95 @@ components:
         attached_to_name:
           type: [string, "null"]
           description: Target record name when attached to a record.
+
+    ExportedAuditEvent:
+      type: object
+      description: One exported audit history record linked into the site's SHA-256 hash chain (CC-P227).
+      required: [doctype, name, creation, sequence, previous_digest, digest]
+      additionalProperties: true
+      properties:
+        doctype:
+          type: string
+          maxLength: 140
+          description: Audit history document type of the record.
+        name:
+          type: string
+          maxLength: 140
+          description: Record identifier within the document type.
+        creation:
+          type: string
+          description: Record creation timestamp as stored on the site.
+        sequence:
+          type: integer
+          minimum: 1
+          description: Monotonic 1-based position of the record in the site's exported audit stream.
+        previous_digest:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+          description: SHA-256 digest of the preceding exported event, or 64 hex zeros for sequence 1.
+        digest:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+          description: SHA-256 digest computed over the canonical JSON of the event excluding `digest`.
+
+    AuditChainBreakLocation:
+      type: object
+      description: Location and cause of the first detected break in an exported audit hash chain.
+      required: [index, sequence, doctype, name, reason, expected_digest, actual_digest]
+      additionalProperties: false
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          description: Zero-based position of the broken record in the verified sequence.
+        sequence:
+          type: integer
+          minimum: 1
+          description: Expected 1-based sequence number at the broken position.
+        doctype:
+          type: [string, "null"]
+          description: Audit document type at the broken position when readable.
+        name:
+          type: [string, "null"]
+          description: Record identifier at the broken position when readable.
+        reason:
+          type: string
+          enum:
+            - malformed_record
+            - chain_truncated
+            - sequence_mismatch
+            - previous_digest_mismatch
+            - digest_mismatch
+            - record_missing
+            - chain_order_mismatch
+            - record_modified
+          description: Machine-readable code identifying why the chain broke.
+        expected_digest:
+          type: [string, "null"]
+          description: Expected SHA-256 digest at the broken step when computable.
+        actual_digest:
+          type: [string, "null"]
+          description: Observed SHA-256 digest at the broken step when present.
+
+    AuditChainVerificationReport:
+      type: object
+      description: Verification summary of an exported audit hash chain (CC-P227).
+      required: [valid, checked, head_digest, broken_at]
+      additionalProperties: false
+      properties:
+        valid:
+          type: boolean
+          description: True when every verified link in the audit chain is intact.
+        checked:
+          type: integer
+          minimum: 0
+          description: Number of valid linked records verified before completion or the first break.
+        head_digest:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+          description: SHA-256 digest of the last valid event, or 64 hex zeros when no event was checked.
+        broken_at:
+          oneOf:
+            - $ref: "#/components/schemas/AuditChainBreakLocation"
+            - type: "null"
+          description: Details of the first broken link when `valid` is false, otherwise null.
