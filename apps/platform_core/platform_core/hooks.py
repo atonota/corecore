@@ -27,6 +27,8 @@ before_request = [
 	"platform_core.net.frappe_egress.install",
 	# G-51: the PDF renderer loads no outside address and no local file.
 	"platform_core.net.pdf_guard.install",
+	# CC-P277: regional paper size and lang/dir on the PDF document root.
+	"platform_core.config.pdf_locale.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
@@ -649,6 +651,7 @@ before_job = [
 	"platform_core.net.frappe_egress.install",
 	# G-51: queued print jobs make PDFs too.
 	"platform_core.net.pdf_guard.install",
+	"platform_core.config.pdf_locale.install",
 	# CC-60: a job of a closed module is refused before it starts.
 	"platform_core.shell.app_modules.refuse_closed_module_job",
 ]

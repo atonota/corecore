@@ -5378,5 +5378,23 @@
     "reason": "Test runs the repository's own backup scripts, gpg and sha256sum by a resolved path, with fixed arguments and no shell.",
     "owner": "canli-dagitim",
     "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "apps/platform_core/platform_core/tests/test_cc_p277.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "CC-P277 live font check starts the Chrome binary named by CC_P277_CHROME inside a test container.",
+    "owner": "cc-p277",
+    "ignoreUntil": "2027-06-30"
+  },
+  {
+    "rule": "B603",
+    "file": "apps/platform_core/platform_core/tests/test_cc_p277.py",
+    "code": "subprocess.run(",
+    "statementSha256": "bb4cdc43f62d79409795328ff2a9c0590d0f2d0e040e2ddcdae9eae6ca85ec66",
+    "reason": "Fixed argv without a shell: the Chrome path from CC_P277_CHROME and two temporary file paths. The test is skipped without that variable.",
+    "owner": "cc-p277",
+    "ignoreUntil": "2027-06-30"
   }
 ]

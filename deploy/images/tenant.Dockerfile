@@ -9,6 +9,22 @@ USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur tesseract-ocr-eng nftables \
     && rm -rf /var/lib/apt/lists/*
+# Fonts for PDF text in Latin, Arabic, Hebrew and CJK scripts (CC-P277). License: OFL-1.1.
+# fonts-noto-core holds Noto Sans, Noto Sans Arabic and Noto Sans Hebrew. fonts-noto-cjk holds
+# Noto Sans CJK. Chrome finds them through fontconfig. tenant-fonts.conf puts them before the
+# DejaVu fonts of the base image. The build stops if a family is missing or not chosen.
+COPY --chmod=0644 deploy/images/tenant-fonts.conf /etc/fonts/local.conf
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/* \
+    && fc-cache -f \
+    && for family in NotoSans-Regular NotoSansArabic-Regular NotoSansHebrew-Regular NotoSansCJK-Regular; do \
+        fc-list : file | grep -q "/$family\." || { echo "missing font $family" >&2; exit 1; }; \
+    done \
+    && for script in en:NotoSans-Regular ar:NotoSansArabic-Regular he:NotoSansHebrew-Regular ja:NotoSansCJK-Regular; do \
+        fc-match -f "%{file}" "sans-serif:lang=${script%%:*}" | grep -q "/${script#*:}\." \
+            || { echo "sans-serif for ${script%%:*} is not ${script#*:}" >&2; exit 1; }; \
+    done
 COPY --chmod=0644 deploy/images/tenant-egress.py /usr/local/lib/tenant-egress.py
 USER frappe
 COPY --chown=1000:0 libs/oidc_verify /tmp/oidc_verify

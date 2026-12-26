@@ -24,3 +24,4 @@
 !deploy/
 !deploy/images/
 !deploy/images/tenant-egress.py
+!deploy/images/tenant-fonts.conf
