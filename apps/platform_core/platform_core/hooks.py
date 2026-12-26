@@ -96,7 +96,10 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
+after_app_install = ["platform_core.setup.support.ensure_fields"]
+
 after_install = [
+	"platform_core.setup.support.ensure_fields",
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
@@ -123,6 +126,7 @@ before_migrate = [
 	"platform_core.shell.approved_extensions.keep_approved_versions",
 ]
 after_migrate = [
+	"platform_core.setup.support.ensure_fields",
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",

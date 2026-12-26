@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: MIT
+"""Customer support on a tenant site with the optional Helpdesk app."""
+
+from typing import Protocol
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+
+from platform_core import __version__
+from platform_core.idempotency.core import idempotent
+from platform_core.identity.site_membership import active_membership, site_organization
+
+TICKET = "HD Ticket"
+SUMMARY = ("name", "subject", "status")
+
+
+class TicketStore(Protocol):
+	def create(self, data: dict) -> Document: ...
+	def list_tickets(self, filters: dict) -> list[dict]: ...
+
+
+class Helpdesk:
+	def create(self, data: dict) -> Document:
+		return frappe.get_doc({"doctype": TICKET, **data}).insert()
+
+	def list_tickets(self, filters: dict) -> list[dict]:
+		# Keep Helpdesk's record permissions in addition to the tenant filters.
+		return frappe.get_list(TICKET, filters=filters, fields=list(SUMMARY), page_length=0)
+
+
+def _scope() -> dict:
+	company = site_organization()
+	site = frappe.local.site
+	if not site or not company or not active_membership(frappe.session.user, company):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if "helpdesk" not in frappe.get_installed_apps():
+		frappe.throw(_("Support is unavailable on this site."))
+	return {"custom_platform_company": company, "custom_platform_site": site}
+
+
+def _summary(ticket: Document) -> dict:
+	if ticket.doctype != TICKET or any(
+		getattr(ticket, key, None) != value for key, value in _scope().items()
+	):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	return {field: getattr(ticket, field) for field in SUMMARY}
+
+
+class SupportService:
+	def __init__(self, store: TicketStore):
+		self.store = store
+
+	def create(self, subject: str, description: str) -> Document:
+		if not all(isinstance(value, str) and value.strip() for value in (subject, description)):
+			frappe.throw(_("Enter a subject and a description."))
+		return self.store.create(
+			{
+				**_scope(),
+				"subject": subject.strip(),
+				"description": description.strip(),
+				"raised_by": frappe.session.user,
+				"custom_platform_version": __version__,
+			}
+		)
+
+	def list_tickets(self) -> list[dict]:
+		return self.store.list_tickets(_scope())
+
+
+@frappe.whitelist(methods=["POST"])
+@idempotent(permission=_scope, render=_summary)
+def create_ticket(subject: str, description: str) -> Document:
+	return SupportService(Helpdesk()).create(subject, description)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_tickets() -> list[dict]:
+	return SupportService(Helpdesk()).list_tickets()

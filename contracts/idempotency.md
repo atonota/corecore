@@ -291,11 +291,11 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kullanıcı daveti: daveti geri alma | `press_tr.api.team.cancel_invitation` | hedef durum | hayır | gerekmez | gerekmez | planlanan |
 | Kullanıcı daveti: üyeyi çıkarma | `press_tr.api.identity.remove_team_member` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kurum kapanışı: erişimi durdurma | `press_tr.api.identity.close_organization` | hedef durum | hayır | gerekmez | gerekmez | var |
-| Destek kaydı: kayıt açma | `platform_core.api.support.create_ticket` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
+| Destek kaydı: kayıt açma | `platform_core.api.support.create_ticket` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Destek kaydı: yanıt yazma | `platform_core.api.support.add_reply` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Destek kaydı: dosya parçası yükleme | `platform_core.api.support.upload_attachment_chunk` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Destek kaydı: kaydı düzenleme | `platform_core.api.support.update_ticket` | sürümlü düzenleme | hayır | gerekmez | gerekir | planlanan |
-| Destek kaydı: kayıtları görme | `platform_core.api.support.list_tickets` | okuma | hayır | gerekmez | gerekmez | planlanan |
+| Destek kaydı: kayıtları görme | `platform_core.api.support.list_tickets` | okuma | hayır | gerekmez | gerekmez | var |
 | Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
 | Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
 
