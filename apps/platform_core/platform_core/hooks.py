@@ -23,6 +23,8 @@ before_request = [
 	"platform_core.shell.app_modules.guard_closed_module_request",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
+	# CC-P215: a linked user who has not accepted the current terms gets 403 on the panel and the API.
+	"platform_core.identity.terms_acceptance.check_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
 	"platform_core.net.frappe_egress.install",
 	# G-51: the PDF renderer loads no outside address and no local file.
@@ -49,6 +51,8 @@ auth_hooks = [
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	"platform_core.config.desk_policy.after_auth",
+	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
+	"platform_core.identity.terms_acceptance.check_request",
 	# White label (AJA-5427): a guest who comes through the edge gets no answer from the probe.
 	"platform_core.config.guest_probe.after_auth",
 ]
@@ -223,6 +227,9 @@ user_data_fields = [
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
 	"platform_core.api.auth.get_csrf_token",
+	# CC-P215: a panel account reads and accepts the current terms. The subject comes from the session.
+	"platform_core.identity.terms_acceptance.current_terms",
+	"platform_core.identity.terms_acceptance.accept_terms",
 	# `atonota_login` reads (AJA-459). The server takes the person from the session, never from the request.
 	"platform_core.api.auth.list_login_providers",
 	"platform_core.api.auth.list_linked_accounts",

@@ -2576,6 +2576,30 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.identity.terms_acceptance.accept_terms",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/terms_acceptance.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.identity.terms_acceptance.current_terms",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/terms_acceptance.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [

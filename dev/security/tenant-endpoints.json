@@ -1146,6 +1146,24 @@
       "evidence": "System Manager only. The operator reads it by hand for atonota-login compare-memberships (CC-P183). No panel call."
     },
     {
+      "route": "/api/method/platform_core.identity.terms_acceptance.accept_terms",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P215: the terms acceptance screen of the panel will call it. The screen is not in this repository yet. The terms gate leaves this call open."
+    },
+    {
+      "route": "/api/method/platform_core.identity.terms_acceptance.current_terms",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P215: the terms acceptance screen of the panel will call it. The screen is not in this repository yet. The terms gate leaves this call open."
+    },
+    {
       "route": "/api/method/platform_core.identity.login_policy.custom",
       "methods": [
         "GET",

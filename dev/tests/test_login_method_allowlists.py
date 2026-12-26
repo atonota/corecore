@@ -126,6 +126,9 @@ EXPECTED = {
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,
     # CC-P183: the operator reads the active memberships for the comparison command.
     "platform_core.identity.enterprise_sync.active_memberships": ADMIN,
+    # CC-P215: the panel reads and accepts the current terms. The terms gate leaves both open.
+    "platform_core.identity.terms_acceptance.current_terms": PANEL,
+    "platform_core.identity.terms_acceptance.accept_terms": PANEL,
     **{f"platform_core.identity.login_policy.{name}": CLOSED for name in LOCAL_SIGN_IN_WRAPPERS},
     # Press sign-in and account.
     "press_tr.api.auth.get_login_url": GUEST,
