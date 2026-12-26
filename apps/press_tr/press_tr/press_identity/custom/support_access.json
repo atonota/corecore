@@ -39,6 +39,32 @@
       "read_only": 1,
       "no_copy": 1,
       "default": "0"
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Support Access-custom_ptr_operator_issuer",
+      "dt": "Support Access",
+      "fieldname": "custom_ptr_operator_issuer",
+      "fieldtype": "Data",
+      "length": 255,
+      "label": "Operator Issuer",
+      "description": "Verified Keycloak issuer URL of the support operator who opened this request.",
+      "insert_after": "custom_ptr_consent_version",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Support Access-custom_ptr_operator_subject",
+      "dt": "Support Access",
+      "fieldname": "custom_ptr_operator_subject",
+      "fieldtype": "Data",
+      "length": 255,
+      "label": "Operator Subject",
+      "description": "Verified permanent Keycloak subject identifier of the support operator who opened this request.",
+      "insert_after": "custom_ptr_operator_issuer",
+      "read_only": 1,
+      "no_copy": 1
     }
   ],
   "property_setters": [],

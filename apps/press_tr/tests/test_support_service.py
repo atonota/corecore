@@ -41,17 +41,65 @@ class FakeDocument:
 		return self.previous
 
 
+OPERATOR_ISSUER = "https://login.example.test/realms/platform"
+OPERATOR_SUBJECT = "support-operator-sub-1"
+KEYCLOAK_SID = "kc-session-support-1"
+PRESS_SID = "press-sid-support-1"
+
+
 class SupportServiceTest(unittest.TestCase):
 	def setUp(self):
 		self.framework = ModuleType("frappe")
 		self.framework._ = lambda text, context=None: text
 		self.framework.PermissionError = PermissionError
-		self.framework.session = SimpleNamespace(user="support@example.test")
+		self.framework.session = SimpleNamespace(user="support@example.test", sid=PRESS_SID)
 		self.framework.local = SimpleNamespace(request=SimpleNamespace(path="/app", method="GET"), job=None)
 		self.framework.get_roles = Mock(return_value=["Press Support Agent"])
 		self.framework.get_doc = Mock()
+		self.operator_links = {
+			"support@example.test": {
+				"name": "ptr-link-support-1",
+				"user": "support@example.test",
+				"issuer": OPERATOR_ISSUER,
+				"subject": OPERATOR_SUBJECT,
+			}
+		}
+		self.keycloak_mappings = {
+			"ptr-kc-1": {
+				"name": "ptr-kc-1",
+				"identity_link": "ptr-link-support-1",
+				"keycloak_sid": KEYCLOAK_SID,
+				"press_sid": PRESS_SID,
+			}
+		}
+
+		def db_get_value(doctype, filters, fieldname=None, as_dict=False, **_unused):
+			if doctype == "Team":
+				return "owner@example.test"
+			if doctype == "PTR Identity Link":
+				wanted = filters.get("user") if isinstance(filters, dict) else filters
+				found = self.operator_links.get(wanted)
+				if not found:
+					return None
+				return dict(found) if as_dict else found.get(fieldname)
+			if doctype == "PTR Keycloak Session":
+				mapping = self.keycloak_mappings.get(filters)
+				return mapping.get(fieldname) if mapping else None
+			return None
+
+		def get_all(doctype, filters=None, pluck=None, **_unused):
+			if doctype != "PTR Keycloak Session":
+				return []
+			link_filter = (filters or {}).get("identity_link")
+			return [
+				row["name"]
+				for row in self.keycloak_mappings.values()
+				if not link_filter or row["identity_link"] == link_filter
+			]
+
+		self.framework.get_all = Mock(side_effect=get_all)
 		self.framework.db = SimpleNamespace(
-			get_value=Mock(return_value="owner@example.test"), exists=Mock(return_value=False)
+			get_value=Mock(side_effect=db_get_value), exists=Mock(return_value=False)
 		)
 		self.targets = {
 			name: object()
@@ -72,6 +120,11 @@ class SupportServiceTest(unittest.TestCase):
 		frappe_utils = ModuleType("frappe.utils")
 		frappe_utils.get_datetime = lambda moment: moment
 		frappe_utils.now_datetime = lambda: NOW
+		frappe_password = ModuleType("frappe.utils.password")
+		frappe_password.get_decrypted_password = (
+			lambda _dt, mapping_name, field: self.keycloak_mappings[mapping_name][field]
+		)
+		frappe_utils.password = frappe_password
 		frappe_handler = ModuleType("frappe.handler")
 		frappe_handler.logout = object()
 		press_utils = ModuleType("press.utils")
@@ -81,6 +134,7 @@ class SupportServiceTest(unittest.TestCase):
 			{
 				"frappe": self.framework,
 				"frappe.utils": frappe_utils,
+				"frappe.utils.password": frappe_password,
 				"frappe.handler": frappe_handler,
 				"press": ModuleType("press"),
 				"press.utils": press_utils,
@@ -99,6 +153,8 @@ class SupportServiceTest(unittest.TestCase):
 			custom_ptr_approved_by="owner@example.test",
 			custom_ptr_approved_at=NOW,
 			custom_ptr_consent_version=1,
+			custom_ptr_operator_issuer=OPERATOR_ISSUER,
+			custom_ptr_operator_subject=OPERATOR_SUBJECT,
 		)
 		values.update(changes)
 		doc = FakeDocument(values)
@@ -161,12 +217,27 @@ class SupportServiceTest(unittest.TestCase):
 			self.service.site_status("consent-1")
 
 	def test_approval_is_stamped_by_server_after_customer_validation(self):
+		pending = FakeDocument(request())
+		self.service.validate_support_access(pending)
+		self.assertEqual(pending.custom_ptr_operator_issuer, OPERATOR_ISSUER)
+		self.assertEqual(pending.custom_ptr_operator_subject, OPERATOR_SUBJECT)
 		self.framework.session.user = "owner@example.test"
-		doc = FakeDocument(accepted(), FakeDocument(request()))
+		doc = FakeDocument(
+			accepted(
+				custom_ptr_operator_issuer=OPERATOR_ISSUER,
+				custom_ptr_operator_subject=OPERATOR_SUBJECT,
+			),
+			pending,
+		)
 		self.service.validate_support_access(doc)
 		self.assertEqual(doc.custom_ptr_approved_by, "owner@example.test")
 		self.assertEqual(doc.custom_ptr_approved_at, NOW)
 		self.assertEqual(doc.custom_ptr_consent_version, 1)
+
+	def test_forged_operator_issuer_or_subject_is_rejected(self):
+		for forged_field in ("custom_ptr_operator_issuer", "custom_ptr_operator_subject"):
+			with self.subTest(forged_field=forged_field), self.assertRaises(PermissionError):
+				self.service.validate_support_access(FakeDocument(request(**{forged_field: "forged"})))
 
 	def test_ignore_permissions_cannot_bypass_customer_approval(self):
 		self.framework.session.user = "Administrator"

@@ -16,7 +16,7 @@ SESSION_PREFIX = "ptr_support_session:"
 SECRET_BYTES = 32
 MIN_SECRET_LENGTH = 40
 MAX_SECRET_LENGTH = 128
-BINDING_FIELDS = ("consent", "site", "actor", "team")
+BINDING_FIELDS = ("consent", "site", "actor", "team", "keycloak_sid")
 
 
 def new_secret() -> str:
@@ -29,8 +29,14 @@ def storage_key(prefix: str, secret: Any) -> str:
 	return prefix + hashlib.sha256(secret.encode()).hexdigest()
 
 
-def binding(*, consent: str, site: str, actor: str, team: str) -> dict[str, str]:
-	return {"consent": consent, "site": site, "actor": actor, "team": team}
+def binding(*, consent: str, site: str, actor: str, team: str, keycloak_sid: str) -> dict[str, str]:
+	return {
+		"consent": consent,
+		"site": site,
+		"actor": actor,
+		"team": team,
+		"keycloak_sid": keycloak_sid,
+	}
 
 
 def match(record: Any, *, site: str) -> dict[str, str]:

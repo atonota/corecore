@@ -1,7 +1,9 @@
 """Persist customer consent and expose only a bounded support read operation."""
 
+from dataclasses import dataclass
 import json
 from html import escape
+from typing import Any
 
 import frappe
 from frappe import _
@@ -11,6 +13,11 @@ from press_tr.support import tenant_session
 from press_tr.support.policy import ConsentDenied, authorize, validate_change
 
 APPROVAL_FIELDS = ("custom_ptr_approved_by", "custom_ptr_approved_at", "custom_ptr_consent_version")
+OPERATOR_FIELDS = ("custom_ptr_operator_issuer", "custom_ptr_operator_subject")
+IDENTITY_LINK_DOCTYPE = "PTR Identity Link"
+SESSION_MAPPING_DOCTYPE = "PTR Keycloak Session"
+SESSION_MAPPING_PAGE_SIZE = 100
+MAX_IDENTITY_CLAIM_LENGTH = 255
 API_METHODS = (
 	"press_tr.api.support.request_access",
 	"press_tr.api.support.approve_access",
@@ -33,6 +40,101 @@ def _name(name: str) -> None:
 		deny()
 
 
+def _clean_claim(raw_claim: Any) -> str:
+	if not isinstance(raw_claim, str):
+		deny()
+	trimmed = raw_claim.strip()
+	if (
+		not trimmed
+		or len(trimmed) > MAX_IDENTITY_CLAIM_LENGTH
+		or any(ord(ch) < 32 or ord(ch) == 127 for ch in trimmed)
+	):
+		deny()
+	return trimmed
+
+
+def _read_mapping_field(container: Any, field: str) -> Any:
+	if isinstance(container, dict):
+		return container.get(field)
+	return getattr(container, field, None)
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedOperatorIdentity:
+	"""Verified Keycloak identity link of one support operator on Press."""
+
+	link_name: str
+	user: str
+	issuer: str
+	subject: str
+
+
+class PressOperatorIdentityReader:
+	"""Reads verified operator `iss`, `sub` and Keycloak session IDs from an injected runtime."""
+
+	def __init__(self, runtime: Any = None) -> None:
+		self._runtime = runtime
+
+	def _active_runtime(self) -> Any:
+		return frappe if self._runtime is None else self._runtime
+
+	def resolve_operator(self, user: str) -> VerifiedOperatorIdentity:
+		if not isinstance(user, str) or not user or user in {"Guest", "Administrator"}:
+			deny()
+		active = self._active_runtime()
+		link = active.db.get_value(
+			IDENTITY_LINK_DOCTYPE,
+			{"user": user},
+			["name", "user", "issuer", "subject"],
+			as_dict=True,
+		)
+		if link is None or (not isinstance(link, dict) and not hasattr(link, "issuer")):
+			deny()
+		linked_user = _read_mapping_field(link, "user")
+		if linked_user != user:
+			deny()
+		link_name = _clean_claim(_read_mapping_field(link, "name"))
+		issuer = _clean_claim(_read_mapping_field(link, "issuer"))
+		subject = _clean_claim(_read_mapping_field(link, "subject"))
+		return VerifiedOperatorIdentity(
+			link_name=link_name,
+			user=user,
+			issuer=issuer,
+			subject=subject,
+		)
+
+	def resolve_keycloak_session(self, link_name: str) -> str:
+		from frappe.utils import password
+
+		active = self._active_runtime()
+		press_sid = getattr(getattr(active, "session", None), "sid", None)
+		if not isinstance(press_sid, str) or not press_sid or press_sid == "Guest":
+			deny()
+		filters: dict[str, Any] = {"identity_link": link_name}
+		while mapping_names := active.get_all(
+			SESSION_MAPPING_DOCTYPE,
+			filters=filters,
+			pluck="name",
+			order_by="name asc",
+			limit=SESSION_MAPPING_PAGE_SIZE,
+		):
+			for mapping_name in mapping_names:
+				if password.get_decrypted_password(SESSION_MAPPING_DOCTYPE, mapping_name, "press_sid") == press_sid:
+					keycloak_sid = active.db.get_value(
+						SESSION_MAPPING_DOCTYPE, mapping_name, "keycloak_sid"
+					)
+					return _clean_claim(keycloak_sid)
+			if len(mapping_names) < SESSION_MAPPING_PAGE_SIZE:
+				break
+			filters = {**filters, "name": [">", mapping_names[-1]]}
+		deny()
+		return ""
+
+
+def _operator_reader() -> PressOperatorIdentityReader:
+	return PressOperatorIdentityReader()
+
+
 def _record(doc) -> dict:
 	record = doc.as_dict()
 	for field in ("access_allowed_till", "custom_ptr_approved_at"):
@@ -52,6 +154,12 @@ def validate_support_access(doc, method=None) -> None:
 		old = previous.get(field) if previous else None
 		if doc.get(field) not in (old, None, "", 0) or (old and doc.get(field) != old):
 			deny()
+	for field in OPERATOR_FIELDS:
+		if previous is None:
+			if doc.get(field) not in (None, ""):
+				deny()
+		elif doc.get(field) != previous.get(field):
+			deny()
 	try:
 		validate_change(
 			_record(doc),
@@ -62,6 +170,10 @@ def validate_support_access(doc, method=None) -> None:
 		)
 	except (ConsentDenied, TypeError, ValueError):
 		deny()
+	if previous is None:
+		operator_identity = _operator_reader().resolve_operator(frappe.session.user)
+		doc.custom_ptr_operator_issuer = operator_identity.issuer
+		doc.custom_ptr_operator_subject = operator_identity.subject
 	if previous and previous.status == "Pending" and doc.status == "Accepted":
 		doc.custom_ptr_approved_by = frappe.session.user
 		doc.custom_ptr_approved_at = now_datetime()
@@ -90,6 +202,8 @@ def _audit(doc, event: str) -> None:
 					"requested_by": doc.requested_by,
 					"requested_team": doc.requested_team,
 					"target_team": doc.target_team,
+					"operator_issuer": doc.get("custom_ptr_operator_issuer"),
+					"operator_subject": doc.get("custom_ptr_operator_subject"),
 					"resources": [{"site": row.document_name} for row in doc.resources],
 					"administrator": bool(doc.login_as_administrator),
 					"expires_at": str(doc.access_allowed_till) if doc.access_allowed_till else None,
@@ -186,6 +300,11 @@ def _checked_grant(name: str, *, actor: str, team: str, session_check: bool = Fa
 		or not record.get("custom_ptr_approved_at")
 	):
 		deny()
+	stored_issuer = _clean_claim(record.get("custom_ptr_operator_issuer"))
+	stored_subject = _clean_claim(record.get("custom_ptr_operator_subject"))
+	operator_identity = _operator_reader().resolve_operator(actor)
+	if (stored_issuer, stored_subject) != (operator_identity.issuer, operator_identity.subject):
+		deny()
 	try:
 		rows = record.get("resources", [])
 		if len(rows) != 1:
@@ -247,12 +366,21 @@ def _bound_grant(prefix: str, secret, site, *, single_use: bool):
 def open_tenant_session(name: str) -> dict:
 	"""Issue a single-use ticket for the consented site. The opening and its reason are audited first."""
 	team = _support_user()
+	reader = _operator_reader()
+	operator_identity = reader.resolve_operator(frappe.session.user)
+	keycloak_sid = reader.resolve_keycloak_session(operator_identity.link_name)
 	doc, resource = _checked_grant(name, actor=frappe.session.user, team=team)
 	_audit(doc, "tenant_session_opened")
 	ticket = tenant_session.new_secret()
 	frappe.cache.set_value(
 		tenant_session.storage_key(tenant_session.TICKET_PREFIX, ticket),
-		tenant_session.binding(consent=doc.name, site=resource.name, actor=frappe.session.user, team=team),
+		tenant_session.binding(
+			consent=doc.name,
+			site=resource.name,
+			actor=frappe.session.user,
+			team=team,
+			keycloak_sid=keycloak_sid,
+		),
 		expires_in_sec=tenant_session.TICKET_SECONDS,
 	)
 	return {"site": resource.name, "ticket": ticket, "expires_in": tenant_session.TICKET_SECONDS}
@@ -269,7 +397,16 @@ def redeem_tenant_session(ticket: str, site: str) -> dict:
 		bound,
 		expires_in_sec=remaining,
 	)
-	return {"consent": doc.name, "site": resource.name, "expires_in": remaining, "session_key": session_key}
+	return {
+		"consent": doc.name,
+		"consent_version": int(doc.custom_ptr_consent_version),
+		"operator_issuer": _clean_claim(doc.custom_ptr_operator_issuer),
+		"operator_subject": _clean_claim(doc.custom_ptr_operator_subject),
+		"keycloak_session_id": _clean_claim(bound["keycloak_sid"]),
+		"site": resource.name,
+		"expires_in": remaining,
+		"session_key": session_key,
+	}
 
 
 def check_tenant_session(session_key: str, site: str) -> dict:
