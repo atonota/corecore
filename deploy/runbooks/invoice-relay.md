@@ -1,6 +1,6 @@
 # Türkiye sunucusundan e-Belge gönderimi
 
-Hüseyin Cengiz iki sunucuyu ayrı kurar. Her kurulum yalnız kendi şirketimizin faturalarını kabul eder.
+DevOps sorumlusu iki sunucuyu ayrı kurar. Her kurulum yalnız kendi şirketimizin faturalarını kabul eder.
 Ana sistem, gönderimden önce kullanıcının şirket üyeliğini ve fatura iznini denetler.
 Yalnız yetkili fatura uygulaması istemci anahtarını kullanır. Kullanıcı tarayıcısı bu anahtarı almaz.
 
@@ -66,7 +66,7 @@ curl --cacert ca.pem --cert client.pem --key client.key -H 'Content-Type: applic
 
 Sertifika olmadan bağlantı reddedilmelidir. Servis `200` döndürürse ana uygulama makbuzu kaydeder.
 Servis `202` döndürürse fatura diskte bekler. Otomatik gönderim yoktur.
-Hüseyin Cengiz bağlantıyı düzelttikten sonra `pending` değerini `UUID` değişkenine yazar.
+DevOps sorumlusu bağlantıyı düzelttikten sonra `pending` değerini `UUID` değişkenine yazar.
 Ardından şu komutu ana sunucuda çalıştırır.
 
 ```sh

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Single-issuer UBL delivery. Each host owns its database and TLS identities."""
 
 import json

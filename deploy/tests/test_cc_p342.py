@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 import importlib.util
 import socketserver
 import ssl
@@ -15,11 +16,11 @@ relay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(relay)
 
 OWNER = "1234567890"
-KEY = "abcba012-1234-4321-9876-123456789abc"
+INVOICE_UUID = "abcba012-1234-4321-9876-123456789abc"
 INVOICE = f"""<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
  xmlns:c="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
  xmlns:a="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2">
- <c:UUID>{KEY}</c:UUID>
+ <c:UUID>{INVOICE_UUID}</c:UUID>
  <a:AccountingSupplierParty><a:Party><a:PartyIdentification>
  <c:ID schemeID="VKN">{OWNER}</c:ID>
  </a:PartyIdentification></a:Party></a:AccountingSupplierParty>
@@ -123,9 +124,9 @@ class InvoiceRelayTests(unittest.TestCase):
         local = self.server("main", lose_reply)
         self.enterContext(running(local))
         send = self.client("operator", "main", local)
-        self.assertEqual(send(INVOICE), (202, {"pending": KEY}))
+        self.assertEqual(send(INVOICE), (202, {"pending": INVOICE_UUID}))
         self.assertEqual(
-            self.post(b"", "/retry/" + KEY), (200, {"receipt": "receipt-1"})
+            self.post(b"", "/retry/" + INVOICE_UUID), (200, {"receipt": "receipt-1"})
         )
         self.assertEqual(self.calls, [INVOICE])
 
@@ -170,11 +171,13 @@ class InvoiceRelayTests(unittest.TestCase):
     def test_manual_retry_after_outage_and_restart(self):
         port = self.remote.server_port
         self.remote.server_close()
-        self.assertEqual(self.post(INVOICE), (202, {"pending": KEY}))
+        self.assertEqual(self.post(INVOICE), (202, {"pending": INVOICE_UUID}))
         self.assertFalse(self.calls)
         self.enterContext(running(self.server("turkey", self.sign, port)))
         restarted = self.server("main", self.forward)
         self.enterContext(running(restarted))
         retry = self.client("operator", "main", restarted)
-        self.assertEqual(retry(b"", "/retry/" + KEY), (200, {"receipt": "receipt-1"}))
+        self.assertEqual(
+            retry(b"", "/retry/" + INVOICE_UUID), (200, {"receipt": "receipt-1"})
+        )
         self.assertEqual(self.calls, [INVOICE])
