@@ -159,6 +159,9 @@ LOCALE_FIELDS = {
 	"transaction_currency",
 	"billing_country",
 	"measurement_system",
+	"text_direction",
+	"trend_colors",
+	"density_hint",
 	"selected_market",
 	"open_markets",
 }
@@ -171,6 +174,9 @@ LOCALE_MIXED = {
 	"transaction_currency": "EUR",
 	"billing_country": "TR",
 	"measurement_system": "metric",
+	"text_direction": "ltr",
+	"trend_colors": {"increase": "green", "decrease": "red"},
+	"density_hint": "comfortable",
 	"selected_market": "TR",
 	"open_markets": ["TR"],
 }
@@ -183,6 +189,9 @@ LOCALE_EMPTY = {
 	"transaction_currency": None,
 	"billing_country": None,
 	"measurement_system": "metric",
+	"text_direction": "ltr",
+	"trend_colors": {"increase": "green", "decrease": "red"},
+	"density_hint": "comfortable",
 	"selected_market": "TR",
 	"open_markets": ["TR"],
 }
@@ -213,6 +222,8 @@ class TestLocaleContract(unittest.TestCase):
 		self.assertEqual(properties["language"]["default"], "en")
 		self.assertEqual(properties["region"]["default"], "GB")
 		self.assertEqual(properties["measurement_system"]["default"], "metric")
+		self.assertEqual(properties["text_direction"]["default"], "ltr")
+		self.assertEqual(properties["density_hint"]["default"], "comfortable")
 		self.assertIsNone(properties["transaction_currency"]["default"])
 		self.assertIsNone(properties["billing_country"]["default"])
 		self.assertTrue(self.valid("Locale", LOCALE_EMPTY))
@@ -231,6 +242,10 @@ class TestLocaleContract(unittest.TestCase):
 			("transaction_currency", "EURO"),
 			("billing_country", "TUR"),
 			("measurement_system", "us"),
+			("text_direction", "auto"),
+			("trend_colors", {"increase": "red"}),
+			("trend_colors", {"increase": "red", "decrease": "blue"}),
+			("density_hint", "dense"),
 			("selected_market", "tr"),
 			("open_markets", ["TR", "TR"]),
 			("open_markets", "TR"),

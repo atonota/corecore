@@ -1572,6 +1572,7 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
 PLT Wall Clock Event,Duvar Saati Etkinliği,PLT Wall Clock Event
 "One future event kept as the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB rule change the command recalculate-wall-clock-events calculates the UTC instant again from the wall time (CC-P260).","Kullanıcının seçtiği duvar saatiyle tutulan ileri tarihli bir etkinlik. Kayıt duvar saatini, IANA saat dilimini ve bunlardan hesaplanan UTC anını tutar. Saat dilimi kuralı değişince recalculate-wall-clock-events komutu UTC anını duvar saatinden yeniden hesaplar (CC-P260).",PLT Wall Clock Event
 Wall Time,Duvar Saati,PLT Wall Clock Event

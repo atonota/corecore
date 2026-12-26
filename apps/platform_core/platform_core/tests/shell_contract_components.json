@@ -762,7 +762,7 @@
   },
   "Locale": {
     "type": "object",
-    "description": "Language, region, time zone, currency, billing country, measurement system and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
+    "description": "Language, region, time zone, currency, billing country, measurement system, text direction, trend colours, display density and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
     "additionalProperties": false,
     "required": [
       "language_tag",
@@ -772,6 +772,9 @@
       "transaction_currency",
       "billing_country",
       "measurement_system",
+      "text_direction",
+      "trend_colors",
+      "density_hint",
       "selected_market",
       "open_markets"
     ],
@@ -828,6 +831,51 @@
         ],
         "default": "metric",
         "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric."
+      },
+      "text_direction": {
+        "type": "string",
+        "enum": [
+          "ltr",
+          "rtl"
+        ],
+        "default": "ltr",
+        "description": "Writing direction of language_tag. The script of the language decides. The script subtag comes first, such as Arab in az-Arab. Then the usual script of the language. Languages written in a right-to-left script give rtl, such as Arabic, Hebrew, Persian and Urdu (ar, he, fa, ur). Other languages give ltr. The server writes this value to the dir attribute of the root element of the emails and PDF documents it produces."
+      },
+      "trend_colors": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "increase",
+          "decrease"
+        ],
+        "description": "Colours of a rising and a falling value in charts and number changes. The region decides: the user's country, then the region of language_tag. In CN, JP and KR a rise is red and a fall is green. In every other region a rise is green and a fall is red. The client must also show the direction with a sign or an arrow, not only with colour.",
+        "properties": {
+          "increase": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green"
+            ],
+            "description": "Colour of a rising value, such as red in JP."
+          },
+          "decrease": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green"
+            ],
+            "description": "Colour of a falling value, such as green in JP."
+          }
+        }
+      },
+      "density_hint": {
+        "type": "string",
+        "enum": [
+          "comfortable",
+          "compact"
+        ],
+        "default": "comfortable",
+        "description": "Suggested screen density. The user's own choice comes first. Then the default of the region: the user's country, then the region of language_tag. CN, JP and KR give compact. Every other region gives comfortable. The client may follow the hint. It never shrinks text below the minimum size."
       },
       "selected_market": {
         "type": [
