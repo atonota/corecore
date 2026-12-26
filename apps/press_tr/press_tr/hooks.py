@@ -90,6 +90,7 @@ after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
@@ -99,6 +100,7 @@ after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
@@ -322,6 +324,7 @@ doc_events = {
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
 	# G-10: a new Turkish team opens in Turkish lira.
+	"Address": {"validate": "press_tr.billing_address.validate_address"},
 	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},

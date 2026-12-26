@@ -57,8 +57,8 @@
     "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "848cc99dfcd29b33c58de4030fc6c5b54c0633620d4aface17a8173446191c19",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
+  "sha256": "5fb3c06a53bbce27f5f98f953fe1617a2d013697f101a31683dfb01dbab62458",
+  "reviewNote": "CC-P213. Press ödeme öncesinde oturumdaki takımın fatura adresini denetler. Adres denetimi yeni bir yazma izni vermez. iyzico.py içinde aynı altı işlem iki satır kaydı. 26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -243,37 +243,37 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 186,
-      "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
+      "line": 188,
+      "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. start_plan_checkout checks the session team through team_admin and requires its stored billing address before insertion. The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 279,
+      "line": 281,
       "reason": "activate_period writes the one plan period of a payment inside settle_payment, under the payment lock, only after iyzico's own server side answer said SUCCESS with the expected team record, amount, currency and plan basket. The caller is iyzico without a session. The period is unique per payment record and per iyzico paymentId, and the DocType is closed to AI writes in hooks.py (CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 357,
+      "line": 359,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 423,
+      "line": 425,
       "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 437,
+      "line": 439,
       "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount, currency or plan basket; no credit and no plan period is written (AJA-1753, CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 456,
+      "line": 458,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {

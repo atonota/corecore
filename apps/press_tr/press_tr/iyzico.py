@@ -49,6 +49,7 @@ import frappe
 import requests
 
 from press_tr import entitlement, plans
+from press_tr.billing_address import BillingAddress
 
 PAYMENT_DOCTYPE = "PTR Iyzico Payment Record"
 WEBHOOK_DOCTYPE = "PTR Iyzico Webhook Log"
@@ -178,6 +179,7 @@ def start_checkout(team, idempotency_key, amount, details=None, plan=None):
 	amount = money(amount)
 	if plan is not None and plan not in plans.plan_names(self_service=True, trial=False):
 		raise PaymentMismatchError(frappe._("This plan cannot be paid online.", context="press_tr"))
+	BillingAddress(frappe.db).require_for_checkout(team)
 	filters = {"team": team, "idempotency_key": idempotency_key}
 	name = find_payment(filters)
 	if name is None:

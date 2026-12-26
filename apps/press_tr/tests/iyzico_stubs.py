@@ -102,7 +102,12 @@ class FakeFrappe:
 	"""Holds the records and builds a ``frappe`` module that reads and writes them."""
 
 	def __init__(self, conf):
-		self.records = {"Team": {"team-a": {"user": "owner@example.test"}}}
+		self.records = {
+			"Team": {
+				"team-a": {"user": "owner@example.test", "billing_address": "address-a", "country": "Türkiye"}
+			},
+			"Address": {"address-a": {"country": "Türkiye"}},
+		}
 		self.committed = copy.deepcopy(self.records)
 		self.conf = dict(conf)
 		self.after_commit = AfterCommit()
@@ -195,6 +200,8 @@ class FakeFrappe:
 			row = found[0] if found else None
 		if row is None:
 			return None
+		if isinstance(field, list):
+			return tuple(row.get(key) for key in field)
 		return row.get(field)
 
 	def set_value(self, doctype, name, field, new_value=None, update_modified=True):
@@ -378,6 +385,9 @@ def load(test, fake, iyzico, *modules):
 	):
 		patcher.start()
 		test.addCleanup(patcher.stop)
+	# The package also holds module attributes. Keep each payment test on its own fake database.
+	for name in ("press_tr", "press_tr.iyzico", "press_tr.entitlement", "press_tr.billing_address"):
+		sys.modules.pop(name, None)
 	# press_tr.api/__init__.py needs a real Frappe. The endpoint module does not use it.
 	api = ModuleType("press_tr.api")
 	api.__path__ = [str(APP_ROOT / "press_tr/api")]

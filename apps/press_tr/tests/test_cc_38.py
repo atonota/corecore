@@ -112,7 +112,12 @@ def add_invoice(fake, team, start, end, status, amount_due):
 class RetryAfterFailedPayment(unittest.TestCase):
 	def setUp(self):
 		self.fake = FakeFrappe(CONF)
-		self.fake.records["Team"]["team-b"] = {"user": "second-owner@example.test"}
+		self.fake.records["Team"]["team-b"] = {
+			"user": "second-owner@example.test",
+			"country": "Türkiye",
+			"billing_address": "address-b",
+		}
+		self.fake.records["Address"]["address-b"] = {"country": "Türkiye"}
 		self.fake.commit()
 		self.server = FakeIyzico(BASE_URL)
 		# Load iyzico first. The endpoint module then calls this same fresh module.
