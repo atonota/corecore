@@ -44,8 +44,8 @@ class PressMigrate(unittest.TestCase):
 
     def test_release_with_press_migrates_the_press_site(self):
         """CC-P181-A: the Press site is migrated with the tenant sites, before the start."""
-        result = self.apply("alpha", self.press_backend(1), press_enabled=1, ATONOTA_FIRST_INSTALL="1")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        apply_run = self.apply("alpha", self.press_backend(1), press_enabled=1, ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(apply_run.returncode, 0, apply_run.stderr)
         tenant = self.index(f"bench --site {test_remote.SITE} migrate")
         press = self.index(PRESS_MIGRATE)
         start = self.index("--remove-orphans")
@@ -58,14 +58,14 @@ class PressMigrate(unittest.TestCase):
         self.assertIn("press-redis-queue", self.calls()[databases])
 
     def test_failed_press_migration_stops_before_the_start(self):
-        result = self.apply("alpha", self.press_backend(1), press_enabled=1, ATONOTA_FIRST_INSTALL="1",
+        apply_run = self.apply("alpha", self.press_backend(1), press_enabled=1, ATONOTA_FIRST_INSTALL="1",
                             FAKE_FAIL=PRESS_MIGRATE)
-        self.assertNotEqual(result.returncode, 0)
+        self.assertNotEqual(apply_run.returncode, 0)
         self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
 
     def test_release_without_press_does_not_migrate_a_press_site(self):
-        result = self.apply("alpha", self.press_backend(1), press_enabled=0, ATONOTA_FIRST_INSTALL="1")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        apply_run = self.apply("alpha", self.press_backend(1), press_enabled=0, ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(apply_run.returncode, 0, apply_run.stderr)
         self.assertFalse(any("press-web" in line for line in self.calls()))
 
 
