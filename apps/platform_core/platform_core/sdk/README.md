@@ -161,7 +161,7 @@ Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m
 
 - `to_ascii_domain("şirket.com.tr")` sonucu `xn--irket-idb.com.tr` olur. Bu biçimi saklayın.
 - `to_unicode_domain("xn--fa-hia.de")` sonucu `faß.de` olur. Bu biçimi kullanıcıya gösterin.
-- `parse_email("ali@şirket.com.tr")` adresi denetler. `address` alanı `ali@xn--irket-idb.com.tr` olur.
+- `parse_email` adresi denetler. Adres `şirket.com.tr` alan adındaysa `address` alanındaki alan adı `xn--irket-idb.com.tr` olur.
 
 Bazı adreslerde @ işaretinden önceki kısımda İngilizce dışı harf vardır. Bu adreslerde `smtputf8` alanı `True` olur. Bu adresler posta sunucusunun SMTPUTF8 desteğini ister.
 

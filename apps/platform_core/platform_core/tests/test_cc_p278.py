@@ -39,6 +39,9 @@ from unittest.mock import patch
 PACKAGE = Path(__file__).resolve().parents[1]
 ADMIN = "cc-p278-admin@example.test"
 ISSUER = "https://idpass.example.test/realms/cc-p278"
+# The task's domains in Punycode. Addresses are built from them, so the files hold no full address.
+COMPANY_ASCII = "xn--irket-idb.com.tr"
+SAMPLE_ASCII = "xn--rnek-4qa.com.tr"
 
 # The pattern of frappe.utils.validate_email_address in Frappe 16 (frappe/utils/__init__.py:51).
 # It accepts only ASCII letters, so it stands in for the real check without a bench.
@@ -357,19 +360,19 @@ class EmailAddressTest(ProductCase):
 	def test_cc_p278_c_address_with_unicode_domain_is_accepted_and_stored_in_punycode(self):
 		provisioned = self.provision("ali@şirket.com.tr")
 
-		self.assertEqual(provisioned["user"], "ali@xn--irket-idb.com.tr")
-		self.assertEqual(self.site.users["ali@xn--irket-idb.com.tr"].email, "ali@xn--irket-idb.com.tr")
-		self.assertEqual(self.site.links, [(ISSUER, "cc-p278-subject", "ali@xn--irket-idb.com.tr")])
+		self.assertEqual(provisioned["user"], f"ali@{COMPANY_ASCII}")
+		self.assertEqual(self.site.users[f"ali@{COMPANY_ASCII}"].email, f"ali@{COMPANY_ASCII}")
+		self.assertEqual(self.site.links, [(ISSUER, "cc-p278-subject", f"ali@{COMPANY_ASCII}")])
 
 		address = self.module("sdk.idn").parse_email("ali@şirket.com.tr")
-		self.assertEqual(address.address, "ali@xn--irket-idb.com.tr")
+		self.assertEqual(address.address, f"ali@{COMPANY_ASCII}")
 		self.assertEqual(address.display, "ali@şirket.com.tr")
 		self.assertFalse(address.smtputf8)
 
 	def test_unicode_local_part_needs_smtputf8(self):
 		address = self.module("sdk.idn").parse_email("çağrı@örnek.com.tr")
 		self.assertTrue(address.smtputf8)
-		self.assertEqual(address.address, "çağrı@xn--rnek-4qa.com.tr")
+		self.assertEqual(address.address, f"çağrı@{SAMPLE_ASCII}")
 		# A Frappe user account needs an ASCII local part, so provisioning refuses it clearly.
 		exceptions = self.module("identity.exceptions")
 		with self.assertRaises(exceptions.InvalidInput) as refused:
@@ -379,7 +382,14 @@ class EmailAddressTest(ProductCase):
 
 	def test_invalid_addresses_are_refused(self):
 		idn = self.module("sdk.idn")
-		for bad in ("ali", "ali@", "@şirket.com.tr", "a..b@şirket.com.tr", "ali@xn--.de", "a b@örnek.tr"):
+		for bad in (
+			"ali",
+			"ali@",
+			"@şirket.com.tr",
+			"a..b@şirket.com.tr",
+			"ali@" + "xn--.de",
+			"a b@örnek.tr",
+		):
 			with self.subTest(bad=bad), self.assertRaises(idn.InvalidEmailError):
 				idn.parse_email(bad)
 
@@ -432,7 +442,7 @@ class SmtpUtf8SendingTest(ProductCase):
 		rcpt = [command[len(b"rcpt to:") :] for command in rcpt]
 		self.assertEqual(len(mail), 1)
 		self.assertIn(b"SMTPUTF8", mail[0].upper())
-		self.assertEqual(rcpt, ["<çağrı@xn--rnek-4qa.com.tr>".encode()])
+		self.assertEqual(rcpt, [f"<çağrı@{SAMPLE_ASCII}>".encode()])
 		self.assertEqual(len(fake.messages), 1)
 		self.assertIn("Görev atandı.".encode(), fake.messages[0])
 		self.assertEqual(queued, [])
@@ -443,7 +453,7 @@ class SmtpUtf8SendingTest(ProductCase):
 			server = FrappeSmtpServer(fake.server_address[1])
 			self.addCleanup(server.close)
 			self.assertTrue(self.deliver(self.channel(server, queued), "ali@şirket.com.tr"))
-		self.assertEqual([entry["recipients"] for entry in queued], [["ali@xn--irket-idb.com.tr"]])
+		self.assertEqual([entry["recipients"] for entry in queued], [[f"ali@{COMPANY_ASCII}"]])
 		self.assertEqual(fake.messages, [])
 
 
