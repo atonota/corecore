@@ -28,6 +28,17 @@ SYNC_USER = "sync@example.test"
 NOW = datetime(2026, 12, 26, 12, 0, 0)
 
 
+def expect(condition: bool, message: str) -> None:
+	"""Stop the test when a stand-in gets a call that the product code must never make."""
+	if not condition:
+		raise AssertionError(message)
+
+
+def signed(client: str) -> str:
+	"""A made-up token of one Keycloak client. The stand-in checker reads the client from it."""
+	return "signed-" + client
+
+
 class Flags(dict):
 	"""Frappe's `frappe.local.flags`: a missing flag reads as None."""
 
@@ -45,15 +56,15 @@ class SetupTable:
 		self.reads = 0
 
 	def count(self, doctype, filters):
-		assert doctype == REQUEST_DOCTYPE, doctype
+		expect(doctype == REQUEST_DOCTYPE, doctype)
 		self.reads += 1
 		return sum(all(row[key] == wanted for key, wanted in filters.items()) for row in self.rows)
 
 	def get_value(self, doctype, filters, fieldname, order_by=None, **options):
 		if doctype == "User":
 			return self.users.get(filters)
-		assert doctype == REQUEST_DOCTYPE, doctype
-		assert order_by == "creation asc", order_by
+		expect(doctype == REQUEST_DOCTYPE, doctype)
+		expect(order_by == "creation asc", order_by)
 		self.reads += 1
 		matches = sorted(
 			(row for row in self.rows if all(row[key] == wanted for key, wanted in filters.items())),
@@ -176,13 +187,13 @@ class SiteSetupMetricsTest(unittest.TestCase):
 		self.service = sys.modules["press_tr.press_identity.service"]
 		self.api = sys.modules["press_tr.api.site_setup"]
 
-	def send(self, path=METRICS_ROUTE, *, token=None, cookie_sid=None, query=None):
+	def send(self, path=METRICS_ROUTE, *, bearer=None, cookie_sid=None, query=None):
 		"""Run one GET request like Frappe: a fresh request, the auth hook, then the endpoint.
 
 		Return the HTTP status and the response. A PermissionError becomes its HTTP status 403.
 		"""
 		framework = self.framework
-		headers = {"Authorization": f"Bearer {token}"} if token else {}
+		headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
 		framework.request = SimpleNamespace(
 			path=path, method="GET", cookies={"sid": cookie_sid} if cookie_sid else {}, get_data=lambda: b""
 		)
@@ -210,7 +221,7 @@ class SiteSetupMetricsTest(unittest.TestCase):
 			setup_row("Done", 200, 4),
 		]
 
-		status, response = self.send(token="signed-press-metrics")
+		status, response = self.send(bearer=signed("press-metrics"))
 
 		self.assertEqual(status, 200)
 		self.assertEqual(response.headers["Content-Type"], "text/plain; version=0.0.4; charset=utf-8")
@@ -241,14 +252,17 @@ class SiteSetupMetricsTest(unittest.TestCase):
 		self.table.rows = [setup_row("Failed", 30, 1)]
 		refused = {
 			# A token of another Keycloak client.
-			"identity-sync token": {"token": "signed-identity-sync"},
+			"identity-sync token": {"bearer": signed("identity-sync")},
 			# A forged or unsigned token.
-			"unsigned token": {"token": "press-metrics"},
+			"unsigned token": {"bearer": "press-metrics"},
 			# A signed-in browser session, with and without the metrics token.
 			"browser session": {"cookie_sid": "browser-session"},
-			"browser session with token": {"token": "signed-press-metrics", "cookie_sid": "browser-session"},
+			"browser session with token": {
+				"bearer": signed("press-metrics"),
+				"cookie_sid": "browser-session",
+			},
 			# The endpoint accepts no query field, so no caller can ask for one team.
-			"foreign field": {"token": "signed-press-metrics", "query": {"team": "team-1"}},
+			"foreign field": {"bearer": signed("press-metrics"), "query": {"team": "team-1"}},
 		}
 		for case, request in refused.items():
 			with self.subTest(case=case):
@@ -262,7 +276,7 @@ class SiteSetupMetricsTest(unittest.TestCase):
 				path=INVENTORY_ROUTE, method="GET", cookies={}, get_data=lambda: b""
 			)
 			self.framework.get_request_header = lambda name, default=None: (
-				"Bearer signed-press-metrics" if name == "Authorization" else default
+				f"Bearer {signed('press-metrics')}" if name == "Authorization" else default
 			)
 			self.framework.form_dict = Flags()
 			self.framework.local = SimpleNamespace(flags=Flags(), form_dict=self.framework.form_dict)
@@ -273,15 +287,15 @@ class SiteSetupMetricsTest(unittest.TestCase):
 		for user in (None, "Guest", "Administrator"):
 			with self.subTest(user=user):
 				self.framework.conf.press_metrics_user = user
-				self.assertEqual(self.send(token="signed-press-metrics")[0], 403)
+				self.assertEqual(self.send(bearer=signed("press-metrics"))[0], 403)
 		self.framework.conf.press_metrics_user = METRICS_USER
 		self.table.users[METRICS_USER] = ("1", "System User")
-		self.assertEqual(self.send(token="signed-press-metrics")[0], 403)
+		self.assertEqual(self.send(bearer=signed("press-metrics"))[0], 403)
 
 	def test_cc_p195_no_open_setup_gives_age_0_and_every_status(self):
 		self.table.rows = [setup_row("Done", 30, 1)]
 
-		status, response = self.send(token="signed-press-metrics")
+		status, response = self.send(bearer=signed("press-metrics"))
 
 		self.assertEqual(status, 200)
 		lines = response.body.splitlines()
