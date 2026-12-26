@@ -39,6 +39,17 @@ def mobile_azp() -> frozenset[str]:
 	return frozenset(value)
 
 
+def require_service_token(*azp: str) -> dict:
+	"""Called inside a service endpoint of another module. 403 unless a verified service token of `azp` came.
+
+	The endpoint path must be listed in `service_token.OTHER_SERVICE_ENDPOINTS`, otherwise the
+	auth hook never reads the token. A browser session never carries service claims (CC-P193).
+	"""
+	from platform_core.identity import service_token
+
+	return service_token.require_service(*azp)
+
+
 def is_mobile_path(path: str) -> bool:
 	return path.startswith(helpers.MOBILE_PATH_PREFIX)
 

@@ -14,7 +14,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 
+from platform_core.identity.tests import helpers as h
 from platform_core.observability import response_time
+from platform_core.tests.test_cc_p193 import OTHER_COMPANY, SIGNED_IN_USER, MetricsEndpointTestCase
 
 ENDPOINT = "/api/method/platform_core.api.observability.collect_rum"
 RESPONSE_TIMES_ENDPOINT = "/api/method/platform_core.api.observability.get_response_times"
@@ -225,3 +227,29 @@ class TestRumCollectionPoint(IntegrationTestCase):
 		self.assertEqual(summary["company"], active_company)
 		self.assertNotIn(950.0, summary["durations_ms"])
 		self.assertNotIn("foreign-company.example.test", own_response.get_data(as_text=True))
+
+
+class TestMetricsEndpointSecurity(MetricsEndpointTestCase):
+	"""CC-P193 security gate pair for the Prometheus metrics endpoint."""
+
+	def test_get_metrics_guest_denied(self):
+		"""A guest without the service token gets 403 and no metric."""
+		response = self.scrape()
+		self.assertEqual(response.status_code, 403, response.data[:300])
+		self.assertNotIn(b"platform_response_time_p95_seconds", response.data)
+
+	def test_get_metrics_foreign_data_denied(self):
+		"""Another service, a browser session and a company selector cannot read metrics."""
+		other_service = self.scrape(self.metrics_token(azp="identity-sync"))
+		self.assertEqual(other_service.status_code, 403, other_service.data[:300])
+		browser = h.new_client()
+		login = h.request(
+			browser.post, "/api/method/login", json={"usr": SIGNED_IN_USER, "pwd": self.password}
+		)
+		self.assertEqual(login.status_code, 200, login.data[:300])
+		self.assertEqual(self.scrape(client=browser).status_code, 403)
+		for selector in ("company", "organization", "site", "tenant"):
+			with self.subTest(selector=selector):
+				denied = self.scrape(self.metrics_token(), **{selector: OTHER_COMPANY})
+				self.assertEqual(denied.status_code, 417, denied.data[:300])
+				self.assertNotIn(b"platform_response_time_p95_seconds", denied.data)

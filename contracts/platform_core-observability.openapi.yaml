@@ -11,6 +11,8 @@ info:
     per-company response-time tracker, without storing record content, routes, queries or
     personal fields. A signed-in company administrator (`Tenant Admin` or `System Manager`)
     reads only that company's calculated response-time summary from `get_response_times`.
+    Prometheus reads the company's p95, 5xx count and queue backlog from `get_metrics` with
+    a service token (CC-P193).
     The browser sends first-party real user monitoring (RUM) beacons to
     the collection point below. No third party receives the data.
     A beacon names no person. It has a route template, web-vitals values, the sample rate
@@ -121,6 +123,73 @@ paths:
           description: Frappe ValidationError. An unsupported query parameter was supplied.
         '429':
           description: Too many requests from one user.
+  /platform_core.api.observability.get_metrics:
+    get:
+      operationId: getMetrics
+      security:
+        - serviceToken: []
+      summary: Read the active company's metrics in Prometheus text format
+      description: |
+        Returns the metrics of the active company site in Prometheus text exposition format
+        0.0.4 (CC-P193). Prometheus scrapes every company site as its own target, with the scrape
+        job name `platform`. The output has no company, site, user, record or address label;
+        the scrape target already names the company. The only label is `queue`.
+
+        Only a verified Keycloak service token whose `azp` is `platform-metrics` may call this
+        endpoint. The site setting `identity_service_azp` must list `platform-metrics`. Prometheus
+        gets the token with the OAuth 2.0 client-credentials flow. A browser session cannot open
+        the endpoint: a request without the token gets 403, and a request with both a session
+        cookie and a token is refused. Any query parameter is refused with 417.
+
+        Metrics:
+        - `platform_response_time_p95_seconds` (gauge): nearest-rank 95th percentile of the
+          company's retained signed-in request durations, `NaN` when there is no sample.
+        - `platform_response_time_measured_requests_total` (counter): measured signed-in requests.
+        - `platform_http_responses_total` (counter): finished responses of the company site.
+        - `platform_http_server_errors_total` (counter): finished responses with a 5xx status.
+        - `platform_queue_jobs{queue}` (gauge): jobs of this company site waiting in each queue.
+        - `platform_queue_oldest_job_age_seconds{queue}` (gauge): seconds the oldest waiting job of
+          this company site has been in the queue, 0 when the queue has none.
+        - `platform_queue_scan_truncated{queue}` (gauge): 1 when the queue held more than 10000
+          jobs, so the scan read only its head and the job count is a minimum; otherwise 0.
+
+        Counters live in the site cache for 24 hours after the last write, so they may reset;
+        Prometheus `rate()` handles a reset. Jobs of other sites in the shared queue are not
+        counted. One queue scan serves every company site of the bench for 15 seconds, so the
+        queue values may be up to 15 seconds old. The scrape itself adds no duration sample and no response count. The endpoint
+        allows 60 calls a minute and writes no database record.
+      responses:
+        '200':
+          description: Metrics of the active company site.
+          content:
+            text/plain; version=0.0.4; charset=utf-8:
+              schema:
+                type: string
+              example: |
+                # HELP platform_response_time_p95_seconds Nearest-rank 95th percentile of the company's recent signed-in request durations.
+                # TYPE platform_response_time_p95_seconds gauge
+                platform_response_time_p95_seconds 1.9
+                # HELP platform_http_server_errors_total Finished responses of the company site with a 5xx status.
+                # TYPE platform_http_server_errors_total counter
+                platform_http_server_errors_total 1
+                # HELP platform_queue_jobs Jobs of the company site waiting in the queue.
+                # TYPE platform_queue_jobs gauge
+                platform_queue_jobs{queue="long"} 2
+                # HELP platform_queue_oldest_job_age_seconds Seconds the oldest waiting job of the company site has been in the queue, 0 when empty.
+                # TYPE platform_queue_oldest_job_age_seconds gauge
+                platform_queue_oldest_job_age_seconds{queue="long"} 615.2
+        '401':
+          description: >-
+            ServiceTokenRejected. The token is invalid, expired, from a client not listed in
+            `identity_service_azp`, or came together with a session cookie.
+        '403':
+          description: >-
+            Frappe PermissionError. No service token came, the token belongs to another service,
+            the caller uses a browser session, or no company site is active.
+        '417':
+          description: Frappe ValidationError. A query parameter was supplied.
+        '429':
+          description: Too many requests from the service client.
 components:
   securitySchemes:
     frappeSession:
@@ -128,6 +197,13 @@ components:
       in: cookie
       name: sid
       description: Frappe session cookie of the signed-in user on the active company site.
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Keycloak access token of a service client, verified by the identity auth hook. The
+        metrics endpoint accepts only `azp` `platform-metrics`.
   schemas:
     CompanyResponseTimeSummary:
       type: object

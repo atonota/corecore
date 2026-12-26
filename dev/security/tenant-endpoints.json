@@ -1390,6 +1390,15 @@
       "evidence": "Per-company server response-time summary of CC-25 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active company's calculated request durations."
     },
     {
+      "route": "/api/method/platform_core.api.observability.get_metrics",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "integration",
+      "evidence": "Prometheus scrape of CC-P193 with the platform-metrics service token (OTHER_SERVICE_ENDPOINTS in platform_core/identity/service_token.py). Returns the active company's p95, 5xx count and queue backlog without labels that name a company, person or address. Contract: contracts/platform_core-observability.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.check_module_approval",
       "methods": [
         "GET"

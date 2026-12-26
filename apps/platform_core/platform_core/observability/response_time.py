@@ -31,6 +31,8 @@ SITE_ORGANIZATION_KEY = "keycloak_organization_id"
 SESSION_SITE_FIELD = "site"
 CACHE_KEY_PREFIX = "plt_response_time:"
 CACHE_LOCK_PREFIX = "plt_response_time_lock:"
+STATUS_CACHE_KEY_PREFIX = "plt_response_status:"
+SERVER_ERROR_STATUS = 500
 DEFAULT_MAX_SAMPLES = 200
 CACHE_TTL_SECONDS = 86_400
 
@@ -41,8 +43,13 @@ SIGN_IN_PATH = re.compile(
 	r"/api/(?:v[12]/)?method/(?:login|platform_core\.api\.auth\.keycloak_callback|sign_in\.complete)/?"
 )
 SIGN_IN_COMMANDS = frozenset({"login", "platform_core.api.auth.keycloak_callback", "sign_in.complete"})
-SELF_READ_PATH = re.compile(r"/api/(?:v[12]/)?method/platform_core\.api\.observability\.get_response_times/?")
-SELF_READ_COMMANDS = frozenset({"platform_core.api.observability.get_response_times"})
+# CC-P193: the Prometheus scrape is a self-read too, so scraping never changes the measured series.
+SELF_READ_PATH = re.compile(
+	r"/api/(?:v[12]/)?method/platform_core\.api\.observability\.(?:get_response_times|get_metrics)/?"
+)
+SELF_READ_COMMANDS = frozenset(
+	{"platform_core.api.observability.get_response_times", "platform_core.api.observability.get_metrics"}
+)
 
 
 def normalize_site_identifier(raw_site: object) -> str:
@@ -58,6 +65,13 @@ def normalize_site_identifier(raw_site: object) -> str:
 	if cleaned.count(":") == 1:
 		return cleaned.split(":", 1)[0].strip()
 	return cleaned
+
+
+def _clean_company(company: object) -> str:
+	clean_company = company.strip() if isinstance(company, str) else ""
+	if not clean_company:
+		raise ValueError("company must be a non-empty string.")
+	return clean_company
 
 
 def _valid_duration_number(candidate: object) -> bool:
@@ -132,6 +146,15 @@ class CompanyResponseSummary:
 		}
 
 
+@dataclass(frozen=True, slots=True)
+class CompanyStatusCounts:
+	"""CC-P193: finished responses and 5xx responses of one company. No route, user or record."""
+
+	company: str
+	responses: int
+	server_errors: int
+
+
 class ResponseTimeStore(Protocol):
 	"""Storage port keeping per-company response-time buckets apart."""
 
@@ -143,6 +166,12 @@ class ResponseTimeStore(Protocol):
 
 	def clear(self, company: str | None = None) -> None:
 		"""Reset one company's measurements or every company bucket."""
+
+	def record_status(self, company: str, server_error: bool) -> None:
+		"""CC-P193: count one finished response of `company`, and whether it was a 5xx."""
+
+	def status_counts(self, company: str) -> CompanyStatusCounts:
+		"""CC-P193: read the response counters of `company` only."""
 
 
 class ObservabilityRuntime(Protocol):
@@ -195,6 +224,7 @@ class InMemoryResponseTimeStore:
 			raise ValueError("max_samples must be a positive integer.")
 		self._max_samples = max_samples
 		self._buckets: dict[str, _MutableCompanyBucket] = {}
+		self._status: dict[str, tuple[int, int]] = {}
 		self._lock = Lock()
 
 	def record(self, measurement: RequestMeasurement) -> None:
@@ -240,8 +270,22 @@ class InMemoryResponseTimeStore:
 		with self._lock:
 			if company is None:
 				self._buckets.clear()
+				self._status.clear()
 			elif isinstance(company, str) and company.strip():
 				self._buckets.pop(company.strip(), None)
+				self._status.pop(company.strip(), None)
+
+	def record_status(self, company: str, server_error: bool) -> None:
+		clean_company = _clean_company(company)
+		with self._lock:
+			responses, server_errors = self._status.get(clean_company, (0, 0))
+			self._status[clean_company] = (responses + 1, server_errors + (1 if server_error else 0))
+
+	def status_counts(self, company: str) -> CompanyStatusCounts:
+		clean_company = _clean_company(company)
+		with self._lock:
+			responses, server_errors = self._status.get(clean_company, (0, 0))
+		return CompanyStatusCounts(company=clean_company, responses=responses, server_errors=server_errors)
 
 
 class FrappeResponseTimeStore:
@@ -388,8 +432,52 @@ class FrappeResponseTimeStore:
 		try:
 			if isinstance(company, str) and company.strip():
 				cache_client.delete_value(f"{CACHE_KEY_PREFIX}{company.strip()}")
+				cache_client.delete_value(f"{STATUS_CACHE_KEY_PREFIX}{company.strip()}")
 		except Exception:
 			return
+
+	def _status_pipeline(self, company: str):
+		"""Return `(pipeline, key)` for atomic Redis counters, or None without a Redis cache."""
+		cache_client = self._cache_backend()
+		pipeline_builder = getattr(cache_client, "pipeline", None) if cache_client is not None else None
+		key_builder = getattr(cache_client, "make_key", None) if cache_client is not None else None
+		if not callable(pipeline_builder) or not callable(key_builder):
+			return None
+		return pipeline_builder(), key_builder(f"{STATUS_CACHE_KEY_PREFIX}{company}")
+
+	def record_status(self, company: str, server_error: bool) -> None:
+		clean_company = _clean_company(company)
+		try:
+			target = self._status_pipeline(clean_company)
+			if target is None:
+				self._fallback_store.record_status(clean_company, server_error)
+				return
+			# Atomic HINCRBY: no lock, so one company's traffic never waits on another request.
+			pipeline, status_key = target
+			pipeline.hincrby(status_key, "responses", 1)
+			if server_error:
+				pipeline.hincrby(status_key, "server_errors", 1)
+			pipeline.expire(status_key, CACHE_TTL_SECONDS)
+			pipeline.execute()
+		except Exception:
+			self._fallback_store.record_status(clean_company, server_error)
+
+	def status_counts(self, company: str) -> CompanyStatusCounts:
+		clean_company = _clean_company(company)
+		try:
+			target = self._status_pipeline(clean_company)
+			if target is None:
+				return self._fallback_store.status_counts(clean_company)
+			pipeline, status_key = target
+			pipeline.hmget(status_key, ["responses", "server_errors"])
+			responses, server_errors = pipeline.execute()[0]
+		except Exception:
+			return self._fallback_store.status_counts(clean_company)
+		return CompanyStatusCounts(
+			company=clean_company,
+			responses=int(responses or 0),
+			server_errors=int(server_errors or 0),
+		)
 
 
 class FrappeObservabilityRuntime:
@@ -520,10 +608,13 @@ class ResponseTimeTracker:
 		*,
 		request_path: str = "",
 		clock: Callable[[], float] | None = None,
+		status_code: int | None = None,
 	) -> float | None:
 		started_at, started_company = self._runtime.read_start()
 		if started_at is None:
 			return None
+		if isinstance(status_code, int) and not isinstance(status_code, bool):
+			self._count_response(request_path, started_company, status_code)
 		current_user = self._runtime.current_user()
 		if not current_user or current_user == "Guest":
 			return None
@@ -543,6 +634,27 @@ class ResponseTimeTracker:
 			):
 				self._store.record(RequestMeasurement(company=resolved_company, duration_ms=duration_ms))
 		return duration_ms
+
+	def _count_response(self, request_path: str, started_company: str, status_code: int) -> None:
+		"""CC-P193: every finished response of the company counts, guests and sign-in included."""
+		command, runtime_path = self._runtime.active_command_and_path()
+		effective_path = request_path or runtime_path
+		if command in SELF_READ_COMMANDS or (effective_path and SELF_READ_PATH.fullmatch(effective_path)):
+			return
+		if self._runtime.has_cross_site_session():
+			return
+		company = self._runtime.current_company() or started_company
+		if not company or (started_company and started_company != company):
+			return
+		self._store.record_status(company, status_code >= SERVER_ERROR_STATUS)
+
+	def current_company(self) -> str:
+		"""Return the server-resolved company of the active site, or an empty string."""
+		return self._runtime.current_company()
+
+	def status_counts(self, company: str) -> CompanyStatusCounts:
+		"""CC-P193: finished and 5xx response counts of `company`."""
+		return self._store.status_counts(company)
 
 	def record_duration(self, company: str, duration_ms: float) -> RequestMeasurement:
 		measurement = RequestMeasurement(company=company, duration_ms=duration_ms)
