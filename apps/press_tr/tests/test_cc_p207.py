@@ -229,6 +229,24 @@ class CcP207Test(StoredCardInvoiceCase):
 		statuses = sorted(record["status"] for record in self.records())
 		self.assertEqual(statuses, ["Failed", "SUCCESS"])
 
+	def test_failed_warning_email_does_not_block_press_retry(self):
+		self.iyzico.decline_charge = True
+
+		def mail_down(**_kwargs):
+			raise RuntimeError("no outgoing email account")
+
+		sys.modules["frappe"].sendmail = mail_down
+		with self.assertRaises(RuntimeError):
+			self.invoice().finalize_invoice()
+		self.fake.rollback()
+		[record] = self.records()
+		self.assertEqual(record["status"], "Failed")
+
+		self.iyzico.decline_charge = False
+		retry = self.invoice()
+		retry.finalize_invoice()
+		self.assertEqual((retry.status, len(self.iyzico.charges)), ("Paid", 1))
+
 	def test_open_attempt_without_answer_is_not_charged_again(self):
 		def lost_answer(body):
 			raise self.iyzico.RequestException("read timed out")

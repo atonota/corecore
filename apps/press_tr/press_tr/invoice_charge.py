@@ -151,6 +151,8 @@ class StoredCardCharge:
 		invoice.payment_attempt_date = frappe.utils.today()
 		# ignore-permissions: Press's finalize_invoice saves its own invoice the same way.
 		invoice.save(ignore_permissions=True)
+		# The decline is kept first, so a failing e-mail cannot block Press's next attempt.
+		frappe.db.commit()
 		send_decline_email(invoice)
 		frappe.db.commit()
 
