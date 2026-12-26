@@ -158,9 +158,15 @@ def _declared_audit_doctypes(runtime: Any) -> frozenset[str]:
 	installed_fn = getattr(runtime, "get_installed_apps", None)
 	if not callable(hooks_fn) or not callable(installed_fn):
 		return CORE_AUDIT_DOCTYPES
+	installed_apps = installed_fn()
+	if not isinstance(installed_apps, (list, tuple, set, frozenset)):
+		return CORE_AUDIT_DOCTYPES
 	discovered = set(CORE_AUDIT_DOCTYPES)
-	for app_name in installed_fn() or ():
-		for declared in hooks_fn(AUDIT_DOCTYPES_HOOK, app_name=app_name) or ():
+	for app_name in installed_apps:
+		declared_hooks = hooks_fn(AUDIT_DOCTYPES_HOOK, app_name=app_name)
+		if not isinstance(declared_hooks, (list, tuple, set, frozenset)):
+			continue
+		for declared in declared_hooks:
 			if isinstance(declared, str) and declared.strip():
 				discovered.add(declared.strip())
 	return frozenset(discovered)

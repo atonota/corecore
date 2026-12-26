@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "f010928eaff43fd64bb87f1353992c4ebeb39f082ff0716e81da47fae1754d78",
+      "reviewNote": "26 Aralık 2026 Cumartesi, CC-P227: apps/platform_core/platform_core/api/access.py sonuna yalnız System Manager için verify_audit_chain ucu eklendi. Uç hem rol hem Permission Log okuma izni denetimi yapar. Yeni Semgrep bulgusu ya da istisnası yok, önceki satır numaraları değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",

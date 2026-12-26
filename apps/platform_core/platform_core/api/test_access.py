@@ -139,6 +139,14 @@ class TestAccessEndpoints(AccessRuleTestCase):
 		response = self.api(self.login(EMPLOYEE_1), "POST", "deliver_audit_events", body={})
 		self.assertEqual(response.status_code, 403)
 
+	def test_verify_audit_chain_guest_denied(self):
+		response = self.api(self.anonymous(), "POST", "verify_audit_chain", body={})
+		self.assertEqual(response.status_code, 403)
+
+	def test_verify_audit_chain_foreign_data_denied(self):
+		response = self.api(self.login(EMPLOYEE_1), "POST", "verify_audit_chain", body={})
+		self.assertEqual(response.status_code, 403)
+
 	def test_list_permission_logs_guest_denied(self):
 		response = self.api(self.anonymous(), "GET", "list_permission_logs", query={"for_doctype": DOCTYPE})
 

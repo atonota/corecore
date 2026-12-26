@@ -4,9 +4,13 @@
 No scheduled job runs these commands. Each one has an HTTP endpoint too.
 """
 
+import json
+from pathlib import Path
+
 import click
 import frappe
 from frappe.commands import get_site, pass_context
+from frappe.utils.synchronization import filelock
 
 
 @click.command("export-organization-memberships")
@@ -29,4 +33,59 @@ def export_organization_memberships(context, path):
 	click.echo(f"{count} active memberships were written.")
 
 
-commands = [export_organization_memberships]
+def _read_exported_events_file(events_path: str) -> list[dict]:
+	raw_text = Path(events_path).read_text(encoding="utf-8").strip()
+	if not raw_text:
+		return []
+	if raw_text.startswith("["):
+		parsed = json.loads(raw_text)
+		if not isinstance(parsed, list):
+			raise click.ClickException("events file must contain a JSON list or JSON Lines.")
+		return parsed
+	return [json.loads(line) for line in raw_text.splitlines() if line.strip()]
+
+
+@click.command("deliver-audit-events")
+@pass_context
+def deliver_audit_events(context):
+	"""Deliver a bounded batch of chained audit history records by hand (CC-P227)."""
+	from platform_core.access import audit_delivery
+	from platform_core.net import safe_fetch
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		with filelock("audit_delivery"):
+			summary = audit_delivery.AuditDelivery(frappe, safe_fetch).deliver()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+	if summary.get("failed"):
+		raise click.ClickException("Audit event delivery failed.")
+
+
+@click.command("verify-audit-chain")
+@click.option(
+	"--events-path",
+	default=None,
+	help="Optional JSON or JSONL file of exported audit events to verify.",
+)
+@pass_context
+def verify_audit_chain(context, events_path=None):
+	"""Verify the SHA-256 hash chain of exported audit records by hand (CC-P227)."""
+	from platform_core.access import audit_delivery
+
+	supplied_events = _read_exported_events_file(events_path) if events_path else None
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		with filelock("audit_delivery"):
+			report = audit_delivery.AuditDelivery(frappe).verify(supplied_events)
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(report, ensure_ascii=False, sort_keys=True))
+	if not report.get("valid"):
+		raise click.ClickException("Audit chain verification failed.")
+
+
+commands = [export_organization_memberships, deliver_audit_events, verify_audit_chain]
