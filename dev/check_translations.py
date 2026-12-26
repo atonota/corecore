@@ -241,10 +241,13 @@ def collect_texts(root: Path) -> tuple[set[str], set[str]]:
     if contracts.is_dir():
         import yaml
 
-        loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        try:
+            from yaml import CSafeLoader as SafeLoader
+        except ImportError:
+            from yaml import SafeLoader
         for path in sorted(contracts.glob("*.openapi.*")):
             source = path.read_text(encoding="utf-8")
-            document = json.loads(source) if path.suffix == ".json" else yaml.load(source, Loader=loader)
+            document = json.loads(source) if path.suffix == ".json" else yaml.load(source, Loader=SafeLoader)
             texts.update(contract_texts(document))
     translated = {text for text in translated if text.strip()}
     return translated, texts | translated
