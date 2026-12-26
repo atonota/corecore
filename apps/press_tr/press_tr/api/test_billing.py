@@ -5,6 +5,7 @@ endpoint without a session, so the signature is the only proof of the caller.
 """
 
 import json
+import uuid
 
 
 class IyzicoWebhookAccessTests:
@@ -117,9 +118,7 @@ class PaddleWebhookAccessTests:
 	def test_paddle_webhook_foreign_data_denied(self):
 		# A signed notification that names another team's payment changes nothing.
 		form = self.checkout()
-		other = self.start(
-			key="7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", plan=self.PLAN, market="DE", method="card"
-		)
+		other = self.start(key=str(uuid.uuid4()), plan=self.PLAN, market="DE", method="card")
 		body = json.loads(self.notification(form["conversation_id"]))
 		body["data"]["custom_data"]["conversation_id"] = other["conversation_id"]
 
