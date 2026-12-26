@@ -653,3 +653,6 @@ def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> d
 	if not _is_extractable_field(doc, fieldname):
 		raise PermissionError("Alan öneriye kapalı")
 	return outcome.to_dict()
+
+
+from platform_core.sdk.work_calendar import add_business_days, is_business_day  # noqa: E402,F401

@@ -41,7 +41,7 @@ class AuditRealmSettingsTest {
         String packagedRealm = """
                 {"realm":"platform","registrationAllowed":"${ATONOTA_REGISTRATION_ALLOWED:true}",
                  "enabledEventTypes":["LOGIN","LOGOUT","LOGIN_ERROR","UPDATE_EMAIL"],
-                 "eventsEnabled":true,"eventsExpiration":2592000,"adminEventsEnabled":true,
+                 "eventsEnabled":true,"eventsExpiration":65836800,"adminEventsEnabled":true,
                  "adminEventsDetailsEnabled":false,"attributes":{"adminEventsExpiration":"2592000"}}
                 """;
         var desired = AuditRealmSettings.read(
@@ -80,7 +80,7 @@ class AuditRealmSettingsTest {
 
         assertEquals(desired.enabledEventTypes(), values.get("EnabledEventTypes"));
         assertEquals(Set.of("webhook", "custom"), values.get("EventsListeners"));
-        assertEquals(2592000L, values.get("EventsExpiration"));
+        assertEquals(65836800L, values.get("EventsExpiration"));
         assertEquals("2592000", values.get("adminEventsExpiration"));
         assertEquals(true, values.get("EventsEnabled"));
         assertEquals(true, values.get("AdminEventsEnabled"));

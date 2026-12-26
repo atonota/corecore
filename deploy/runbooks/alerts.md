@@ -22,6 +22,7 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. Prometheus, Alertmanager, node_exporter, cAdvisor ve blackbox_exporter kuruludur. Kurulum devir notundadır: `docs/handoff/g113-g114-monitoring-backup.md`.
 2. DevOps sorumlusu sunucuya bağlanabilir.
 3. Uyarının ortamı ve sunucusu bilinir. Uyarı bu bilgiyi etiketlerinde taşır.
+4. Uygulama uyarıları için Prometheus her şirket sitesini ayrı hedef olarak okur. Bu okuma işinin adı `platform` olur. Uç `platform_core.api.observability.get_metrics` adresidir. Prometheus ucu `platform-metrics` servis belirteciyle çağırır. Ayrıntı `contracts/platform_core-observability.openapi.yaml` dosyasındadır.
 
 ## Adımlar
 
@@ -99,6 +100,55 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 
 1. En çok işlemci kullanan container'ı bulun.
 2. Çekirdek payları doğrulanmadı. Ölçümü `docs/dagitim/ortamlar.md` belgesine yazın.
+
+### `CompanyLatencyHigh`
+
+Bu uyarı bir şirket sitesinin yavaş yanıt verdiğini söyler. p95, isteklerin yüzde 95'inin bittiği süredir.
+
+1. Uyarının `instance` etiketinden şirket sitesini bulun.
+2. Aynı sitede `CompanyErrorRateHigh` uyarısı da var mı, bakın.
+3. Veritabanı ve Redis container'larının işlemci ve bellek kullanımını okuyun.
+4. Son sürümden sonra başladıysa sürüm notunu okuyun.
+
+### `CompanyErrorRateHigh`
+
+1. Uyarının `instance` etiketinden şirket sitesini bulun.
+2. Sitenin hata günlüğünü okuyun. Hata kaydında kişisel veri varsa bu veriyi hiçbir yere kopyalamayın.
+3. Hatalar son sürümle başladıysa `deploy/runbooks/rollback.md` belgesini uygulayın.
+
+### `QueueJobWaitingTooLong`
+
+1. Uyarının `queue` etiketinden kuyruğu bulun.
+2. O kuyruğun worker container'ı çalışıyor mu, bakın.
+3. Worker çalışıyorsa günlüğünde takılan işi arayın.
+
+### `QueueBacklogLarge`
+
+1. Uyarının `queue` etiketinden kuyruğu bulun.
+2. Bekleyen işlerin sayısı artıyor mu, grafikte okuyun.
+3. Worker sayısı yetmiyorsa ölçümü `docs/dagitim/ortamlar.md` belgesine yazın.
+
+### `SiteSetupFailed`
+
+1. Ölçüm hiçbir takım adı taşımaz. Bu yüzden önce Press masaüstünü açın.
+2. "PTR Site Setup Request" listesini açın.
+3. Durumu "Failed" olan son kayıtları bulun.
+4. Hatanın nedenini "Error Log" kaydında okuyun.
+5. Sorun Press'in kendi işindeyse "Agent Job" kaydını okuyun.
+
+### `SiteSetupStalled`
+
+1. "PTR Site Setup Request" listesini açın.
+2. Durumu "Processing" olan en eski kaydı bulun.
+3. Kaydın son adımını "Last Step" alanında okuyun.
+4. Adım "Site Ordered" ise Press'te sitenin "Agent Job" kaydını okuyun.
+5. Kurulum durduysa aynı istek numarasıyla yeniden deneyin. Yeniden deneme yeni site açmaz.
+
+### `SiteSetupMetricsMissing`
+
+1. Prometheus hedef sayfasında Press ölçüm hedefinin hatasını okuyun.
+2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
+3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
 
 ## Doğrulama
 

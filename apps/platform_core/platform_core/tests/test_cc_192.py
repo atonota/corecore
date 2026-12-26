@@ -292,6 +292,7 @@ class CC192NotificationArena:
 			throw=throw_error,
 			_=self._translate,
 			conf=self.site_config,
+			get_hooks=lambda key: [],
 			local=SimpleNamespace(site=self.site_name),
 			db=SimpleNamespace(
 				exists=self._db_exists,

@@ -86,6 +86,7 @@ def hosts():
         "ATONOTA_PRESS_HOST": f"press.{base}",
         "ATONOTA_TENANT_ZONE": f"app.{base}",
         "ATONOTA_TENANT_SITES": f"demo.app.{base}",
+        "ATONOTA_SECURITY_CONTACT": f"mailto:security@{base}",
         "PRODUCT_NAME": brand["PRODUCT_NAME"],
     }
 

@@ -17,6 +17,9 @@ Configure these site settings before starting the web process:
 - `keycloak_client_id` and `keycloak_client_secret` identify the Keycloak client. Keep the secret in site configuration.
 - `platform_panel_url` is where legacy Press login and signup pages redirect.
 - `press_identity_sync_user` identifies a dedicated, enabled Website User without administrative roles.
+- `press_metrics_user` identifies a second dedicated, enabled Website User without administrative roles.
+  Prometheus reads `press_tr.api.site_setup.site_setup_metrics` as this user. Its Keycloak token must come from the
+  `press-metrics` client (CC-P195).
 
 Register the exact callback and logout notification addresses in the
 [OpenAPI contract](../../contracts/press_tr.openapi.yaml).
@@ -70,10 +73,28 @@ see `docs/decisions/0018-press-ansible-python314.md`.
 A System Manager can run `press_tr.api.maintenance.cleanup_expired_sessions` with
 an authenticated POST to remove expired Press session mappings.
 
+CC-P205: a System Manager can run `press_tr.api.billing.reconcile_payments` with an
+authenticated POST. It asks iyzico about every `Pending` card payment older than
+`older_than_minutes` (30 by default) and settles it as a notification would. A second paid form
+of the same `conversationId` gets its own `Review` record with `duplicate_of`, gives nothing, and
+every System Manager gets a Notification Log alert. No schedule runs it. A second run changes no
+record.
+
 CC-45: a System Manager can run `press_tr.api.retention.purge_expired_records`
 with an authenticated POST and a `team`. It removes only that company's `PTR Retention Record`
 rows that the company approved and whose `retain_until` has passed. Pending rows and rows with
 `legal_hold` stay. Other companies' rows are not read.
+CC-P223: the cleanup deletes permanently, so no copy stays in "Deleted Document". When it
+removes a row, it also removes the company's personal records. Their types are listed in
+`TEAM_PERSONAL_DOCTYPES` (`press_tr/press_identity/retention.py`). A legal hold on any row of
+the company keeps every record of that company.
+
+CC-P252: a System Manager can run `press_tr.api.disk_quota.check_disk_quota` with an
+authenticated POST. It compares each site's latest `Site Usage` files (`public + private`) with
+`max_storage_usage` of its `Site Plan`. A new overage opens a `PTR Disk Quota Overage` record with
+its first day, and the site's team gets one `ptr_disk_quota_exceeded` e-mail. A second run sends
+no second e-mail. The report lists overages older than 14 days separately. The check never
+suspends a site and never changes a plan limit. No scheduled job runs it.
 
 CC-47: a System Manager with company permission can record or sync completed deletion
 outcomes for one company (`press_tr.api.deletion_history.record_deletion_outcome` and
@@ -81,6 +102,30 @@ outcomes for one company (`press_tr.api.deletion_history.record_deletion_outcome
 count history (`press_tr.api.deletion_history.get_deletion_history`). Only the operation
 number, company, timestamp and deleted count are stored in `PTR Deletion History`. Record
 contents are discarded, and each operation number is recorded once per company.
+
+CC-P202: a registered billing operator with the `Press Ops Billing` role can record an
+incoming bank transfer once per `(bank_account, bank_reference)` pair
+(`press_tr.api.ops.record_bank_transfer`, stored in `PTR Bank Transfer`) and allocate
+manual credit (`press_tr.api.ops.allocate_credit`). Both endpoints require a reason and
+write the operator and reason to the record comment.
+
+CC-P203: the same operator can move the due date of an unpaid invoice
+(`press_tr.api.ops.extend_payment_due`), suspend and reopen the sites of a team through Press
+`Team.suspend_sites` and `Team.unsuspend_sites` (`press_tr.api.ops.suspend_team`,
+`press_tr.api.ops.unsuspend_team`) and mark an unpaid invoice as `Uncollectible`
+(`press_tr.api.ops.mark_as_uncollectible`). A due date change writes only the invoice
+`due_date` field and submits a Press `Payment Due Extension`. The billing role has no `submit`
+right on that DocType, so only this endpoint can activate an extension. Site actions run with the
+rights of the Press suspension job after the operator check. Every call needs a reason.
+The operator and reason are written to the record comment. No scheduled job is added.
+
+CC-P204: the same operator refunds a paid invoice through iyzico
+(`press_tr.api.ops.refund_invoice`). The request carries an `Idempotency-Key`, and one
+`PTR Iyzico Refund` record is committed per key before iyzico is called, so a repeated key never
+sends a second refund. The refund uses the `paymentTransactionId` of the invoice's iyzico payment.
+Full and partial refunds are allowed up to the paid amount. An accepted refund marks the invoice
+"Refunded" and writes a negative "Adjustment" Balance Transaction. A declined refund changes
+neither and is written to the "Error Log".
 
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.

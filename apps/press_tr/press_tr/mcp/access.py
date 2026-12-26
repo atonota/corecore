@@ -8,6 +8,7 @@ from frappe import _
 
 SERVICE_USER_KEY = "press_tr_mcp_service_user"
 ALLOWED_NETWORKS_KEY = "press_tr_mcp_allowed_networks"
+ALLOWED_TEAMS_KEY = "press_tr_mcp_allowed_teams"
 REQUIRED_ROLE = "System Manager"
 DISALLOWED_USERS = frozenset({"Administrator", "Guest"})
 
@@ -43,21 +44,39 @@ def _check_service_account() -> None:
 		_refuse(_("The MCP service account needs the System Manager role.", context="press_tr"))
 
 
-def allowed_networks() -> list:
-	configured = frappe.conf.get(ALLOWED_NETWORKS_KEY)
+def _configured_entries(key: str) -> list[str]:
+	"""Read a site config list. Text is split at commas. Any other type gives an empty list."""
+	configured = frappe.conf.get(key)
 	if isinstance(configured, str):
 		entries = configured.split(",")
 	elif isinstance(configured, (list, tuple)):
 		entries = configured
 	else:
 		return []
+	return [entry.strip() for entry in entries if isinstance(entry, str) and entry.strip()]
+
+
+def allowed_teams() -> frozenset[str]:
+	return frozenset(_configured_entries(ALLOWED_TEAMS_KEY))
+
+
+def check_team(team: str) -> None:
+	"""Raise `frappe.PermissionError` unless the service account may see this team.
+
+	The service account is a System Manager, so Frappe's own read permission allows every team.
+	The site config key `press_tr_mcp_allowed_teams` names the teams it may see. An empty list
+	refuses every team. The check runs before any read, so a refusal does not show whether the
+	team exists.
+	"""
+	if team not in allowed_teams():
+		frappe.throw(
+			_("The MCP service account may not see this team.", context="press_tr"), frappe.PermissionError
+		)
+
+
+def allowed_networks() -> list:
 	networks = []
-	for entry in entries:
-		if not isinstance(entry, str):
-			continue
-		text = entry.strip()
-		if not text:
-			continue
+	for text in _configured_entries(ALLOWED_NETWORKS_KEY):
 		try:
 			networks.append(ipaddress.ip_network(text, strict=False))
 		except ValueError:
