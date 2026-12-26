@@ -5,6 +5,7 @@ info:
 paths:
   /api/method/press_tr.outbound_email.feedback.receive:
     post:
+      summary: Process signed bounce and complaint reports.
       operationId: receiveEmailFeedback
       x-frappe-original: [email.feedback]
       description: Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.
@@ -31,6 +32,7 @@ paths:
         "401": {description: Missing or invalid signature or expired timestamp}
   /api/method/press_tr.outbound_email.feedback.unblock:
     post:
+      summary: Restore email delivery for one address.
       operationId: unblockEmail
       description: Requires System Manager and delete permission on the suppression record.
       security:
