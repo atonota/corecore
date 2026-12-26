@@ -1645,3 +1645,19 @@ This upload has expired. Start a new upload.,Bu yüklemenin süresi doldu. Yeni 
 No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkiniz yok.,platform_core.access
 No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
 The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
+Not permitted.,Bu işlem için yetkiniz yok.,platform_core.support
+Support is unavailable on this site.,Bu sitede destek hizmeti kullanılamıyor.,platform_core.support
+Enter a valid support ticket identifier.,Geçerli bir destek kaydı kimliği girin.,platform_core.support
+Enter a reply message.,Bir yanıt metni girin.,platform_core.support
+Reply message is too long.,Yanıt metni çok uzun.,platform_core.support
+Attachment list is not valid.,Ek listesi geçerli değil.,platform_core.support
+Expected an integer field.,Tam sayı alanı bekleniyor.,platform_core.support
+Expected base64 chunk content or an uploaded chunk file.,Base64 parça içeriği veya yüklenmiş parça dosyası bekleniyor.,platform_core.support
+File key is not valid.,Dosya anahtarı geçerli değil.,platform_core.support
+Enter the current ticket version.,Kaydın geçerli sürümünü girin.,platform_core.support
+Enter at least one ticket field to update.,Güncellenecek en az bir kayıt alanı girin.,platform_core.support
+Enter a valid ticket subject.,Geçerli bir kayıt başlığı girin.,platform_core.support
+Enter a valid ticket description.,Geçerli bir kayıt açıklaması girin.,platform_core.support
+Ticket status must be Open or Closed.,Kayıt durumu Open veya Closed olmalıdır.,platform_core.support
+The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüyle uyuşmuyor.,platform_core.support
+The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,platform_core.support
