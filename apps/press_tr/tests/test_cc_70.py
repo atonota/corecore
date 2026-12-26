@@ -214,6 +214,12 @@ class SetupProgressTest(unittest.TestCase):
 		self.headers = {**self.headers, "Idempotency-Key": request_id}
 		return self.api.request_company_site(company_name=company_name)
 
+	def finish_setup(self, team: str, request_id: str) -> None:
+		"""CC-P189: the Press hooks end the request after the settings job and the Active site."""
+		name = self.site_setup.request_name(team, request_id)
+		self.assertTrue(self.site_setup.SetupRequests().settle(name, "Done"))
+		self.table.commit()
+
 	def progress(self, request_id) -> dict:
 		self.framework.form_dict = {"request_id": request_id}
 		return self.api.company_site_progress(request_id=request_id)
@@ -231,25 +237,36 @@ class SetupProgressTest(unittest.TestCase):
 		self.assertEqual(in_preparation["status"], "Processing")
 		self.assertEqual(in_preparation["last_step"], "Request Saved")
 		self.assertEqual(in_preparation["current_step"], "Site Ordered")
-		self.assertEqual((in_preparation["step"], in_preparation["step_count"]), (2, 3))
+		self.assertEqual((in_preparation["step"], in_preparation["step_count"]), (2, 4))
 		self.assertEqual(
 			[(step["name"], step["done"]) for step in in_preparation["steps"]],
-			[("Request Saved", True), ("Site Ordered", False), ("Setup Finished", False)],
+			[
+				("Request Saved", True),
+				("Site Ordered", False),
+				("Settings Queued", False),
+				("Setup Finished", False),
+			],
 		)
 		self.assertNotIn("site", in_preparation)
 
+		# CC-P189: the settings job is only queued. The request is not finished yet.
+		queued = self.progress(request_id)
+		self.assertEqual((queued["status"], queued["last_step"]), ("Processing", "Settings Queued"))
+		self.assertNotIn("site", queued)
+
+		self.finish_setup("team-a", request_id)
 		finished = self.progress(request_id)
 		self.assertEqual(finished["status"], "Done")
 		self.assertEqual(finished["last_step"], "Setup Finished")
 		self.assertEqual(finished["current_step"], "Setup Finished")
-		self.assertEqual(finished["step"], 3)
+		self.assertEqual(finished["step"], 4)
 		self.assertEqual(finished["site"], self.provider.created[0])
 
 	def test_cc_70_a_the_last_successful_step_is_kept_when_setup_stops(self):
 		self.sign_in("team-a")
 		request_id = str(uuid.uuid4())
 		stopped = RuntimeError("the worker stopped")
-		with patch.object(self.site_setup.SetupRequests, "finish", side_effect=stopped):
+		with patch.object(self.site_setup.SetupRequests, "queue_settings", side_effect=stopped):
 			with self.assertRaises(RuntimeError):
 				self.request_site(request_id, "Örnek Gıda A.Ş.")
 		# The site was ordered before the worker stopped. That step is saved and stays saved.
@@ -257,13 +274,14 @@ class SetupProgressTest(unittest.TestCase):
 		progress = self.progress(request_id)
 		self.assertEqual(progress["status"], "Processing")
 		self.assertEqual(progress["last_step"], "Site Ordered")
-		self.assertEqual(progress["current_step"], "Setup Finished")
+		self.assertEqual(progress["current_step"], "Settings Queued")
 		self.assertEqual(progress["step"], 3)
 
 	def test_cc_70_b_request_number_of_another_company_shares_no_setup_details(self):
 		self.sign_in("team-b")
 		foreign_id = str(uuid.uuid4())
 		self.request_site(foreign_id, "Başka Şirket Ltd.")
+		self.finish_setup("team-b", foreign_id)
 		foreign_site = self.provider.created[0]
 
 		self.sign_in("team-a")

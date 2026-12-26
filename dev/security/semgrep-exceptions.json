@@ -57,8 +57,8 @@
     "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "337b813f29988d76aae8bf04fe0c22d9f726d7739d097115cc404989dd19a4b0",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı.",
+  "sha256": "de5096edc3cceaf15c6c56fdb9cc038f6657b4d1cd3a17961430623d570b6179",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. Then CC-P189 on task/cc-p189, 26 Aralık 2026. apps/press_tr/press_tr/hooks.py gained the Site on_update hook press_tr.site_setup.settle_site_setup and the Agent Job on_update hook press_tr.site_setup.settle_settings_job. The hooks read Site and Agent Job status and write only the PTR Site Setup Request status; they change no Press record. apps/press_tr/press_tr/site_setup.py gained the settings step, the completion hooks and the Failed status. The reviewed SetupRequests.reserve statement moved from line 94 to 116 and is unchanged. No new Semgrep finding (semgrep 1.186.0 with dev/security/fixtures/rules.yaml). No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -237,7 +237,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/site_setup.py",
-      "line": 94,
+      "line": 116,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     },
     {
