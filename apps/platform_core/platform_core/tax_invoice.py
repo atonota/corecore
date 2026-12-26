@@ -23,6 +23,11 @@ import threading
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
+from platform_core.sanctions_screening import (
+	SanctionsScreeningGate,
+	SanctionsScreeningInput,
+	has_configured_screening_provider,
+)
 from platform_core.tax_quote import quote
 
 INVOICE_DOCTYPE = "PLT Tax Invoice"
@@ -159,9 +164,7 @@ class DatabaseInvoiceStore:
 			try:
 				import frappe as active
 			except ModuleNotFoundError as exc:
-				raise RuntimeError(
-					"DatabaseInvoiceStore requires an active Frappe site database."
-				) from exc
+				raise RuntimeError("DatabaseInvoiceStore requires an active Frappe site database.") from exc
 		database = getattr(active, "db", None)
 		if (
 			database is None
@@ -299,6 +302,9 @@ def purchase(
 	book: InvoiceBook | None = None,
 	buyer_tax_id: str | None = None,
 	rules_timed_out: bool = False,
+	organization_name: str | None = None,
+	payment_country: str | None = None,
+	screening_gate: SanctionsScreeningGate | None = None,
 ) -> dict[str, Any]:
 	"""Price the lines, then issue the invoice. Raises PurchaseBlockedError when the tax is unknown."""
 	if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
@@ -307,6 +313,25 @@ def purchase(
 		raise ValueError("a purchase needs an invoice number as text")
 	if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
 		raise TypeError("issued_on must be a date")
+
+	if (
+		screening_gate is not None
+		or organization_name is not None
+		or payment_country is not None
+		or has_configured_screening_provider()
+	):
+		active_screening = (
+			SanctionsScreeningGate.from_settings() if screening_gate is None else screening_gate
+		)
+		active_screening.require_clear(
+			SanctionsScreeningInput(
+				billing_country=billing_country,
+				organization_name=organization_name or "",
+				payment_country=billing_country if payment_country is None else payment_country,
+			),
+			reference_doctype=INVOICE_DOCTYPE,
+			reference_name=idempotency_key,
+		)
 
 	active_book = InvoiceBook() if book is None else book
 	priced = quote(
