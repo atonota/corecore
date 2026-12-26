@@ -34,6 +34,10 @@
   code: ptr_deletion_history
   doctype: PTR Deletion History
   definition_tr: Bu kayıt bir kurumda tamamlanan silme işleminin numarasını, zamanını ve silinen kayıt sayısını tutar. Silinen kayıtların içeriği saklanmaz ve aynı işlem numarası bir kez yazılır.
+- term_tr: Press disk kotası aşımı
+  code: ptr_disk_quota_overage
+  doctype: PTR Disk Quota Overage
+  definition_tr: Bu kayıt disk kotasını aşan bir siteyi tutar. Kayıt aşımın ilk gününü ve uyarının gittiği zamanı saklar.
 - term_tr: Press faturalama
   code: press_billing
   scope: press_tr module

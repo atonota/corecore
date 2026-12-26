@@ -651,3 +651,36 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+Your site is over its disk quota,Siteniz disk kotasını aştı,press_tr.email
+Disk space used,Kullanılan disk alanı,press_tr.email
+Disk space in your plan,Planınızdaki disk alanı,press_tr.email
+Delete the files you do not need or choose a larger plan.,Gerekmeyen dosyaları silin ya da daha büyük bir plan seçin.,press_tr.email
+Disk quota warning was not sent,Disk kotası uyarısı gönderilemedi,press_tr
+"A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.",Planının izin verdiğinden fazla disk kullanan bir sitedir (CC-P252). Disk kotası denetimi bu kaydı açar. Denetim takımı bir kez uyarır. Site sınırın altına inince denetim kaydı kaldırır.,PTR Disk Quota Overage
+Site,Site,PTR Disk Quota Overage
+Site that is over its disk quota. One site has at most one open overage.,Disk kotasını aşan sitedir. Bir sitenin en çok bir açık aşım kaydı olur.,PTR Disk Quota Overage
+Team,Takım,PTR Disk Quota Overage
+Team that owns the site and gets the warning e-mail.,Sitenin sahibi olan takımdır. Uyarı e-postasını bu takım alır.,PTR Disk Quota Overage
+Started On,Başlangıç Günü,PTR Disk Quota Overage
+First day the check found the site over its disk quota.,Denetimin siteyi kota üstünde ilk bulduğu gündür.,PTR Disk Quota Overage
+Warned At,Uyarı Zamanı,PTR Disk Quota Overage
+Time the warning e-mail was queued. Empty when no warning went yet.,Uyarı e-postasının gönderim sırasına girdiği zamandır. Uyarı henüz gitmediyse alan boştur.,PTR Disk Quota Overage
+Storage Used (MiB),Kullanılan Alan (MiB),PTR Disk Quota Overage
+"Disk space the site used at the last check, in MiB (public and private files).",Sitenin son denetimde kullandığı disk alanıdır. Birim MiB'dir. Açık ve özel dosyalar sayılır.,PTR Disk Quota Overage
+Storage Limit (MiB),Alan Sınırı (MiB),PTR Disk Quota Overage
+"Disk space the site plan allowed at the last check, in MiB.",Site planının son denetimde izin verdiği disk alanıdır. Birim MiB'dir.,PTR Disk Quota Overage
+Find the sites that use more disk than their plan allows and warn their teams.,Planının izin verdiğinden fazla disk kullanan siteleri bulun ve takımlarını uyarın.,press_tr.openapi
+A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.,"Sistem Yöneticisi bu denetimi elle başlatır (CC-P252). Denetimi zamanlanmış bir iş çalıştırmaz. Denetim, Press'in son site kullanımını site planının disk sınırıyla karşılaştırır. Açık ve özel dosyalar sayılır. Arşivlenmiş siteler ve disk sınırı olmayan planlar atlanır. Kotayı yeni aşan sitenin takımı bir uyarı e-postası alır. İkinci çalıştırma ikinci uyarıyı göndermez. Her aşımın ilk günü saklanır. 14 günden uzun süren aşımlar ayrı listelenir. Sınırın altına inen sitenin aşımı kapanır ve raporda gösterilir. Denetim siteyi askıya almaz. Denetim plan sınırını değiştirmez.",press_tr.openapi
+The disk quota report.,Disk kotası raporudur.,press_tr.openapi
+Number of sites whose usage was compared with a plan limit.,Kullanımı plan sınırıyla karşılaştırılan site sayısıdır.,press_tr.openapi
+Sites over their disk quota for 14 days or less.,Disk kotasını 14 gün ya da daha kısa süredir aşan sitelerdir.,press_tr.openapi
+Name of the site that is over its disk quota.,Disk kotasını aşan sitenin adıdır.,press_tr.openapi
+Team that owns the site.,Sitenin sahibi olan takımdır.,press_tr.openapi
+"Disk space the site uses now, in MiB (public and private files).",Sitenin şu an kullandığı disk alanıdır. Birim MiB'dir. Açık ve özel dosyalar sayılır.,press_tr.openapi
+"Disk space the site plan allows, in MiB.",Site planının izin verdiği disk alanıdır. Birim MiB'dir.,press_tr.openapi
+First day the check found the site over its disk quota.,Denetimin siteyi kota üstünde ilk bulduğu gündür.,press_tr.openapi
+Days since the first day of the overage.,Aşımın ilk gününden bu yana geçen gün sayısıdır.,press_tr.openapi
+Sites over their disk quota for more than 14 days. An operator decides what happens to them.,Disk kotasını 14 günden uzun süredir aşan sitelerdir. Bu siteler için kararı operatör verir.,press_tr.openapi
+Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmada uyarı e-postası alan sitelerdir.,press_tr.openapi
+Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
+Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
