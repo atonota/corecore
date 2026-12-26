@@ -181,6 +181,8 @@ def compose_environment(env_files=None):
         "ATONOTA_IMAGE_KEYCLOAK": "unset",
         "ATONOTA_IMAGE_IDENTITY_SYNC": "unset",
         "ATONOTA_HEALTH_SITE": sites()[0],
+        # Offline config, ps and down must also work when the network is absent.
+        "ATONOTA_EDGE_SUBNET": "127.0.0.1/32",
         "ATONOTA_ACME_EMAIL": f"ops@{hosts()['ATONOTA_BASE_HOST']}",
         "PARITY_TENANT_ENV": env_files["tenant"],
         "PARITY_TENANT_DB_ENV": env_files["tenant-db"],
@@ -200,6 +202,10 @@ def docker(*arguments, check=True, capture=True, text_input=None, environment=No
 def compose(*arguments, check=True, capture=False, text_input=None, extra=None):
     environment = compose_environment()
     environment.update(extra or {})
+    if arguments[0] not in ("down", "ps"):
+        network = f"atonota-edge-{ENV}"
+        subnet = docker("network", "inspect", "--format", "{{range .IPAM.Config}}{{.Subnet}} {{end}}", network)
+        environment["ATONOTA_EDGE_SUBNET"] = settings.edge_trust("frontend", subnet.stdout.split())
     return docker("compose", *compose_files(), *arguments, check=check, capture=capture,
                   text_input=text_input, environment=environment)
 
@@ -414,7 +420,7 @@ def main(argv=None):
             compose("ps")
         else:
             down(arguments.volumes)
-    except ParityError as error:
+    except (ParityError, settings.SettingsError) as error:
         print(f"parity: {error}", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as error:
