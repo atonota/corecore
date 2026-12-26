@@ -16,14 +16,14 @@ NS = {
 }
 
 
-def add(parent, name, value=None, **attrs):
-	prefix, _, local = name.partition(":")
-	if not local:
+def add(parent, name, content=None, **attrs):
+	prefix, separator, local = name.partition(":")
+	if not separator:
 		local = prefix
-		prefix = "cac" if value is None else "cbc"
+		prefix = "cac" if content is None else "cbc"
 	node = ET.SubElement(parent, ET.QName(NS[prefix], local), **attrs)
-	if value is not None:
-		node.text = str(value)
+	if content is not None:
+		node.text = str(content)
 	return node
 
 
@@ -68,8 +68,8 @@ def build(invoice, doc, issuer, buyer, number):
 	if net <= 0 or vat <= 0 or net + vat != total:
 		raise ValueError("Invalid subscription totals")
 
-	def money(parent, key, value):
-		add(parent, key, f"{value:.2f}", currencyID="TRY")
+	def money(parent, key, amount):
+		add(parent, key, f"{amount:.2f}", currencyID="TRY")
 
 	def taxes(parent):
 		tax = add(parent, "TaxTotal")

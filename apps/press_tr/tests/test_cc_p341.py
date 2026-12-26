@@ -136,7 +136,7 @@ class DirectTest(unittest.TestCase):
 			frappe.enqueue.assert_called_once_with(
 				"press_tr.gib_delivery.deliver", name="INV1", enqueue_after_commit=True
 			)
-			for _ in range(2):
+			for _attempt in range(2):
 				self.assertEqual(job["deliver"]("INV1"), "ABC2026000000001")
 			http.post.assert_called_once()
 			self.assertEqual(http.post.call_args.args[0], endpoints[kind])

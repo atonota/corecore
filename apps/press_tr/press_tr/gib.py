@@ -68,8 +68,8 @@ class DirectProvider:
 		self.client.reserve()
 		response = self.client.submit(document.kind, signed, document.ettn)
 		invoice.db_set({"gib_response": response.decode()})
-		result = etree.fromstring(response, etree.XMLParser(resolve_entities=False, no_network=True))
-		if result.findtext("Status") != "Approved" or result.findtext("Number") != number:
+		receipt = etree.fromstring(response, etree.XMLParser(resolve_entities=False, no_network=True))
+		if receipt.findtext("Status") != "Approved" or receipt.findtext("Number") != number:
 			self.log(title="Check the GIB response", message=invoice.name)
 			return signed
 		invoice.db_set({"gib_state": "Sent", "gib_number": number})
