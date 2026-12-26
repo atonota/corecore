@@ -406,6 +406,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("firefox", config.lower())
         self.assertTrue((ROOT / "identity/keycloak/keycloakify/package-lock.json").is_file())
 
+    def test_login_screens_gate_keeps_maven_packages_and_retries_rate_limits(self):
+        # Maven Central answers 429 to busy GitHub runners. The theme build then fails with no code error.
+        job = self.jobs["login-screens"]
+        args = job["env"]["MAVEN_ARGS"]
+        self.assertIn("-Daether.connector.http.retryHandler.count=10", args)
+        self.assertIn("-Daether.connector.http.retryHandler.serviceUnavailable=429,503", args)
+        cache = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/cache@"))
+        self.assertEqual(cache["with"]["path"], "identity/keycloak/keycloakify/node_modules/.cache/keycloakify/.m2")
+        self.assertIn("hashFiles('identity/keycloak/keycloakify/package-lock.json')", cache["with"]["key"])
+        names = [s.get("name") for s in job["steps"]]
+        self.assertLess(names.index(cache["name"]), names.index("Build the theme archive"))
+
+    def test_theme_image_build_retries_maven_rate_limits(self):
+        dockerfile = (ROOT / "identity/keycloak/Dockerfile").read_text(encoding="utf-8")
+        stage = dockerfile.split("AS theme-build", 1)[1].split("\nFROM ", 1)[0]
+        self.assertIn("ENV MAVEN_ARGS=", stage)
+        self.assertIn("retryHandler.count=10", stage)
+
     def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
         # AJA-4648: the screenshot run must not overwrite the report of the first run.
         job = self.jobs["theme-tests"]
