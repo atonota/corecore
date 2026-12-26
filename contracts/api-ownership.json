@@ -1499,6 +1499,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.support.add_reply",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.support.upload_attachment_chunk",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.support.update_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.list_view.get_saved_views",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/list_view.py",
