@@ -7,8 +7,10 @@ Expected behaviour comes from the CC-P214 acceptance criteria:
 - CC-P214-B: a payment without the acceptance is refused. The server does not open the payment.
 - CC-P214-C: an empty marketing box is kept as "No".
 
-The tests call ``press_tr.iyzico.start_checkout``, the server step that opens every card and plan
-payment. A fake iyzico server stands in for iyzico. The texts and their versions are made up.
+The first tests call the product endpoint ``press_tr.api.billing.start_plan_checkout``, the
+endpoint the panel calls to pay for a plan or to change it. The other tests call
+``press_tr.iyzico.start_checkout``, the server step behind every card and plan payment. A fake
+iyzico server stands in for iyzico. The texts and their versions are made up.
 """
 
 import sys
@@ -16,6 +18,7 @@ import unittest
 from decimal import Decimal
 
 from iyzico_stubs import NOW, TERMS_CONF, FakeFrappe, FakeIyzico, load
+from test_cc_p173 import PlanCheckoutCase
 from test_iyzico_webhook import BASE_URL, CONF
 
 REQUEST_ID = "5b2c7d1e-3f4a-4b5c-9d6e-7f8a9b0c1d2e"
@@ -33,6 +36,72 @@ VERSIONS = {
 	"preliminary_information": "2026-12-02",
 	"privacy_notice": "2026-12-03",
 }
+
+
+# The documentation address the fake frappe gives every request (iyzico_stubs).
+ENDPOINT_IP = "192.0.2.10"
+
+
+class EndpointCase(PlanCheckoutCase):
+	"""The plan payment endpoint of the panel, with the marketing text in the site config."""
+
+	def setUp(self):
+		super().setUp()
+		self.fake.conf.update(TEXTS)
+		(self.billing,) = load(self, self.fake, self.server, "press_tr.api.billing")
+		self.fake_frappe = sys.modules["frappe"]
+		self.iyzico = sys.modules["press_tr.iyzico"]
+		self.terms = sys.modules["press_tr.terms"]
+
+	def start_payment(self, **consent):
+		# PlanCheckoutCase.start ticks the contract box by default. These tests set it themselves.
+		self.customer.form = {"plan": PLAN, **consent}
+		self.fake.request.headers = {"Idempotency-Key": REQUEST_ID}
+		return self.billing.start_plan_checkout(plan=PLAN, **consent)
+
+	def team(self):
+		return self.fake.committed["Team"]["team-a"]
+
+
+class EndpointAcceptedPayment(EndpointCase):
+	"""CC-P214-A at the endpoint: the team accepts the texts and starts a plan payment."""
+
+	def test_panel_payment_with_acceptance_keeps_version_moment_and_ip(self):
+		form = self.start_payment(terms_accepted=True, marketing_consent=True)
+
+		self.assertTrue(form["token"])
+		team = self.team()
+		for kind, version in VERSIONS.items():
+			with self.subTest(text=kind):
+				self.assertEqual(team[f"custom_ptr_{kind}_version"], version)
+				self.assertEqual(team[f"custom_ptr_{kind}_accepted_at"], NOW)
+				self.assertEqual(team[f"custom_ptr_{kind}_accepted_ip"], ENDPOINT_IP)
+		self.assertEqual(team["custom_ptr_marketing_consent"], 1)
+
+
+class EndpointPaymentWithoutAcceptance(EndpointCase):
+	"""CC-P214-B at the endpoint: without the acceptance the server does not open the payment."""
+
+	def test_panel_payment_without_acceptance_opens_nothing(self):
+		for consent in ({}, {"terms_accepted": False}, {"terms_accepted": "true"}):
+			with self.subTest(consent=consent):
+				with self.assertRaises(self.terms.TermsNotAcceptedError):
+					self.start_payment(**consent)
+				self.assertEqual(self.server.calls, [])
+				self.assertEqual(self.fake.committed.get(PAYMENT, {}), {})
+				self.assertNotIn("custom_ptr_distance_sales_contract_version", self.team())
+
+
+class EndpointEmptyMarketingBox(EndpointCase):
+	"""CC-P214-C at the endpoint: an empty marketing box is kept as "No"."""
+
+	def test_panel_payment_with_empty_marketing_box_keeps_no(self):
+		self.start_payment(terms_accepted=True)
+
+		team = self.team()
+		self.assertEqual(team["custom_ptr_marketing_consent"], 0)
+		self.assertEqual(team["custom_ptr_marketing_consent_at"], NOW)
+		self.assertEqual(team["custom_ptr_marketing_consent_ip"], ENDPOINT_IP)
 
 
 class TermsCase(unittest.TestCase):

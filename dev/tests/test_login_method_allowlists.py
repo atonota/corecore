@@ -150,6 +150,9 @@ EXPECTED = {
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
+    # CC-P173: a team owner or admin starts a plan payment and reads its status.
+    "press_tr.api.billing.start_plan_checkout": PANEL,
+    "press_tr.api.billing.get_checkout_status": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
