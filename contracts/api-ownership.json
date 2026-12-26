@@ -2343,7 +2343,7 @@
       "file": "apps/platform_core/platform_core/api/table_import.py",
       "owner_team": "platform-core-kabuk",
       "status": "new-custom",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "methods": [
         "POST"
       ],

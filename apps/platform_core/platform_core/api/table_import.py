@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Table import endpoints. The business rule is in `platform_core.shell.table_import` (CC-193).
+"""Table import endpoints. The business rule is in `platform_core.shell.table_import` (CC-193, CC-P331).
 
 Contract: `contracts/platform_core-table-import.openapi.yaml`.
 """
@@ -11,9 +11,16 @@ from platform_core.shell import table_import
 
 
 @frappe.whitelist(methods=["POST"])
-def preview_table(doctype: str, content: str) -> dict:
+def preview_table(
+	doctype: str,
+	content: str | None = None,
+	content_base64: str | None = None,
+	encoding: str | None = None,
+) -> dict:
 	"""Checks a table file against the fields of a document type (CC-193). Writes no record.
 
+	The caller sends the text (`content`) or the file bytes in base64 (`content_base64`, CC-P331).
+	For bytes the server detects the encoding, or uses `encoding` when the user chose one.
 	The caller needs the create permission on the document type. Errors carry the data row number.
 	"""
 	user = frappe.session.user
@@ -21,4 +28,6 @@ def preview_table(doctype: str, content: str) -> dict:
 		frappe.throw(_("No permission to import this document type."), frappe.PermissionError)
 	if not frappe.has_permission(doctype, "create", user=user):
 		frappe.throw(_("No permission to import this document type."), frappe.PermissionError)
-	return table_import.preview_table(doctype, content, user)
+	return table_import.preview_table(
+		doctype, content, user, content_base64=content_base64, encoding=encoding
+	)

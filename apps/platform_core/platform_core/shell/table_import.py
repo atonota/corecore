@@ -16,10 +16,16 @@ Row numbers count data rows. The first row under the header is row 1. Header err
 
 The server checks the rights. The user needs the right to create records of the document type. A
 column is accepted only if the user may write its field (its permission level).
+
+CC-P331: the caller may send the bytes of the file instead of its text. The encoding is picked from a
+fixed list (see `platform_core.shell.table_text`). Every cell is checked for text that was encoded as
+UTF-8 twice, and a language field for an old language code. The repaired value is used in the row and
+each repair is listed in `suggestions`, so the user sees what changed before the import.
 """
 
 from __future__ import annotations
 
+import base64
 import csv
 import io
 import re
@@ -32,9 +38,22 @@ import frappe
 from frappe import _
 
 from platform_core.shell.session_locale import fold_search_text, parse_locale_number
+from platform_core.shell.table_text import (
+	DetectedText,
+	LanguageTagRepair,
+	MojibakeRepair,
+	TextEncodingDetector,
+	UnknownEncodingError,
+)
+from platform_core.upload_guard import content_problem
 
 # A preview is meant for a file a person checks by eye. Bigger files go to a background import.
 MAX_CONTENT_CHARS = 2_000_000
+MAX_CONTENT_BYTES = 2_000_000
+# Base64 needs 4 characters for each 3 bytes.
+MAX_CONTENT_BASE64_CHARS = (MAX_CONTENT_BYTES + 2) // 3 * 4
+# Frappe keeps languages in this document type. Its names are BCP 47 tags such as `tr` or `pt-BR`.
+LANGUAGE_DOCTYPE = "Language"
 MAX_ROWS = 5_000
 DELIMITERS = ",;\t"
 
@@ -86,6 +105,8 @@ class ImportField:
 	required: bool = False
 	options: tuple[str, ...] = ()
 	aliases: tuple[str, ...] = ()
+	# The field holds a language tag, so an old code such as `iw` is repaired to `he`.
+	language: bool = False
 
 
 class CellError(ValueError):
@@ -95,9 +116,18 @@ class CellError(ValueError):
 class TablePreview:
 	"""Reads a table text and checks it against a fixed list of fields. It never writes."""
 
-	def __init__(self, fields: Sequence[ImportField], language_tag: str = "tr-TR"):
+	def __init__(
+		self,
+		fields: Sequence[ImportField],
+		language_tag: str = "tr-TR",
+		mojibake: MojibakeRepair | None = None,
+		language_tags: LanguageTagRepair | None = None,
+	):
 		self.fields = tuple(fields)
 		self.language_tag = language_tag
+		self.mojibake = mojibake or MojibakeRepair()
+		self.language_tags = language_tags or LanguageTagRepair()
+		self._suggestions: list[dict] = []
 		self._by_header: dict[str, ImportField] = {}
 		for field in self.fields:
 			for name in (field.fieldname, field.label, *field.aliases):
@@ -105,12 +135,14 @@ class TablePreview:
 					self._by_header.setdefault(self._fold(name), field)
 
 	def preview(self, content: str) -> dict:
+		self._suggestions = []
 		rows = self._read_rows(content)
 		errors: list[dict] = []
 		if not rows:
 			errors.append(self._error(0, None, _("The file has no header row.")))
 			return self._result([], [], errors)
-		header, data_rows = rows[0], rows[1:]
+		header = [self._repaired(0, None, title, title) for title in rows[0]]
+		data_rows = rows[1:]
 		if len(data_rows) > MAX_ROWS:
 			errors.append(
 				self._error(
@@ -181,12 +213,34 @@ class TablePreview:
 			if field is None:
 				continue
 			raw = cells[index].strip() if index < len(cells) else ""
+			raw = self._repaired(row_number, field.label, raw, None, field.language)
 			try:
 				values[field.fieldname] = self._convert(field, raw)
 			except CellError as error:
 				errors.append(self._error(row_number, field.label, str(error)))
 				valid = False
 		return {"row": row_number, "values": values} if valid else None
+
+	def _repaired(
+		self, row: int, column: str | None, raw: str, header: str | None, language: bool = False
+	) -> str:
+		"""The repaired cell text. Each change is listed as a suggestion."""
+		value = raw
+		repaired = self.mojibake.repair(value)
+		if repaired != value:
+			self._suggest(row, column if header is None else repaired, "mojibake", value, repaired)
+			value = repaired
+		if language:
+			tag = self.language_tags.repair(value)
+			if tag != value:
+				self._suggest(row, column, "language_tag", value, tag)
+				value = tag
+		return value
+
+	def _suggest(self, row: int, column: str | None, kind: str, original: str, suggested: str) -> None:
+		self._suggestions.append(
+			{"row": row, "column": column, "kind": kind, "original": original, "suggested": suggested}
+		)
 
 	def _convert(self, field: ImportField, raw: str):
 		if not raw:
@@ -253,14 +307,15 @@ class TablePreview:
 	def _error(row: int, column: str | None, message: str) -> dict:
 		return {"row": row, "column": column, "message": message}
 
-	@staticmethod
-	def _result(columns: Iterable[ImportField | None], rows: list[dict], errors: list[dict]) -> dict:
+	def _result(self, columns: Iterable[ImportField | None], rows: list[dict], errors: list[dict]) -> dict:
 		return {
 			"columns": [field.fieldname if field else None for field in columns],
 			"rows": rows,
 			"errors": errors,
 			"valid": not errors,
 			"written": 0,
+			"encoding": None,
+			"suggestions": list(self._suggestions),
 		}
 
 
@@ -289,6 +344,7 @@ def doctype_fields(doctype: str, user: str) -> list[ImportField]:
 				required=bool(docfield.reqd),
 				options=options,
 				aliases=(label,) if translated != label else (),
+				language=docfield.fieldtype == "Link" and docfield.options == LANGUAGE_DOCTYPE,
 			)
 		)
 	return fields
@@ -299,14 +355,59 @@ def session_language_tag() -> str:
 	return "tr-TR" if language.split("-")[0] == "tr" else language
 
 
-def preview_table(doctype: str, content: str, user: str) -> dict:
+def preview_table(
+	doctype: str,
+	content: str | None,
+	user: str,
+	*,
+	content_base64: str | None = None,
+	encoding: str | None = None,
+) -> dict:
 	"""Check a table file for the document type. Returns the checked rows and errors. Writes nothing.
 
+	The caller sends either the text (`content`) or the bytes in base64 (`content_base64`). For bytes
+	the encoding is detected, or `encoding` names the one the user chose.
 	The endpoint `platform_core.api.table_import.preview_table` checks the create permission first.
 	"""
+	if (content is None) == (content_base64 is None):
+		frappe.throw(_("Send the table either as text or as file bytes."), frappe.ValidationError)
+	detected = None
+	if content_base64 is not None:
+		detected = decode_table_bytes(content_base64, encoding)
+		content = detected.text
 	if not isinstance(content, str):
 		frappe.throw(_("Send the table as text."), frappe.ValidationError)
 	if len(content) > MAX_CONTENT_CHARS:
 		frappe.throw(_("The table file is too large to preview."), frappe.ValidationError)
-	preview = TablePreview(doctype_fields(doctype, user), session_language_tag())
-	return {"doctype": doctype, **preview.preview(content)}
+	preview = TablePreview(doctype_fields(doctype, user), session_language_tag()).preview(content)
+	if detected is not None:
+		preview["encoding"] = detected.as_dict()
+		if not detected.certain:
+			message = _("The text encoding of the file is not certain. Choose one of the encodings shown.")
+			preview["errors"].insert(0, TablePreview._error(0, None, message))
+			preview["valid"] = False
+	return {"doctype": doctype, **preview}
+
+
+def decode_table_bytes(content_base64: str, encoding: str | None = None) -> DetectedText:
+	"""The text of the file bytes. Refuses programs, markup and bytes that fit no encoding."""
+	if not isinstance(content_base64, str) or (encoding is not None and not isinstance(encoding, str)):
+		frappe.throw(_("Send the file bytes as base64 text."), frappe.ValidationError)
+	if len(content_base64) > MAX_CONTENT_BASE64_CHARS:
+		frappe.throw(_("The table file is too large to preview."), frappe.ValidationError)
+	try:
+		raw = base64.b64decode(content_base64, validate=True)
+	except ValueError:  # binascii.Error is a ValueError.
+		frappe.throw(_("The file bytes are not valid base64."), frappe.ValidationError)
+	if len(raw) > MAX_CONTENT_BYTES:
+		frappe.throw(_("The table file is too large to preview."), frappe.ValidationError)
+	# The same check as for an upload: a program or a web page renamed to a table file is refused.
+	if content_problem("table.csv", raw) is not None:
+		frappe.throw(_("The file is not a table file."), frappe.ValidationError)
+	try:
+		return TextEncodingDetector().decode(raw, encoding or None)
+	except UnknownEncodingError:
+		frappe.throw(
+			_("The file cannot be read in the chosen or any supported text encoding."),
+			frappe.ValidationError,
+		)

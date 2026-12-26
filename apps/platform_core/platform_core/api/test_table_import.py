@@ -6,6 +6,7 @@ A column for a field the user may not write is refused. The preview never writes
 The expected results come from task CC-193 and `contracts/platform_core-table-import.openapi.yaml`.
 """
 
+import base64
 import json
 import secrets
 
@@ -78,12 +79,15 @@ class TestTableImportEndpoint(IntegrationTestCase):
 		frappe.db.commit()
 		super().tearDownClass()
 
-	def preview(self, client, content, doctype=DOCTYPE):
+	def preview(self, client, content, doctype=DOCTYPE, **payload):
+		body = {"doctype": doctype, **payload}
+		if content is not None:
+			body["content"] = content
 		kwargs = {
 			"path": API,
 			"method": "POST",
 			"headers": {"Accept": "application/json", "Content-Type": "application/json"},
-			"data": json.dumps({"doctype": doctype, "content": content}),
+			"data": json.dumps(body),
 		}
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
@@ -159,4 +163,19 @@ class TestTableImportEndpoint(IntegrationTestCase):
 		preview = response.json["message"]
 		self.assertFalse(preview["valid"])
 		self.assertEqual([(error["row"], error["column"]) for error in preview["errors"]], [(2, "Quantity")])
+		self.assertEqual(self.record_count(), 0)
+
+	def test_windows_1254_bytes_are_detected_over_the_request_path(self):
+		"""CC-P331: the file bytes are sent in base64. A guest gets 403 for bytes too."""
+		data = base64.b64encode("Subject;Quantity\nŞule ağacı;2\n".encode("cp1254")).decode("ascii")  # noqa: RUF001
+
+		guest = self.preview(get_test_client(use_cookies=False), None, content_base64=data)
+		self.assertEqual(guest.status_code, 403)
+
+		response = self.preview(self.login(IMPORTER), None, content_base64=data)
+		self.assertEqual(response.status_code, 200)
+		preview = response.json["message"]
+		self.assertTrue(preview["valid"])
+		self.assertEqual(preview["encoding"]["name"], "windows-1254")
+		self.assertEqual(preview["rows"][0]["values"]["subject"], "Şule ağacı")  # noqa: RUF001
 		self.assertEqual(self.record_count(), 0)
