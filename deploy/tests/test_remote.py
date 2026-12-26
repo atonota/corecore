@@ -779,9 +779,9 @@ class RemoteScripts(unittest.TestCase):
 
     def test_frontends_trust_only_the_edge_subnet(self):
         subnet = "172.29.42.0/24"
-        result = self.apply("alpha", self.press_backend(1), press_enabled=1,
+        deployment = self.apply("alpha", self.press_backend(1), press_enabled=1,
                             ATONOTA_FIRST_INSTALL="1", FAKE_SUBNET=subnet)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(deployment.returncode, 0, deployment.stderr)
         self.assertIn(f"ATONOTA_EDGE_SUBNET={subnet}", self.release_env("alpha", 1).splitlines())
         stack = (DEPLOY / "compose" / "stack.yaml").read_text()
         self.assertNotIn("0.0.0.0/0", stack)
@@ -793,10 +793,10 @@ class RemoteScripts(unittest.TestCase):
     def test_invalid_frontend_subnet_stops_before_pull(self):
         for answer in ("", "0.0.0.0/0", "bad", "172.29.0.0/24 172.30.0.0/24"):
             with self.subTest(answer=answer):
-                result = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
+                deployment = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
                                     FAKE_SUBNET=answer)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("edge network", result.stderr)
+                self.assertNotEqual(deployment.returncode, 0)
+                self.assertIn("edge network", deployment.stderr)
                 self.assertFalse(any(" pull " in line for line in self.calls()))
 
     def test_each_environment_has_its_own_edge_network(self):
