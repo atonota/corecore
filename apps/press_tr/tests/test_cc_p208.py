@@ -26,9 +26,9 @@ HOOKS = APP_ROOT / "press_tr" / "hooks.py"
 SETTINGS = "Press Settings"
 
 
-def flt(value, precision=None):
-	value = float(value or 0)
-	return round(value, precision) if precision is not None else value
+def flt(number, precision=None):
+	number = float(number or 0)
+	return round(number, precision) if precision is not None else number
 
 
 class PressInvoice:
@@ -73,7 +73,7 @@ class PressInvoice:
 		self.save()
 
 	def calculate_total(self):
-		self.total = flt(sum(item["amount"] for item in self.items), 2)
+		self.total = flt(sum(line["amount"] for line in self.items), 2)
 
 	def calculate_amount_due(self):
 		self.amount_due = flt(self.total - self.applied_credits, 2)

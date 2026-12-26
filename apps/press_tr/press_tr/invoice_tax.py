@@ -1,4 +1,4 @@
-"""CC-P208 (G-20): add Turkish VAT to the Turkish lira invoice of a team in Türkiye.
+"""CC-P208 (G-20): add Turkish VAT to the Turkish lira invoice of a team in Turkey.
 
 Press adds tax only to Indian invoices (``Invoice.apply_taxes_if_applicable``). This class extends
 the "Invoice" class through ``extend_doctype_class``. Frappe puts it before the Press class, so
