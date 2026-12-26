@@ -1,0 +1,1014 @@
+Issuer,Utfärdare,PTR Identity Link,needs_review
+Issuer URL from the verified Keycloak token.,Utfärdar-URL från den verifierade Keycloak-token.,PTR Identity Link,needs_review
+Subject,Subjekt,PTR Identity Link,needs_review
+Permanent user identifier assigned by the issuer.,Permanent användaridentifierare som utfärdaren tilldelat.,PTR Identity Link,needs_review
+User,Användare,PTR Identity Link,needs_review
+Press user associated with this Keycloak identity.,Press-användare som är kopplad till den här Keycloak-identiteten.,PTR Identity Link,needs_review
+Last Token Issued At,Senast utfärdad token,PTR Identity Link,needs_review
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Utfärdandetid (iat, Unix-sekunder) för den senaste verifierade ID-token som tillämpats på den här länken. En inloggning med en äldre token nekas, så den kan inte återställa en roll som en nyare token tagit bort.",PTR Identity Link,needs_review
+Identity Link,Identitetslänk,PTR Keycloak Session,needs_review
+Verified identity associated with the session.,Verifierad identitet som är kopplad till sessionen.,PTR Keycloak Session,needs_review
+Keycloak Session ID,Keycloak-sessions-ID,PTR Keycloak Session,needs_review
+Keycloak session identifier used to match logout requests.,Keycloak-sessionsidentifierare som används för att matcha utloggningsbegäranden.,PTR Keycloak Session,needs_review
+Press Session ID,Press-sessions-ID,PTR Keycloak Session,needs_review
+Secret Press session identifier used only to revoke the session.,Hemlig Press-sessionsidentifierare som bara används för att spärra sessionen.,PTR Keycloak Session,needs_review
+Keycloak Organization ID,Keycloak-organisations-ID,Team,needs_review
+Unique identifier of the Keycloak organization mapped to this Press team.,Unik identifierare för Keycloak-organisationen som är kopplad till det här Press-teamet.,Team,needs_review
+Send exactly one valid organization selector.,Skicka exakt en giltig organisationsväljare.,press_tr,needs_review
+Change team ownership before removing the owner.,Ändra teamets ägarskap innan du tar bort ägaren.,press_tr,needs_review
+Keycloak identity was rejected.,Keycloak-identiteten avvisades.,press_tr,needs_review
+Set the Keycloak client ID for this site.,Ange Keycloak-klient-ID för den här webbplatsen.,press_tr,needs_review
+Set the Keycloak URL and realm for this site.,Ange Keycloak-URL och realm för den här webbplatsen.,press_tr,needs_review
+Set the Press site address before enabling Keycloak.,Ange Press-webbplatsens adress innan du aktiverar Keycloak.,press_tr,needs_review
+Keycloak keys are temporarily unavailable.,Keycloak-nycklar är tillfälligt otillgängliga.,press_tr,needs_review
+Concurrent account update. Start sign-in again.,Samtidig kontouppdatering. Starta inloggningen igen.,press_tr,needs_review
+Guest access is denied.,Gäståtkomst nekas.,press_tr,needs_review
+Another request is updating this organization. Try again.,En annan begäran uppdaterar den här organisationen. Försök igen.,press_tr,needs_review
+Press team invitations are disabled.,Press-teaminbjudningar är inaktiverade.,press_tr,needs_review
+Links a verified Keycloak issuer and subject to a Press user account.,Länkar en verifierad Keycloak-utfärdare och ett subjekt till ett Press-användarkonto.,PTR Identity Link,needs_review
+Maps a Keycloak session to a Press session so that Press can revoke it on logout.,Kopplar en Keycloak-session till en Press-session så att Press kan spärra den vid utloggning.,PTR Keycloak Session,needs_review
+Get a single-use Keycloak login URL.,Hämta en Keycloak-inloggnings-URL för engångsbruk.,press_tr.openapi,needs_review
+Starts a rate-limited browser login. A separate random value in an HttpOnly SameSite=Lax cookie binds the state record to the initiating browser for 600 seconds. HTTPS uses a Secure cookie with the __Host- prefix.,Startar en hastighetsbegränsad webbläsarinloggning. Ett separat slumpvärde i en HttpOnly SameSite=Lax-cookie binder tillståndsposten till den webbläsare som startade den i 600 sekunder. HTTPS använder en Secure-cookie med prefixet __Host-.,press_tr.openapi,needs_review
+"The URL contains state, nonce and a PKCE S256 challenge.","URL:en innehåller state, nonce och en PKCE S256-utmaning.",press_tr.openapi,needs_review
+Login URL request limit reached.,Gränsen för begäranden om inloggnings-URL har nåtts.,press_tr.openapi,needs_review
+The Keycloak client or issuer is not configured.,Keycloak-klienten eller utfärdaren är inte konfigurerad.,press_tr.openapi,needs_review
+Exchange the authorization code and open a Press session.,Byt auktoriseringskoden och öppna en Press-session.,press_tr.openapi,needs_review
+Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.,Kräver cookien från den webbläsare som startade inloggningen och förbrukar den matchande tillståndsposten atomärt innan Keycloak-identiteten verifieras. Kan skapa en lokal användare och ett team. Startar ingen fakturering.,press_tr.openapi,needs_review
+"Redirected to the Press dashboard after sign-in, to the trial start page `/trial/baslat/` when the address has an open trial request (G-79), or to account deletion after reauthentication.","Omdirigeras till Press-instrumentpanelen efter inloggning, till teststartsidan `/trial/baslat/` när adressen har en öppen testbegäran (G-79), eller till kontoradering efter ny autentisering.",press_tr.openapi,needs_review
+"State, token or identity binding was rejected.","Tillstånd, token eller identitetsbindning avvisades.",press_tr.openapi,needs_review
+A concurrent account update interrupted sign-in. Start a new login.,En samtidig kontouppdatering avbröt inloggningen. Starta en ny inloggning.,press_tr.openapi,needs_review
+Keycloak configuration or verification keys are unavailable.,Keycloak-konfigurationen eller verifieringsnycklarna är inte tillgängliga.,press_tr.openapi,needs_review
+Close sessions associated with a verified Keycloak logout token.,Stäng sessioner som hör till en verifierad Keycloak-utloggningstoken.,press_tr.openapi,needs_review
+Revokes matching Press sessions and deletes their session mappings. This is destructive and does not incur charges.,Spärrar matchande Press-sessioner och raderar deras sessionskopplingar. Detta är destruktivt och medför inga avgifter.,press_tr.openapi,needs_review
+"Logout processed, including a repeated logout.","Utloggningen bearbetades, inklusive en upprepad utloggning.",press_tr.openapi,needs_review
+Logout token was rejected.,Utloggningstoken avvisades.,press_tr.openapi,needs_review
+Rejected logout token limit reached. Valid logout notifications do not count.,Gränsen för avvisade utloggningstoken har nåtts. Giltiga utloggningsaviseringar räknas inte.,press_tr.openapi,needs_review
+Ensure a Press team and membership.,Säkerställ ett Press-team och medlemskap.,press_tr.openapi,needs_review
+Identity Sync sends an email it verified in Keycloak. Press creates a team for the organization or adds the user to its existing team. This operation does not start billing.,Identity Sync skickar en e-postadress som verifierats i Keycloak. Press skapar ett team för organisationen eller lägger till användaren i organisationens befintliga team. Den här operationen startar ingen fakturering.,press_tr.openapi,needs_review
+Required for the first identity binding.,Krävs för den första identitetsbindningen.,press_tr.openapi,needs_review
+Must be true for the first identity binding.,Måste vara sant för den första identitetsbindningen.,press_tr.openapi,needs_review
+Keycloak organization identifier.,Keycloak-organisationens identifierare.,press_tr.openapi,needs_review
+Display name used only when Press creates the team. The organization identifier is used if omitted.,Visningsnamn som bara används när Press skapar teamet. Organisationens identifierare används om det utelämnas.,press_tr.openapi,needs_review
+Press team name and whether this request created the team.,Press-teamets namn och om den här begäran skapade teamet.,press_tr.openapi,needs_review
+True when the recorded team owner is disabled.,Sant när det registrerade teamets ägare är inaktiverad.,press_tr.openapi,needs_review
+Service identity or user binding was rejected.,Tjänsteidentiteten eller användarbindningen avvisades.,press_tr.openapi,needs_review
+Another request is updating this organization.,En annan begäran uppdaterar den här organisationen.,press_tr.openapi,needs_review
+Revoke memberships in one or all Keycloak organizations.,Spärra medlemskap i en eller alla Keycloak-organisationer.,press_tr.openapi,needs_review
+Removes the member and their team role assignments. Bulk removal affects only mapped teams and disables the linked user and API credentials. This destructive operation preserves the user and teams. Bulk removal preserves the recorded team owner while removing their membership and access. A single-team request requires ownership transfer before removing the owner.,Tar bort medlemmen och deras teamrolltilldelningar. Massborttagning påverkar bara kopplade team och inaktiverar den länkade användaren och API-uppgifterna. Den här destruktiva operationen bevarar användaren och teamen. Massborttagning bevarar det registrerade teamets ägare medan medlemskap och åtkomst tas bort. En begäran för ett enskilt team kräver ägaröverlåtelse innan ägaren tas bort.,press_tr.openapi,needs_review
+Remove memberships in all teams mapped to Keycloak.,Ta bort medlemskap i alla team som är kopplade till Keycloak.,press_tr.openapi,needs_review
+"The user has no membership in the mapped team, including on retry. The team is null for bulk removal or when no mapping exists.","Användaren har inget medlemskap i det kopplade teamet, inte heller vid omförsök. Teamet är null vid massborttagning eller när ingen koppling finns.",press_tr.openapi,needs_review
+The request must contain exactly one valid organization selector.,Begäran måste innehålla exakt en giltig organisationsväljare.,press_tr.openapi,needs_review
+Service identity or owner removal was rejected.,Tjänsteidentiteten eller ägarborttagningen avvisades.,press_tr.openapi,needs_review
+Anonymize a linked Press user and revoke access.,Anonymisera en länkad Press-användare och spärra åtkomsten.,press_tr.openapi,needs_review
+The operation completed.,Operationen slutfördes.,press_tr.openapi,needs_review
+Service identity or issuer was rejected.,Tjänsteidentiteten eller utfärdaren avvisades.,press_tr.openapi,needs_review
+Remove expired Keycloak session mappings.,Ta bort utgångna Keycloak-sessionskopplingar.,press_tr.openapi,needs_review
+A System Manager starts this maintenance operation. It deletes expired or orphaned session mappings and leaves active mappings in place.,En systemansvarig startar den här underhållsoperationen. Den raderar utgångna eller föräldralösa sessionskopplingar och lämnar aktiva kopplingar kvar.,press_tr.openapi,needs_review
+Number of removed session mappings in the message object.,Antal borttagna sessionskopplingar i meddelandeobjektet.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance.,Anroparen kan inte köra underhåll som systemansvarig.,press_tr.openapi,needs_review
+Suspend the active sites whose trial ended.,Stäng av aktiva webbplatser vars test har tagit slut.,press_tr.openapi,needs_review
+An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.,En operatör med rollen System Manager startar den här underhållsoperationen manuellt (CC-P221). Servern stänger av varje aktiv webbplats på en testplan vars sista testdag har passerat. En webbplats på sin sista testdag förblir aktiv. Betalda webbplatser och redan avstängda webbplatser ändras inte. Inget schema kör den här operationen och den 14 dagar långa testperioden ändras inte. Begäran har ingen kropp.,press_tr.openapi,needs_review
+Number and names of the suspended sites in the message object.,Antal och namn på de avstängda webbplatserna i meddelandeobjektet.,press_tr.openapi,needs_review
+Number of sites the call suspended.,Antal webbplatser som anropet stängde av.,press_tr.openapi,needs_review
+Names of the sites the call suspended.,Namn på webbplatserna som anropet stängde av.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance. No site changes.,Anroparen kan inte köra underhåll som systemansvarig. Ingen webbplats ändras.,press_tr.openapi,needs_review
+An authenticated System Manager session with standard Frappe CSRF protection.,En autentiserad session för en systemansvarig med standardskydd mot CSRF i Frappe.,press_tr.openapi,needs_review
+A Keycloak access token with only press as audience and identity-sync as authorized party.,En Keycloak-åtkomsttoken med bara press som målgrupp och identity-sync som auktoriserad part.,press_tr.openapi,needs_review
+Stripe signature verified before webhook insertion.,Stripe-signaturen verifieras före webhook-infogning.,press_tr.openapi,needs_review
+GitHub signature verified by the webhook document controller before insertion.,GitHub-signaturen verifieras av webhook-dokumentets styrenhet före infogning.,press_tr.openapi,needs_review
+Configured monitor token required before loading target inventory.,Konfigurerad övervakningstoken krävs innan målinventeringen läses in.,press_tr.openapi,needs_review
+Nonempty callback token required and compared to the configured monitor server token.,En icke-tom återanropstoken krävs och jämförs med den konfigurerade övervakningsservertoken.,press_tr.openapi,needs_review
+Active mail subscription key required before message delivery.,En aktiv nyckel för e-postprenumeration krävs före meddelandeleverans.,press_tr.openapi,needs_review
+Snapshot request key must match the named backup.,Ögonblicksbildsbegärans nyckel måste matcha den namngivna säkerhetskopian.,press_tr.openapi,needs_review
+Compares the supplied access token against its stored credential and returns a boolean.,Jämför den angivna åtkomsttoken med dess lagrade autentiseringsuppgift och returnerar ett booleskt värde.,press_tr.openapi,needs_review
+Press SaaS wrapper validates a site secret or site access token before dispatch.,Press SaaS-omslaget validerar en webbplatshemlighet eller webbplatsåtkomsttoken före sändning.,press_tr.openapi,needs_review
+Login callback request limit reached.,Gränsen för begäranden om inloggningsåteranrop har nåtts.,press_tr.openapi,needs_review
+Irreversibly anonymizes a linked account after revoking access. Invoices remain unchanged. An unknown identity returns found false. A repeat of a completed request returns the same result.,Anonymiserar oåterkalleligt ett länkat konto efter att åtkomsten spärrats. Fakturor förblir oförändrade. En okänd identitet returnerar found false. En upprepning av en slutförd begäran returnerar samma resultat.,press_tr.openapi,needs_review
+An account update is in progress or a database lock timed out. Retry the request.,En kontouppdatering pågår eller en databaslåsning fick timeout. Försök begäran igen.,press_tr.openapi,needs_review
+This account is being updated. Try again.,Det här kontot uppdateras. Försök igen.,press_tr,needs_review
+Anonymize account data without changing invoices or unrelated accounts.,Anonymisera kontodata utan att ändra fakturor eller orelaterade konton.,press_tr.docstring,needs_review
+Configure the account deletion service.,Konfigurera kontoraderingstjänsten.,press_tr,needs_review
+Verify your identity again before deleting your account.,Verifiera din identitet igen innan du raderar ditt konto.,press_tr,needs_review
+Delete your account,Radera ditt konto,press_tr,needs_review
+Deleting your account cannot be undone. Your access will end. Invoices and other business records will be kept.,Att radera ditt konto kan inte ångras. Din åtkomst upphör. Fakturor och andra affärsposter behålls.,press_tr,needs_review
+Your deletion request was submitted.,Din raderingsbegäran har skickats.,press_tr,needs_review
+Account deletion is in progress.,Kontoraderingen pågår.,press_tr,needs_review
+Last status known to Press.,Senaste status som Press känner till.,press_tr,needs_review
+Reload this page to check the status.,Ladda om sidan för att kontrollera statusen.,press_tr,needs_review
+The request could not be submitted.,Begäran kunde inte skickas.,press_tr,needs_review
+Reload this page to try again.,Ladda om sidan för att försöka igen.,press_tr,needs_review
+Confirm account deletion,Bekräfta kontoradering,press_tr,needs_review
+Verify your identity to continue.,Verifiera din identitet för att fortsätta.,press_tr,needs_review
+Verify your identity,Verifiera din identitet,press_tr,needs_review
+Request deletion of your own Press account.,Begär radering av ditt eget Press-konto.,press_tr.openapi,needs_review
+Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.,Startar ny autentisering i Keycloak eller skickar en oåterkallelig raderingsbegäran efter uttryckligt bekräftande. Samma webbläsarsession måste ha autentiserats på nytt inom 300 sekunder. Keycloaks autentiseringstid kan ligga upp till fem sekunder före starten av den nya autentiseringen. Fakturor förblir oförändrade.,press_tr.openapi,needs_review
+Send false to start reauthentication and true to confirm deletion.,Skicka false för att starta ny autentisering och true för att bekräfta radering.,press_tr.openapi,needs_review
+Session CSRF token sent with the neutral header.,Sessionens CSRF-token som skickas med det neutrala huvudet.,press_tr.openapi,needs_review
+Returns a Keycloak login URL or the latest known deletion request state.,Returnerar en Keycloak-inloggnings-URL eller det senast kända tillståndet för raderingsbegäran.,press_tr.openapi,needs_review
+Press timed out reading the Identity Sync response or Identity Sync reported an unknown outcome. The same account can be retried safely.,Press fick timeout vid läsning av Identity Sync-svaret eller Identity Sync rapporterade ett okänt resultat. Samma konto kan säkert försökas igen.,press_tr.openapi,needs_review
+Frappe rejected the browser request or its CSRF token.,Frappe avvisade webbläsarbegäran eller dess CSRF-token.,press_tr.openapi,needs_review
+A human Press session and fresh Keycloak reauthentication are required.,En mänsklig Press-session och ny Keycloak-autentisering krävs.,press_tr.openapi,needs_review
+Keycloak or Identity Sync did not accept the service request.,Keycloak eller Identity Sync accepterade inte tjänstebegäran.,press_tr.openapi,needs_review
+The account deletion service or Keycloak verification keys are unavailable.,Kontoraderingstjänsten eller Keycloaks verifieringsnycklar är inte tillgängliga.,press_tr.openapi,needs_review
+A human Press browser session with a Frappe CSRF token.,En mänsklig Press-webbläsarsession med en Frappe CSRF-token.,press_tr.openapi,needs_review
+Configure a stable site key for Press anonymization.,Konfigurera en stabil webbplatsnyckel för Press-anonymisering.,press_tr,needs_review
+Message cleared after account anonymization.,Meddelandet rensades efter kontoanonymisering.,press_tr,needs_review
+This Press request is not allowed.,Den här Press-begäran är inte tillåten.,press_tr,needs_review
+Send a valid identity page start and length.,Skicka en giltig start och längd för identitetssidan.,press_tr,needs_review
+List Press identities for reconciliation.,Lista Press-identiteter för avstämning.,press_tr.openapi,needs_review
+Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.,Listar identiteter för den konfigurerade utfärdaren i subjektordning. Varje rad innehåller användarens e-postadress och Keycloak-organisations-ID:n för användarens team. Anonyma raderingsposter utelämnas.,press_tr.openapi,needs_review
+E-mail of the linked Press user. Empty when the link names no user.,E-postadress för den länkade Press-användaren. Tomt när länken inte anger någon användare.,press_tr.openapi,needs_review
+"Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.","Keycloak-organisations-ID:n för användarens öppna team, sorterade. Team utan organisations-ID och stängda team utelämnas.",press_tr.openapi,needs_review
+Number of matching records to skip.,Antal matchande poster att hoppa över.,press_tr.openapi,needs_review
+An identity page and a flag that indicates whether another page exists.,En identitetssida och en flagga som anger om det finns ännu en sida.,press_tr.openapi,needs_review
+The page start or length is invalid.,Sidans start eller längd är ogiltig.,press_tr.openapi,needs_review
+The service token or request parameters were rejected.,Tjänsttoken eller begärandeparametrarna avvisades.,press_tr.openapi,needs_review
+Valid customer consent is required for support access.,Giltigt kundsamtycke krävs för supportåtkomst.,press_tr,needs_review
+The {0} value is not a valid key. A valid key is 44 characters of URL-safe base64 and ends with one = sign. Copy the key again exactly.,Värdet för {0} är inte en giltig nyckel. En giltig nyckel består av 44 tecken URL-säker base64 och slutar med ett =-tecken. Kopiera nyckeln igen exakt.,press_tr,needs_review
+Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.,Registrerar en begäran om kontoåterställning. Enbart e-poståtkomst återställer aldrig ett konto. En granskare avgör varje begäran.,PTR Recovery Review,needs_review
+Identity Link,Identitetslänk,PTR Recovery Review,needs_review
+Verified identity whose account recovery was requested.,Verifierad identitet vars kontoåterställning begärdes.,PTR Recovery Review,needs_review
+Status,Status,PTR Recovery Review,needs_review
+Requested At,Begärd,PTR Recovery Review,needs_review
+Time the recovery request was received.,Tidpunkt då återställningsbegäran togs emot.,PTR Recovery Review,needs_review
+Review Note,Granskningsanteckning,PTR Recovery Review,needs_review
+Required for a decision. Write how the reviewer confirmed or refused the identity.,Krävs för ett beslut. Skriv hur granskaren bekräftade eller nekade identiteten.,PTR Recovery Review,needs_review
+Reviewed By,Granskad av,PTR Recovery Review,needs_review
+Reviewer who made the decision. The account owner cannot review their own request.,Granskaren som fattade beslutet. Kontoägaren kan inte granska sin egen begäran.,PTR Recovery Review,needs_review
+Reviewed At,Granskad,PTR Recovery Review,needs_review
+Time of the decision.,Tidpunkt för beslutet.,PTR Recovery Review,needs_review
+A recovery review starts open.,En återställningsgranskning startar öppen.,press_tr,needs_review
+A recovery review decision is final.,Ett beslut i en återställningsgranskning är slutgiltigt.,press_tr,needs_review
+Only the decision step fills the review fields.,Bara beslutssteget fyller i granskningsfälten.,press_tr,needs_review
+Choose Approved or Rejected.,Välj Godkänd eller Avvisad.,press_tr,needs_review
+The account owner cannot review their own recovery request.,Kontoägaren kan inte granska sin egen återställningsbegäran.,press_tr,needs_review
+Write a review note before you decide.,Skriv en granskningsanteckning innan du beslutar.,press_tr,needs_review
+A named recovery reviewer must make this decision.,En namngiven återställningsgranskare måste fatta det här beslutet.,press_tr,needs_review
+Only a Recovery Reviewer can decide a recovery request.,Bara en återställningsgranskare kan avgöra en återställningsbegäran.,press_tr,needs_review
+Only Administrator can give or take the Recovery Reviewer role.,Bara Administrator kan ge eller ta bort rollen Recovery Reviewer.,press_tr,needs_review
+Ask for account recovery after losing a strong key.,Begär kontoåterställning efter att en stark nyckel förlorats.,press_tr.openapi,needs_review
+"Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.","Öppnar en återställningsgranskningspost när adressen tillhör ett länkat konto. Enbart e-poståtkomst återställer aldrig ett konto. Begäran ändrar inga autentiseringsuppgifter, skickar ingen inloggningslänk och öppnar ingen session. En granskare som inte är kontoägaren godkänner eller avvisar posten. Svaret är detsamma för varje adress. Ett bakgrundsjobb slår upp kontot efter svaret, så svarstiden avslöjar inte om ett konto finns.",press_tr.openapi,needs_review
+Email address of the account to recover.,E-postadress för kontot som ska återställas.,press_tr.openapi,needs_review
+The request was received. The answer does not show whether an account exists.,Begäran togs emot. Svaret visar inte om ett konto finns.,press_tr.openapi,needs_review
+The request had extra fields.,Begäran hade extra fält.,press_tr.openapi,needs_review
+Recovery request limit reached.,Gränsen för återställningsbegäranden har nåtts.,press_tr.openapi,needs_review
+Use a permanent email address. Temporary email addresses are not accepted.,Använd en permanent e-postadress. Tillfälliga e-postadresser accepteras inte.,press_tr,needs_review
+Only the team owner or an admin can do this.,Bara teamets ägare eller en administratör kan göra detta.,press_tr,needs_review
+This trial product is not available.,Den här testprodukten är inte tillgänglig.,press_tr,needs_review
+The name is too long.,Namnet är för långt.,press_tr,needs_review
+Enter a valid email address.,Ange en giltig e-postadress.,press_tr,needs_review
+Configure the invitation service.,Konfigurera inbjudningstjänsten.,press_tr,needs_review
+Configure the invitation service: set {0}.,Konfigurera inbjudningstjänsten: ange {0}.,press_tr,needs_review
+Start a trial site request for your own team.,Starta en begäran om testwebbplats för ditt eget team.,press_tr.openapi,needs_review
+The name of a published Product Trial.,Namnet på en publicerad Product Trial.,press_tr.openapi,needs_review
+The trial site request of the team.,Teamets begäran om testwebbplats.,press_tr.openapi,needs_review
+A human Press session of the team owner or a team admin is required.,En mänsklig Press-session för teamets ägare eller en teamadministratör krävs.,press_tr.openapi,needs_review
+The trial product does not exist or is not published.,Testprodukten finns inte eller är inte publicerad.,press_tr.openapi,needs_review
+The email address of the session is a disposable address.,Sessionens e-postadress är en engångsadress.,press_tr.openapi,needs_review
+Preview an invitation to your own team and e-mail the invited address.,Förhandsvisa en inbjudan till ditt eget team och skicka e-post till den inbjudna adressen.,press_tr.openapi,needs_review
+"Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds. After a valid preview, Press queues one e-mail to the invited address only (CC-48). The e-mail carries the company name and a temporary platform_panel_url link with a random token. The token expires after 259200 seconds. Sending the e-mail opens no membership. A refused request queues no e-mail.","Press ber Identity Sync om en inbjudningsförhandsvisning för teamets organisation (G-16, G-79). Press utför aldrig inbjudan. Bara godkännandelagret utför den med förhandsvisningens sammanfattning. En engångs-e-postadress avvisas innan Identity Sync anropas. En användare får begära 20 förhandsvisningar per 3600 sekunder. Efter en giltig förhandsvisning köar Press ett e-postmeddelande till bara den inbjudna adressen (CC-48). E-postmeddelandet innehåller företagsnamnet och en tillfällig platform_panel_url-länk med en slumpmässig token. Token går ut efter 259200 sekunder. Att skicka e-postmeddelandet öppnar inget medlemskap. En nekad begäran köar inget e-postmeddelande.",press_tr.openapi,needs_review
+The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,Sammanfattningen av inbjudningsförhandsvisningen från Identity Sync. Svaret har samma form oavsett om adressen har ett konto.,press_tr.openapi,needs_review
+The email address is invalid or disposable.,E-postadressen är ogiltig eller en engångsadress.,press_tr.openapi,needs_review
+"The invitation service, the https platform_panel_url or the Keycloak organization of the team is not configured. Press sends no e-mail.","Inbjudningstjänsten, https-adressen platform_panel_url eller teamets Keycloak-organisation är inte konfigurerad. Press skickar ingen e-post.",press_tr.openapi,needs_review
+Operator access is denied.,Operatörsåtkomst nekas.,press_tr,needs_review
+Financial changes require a billing operator.,Ekonomiska ändringar kräver en faktureringsoperatör.,press_tr,needs_review
+Send the title of a role of this team.,Skicka titeln på en roll i det här teamet.,press_tr,needs_review
+Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.,Titel på en Press-roll i organisationens team. Press ger den här rollen till medlemmen bara när Press lägger till medlemmen. Utan den får medlemmen ingen roll.,press_tr.openapi,needs_review
+The role is not a role of the organization's team. Press adds no user or member.,Rollen är inte en roll i organisationens team. Press lägger inte till någon användare eller medlem.,press_tr.openapi,needs_review
+"Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",Öppen tills en granskare godkänner eller avvisar begäran. Avvisad är slutgiltigt. Efter godkännande sätter nyckelborttagningssteget Borttagning misslyckades eller Slutförd. Slutförd är slutgiltigt.,PTR Recovery Review,needs_review
+Removal Attempted At,Borttagning försökt,PTR Recovery Review,needs_review
+Time of the last attempt to remove the old keys.,Tidpunkt för det senaste försöket att ta bort de gamla nycklarna.,PTR Recovery Review,needs_review
+Removal Error,Borttagningsfel,PTR Recovery Review,needs_review
+"Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.","Kort kod för det senaste borttagningsfelet: not_configured, upstream_failed eller unknown. Den innehåller aldrig personuppgifter.",PTR Recovery Review,needs_review
+Completed At,Slutförd,PTR Recovery Review,needs_review
+Time when the old keys were removed and the sessions ended.,Tidpunkt då de gamla nycklarna togs bort och sessionerna avslutades.,PTR Recovery Review,needs_review
+Remove Old Keys,Ta bort gamla nycklar,PTR Recovery Review,needs_review
+Remove every passkey and security key that was set up before the approval? The user's sessions end too.,Ta bort varje passkey och säkerhetsnyckel som konfigurerades före godkännandet? Användarens sessioner avslutas också.,PTR Recovery Review,needs_review
+Choose a recovery review.,Välj en återställningsgranskning.,press_tr,needs_review
+You cannot remove keys for this recovery review.,Du kan inte ta bort nycklar för den här återställningsgranskningen.,press_tr,needs_review
+The account owner cannot remove keys for their own recovery request.,Kontoägaren kan inte ta bort nycklar för sin egen återställningsbegäran.,press_tr,needs_review
+Keys are removed only after a recovery review is approved.,Nycklar tas bara bort efter att en återställningsgranskning godkänts.,press_tr,needs_review
+The approval time is missing.,Godkännandetiden saknas.,press_tr,needs_review
+The identity link is missing.,Identitetslänken saknas.,press_tr,needs_review
+Remove the old keys after an approved recovery.,Ta bort de gamla nycklarna efter en godkänd återställning.,press_tr.openapi,needs_review
+"A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.","En namngiven person med rollen Recovery Reviewer och skrivbehörighet på återställningsgranskningen, som inte är kontoägaren, startar detta från skrivbordsformuläret. Kontot Administrator och en person utan rollen nekas. Press ber identity-sync ta bort passkeys och säkerhetsnycklar som konfigurerades före godkännandet och avsluta användarens sessioner. En post med status Slutförd anropar inte tjänsten igen. Ett misslyckat anrop sätter Borttagning misslyckades med en kort felkod.",press_tr.openapi,needs_review
+Name of the approved recovery review record.,Namn på den godkända återställningsgranskningsposten.,press_tr.openapi,needs_review
+The state after the call. A failed call also returns the short error code.,Tillståndet efter anropet. Ett misslyckat anrop returnerar också den korta felkoden.,press_tr.openapi,needs_review
+"The caller has no write permission, owns the account, uses a token or the review is not approved.","Anroparen saknar skrivbehörighet, äger kontot, använder en token eller granskningen är inte godkänd.",press_tr.openapi,needs_review
+Turkish lira rate could not be updated,Kursen för turkiska lira kunde inte uppdateras,press_tr,needs_review
+TCMB and ECB did not answer. The last known rate stays in use.,TCMB och ECB svarade inte. Den senast kända kursen används fortfarande.,press_tr,needs_review
+Turkish lira rate deviation,Avvikelse i kursen för turkiska lira,press_tr,needs_review
+A source gave a rate that moved more than 15 percent. The rate was not recorded.,En källa gav en kurs som rörde sig mer än 15 procent. Kursen registrerades inte.,press_tr,needs_review
+The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.,Kursen från {0} nekades. Den rörde sig mer än 15 procent. Kursen från {1} registrerades.,press_tr,needs_review
+Turkish lira rate recorded without the deviation check,Kursen för turkiska lira registrerades utan avvikelsekontroll,press_tr,needs_review
+The newest rate record is older than {0} days. The new rate moved more than 15 percent. The new rate was recorded.,Den senaste kurposten är äldre än {0} dagar. Den nya kursen rörde sig mer än 15 procent. Den nya kursen registrerades.,press_tr,needs_review
+No Turkish lira rate is recorded yet.,Ingen kurs för turkiska lira är registrerad ännu.,press_tr,needs_review
+The Turkish lira rate is older than 3 days. Rate date: {0}.,Kursen för turkiska lira är äldre än 3 dagar. Kursdatum: {0}.,press_tr,needs_review
+Daily US dollar to Turkish lira rate.,Daglig kurs från amerikanska dollar till turkiska lira.,PTR Exchange Rate,needs_review
+Rate Date,Kursdatum,PTR Exchange Rate,needs_review
+Date the source published the rate.,Datum då källan publicerade kursen.,PTR Exchange Rate,needs_review
+Source,Källa,PTR Exchange Rate,needs_review
+TCMB is the main source. ECB is used when TCMB fails.,TCMB är huvudkällan. ECB används när TCMB misslyckas.,PTR Exchange Rate,needs_review
+Rate,Kurs,PTR Exchange Rate,needs_review
+Turkish lira for one US dollar.,Turkiska lira för en amerikansk dollar.,PTR Exchange Rate,needs_review
+"Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.","Registrerar en testbegäran från en person utan session (G-79). Den behåller en nyckelhashad sammanfattning av e-postadressen, aldrig själva adressen.",PTR Trial Signup,needs_review
+Email Digest,E-postsammanfattning,PTR Trial Signup,needs_review
+Keyed digest of the email address. Only the site key turns an address into this value.,Nyckelhashad sammanfattning av e-postadressen. Bara webbplatsnyckeln gör en adress till det här värdet.,PTR Trial Signup,needs_review
+Product,Produkt,PTR Trial Signup,needs_review
+Trial product the person chose on the trial page.,Testprodukt som personen valde på testsidan.,PTR Trial Signup,needs_review
+Status,Status,PTR Trial Signup,needs_review
+Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.,Väntande tills testet startar. Startad efter en lyckad teststart. Utgången efter utgångstiden.,PTR Trial Signup,needs_review
+Link Status,Länkstatus,PTR Trial Signup,needs_review
+Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.,Köad tills bakgrundsjobbet frågar identity-sync. Skickad när identity-sync accepterade begäran. Misslyckad annars.,PTR Trial Signup,needs_review
+Expires At,Går ut,PTR Trial Signup,needs_review
+After this time the request no longer leads the person to the trial start page.,Efter den här tiden leder begäran inte längre personen till teststartsidan.,PTR Trial Signup,needs_review
+Trial sign-up is not open yet.,Testregistrering är inte öppen ännu.,press_tr,needs_review
+Email and product must be text.,E-postadress och produkt måste vara text.,press_tr,needs_review
+Configure a stable site key for trial requests.,Konfigurera en stabil webbplatsnyckel för testbegäranden.,press_tr,needs_review
+Ask for a trial without a session.,Begär ett test utan session.,press_tr.openapi,needs_review
+Email address of the new person.,Den nya personens e-postadress.,press_tr.openapi,needs_review
+The request carries a field that is not in the schema.,Begäran har ett fält som inte finns i schemat.,press_tr.openapi,needs_review
+The IP address sent more than 5 requests in one hour.,IP-adressen skickade fler än 5 begäranden på en timme.,press_tr.openapi,needs_review
+Email address,E-postadress,press_tr,needs_review
+Product,Produkt,press_tr,needs_review
+Send the link,Skicka länken,press_tr,needs_review
+Sign in,Logga in,press_tr,needs_review
+Sign in to start your trial,Logga in för att starta ditt test,press_tr,needs_review
+Sign in with your email address and your new password.,Logga in med din e-postadress och ditt nya lösenord.,press_tr,needs_review
+Start a free trial,Starta ett gratis test,press_tr,needs_review
+Start the trial,Starta testet,press_tr,needs_review
+Start your trial,Starta ditt test,press_tr,needs_review
+The request could not be sent. Try again.,Begäran kunde inte skickas. Försök igen.,press_tr,needs_review
+The sign-in could not start. Try again.,Inloggningen kunde inte starta. Försök igen.,press_tr,needs_review
+The trial could not start. Try again.,Testet kunde inte starta. Försök igen.,press_tr,needs_review
+Too many requests. Try again in one hour.,För många begäranden. Försök igen om en timme.,press_tr,needs_review
+We sent a link to your email address.,Vi skickade en länk till din e-postadress.,press_tr,needs_review
+Write your email address and choose a product. We send you a link to set your password.,Skriv din e-postadress och välj en produkt. Vi skickar en länk där du anger ditt lösenord.,press_tr,needs_review
+You have no open trial request.,Du har ingen öppen testbegäran.,press_tr,needs_review
+Your email address is verified.,Din e-postadress är verifierad.,press_tr,needs_review
+Your trial product:,Din testprodukt:,press_tr,needs_review
+Your trial is being prepared.,Ditt test förbereds.,press_tr,needs_review
+Ask for a new trial,Begär ett nytt test,press_tr,needs_review
+You cannot change the invoice exchange rate.,Du kan inte ändra fakturans växelkurs.,press_tr,needs_review
+Invoice has no Turkish lira rate,Fakturan har ingen kurs för turkiska lira,press_tr,needs_review
+Invoice e-mail was not sent,Fakturans e-post skickades inte,press_tr,needs_review
+Turkish Lira Rate,Kurs för turkiska lira,press_tr,needs_review
+US dollar selling rate on the invoice day.,Säljkurs för amerikanska dollar på fakturadagen.,press_tr,needs_review
+Turkish Lira Rate Date,Kursdatum för turkiska lira,press_tr,needs_review
+Turkish Lira Rate Source,Kurskälla för turkiska lira,press_tr,needs_review
+Total in Turkish Lira,Totalt i turkiska lira,press_tr,needs_review
+The {0} plan has missing limits: {1}.,Planen {0} har saknade gränser: {1}.,press_tr,needs_review
+Contact us to open an Enterprise plan.,Kontakta oss för att öppna en Enterprise-plan.,press_tr,needs_review
+Too many requests. Try again later.,För många begäranden. Försök igen senare.,press_tr,needs_review
+The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.,Användaren nådde gränsen för inbjudningsförhandsvisningar. Press anropade inte Keycloak eller Identity Sync.,press_tr.openapi,needs_review
+Card payment is not available. Try again.,Kortbetalning är inte tillgänglig. Försök igen.,press_tr,needs_review
+Card payment is not set up.,Kortbetalning är inte konfigurerad.,press_tr,needs_review
+The payment form is opening. Try again in a moment.,Betalningsformuläret öppnas. Försök igen om en stund.,press_tr,needs_review
+Payment received,Betalning mottagen,press_tr,needs_review
+Your plan is active,Din plan är aktiv,press_tr,needs_review
+The plan could not be opened. Try again in a moment.,Planen kunde inte öppnas. Försök igen om en stund.,press_tr,needs_review
+Something went wrong. Reload the page.,Något gick fel. Ladda om sidan.,press_tr,needs_review
+The notification does not match a payment.,Aviseringen matchar ingen betalning.,press_tr,needs_review
+The notification is not valid.,Aviseringen är inte giltig.,press_tr,needs_review
+The payment amount is not valid.,Betalningsbeloppet är inte giltigt.,press_tr,needs_review
+The payment answer does not match this payment.,Betalningssvaret matchar inte den här betalningen.,press_tr,needs_review
+This action was sent with different details. Reload the page and try again.,Den här åtgärden skickades med andra uppgifter. Ladda om sidan och försök igen.,press_tr,needs_review
+We received your payment of {0} TRY. The credit is in your account.,Vi har mottagit din betalning på {0} TRY. Tillgodohavandet finns på ditt konto.,press_tr,needs_review
+One card payment through iyzico. The name is the iyzico conversationId.,En kortbetalning via iyzico. Namnet är iyzicos conversationId.,PTR Iyzico Payment Record,needs_review
+Team,Team,PTR Iyzico Payment Record,needs_review
+Team that pays.,Teamet som betalar.,PTR Iyzico Payment Record,needs_review
+Idempotency Key,Idempotensnyckel,PTR Iyzico Payment Record,needs_review
+Idempotency-Key of the checkout request. Unique together with the team.,Idempotency-Key för kassabegäran. Unik tillsammans med teamet.,PTR Iyzico Payment Record,needs_review
+Amount,Belopp,PTR Iyzico Payment Record,needs_review
+Amount requested at checkout.,Belopp som begärdes i kassan.,PTR Iyzico Payment Record,needs_review
+Currency,Valuta,PTR Iyzico Payment Record,needs_review
+Currency of the payment. Only TRY is used.,Betalningens valuta. Bara TRY används.,PTR Iyzico Payment Record,needs_review
+Status,Status,PTR Iyzico Payment Record,needs_review
+"Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.","Väntande tills iyzicos eget svar säger SUCCESS. Granskning betyder att det betalda beloppet inte stämde, eller att detta är en andra lyckad betalning.",PTR Iyzico Payment Record,needs_review
+Token,Token,PTR Iyzico Payment Record,needs_review
+Checkout form token from iyzico. One payment record has one token.,Kassaformulärets token från iyzico. En betalningspost har en token.,PTR Iyzico Payment Record,needs_review
+Payment Page URL,Betalningssidans URL,PTR Iyzico Payment Record,needs_review
+Form Claim,Formulärreservation,PTR Iyzico Payment Record,needs_review
+Random value of the one request that may ask iyzico for the checkout form now.,Slumpvärde för den enda begäran som nu får be iyzico om kassaformuläret.,PTR Iyzico Payment Record,needs_review
+Form Claim Until,Formulärreservation till,PTR Iyzico Payment Record,needs_review
+The form claim ends at this time. A request that died does not block the form longer.,Formulärreservationen slutar vid den här tiden. En begäran som dött blockerar inte formuläret längre.,PTR Iyzico Payment Record,needs_review
+iyzico payment page of this checkout form.,iyzicos betalningssida för det här kassaformuläret.,PTR Iyzico Payment Record,needs_review
+Payment ID,Betalnings-ID,PTR Iyzico Payment Record,needs_review
+iyzico payment identifier after a successful payment.,iyzicos betalningsidentifierare efter en lyckad betalning.,PTR Iyzico Payment Record,needs_review
+Transaction Amount,Transaktionsbelopp,PTR Iyzico Payment Record,needs_review
+"SA-11: amount of the charge, written once.","SA-11: debiteringens belopp, skrivs en gång.",PTR Iyzico Payment Record,needs_review
+Transaction Fee,Transaktionsavgift,PTR Iyzico Payment Record,needs_review
+"SA-11: iyzico commission of the charge, written once.","SA-11: iyzicos provision för debiteringen, skrivs en gång.",PTR Iyzico Payment Record,needs_review
+Transaction Net,Transaktionsnetto,PTR Iyzico Payment Record,needs_review
+"SA-11: amount after the iyzico commission, written once.","SA-11: belopp efter iyzicos provision, skrivs en gång.",PTR Iyzico Payment Record,needs_review
+Exchange Rate,Växelkurs,PTR Iyzico Payment Record,needs_review
+"SA-11: rate to TRY, written once. It is 1 for TRY.","SA-11: kurs till TRY, skrivs en gång. Den är 1 för TRY.",PTR Iyzico Payment Record,needs_review
+Amount Paid,Betalt belopp,PTR Iyzico Payment Record,needs_review
+"SA-11: amount iyzico reports as paid, written once.","SA-11: belopp som iyzico rapporterar som betalt, skrivs en gång.",PTR Iyzico Payment Record,needs_review
+One signed iyzico notification. A repeated notification finds this record.,En signerad iyzico-avisering. En upprepad avisering hittar den här posten.,PTR Iyzico Webhook Log,needs_review
+iyzi Reference Code,iyzi-referenskod,PTR Iyzico Webhook Log,needs_review
+Identifier of the notification. The same notification comes with the same code.,Aviseringens identifierare. Samma avisering kommer med samma kod.,PTR Iyzico Webhook Log,needs_review
+Event Type,Händelsetyp,PTR Iyzico Webhook Log,needs_review
+iyziEventType of the notification.,Aviseringens iyziEventType.,PTR Iyzico Webhook Log,needs_review
+Token,Token,PTR Iyzico Webhook Log,needs_review
+Checkout form token in the notification.,Kassaformulärets token i aviseringen.,PTR Iyzico Webhook Log,needs_review
+Conversation ID,Konversations-ID,PTR Iyzico Webhook Log,needs_review
+paymentConversationId in the notification. It is the payment record name.,paymentConversationId i aviseringen. Det är betalningspostens namn.,PTR Iyzico Webhook Log,needs_review
+Status,Status,PTR Iyzico Webhook Log,needs_review
+Status in the notification. The charge never trusts it alone.,Status i aviseringen. Debiteringen litar aldrig bara på den.,PTR Iyzico Webhook Log,needs_review
+Processed,Bearbetad,PTR Iyzico Webhook Log,needs_review
+Set in the same transaction as the payment transition. A processed notification is not run again.,Anges i samma transaktion som betalningsövergången. En bearbetad avisering körs inte igen.,PTR Iyzico Webhook Log,needs_review
+Receive one signed iyzico payment notification.,Ta emot en signerad iyzico-betalningsavisering.,press_tr.openapi,needs_review
+iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.,iyzico anropar den här slutpunkten utan session. En felaktig eller saknad signatur ändrar ingenting. Samma avisering bearbetas en gång. En debitering görs först när iyzicos egen fråga säger SUCCESS med förväntat belopp.,press_tr.openapi,needs_review
+"Notification processed, including a repeated notification.","Aviseringen bearbetades, inklusive en upprepad avisering.",press_tr.openapi,needs_review
+The signature or the body is not valid.,Signaturen eller kroppen är inte giltig.,press_tr.openapi,needs_review
+The notification does not match a payment.,Aviseringen matchar ingen betalning.,press_tr.openapi,needs_review
+Notification request limit reached.,Gränsen för aviseringsbegäranden har nåtts.,press_tr.openapi,needs_review
+"Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.","Kortbetalning är inte konfigurerad, eller iyzicos betalningsfråga är inte tillgänglig. iyzico skickar aviseringen igen.",press_tr.openapi,needs_review
+Your invoice is ready,Din faktura är klar,press_tr.email,needs_review
+We could not take your payment,Vi kunde inte ta emot din betalning,press_tr.email,needs_review
+Your sites have been stopped,Dina webbplatser har stoppats,press_tr.email,needs_review
+Your site will be archived,Din webbplats kommer att arkiveras,press_tr.email,needs_review
+Your trial has ended,Ditt test har tagit slut,press_tr.email,needs_review
+Update your card details,Uppdatera dina kortuppgifter,press_tr.email,needs_review
+You have been invited to a team,Du har bjudits in till ett team,press_tr.email,needs_review
+You get this e-mail because you have a corecore account.,Du får det här e-postmeddelandet eftersom du har ett corecore-konto.,press_tr.email,needs_review
+Invoice number,Fakturanummer,press_tr.email,needs_review
+Amount,Belopp,press_tr.email,needs_review
+Open billing,Öppna fakturering,press_tr.email,needs_review
+Card ending in,Kort som slutar på,press_tr.email,needs_review
+These sites may be stopped if the payment is not made:,De här webbplatserna kan stoppas om betalningen inte görs:,press_tr.email,needs_review
+Pay now,Betala nu,press_tr.email,needs_review
+Update payment details,Uppdatera betalningsuppgifter,press_tr.email,needs_review
+We stopped these sites because a payment is overdue:,Vi stoppade de här webbplatserna eftersom en betalning är försenad:,press_tr.email,needs_review
+Pay the open invoice to start the sites again.,Betala den öppna fakturan för att starta webbplatserna igen.,press_tr.email,needs_review
+Site,Webbplats,press_tr.email,needs_review
+Days left before archiving,Dagar kvar före arkivering,press_tr.email,needs_review
+Start the site again before this date to keep it.,Starta webbplatsen igen före det här datumet för att behålla den.,press_tr.email,needs_review
+We could not charge your card.,Vi kunde inte debitera ditt kort.,press_tr.email,needs_review
+Invited by,Inbjuden av,press_tr.email,needs_review
+Accept the invitation,Acceptera inbjudan,press_tr.email,needs_review
+Turkey already has a different localization app.,Turkiet har redan en annan lokaliseringsapp.,press_tr,needs_review
+Apply the managed panel settings.,Tillämpa de hanterade panelinställningarna.,press_tr.openapi,needs_review
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,En systemansvarig tillämpar de medföljande standardvärdena och valfria privata inställningar. Servern läser den privata filen bara från webbplatskonfigurationen panel_settings_path. Operationen tar inga begärandeparametrar.,press_tr.openapi,needs_review
+Whether any managed settings changed.,Om några hanterade inställningar ändrades.,press_tr.openapi,needs_review
+The caller does not have permission to apply panel settings.,Anroparen har inte behörighet att tillämpa panelinställningar.,press_tr.openapi,needs_review
+Press MCP is not enabled.,Press MCP är inte aktiverad.,press_tr,needs_review
+Only the MCP service account may use this server.,Bara MCP-tjänstekontot får använda den här servern.,press_tr,needs_review
+The MCP service account is disabled.,MCP-tjänstekontot är inaktiverat.,press_tr,needs_review
+The MCP service account must be a System User.,MCP-tjänstekontot måste vara en systemanvändare.,press_tr,needs_review
+The MCP service account needs the System Manager role.,MCP-tjänstekontot behöver rollen System Manager.,press_tr,needs_review
+This network may not use the MCP server.,Det här nätverket får inte använda MCP-servern.,press_tr,needs_review
+The MCP service account may not see this team.,MCP-tjänstekontot får inte se det här teamet.,press_tr,needs_review
+Enter a valid record name.,Ange ett giltigt postnamn.,press_tr,needs_review
+{0} {1} was not found.,{0} {1} hittades inte.,press_tr,needs_review
+The plan does not belong to this app.,Planen tillhör inte den här appen.,press_tr,needs_review
+The subscription is not for a Marketplace app.,Prenumerationen gäller inte en Marketplace-app.,press_tr,needs_review
+The plan is disabled.,Planen är inaktiverad.,press_tr,needs_review
+The app is not published.,Appen är inte publicerad.,press_tr,needs_review
+The subscription is disabled.,Prenumerationen är inaktiverad.,press_tr,needs_review
+MCP call history rows cannot be edited.,Rader i MCP-anropshistoriken kan inte redigeras.,press_tr,needs_review
+MCP call history rows cannot be deleted.,Rader i MCP-anropshistoriken kan inte raderas.,press_tr,needs_review
+History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,Historik över anrop till MCP-servern press_tr. Varje verktygsanrop och varje nekad begäran lägger till en rad. Rader redigeras aldrig.,PTR MCP Call,needs_review
+Tool,Verktyg,PTR MCP Call,needs_review
+Name of the MCP tool. A refused request is written as handler.,Namnet på MCP-verktyget. En nekad begäran skrivs som handler.,PTR MCP Call,needs_review
+Status,Status,PTR MCP Call,needs_review
+Preview: nothing changed. Done: the tool ran. Failed: the tool raised an error. Refused: the request was not allowed.,Förhandsvisning: ingenting ändrades. Klar: verktyget kördes. Misslyckad: verktyget gav ett fel. Nekad: begäran var inte tillåten.,PTR MCP Call,needs_review
+User,Användare,PTR MCP Call,needs_review
+Account that sent the request. Empty when a customer account was refused.,Kontot som skickade begäran. Tomt när ett kundkonto nekades.,PTR MCP Call,needs_review
+Request IP,Begärans IP,PTR MCP Call,needs_review
+Address the request came from. Empty when a customer account was refused.,Adressen som begäran kom från. Tomt när ett kundkonto nekades.,PTR MCP Call,needs_review
+Arguments,Argument,PTR MCP Call,needs_review
+"Tool arguments as JSON, cut at 2000 characters.","Verktygsargument som JSON, avkortade vid 2000 tecken.",PTR MCP Call,needs_review
+Error,Fel,PTR MCP Call,needs_review
+Error or refusal reason. Empty when the call succeeded.,Fel eller orsak till nekande. Tomt när anropet lyckades.,PTR MCP Call,needs_review
+Commercial MCP server of press_tr.,Kommersiell MCP-server för press_tr.,press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP-server med åtta verktyg för appar, planer, fakturor och agentjobb. Bara det konfigurerade tjänstekontot får anropa den, och bara från ett tillåtet nätverk. Ett verktyg som ändrar en webbplats eller fakturering returnerar bara en förhandsvisning om inte confirm är true. Varje anrop och varje nekad begäran skrivs till historiken PTR MCP Call.",press_tr.openapi,needs_review
+A JSON-RPC 2.0 MCP request.,En JSON-RPC 2.0 MCP-begäran.,press_tr.openapi,needs_review
+The JSON-RPC result of the MCP request.,JSON-RPC-resultatet av MCP-begäran.,press_tr.openapi,needs_review
+"Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP är avstängd, anroparen är inte tjänstekontot eller nätverket är inte tillåtet.",press_tr.openapi,needs_review
+Guest access is denied.,Gäståtkomst nekas.,press_tr.openapi,needs_review
+"The API key and secret of the separate MCP service account, sent as a Frappe token.","API-nyckeln och hemligheten för det separata MCP-tjänstekontot, skickade som en Frappe-token.",press_tr.openapi,needs_review
+Enter a price with at most two decimal places.,Ange ett pris med högst två decimaler.,press_tr,needs_review
+Create a new plan to change its price.,Skapa en ny plan för att ändra dess pris.,press_tr,needs_review
+You cannot change the price start date.,Du kan inte ändra prisets startdatum.,press_tr,needs_review
+You can enable the plan when its price starts.,Du kan aktivera planen när dess pris börjar gälla.,press_tr,needs_review
+Set a Turkish lira price for this paid plan.,Ange ett pris i turkiska lira för den här betalda planen.,press_tr,needs_review
+Enter valid plan names.,Ange giltiga plannamn.,press_tr,needs_review
+Enter a valid price start date.,Ange ett giltigt startdatum för priset.,press_tr,needs_review
+Choose a start date at least 30 days from today.,Välj ett startdatum minst 30 dagar från idag.,press_tr,needs_review
+Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.,Ange ett motsvarande belopp i USD för en betald plan. Använd noll för båda priserna på en gratisplan.,press_tr,needs_review
+Enter a price that differs from the current price.,Ange ett pris som skiljer sig från det nuvarande priset.,press_tr,needs_review
+Site plan price change,Prisändring för webbplatsplan,press_tr,needs_review
+Site Plan Price Change,Prisändring för webbplatsplan,Press Notification,needs_review
+The new plan price is {0} TRY from {1}.,Planens nya pris är {0} TRY från {1}.,press_tr,needs_review
+Price (TRY),Pris (TRY),Site Plan,needs_review
+Price Start Date,Prisets startdatum,Site Plan,needs_review
+Plan price in Turkish lira.,Planens pris i turkiska lira.,Site Plan,needs_review
+First date when the revised price can be enabled.,Första datum då det reviderade priset kan aktiveras.,Site Plan,needs_review
+You can assign the plan when its price starts.,Du kan tilldela planen när dess pris börjar gälla.,press_tr,needs_review
+Add an email address for each subscriber team before changing the price.,Lägg till en e-postadress för varje prenumerantteam innan du ändrar priset.,press_tr,needs_review
+Previous Plan,Föregående plan,Site Plan,needs_review
+You cannot change the previous plan.,Du kan inte ändra den föregående planen.,press_tr,needs_review
+Site plans only support Turkish lira. The team has no currency.,Webbplatsplaner stöder bara turkiska lira. Teamet har ingen valuta.,press_tr,needs_review
+Site plans only support Turkish lira. The team currency is {0}.,Webbplatsplaner stöder bara turkiska lira. Teamets valuta är {0}.,press_tr,needs_review
+Copy a Site Plan with a new Turkish lira price.,Kopiera en webbplatsplan med ett nytt pris i turkiska lira.,press_tr.openapi,needs_review
+Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.,Kräver System Manager och behörighet att skapa webbplatsplaner. Skapar en inaktiverad efterföljare och registrerar en avisering för varje aktivt prenumerantteam i samma transaktion. Varje team måste ha en e-postadress. E-post köas i transaktionen och skickas efter commit. Ikraftträdandedatumet måste ligga minst 30 kalenderdagar från webbplatsens datum.,press_tr.openapi,needs_review
+The new Site Plan name.,Den nya webbplatsplanens namn.,press_tr.openapi,needs_review
+The caller cannot create a price revision.,Anroparen kan inte skapa en prisrevision.,press_tr.openapi,needs_review
+"Invalid plan name, price, or effective date, or a subscriber team has no email address.","Ogiltigt plannamn, pris eller ikraftträdandedatum, eller så saknar ett prenumerantteam e-postadress.",press_tr.openapi,needs_review
+List the panel site plans with Turkish lira prices.,Lista panelens webbplatsplaner med priser i turkiska lira.,press_tr.openapi,needs_review
+Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,Omsluter Press-funktionen press.api.site.get_site_plans. Kroken override_whitelisted_methods dirigerar Press-adressen i x-frappe-original till den här funktionen. Varje plan får valutan TRY och värdet price_try från sin webbplatsplan. Press avgör vem som får anropa originalfunktionen. Den här slutpunkten lägger inte till någon åtkomstregel och ändrar ingen post.,press_tr.openapi,needs_review
+The Press plan list with Turkish lira prices.,Press planlista med priser i turkiska lira.,press_tr.openapi,needs_review
+List the panel site plans with Turkish lira prices by POST.,Lista panelens webbplatsplaner med priser i turkiska lira via POST.,press_tr.openapi,needs_review
+Same response as the GET operation. Press clients may call the original address by POST.,Samma svar som GET-operationen. Press-klienter får anropa originaladressen via POST.,press_tr.openapi,needs_review
+The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Press planlista med priser i turkiska lira. Formen är densamma som GET-svaret.,press_tr.openapi,needs_review
+The caller is not signed in to Press.,Anroparen är inte inloggad i Press.,press_tr.openapi,needs_review
+The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,Värdet för {0} börjar med ett --tecken. Säkerhetskopieringsverktyget läser ett sådant värde som ett alternativ. Generera en ny nyckel.,press_tr,needs_review
+You cannot open this page,Du kan inte öppna den här sidan,press_tr,needs_review
+You do not have permission to see this page. Sign in with the right account and try again.,Du har inte behörighet att se den här sidan. Logga in med rätt konto och försök igen.,press_tr,needs_review
+Page not found,Sidan hittades inte,press_tr,needs_review
+This address has no page. Check the address and try again.,Den här adressen har ingen sida. Kontrollera adressen och försök igen.,press_tr,needs_review
+Something went wrong,Något gick fel,press_tr,needs_review
+The page could not be shown. Try again later.,Sidan kunde inte visas. Försök igen senare.,press_tr,needs_review
+Message,Meddelande,press_tr,needs_review
+This invitation link cannot be used.,Den här inbjudningslänken kan inte användas.,press_tr,needs_review
+"A single-use invitation link to one team for one email address (CC-08). It keeps the SHA-256 digest of the link key, never the key.","En inbjudningslänk för engångsbruk till ett team för en e-postadress (CC-08). Den behåller SHA-256-sammanfattningen av länknyckeln, aldrig nyckeln.",PTR Team Invitation,needs_review
+Team,Team,PTR Team Invitation,needs_review
+Team that the invited person joins.,Teamet som den inbjudna personen går med i.,PTR Team Invitation,needs_review
+Email,E-post,PTR Team Invitation,needs_review
+Invited email address in lower case. Only a signed-in user with this verified address can use the link.,Inbjuden e-postadress med gemener. Bara en inloggad användare med den här verifierade adressen kan använda länken.,PTR Team Invitation,needs_review
+Key Digest,Nyckelsammanfattning,PTR Team Invitation,needs_review
+SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.,SHA-256-sammanfattning av länknyckeln. Själva nyckeln visas bara en gång för personen som skapade inbjudan.,PTR Team Invitation,needs_review
+Status,Status,PTR Team Invitation,needs_review
+Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.,Väntande tills den inbjudna personen går med i teamet. Använd efter att medlemskapet skapats. Avbruten när en teamadministratör avbryter den. En använd eller avbruten inbjudan lägger inte till någon medlem.,PTR Team Invitation,needs_review
+Cancelled By,Avbruten av,PTR Team Invitation,needs_review
+Team owner or team admin who cancelled this invitation.,Teamägare eller teamadministratör som avbröt den här inbjudan.,PTR Team Invitation,needs_review
+Cancelled At,Avbruten,PTR Team Invitation,needs_review
+Time when the invitation was cancelled.,Tidpunkt då inbjudan avbröts.,PTR Team Invitation,needs_review
+This invitation cannot be cancelled.,Den här inbjudan kan inte avbrytas.,press_tr,needs_review
+Show the invitations of your own team.,Visa inbjudningarna för ditt eget team.,press_tr.openapi,needs_review
+"The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.","Teamägaren eller en teamadministratör läser inbjudningarna för sessionens team (CC-32). Varje rad har inbjudans ID, adressen, statusen och skapandetiden. Svaret innehåller ingen länknyckel och ingen nyckelsammanfattning. Press returnerar de 100 nyaste raderna. En användare får läsa listan 120 gånger per 3600 sekunder.",press_tr.openapi,needs_review
+"The invitations of the session team, newest first.","Inbjudningarna för sessionens team, nyaste först.",press_tr.openapi,needs_review
+The user reached the invitation list limit.,Användaren nådde gränsen för inbjudningslistan.,press_tr.openapi,needs_review
+Cancel a pending invitation of your own team.,Avbryt en väntande inbjudan för ditt eget team.,press_tr.openapi,needs_review
+"The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.","Teamägaren eller en teamadministratör väljer en inbjudan för sessionens team och avbryter den (CC-32). Press låser raden och markerar den som avbruten. Press behåller också vem som avbröt den och när. Den avbrutna länken lägger inte till någon medlem. Andra inbjudningar och nuvarande medlemmar ändras inte. En okänd, använd, avbruten eller främmande inbjudan får samma 403-svar. En användare får avbryta 20 gånger per 3600 sekunder.",press_tr.openapi,needs_review
+The invitation is cancelled. Its link no longer opens a membership.,Inbjudan är avbruten. Dess länk öppnar inte längre något medlemskap.,press_tr.openapi,needs_review
+"The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.","Inbjudan kan inte avbrytas. Den är okänd, använd, redan avbruten eller tillhör ett annat team.",press_tr.openapi,needs_review
+The user reached the invitation limit. Press cancelled nothing.,Användaren nådde inbjudningsgränsen. Press avbröt ingenting.,press_tr.openapi,needs_review
+Used By,Använd av,PTR Team Invitation,needs_review
+User who joined the team with this invitation.,Användare som gick med i teamet med den här inbjudan.,PTR Team Invitation,needs_review
+Used At,Använd,PTR Team Invitation,needs_review
+Time when the invited person joined the team.,Tidpunkt då den inbjudna personen gick med i teamet.,PTR Team Invitation,needs_review
+Make a single-use invitation link to your own team.,Skapa en inbjudningslänk för engångsbruk till ditt eget team.,press_tr.openapi,needs_review
+"The team owner or a team admin invites one email address (CC-08). Press stores the team, the address and the SHA-256 digest of the link key. The answer shows the key once. Press cannot show it again. A disposable email address is rejected. One user may make 20 invitations in 3600 seconds.","Teamägaren eller en teamadministratör bjuder in en e-postadress (CC-08). Press lagrar teamet, adressen och SHA-256-sammanfattningen av länknyckeln. Svaret visar nyckeln en gång. Press kan inte visa den igen. En engångs-e-postadress avvisas. En användare får skapa 20 inbjudningar per 3600 sekunder.",press_tr.openapi,needs_review
+"The key of the invitation link. Only the invited address can use it, and only once.","Inbjudningslänkens nyckel. Bara den inbjudna adressen kan använda den, och bara en gång.",press_tr.openapi,needs_review
+The user reached the invitation limit. Press made no invitation.,Användaren nådde inbjudningsgränsen. Press skapade ingen inbjudan.,press_tr.openapi,needs_review
+Join a team with a single-use invitation link.,Gå med i ett team med en inbjudningslänk för engångsbruk.,press_tr.openapi,needs_review
+"The signed-in person opens the invitation link (CC-08). Press checks that the invitation is unused and that the verified email of the session user is the invited address. Press adds the person to the invited team and marks the invitation as used in the same transaction. A wrong address, an unknown key or a second use adds no member and gets the same 403 answer. One user may try 20 keys in 3600 seconds.","Den inloggade personen öppnar inbjudningslänken (CC-08). Press kontrollerar att inbjudan inte är använd och att sessionsanvändarens verifierade e-postadress är den inbjudna adressen. Press lägger till personen i det inbjudna teamet och markerar inbjudan som använd i samma transaktion. En fel adress, en okänd nyckel eller en andra användning lägger inte till någon medlem och får samma 403-svar. En användare får prova 20 nycklar per 3600 sekunder.",press_tr.openapi,needs_review
+The person is a member of the invited team. The invitation is used.,Personen är medlem i det inbjudna teamet. Inbjudan är använd.,press_tr.openapi,needs_review
+"The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.","Inbjudan kan inte användas. Den är okänd eller använd, eller så har sessionsanvändaren inte den verifierade inbjudna adressen.",press_tr.openapi,needs_review
+The user reached the invitation key limit. Press added no member.,Användaren nådde gränsen för inbjudningsnycklar. Press lade inte till någon medlem.,press_tr.openapi,needs_review
+Open one company site for one setup request of your team.,Öppna en företagswebbplats för en installationsbegäran från ditt team.,press_tr.openapi,needs_review
+The site of this request number. replayed is true when an earlier request opened the site.,Webbplatsen för det här begärandenumret. replayed är true när en tidigare begäran öppnade webbplatsen.,press_tr.openapi,needs_review
+The Idempotency-Key header is missing or is not a lowercase UUID 4.,Huvudet Idempotency-Key saknas eller är inte en UUID 4 med gemener.,press_tr.openapi,needs_review
+The first request with this number still runs. Ask again with the same number after 2 seconds.,Den första begäran med det här numret körs fortfarande. Fråga igen med samma nummer efter 2 sekunder.,press_tr.openapi,needs_review
+The company name is empty or longer than 140 characters.,Företagsnamnet är tomt eller längre än 140 tecken.,press_tr.openapi,needs_review
+The same request number came with another company name. Press opened no site.,Samma begärandenummer kom med ett annat företagsnamn. Press öppnade ingen webbplats.,press_tr.openapi,needs_review
+The company site setup is not configured.,Installationen av företagswebbplatsen är inte konfigurerad.,press_tr.openapi,needs_review
+Show the setup steps of one setup request of your team.,Visa installationsstegen för en installationsbegäran från ditt team.,press_tr.openapi,needs_review
+"CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.","CC-70. Teamägaren eller en teamadministratör skickar begärandenumret för en tidigare installationsbegäran. Press returnerar det senaste lyckade steget och det aktuella steget. Webbplatsnamnet kommer först när installationen är klar. Ett nummer från ett annat team får samma 404-svar som ett okänt nummer, så inga installationsdetaljer delas. Slutpunkten ändrar ingen post.",press_tr.openapi,needs_review
+"The steps of this request. step is the number of current_step, from 1 to step_count.","Stegen för den här begäran. step är numret på current_step, från 1 till step_count.",press_tr.openapi,needs_review
+Only when status is Done.,Bara när status är Done.,press_tr.openapi,needs_review
+A human Press session of the team owner or a team admin is required. Other query fields are refused too.,En mänsklig Press-session för teamägaren eller en teamadministratör krävs. Andra frågefält nekas också.,press_tr.openapi,needs_review
+The team has no setup request with this number. A number of another team gets the same answer.,Teamet har ingen installationsbegäran med det här numret. Ett nummer från ett annat team får samma svar.,press_tr.openapi,needs_review
+Processing,Bearbetas,press_tr,needs_review
+Company site setup is not configured.,Installationen av företagswebbplatsen är inte konfigurerad.,press_tr,needs_review
+Enter the company name.,Ange företagsnamnet.,press_tr,needs_review
+One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.,En installationsbegäran för en företagswebbplats från ett team (CC-04). En upprepad begäran hittar den här posten och får samma webbplats.,PTR Site Setup Request,needs_review
+Team,Team,PTR Site Setup Request,needs_review
+Team that sent the setup request. The request number is valid only together with this team.,Teamet som skickade installationsbegäran. Begärandenumret är bara giltigt tillsammans med det här teamet.,PTR Site Setup Request,needs_review
+Request ID,Begärans ID,PTR Site Setup Request,needs_review
+Request number from the Idempotency-Key header. A lowercase UUID 4.,Begärandenummer från huvudet Idempotency-Key. En UUID 4 med gemener.,PTR Site Setup Request,needs_review
+Company Name,Företagsnamn,PTR Site Setup Request,needs_review
+Company name of the first request. The same number with another name is refused.,Företagsnamnet i den första begäran. Samma nummer med ett annat namn nekas.,PTR Site Setup Request,needs_review
+Status,Status,PTR Site Setup Request,needs_review
+Last Step,Sista steg,PTR Site Setup Request,needs_review
+Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,Det senaste installationssteget som lyckades (CC-70). Teamägaren ser det med förloppsslutpunkten.,PTR Site Setup Request,needs_review
+Attempt ID,Försöks-ID,PTR Site Setup Request,needs_review
+Token of the request that holds the setup now. Only this request may finish it.,Token för begäran som håller i installationen nu. Bara den här begäran får slutföra den.,PTR Site Setup Request,needs_review
+Lock Expires At,Låset går ut,PTR Site Setup Request,needs_review
+After this time another request may take over a setup that stopped midway.,Efter den här tiden får en annan begäran ta över en installation som stannat halvvägs.,PTR Site Setup Request,needs_review
+Site,Webbplats,PTR Site Setup Request,needs_review
+Another request is opening this site. Try again.,En annan begäran öppnar den här webbplatsen. Försök igen.,press_tr,needs_review
+Only the owner of this site's company can become its first admin.,Bara ägaren av den här webbplatsens företag kan bli dess första administratör.,press_tr,needs_review
+You do not have permission to write panel settings.,Du har inte behörighet att skriva panelinställningar.,press_tr,needs_review
+Row {0}: Hour must be between 0 and 23,Rad {0}: Timme måste vara mellan 0 och 23,press_tr,needs_review
+Row {0}: Select at least one day for {1},Rad {0}: Välj minst en dag för {1},press_tr,needs_review
+Row {0}: {1} already has a schedule at hour {2},Rad {0}: {1} har redan ett schema vid timme {2},press_tr,needs_review
+The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.,Webbplatsen {0} har ingen giltig backup_encryption_key. Lägg först till nyckeln i webbplatskonfigurationen.,press_tr,needs_review
+This backup cannot be opened with the key of this site. Choose the site that made the backup.,Den här säkerhetskopian kan inte öppnas med den här webbplatsens nyckel. Välj webbplatsen som gjorde säkerhetskopian.,press_tr,needs_review
+Request Saved,Begäran sparad,press_tr,needs_review
+Site Ordered,Webbplats beställd,press_tr,needs_review
+Setup Finished,Installation klar,press_tr,needs_review
+Settings Queued,Inställningar köade,press_tr,needs_review
+The site settings could not be written. Contact support.,Webbplatsinställningarna kunde inte skrivas. Kontakta supporten.,press_tr,needs_review
+This setup request was not found.,Den här installationsbegäran hittades inte.,press_tr,needs_review
+We received your payment of {0} TRY. Your plan is active for one month.,Vi har mottagit din betalning på {0} TRY. Din plan är aktiv i en månad.,press_tr,needs_review
+This plan cannot be paid online.,Den här planen kan inte betalas online.,press_tr,needs_review
+Plan,Plan,PTR Iyzico Payment Record,needs_review
+Plan this payment buys. Empty for a credit payment.,Plan som den här betalningen köper. Tomt för en kreditbetalning.,PTR Iyzico Payment Record,needs_review
+One paid plan period of a team. One payment gives one period.,En betald planperiod för ett team. En betalning ger en period.,PTR Subscription Period,needs_review
+Team,Team,PTR Subscription Period,needs_review
+Team whose plan is active in this period.,Team vars plan är aktiv under den här perioden.,PTR Subscription Period,needs_review
+Plan,Plan,PTR Subscription Period,needs_review
+Plan that is active in this period.,Plan som är aktiv under den här perioden.,PTR Subscription Period,needs_review
+Payment Record,Betalningspost,PTR Subscription Period,needs_review
+Payment that bought this period. One payment gives one period.,Betalning som köpte den här perioden. En betalning ger en period.,PTR Subscription Period,needs_review
+Payment ID,Betalnings-ID,PTR Subscription Period,needs_review
+iyzico transaction identifier of the payment. It is unique.,iyzicos transaktionsidentifierare för betalningen. Den är unik.,PTR Subscription Period,needs_review
+Period Start,Periodens start,PTR Subscription Period,needs_review
+First day of the period.,Periodens första dag.,PTR Subscription Period,needs_review
+Period End,Periodens slut,PTR Subscription Period,needs_review
+Last day of the period.,Periodens sista dag.,PTR Subscription Period,needs_review
+This share link is no longer valid.,Den här delningslänken är inte längre giltig.,press_tr,needs_review
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.","Huvudet Idempotency-Key bär begärandenumret (CC-04, contracts/idempotency.md). Press skriver numret tillsammans med teamet och företagsnamnet innan webbplatsen öppnas. En upprepad begäran returnerar den första webbplatsen och öppnar ingen andra. En begäran som kommer medan den första körs väntar på den första webbplatsen. Installationen har två steg, webbplats och initiala inställningar (CC-71). När inställningssteget misslyckades kör en upprepad begäran bara det steget. Press köar bara inställningsjobbet (CC-P189). Svarsstatusen förblir Processing tills webbplatsen är Active och inställningsjobbet lyckades. Sedan blir statusen Done. Ett misslyckat inställningsjobb gör statusen Failed.",press_tr.openapi,needs_review
+Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).,Processing medan installationen körs. Done när webbplatsen är Active och dess inställningsjobb lyckades. Failed när inställningsjobbet misslyckades (CC-P189).,PTR Site Setup Request,needs_review
+"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Webbplatsen som installationstjänsten öppnade för den här begäran. Anges när webbplatssteget slutar, så ett omförsök bara kör inställningssteget (CC-71).",PTR Site Setup Request,needs_review
+Last Paid Day,Sista betalda dag,Subscription,needs_review
+Stop an app subscription after the last day of the current invoice.,Stoppa en appprenumeration efter sista dagen på den aktuella fakturan.,press_tr.openapi,needs_review
+The team owner or administrator can stop renewal. Repeated requests keep the same end date.,Teamägaren eller administratören kan stoppa förnyelsen. Upprepade begäranden behåller samma slutdatum.,press_tr.openapi,needs_review
+The team keeps paid access through the returned date in Türkiye.,Teamet behåller betald åtkomst till och med det returnerade datumet i Türkiye.,press_tr.openapi,needs_review
+The caller cannot manage this subscription or there is no active billing period.,Anroparen kan inte hantera den här prenumerationen eller så finns ingen aktiv faktureringsperiod.,press_tr.openapi,needs_review
+Read the app plan over the private tenant connection.,Läs appens plan över den privata klientanslutningen.,press_tr.openapi,needs_review
+Press checks the app subscription key before returning the paid access deadline.,Press kontrollerar appprenumerationens nyckel innan den returnerar tidsgränsen för betald åtkomst.,press_tr.openapi,needs_review
+"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.","Press returnerar webbplatsen, appen, planen och flaggan enabled. För en stoppad förnyelse är access_ends_at den exklusiva Unix-tidsstämpeln i sekunder. När en betald PTR Subscription Period för teamet täcker idag avgör den nyaste sådana perioden svaret (CC-P174). Då är plan den betalda planen, enabled är 1, period_end är sista betalda dagen som ISO-datum och access_ends_at är starten av nästa dag i Europe/Istanbul.",press_tr.openapi,needs_review
+Press did not accept the subscription key.,Press accepterade inte prenumerationsnyckeln.,press_tr.openapi,needs_review
+Team,Team,PTR Retention Record,needs_review
+Company that owns this record. The cleanup of one company never touches another company's records.,Företag som äger den här posten. Rensningen för ett företag rör aldrig ett annat företags poster.,PTR Retention Record,needs_review
+Deletion Status,Raderingsstatus,PTR Retention Record,needs_review
+Pending until the company approves the deletion. Approved after the company approved it.,Väntande tills företaget godkänner raderingen. Godkänd efter att företaget godkänt den.,PTR Retention Record,needs_review
+Approved By,Godkänd av,PTR Retention Record,needs_review
+Person who approved the deletion for the company.,Personen som godkände raderingen för företaget.,PTR Retention Record,needs_review
+Approved At,Godkänd,PTR Retention Record,needs_review
+Time of the company approval.,Tidpunkt för företagets godkännande.,PTR Retention Record,needs_review
+Retain Until,Behåll till,PTR Retention Record,needs_review
+End of the retention period. The cleanup keeps the record until this time.,Slutet på lagringsperioden. Rensningen behåller posten fram till denna tidpunkt.,PTR Retention Record,needs_review
+Choose the company whose records you want to clean.,Välj företaget vars poster du vill rensa.,press_tr,needs_review
+Remove a company's approved records whose retention period ended.,Ta bort ett företags godkända poster vars lagringsperiod har gått ut.,press_tr.openapi,needs_review
+Name of the company (Press Team) to clean.,Namn på företaget (Press Team) som ska rensas.,press_tr.openapi,needs_review
+The company and the names of the removed records.,Företaget och namnen på de borttagna posterna.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance or has no write permission on the company.,Anroparen kan inte köra underhåll som systemansvarig eller saknar skrivbehörighet för företaget.,press_tr.openapi,needs_review
+The company name is missing.,Företagsnamnet saknas.,press_tr.openapi,needs_review
+This organization is closed.,Den här organisationen är stängd.,press_tr,needs_review
+Records the closure and retention of an organization.,Registrerar en organisations stängning och lagring.,PTR Organization Closure,needs_review
+Deletion Date,Raderingsdatum,PTR Organization Closure,needs_review
+End of the retention period. Closure does not delete data.,Slutet på lagringsperioden. Stängning raderar inte data.,PTR Organization Closure,needs_review
+Pending Backups,Väntande säkerhetskopior,PTR Organization Closure,needs_review
+Sites awaiting offsite backup verification.,Webbplatser som väntar på verifiering av extern säkerhetskopia.,PTR Organization Closure,needs_review
+Organization Closure Retention (Days),Lagring efter organisationsstängning (dagar),Press Settings,needs_review
+Set a positive closure retention period.,Ange en positiv lagringsperiod efter stängning.,press_tr,needs_review
+Team,Team,PTR Organization Closure,needs_review
+Press team of the closed organization.,Press-team för den stängda organisationen.,PTR Organization Closure,needs_review
+Organization ID,Organisations-ID,PTR Organization Closure,needs_review
+Keycloak organization identifier sent with the closure event.,Keycloak-organisationens identifierare som skickades med stängningshändelsen.,PTR Organization Closure,needs_review
+Closed At,Stängd,PTR Organization Closure,needs_review
+Time of the latest closure of the team.,Tidpunkt för teamets senaste stängning.,PTR Organization Closure,needs_review
+Revoked Sessions,Spärrade sessioner,PTR Organization Closure,needs_review
+Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,Antal Press-sessioner som stängningen spärrade. En upprepad händelse lägger till de sessioner den spärrade.,PTR Organization Closure,needs_review
+Members With Another Open Organization,Medlemmar med en annan öppen organisation,PTR Organization Closure,needs_review
+Number of members who kept their sessions because they belong to another open organization.,Antal medlemmar som behöll sina sessioner eftersom de tillhör en annan öppen organisation.,PTR Organization Closure,needs_review
+Stop access for a closed Keycloak organization.,Stoppa åtkomst för en stängd Keycloak-organisation.,press_tr.openapi,needs_review
+Keycloak organization identifier of the closed organization.,Keycloak-organisationens identifierare för den stängda organisationen.,press_tr.openapi,needs_review
+"The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","Organisationen är stängd, även vid omförsök. Teamet är null och closed är false när inget team är kopplat till organisationen.",press_tr.openapi,needs_review
+Press team of the closed organization.,Press-team för den stängda organisationen.,press_tr.openapi,needs_review
+Name of the PTR Organization Closure record.,Namn på posten PTR Organization Closure.,press_tr.openapi,needs_review
+Press sessions revoked by this call.,Press-sessioner som spärrades av det här anropet.,press_tr.openapi,needs_review
+Members who keep their session for another open team.,Medlemmar som behåller sin session för ett annat öppet team.,press_tr.openapi,needs_review
+True when an earlier event already recorded this closure.,Sant när en tidigare händelse redan registrerat den här stängningen.,press_tr.openapi,needs_review
+Service identity or organization identifier was rejected.,Tjänsteidentiteten eller organisationens identifierare avvisades.,press_tr.openapi,needs_review
+Another request is updating this organization. Retry the same request.,En annan begäran uppdaterar den här organisationen. Försök samma begäran igen.,press_tr.openapi,needs_review
+"One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.","En raderingsutfallspost i ett företags historik (CC-47). Bara operationsnumret, företaget, tiden och antalet raderade poster lagras.",PTR Deletion History,needs_review
+Team,Team,PTR Deletion History,needs_review
+Company whose deletion history holds this entry. One company's history never shows another company's operations.,Företag vars raderingshistorik innehåller den här posten. Ett företags historik visar aldrig ett annat företags operationer.,PTR Deletion History,needs_review
+Operation ID,Operations-ID,PTR Deletion History,needs_review
+Identifier of the deletion operation. The same operation number is recorded once for one company.,Identifierare för raderingsoperationen. Samma operationsnummer registreras en gång för ett företag.,PTR Deletion History,needs_review
+Deleted At,Raderad den,PTR Deletion History,needs_review
+Time when the deletion operation finished.,Tidpunkt då raderingsoperationen avslutades.,PTR Deletion History,needs_review
+Deleted Count,Antal raderade,PTR Deletion History,needs_review
+Number of deleted records in this operation. Record contents are never stored.,Antal raderade poster i den här operationen. Postinnehåll lagras aldrig.,PTR Deletion History,needs_review
+"Send a valid deletion outcome with operation ID, company, time and count.","Skicka ett giltigt raderingsutfall med operations-ID, företag, tid och antal.",press_tr,needs_review
+The deletion outcome does not belong to the requested company.,Raderingsutfallet tillhör inte det begärda företaget.,press_tr,needs_review
+Configure a deletion event source before syncing company history.,Konfigurera en källa för raderingshändelser innan företagshistoriken synkas.,press_tr,needs_review
+This deletion operation number is already recorded with different details.,Det här raderingsoperationsnumret är redan registrerat med andra uppgifter.,press_tr,needs_review
+Choose the company whose deletion history you want to access.,Välj företaget vars raderingshistorik du vill komma åt.,press_tr,needs_review
+You do not have permission to write company deletion history.,Du har inte behörighet att skriva företagets raderingshistorik.,press_tr,needs_review
+You do not have permission to read company deletion history.,Du har inte behörighet att läsa företagets raderingshistorik.,press_tr,needs_review
+Record one completed deletion outcome in a company's history.,Registrera ett slutfört raderingsutfall i ett företags historik.,press_tr.openapi,needs_review
+"A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.","En systemansvarig registrerar ett slutfört raderingsutfall för ett företag (CC-47). Servern läser bara operationsnumret, företaget, slutförandetiden och antalet raderade poster. Extra fält och postinnehåll kasseras. Att skicka samma operationsnummer med samma uppgifter lämnar den enda historikraden oförändrad.",press_tr.openapi,needs_review
+Name of the company (Press Team) whose deletion history receives the entry.,Namn på företaget (Press Team) vars raderingshistorik får posten.,press_tr.openapi,needs_review
+Raw deletion outcome event from the deletion source. Extra fields are ignored.,Rå raderingsutfallshändelse från raderingskällan. Extra fält ignoreras.,press_tr.openapi,needs_review
+"Sanitized history entry, creation flag and company total deleted count.","Rensad historikpost, skapandeflagga och företagets totala antal raderade.",press_tr.openapi,needs_review
+"The caller lacks System Manager role, company write permission or history write permission.","Anroparen saknar rollen System Manager, skrivbehörighet för företaget eller skrivbehörighet för historiken.",press_tr.openapi,needs_review
+The company name or the deletion outcome fields are missing or invalid.,Företagsnamnet eller fälten för raderingsutfallet saknas eller är ogiltiga.,press_tr.openapi,needs_review
+The operation number is already recorded for this company with different details.,Operationsnumret är redan registrerat för det här företaget med andra uppgifter.,press_tr.openapi,needs_review
+Sync completed deletion outcomes of one company from the event source.,Synka slutförda raderingsutfall för ett företag från händelsekällan.,press_tr.openapi,needs_review
+A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.,En systemansvarig hämtar slutförda raderingsutfall för ett företag från Identity Sync och registrerar varje operationsnummer en gång utan att lagra postinnehåll.,press_tr.openapi,needs_review
+Recorded company deletion history entries and total deleted record count.,Registrerade poster i företagets raderingshistorik och totalt antal raderade poster.,press_tr.openapi,needs_review
+The company name or an upstream deletion outcome is invalid.,Företagsnamnet eller ett raderingsutfall uppströms är ogiltigt.,press_tr.openapi,needs_review
+Identity Sync or Keycloak rejected the upstream outcome request.,Identity Sync eller Keycloak avvisade begäran om uppströms utfall.,press_tr.openapi,needs_review
+The deletion service configuration is missing.,Konfigurationen för raderingstjänsten saknas.,press_tr.openapi,needs_review
+Read the deletion count history of one company.,Läs historiken över raderingsantal för ett företag.,press_tr.openapi,needs_review
+A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.,En systemansvarig med läsbehörighet för företaget och för PTR Deletion History läser företagets registrerade raderingsantal och totalt antal raderade. Postinnehåll visas aldrig.,press_tr.openapi,needs_review
+Name of the company (Press Team) whose deletion history is requested.,Namn på företaget (Press Team) vars raderingshistorik begärs.,press_tr.openapi,needs_review
+"The caller lacks System Manager role, company read permission or history read permission.","Anroparen saknar rollen System Manager, läsbehörighet för företaget eller läsbehörighet för historiken.",press_tr.openapi,needs_review
+The company name is missing or blank.,Företagsnamnet saknas eller är tomt.,press_tr.openapi,needs_review
+VAT,Moms,Invoice,needs_review
+VAT Rate,Momssats,Invoice,needs_review
+VAT percentage used on this invoice. Zero when no VAT applies.,Momsprocent som används på den här fakturan. Noll när ingen moms gäller.,Invoice,needs_review
+VAT added to the amount due of a Turkish team's Turkish lira invoice.,Moms som läggs till belopp att betala på ett turkiskt teams faktura i turkiska lira.,Invoice,needs_review
+VAT Percentage,Momsprocent,Press Settings,needs_review
+VAT percentage for Turkish lira invoices of teams in Türkiye.,Momsprocent för fakturor i turkiska lira för team i Türkiye.,Press Settings,needs_review
+Set the VAT percentage in Press Settings.,Ange momsprocenten i Press-inställningar.,press_tr,needs_review
+Settings Job,Inställningsjobb,PTR Site Setup Request,needs_review
+Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Agentjobb som skriver de initiala webbplatsinställningarna. Begäran slutar när det här jobbet slutar (CC-P189).,PTR Site Setup Request,needs_review
+Done only after the site is Active and its settings job succeeded.,Klar först när webbplatsen är Active och dess inställningsjobb lyckades.,press_tr.openapi,needs_review
+Only when status is Failed. A short message for the customer.,Bara när status är Failed. Ett kort meddelande till kunden.,press_tr.openapi,needs_review
+Duplicate Of,Dubblett av,PTR Iyzico Payment Record,needs_review
+"CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.","CC-P205: betalningsposten som redan innehåller det här conversationId. Anges bara vid en andra lyckad betalning, som ger ingenting.",PTR Iyzico Payment Record,needs_review
+Enter the age of the payments in whole minutes.,Ange betalningarnas ålder i hela minuter.,press_tr,needs_review
+A second card payment came for payment {0}. Check payment {1} and refund it.,En andra kortbetalning kom för betalning {0}. Kontrollera betalning {1} och återbetala den.,press_tr,needs_review
+Compare the waiting card payments with iyzico.,Jämför de väntande kortbetalningarna med iyzico.,press_tr.openapi,needs_review
+"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","En systemansvarig startar detta. Inget schema kör det. Press frågar iyzico om varje väntande betalning som är äldre än angivet antal minuter och avgör den på samma sätt som en avisering. Ett andra betalt formulär för samma betalning får en egen post i Granskning, ger ingenting, och varje systemansvarig får en varning. En andra körning ändrar ingen post.",press_tr.openapi,needs_review
+Only payments older than this many minutes are asked.,Bara betalningar äldre än så här många minuter efterfrågas.,press_tr.openapi,needs_review
+"Payment record names of this run, in the settled, failed, pending and review lists.","Betalningspostnamn för den här körningen, i listorna avgjorda, misslyckade, väntande och granskning.",press_tr.openapi,needs_review
+The age is not a whole number of minutes.,Åldern är inte ett helt antal minuter.,press_tr.openapi,needs_review
+Start the card payment of one paid plan for your team.,Starta kortbetalningen för en betald plan för ditt team.,press_tr.openapi,needs_review
+"The name of an open, paid self service Site Plan, for example press-tr-starter.","Namnet på en öppen, betald självbetjäningsplan, till exempel press-tr-starter.",press_tr.openapi,needs_review
+"The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","Fälten för iyzico-köpare, adress och retur. Press behåller bara dessa fyra fält. Returadressen måste vara en https-adress på panelens värd. Utan den använder Press panelens adress.",press_tr.openapi,needs_review
+Ignored. Press always uses the price of the Site Plan record.,Ignoreras. Press använder alltid priset från webbplatsplanens post.,press_tr.openapi,needs_review
+The iyzico payment form of this request number.,iyzicos betalningsformulär för det här begärandenumret.,press_tr.openapi,needs_review
+The name of the payment record. get_checkout_status reads it.,Namnet på betalningsposten. get_checkout_status läser den.,press_tr.openapi,needs_review
+The iyzico form token.,iyzicos formulärtoken.,press_tr.openapi,needs_review
+The iyzico page that asks for the card.,iyzicos sida som frågar efter kortet.,press_tr.openapi,needs_review
+Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,En annan begäran med samma nummer ber iyzico om formuläret just nu. Skicka samma nummer igen om en stund.,press_tr.openapi,needs_review
+"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Planen kan inte betalas online, returadressen finns inte på panelen eller samma nummer skickades med en annan plan.",press_tr.openapi,needs_review
+The user reached the payment start limit. Press opened no payment.,Användaren nådde gränsen för betalningsstarter. Press öppnade ingen betalning.,press_tr.openapi,needs_review
+Read the last state of one payment of your team.,Läs senaste tillståndet för en betalning för ditt team.,press_tr.openapi,needs_review
+"The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Teamägaren eller en teamadministratör läser det lagrade tillståndet för en betalning (CC-P173). Pending betyder att iyzico inte har bekräftat betalningen ännu. SUCCESS betyder att betalningen är avgjord. Failed betyder att iyzico nekade betalningen, så användaren börjar om med en ny Idempotency-Key. Review betyder att iyzicos svar inte matchade betalningen, så teamet fick ingenting och en operatör kontrollerar det. En betalning från ett annat team får samma 404-svar som en okänd betalning. Den här operationen ändrar ingenting. En användare får läsa 600 tillstånd per 3600 sekunder.",press_tr.openapi,needs_review
+The conversation_id that start_plan_checkout returned.,conversation_id som start_plan_checkout returnerade.,press_tr.openapi,needs_review
+The stored state of the payment.,Betalningens lagrade tillstånd.,press_tr.openapi,needs_review
+The team has no payment with this conversation_id.,Teamet har ingen betalning med det här conversation_id.,press_tr.openapi,needs_review
+The user reached the status read limit.,Användaren nådde gränsen för statusläsning.,press_tr.openapi,needs_review
+The payment was not found.,Betalningen hittades inte.,press_tr,needs_review
+The payment details are not valid.,Betalningsuppgifterna är inte giltiga.,press_tr,needs_review
+The return address must be on the panel.,Returadressen måste finnas på panelen.,press_tr,needs_review
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).","Den separata, valfria marknadsföringsrutan (CC-P214). Sant när personen kryssade i den. Falskt eller ett saknat fält behandlas som nej. Sant kräver marknadsföringstexten i webbplatsinställningarna (`press_marketing_consent_url` och `press_marketing_consent_version`).",press_tr.openapi,needs_review
+The marketing consent must be yes or no.,Marknadsföringssamtycket måste vara ja eller nej.,press_tr,needs_review
+The acceptance needs a web request.,Godkännandet kräver en webbbegäran.,press_tr,needs_review
+Send me news and offers by email. This is optional.,Skicka mig nyheter och erbjudanden via e-post. Detta är valfritt.,press_tr,needs_review
+Consent,Samtycke,PTR Trial Signup,needs_review
+Distance Sales Contract Version,Version av distansavtalet,Team,needs_review
+Version of the distance sales contract that the team accepted last. The version comes from the site config.,Version av distansavtalet som teamet senast godkände. Versionen kommer från webbplatskonfigurationen.,Team,needs_review
+Distance Sales Contract Accepted At,Distansavtalet godkänt,Team,needs_review
+Moment of the last acceptance of the distance sales contract.,Tidpunkt för det senaste godkännandet av distansavtalet.,Team,needs_review
+Distance Sales Contract Accepted IP,IP för godkännande av distansavtalet,Team,needs_review
+IP address of the request that accepted the distance sales contract.,IP-adress för begäran som godkände distansavtalet.,Team,needs_review
+Preliminary Information Version,Version av förhandsinformationen,Team,needs_review
+Version of the preliminary information form that the team accepted last. The version comes from the site config.,Version av förhandsinformationsformuläret som teamet senast godkände. Versionen kommer från webbplatskonfigurationen.,Team,needs_review
+Preliminary Information Accepted At,Förhandsinformation godkänd,Team,needs_review
+Moment of the last acceptance of the preliminary information form.,Tidpunkt för det senaste godkännandet av förhandsinformationsformuläret.,Team,needs_review
+Preliminary Information Accepted IP,IP för godkännande av förhandsinformation,Team,needs_review
+IP address of the request that accepted the preliminary information form.,IP-adress för begäran som godkände förhandsinformationsformuläret.,Team,needs_review
+Marketing Consent,Marknadsföringssamtycke,Team,needs_review
+Yes when the separate marketing box was ticked at the last payment or trial request. An empty box is kept as No.,Ja när den separata marknadsföringsrutan kryssades i vid den senaste betalningen eller testbegäran. En tom ruta behandlas som Nej.,Team,needs_review
+Marketing Consent Version,Version av marknadsföringssamtycke,Team,needs_review
+Marketing Consent At,Marknadsföringssamtycke givet,Team,needs_review
+"Moment of the last marketing consent answer, yes or no.","Tidpunkt för det senaste svaret om marknadsföringssamtycke, ja eller nej.",Team,needs_review
+Marketing Consent IP,IP för marknadsföringssamtycke,Team,needs_review
+IP address of the request that gave the last marketing consent answer.,IP-adress för begäran som gav det senaste svaret om marknadsföringssamtycke.,Team,needs_review
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings.","Den separata, valfria marknadsföringsrutan (CC-P214). Sant när personen kryssade i den. Falskt eller ett saknat fält behandlas som nej. Sant kräver marknadsföringstexten i webbplatsinställningarna.",press_tr.openapi,needs_review
+Write the signed e-invoice result of one Press invoice.,Skriv det signerade e-fakturaresultatet för en Press-faktura.,press_tr.openapi,needs_review
+"The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.","Driftwebbplatsen anropar den här slutpunkten över det privata nätverket efter att dess e-fakturaleverantör svarat (CC-P212). Slutpunkten finns inte på kundkanten och har ingen Press-session. Press kontrollerar HMAC-SHA256-signaturen innan den läser kroppen eller någon post. Signaturen är HMAC i gemena hexadecimala tecken av värdet i X-PTR-Timestamp, en punkt och den råa kroppen, nycklad med webbplatsinställningen press_e_invoice_result_secret. En tidsstämpel som ligger mer än 300 sekunder från Press klocka nekas. En saknad eller felaktig signatur får 401 och ändrar ingenting. Ett godkänt resultat lagrar PDF:en och UBL-XML som privata filer på fakturan och pekar Press-fältet invoice_pdf mot PDF:en. En godkänd faktura behåller sitt ETTN. Bara en avvisad eller annullerad e-faktura får ett nytt ETTN. Samma resultat som skickas igen ändrar ingenting. Press ansluter aldrig till GIB.",press_tr.openapi,needs_review
+Unix time of the request in seconds.,Begärans Unix-tid i sekunder.,press_tr.openapi,needs_review
+"Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.","HMAC-SHA256 i gemena hexadecimala tecken av tidsstämpeln, en punkt och den råa kroppen.",press_tr.openapi,needs_review
+The name of the Press Invoice record.,Namnet på Press-fakturaposten.,press_tr.openapi,needs_review
+The unique e-invoice number (ETTN) of the document.,Dokumentets unika e-fakturanummer (ETTN).,press_tr.openapi,needs_review
+"The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Den godkända PDF:en, base64-kodad. Krävs när gib_status är Approved. Högst 10 MiB.",press_tr.openapi,needs_review
+"The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Den godkända UBL-XML, base64-kodad. Krävs när gib_status är Approved. Högst 10 MiB.",press_tr.openapi,needs_review
+"The result is on the invoice, including a repeated result.","Resultatet finns på fakturan, inklusive ett upprepat resultat.",press_tr.openapi,needs_review
+False when the invoice already had this result.,Falskt när fakturan redan hade det här resultatet.,press_tr.openapi,needs_review
+"The signature or the timestamp is missing, wrong or too old. The invoice does not change.","Signaturen eller tidsstämpeln saknas, är fel eller är för gammal. Fakturan ändras inte.",press_tr.openapi,needs_review
+The invoice does not exist.,Fakturan finns inte.,press_tr.openapi,needs_review
+"The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.","Fakturan är fortfarande ett utkast, eller så har den redan en godkänd e-faktura med ett annat ETTN eller en senare status.",press_tr.openapi,needs_review
+"The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.","Kroppen är inte giltig. Till exempel är ETTN inte ett UUID, eller så saknar ett godkänt resultat PDF.",press_tr.openapi,needs_review
+E-invoice result request limit reached.,Gränsen för begäranden om e-fakturaresultat har nåtts.,press_tr.openapi,needs_review
+The press_e_invoice_result_secret setting is missing or shorter than 32 characters.,Inställningen press_e_invoice_result_secret saknas eller är kortare än 32 tecken.,press_tr.openapi,needs_review
+Download the approved e-invoice PDF of an invoice of your team.,Ladda ner den godkända e-faktura-PDF:en för en faktura i ditt team.,press_tr.openapi,needs_review
+The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.,Teamägaren eller en teamadministratör begär PDF:en för en faktura (CC-P212). Press skickar PDF:en som driftwebbplatsen lagrade efter att GIB godkänt e-fakturan. En faktura från ett annat team och en faktura utan godkänd e-faktura får samma 404-svar. Den här operationen ändrar ingenting. En användare får ladda ner 120 PDF:er per 3600 sekunder.,press_tr.openapi,needs_review
+The approved e-invoice PDF. The file name is the invoice name.,Den godkända e-faktura-PDF:en. Filnamnet är fakturans namn.,press_tr.openapi,needs_review
+The team has no invoice with an approved e-invoice under this name.,Teamet har ingen faktura med en godkänd e-faktura under det här namnet.,press_tr.openapi,needs_review
+The user reached the PDF download limit.,Användaren nådde gränsen för PDF-nedladdningar.,press_tr.openapi,needs_review
+The e-invoice result is not signed.,E-fakturaresultatet är inte signerat.,press_tr,needs_review
+The e-invoice result is not valid.,E-fakturaresultatet är inte giltigt.,press_tr,needs_review
+The approved e-invoice PDF was not found.,Den godkända e-faktura-PDF:en hittades inte.,press_tr,needs_review
+The e-invoice result is not set up.,E-fakturaresultatet är inte konfigurerat.,press_tr,needs_review
+The invoice is not issued yet.,Fakturan är inte utfärdad ännu.,press_tr,needs_review
+The invoice already has an approved e-invoice.,Fakturan har redan en godkänd e-faktura.,press_tr,needs_review
+E-Invoice Type,E-fakturatyp,press_tr,needs_review
+"E-invoice or e-archive invoice, as the operations site issued it.","E-faktura eller e-arkivfaktura, så som driftwebbplatsen utfärdade den.",press_tr,needs_review
+ETTN,ETTN,press_tr,needs_review
+Unique e-invoice number (ETTN) that GIB knows the document by.,Unikt e-fakturanummer (ETTN) som GIB känner dokumentet under.,press_tr,needs_review
+GIB Status,GIB-status,press_tr,needs_review
+Last e-invoice status that the operations site reported from GIB.,Senaste e-fakturastatus som driftwebbplatsen rapporterade från GIB.,press_tr,needs_review
+Approved E-Invoice PDF,Godkänd e-faktura-PDF,press_tr,needs_review
+Private PDF of the approved e-invoice. The customer downloads this file.,Privat PDF för den godkända e-fakturan. Kunden laddar ner den här filen.,press_tr,needs_review
+Approved E-Invoice XML,Godkänd e-faktura-XML,press_tr,needs_review
+Private UBL XML of the approved e-invoice.,Privat UBL-XML för den godkända e-fakturan.,press_tr,needs_review
+E-Invoice,E-faktura,press_tr,needs_review
+E-Archive,E-arkiv,press_tr,needs_review
+Pending,Väntande,press_tr,needs_review
+Approved,Godkänd,press_tr,needs_review
+Rejected,Avvisad,press_tr,needs_review
+Cancelled,Annullerad,press_tr,needs_review
+Enter a valid Turkish tax or identity number.,Ange ett giltigt turkiskt skatte- eller identitetsnummer.,press_tr,needs_review
+Add a billing address before payment.,Lägg till en faktureringsadress före betalning.,press_tr,needs_review
+The billing address country must match the team country.,Faktureringsadressens land måste matcha teamets land.,press_tr,needs_review
+e-Invoice Taxpayer,E-fakturaskattskyldig,Team,needs_review
+KEP Address,KEP-adress,Team,needs_review
+Tax or Identity Number,Skatte- eller identitetsnummer,Address,needs_review
+Tax Office,Skattekontor,Address,needs_review
+One recorded bank transfer that adds credit to a team.,En registrerad banköverföring som lägger till tillgodohavande till ett team.,PTR Bank Transfer,needs_review
+Team,Team,PTR Bank Transfer,needs_review
+Team that receives the transferred credit.,Team som får det överförda tillgodohavandet.,PTR Bank Transfer,needs_review
+Bank Account,Bankkonto,PTR Bank Transfer,needs_review
+Receiving bank account identifier. Unique together with the bank reference.,Identifierare för det mottagande bankkontot. Unik tillsammans med bankreferensen.,PTR Bank Transfer,needs_review
+Bank Reference,Bankreferens,PTR Bank Transfer,needs_review
+Trimmed uppercase bank transfer reference. Unique together with the bank account.,Banköverföringsreferens med versaler och utan omgivande blanksteg. Unik tillsammans med bankkontot.,PTR Bank Transfer,needs_review
+Amount,Belopp,PTR Bank Transfer,needs_review
+Transferred credit amount.,Överfört tillgodohavandebelopp.,PTR Bank Transfer,needs_review
+Currency,Valuta,PTR Bank Transfer,needs_review
+Currency of the bank transfer.,Banköverföringens valuta.,PTR Bank Transfer,needs_review
+Balance Transaction,Saldotransaktion,PTR Bank Transfer,needs_review
+Submitted Balance Transaction created for this bank transfer.,Godkänd saldotransaktion som skapades för den här banköverföringen.,PTR Bank Transfer,needs_review
+Reason,Orsak,PTR Bank Transfer,needs_review
+Reason recorded by the billing operator.,Orsak som registrerats av faktureringsoperatören.,PTR Bank Transfer,needs_review
+Choose the team that receives the credit.,Välj teamet som får tillgodohavandet.,press_tr,needs_review
+Enter a valid bank account identifier.,Ange en giltig bankkontoidentifierare.,press_tr,needs_review
+Enter a valid bank transfer reference.,Ange en giltig referens för banköverföringen.,press_tr,needs_review
+Enter a reason for this financial action.,Ange en orsak till den här ekonomiska åtgärden.,press_tr,needs_review
+Choose a valid credit source.,Välj en giltig tillgodohavandekälla.,press_tr,needs_review
+Enter a valid three-letter currency code.,Ange en giltig valutakod med tre bokstäver.,press_tr,needs_review
+Enter a positive amount with at most two decimal places.,Ange ett positivt belopp med högst två decimaler.,press_tr,needs_review
+This bank reference is already used.,Den här bankreferensen används redan.,press_tr,needs_review
+The transfer currency does not match the team currency.,Överföringens valuta matchar inte teamets valuta.,press_tr,needs_review
+Record one bank transfer and add credit to a team once.,Registrera en banköverföring och lägg till tillgodohavande till ett team en gång.,press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.","En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing registrerar en mottagen banköverföring för ett team (CC-P202). Servern tar bort omgivande blanksteg från bankreferensen och gör dess bokstäver till versaler. Det mottagande bankkontot och den normaliserade bankreferensen är unika tillsammans i PTR Bank Transfer. Att skicka samma bankkonto och referens igen med samma team, belopp och valuta returnerar den första posten utan att lägga till tillgodohavande igen. Att skicka samma bankkonto och referens med ett annat team, belopp eller valuta returnerar HTTP 422 med BankReferenceConflictError. En orsak krävs vid varje anrop, och operatören och orsaken skrivs i postens kommentar.",press_tr.openapi,needs_review
+Name of the Press team that receives the transferred credit.,Namn på Press-teamet som får det överförda tillgodohavandet.,press_tr.openapi,needs_review
+Positive transfer amount with at most two decimal places.,Positivt överföringsbelopp med högst två decimaler.,press_tr.openapi,needs_review
+Identifier of the receiving bank account.,Identifierare för det mottagande bankkontot.,press_tr.openapi,needs_review
+Bank transfer reference from the receipt.,Banköverföringens referens från kvittot.,press_tr.openapi,needs_review
+Mandatory operator reason written to the record comment.,Obligatorisk operatörsorsak som skrivs i postens kommentar.,press_tr.openapi,needs_review
+Three-letter ISO currency code of the bank transfer.,Banköverföringens valutakod med tre bokstäver enligt ISO.,press_tr.openapi,needs_review
+"Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.","Registrerad banköverföringspost och namnet på den länkade saldotransaktionen, även vid idempotent upprepning.",press_tr.openapi,needs_review
+Name of the PTR Bank Transfer record.,Namn på posten PTR Bank Transfer.,press_tr.openapi,needs_review
+Press team that received the credit.,Press-team som fick tillgodohavandet.,press_tr.openapi,needs_review
+Receiving bank account identifier.,Identifierare för det mottagande bankkontot.,press_tr.openapi,needs_review
+Trimmed uppercase bank transfer reference.,Banköverföringsreferens med versaler och utan omgivande blanksteg.,press_tr.openapi,needs_review
+Recorded transfer amount formatted to two decimal places.,Registrerat överföringsbelopp formaterat med två decimaler.,press_tr.openapi,needs_review
+Uppercase three-letter currency code of the transfer.,Överföringens valutakod med tre versaler.,press_tr.openapi,needs_review
+Name of the submitted Balance Transaction record.,Namn på den godkända saldotransaktionsposten.,press_tr.openapi,needs_review
+The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.,Anroparen är inte en registrerad faktureringsoperatör med rollen Press Ops Billing eller saknar postbehörigheter.,press_tr.openapi,needs_review
+The Press team does not exist.,Press-teamet finns inte.,press_tr.openapi,needs_review
+"A required field is missing, blank or invalid, or the transfer currency does not match the team currency.","Ett obligatoriskt fält saknas, är tomt eller ogiltigt, eller så matchar överföringens valuta inte teamets valuta.",press_tr.openapi,needs_review
+"The bank account and reference are already recorded with a different team, amount or currency.","Bankkontot och referensen är redan registrerade med ett annat team, belopp eller valuta.",press_tr.openapi,needs_review
+Allocate credit to a team with an explicit source and reason.,Tilldela tillgodohavande till ett team med en uttrycklig källa och orsak.,press_tr.openapi,needs_review
+A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.,En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing tilldelar positivt tillgodohavande till ett team (CC-P202). Press skapar och godkänner en saldotransaktion med den begärda tillgodohavandekällan och skriver operatören och den obligatoriska orsaken i postens kommentar.,press_tr.openapi,needs_review
+Name of the Press team that receives the allocated credit.,Namn på Press-teamet som får det tilldelade tillgodohavandet.,press_tr.openapi,needs_review
+Positive credit amount with at most two decimal places.,Positivt tillgodohavandebelopp med högst två decimaler.,press_tr.openapi,needs_review
+Credit source recorded on the Balance Transaction.,Tillgodohavandekälla som registreras på saldotransaktionen.,press_tr.openapi,needs_review
+Submitted Balance Transaction summary and updated ending balance.,Sammanfattning av den godkända saldotransaktionen och det uppdaterade slutsaldot.,press_tr.openapi,needs_review
+Allocated credit amount formatted to two decimal places.,Tilldelat tillgodohavandebelopp formaterat med två decimaler.,press_tr.openapi,needs_review
+Currency of the Balance Transaction.,Saldotransaktionens valuta.,press_tr.openapi,needs_review
+Team ending balance after this transaction formatted to two decimal places.,Teamets slutsaldo efter den här transaktionen formaterat med två decimaler.,press_tr.openapi,needs_review
+"The team, amount, source or reason is missing or invalid.","Teamet, beloppet, källan eller orsaken saknas eller är ogiltig.",press_tr.openapi,needs_review
+An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,En autentiserad registrerad mänsklig session med rollen Press Ops Billing och standardskydd mot CSRF i Frappe.,press_tr.openapi,needs_review
+The card deletion answer does not match this request.,Svaret om kortradering matchar inte den här begäran.,press_tr,needs_review
+This stored card cannot be removed.,Det här lagrade kortet kan inte tas bort.,press_tr,needs_review
+Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.,Kortreferens som lagrats hos iyzico för ett Press-team. Kortnummer och säkerhetskoder lagras aldrig.,PTR Iyzico Stored Card,needs_review
+Team,Team,PTR Iyzico Stored Card,needs_review
+Team that owns this stored card.,Team som äger det här lagrade kortet.,PTR Iyzico Stored Card,needs_review
+Card User Key,Kortanvändarnyckel,PTR Iyzico Stored Card,needs_review
+iyzico cardUserKey of the team.,Teamets iyzico cardUserKey.,PTR Iyzico Stored Card,needs_review
+Card Token,Korttoken,PTR Iyzico Stored Card,needs_review
+iyzico cardToken of the stored card. Unique per stored card.,Det lagrade kortets iyzico cardToken. Unik per lagrat kort.,PTR Iyzico Stored Card,needs_review
+Store Card,Spara kort,PTR Iyzico Payment Record,needs_review
+Whether the checkout form offers card storage at iyzico.,Om kassaformuläret erbjuder kortlagring hos iyzico.,PTR Iyzico Payment Record,needs_review
+Default Payment Provider,Standardbetalningsleverantör,Team,needs_review
+Payment provider used for card charges of this Press team.,Betalningsleverantör som används för kortdebiteringar för det här Press-teamet.,Team,needs_review
+"Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.",Erbjud kortlagring i iyzicos kassaformulär (CC-P206). Sant som standard. När kunden sparar kortet sparar Press cardUserKey och cardToken och sätter teamets payment_mode till Card.,press_tr.openapi,needs_review
+List the stored card identifiers of your team.,Lista de lagrade kortidentifierarna för ditt team.,press_tr.openapi,needs_review
+"The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.","Teamägaren eller en teamadministratör listar de lagrade kortposterna för sessionens team (CC-P206). Bara postidentifieraren returneras. cardUserKey, cardToken, kortnummer och säkerhetskoder lämnar aldrig servern. En användare får lista lagrade kort 120 gånger per 3600 sekunder.",press_tr.openapi,needs_review
+Stored card identifiers of the caller's team.,Lagrade kortidentifierare för anroparens team.,press_tr.openapi,needs_review
+Name of the PTR Iyzico Stored Card record.,Namn på posten PTR Iyzico Stored Card.,press_tr.openapi,needs_review
+The user reached the stored card list limit.,Användaren nådde gränsen för listning av lagrade kort.,press_tr.openapi,needs_review
+Delete one stored card of your team.,Radera ett lagrat kort för ditt team.,press_tr.openapi,needs_review
+The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.,Teamägaren eller en teamadministratör tar bort ett lagrat kort för sessionens team (CC-P206). Press skickar först en signerad DELETE /cardstorage/card-begäran till iyzico och tar permanent bort posten PTR Iyzico Stored Card först efter att iyzico bekräftat raderingen. Ett kort från ett annat team eller ett okänt kort får 403 och ingenting skickas till iyzico. En användare får radera 30 lagrade kort per 3600 sekunder.,press_tr.openapi,needs_review
+Name of the PTR Iyzico Stored Card record to remove.,Namn på posten PTR Iyzico Stored Card som ska tas bort.,press_tr.openapi,needs_review
+The stored card was deleted at iyzico and removed from Press.,Det lagrade kortet raderades hos iyzico och togs bort från Press.,press_tr.openapi,needs_review
+"A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.","En mänsklig Press-session för teamägaren eller en teamadministratör krävs, eller så tillhör kortet inte sessionens team.",press_tr.openapi,needs_review
+The user reached the stored card deletion limit.,Användaren nådde gränsen för radering av lagrade kort.,press_tr.openapi,needs_review
+"Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.","Kortbetalning är inte konfigurerad, eller iyzico kunde inte radera kortet. Det lagrade kortets post behölls så att administratören kan försöka igen.",press_tr.openapi,needs_review
+Team Spending Limit (TRY),Teamets utgiftsgräns (TRY),Press Settings,needs_review
+"Spending limit of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.","Utgiftsgräns för ett nytt team i Türkiye, i turkiska lira. Teamet får sitt värde i amerikanska dollar enligt dagens kurs.",Press Settings,needs_review
+Budget Alert Threshold (TRY),Tröskel för budgetvarning (TRY),Press Settings,needs_review
+"Monthly budget alert amount of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.","Månatligt belopp för budgetvarning för ett nytt team i Türkiye, i turkiska lira. Teamet får sitt värde i amerikanska dollar enligt dagens kurs.",Press Settings,needs_review
+Monthly Alert Limit (TRY),Månatlig varningsgräns (TRY),Team,needs_review
+Monthly budget alert amount in Turkish lira. Monthly Alert Limit gets its US dollar value at the rate of the day.,Månatligt belopp för budgetvarning i turkiska lira. Den månatliga varningsgränsen får sitt värde i amerikanska dollar enligt dagens kurs.,Team,needs_review
+The team spending limit in Turkish lira is not set in Press Settings.,Teamets utgiftsgräns i turkiska lira är inte angiven i Press-inställningar.,press_tr,needs_review
+Enter a budget alert amount of zero or more.,Ange ett belopp för budgetvarning på noll eller mer.,press_tr,needs_review
+New team limit needs a check,Det nya teamets gräns behöver kontrolleras,press_tr,needs_review
+Team {0} was opened. Its limit may not be the Turkish lira amount. Check the team limit.,Teamet {0} öppnades. Dess gräns kanske inte är beloppet i turkiska lira. Kontrollera teamets gräns.,press_tr,needs_review
+Move the due date of one unpaid invoice with a reason.,Flytta förfallodatumet för en obetald faktura med en orsak.,press_tr.openapi,needs_review
+Name of the unpaid Press Invoice.,Namn på den obetalda Press-fakturan.,press_tr.openapi,needs_review
+New due date in YYYY-MM-DD form.,Nytt förfallodatum i formen ÅÅÅÅ-MM-DD.,press_tr.openapi,needs_review
+Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.,Obligatorisk operatörsorsak. En tom orsak avvisas och ingen post ändras. Operatören och orsaken skrivs i postens kommentar.,press_tr.openapi,needs_review
+Saved due date and the submitted Payment Due Extension.,Sparat förfallodatum och den godkända betalningsförfalloförlängningen.,press_tr.openapi,needs_review
+Name of the changed Invoice.,Namn på den ändrade fakturan.,press_tr.openapi,needs_review
+Press team of the invoice.,Fakturans Press-team.,press_tr.openapi,needs_review
+Saved due date.,Sparat förfallodatum.,press_tr.openapi,needs_review
+Name of the submitted Payment Due Extension.,Namn på den godkända betalningsförfalloförlängningen.,press_tr.openapi,needs_review
+The team already has an active Payment Due Extension. No record changes.,Teamet har redan en aktiv betalningsförfalloförlängning. Ingen post ändras.,press_tr.openapi,needs_review
+"The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.","Orsaken är tom, datumet är ogiltigt, ligger i det förflutna eller inte senare än nuvarande förfallodatum, eller så är fakturan inte obetald. Ingen post ändras.",press_tr.openapi,needs_review
+Suspend the paid sites of one team with a reason.,Stäng av de betalda webbplatserna för ett team med en orsak.,press_tr.openapi,needs_review
+Name of the Press team.,Namn på Press-teamet.,press_tr.openapi,needs_review
+Sites that Press changed and sites that did not reach the Suspended status.,Webbplatser som Press ändrade och webbplatser som inte nådde statusen Suspended.,press_tr.openapi,needs_review
+Press team of the action.,Åtgärdens Press-team.,press_tr.openapi,needs_review
+Requested team state.,Begärt teamtillstånd.,press_tr.openapi,needs_review
+Sites that Press selected for this action.,Webbplatser som Press valde för den här åtgärden.,press_tr.openapi,needs_review
+Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.,Valda webbplatser vars status inte är Suspended efter anropet. Press loggar felet och fortsätter med de andra webbplatserna.,press_tr.openapi,needs_review
+The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.,Anroparen är inte en registrerad faktureringsoperatör med rollen Press Ops Billing eller kan inte läsa teamet.,press_tr.openapi,needs_review
+"The team or reason is missing, blank or too long.","Teamet eller orsaken saknas, är tom eller för lång.",press_tr.openapi,needs_review
+Start the suspended sites of one team again with a reason.,Starta de avstängda webbplatserna för ett team igen med en orsak.,press_tr.openapi,needs_review
+Sites that Press changed and sites that did not reach the Active status.,Webbplatser som Press ändrade och webbplatser som inte nådde statusen Active.,press_tr.openapi,needs_review
+Mark one unpaid invoice as uncollectible with a reason.,Markera en obetald faktura som ej indrivningsbar med en orsak.,press_tr.openapi,needs_review
+A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.,En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing markerar en obetald faktura som Uncollectible (CC-P203). Servern gör samma statusändring som Press-patchen mark_as_uncollectible och sparar fakturan. Ingen betalningsleverantör anropas och inget schemalagt jobb skapas. Operatören och orsaken skrivs i fakturans kommentar.,press_tr.openapi,needs_review
+The invoice is now Uncollectible.,Fakturan är nu Uncollectible.,press_tr.openapi,needs_review
+New invoice status.,Ny fakturastatus.,press_tr.openapi,needs_review
+The reason is blank or the invoice is not unpaid. No record changes.,Orsaken är tom eller fakturan är inte obetald. Ingen post ändras.,press_tr.openapi,needs_review
+Enter the new due date as YYYY-MM-DD.,Ange det nya förfallodatumet som ÅÅÅÅ-MM-DD.,press_tr,needs_review
+Only an unpaid invoice can be changed.,Bara en obetald faktura kan ändras.,press_tr,needs_review
+The new due date must be today or later.,Det nya förfallodatumet måste vara idag eller senare.,press_tr,needs_review
+The new due date must be later than the current due date.,Det nya förfallodatumet måste vara senare än det nuvarande förfallodatumet.,press_tr,needs_review
+This team already has an active payment due extension.,Det här teamet har redan en aktiv betalningsförfalloförlängning.,press_tr,needs_review
+Choose the invoice to change.,Välj fakturan som ska ändras.,press_tr,needs_review
+"A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.","En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing flyttar förfallodatumet för en obetald faktura (CC-P203). Servern skriver bara fältet due_date på fakturan, så Press räknar inte om fakturan. Sedan skapar och godkänner den en betalningsförfalloförlängning för fakturans team med samma datum och orsak. Press sätter sedan teamflaggan som stoppar avstängning vid försenad betalning fram till det datumet. Det nya datumet måste vara idag eller senare och senare än det nuvarande förfallodatumet. Ett team kan bara ha en aktiv betalningsförfalloförlängning. En andra begäran returnerar HTTP 409 och ändrar ingen post. Operatören och orsaken skrivs i kommentaren på fakturan och på betalningsförfalloförlängningen.",press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.","En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing stänger av ett team (CC-P203). Efter operatörskontrollen anropar servern metoden Press Team.suspend_sites med rättigheterna för Press avstängningsjobb. Press väljer teamets betalda webbplatser som inte är arkiverade eller redan avstängda och stänger av var och en. Operatören och orsaken skrivs i teamets kommentar, och Press skriver orsaken i webbplatsens aktivitet.",press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.","En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing öppnar ett team igen (CC-P203). Efter operatörskontrollen anropar servern metoden Press Team.unsuspend_sites med rättigheterna för Press avstängningsjobb. Press startar om varje avstängd webbplats i teamet. Om en webbplats misslyckas stannar Press och hela begäran återställs. Operatören och orsaken skrivs i teamets kommentar, och Press skriver orsaken i webbplatsens aktivitet.",press_tr.openapi,needs_review
+"suspended when every selected site stopped, partial when at least one site is in failed_sites.","suspended när varje vald webbplats stoppades, partial när minst en webbplats finns i failed_sites.",press_tr.openapi,needs_review
+Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.,Valda webbplatser vars status inte är Active efter anropet. Listan är tom vid lyckat resultat eftersom ett fel återställer begäran.,press_tr.openapi,needs_review
+Press could not start one of the sites. No site and no comment changes.,Press kunde inte starta en av webbplatserna. Ingen webbplats och ingen kommentar ändras.,press_tr.openapi,needs_review
+The new due date was not saved.,Det nya förfallodatumet sparades inte.,press_tr,needs_review
+"Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).","Signerad bekräftelse på att en stängd klients säkerhetskopior, nycklar och Keycloak-klienter har raderats (CC-P225).",PTR Tenant Erasure,needs_review
+Organization Closure,Organisationsstängning,PTR Tenant Erasure,needs_review
+Organization closure whose retention ended.,Organisationsstängning vars lagringsperiod har tagit slut.,PTR Tenant Erasure,needs_review
+Team,Team,PTR Tenant Erasure,needs_review
+Press team of the erased tenant. Billing records of the team are kept.,Press-team för den raderade klienten. Teamets faktureringsposter behålls.,PTR Tenant Erasure,needs_review
+Organization ID,Organisations-ID,PTR Tenant Erasure,needs_review
+Keycloak organization identifier of the erased tenant.,Keycloak-organisationens identifierare för den raderade klienten.,PTR Tenant Erasure,needs_review
+Erased At,Raderad,PTR Tenant Erasure,needs_review
+Time when the erasure finished.,Tidpunkt då raderingen avslutades.,PTR Tenant Erasure,needs_review
+Erased By,Raderad av,PTR Tenant Erasure,needs_review
+Operator who started the erasure.,Operatör som startade raderingen.,PTR Tenant Erasure,needs_review
+Details,Detaljer,PTR Tenant Erasure,needs_review
+"What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.","Vad som raderades: webbplatsnamn, antal säkerhetskopior och filer, rensade servrar, borttagna hemligheter och Keycloak-klienter. Inget hemligt värde lagras.",PTR Tenant Erasure,needs_review
+Signature,Signatur,PTR Tenant Erasure,needs_review
+HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.,HMAC-SHA256-signatur av bekräftelsen. En nyckel härledd från Press webbplatskrypteringsnyckel signerar den.,PTR Tenant Erasure,needs_review
+Choose the organization closure to erase.,Välj organisationsstängningen som ska raderas.,press_tr,needs_review
+The organization closure {0} was not found.,Organisationsstängningen {0} hittades inte.,press_tr,needs_review
+Keycloak refused the request {0} {1}. HTTP {2}.,Keycloak nekade begäran {0} {1}. HTTP {2}.,press_tr,needs_review
+Set the Keycloak admin service account for this Press site before erasing a tenant.,Ange Keycloak-adminstjänstekontot för den här Press-webbplatsen innan du raderar en klient.,press_tr,needs_review
+"Erase a closed tenant's backups, keys and Keycloak clients after retention.","Radera en stängd klients säkerhetskopior, nycklar och Keycloak-klienter efter lagringsperioden.",press_tr.openapi,needs_review
+Name of the PTR Organization Closure record to erase.,Namn på posten PTR Organization Closure som ska raderas.,press_tr.openapi,needs_review
+The erasure result. Erased is false and a reason is given when nothing was deleted.,Raderingsresultatet. Erased är false och en orsak anges när ingenting raderades.,press_tr.openapi,needs_review
+Name of the signed PTR Tenant Erasure record.,Namn på den signerade posten PTR Tenant Erasure.,press_tr.openapi,needs_review
+Why nothing was deleted.,Varför ingenting raderades.,press_tr.openapi,needs_review
+The caller is not a System Manager.,Anroparen är inte en systemansvarig.,press_tr.openapi,needs_review
+"The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Stängningens namn saknas, stängningen finns inte, Keycloak-adminstjänstekontot är inte angivet eller Keycloak nekade en begäran.",press_tr.openapi,needs_review
+Your card payment did not go through,Din kortbetalning gick inte igenom,press_tr,needs_review
+We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Vi kunde inte ta {0} TRY från ditt sparade kort för faktura {1}. Vi försöker igen. Du kan också betala från faktureringssidan.,press_tr,needs_review
+Invoice,Faktura,PTR Iyzico Payment Record,needs_review
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,Press-faktura som den här debiteringen driver in från det lagrade kortet. Tomt för en kassabetalning.,PTR Iyzico Payment Record,needs_review
+Operator Issuer,Operatörens utfärdare,Support Access,needs_review
+Verified Keycloak issuer URL of the support operator who opened this request.,Verifierad Keycloak-utfärdar-URL för supportoperatören som öppnade den här begäran.,Support Access,needs_review
+Operator Subject,Operatörens subjekt,Support Access,needs_review
+Verified permanent Keycloak subject identifier of the support operator who opened this request.,Verifierad permanent Keycloak-subjektidentifierare för supportoperatören som öppnade den här begäran.,Support Access,needs_review
+A site-local block on outgoing mail after verified feedback.,En webbplatslokal spärr på utgående e-post efter verifierad återkoppling.,PTR Email Suppression,needs_review
+Address Key,Adressnyckel,PTR Email Suppression,needs_review
+SHA-256 digest of the normalized recipient address.,SHA-256-sammanfattning av den normaliserade mottagaradressen.,PTR Email Suppression,needs_review
+Reason,Orsak,PTR Email Suppression,needs_review
+The permanent bounce or complaint that blocked delivery.,Den permanenta studsen eller klagomålet som blockerade leveransen.,PTR Email Suppression,needs_review
+Process signed bounce and complaint reports.,Bearbeta signerade rapporter om studsar och klagomål.,press_tr.openapi,needs_review
+Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.,Signera de exakta begärandebytena med webbplatsens outbound_email_feedback_secret med HMAC-SHA256. Skicka med gemena hexadecimala tecken. Den signerade Unix-tidsstämpeln måste ligga inom 300 sekunder.,press_tr.openapi,needs_review
+Restore email delivery for one address.,Återställ e-postleverans för en adress.,press_tr.openapi,needs_review
+Requires System Manager and delete permission on the suppression record.,Kräver System Manager och raderingsbehörighet för spärrposten.,press_tr.openapi,needs_review
+A period cannot be negative.,En period kan inte vara negativ.,press_tr,needs_review
+The suspension day must be between 2 and 28.,Avstängningsdagen måste vara mellan 2 och 28.,press_tr,needs_review
+The archive warning must come before the archive day.,Arkiveringsvarningen måste komma före arkiveringsdagen.,press_tr,needs_review
+Suspension and Archival,Avstängning och arkivering,Press Settings,needs_review
+Suspension Day,Avstängningsdag,Press Settings,needs_review
+"Day of the month when the sites of a team with an unpaid invoice are suspended. Leave it blank for the Press value, day 16.","Dag i månaden då webbplatserna för ett team med en obetald faktura stängs av. Lämna tomt för Press-värdet, dag 16.",Press Settings,needs_review
+Archive After Suspension (Days),Arkivering efter avstängning (dagar),Press Settings,needs_review
+"Days after suspension when a suspended site is archived. Leave it blank for the Press value, 21 days.","Dagar efter avstängning då en avstängd webbplats arkiveras. Lämna tomt för Press-värdet, 21 dagar.",Press Settings,needs_review
+Archive Warning (Days Before),Arkiveringsvarning (dagar före),Press Settings,needs_review
+"Days before archival when the site owner gets the warning e-mail. Leave it blank for the Press value, 2 days.","Dagar före arkivering då webbplatsens ägare får varnings-e-post. Lämna tomt för Press-värdet, 2 dagar.",Press Settings,needs_review
+Backup Retention After Archival (Days),Lagring av säkerhetskopior efter arkivering (dagar),Press Settings,needs_review
+"Days after archival when the backups of an archived site are deleted. Leave it blank for the Press value, 6 months.","Dagar efter arkivering då säkerhetskopiorna för en arkiverad webbplats raderas. Lämna tomt för Press-värdet, 6 månader.",Press Settings,needs_review
+Count the company site setup requests for Prometheus.,Räkna installationsbegäranden för företagswebbplatser för Prometheus.,press_tr.openapi,needs_review
+"CC-P195. Prometheus reads this text with the press-metrics service token. The text counts the setup requests by status and gives the age of the oldest Processing request in seconds. The age is 0 when no request is open. The text names no team, company, site or e-mail address. The endpoint changes no record.","CC-P195. Prometheus läser den här texten med tjänsttoken press-metrics. Texten räknar installationsbegäranden per status och anger åldern på den äldsta begäran med status Processing i sekunder. Åldern är 0 när ingen begäran är öppen. Texten nämner inget team, företag, webbplats eller e-postadress. Slutpunkten ändrar ingen post.",press_tr.openapi,needs_review
+"Prometheus text format 0.0.4. Example lines are press_tr_site_setup_requests{status=""Failed""} 2 and press_tr_site_setup_oldest_open_age_seconds 0.","Prometheus textformat 0.0.4. Exempelrader är press_tr_site_setup_requests{status=""Failed""} 2 och press_tr_site_setup_oldest_open_age_seconds 0.",press_tr.openapi,needs_review
+"A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.","En tjänsttoken för press-metrics krävs. En begäran utan token, en webbläsarsession, en token från en annan klient och alla frågefält nekas.",press_tr.openapi,needs_review
+A Keycloak access token with only press as audience and press-metrics as authorized party (CC-P195).,En Keycloak-åtkomsttoken med bara press som målgrupp och press-metrics som auktoriserad part (CC-P195).,press_tr.openapi,needs_review
+One operator refund of a paid invoice through iyzico.,En operatörsåterbetalning av en betald faktura via iyzico.,PTR Iyzico Refund,needs_review
+Idempotency Key,Idempotensnyckel,PTR Iyzico Refund,needs_review
+"Idempotency-Key of the operator request. Unique, so one key sends one refund request.","Idempotency-Key för operatörens begäran. Unik, så en nyckel skickar en återbetalningsbegäran.",PTR Iyzico Refund,needs_review
+Team,Team,PTR Iyzico Refund,needs_review
+Team of the refunded invoice.,Team för den återbetalda fakturan.,PTR Iyzico Refund,needs_review
+Invoice,Faktura,PTR Iyzico Refund,needs_review
+Paid Press invoice that this refund returns.,Betald Press-faktura som den här återbetalningen återlämnar.,PTR Iyzico Refund,needs_review
+Payment Record,Betalningspost,PTR Iyzico Refund,needs_review
+iyzico payment that collected the invoice.,iyzico-betalning som drev in fakturan.,PTR Iyzico Refund,needs_review
+Payment Transaction ID,Betalningstransaktions-ID,PTR Iyzico Refund,needs_review
+iyzico paymentTransactionId of the paid basket item sent with the refund request.,iyzicos paymentTransactionId för den betalda varukorgsposten som skickades med återbetalningsbegäran.,PTR Iyzico Refund,needs_review
+Amount,Belopp,PTR Iyzico Refund,needs_review
+"Refunded amount. Full or partial, never more than the paid amount left.","Återbetalt belopp. Fullt eller delvis, aldrig mer än det betalda belopp som finns kvar.",PTR Iyzico Refund,needs_review
+Currency,Valuta,PTR Iyzico Refund,needs_review
+Currency of the refund.,Återbetalningens valuta.,PTR Iyzico Refund,needs_review
+Status,Status,PTR Iyzico Refund,needs_review
+"Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.","Pending innan iyzico svarar, SUCCESS efter att iyzico accepterat, Failed efter att iyzico nekat.",PTR Iyzico Refund,needs_review
+Refund Payment ID,Återbetalningens betalnings-ID,PTR Iyzico Refund,needs_review
+Payment ID that iyzico returned with the accepted refund.,Betalnings-ID som iyzico returnerade med den accepterade återbetalningen.,PTR Iyzico Refund,needs_review
+Balance Transaction,Saldotransaktion,PTR Iyzico Refund,needs_review
+Submitted Balance Transaction written for the accepted refund.,Godkänd saldotransaktion som skrevs för den accepterade återbetalningen.,PTR Iyzico Refund,needs_review
+Remaining After,Kvar efteråt,PTR Iyzico Refund,needs_review
+Paid amount left to refund after this refund was accepted.,Betalt belopp som kan återbetalas efter att den här återbetalningen accepterades.,PTR Iyzico Refund,needs_review
+Error Message,Felmeddelande,PTR Iyzico Refund,needs_review
+iyzico error code and message of a declined refund.,iyzicos felkod och meddelande för en nekad återbetalning.,PTR Iyzico Refund,needs_review
+Reason,Orsak,PTR Iyzico Refund,needs_review
+Reason recorded by the billing operator.,Orsak som registrerats av faktureringsoperatören.,PTR Iyzico Refund,needs_review
+Choose the invoice to refund.,Välj fakturan som ska återbetalas.,press_tr,needs_review
+Only a paid invoice can be refunded.,Bara en betald faktura kan återbetalas.,press_tr,needs_review
+This invoice has no card payment to refund.,Den här fakturan har ingen kortbetalning att återbetala.,press_tr,needs_review
+The refund cannot be larger than the paid amount that is left.,Återbetalningen kan inte vara större än det betalda belopp som finns kvar.,press_tr,needs_review
+iyzico declined the refund.,iyzico nekade återbetalningen.,press_tr,needs_review
+Refund all or part of one paid invoice through iyzico.,Återbetala hela eller delar av en betald faktura via iyzico.,press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.","En registrerad mänsklig faktureringsoperatör med rollen Press Ops Billing återbetalar en betald faktura (CC-P204). Press hittar fakturans PTR Iyzico Payment Record med SUCCESS, läser paymentTransactionId för dess betalda varukorgspost från iyzico och skickar en iyzico-återbetalningsbegäran med det paymentTransactionId. Press sparar en PTR Iyzico Refund-post innan den anropar iyzico (contracts/idempotency.md avsnitt 9). Huvudet Idempotency-Key bär begärandenumret, så samma nummer skickar aldrig en andra återbetalningsbegäran. Utan belopp återbetalar Press resten av det betalda beloppet. De accepterade och väntande återbetalningarna tillsammans överstiger aldrig det betalda beloppet. När iyzico accepterar blir fakturan Refunded, en godkänd negativ justerande saldotransaktion registrerar återbetalningen och operatören och orsaken skrivs i fakturans kommentar. När iyzico nekar ändras varken fakturan eller saldot och iyzicos fel skrivs i felloggen.",press_tr.openapi,needs_review
+Name of the paid Press invoice to refund.,Namn på den betalda Press-fakturan som ska återbetalas.,press_tr.openapi,needs_review
+Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.,Positivt återbetalningsbelopp med högst två decimaler. Utelämna för att återbetala resten av det betalda beloppet.,press_tr.openapi,needs_review
+Mandatory operator reason written to the invoice comment.,Obligatorisk operatörsorsak som skrivs i fakturans kommentar.,press_tr.openapi,needs_review
+"The accepted refund, including on a repeated request with the same Idempotency-Key.","Den accepterade återbetalningen, även vid en upprepad begäran med samma Idempotency-Key.",press_tr.openapi,needs_review
+Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.,Namn på posten PTR Iyzico Refund. iyzico får det som conversationId.,press_tr.openapi,needs_review
+Name of the refunded invoice.,Namn på den återbetalda fakturan.,press_tr.openapi,needs_review
+Refunded amount formatted to two decimal places.,Återbetalt belopp formaterat med två decimaler.,press_tr.openapi,needs_review
+Currency of the refund.,Återbetalningens valuta.,press_tr.openapi,needs_review
+SUCCESS means iyzico accepted the refund.,SUCCESS betyder att iyzico accepterade återbetalningen.,press_tr.openapi,needs_review
+Name of the submitted negative Adjustment Balance Transaction.,Namn på den godkända negativa justerande saldotransaktionen.,press_tr.openapi,needs_review
+Paid amount left to refund after this refund.,Betalt belopp som kan återbetalas efter den här återbetalningen.,press_tr.openapi,needs_review
+The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.,Den första begäran med samma Idempotency-Key har inget iyzico-svar ännu. Press skickar ingen andra återbetalningsbegäran.,press_tr.openapi,needs_review
+"The invoice, amount or reason is missing or invalid.","Fakturan, beloppet eller orsaken saknas eller är ogiltig.",press_tr.openapi,needs_review
+"The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.","Fakturan är inte betald via iyzico, beloppet är större än det betalda belopp som finns kvar, iyzico nekade återbetalningen (RefundDeclinedError), eller så kom samma Idempotency-Key med en annan faktura eller ett annat belopp.",press_tr.openapi,needs_review
+iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.,iyzico kunde inte nås eller dess svar gick förlorat. Ett förlorat återbetalningssvar förblir Pending och skrivs i felloggen.,press_tr.openapi,needs_review
+Your site is over its disk quota,Din webbplats har överskridit sin diskkvot,press_tr.email,needs_review
+Disk space used,Använt diskutrymme,press_tr.email,needs_review
+Disk space in your plan,Diskutrymme i din plan,press_tr.email,needs_review
+Delete the files you do not need or choose a larger plan.,Radera filer som du inte behöver eller välj en större plan.,press_tr.email,needs_review
+Disk quota warning was not sent,Diskkvotsvarningen skickades inte,press_tr,needs_review
+"A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.","En webbplats som använder mer disk än dess plan tillåter (CC-P252). Diskkvotskontrollen öppnar den, varnar teamet en gång och tar bort den när webbplatsen är under sin gräns igen.",PTR Disk Quota Overage,needs_review
+Site,Webbplats,PTR Disk Quota Overage,needs_review
+Site that is over its disk quota. One site has at most one open overage.,Webbplats som har överskridit sin diskkvot. En webbplats har högst ett öppet överskridande.,PTR Disk Quota Overage,needs_review
+Team,Team,PTR Disk Quota Overage,needs_review
+Team that owns the site and gets the warning e-mail.,Team som äger webbplatsen och får varnings-e-posten.,PTR Disk Quota Overage,needs_review
+Started On,Startade,PTR Disk Quota Overage,needs_review
+First day the check found the site over its disk quota.,Första dagen då kontrollen fann webbplatsen över sin diskkvot.,PTR Disk Quota Overage,needs_review
+Warned At,Varnad,PTR Disk Quota Overage,needs_review
+Time the warning e-mail was queued. Empty when no warning went yet.,Tidpunkt då varnings-e-posten köades. Tomt när ingen varning har skickats ännu.,PTR Disk Quota Overage,needs_review
+Storage Used (MiB),Använd lagring (MiB),PTR Disk Quota Overage,needs_review
+"Disk space the site used at the last check, in MiB (public and private files).","Diskutrymme som webbplatsen använde vid den senaste kontrollen, i MiB (offentliga och privata filer).",PTR Disk Quota Overage,needs_review
+Storage Limit (MiB),Lagringsgräns (MiB),PTR Disk Quota Overage,needs_review
+"Disk space the site plan allowed at the last check, in MiB.","Diskutrymme som webbplatsplanen tillät vid den senaste kontrollen, i MiB.",PTR Disk Quota Overage,needs_review
+Find the sites that use more disk than their plan allows and warn their teams.,Hitta webbplatser som använder mer disk än deras plan tillåter och varna deras team.,press_tr.openapi,needs_review
+A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.,En systemansvarig startar den här kontrollen manuellt (CC-P252). Inget schemalagt jobb kör den. Kontrollen jämför den senaste Press-webbplatsanvändningen (offentliga och privata filer) med webbplatsplanens diskgräns. Arkiverade webbplatser och planer utan diskgräns hoppas över. Teamet för en webbplats som nyss överskridit sin kvot får ett varnings-e-postmeddelande. En andra körning skickar ingen andra varning. Varje överskridandes första dag lagras. Överskridanden som startade för mer än 14 dagar sedan listas separat. En webbplats som är under sin gräns igen stängs i rapporten. Kontrollen stänger aldrig av en webbplats och ändrar aldrig en plans gräns.,press_tr.openapi,needs_review
+The disk quota report.,Diskkvotsrapporten.,press_tr.openapi,needs_review
+Number of sites whose usage was compared with a plan limit.,Antal webbplatser vars användning jämfördes med en plangräns.,press_tr.openapi,needs_review
+Sites over their disk quota for 14 days or less.,Webbplatser över sin diskkvot i högst 14 dagar.,press_tr.openapi,needs_review
+Name of the site that is over its disk quota.,Namn på webbplatsen som har överskridit sin diskkvot.,press_tr.openapi,needs_review
+Team that owns the site.,Team som äger webbplatsen.,press_tr.openapi,needs_review
+"Disk space the site uses now, in MiB (public and private files).","Diskutrymme som webbplatsen använder nu, i MiB (offentliga och privata filer).",press_tr.openapi,needs_review
+"Disk space the site plan allows, in MiB.","Diskutrymme som webbplatsplanen tillåter, i MiB.",press_tr.openapi,needs_review
+First day the check found the site over its disk quota.,Första dagen då kontrollen fann webbplatsen över sin diskkvot.,press_tr.openapi,needs_review
+Days since the first day of the overage.,Dagar sedan överskridandets första dag.,press_tr.openapi,needs_review
+Sites over their disk quota for more than 14 days. An operator decides what happens to them.,Webbplatser över sin diskkvot i mer än 14 dagar. En operatör avgör vad som händer med dem.,press_tr.openapi,needs_review
+Sites whose team got the warning e-mail in this run.,Webbplatser vars team fick varnings-e-post i den här körningen.,press_tr.openapi,needs_review
+Sites whose warning could not be sent. The next run tries again.,Webbplatser vars varning inte kunde skickas. Nästa körning försöker igen.,press_tr.openapi,needs_review
+Sites that are back under their disk quota. Their overage is closed.,Webbplatser som är under sin diskkvot igen. Deras överskridande är stängt.,press_tr.openapi,needs_review
+You cannot run the disk quota check.,Du kan inte köra diskkvotskontrollen.,press_tr,needs_review
