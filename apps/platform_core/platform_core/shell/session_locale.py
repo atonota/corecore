@@ -5,7 +5,9 @@ default. Choosing a language does not open a market or change the currency.
 
 Settings live in Frappe defaults. They need no new DocType field:
 
-- The user writes `market` and `measurement_system` with the user as parent.
+- The user writes `market`, `country` and `measurement_system` with the user as parent.
+- The user's country selects the measurement system from `config/measurement_systems.json`, a
+  copy of `contracts/locales.json` (CC-P247). An unknown country gives metric.
 - The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
 - The interface language comes from `User.language`, then from `System Settings.language`.
 - The time zone comes from `User.time_zone`, then from the site time zone.
@@ -16,12 +18,15 @@ Labels shown to a user are translated into the user's language, then the company
 (CC-159). A label without a translation shows its readable source title, never a raw key.
 """
 
+import json
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from functools import cache
+from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
@@ -34,9 +39,9 @@ from platform_core.time_values import instant_payload
 DEFAULT_LANGUAGE_TAG = "en-GB"
 # Currency of a market. A market without a row gives no currency.
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
-# Regions whose road distances use miles. Every other region uses the metric system.
-IMPERIAL_REGIONS = frozenset({"GB", "US"})
 MEASUREMENT_SYSTEMS = ("metric", "imperial")
+# Copy of `measurement_systems` in contracts/locales.json. The app is installed without that folder.
+MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 
 TENANT = "__default"
 LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9]{3}))?$")
@@ -58,20 +63,60 @@ SOURCE_LANGUAGE = "en"
 TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
 # Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
-DOTTED_I_CASE = {"İ": "i", "I": "ı"}
+DOTTED_I_CASE = {"İ": "i", "I": "\u0131"}
 SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
-TURKISH_ALPHABET = "0123456789abcçdefgğhıijklmnoöpqrsştuüvwxyz"
+TURKISH_ALPHABET = "0123456789abcçdefgğh\u0131ijklmnoöpqrsştuüvwxyz"
 TURKISH_LETTER_RANK = {letter: rank for rank, letter in enumerate(TURKISH_ALPHABET)}
 TURKISH_CIRCUMFLEX = str.maketrans({"â": "a", "î": "i", "û": "u"})
+ALPHABET_RANKS = {
+	"tr": TURKISH_LETTER_RANK,
+	"az": {letter: rank for rank, letter in enumerate("0123456789abcçdeəfgğhx\u0131ijkqlmnoöprsştuüvyz")},
+	"sv": {letter: rank for rank, letter in enumerate("0123456789abcdefghijklmnopqrstuvwxyzåäö")},
+}
 DEFAULT_DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
 DEFAULT_DISTRICT_CATALOGUE_APP = "tr_localization"
 ADDRESS_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
 MAX_ADDRESS_CATALOGUE_ROWS = 2000
 
 
+def _base_language(language_tag: str) -> str:
+	parsed = parse_language_tag(language_tag)
+	return parsed[1] if parsed else ""
+
+
+def upper(text: str, language_tag: str) -> str:
+	"""Apply Turkic dotted I before Unicode uppercasing."""
+	if _base_language(language_tag) in SEARCH_CASE_RULES:
+		text = unicodedata.normalize("NFC", text).replace("i", "İ")
+	return text.upper()
+
+
+def lower(text: str, language_tag: str) -> str:
+	"""Lowercase the whole word to preserve contextual forms such as final sigma."""
+	rule = SEARCH_CASE_RULES.get(_base_language(language_tag))
+	if rule:
+		text = unicodedata.normalize("NFC", text).translate(str.maketrans(rule))
+	return text.lower()
+
+
+def collation_key(text: str, language_tag: str) -> tuple:
+	"""Use dictionary order for German and distinct letter ranks for local alphabets."""
+	language = _base_language(language_tag)
+	text = unicodedata.normalize("NFC", text)
+	if language == "de":
+		folded = text.casefold()
+		base = "".join(c for c in unicodedata.normalize("NFD", folded) if not unicodedata.combining(c))
+		return base, folded
+	if ranks := ALPHABET_RANKS.get(language):
+		folded = fold_search_text(text, language_tag)
+		if language == "tr":
+			folded = folded.translate(TURKISH_CIRCUMFLEX)
+		return tuple((ranks.get(letter, len(ranks)), ord(letter)) for letter in folded)
+	return (text,)
+
+
 def _turkish_sort_key(place_name: str) -> tuple[tuple[int, int], ...]:
-	folded = fold_search_text(place_name, "tr-TR").translate(TURKISH_CIRCUMFLEX)
-	return tuple((TURKISH_LETTER_RANK.get(letter, len(TURKISH_ALPHABET)), ord(letter)) for letter in folded)
+	return collation_key(place_name, "tr")
 
 
 def _clean_place_name(raw_place: object) -> str:
@@ -902,10 +947,65 @@ def get_locale(user: str) -> dict:
 		"transaction_currency": _code(frappe.db.get_default("transaction_currency"), CURRENCY)
 		or MARKET_CURRENCIES.get(market),
 		"billing_country": _code(frappe.db.get_default("billing_country"), COUNTRY),
-		"measurement_system": _measurement_system(user, region),
+		"measurement_system": MeasurementSystemResolver().for_user(user),
 		"selected_market": market,
 		"open_markets": markets,
 	}
+
+
+@cache
+def measurement_system_table() -> tuple[str, Mapping[str, str]]:
+	"""Default system and the system of each country, as listed in contracts/locales.json."""
+	table = json.loads(MEASUREMENT_SYSTEMS_FILE.read_text(encoding="utf-8"))
+	return table["default"], dict(table["countries"])
+
+
+class MeasurementSystemResolver:
+	"""Pick the measurement system of a user from the user's country (CC-P247).
+
+	The user's own choice comes first. Then the system of the user's country. A user whose country
+	is missing or not in the table gets the default, metric. The interface language never decides.
+	"""
+
+	def __init__(
+		self,
+		table: tuple[str, Mapping[str, str]] | None = None,
+		country_reader: Callable[[str], str | None] | None = None,
+	) -> None:
+		default, countries = measurement_system_table() if table is None else table
+		if default not in MEASUREMENT_SYSTEMS or any(
+			system not in MEASUREMENT_SYSTEMS for system in countries.values()
+		):
+			raise ValueError("A measurement system must be metric or imperial.")
+		self._default = default
+		self._countries = countries
+		self._country_reader = user_country if country_reader is None else country_reader
+
+	def for_country(self, country: str | None) -> str:
+		code = _code(country, COUNTRY)
+		return self._countries.get(code, self._default) if code else self._default
+
+	def for_user(self, user: str) -> str:
+		choice = frappe.db.get_default("measurement_system", user)
+		if choice in MEASUREMENT_SYSTEMS:
+			return choice
+		return self.for_country(self._country_reader(user))
+
+
+def user_country(user: str) -> str | None:
+	"""ISO 3166-1 alpha-2 code of the user's own country setting, or None when it is unknown.
+
+	The setting may hold the code, such as "US", or a Frappe Country name, such as "United States".
+	"""
+	raw_country = frappe.db.get_default("country", user)
+	if not isinstance(raw_country, str) or not raw_country.strip():
+		return None
+	cleaned = raw_country.strip()
+	if cleaned in COUNTRY_NAMES:
+		return COUNTRY_NAMES[cleaned]
+	if code := _code(cleaned, COUNTRY):
+		return code
+	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
 
 
 def show_instant(instant, user: str) -> dict[str, str]:
@@ -960,11 +1060,7 @@ def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 	"""
 	if not isinstance(raw_text, str):
 		raise ValueError("The search text must be text.")
-	parsed = parse_language_tag(language_tag)
-	rule = SEARCH_CASE_RULES.get(parsed[1], {}) if parsed else {}
-	text = unicodedata.normalize("NFC", raw_text)
-	for capital, small in rule.items():
-		text = text.replace(capital, small)
+	text = lower(unicodedata.normalize("NFC", raw_text), language_tag)
 	return unicodedata.normalize("NFC", text.casefold())
 
 
@@ -1201,13 +1297,6 @@ def _market(user: str, markets: list[str]) -> str | None:
 	if stored is None:
 		return markets[0] if markets else None
 	return stored if stored in markets else None
-
-
-def _measurement_system(user: str, region: str | None) -> str:
-	choice = frappe.db.get_default("measurement_system", user)
-	if choice in MEASUREMENT_SYSTEMS:
-		return choice
-	return "imperial" if region in IMPERIAL_REGIONS else "metric"
 
 
 def _code(raw_code, pattern: re.Pattern) -> str | None:

@@ -61,6 +61,16 @@ exit 0
 """
 
 
+FAKE_GPG = r"""#!/usr/bin/env bash
+output=""
+while (($#)); do
+    if [[ "$1" == --output ]]; then output="$2"; shift; fi
+    shift
+done
+{ printf 'fake-gpg\n'; cat; } >"${output:?}"
+"""
+
+
 def gnu_tools():
     probe = subprocess.run(["mv", "--version"], capture_output=True, text=True)
     return probe.returncode == 0 and "GNU" in probe.stdout
@@ -88,6 +98,10 @@ class RemoteScripts(unittest.TestCase):
         fake_bin.mkdir()
         (fake_bin / "docker").write_text(FAKE_DOCKER)
         (fake_bin / "docker").chmod(0o755)
+        # remote/backup encrypts the identity files when offsite.env names a key (CC-P182).
+        # deploy/tests/test_cc_p182.py runs the real gpg; here a stand-in marks the data.
+        (fake_bin / "gpg").write_text(FAKE_GPG)
+        (fake_bin / "gpg").chmod(0o755)
         self.environment = {
             **os.environ,
             "PATH": f"{fake_bin}:{os.environ['PATH']}",

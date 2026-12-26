@@ -1,7 +1,7 @@
 """Checks for the language and notification contract (AJA-1776, parent AJA-1733).
 
 The contract files are:
-- contracts/locales.json: the only list of open languages.
+- contracts/locales.json: the only list of open languages and the measurement system of each country.
 - contracts/critical_messages.json: critical message keys and where they are used.
 - contracts/terms_acceptance.schema.json: the terms acceptance record.
 - contracts/billing_identity.schema.json: address schema and tax number result.
@@ -24,6 +24,7 @@ from pathlib import Path
 CONTRACTS = Path(__file__).resolve().parents[1]
 ROOT = CONTRACTS.parent
 LOCALES = CONTRACTS / "locales.json"
+MEASUREMENT_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "measurement_systems.json"
 CRITICAL = CONTRACTS / "critical_messages.json"
 TERMS = CONTRACTS / "terms_acceptance.schema.json"
 BILLING = CONTRACTS / "billing_identity.schema.json"
@@ -122,6 +123,30 @@ class OpenLanguagesTest(unittest.TestCase):
                 self.assertNotIn('"open_languages"', text)
                 self.assertNotIn('"supported_locales"', text)
                 self.assertNotIn('"supportedLocales"', text)
+
+
+class MeasurementSystemsTest(unittest.TestCase):
+    """Each country has metric or imperial, and the app keeps an exact copy (CC-P247)."""
+
+    def setUp(self):
+        self.table = load(LOCALES)["measurement_systems"]
+
+    def test_every_country_has_metric_or_imperial(self):
+        self.assertEqual(self.table["default"], "metric")
+        self.assertGreaterEqual(len(self.table["countries"]), 249)
+        for country, system in self.table["countries"].items():
+            with self.subTest(country):
+                self.assertRegex(country, r"^[A-Z]{2}$")
+                self.assertIn(system, {"metric", "imperial"})
+
+    def test_turkey_is_metric_and_united_states_is_imperial(self):
+        self.assertEqual(self.table["countries"]["TR"], "metric")
+        self.assertEqual(self.table["countries"]["US"], "imperial")
+
+    def test_app_copy_matches_the_contract(self):
+        copy = load(MEASUREMENT_COPY)
+        self.assertEqual(copy["default"], self.table["default"])
+        self.assertEqual(copy["countries"], self.table["countries"])
 
 
 class CriticalMessagesTest(unittest.TestCase):

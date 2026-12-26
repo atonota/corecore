@@ -37,9 +37,11 @@ DevOps sorumlusu bu runbook'un sahibidir. DevOps sorumlusu kıdemli bir DevOps m
 1. DevOps sorumlusu sunucuya `deploy` kullanıcısıyla bağlanabilir.
 2. Ortamın `tenant-web` ve `keycloak-db` container'ları çalışır.
 3. rc ve prod için `/etc/atonota/<ortam>/offsite.env` dosyası vardır. Dosyanın anahtarları `deploy/settings/offsite.production.env.example` dosyasındadır.
-4. Diskte yedek için yer vardır. `DiskSpaceLow` uyarısı açıksa önce yer açın.
-5. Press açıksa `/etc/atonota/<ortam>/press-backup.env` dosyası vardır. Dosyanın anahtarları `deploy/settings/press-backup.production.env.example` dosyasındadır.
-6. Press açıksa yedek anahtarının herkese açık parçası `deploy` kullanıcısının GPG anahtarlığındadır.
+4. `offsite.env` dosyasında `ATONOTA_IDENTITY_BACKUP_RECIPIENT` anahtarı vardır. Değer, GPG genel anahtarının 40 karakterlik parmak izidir. Bu anahtar yoksa yedek durur. O zaman sunucu dışı depoya hiçbir dosya gitmez.
+5. Sunucuda yalnız GPG genel anahtarı bulunur. Özel anahtarı yedek sorumlusu saklar. Özel anahtarı Git'e ve günlüğe yazmayın.
+6. Diskte yedek için yer vardır. `DiskSpaceLow` uyarısı açıksa önce yer açın.
+7. Press açıksa `/etc/atonota/<ortam>/press-backup.env` dosyası vardır. Dosyanın anahtarları `deploy/settings/press-backup.production.env.example` dosyasındadır.
+8. Press açıksa yedek anahtarının herkese açık parçası `deploy` kullanıcısının GPG anahtarlığındadır.
 
 ## Adımlar
 
@@ -65,7 +67,7 @@ Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe g
 ## Doğrulama
 
 1. Yedek klasörüne girin. Şu komutu çalıştırın: `sha256sum --quiet --check SHA256SUMS`. Komut hiçbir şey yazmamalıdır.
-2. Klasörde `keycloak.dump`, `identity-sync.sqlite3` ve `release-id` dosyaları olmalıdır.
+2. Klasörde `release-id` dosyası olmalıdır. Kimlik dosyaları şifreli olmalıdır. Dosya adları `keycloak.dump.gpg` ve `identity-sync.sqlite3.gpg` olur.
 3. Her kiracı sitesi için `tenant/<site>` klasörü olmalıdır.
 4. Press açıksa klasörde `press-db.sql.gpg` ve `press-agent.sqlite3.gpg` dosyaları olmalıdır. İki dosyanın `.sha256` özet dosyası da olmalıdır.
 5. rc ve prod için sunucu dışı kopyayı denetleyin. Betik bunu `rclone check` ile kendisi yapar. Çıktıda hata olmamalıdır.
@@ -80,6 +82,13 @@ Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe g
 
 Bu parçalar devir notundadır: `docs/handoff/g113-g114-monitoring-backup.md`.
 
+## Kimlik yedeğini geri yükleme
+
+`deploy/remote/restore` şifreli kimlik dosyalarını kendisi açar. Açılmış veri diske yazılmaz. Veri doğrudan container'a gider.
+
+1. DevOps sorumlusu yedek özel anahtarını geri yüklemeden önce GPG anahtar halkasına alır.
+2. Betik veritabanına dokunmadan önce iki dosyayı da açmayı dener.
+3. Dosya açılmazsa betik durur. Bu durumda Keycloak ve eşitleme verisi değişmez.
 Press ve Press Agent dökümleri CC-P176 işiyle depoya girdi. Geri yükleme adımları aşağıdadır.
 
 ## Press dökümlerini geri yükleme
