@@ -199,7 +199,15 @@ def change_site_plan(site: str, plan: str, confirm: bool = False) -> dict:
 	doc = frappe.get_doc("Site", cleaned_site)
 	if confirm is not True:
 		return _preview("change_site_plan", site=cleaned_site, current_plan=doc.plan, new_plan=cleaned_plan)
-	doc.change_plan(cleaned_plan)
+	answer = doc.change_plan(cleaned_plan)
+	if isinstance(answer, dict) and answer.get("card_required"):
+		# CC-P220: a trial site without a stored card keeps its plan. The team pays first.
+		return {
+			"action": "change_site_plan",
+			"site": cleaned_site,
+			"plan": cleaned_plan,
+			"status": "card_required",
+		}
 	return {"action": "change_site_plan", "site": cleaned_site, "plan": cleaned_plan, "status": "done"}
 
 

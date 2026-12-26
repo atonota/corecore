@@ -330,7 +330,8 @@ extend_doctype_class = {
 	"Subscription": ["press_tr.renewal.SubscriptionPeriod"],
 	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
-	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	# CC-P220: a trial site moves to a paid plan only with a stored card.
+	"Site": ["press_tr.support.service.SiteSupportPolicy", "press_tr.trial_upgrade.TrialUpgradeCardPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
 }
 
