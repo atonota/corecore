@@ -28,10 +28,10 @@ class FakeHelpdesk:
 	def __init__(self):
 		self.tickets = []
 
-	def get_doc(self, data, name=None, **kwargs):
+	def get_doc(self, ticket_fields, name=None, **kwargs):
 		if name:
 			return next(ticket for ticket in self.tickets if ticket.name == name)
-		return Ticket(store=self.tickets, **data)
+		return Ticket(store=self.tickets, **ticket_fields)
 
 	def get_list(self, doctype, *, filters, fields, **kwargs):
 		return [
@@ -110,14 +110,14 @@ class SupportTests(unittest.TestCase):
 		)
 
 	def test_create_and_list_site_ticket(self):
-		result = self.api.create_ticket(**self.body)
+		created_ticket = self.api.create_ticket(**self.body)
 		(ticket,) = self.helpdesk.tickets
 		self.assertEqual(ticket.doctype, "HD Ticket")
 		self.assertEqual(ticket.custom_platform_company, "company-a")
 		self.assertEqual(ticket.custom_platform_site, "cc-p233.test")
 		self.assertEqual(ticket.raised_by, "ada@example.test")
 		self.assertEqual(ticket.custom_platform_version, __version__)
-		self.assertEqual(self.api.list_tickets(), [result])
+		self.assertEqual(self.api.list_tickets(), [created_ticket])
 
 	def test_same_key_creates_one_ticket(self):
 		first = self.api.create_ticket(**self.body)

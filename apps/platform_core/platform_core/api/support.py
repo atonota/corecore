@@ -16,13 +16,13 @@ SUMMARY = ("name", "subject", "status")
 
 
 class TicketStore(Protocol):
-	def create(self, data: dict) -> Document: ...
+	def create(self, ticket_fields: dict) -> Document: ...
 	def list_tickets(self, filters: dict) -> list[dict]: ...
 
 
 class Helpdesk:
-	def create(self, data: dict) -> Document:
-		return frappe.get_doc({"doctype": TICKET, **data}).insert()
+	def create(self, ticket_fields: dict) -> Document:
+		return frappe.get_doc({"doctype": TICKET, **ticket_fields}).insert()
 
 	def list_tickets(self, filters: dict) -> list[dict]:
 		# Keep Helpdesk's record permissions in addition to the tenant filters.
@@ -41,7 +41,7 @@ def _scope() -> dict:
 
 def _summary(ticket: Document) -> dict:
 	if ticket.doctype != TICKET or any(
-		getattr(ticket, key, None) != value for key, value in _scope().items()
+		getattr(ticket, key, None) != expected for key, expected in _scope().items()
 	):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return {field: getattr(ticket, field) for field in SUMMARY}
@@ -52,7 +52,7 @@ class SupportService:
 		self.store = store
 
 	def create(self, subject: str, description: str) -> Document:
-		if not all(isinstance(value, str) and value.strip() for value in (subject, description)):
+		if not all(isinstance(text, str) and text.strip() for text in (subject, description)):
 			frappe.throw(_("Enter a subject and a description."))
 		return self.store.create(
 			{
