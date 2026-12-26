@@ -243,6 +243,13 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-P359: the panel reads team billing data through these. They call Press with the site identity.
+	"platform_core.api.billing.list_plans",
+	"platform_core.api.billing.start_payment",
+	"platform_core.api.billing.list_invoices",
+	"platform_core.api.billing.download_invoice_pdf",
+	"platform_core.api.billing.list_payment_methods",
+	"platform_core.api.billing.get_credit",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",

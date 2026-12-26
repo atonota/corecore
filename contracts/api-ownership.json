@@ -1487,6 +1487,78 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.billing.download_invoice_pdf",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.get_credit",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_invoices",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_payment_methods",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_plans",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.start_payment",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.invoices.download_invoice",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/invoices.py",

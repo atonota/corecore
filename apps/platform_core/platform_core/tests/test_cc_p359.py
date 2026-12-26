@@ -1,0 +1,337 @@
+# SPDX-License-Identifier: MIT
+"""CC-P359: the panel reads billing data from Press through platform_core.
+
+Expected behaviour comes from task CC-P359 and contracts/platform_core-billing.openapi.yaml:
+
+- CC-P359-A: a team administrator lists the invoices. Only the invoices of the own team return.
+- CC-P359-B: a member without the administrator role starts a payment. The request is refused.
+- CC-P359-C: Press does not answer. A clear error returns and no data is made up.
+
+The tests call the whitelisted endpoints the panel calls. A fake Press answers by the `X-Site`
+and `X-Site-Token` headers, as the Press SaaS API does. Frappe is stood in, so no bench is needed.
+This is the separate test site of the task: each test builds its own site configuration. All names,
+amounts and secrets are made up.
+"""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import json
+import sys
+import types
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+PACKAGE = Path(__file__).resolve().parents[1]
+REPO = PACKAGE.parents[2]
+CONTRACT = REPO / "contracts" / "platform_core-billing.openapi.yaml"
+
+OWN_SITE = "cc-p359.example.test"
+OWN_SECRET = "own-site-secret-for-tests"
+FOREIGN_SITE = "foreign.example.test"
+FOREIGN_SECRET = "foreign-site-secret-for-tests"
+PRESS = "https://press.example.test"
+OWN_ORG = "org-cc-p359"
+
+ADMIN = "admin@cc-p359.example.test"
+MEMBER = "member@cc-p359.example.test"
+OUTSIDER = "outsider@cc-p359.example.test"
+
+
+def _has_real_frappe() -> bool:
+	loaded = sys.modules.get("frappe")
+	if loaded is not None:
+		return getattr(loaded, "__file__", None) is not None
+	return importlib.util.find_spec("frappe") is not None
+
+
+REAL_FRAPPE = _has_real_frappe()
+
+
+class _PermissionError(PermissionError):
+	http_status_code = 403
+
+
+class _ValidationError(ValueError):
+	http_status_code = 417
+
+
+class _RequestException(OSError):
+	pass
+
+
+class _Timeout(_RequestException):
+	pass
+
+
+def _module(name: str, **attributes: object) -> types.ModuleType:
+	created = types.ModuleType(name)
+	created.__dict__.update(attributes)
+	return created
+
+
+def _throw(message: str, exc: type[BaseException] = _ValidationError) -> None:
+	raise exc(message)
+
+
+def _stand_ins() -> dict[str, types.ModuleType]:
+	def decorator(*_args: object, **_kwargs: object):
+		return lambda function: function
+
+	frappe_module = _module(
+		"frappe",
+		whitelist=decorator,
+		_=lambda text, context=None: text,
+		throw=_throw,
+		PermissionError=_PermissionError,
+		ValidationError=_ValidationError,
+		conf={},
+		session=SimpleNamespace(user="Guest"),
+		local=SimpleNamespace(site=OWN_SITE, response={}, response_headers={}),
+		db=SimpleNamespace(exists=lambda *_args, **_kwargs: None),
+		get_roles=lambda _user=None: [],
+	)
+	api_package = _module("platform_core.api")
+	api_package.__path__ = [str(PACKAGE / "api")]
+	return {
+		"frappe": frappe_module,
+		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
+		"platform_core.api": api_package,
+		"requests": _module("requests", post=None, RequestException=_RequestException, Timeout=_Timeout),
+	}
+
+
+def _load_modules():
+	names = ("platform_core.identity.site_membership", "platform_core.api.billing")
+	if str(PACKAGE.parent) not in sys.path:
+		sys.path.insert(0, str(PACKAGE.parent))
+	if REAL_FRAPPE:
+		return tuple(importlib.import_module(name) for name in names)
+	with patch.dict(sys.modules, _stand_ins()):
+		return tuple(importlib.import_module(name) for name in names)
+
+
+class _Answer:
+	def __init__(self, status_code: int, body: object = None, *, content: bytes | None = None, content_type="application/json"):
+		self.status_code = status_code
+		self._body = body
+		self.headers = {"Content-Type": content_type}
+		self.content = content if content is not None else json.dumps(body).encode()
+
+	def json(self):
+		if self._body is None:
+			raise ValueError("not JSON")
+		return self._body
+
+
+class FakePress:
+	"""Answers like the Press SaaS API: the site headers pick the team, the token proves the site."""
+
+	TEAMS = {
+		OWN_SITE: {
+			"secret": OWN_SECRET,
+			"invoices": [
+				{"name": "INV-OWN-1", "status": "Paid", "total": 120.0, "stripe_invoice_id": "in_own_1", "invoice_pdf": "/files/own-1.pdf"},
+				{"name": "INV-OWN-2", "status": "Unpaid", "total": 80.0, "stripe_invoice_id": "in_own_2", "invoice_pdf": "/files/own-2.pdf"},
+			],
+		},
+		FOREIGN_SITE: {
+			"secret": FOREIGN_SECRET,
+			"invoices": [{"name": "INV-FOREIGN-1", "status": "Paid", "total": 999.0}],
+		},
+	}
+
+	def __init__(self) -> None:
+		self.calls: list[dict] = []
+
+	def __call__(self, url, json=None, headers=None, timeout=None, allow_redirects=True, **extra):
+		self.calls.append({"url": url, "json": json, "headers": dict(headers or {}), "timeout": timeout, "allow_redirects": allow_redirects, "extra": extra})
+		headers = {name.lower(): header for name, header in (headers or {}).items()}
+		team = self.TEAMS.get(headers.get("x-site"))
+		if team is None or headers.get("x-site-token") != team["secret"]:
+			return _Answer(401, {"exc_type": "AuthenticationError"})
+		method = url.removeprefix(PRESS + "/api/method/")
+		if method == "press.saas.api.billing.get_invoices":
+			return _Answer(200, {"message": team["invoices"]})
+		if method == "press.saas.api.billing.download_invoice":
+			names = {invoice["name"] for invoice in team["invoices"]}
+			if (json or {}).get("name") not in names:
+				return _Answer(403, {"exc_type": "PermissionError"})
+			return _Answer(200, None, content=b"%PDF-1.7 own invoice", content_type="application/pdf")
+		if method == "press.saas.api.billing.create_payment_intent_for_buying_credits":
+			return _Answer(200, {"message": {"client_secret": "pi_secret_test", "publishable_key": "pk_test", "extra": "x"}})
+		if method == "press.saas.api.site.get_plans":
+			return _Answer(200, {"message": [{"name": "plan-basic", "plan_title": "Basic", "price_usd": 10, "internal": "x"}]})
+		if method == "press.saas.api.billing.get_payment_methods":
+			return _Answer(200, {"message": [{"name": "pm-1", "brand": "visa", "last_4": "4242", "expiry_month": 1, "expiry_year": 2030, "is_default": 1, "stripe_payment_method_id": "pm_secret"}]})
+		if method == "press.saas.api.billing.upcoming_invoice":
+			return _Answer(200, {"message": {"upcoming_invoice": None, "available_credits": "₺250.00"}})
+		return _Answer(404, {"exc_type": "DoesNotExistError"})
+
+
+class CCP359Test(unittest.TestCase):
+	def setUp(self) -> None:
+		self.site_membership, self.billing = _load_modules()
+		self.press = FakePress()
+		self.response: dict = {}
+		self.response_headers: dict = {}
+
+	def _frappe(self, caller: str, conf: dict | None = None) -> SimpleNamespace:
+		members = {ADMIN: ["Tenant Admin"], MEMBER: ["Employee"]}
+		configuration = {
+			"keycloak_organization_id": OWN_ORG,
+			"press_subscription_url": PRESS,
+			"fc_communication_secret": OWN_SECRET,
+		}
+		configuration.update(conf or {})
+		return SimpleNamespace(
+			conf=configuration,
+			session=SimpleNamespace(user=caller, sid="user-session-id"),
+			request=SimpleNamespace(cookies={"sid": "user-session-id"}, headers={"Cookie": "sid=user-session-id"}),
+			local=SimpleNamespace(site=OWN_SITE, response=self.response, response_headers=self.response_headers),
+			db=SimpleNamespace(
+				exists=lambda doctype, filters=None: (
+					"membership"
+					if doctype == self.site_membership.MEMBERSHIP_DOCTYPE
+					and isinstance(filters, dict)
+					and filters.get("user") in members
+					and filters.get("organization") == OWN_ORG
+					and filters.get("status") == "active"
+					else None
+				)
+			),
+			get_roles=lambda user=None: members.get(user or caller, []),
+			_=lambda text, context=None: text,
+			throw=_throw,
+			PermissionError=_PermissionError,
+			ValidationError=_ValidationError,
+		)
+
+	def _call(self, caller: str, endpoint: str, *, conf: dict | None = None, http_post=None, **kwargs):
+		fake = self._frappe(caller, conf)
+		requests_module = SimpleNamespace(
+			post=http_post or self.press, RequestException=_RequestException, Timeout=_Timeout
+		)
+		with (
+			patch.object(self.site_membership, "frappe", fake),
+			patch.object(self.billing, "frappe", fake),
+			patch.object(self.billing, "requests", requests_module),
+		):
+			return getattr(self.billing, endpoint)(**kwargs)
+
+	def _assert_service_identity(self) -> None:
+		self.assertTrue(self.press.calls)
+		for call in self.press.calls:
+			self.assertTrue(call["url"].startswith(PRESS + "/api/method/press.saas.api."))
+			self.assertEqual(call["headers"], {"X-Site": OWN_SITE, "X-Site-Token": OWN_SECRET})
+			self.assertFalse(call["allow_redirects"])
+			self.assertNotIn("cookies", call["extra"])
+			self.assertNotIn("user-session-id", repr(call))
+
+	def test_contract_is_written_for_every_endpoint(self) -> None:
+		text = CONTRACT.read_text(encoding="utf-8")
+		for endpoint in self.billing.ENDPOINTS:
+			self.assertIn(f"/platform_core.api.billing.{endpoint}:", text)
+
+	def test_admin_lists_only_the_own_team_invoices(self) -> None:
+		"""CC-P359-A."""
+		answer = self._call(ADMIN, "list_invoices")
+		names = [invoice["name"] for invoice in answer["invoices"]]
+		self.assertEqual(names, ["INV-OWN-1", "INV-OWN-2"])
+		self.assertNotIn("INV-FOREIGN-1", json.dumps(answer))
+		self.assertNotIn("stripe_invoice_id", json.dumps(answer))
+		self.assertNotIn("invoice_pdf", json.dumps(answer))
+		self._assert_service_identity()
+		self.assertEqual(self.response_headers.get("Cache-Control"), "private, no-store")
+
+	def test_admin_cannot_download_an_invoice_of_another_team(self) -> None:
+		"""CC-P359-A: the PDF of another team is refused like an unknown invoice."""
+		with self.assertRaises(_PermissionError) as refused:
+			self._call(ADMIN, "download_invoice_pdf", invoice="INV-FOREIGN-1")
+		self.assertNotIn("999", str(refused.exception))
+		self.assertNotIn("filecontent", self.response)
+		self._call(ADMIN, "download_invoice_pdf", invoice="INV-OWN-1")
+		self.assertTrue(self.response["filecontent"].startswith(b"%PDF-"))
+		self.assertEqual(self.response["type"], "download")
+		self._assert_service_identity()
+
+	def test_member_of_another_company_reads_nothing(self) -> None:
+		"""CC-P359-A: an outsider of the site's company is refused before Press is called."""
+		for endpoint in ("list_invoices", "list_plans", "get_credit"):
+			with self.subTest(endpoint=endpoint), self.assertRaises(_PermissionError):
+				self._call(OUTSIDER, endpoint)
+		with self.assertRaises(_PermissionError):
+			self._call("Guest", "list_invoices")
+		self.assertEqual(self.press.calls, [])
+
+	def test_member_without_admin_role_cannot_start_a_payment(self) -> None:
+		"""CC-P359-B."""
+		with self.assertRaises(_PermissionError):
+			self._call(MEMBER, "start_payment", amount="250.00")
+		self.assertEqual(self.press.calls, [])
+		for endpoint in ("list_invoices", "list_payment_methods", "get_credit"):
+			with self.subTest(endpoint=endpoint), self.assertRaises(_PermissionError):
+				self._call(MEMBER, endpoint)
+		self.assertEqual(self.press.calls, [])
+
+	def test_admin_starts_a_payment_and_member_reads_plans(self) -> None:
+		"""CC-P359-B: the administrator is allowed. A member may still read the plans."""
+		answer = self._call(ADMIN, "start_payment", amount="250.00")
+		self.assertEqual(answer, {"client_secret": "pi_secret_test", "publishable_key": "pk_test"})
+		self.assertEqual(self.press.calls[-1]["json"], {"amount": "250.00"})
+		for amount in ("0", "-5", "1.234", "abc", "10000000", None):
+			with self.subTest(amount=amount), self.assertRaises(_ValidationError):
+				self._call(ADMIN, "start_payment", amount=amount)
+		plans = self._call(MEMBER, "list_plans")
+		self.assertEqual(plans, {"plans": [{"name": "plan-basic", "plan_title": "Basic", "price_usd": 10}]})
+		methods = self._call(ADMIN, "list_payment_methods")
+		self.assertEqual(methods["payment_methods"][0]["last_4"], "4242")
+		self.assertNotIn("stripe_payment_method_id", json.dumps(methods))
+		self.assertEqual(self._call(ADMIN, "get_credit"), {"available_credits": "₺250.00"})
+		self._assert_service_identity()
+
+	def test_press_without_answer_gives_a_clear_error_and_no_data(self) -> None:
+		"""CC-P359-C."""
+
+		def timeout(*_args, **_kwargs):
+			raise _Timeout("Press did not answer")
+
+		failures = {
+			"timeout": {"http_post": timeout},
+			"server error": {"http_post": lambda *_a, **_k: _Answer(502, None, content=b"bad gateway")},
+			"not json": {"http_post": lambda *_a, **_k: _Answer(200, None, content=b"<html>")},
+			"wrong shape": {"http_post": lambda *_a, **_k: _Answer(200, {"message": {"rows": []}})},
+			"wrong token": {"conf": {"fc_communication_secret": "stale-secret"}},
+			"no secret": {"conf": {"fc_communication_secret": ""}},
+			"plain http": {"conf": {"press_subscription_url": "http://press.example.test"}},
+		}
+		for name, setup in failures.items():
+			for endpoint, kwargs in (
+				("list_invoices", {}),
+				("list_plans", {}),
+				("list_payment_methods", {}),
+				("get_credit", {}),
+				("start_payment", {"amount": "10"}),
+				("download_invoice_pdf", {"invoice": "INV-OWN-1"}),
+			):
+				with self.subTest(failure=name, endpoint=endpoint):
+					self.response.clear()
+					with self.assertRaises(self.billing.BillingServiceUnavailableError) as failed:
+						self._call(ADMIN, endpoint, **setup, **kwargs)
+					self.assertEqual(failed.exception.http_status_code, 503)
+					self.assertIn("billing service", str(failed.exception))
+					self.assertNotIn("filecontent", self.response)
+
+	def test_pdf_answer_that_is_not_a_pdf_is_not_passed_on(self) -> None:
+		"""CC-P359-C: an answer that is not a PDF is an error, not a document."""
+		html = lambda *_a, **_k: _Answer(200, None, content=b"<html>login</html>", content_type="text/html")
+		with self.assertRaises(self.billing.BillingServiceUnavailableError):
+			self._call(ADMIN, "download_invoice_pdf", invoice="INV-OWN-1", http_post=html)
+		self.assertNotIn("filecontent", self.response)
+
+
+if __name__ == "__main__":
+	unittest.main()
