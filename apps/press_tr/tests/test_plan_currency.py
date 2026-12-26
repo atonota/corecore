@@ -104,6 +104,12 @@ class InvoiceSchemaTest(unittest.TestCase):
 				"try_exchange_rate_date",
 				"try_exchange_rate_source",
 				"try_total",
+				# CC-P212: the e-invoice result of the invoice.
+				"e_invoice_type",
+				"ettn",
+				"gib_status",
+				"e_invoice_pdf",
+				"e_invoice_xml",
 				"vat_rate",
 				"vat_amount",
 			],

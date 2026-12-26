@@ -205,7 +205,12 @@ class EmptyMarketingBox(TermsCase):
 	def test_missing_or_false_marketing_box_is_kept_as_no(self):
 		for consent in ({"terms_accepted": True}, {"terms_accepted": True, "marketing_consent": False}):
 			with self.subTest(consent=consent):
-				self.fake.records["Team"]["team-a"] = {"user": "owner@example.test"}
+				# CC-P213: a payment also needs the team's billing address in the team country.
+				self.fake.records["Team"]["team-a"] = {
+					"user": "owner@example.test",
+					"billing_address": "address-a",
+					"country": "Türkiye",
+				}
 				self.fake.records.pop(PAYMENT, None)
 				self.fake.commit()
 

@@ -42,7 +42,7 @@ class ReconcileCase(unittest.TestCase):
 		)
 
 	def checkout(self):
-		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal("100.00"))
+		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal("100.00"), terms_accepted=True)
 
 	def age(self, doctype, name):
 		"""Make one record two hours old, older than the reconciliation limit."""
@@ -169,7 +169,7 @@ class RunTwice(ReconcileCase):
 
 	def waiting_payment_of_another_key(self):
 		form = self.iyzico.start_checkout(
-			"team-a", "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d", Decimal("50.00")
+			"team-a", "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d", Decimal("50.00"), terms_accepted=True
 		)
 		self.age(PAYMENT, form["conversation_id"])
 		return form["conversation_id"]

@@ -98,7 +98,8 @@ class StoredCardCase(unittest.TestCase):
 		self.fake_frappe = sys.modules["frappe"]
 
 	def start_checkout(self, key=FIRST_REQUEST_ID, **fields):
-		payload = {"plan": PLAN, **fields}
+		# CC-P214: a payment starts only after the contract texts are accepted.
+		payload = {"plan": PLAN, "terms_accepted": True, **fields}
 		self.customer.form = dict(payload)
 		self.fake.request.headers = {"Idempotency-Key": key}
 		return self.billing.start_plan_checkout(**payload)
