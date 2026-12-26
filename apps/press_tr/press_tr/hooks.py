@@ -357,7 +357,12 @@ extend_doctype_class = {
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
 	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
 	# CC-P207 (G-20): an iyzico team's "Card" invoice is charged from its stored card.
-	"Invoice": ["press_tr.invoice_tax.InvoiceVat", "press_tr.invoice_charge.InvoiceCardCharge"],
+	# CC-P336: Canadian and Australian GST lines, and US sales tax from a provider.
+	"Invoice": [
+		"press_tr.invoice_tax.InvoiceVat",
+		"press_tr.sales_tax.InvoiceSalesTax",
+		"press_tr.invoice_charge.InvoiceCardCharge",
+	],
 }
 
 override_whitelisted_methods = {

@@ -113,6 +113,10 @@ class InvoiceSchemaTest(unittest.TestCase):
 				"e_invoice_xml",
 				"vat_rate",
 				"vat_amount",
+				# CC-P336: the sales tax lines and their source.
+				"sales_tax_amount",
+				"sales_tax_lines",
+				"sales_tax_source",
 			],
 		)
 		for field in fields["Invoice"]:

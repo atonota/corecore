@@ -1045,3 +1045,10 @@ Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmad
 Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
 Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
 You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
+Sales Tax,Satış vergisi,Invoice
+"GST, HST, QST or US sales tax added to the amount due. Zero when none applies.","Ödenecek tutara eklenen GST, HST, QST ya da ABD satış vergisidir. Vergi yoksa değer sıfırdır.",Invoice
+Sales Tax Lines,Satış vergisi satırları,Invoice
+"One line per tax with its name, place, rate, amount and source.","Her vergi bir satırdır. Satırda verginin adı, yeri, oranı, tutarı ve kaynağı yazar.",Invoice
+Sales Tax Source,Satış vergisi kaynağı,Invoice
+"Where the sales tax came from: the dated rate table or the US tax provider.","Satış vergisinin kaynağıdır. Kaynak tarihli oran tablosu ya da ABD vergi sağlayıcısıdır.",Invoice
+The sales tax of this invoice cannot be worked out. Check the billing address.,Bu faturanın satış vergisi hesaplanamadı. Fatura adresini kontrol edin.,press_tr
