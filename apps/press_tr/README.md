@@ -89,6 +89,13 @@ removes a row, it also removes the company's personal records. Their types are l
 `TEAM_PERSONAL_DOCTYPES` (`press_tr/press_identity/retention.py`). A legal hold on any row of
 the company keeps every record of that company.
 
+CC-P252: a System Manager can run `press_tr.api.disk_quota.check_disk_quota` with an
+authenticated POST. It compares each site's latest `Site Usage` files (`public + private`) with
+`max_storage_usage` of its `Site Plan`. A new overage opens a `PTR Disk Quota Overage` record with
+its first day, and the site's team gets one `ptr_disk_quota_exceeded` e-mail. A second run sends
+no second e-mail. The report lists overages older than 14 days separately. The check never
+suspends a site and never changes a plan limit. No scheduled job runs it.
+
 CC-47: a System Manager with company permission can record or sync completed deletion
 outcomes for one company (`press_tr.api.deletion_history.record_deletion_outcome` and
 `press_tr.api.deletion_history.sync_deletion_history`) and read the company's deletion

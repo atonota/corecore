@@ -25,6 +25,7 @@ from press_tr.api.test___init__ import LogoutAccessTests
 from press_tr.api.test_account import AccountAccessTests
 from press_tr.api.test_auth import AuthAccessTests
 from press_tr.api.test_deletion_history import DeletionHistoryAccessTests
+from press_tr.api.test_disk_quota import DiskQuotaAccessTests
 from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
 from press_tr.api.test_ops import OpsAccessTests
@@ -53,6 +54,7 @@ class IdentityHttpTest(
 	AuthAccessTests,
 	DeletionHistoryAccessTests,
 	IdentityAccessTests,
+	DiskQuotaAccessTests,
 	MaintenanceAccessTests,
 	McpAccessTests,
 	OpsAccessTests,
