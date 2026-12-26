@@ -58,9 +58,9 @@ class RestoreAfterFirstRollback(unittest.TestCase):
         self.assertEqual(returned_to, self.release_id(1))
         self.log.unlink()
 
-    def assert_nothing_stopped(self, result):
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("nothing was stopped or restored", result.stderr)
+    def assert_nothing_stopped(self, refused_run):
+        self.assertNotEqual(refused_run.returncode, 0)
+        self.assertIn("nothing was stopped or restored", refused_run.stderr)
         self.assertEqual(self.calls(), [])
         self.assertFalse((self.release_folder(2) / "backup-restored").exists())
 
