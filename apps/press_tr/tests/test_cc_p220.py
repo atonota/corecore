@@ -132,7 +132,7 @@ class TeamWithoutStoredCard(TrialUpgradeCase):
 
 		# The answer leads to a form that stores the card. After it, the same move works.
 		form = self.start_checkout(
-			**{key: value for key, value in answer["payment_form"].items() if key != "method"}
+			**{field: setting for field, setting in answer["payment_form"].items() if field != "method"}
 		)
 		(initialize_body,) = self.initialize_calls()
 		self.assertEqual(initialize_body["registerCard"], 1)
@@ -182,13 +182,13 @@ class TeamWithoutStoredCard(TrialUpgradeCase):
 class HookRegistration(unittest.TestCase):
 	def test_site_class_is_extended_by_the_trial_upgrade_policy(self):
 		tree = ast.parse((APP_ROOT / "press_tr" / "hooks.py").read_text(encoding="utf-8"))
-		(value,) = [
+		(hook_table,) = [
 			node.value
 			for node in tree.body
 			if isinstance(node, ast.Assign)
 			and any(getattr(target, "id", None) == "extend_doctype_class" for target in node.targets)
 		]
-		extensions = ast.literal_eval(value)
+		extensions = ast.literal_eval(hook_table)
 		self.assertIn("press_tr.trial_upgrade.TrialUpgradeCardPolicy", extensions["Site"])
 
 
