@@ -1292,6 +1292,45 @@ Kapalı modül başka yollardan da kapalıdır.
 - Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
 - Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
 
+### Modülü pazar kuralına göre açma (CC-P271)
+
+Modül hangi ülkelerde açılabileceğini kendisi bildirir. Sunucu bu kuralı her kiracı için ayrı denetler.
+
+- Modül kuralı `hooks.py` dosyasındaki `app_module_markets` sözlüğüne yazar.
+- Örneğin `app_module_markets = {"allowed_markets": ["TR"], "blocked_markets": []}` yazılır.
+- `allowed_markets` modülün açılabileceği ülkeleri listeler.
+- `blocked_markets` modülün açılamayacağı ülkeleri listeler.
+- Ülke kodu iki büyük harftir. Örneğin Türkiye için `TR` yazılır.
+- Sunucu kiracının fatura ülkesini `billing_country` ayarından okur.
+- Sunucu kiracının pazarını `market` ayarından okur.
+- Kuralı olmayan modül her pazarda açılır.
+- Kiracının bir kodu `blocked_markets` listesindeyse modül açılmaz.
+- `allowed_markets` varsa kiracının bilinen her kodu bu listede olmalıdır.
+- Kiracının fatura ülkesi ve pazarı yoksa sınırlı modül açılmaz.
+- Örneğin modül yalnız `TR` için açıktır. Fatura ülkesi `DE` olan kiracı bu modülü açamaz.
+- Kural dışındaki açma isteği 422 kodu ve `ModuleMarketError` ile reddedilir. Modül kapalı kalır.
+- Yanıttaki `module_market_error` alanı nedeni ve karşılaştırılan kodları gösterir.
+- Pazar kuralı modül kapatmayı hiçbir zaman engellemez.
+- Kural yeni pazar açmaz. Satın alma için kullanılan `open_markets` ayarı değişmez.
+
+Açılış verisi kapalı modüllerin nedenini gösterir.
+
+- `get_manifest` yanıtındaki `closed_apps` listesi kapalı modülleri taşır.
+- Her satırda modülün adı ve kapanma nedeni vardır.
+- `market_not_allowed` nedeni, kiracının kodunun izin listesinde olmadığını söyler.
+- `market_blocked` nedeni, kiracının kodunun yasak listesinde olduğunu söyler.
+- `market_unknown` nedeni, kiracının fatura ülkesinin ve pazarının bilinmediğini söyler.
+- `closed_by_site` nedeni, modülü site yöneticisinin kapattığını söyler.
+
+Kiracının ülkesi sonradan değişebilir. Bu durumda açık bir modül kural dışına düşebilir.
+
+`GET /api/method/platform_core.api.app_modules.preview_market_closures`
+
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Yanıt kural dışına düşen açık modülleri listeler. Liste kapanış önizlemesidir.
+- Uç yalnız okur. Hiçbir modülü kapatmaz.
+- Site yöneticisi listedeki modülü `set_module_state` ile kapatır. Modülün kayıtları korunur.
+
 ### Modül kurulumunu güvenle tekrarlama (CC-56)
 
 Site yöneticisi modülün kurulum adımlarını çalıştırır. Aynı çağrı tekrar gelirse başarılı adım yeniden çalışmaz.

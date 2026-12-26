@@ -1408,6 +1408,15 @@
       "evidence": "CC-193 table import preview; no frontend call yet."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.preview_market_closures",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P271). Lists the open modules whose market rule no longer allows the tenant. Writes nothing. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
       "methods": [
         "GET"

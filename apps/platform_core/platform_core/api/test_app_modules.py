@@ -15,6 +15,7 @@ from platform_core.api.app_modules import (
 	check_module_approval,
 	check_module_install,
 	get_manifest,
+	preview_market_closures,
 	preview_module_removal,
 	register_module_fields,
 	run_module_setup,
@@ -180,6 +181,23 @@ class TestAppModules(TestCase):
 			self.assertRaises(frappe.PermissionError),
 		):
 			unwrap(preview_module_removal)("foreign_app")
+		preview.assert_not_called()
+
+	def test_preview_market_closures_guest_denied(self):
+		with patch("platform_core.api.app_modules.market_closure_preview") as preview:
+			self._guest_denied(preview_market_closures)
+		preview.assert_not_called()
+
+	def test_preview_market_closures_foreign_data_denied(self):
+		# A signed-in user without the System Manager role reads no module or tenant market data.
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch("platform_core.market_gate.frappe.only_for", side_effect=frappe.PermissionError) as only_for,
+			patch("platform_core.api.app_modules.market_closure_preview") as preview,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(preview_market_closures)()
+		only_for.assert_called_once_with("System Manager")
 		preview.assert_not_called()
 
 	def test_run_module_setup_guest_denied(self):

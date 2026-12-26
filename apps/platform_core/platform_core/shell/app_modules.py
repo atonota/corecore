@@ -23,6 +23,7 @@ from frappe.utils.synchronization import filelock
 
 from platform_core.shell.error_response import ErrorResponseService, error_response_service
 from platform_core import subscription
+from platform_core.market_gate import ModuleMarketGate, module_market_gate
 from platform_core.shell.native_metadata import website_method_allowed
 
 
@@ -74,10 +75,11 @@ def _public_entries(app: str, hook: str) -> list[dict[str, str]]:
 class AppManifestService:
 	"""Read the module manifest of the current site. The clock comes through the constructor."""
 
-	def __init__(self, clock: Clock) -> None:
+	def __init__(self, clock: Clock, market_gate: ModuleMarketGate | None = None) -> None:
 		if clock is None or not callable(getattr(clock, "now", None)):
 			raise MissingClockError("AppManifestService needs a clock with a now() method.")
 		self._clock = clock
+		self._market_gate = market_gate
 
 	def _generated_at(self) -> str:
 		instant = self._clock.now()
@@ -89,6 +91,7 @@ class AppManifestService:
 		"""Return static screen and help metadata plus role-filtered AI tool references."""
 		generated_at = self._generated_at()
 		installed = set(frappe.get_installed_apps(_ensure_on_bench=True))
+		closed = closed_modules() & installed
 
 		return {
 			"version": 1,
@@ -100,9 +103,15 @@ class AppManifestService:
 					"help_topics": _public_entries(app, "app_module_help_topics"),
 					"tools": tools_by_app.get(app, []),
 				}
-				for app in sorted(installed - closed_modules())
+				for app in sorted(installed - closed)
 			],
+			# CC-P271: the opening data tells why each closed module is missing.
+			"closed_apps": [{"name": app, "reason": self._closed_reason(app)} for app in sorted(closed)],
 		}
+
+	def _closed_reason(self, app: str) -> str:
+		gate = self._market_gate or module_market_gate()
+		return gate.refusal(app) or CLOSED_BY_SITE
 
 
 # CC-53: a site owner closes a module and opens it again. The module keeps its data.
@@ -110,6 +119,8 @@ class AppManifestService:
 CLOSED_KEY = "closed_app_modules"
 # The framework and the core cannot be closed. A site without them cannot run.
 ALWAYS_OPEN = frozenset({"frappe", "platform_core"})
+# CC-P271: the reason of a module a site owner closed while its market rule allows the tenant.
+CLOSED_BY_SITE = "closed_by_site"
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 
 
@@ -379,10 +390,15 @@ def refuse_closed_module_job(method: str | None = None, kwargs: dict | None = No
 		_deny()
 
 
-def set_state(app: str, enabled: bool) -> dict:
-	"""Close or open a module on the current site. No record of the module is changed or deleted."""
+def set_state(app: str, enabled: bool, market_gate: ModuleMarketGate | None = None) -> dict:
+	"""Close or open a module on the current site. No record of the module is changed or deleted.
+
+	CC-P271: a module opens only when its market rule allows the tenant's billing country and market.
+	"""
 	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed():
 		_deny()
+	if enabled:
+		(market_gate or module_market_gate()).require_allowed(app)
 	# Read the list again under a lock, so two changes at the same time both stay.
 	with filelock(CLOSED_KEY):
 		closed = _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY))
@@ -633,6 +649,12 @@ class SiteModuleRecords:
 
 	def count(self, doctype: str) -> int:
 		return frappe.db.count(doctype)
+
+
+def preview_market_closures(market_gate: ModuleMarketGate) -> dict:
+	"""CC-P271: list the open modules whose market rule now refuses the tenant. Writes nothing."""
+	open_apps = _installed() - ALWAYS_OPEN - closed_modules()
+	return market_gate.closure_preview(open_apps)
 
 
 class ModuleRemovalPreview:
