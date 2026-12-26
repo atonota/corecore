@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Exercise withholding through pricing and frozen invoices with an isolated rule table."""
 
 import unittest
