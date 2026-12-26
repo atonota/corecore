@@ -311,7 +311,17 @@ class TestCCP270DataRegion(IntegrationTestCase):
 		self.assertEqual(
 			report["mismatches"],
 			[
-				{"target": "ai_data_regions", "name": "eu.west", "region": "eu.west", "problem": "region_mismatch"},
-				{"target": "file_storage", "name": STORAGE_BACKEND, "region": None, "problem": "setting_invalid"},
+				{
+					"target": "ai_data_regions",
+					"name": "eu.west",
+					"region": "eu.west",
+					"problem": "region_mismatch",
+				},
+				{
+					"target": "file_storage",
+					"name": STORAGE_BACKEND,
+					"region": None,
+					"problem": "setting_invalid",
+				},
 			],
 		)
