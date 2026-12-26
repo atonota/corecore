@@ -427,7 +427,13 @@ class TestTenantUsers(TenantUsersCase):
 		self.assertEqual(response.status_code, 200, response.data[:500])
 		self.assertEqual(
 			response.json["message"],
-			{"dry_run": True, "subject": None, "previews": PREVIEWS, "preview_digest": DIGEST},
+			{
+				"dry_run": True,
+				"subject": None,
+				"previews": PREVIEWS,
+				"warnings": [],
+				"preview_digest": DIGEST,
+			},
 		)
 		method, url, payload = fake.calls[0]
 		self.assertEqual((method, url), ("POST", SERVICE_URL + "/v1/invitations"))
@@ -443,7 +449,8 @@ class TestTenantUsers(TenantUsersCase):
 		response = self.invite(client, first_name="Deniz", dry_run=False, preview_digest=DIGEST)
 		self.assertEqual(response.status_code, 200, response.data[:500])
 		self.assertEqual(
-			response.json["message"], {"dry_run": False, "subject": "kc-sub-1", "previews": PREVIEWS}
+			response.json["message"],
+			{"dry_run": False, "subject": "kc-sub-1", "previews": PREVIEWS, "warnings": []},
 		)
 		payload = fake.calls[0][2]
 		self.assertIs(payload["dry_run"], False)

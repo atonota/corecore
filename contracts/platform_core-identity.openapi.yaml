@@ -1451,6 +1451,7 @@ paths:
                       enabled: true
                       linked: true
                       user_type: Website User
+                      warnings: []
         "400":
           description: |
             The input was not accepted. The `exc_type` value is one of these.
@@ -1460,6 +1461,8 @@ paths:
             - If a field is missing or malformed, it returns `InvalidInput`. Examples are these.
               `email` is missing. `email_verified` is missing. `enabled` is not true or false.
               `first_name` is not text. `role_profiles` has a role profile that does not exist.
+              `first_name`, `last_name` or the local part of `email` has a word that mixes Latin letters
+              with Cyrillic or Greek letters, for example "pаypal" with the Cyrillic "а" (CC-P256).
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -3478,9 +3481,10 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [dry_run, subject, previews]
+                    required: [dry_run, subject, previews, warnings]
                     properties:
                       dry_run: {type: boolean}
+                      warnings: {$ref: "#/components/schemas/NameWarnings"}
                       subject:
                         type: [string, "null"]
                         description: The Keycloak id of the user. Null in a preview when the user does not exist yet.
@@ -3497,7 +3501,10 @@ paths:
                         type: string
                         description: Only in a preview. The run must send it back.
         "400":
-          description: An unknown field, a wrong e-mail, a missing `dry_run` or a run without its `preview_digest`. `exc_type` is `InvalidInput`.
+          description: |
+            An unknown field, a wrong e-mail, a missing `dry_run` or a run without its `preview_digest`. `exc_type` is `InvalidInput`.
+            A name or an e-mail local part with a word that mixes Latin letters with Cyrillic or Greek letters also gets `InvalidInput` (CC-P256).
+            For example "pаypal" with the Cyrillic "а" is refused. identity-sync is not called.
         "403":
           description: The caller has neither of the two manager roles, or identity-sync refused the organization.
         "409":
@@ -3951,7 +3958,7 @@ components:
 
     ProvisionResult:
       type: object
-      required: [user, enabled, linked, user_type]
+      required: [user, enabled, linked, user_type, warnings]
       properties:
         user: {$ref: "#/components/schemas/Email"}
         enabled:
@@ -3965,6 +3972,21 @@ components:
           type: string
           const: Website User
           description: The type of the user. This endpoint creates only “Website User” users.
+        warnings: {$ref: "#/components/schemas/NameWarnings"}
+
+    NameWarnings:
+      type: array
+      description: |
+        Warnings about the person's name (CC-P256). The list is empty when there is nothing to say.
+        `similar_name` means that another user of this site has a name that looks the same.
+        The two names have the same UTS #39 skeleton. For example the Cyrillic "Ерос" and the Latin "Epoc".
+        The name is still saved. The warning does not name the other user.
+      items:
+        type: object
+        required: [code, message]
+        properties:
+          code: {type: string, enum: [similar_name]}
+          message: {type: string}
 
     SetEnabledRequest:
       type: object

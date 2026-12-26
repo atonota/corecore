@@ -81,7 +81,8 @@ class TestIdentityEndpoints(FrappeAPITestCase):
 		self.assertEqual(second.status_code, 200)
 		self.assertEqual(first.json["message"], second.json["message"])
 		self.assertEqual(
-			first.json["message"], {"user": NEW, "enabled": True, "linked": True, "user_type": "Website User"}
+			first.json["message"],
+			{"user": NEW, "enabled": True, "linked": True, "user_type": "Website User", "warnings": []},
 		)
 		h.refresh()
 		user = frappe.get_doc("User", NEW)
@@ -316,7 +317,7 @@ class TestIdentityEndpoints(FrappeAPITestCase):
 			(
 				PROVISION,
 				provision_body(),
-				{"user": NEW, "enabled": True, "linked": True, "user_type": "Website User"},
+				{"user": NEW, "enabled": True, "linked": True, "user_type": "Website User", "warnings": []},
 			),
 			(SET_ENABLED, {**identity, "enabled": False}, {"user": NEW, "enabled": False}),
 			(CHANGE_EMAIL, {**identity, "new_email": NEW_2}, {"user": NEW_2}),
@@ -350,7 +351,7 @@ class TestIdentityEndpoints(FrappeAPITestCase):
 			(
 				PROVISION,
 				provision_body(),
-				{"user": NEW, "enabled": True, "linked": True, "user_type": "Website User"},
+				{"user": NEW, "enabled": True, "linked": True, "user_type": "Website User", "warnings": []},
 			),
 			(SET_ENABLED, {**identity, "enabled": False}, {"user": NEW, "enabled": False}),
 			(CHANGE_EMAIL, {**identity, "new_email": NEW_2}, {"user": NEW_2}),
