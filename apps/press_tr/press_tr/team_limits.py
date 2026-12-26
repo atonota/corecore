@@ -3,7 +3,7 @@
 
 Press v0.154.1 ``Team.create_new`` sets ``apply_limits`` to 1 and ``spending_limit`` to a fixed
 100 USD before ``team.insert``. Press compares the limit with plan ``price_usd``, so the limit
-stays in US dollars. For a new team in Türkiye this ``before_insert`` hook sets ``apply_limits``
+stays in US dollars. For a new team in Turkey this ``before_insert`` hook sets ``apply_limits``
 to 1 and writes the dollar value of the "Team Spending Limit (TRY)" field of "Press Settings".
 The rate is the newest ``PTR Exchange Rate`` record (``press_tr.exchange_rates.current_rate``).
 
@@ -75,7 +75,8 @@ def set_new_team_limits(doc, method=None):
 
 def convert_budget_alert_threshold(doc, method=None):
 	"""Convert a changed lira alert amount of an existing team. New teams are set before insert."""
-	if doc.is_new() or not doc.has_value_changed(ALERT_FIELD):
+	before = doc.get_doc_before_save()
+	if before is None or before.get(ALERT_FIELD) == doc.get(ALERT_FIELD):
 		return
 	raw = doc.get(ALERT_FIELD)
 	if raw in (None, "", 0):

@@ -2,7 +2,7 @@
 """CC-P217 (G-25, SA-4): a new Turkish team gets its spending limit from a Turkish lira amount.
 
 Press v0.154.1 ``Team.create_new`` (``press/press/doctype/team/team.py``) sets ``apply_limits`` to 1
-and ``spending_limit`` to 100 USD before ``team.insert``. ``PressTeam.create_new`` below copies
+and ``spending_limit`` to 100 USD before ``team.insert``. ``PressTeam.open_team`` below copies
 those steps. The tests then run the Team ``before_insert`` and ``validate`` hooks in the order that
 ``hooks.py`` lists them, as Frappe does. The Turkish lira amounts come from "Press Settings". All
 teams, users and amounts are made up.
@@ -60,17 +60,12 @@ class PressTeam(SimpleNamespace):
 	def get(self, field, default=None):
 		return getattr(self, field, default)
 
-	def is_new(self):
-		return self._before is None
-
 	def get_doc_before_save(self):
 		return self._before
 
-	def has_value_changed(self, field):
-		return self.is_new() or self._before.get(field) != self.get(field)
-
 	@classmethod
-	def create_new(cls, store, email, country):
+	def open_team(cls, store, email, country):
+		"""Press ``Team.create_new`` without the user, Stripe and invoice steps."""
 		team = cls(store, doctype="Team", user=email, country=country, enabled=1)
 		team.team_title = "Parent Team"
 		team.apply_limits = 1
@@ -97,7 +92,7 @@ class PressTeam(SimpleNamespace):
 			hook(self)
 
 	def values(self):
-		return {key: value for key, value in vars(self).items() if not key.startswith("_")}
+		return {key: field_value for key, field_value in vars(self).items() if not key.startswith("_")}
 
 
 class TeamLimitCase(unittest.TestCase):
@@ -138,7 +133,7 @@ class TeamLimitCase(unittest.TestCase):
 		}
 
 	def new_team(self, country="Türkiye", email="owner-cc-p217@example.test"):
-		return PressTeam.create_new(self.fake, email, country)
+		return PressTeam.open_team(self.fake, email, country)
 
 
 class CcP217Test(TeamLimitCase):

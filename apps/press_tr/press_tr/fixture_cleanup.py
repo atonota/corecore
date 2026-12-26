@@ -21,7 +21,7 @@ stops migrate until the table lists it or ``CLOSED_TEAM_TIERS`` names it.
 Known gaps against Press v0.154.1 rules (documented, not patched here):
 
 - A new team gets a 100 USD limit from ``Team.create_new``, not the Beginner amount. CC-P217
-  closes this for a new team in Türkiye: ``press_tr.team_limits`` writes the US dollar value of the
+  closes this for a new team in Turkey: ``press_tr.team_limits`` writes the US dollar value of the
   Turkish lira limit in "Press Settings" and keeps ``apply_limits`` on. Other teams keep 100 USD.
   The rest of this item stays open. A tier change
   reads ``amount or 100``, so a Beginner amount of 0 also becomes 100. This limit does not stop
