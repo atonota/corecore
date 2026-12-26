@@ -106,3 +106,7 @@
   code: ptr_email_suppression
   doctype: PTR Email Suppression
   definition_tr: Bu kayıt, kalıcı geri dönüş veya şikâyet nedeniyle bir adrese e-posta gönderimini engeller.
+- term_tr: kredi muhasebe sınıfı
+  code: ptr_accounting_class
+  scope: Balance Transaction Custom Field
+  definition_tr: Bu alan her kredi hareketinde Press Settings üzerinden okunan muhasebe sınıfını veya hesap kodunu tutar.

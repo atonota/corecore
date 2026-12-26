@@ -12,6 +12,8 @@ SUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.suspend_team?team=company-a&r
 UNSUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.unsuspend_team?team=company-a&reason=r"
 MARK_AS_UNCOLLECTIBLE_ROUTE = "/api/method/press_tr.api.ops.mark_as_uncollectible?invoice=inv-a&reason=r"
 REFUND_INVOICE_ROUTE = "/api/method/press_tr.api.ops.refund_invoice?invoice=INV-company-a"
+REFUND_CREDIT_ROUTE = "/api/method/press_tr.api.ops.refund_credit?team=company-a&amount=10.00&reason=r"
+EXPORT_CREDIT_ACCOUNTING_ROUTE = "/api/method/press_tr.api.ops.export_credit_accounting?team=company-a"
 
 
 class OpsAccessTests:
@@ -71,3 +73,17 @@ class OpsAccessTests:
 	def test_refund_invoice_foreign_data_denied(self):
 		headers = {**self._customer_csrf_headers_for_ops(), "Idempotency-Key": str(uuid4())}
 		self.assertEqual(self.exchange("POST", REFUND_INVOICE_ROUTE, headers)[0], 403)
+
+	def test_refund_credit_guest_denied(self):
+		self.assertEqual(self.exchange("POST", REFUND_CREDIT_ROUTE)[0], 403)
+
+	def test_refund_credit_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", REFUND_CREDIT_ROUTE, headers)[0], 403)
+
+	def test_export_credit_accounting_guest_denied(self):
+		self.assertEqual(self.exchange("POST", EXPORT_CREDIT_ACCOUNTING_ROUTE)[0], 403)
+
+	def test_export_credit_accounting_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", EXPORT_CREDIT_ACCOUNTING_ROUTE, headers)[0], 403)

@@ -2728,6 +2728,221 @@ paths:
           description: The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.
         "503":
           description: iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.
+  /api/method/press_tr.api.ops.refund_credit:
+    post:
+      operationId: refundTeamCredit
+      summary: Refund unused customer credit from the advance balance.
+      description: A registered human billing operator with the Press Ops Billing role refunds positive unused credit from one team (CC-P349). Press locks the team, verifies that the requested amount does not exceed the team's unallocated credit balance, creates and submits one negative Adjustment Balance Transaction classified with the credit refund accounting class from Press Settings, deducts the refunded amount from unallocated advances, and records the operator and mandatory reason on the transaction comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, amount, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team whose unused credit is refunded.
+                amount:
+                  type: [string, number]
+                  description: Positive credit refund amount with at most two decimal places.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the record comment.
+                source:
+                  type: string
+                  enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                  description: Credit source recorded on the Balance Transaction.
+      responses:
+        "200":
+          description: Submitted credit refund Balance Transaction summary and accounting class.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, team, amount, signed_amount, currency, source, movement_kind, accounting_class, ending_balance]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the submitted Balance Transaction record.
+                      team:
+                        type: string
+                        description: Press team whose credit was refunded.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Refunded credit amount formatted to two decimal places.
+                      signed_amount:
+                        type: string
+                        pattern: '^-[0-9]{1,12}[.][0-9]{2}$'
+                        description: Negative balance delta recorded on the Balance Transaction.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the Balance Transaction.
+                      source:
+                        type: string
+                        enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                        description: Credit source recorded on the Balance Transaction.
+                      movement_kind:
+                        type: string
+                        enum: [credit_refund]
+                        description: Credit movement category of the refund row.
+                      accounting_class:
+                        type: string
+                        description: Credit refund accounting class read from Press Settings.
+                      ending_balance:
+                        type: string
+                        pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                        description: Team ending balance after this transaction formatted to two decimal places.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team, amount, source or reason is missing or invalid.
+        "422":
+          description: The requested credit refund exceeds the team's unallocated credit balance.
+  /api/method/press_tr.api.ops.export_credit_accounting:
+    post:
+      operationId: exportCreditAccounting
+      summary: Export customer credit movements with accounting classes on separate rows.
+      description: A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Optional Press team name filter.
+                start_date:
+                  type: string
+                  format: date
+                  description: Optional inclusive start date in YYYY-MM-DD format.
+                end_date:
+                  type: string
+                  format: date
+                  description: Optional inclusive end date in YYYY-MM-DD format.
+                file_format:
+                  type: string
+                  enum: [csv, csv_semicolon]
+                  default: csv
+                  description: CSV delimiter and decimal separator layout.
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 1000
+                  default: 500
+                  description: Maximum number of submitted Balance Transaction rows to inspect.
+      responses:
+        "200":
+          description: Configured credit accounting classes, separate movement rows and CSV text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [classes, columns, rows, csv]
+                    properties:
+                      classes:
+                        type: object
+                        additionalProperties: false
+                        required: [advance_receipt, revenue_transfer, credit_refund]
+                        description: Active accounting class names read from Press Settings.
+                        properties:
+                          advance_receipt:
+                            type: string
+                            description: Accounting class configured for advance receipt rows.
+                          revenue_transfer:
+                            type: string
+                            description: Accounting class configured for revenue transfer rows.
+                          credit_refund:
+                            type: string
+                            description: Accounting class configured for credit refund rows.
+                      columns:
+                        type: array
+                        description: Ordered column names of the CSV credit accounting export.
+                        items:
+                          type: string
+                      rows:
+                        type: array
+                        description: Separate accounting rows for each credit movement.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [transaction, recorded_on, team, movement_kind, accounting_class, amount, signed_amount, currency, invoice, source, description]
+                          properties:
+                            transaction:
+                              type: string
+                              description: Name of the submitted Balance Transaction record.
+                            recorded_on:
+                              type: string
+                              description: Creation date of the credit movement in YYYY-MM-DD format.
+                            team:
+                              type: string
+                              description: Press team of the credit movement.
+                            movement_kind:
+                              type: string
+                              enum: [advance_receipt, revenue_transfer, credit_refund]
+                              description: Credit movement category of the exported row.
+                            accounting_class:
+                              type: string
+                              description: Accounting class or account code read from Press Settings for this row.
+                            amount:
+                              type: string
+                              pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                              description: Positive magnitude of the credit movement formatted to two decimal places.
+                            signed_amount:
+                              type: string
+                              pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                              description: Signed credit ledger delta formatted to two decimal places.
+                            currency:
+                              type: string
+                              pattern: '^[A-Z]{3}$'
+                              description: Currency of the Balance Transaction.
+                            invoice:
+                              type: string
+                              description: Linked Press invoice name on revenue transfer rows, or empty text.
+                            source:
+                              type: string
+                              description: Credit source recorded on the Balance Transaction, or empty text.
+                            description:
+                              type: string
+                              description: Description recorded on the Balance Transaction.
+                      csv:
+                        type: string
+                        description: Formula-safe CSV export containing the header and one row per credit movement.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: A filter date, export format or row limit is invalid.
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp

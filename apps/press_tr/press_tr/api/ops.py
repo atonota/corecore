@@ -9,6 +9,13 @@ from decimal import Decimal
 import frappe
 from frappe import _
 
+from press_tr.press_billing.credit_accounting import (
+	CreditAccountingService,
+	CreditMovementClassifier,
+	CreditRefundExceedsBalanceError,
+	FrappeCreditAccountingLedger,
+	FrappeCreditAccountingSettingsStore,
+)
 from press_tr.press_billing.ops import (
 	BALANCE_TRANSACTION_DOCTYPE,
 	BANK_TRANSFER_DOCTYPE,
@@ -27,7 +34,6 @@ from press_tr.press_billing.ops import (
 	require_team_name,
 )
 from press_tr.press_billing.refunds import (
-	INVOICE_DOCTYPE,
 	REFUND_DOCTYPE,
 	FrappeRefundLedger,
 	IyzicoRefundGateway,
@@ -38,11 +44,14 @@ from press_tr.press_identity import operators
 
 __all__ = [
 	"BankReferenceConflictError",
+	"CreditRefundExceedsBalanceError",
 	"PaymentDueExtensionConflictError",
 	"allocate_credit",
+	"export_credit_accounting",
 	"extend_payment_due",
 	"mark_as_uncollectible",
 	"record_bank_transfer",
+	"refund_credit",
 	"refund_invoice",
 	"suspend_team",
 	"unsuspend_team",
@@ -224,4 +233,71 @@ def refund_invoice(
 		amount=amount,
 		reason=reason,
 		idempotency_key=frappe.get_request_header("Idempotency-Key"),
+	)
+
+
+def _credit_accounting_service() -> CreditAccountingService:
+	settings_store = FrappeCreditAccountingSettingsStore(frappe)
+	classifier = CreditMovementClassifier(settings_store)
+	return CreditAccountingService(
+		settings_store=settings_store,
+		ledger=FrappeCreditAccountingLedger(frappe, classifier),
+		classifier=classifier,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def refund_credit(
+	team: str | None = None,
+	amount: str | int | float | Decimal | None = None,
+	reason: str | None = None,
+	source: str | None = None,
+) -> dict:
+	"""Refund unused customer credit from the team's advance balance (CC-P349)."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	team_name = require_team_name(team)
+	team_document = frappe.get_doc("Team", team_name)
+	team_document.check_permission("read")
+	if not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "create") or not frappe.has_permission(
+		BALANCE_TRANSACTION_DOCTYPE, "submit"
+	):
+		frappe.throw(
+			_("Financial changes require a billing operator.", context="press_tr"),
+			frappe.PermissionError,
+		)
+	return _credit_accounting_service().refund_credit(
+		operator_user=operator_user,
+		team_document=team_document,
+		amount=amount,
+		reason=reason,
+		source=source,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def export_credit_accounting(
+	team: str | None = None,
+	start_date: str | None = None,
+	end_date: str | None = None,
+	file_format: str | None = "csv",
+	limit: int | str | None = None,
+) -> dict:
+	"""Export credit movements with their configured accounting classes on separate rows (CC-P349)."""
+	OperatorAuthorizer(frappe, operators).require_billing_operator()
+	if not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "read"):
+		frappe.throw(
+			_("Financial changes require a billing operator.", context="press_tr"),
+			frappe.PermissionError,
+		)
+	cleaned_team = None
+	if team not in (None, ""):
+		cleaned_team = require_team_name(team)
+		team_document = frappe.get_doc("Team", cleaned_team)
+		team_document.check_permission("read")
+	return _credit_accounting_service().export_accounting(
+		team=cleaned_team,
+		start_date=start_date,
+		end_date=end_date,
+		file_format=file_format,
+		limit=limit,
 	)
