@@ -1,0 +1,15 @@
+{
+	"status": "example",
+	"platform_default": {
+		"invoice": {"days": 3650, "legal_basis": "PLATFORM-DEFAULT"},
+		"personal_data": {"days": 365, "legal_basis": "PLATFORM-DEFAULT"},
+		"audit_log": {"days": 730, "legal_basis": "PLATFORM-DEFAULT"}
+	},
+	"countries": {
+		"TR": {
+			"invoice": {"days": 3650, "legal_basis": "VUK-253"},
+			"personal_data": {"days": 730, "legal_basis": "KVKK-7"},
+			"audit_log": {"days": 730, "legal_basis": "5651-5"}
+		}
+	}
+}
