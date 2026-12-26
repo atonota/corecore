@@ -4,6 +4,11 @@
 A message passed to ``frappe.throw`` or ``frappe.msgprint`` must go through ``_()``.
 A plain, formatted or joined string literal is reported with its line number.
 Tests and patches are skipped, because they do not show text to users.
+
+Two translated parts joined with ``+`` are reported too (CC-P259), for example
+``_("Saved") + " " + _("record")``. Another language may need another word order.
+Write one full message with variables and plural forms instead, and format it with
+``platform_core.sdk.message_format.format_message``.
 A message listed in PENDING is not reported. Each entry names a file outside this item's lane.
 The owning lane fixes the message and removes the entry; a stale entry fails the test.
 """
@@ -75,6 +80,50 @@ def literal_messages(path: Path) -> list[tuple[int, str | None]]:
     return found
 
 
+TRANSLATE_FUNCTIONS = {"_", "__"}
+
+
+def is_translation_call(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    target = node.func
+    if isinstance(target, ast.Name):
+        return target.id in TRANSLATE_FUNCTIONS
+    return isinstance(target, ast.Attribute) and target.attr == "_"
+
+
+def added_parts(node: ast.AST) -> list[ast.AST]:
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return added_parts(node.left) + added_parts(node.right)
+    return [node]
+
+
+def joined_translations(path: Path) -> list[int]:
+    """Return the lines where two translated parts are joined with + or +=."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    translated_names = {
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign) and is_translation_call(node.value)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            parts = added_parts(node)
+            if sum(is_translation_call(part) for part in parts) >= 2:
+                lines.add(node.lineno)
+        elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Add):
+            if (
+                isinstance(node.target, ast.Name)
+                and node.target.id in translated_names
+                and any(is_translation_call(part) for part in added_parts(node.value))
+            ):
+                lines.add(node.lineno)
+    return sorted(lines)
+
+
 def relative_name(path: Path) -> str:
     try:
         return path.resolve().relative_to(ROOT).as_posix()
@@ -111,6 +160,11 @@ def main() -> int:
         for line in violations(path):
             failed = True
             print(f"{path.relative_to(ROOT)}:{line}: user message must use _()")
+        for line in joined_translations(path):
+            failed = True
+            print(
+                f"{path.relative_to(ROOT)}:{line}: write one full message, not translated parts joined with +"
+            )
     for name, message in stale_pending():
         failed = True
         print(f"{name}: PENDING entry is stale, remove it: {message}")
