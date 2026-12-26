@@ -294,14 +294,14 @@ class ValuePattern:
 		if self.check is not None and not callable(self.check):
 			raise TypeError("The check rule of a value pattern must be callable.")
 
-	def _valid_length(self, value):
-		while value:
-			if self.check is None or self.check(value):
-				return len(value)
-			cut = max((value.rfind(separator) for separator in self.trim_groups), default=-1)
+	def _valid_length(self, candidate):
+		while candidate:
+			if self.check is None or self.check(candidate):
+				return len(candidate)
+			cut = max((candidate.rfind(separator) for separator in self.trim_groups), default=-1)
 			if cut <= 0:
 				return 0
-			value = value[:cut]
+			candidate = candidate[:cut]
 		return 0
 
 	def mask(self, text):
@@ -385,6 +385,17 @@ def _check_name(pattern):
 	return "" if check is None else f"{getattr(check, '__module__', '')}.{getattr(check, '__qualname__', '')}"
 
 
+def _sort_key(country, pattern):
+	return (
+		country,
+		pattern.name,
+		pattern.regex.pattern,
+		pattern.regex.flags,
+		_check_name(pattern),
+		pattern.trim_groups,
+	)
+
+
 def _merge(records):
 	built_in_names = {
 		(record.country, pattern.name) for record in BUILT_IN_COUNTRIES for pattern in record.patterns
@@ -397,14 +408,7 @@ def _merge(records):
 			for pattern in record.patterns
 			if (record.country, pattern.name) not in built_in_names
 		),
-		key=lambda item: (
-			item[0],
-			item[1].name,
-			item[1].regex.pattern,
-			item[1].regex.flags,
-			_check_name(item[1]),
-			item[1].trim_groups,
-		),
+		key=lambda country_pattern: _sort_key(*country_pattern),
 	)
 	for country, pattern in extra:
 		added.setdefault(country, []).append(pattern)

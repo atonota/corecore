@@ -61,7 +61,7 @@ def sample_country():
 				masking.ValuePattern(
 					"member_number",
 					re.compile(r"(?<![\w])ZZ-[0-9]{6}(?![\w])"),
-					lambda value: sum(int(char) for char in value[3:]) % 2 == 0,
+					lambda member: sum(int(char) for char in member[3:]) % 2 == 0,
 				),
 			),
 		)
@@ -92,7 +92,7 @@ def installed_hooks(*names):
 		return list(paths) if hook == masking.HOOK else []
 
 	def get_attr(path):
-		module, _, attr = path.rpartition(".")
+		module, attr = path.rsplit(".", 1)
 		return getattr(importlib.import_module(module), attr)
 
 	contexts = [
