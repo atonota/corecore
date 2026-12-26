@@ -34,6 +34,15 @@ x-tenant-egress: &tenant-egress
     <<: *tenant-environment
     ATONOTA_TENANT_SITES: "${ATONOTA_TENANT_SITES:?}"
     TENANT_EGRESS_PDF: "${ATONOTA_IMAGE_PDF_RENDERER:+1}"
+    # CC-P351: HTTP and HTTPS leave through tenant-egress-proxy. The firewall admits only the proxy
+    # for them, so a service whose address changes stays reachable without NET_ADMIN.
+    TENANT_EGRESS_PROXY: tenant-egress-proxy:3128
+    HTTP_PROXY: http://tenant-egress-proxy:3128
+    HTTPS_PROXY: http://tenant-egress-proxy:3128
+    http_proxy: http://tenant-egress-proxy:3128
+    https_proxy: http://tenant-egress-proxy:3128
+    NO_PROXY: &tenant-no-proxy "localhost,127.0.0.1,tenant-db,tenant-redis-cache,tenant-redis-queue,pdf-renderer,keycloak,keycloak-peer,identity-sync"
+    no_proxy: *tenant-no-proxy
 
 # Press runs on the same MariaDB server as the tenants (its own database and user, created by
 # "bench new-site" in the first install steps). It has its own Redis, because both benches live in
@@ -154,6 +163,7 @@ services:
       tenant-db: {condition: service_healthy}
       tenant-redis-cache: {condition: service_healthy}
       tenant-redis-queue: {condition: service_healthy}
+      tenant-egress-proxy: {condition: service_healthy}
     # pdf-render: Frappe reaches the PDF renderer here (G-146).
     networks: [internal, pdf-render]
 
@@ -185,6 +195,37 @@ services:
     profiles: [scheduler]
     command: ["bench", "schedule"]
     depends_on: [tenant-web]
+
+  # CC-P351: allowlisted outbound proxy (deploy/images/tenant-egress-proxy.py). It reads the
+  # allowlist on every request: TENANT_EGRESS_PROXY_ALLOW in tenant.env, the endpoints of the
+  # tenant firewall and each site's egress_webhook_urls. It resolves the name per connection and
+  # always refuses private and metadata addresses. It needs no capability and writes nothing.
+  # tenant.env gives it the same Sentry and mail settings as the firewall, so both lists agree.
+  tenant-egress-proxy:
+    image: ${ATONOTA_IMAGE_TENANT:?release.env is missing}
+    restart: unless-stopped
+    env_file: ["/etc/atonota/${ATONOTA_ENV:?}/tenant.env"]
+    environment:
+      ATONOTA_TENANT_SITES: "${ATONOTA_TENANT_SITES:?}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/usr/local/bin/python3", "-I", "/usr/local/lib/tenant-egress-proxy.py"]
+    command: []
+    volumes:
+      - tenant-sites:/home/frappe/frappe-bench/sites:ro
+    healthcheck:
+      test:
+        - CMD
+        - /usr/local/bin/python3
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 3128), timeout=4).close()"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    networks: [internal]
 
   # Serves Frappe assets and forwards to gunicorn and socket.io, as in the frappe/erpnext image.
   tenant-frontend:

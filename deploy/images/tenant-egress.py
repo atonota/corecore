@@ -161,6 +161,16 @@ class TenantEgressPolicy:
         elif mail_host or mail_port:
             raise ValueError("configure both SMTP host and port")
 
+        # CC-P351: HTTP and HTTPS leave through the allowlisted egress proxy (tenant-egress-proxy.py).
+        proxy = (self._environ.get("TENANT_EGRESS_PROXY") or "").strip()
+        if proxy:
+            proxy_host, separator, proxy_port = proxy.rpartition(":")
+            if not separator or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", proxy_host):
+                raise ValueError("invalid egress proxy")
+            if not proxy_port.isdigit() or not valid_port(int(proxy_port)):
+                raise ValueError("invalid TCP port")
+            endpoints.add((proxy_host, int(proxy_port)))
+
         sentry_dsn = (self._environ.get("FRAPPE_SENTRY_DSN") or "").strip()
         if sentry_dsn:
             endpoints.add(service_endpoint(sentry_dsn, HTTPS_SCHEMES, allow_credentials=True))
