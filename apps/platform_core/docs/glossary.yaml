@@ -207,3 +207,7 @@
   code: plt_subscription_refund
   doctype: PLT Subscription Refund
   definition_tr: Bu kayıt abonelik ödemesine bağlı iade tutarını ve kalan bakiyeyi saklar.
+- term_tr: Kota sayacı
+  code: plt_quota_counter
+  doctype: PLT Quota Counter
+  definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
