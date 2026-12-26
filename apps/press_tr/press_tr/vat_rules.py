@@ -3,7 +3,7 @@
 
 The product owner decided on 26 December 2026 which markets get a VAT rule:
 France, Germany, Spain, Sweden and Finland follow the EU rule. The United Kingdom, Norway and
-Switzerland each have their own rule. Türkiye keeps its rule in ``invoice_tax``.
+Switzerland each have their own rule. Turkey keeps its rule in ``invoice_tax``.
 
 Two cases exist for a team billed in one of these countries:
 
