@@ -1126,6 +1126,7 @@ The user who accepted the terms is missing.,Koşulu kabul eden kullanıcı eksik
 The language of the shown terms is not valid.,Gösterilen koşul metninin dili geçerli değil.,platform_core.identity
 The terms are not offered in this language.,Koşul metni bu dilde sunulmuyor.,platform_core.identity
 This terms version is not published.,Bu koşul sürümü yayımlanmadı.,platform_core.identity
+Accept the current terms of use to continue.,Devam etmek için güncel kullanım koşullarını kabul edin.,platform_core.identity
 PLT Terms Version,Koşul Sürümü,
 PLT Terms Acceptance,Koşul Kabul Kaydı,
 PLT Tour Progress,Tur İlerlemesi,PLT Tour Progress

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: platform_core identity endpoints
-  version: 0.8.0
+  version: 0.9.0
   summary: Endpoints for Keycloak sign-in, callback, sign-out and user sync.
   description: |
     This contract describes the identity endpoints of the `platform_core` app.
@@ -104,6 +104,10 @@ tags:
       The verification inbox endpoint (G-164) is the one exception: the provider calls it without a session.
   - name: company-address
     description: Company addresses of applications (CC-69). The session must hold the “System Manager” role.
+  - name: terms
+    description: |
+      Terms of use acceptance (CC-P215). The record shape is `contracts/terms_acceptance.schema.json`.
+      A user with a Keycloak identity link who has not accepted the current version gets 403 on panel pages and API calls.
 
 x-site-settings:
   description: |
@@ -2397,6 +2401,132 @@ paths:
         "401":
           $ref: "#/components/responses/OturumBitti"
 
+  /platform_core.identity.terms_acceptance.current_terms:
+    get:
+      tags: [terms]
+      operationId: getCurrentTerms
+      summary: Returns the current terms of use version for the signed-in user (CC-P215).
+      description: |
+        The current version is the newest published `PLT Terms Version` of the `terms-of-use` text.
+        The answer says whether the signed-in user accepted this version.
+        The user comes only from the session. A `user` parameter is ignored.
+
+        The panel gate does not hold this endpoint. The panel reads it when another call returns 403 and `TermsNotAccepted`.
+        The gate works as follows:
+
+        - It holds a user who has a Keycloak identity link with the site issuer.
+        - It holds the user only while a version is published and the user has not accepted it.
+        - It answers panel pages (`/panel` and below) and every `/api/` call with 403 and `TermsNotAccepted`.
+        - It does not hold these calls: `current_terms`, `accept_terms`, `logout`, `platform_core.api.auth.logout` and `platform_core.api.auth.get_csrf_token`.
+        - `Administrator` and service accounts have no identity link, so the gate does not hold them.
+
+        A guest gets 403 and `PermissionError`. The endpoint only reads. The reply carries `Cache-Control: private, no-store`.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The current version and the state of the signed-in user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/TermsStatus"}
+              examples:
+                not-accepted:
+                  value:
+                    message: {terms_id: terms-of-use, terms_version: "2026-12-01", accepted: false, required: true}
+        "403":
+          description: Guest request. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+
+  /platform_core.identity.terms_acceptance.accept_terms:
+    post:
+      tags: [terms]
+      operationId: acceptTerms
+      summary: Writes the terms acceptance of the signed-in user (CC-P215).
+      description: |
+        The client names the version it showed and the language of the shown text.
+        The server takes the Keycloak subject (`sub`) only from the session. It must match an identity link of the user.
+        A `user` parameter is ignored.
+
+        The server writes one `PLT Terms Acceptance` record. The record is append-only.
+        The same user may accept the same version again. Then the server returns the first record and writes nothing.
+        The server locks the published version row while it checks, so two parallel calls write one record.
+        After the call the panel gate lets the user through, if the accepted version is the current one.
+
+        The panel gate does not hold this endpoint. The body is form data or JSON.
+      x-yikici: false
+      security:
+        - frappeSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [terms_version, shown_locale]
+              properties:
+                terms_version: {type: string, minLength: 1, description: Version of the shown text. It must be published.}
+                shown_locale: {type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: Language of the shown text. It must be open in contracts/locales.json.}
+                terms_id: {type: string, minLength: 1, default: terms-of-use, description: Id of the binding text.}
+            examples:
+              turkish:
+                value: {terms_version: "2026-12-01", shown_locale: tr}
+      responses:
+        "200":
+          description: The acceptance record, and the new state of the user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/TermsAcceptanceResult"}
+              examples:
+                accepted:
+                  value:
+                    message:
+                      acceptance_id: "3f9c2a7d1b"
+                      terms_id: terms-of-use
+                      terms_version: "2026-12-01"
+                      shown_locale: tr
+                      user: "00000000-0000-4000-8000-000000000215"
+                      accepted_at: "2026-12-26T09:30:00Z"
+                      accepted: true
+                      required: false
+        "403":
+          description: |
+            Guest request, or the session has no Keycloak subject of the user's identity link.
+            The `exc_type` value is `PermissionError` or `IdentityLinkMissing`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "400":
+          description: The CSRF header is missing or wrong. The `exc_type` value is `CSRFTokenError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: A required field is missing. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The version is not published, or the language is not open. The `exc_type` value is `TermsAcceptanceRefused`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+
   /platform_core.identity.login_policy.reset_password:
     post:
       tags: [yerel-giris-kapisi]
@@ -3839,6 +3969,32 @@ components:
           description: |
             Keycloak logout address. It carries `client_id` and `post_logout_redirect_uri`.
             It does not carry `id_token_hint`.
+
+    TermsStatus:
+      type: object
+      description: The current terms of use version and the state of the signed-in user (CC-P215).
+      required: [terms_id, terms_version, accepted, required]
+      properties:
+        terms_id: {type: string, const: terms-of-use, description: Id of the binding text that the panel gate checks.}
+        terms_version: {type: [string, "null"], description: Newest published version. Null when no version is published.}
+        accepted: {type: boolean, description: True when the user accepted the current version.}
+        required: {type: boolean, description: True when the panel gate holds the user until the user accepts.}
+
+    TermsAcceptanceResult:
+      type: object
+      description: |
+        The fields of `contracts/terms_acceptance.schema.json`, and the fields of `TermsStatus` after the acceptance.
+      additionalProperties: false
+      required: [acceptance_id, terms_id, terms_version, shown_locale, user, accepted_at, accepted, required]
+      properties:
+        acceptance_id: {type: string, minLength: 1, description: Unique id of the acceptance record.}
+        terms_id: {type: string, minLength: 1, description: Id of the accepted text.}
+        terms_version: {type: string, minLength: 1, description: Accepted version.}
+        shown_locale: {type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: Language of the text the user saw.}
+        user: {type: string, minLength: 1, description: Keycloak subject (sub) of the session.}
+        accepted_at: {type: string, format: date-time, description: Moment of the first acceptance in UTC.}
+        accepted: {type: boolean, description: True when the user accepted the current version.}
+        required: {type: boolean, description: True when the panel gate still holds the user.}
 
     LoginProviderList:
       type: object

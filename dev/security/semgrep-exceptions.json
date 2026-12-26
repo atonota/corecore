@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "c565396ddd34ebb432d68d5b51e452a56e33d1c8eed84922806c3133a4981961",
+      "reviewNote": "26 Aralık 2026 Cumartesi, CC-P215: terms_acceptance.py iki uç ve panel kapısı kazandı. accept satırı 139, publish_version satırı 113 oldu. Yeni uçlar nosemgrep notunda yetki gerekçesini yazar. hooks.py kapıyı before_request ve auth_hooks listelerine ekledi. Yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -568,14 +568,14 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 76,
-          "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a PLT Terms Version from two trimmed text values, and returns the old record when the version exists. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
+          "line": 113,
+          "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). CC-P215 moved the line from 76 to 113 and left the function unchanged. It inserts only a PLT Terms Version from two trimmed text values, and returns the old record when the version exists. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 94,
-          "reason": "accept is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a new PLT Terms Acceptance after it checks the subject, the shown language and that the version is a published PLT Terms Version. The DocType grants only read to System Manager and the record is append-only, so the insert must skip the role check. An endpoint that calls it later must take the user from the session."
+          "line": 139,
+          "reason": "accept writes one PLT Terms Acceptance after it checks the subject, the shown language and that the version is a published PLT Terms Version (AJA-1781). CC-P215: its only request caller is the accept_terms endpoint, which refuses a guest and takes the subject only from the session keycloak_sub that matches an identity link of the signed-in user. The version row is locked and an existing record of the same user and version is returned, so one record remains. The DocType grants only read to System Manager and the record is append-only, so the insert must skip the role check."
         },
         {
           "rule": "frappe-ignore-permissions",
