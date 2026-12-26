@@ -35,10 +35,12 @@ from platform_core.identity.exceptions import (
 	IdentityDeleted,
 	IdentityNotFound,
 )
+from platform_core.privacy import legal_hold
 
 DELETION = "PLT Identity Deletion"
 DISABLED = "Disabled"
 ANONYMIZED = "Anonymized"
+ON_LEGAL_HOLD = "On Legal Hold"
 PROTECTED_USERS = ("Administrator", "Guest")
 KEY_SETTING = "kimlik_deletion_hmac_key"
 ANON_DOMAIN = "deleted.invalid"
@@ -106,6 +108,9 @@ def is_deleted(issuer: str, subject: str) -> bool:
 def anonymize_user(data: dict) -> dict:
 	issuer = provisioning._issuer(data)
 	subject = provisioning._text(data, "subject", provisioning.MAX_SUBJECT)
+	held = _legal_hold(issuer, subject)
+	if held:
+		return held
 	record = _with_retry(disable_step, issuer, subject)
 	if record is None:
 		return {"anonymized": True, "found": False}
@@ -113,6 +118,33 @@ def anonymize_user(data: dict) -> dict:
 		return _result(record.user)
 	close_sessions(record.user)
 	return _with_retry(anonymize_step, issuer, subject)
+
+
+def _legal_hold(issuer: str, subject: str) -> dict | None:
+	"""CC-P323: a person under legal hold keeps every record. The request is accepted, nothing changes.
+
+	The order is legal hold, statutory retention, erasure (`platform_core.privacy.legal_hold`).
+	Account deletion already keeps business records and only masks the person's fields, so the
+	statutory retention step needs nothing more here.
+	"""
+	user = frappe.db.get_value(provisioning.LINK, {"issuer": issuer, "subject": subject}, "user")
+	if not user and frappe.conf.get(KEY_SETTING):
+		record = frappe.db.get_value(
+			DELETION, identity_hash(issuer, subject), ["state", "user"], as_dict=True
+		)
+		user = record.user if record and record.state != ANONYMIZED else None
+	if not user:
+		return None
+	decision = legal_hold.decide_for_person(user)
+	if decision.action != legal_hold.HOLD:
+		return None
+	return {
+		"user": user,
+		"anonymized": False,
+		"found": True,
+		"status": ON_LEGAL_HOLD,
+		**decision.as_dict(),
+	}
 
 
 def _with_retry(step, *args):

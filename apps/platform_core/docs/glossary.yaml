@@ -183,6 +183,10 @@
   code: plt_identity_deletion
   doctype: PLT Identity Deletion
   definition_tr: Bu kayıt silinen bir kimliğin özetini saklar. Aynı kimlik yeniden bağlanamaz.
+- term_tr: Yasal bekletme
+  code: plt_legal_hold
+  doctype: PLT Legal Hold
+  definition_tr: Bu kayıt bir kişinin, bir belge türünün ya da bir kaydın verisini dondurur. Silme işi bu veriye dokunmaz.
 - term_tr: Bayi müşteri bağı
   code: plt_reseller_customer_link
   doctype: PLT Reseller Customer Link

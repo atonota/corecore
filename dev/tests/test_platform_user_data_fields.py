@@ -27,6 +27,9 @@ LEFT_OUT = {
     ),
     "PLT Enterprise IdP Exception": "organization approval record; the person is only requester or approver",
     "PLT Help Topic": "help content record; content_owner names the editor, not personal data",
+    "PLT Legal Hold": (
+        "legal hold record (CC-P323); it must outlive the deletion it stops, the person is only its scope"
+    ),
     "PLT Mobile Installation": (
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),

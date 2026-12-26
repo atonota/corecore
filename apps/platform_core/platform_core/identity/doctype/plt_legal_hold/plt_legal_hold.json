@@ -1,0 +1,140 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 14:00:00.000000",
+ "description": "Legal hold of the company site (CC-P323). Data under an active hold is never deleted or anonymized. The scope is one person, one document type or one record. Only the PLT Legal Hold Manager role places or releases a hold. Every change goes to the audit history. A hold is released, never deleted.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "scope",
+  "status",
+  "user",
+  "reference_doctype",
+  "reference_name",
+  "reason",
+  "started_at",
+  "started_by",
+  "released_at",
+  "released_by",
+  "release_reason"
+ ],
+ "fields": [
+  {
+   "description": "What the hold covers. Person: every record of one user. Document Type: every record of one DocType. Record: one record.",
+   "fieldname": "scope",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Scope",
+   "options": "Person\nDocument Type\nRecord",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "default": "Active",
+   "description": "Active: the data is frozen. Released: the hold ended and deletion rules apply again. A released hold never becomes active again.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Active\nReleased",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The person under hold. Required when the scope is Person. Empty for the other scopes.",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "The document type under hold, or the type of the held record. Required when the scope is Document Type or Record.",
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Reference Document Type",
+   "options": "DocType",
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Name of the held record. Required when the scope is Record. Empty for the other scopes.",
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype",
+   "set_only_once": 1
+  },
+  {
+   "description": "Why the data is held, for example a court order or an open investigation. Required.",
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "When the hold started. The server sets it when the hold is placed.",
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Started At",
+   "read_only": 1
+  },
+  {
+   "description": "The legal hold manager who placed the hold. The server sets it from the session.",
+   "fieldname": "started_by",
+   "fieldtype": "Link",
+   "label": "Started By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "When the hold was released. Empty while the hold is active.",
+   "fieldname": "released_at",
+   "fieldtype": "Datetime",
+   "label": "Released At",
+   "read_only": 1
+  },
+  {
+   "description": "The legal hold manager who released the hold. The server sets it from the session.",
+   "fieldname": "released_by",
+   "fieldtype": "Link",
+   "label": "Released By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Why the hold was released. Required when the hold is released.",
+   "fieldname": "release_reason",
+   "fieldtype": "Small Text",
+   "label": "Release Reason"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Legal Hold",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PLT Legal Hold Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

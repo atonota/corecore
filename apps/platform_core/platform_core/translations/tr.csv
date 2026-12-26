@@ -1572,3 +1572,33 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+Only a legal hold manager can change a legal hold.,Yasal bekletmeyi yalnız yasal bekletme yöneticisi değiştirebilir.,platform_core.privacy
+This record is under legal hold and cannot be deleted.,Bu kayıt yasal bekletmede. Kayıt silinemez.,platform_core.privacy
+You are not allowed to erase this record.,Bu kaydı silme yetkiniz yok.,platform_core.privacy
+Name the document type and the record.,Belge türünü ve kaydı yazın.,platform_core.privacy
+Choose the scope of the legal hold.,Yasal bekletmenin kapsamını seçin.,platform_core.privacy
+Write the reason of the legal hold.,Yasal bekletmenin nedenini yazın.,platform_core.privacy
+Choose the person under legal hold.,Yasal bekletmedeki kişiyi seçin.,platform_core.privacy
+Choose the document type under legal hold.,Yasal bekletmedeki belge türünü seçin.,platform_core.privacy
+Choose the record under legal hold.,Yasal bekletmedeki kaydı seçin.,platform_core.privacy
+Write why the legal hold is released.,Yasal bekletmenin neden kaldırıldığını yazın.,platform_core.privacy
+"A legal hold is released, never deleted.","Yasal bekletme kaldırılır, silinmez.",platform_core.privacy
+Only the release of an active legal hold can change it.,Etkin yasal bekletmede yalnız kaldırma işlemi yapılabilir.,platform_core.privacy
+PLT Legal Hold,Yasal Bekletme,
+PLT Legal Hold Manager,Yasal Bekletme Yöneticisi,
+Scope,Kapsam,PLT Legal Hold
+Status,Durum,PLT Legal Hold
+User,Kullanıcı,PLT Legal Hold
+Reference Document Type,Başvuru Belge Türü,PLT Legal Hold
+Reference Name,Başvuru Adı,PLT Legal Hold
+Reason,Neden,PLT Legal Hold
+Started At,Başlangıç Zamanı,PLT Legal Hold
+Started By,Başlatan,PLT Legal Hold
+Released At,Kaldırılma Zamanı,PLT Legal Hold
+Released By,Kaldıran,PLT Legal Hold
+Release Reason,Kaldırma Nedeni,PLT Legal Hold
+Person,Kişi,PLT Legal Hold
+Document Type,Belge Türü,PLT Legal Hold
+Record,Kayıt,PLT Legal Hold
+Active,Etkin,PLT Legal Hold
+Released,Kaldırıldı,PLT Legal Hold
