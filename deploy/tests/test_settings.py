@@ -454,7 +454,8 @@ class CodeScan(unittest.TestCase):
         self.assertIn("ATONOTA_ACME_EMAIL", required("edge"))
 
     def test_remote_script_variables(self):
-        known = set(release.load_environments()["alpha"]) | SCRIPT_CONTROLS | listed("offsite")
+        known = (set(release.load_environments()["alpha"]) | SCRIPT_CONTROLS | listed("offsite")
+                 | listed("press-backup"))
         for path in sorted((DEPLOY / "remote").iterdir()):
             if path.suffix == ".py":
                 continue

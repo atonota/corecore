@@ -2,6 +2,9 @@
 # Back up one environment from its running release and print the backup folder.
 # Usage: backup <env> <release folder>
 # Holds: every tenant site (database and files), the Keycloak database, the identity-sync database.
+# When Press runs (press_data in common.sh) it also holds the Press site database and the Press
+# Agent job database (CC-P176). Both are encrypted with GnuPG, each with a digest file beside it.
+# Their settings are in $ATONOTA_ETC/<env>/press-backup.env.
 # Needs running: tenant-web and keycloak-db. identity-sync may be stopped (remote/apply stops it first).
 # A tenantless release (common.sh) has no tenant site here: Press backs the site up. The backup
 # then holds only the Keycloak database and the identity-sync database.
@@ -16,9 +19,47 @@ env="${1:?usage: backup <env> <release folder>}"
 folder="${2:?usage: backup <env> <release folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
+press=0
+if press_data "$folder"; then
+    press=1
+    load_press_backup_settings
+fi
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$ATONOTA_ROOT/$env/backups/$stamp"
 install -d -m 0700 "$out"
+
+# Encrypt standard input for the Press backup key into the file $1.
+encrypt_to() {
+    gpg --batch --yes --no-tty --trust-model always --recipient "$ATONOTA_PRESS_BACKUP_RECIPIENT" \
+        --output "$1" --encrypt
+}
+
+# backup_press <release folder> <backup folder>: the two Press dumps and their digest files.
+# A plain copy never lands in the backup folder: the dumps go straight into GnuPG.
+backup_press() {
+    local folder="$1" out="$2" db plain
+    db="$(press_db_name "$folder")"
+    # One transaction gives one consistent view of the InnoDB tables, without a lock.
+    press_sql "$folder" mariadb-dump --single-transaction --quick --routines --triggers \
+        --default-character-set=utf8mb4 "$db" | encrypt_to "$out/press-db.sql.gpg"
+    # Agent keeps its jobs in SQLite. The backup interface of SQLite copies a consistent state,
+    # even while Agent writes. The copy lives in a private folder until it is encrypted.
+    plain="$(mktemp -d)"
+    python3 -I -c 'import pathlib, sqlite3, sys
+source = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
+copy = sqlite3.connect(sys.argv[2])
+source.backup(copy)
+copy.close()
+source.close()' "$ATONOTA_PRESS_AGENT_DB" "$plain/agent.sqlite3" ||
+        { rm -rf -- "$plain"; fail "the Press Agent database $ATONOTA_PRESS_AGENT_DB could not be read"; }
+    encrypt_to "$out/press-agent.sqlite3.gpg" <"$plain/agent.sqlite3" || { rm -rf -- "$plain"; exit 1; }
+    rm -rf -- "$plain"
+    local name
+    for name in "${PRESS_DUMPS[@]}"; do
+        (cd "$out" && sha256sum -- "$name" >"$name.sha256")
+    done
+}
+
 {
     sites="$ATONOTA_TENANT_SITES"
     if tenantless "$folder"; then
@@ -44,6 +85,9 @@ source.backup(copy)
 copy.close()
 with open("/tmp/backup.sqlite3", "rb") as data:
     sys.stdout.buffer.write(data.read())' >"$out/identity-sync.sqlite3"
+    if [[ "$press" == 1 ]]; then
+        backup_press "$folder" "$out"
+    fi
     json_field "$folder/release.json" release_id >"$out/release-id"
     (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum >"$out.sums" && mv "$out.sums" SHA256SUMS)
 } >&2
