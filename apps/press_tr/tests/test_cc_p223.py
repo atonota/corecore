@@ -37,14 +37,14 @@ class ValidationFailed(Exception):
 
 def matches(row, filters):
 	for field, condition in (filters or {}).items():
-		value = row.get(field)
+		field_value = row.get(field)
 		if isinstance(condition, list):
 			operator, expected = condition
-			if operator == "<=" and not (value is not None and value <= expected):
+			if operator == "<=" and not (field_value is not None and field_value <= expected):
 				return False
-			if operator == ">" and not (value is not None and value > expected):
+			if operator == ">" and not (field_value is not None and field_value > expected):
 				return False
-		elif value != condition:
+		elif field_value != condition:
 			return False
 	return True
 
