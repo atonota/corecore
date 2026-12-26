@@ -34,6 +34,9 @@ _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
 _APPLIED_EVENT_PREFIX = f"{_CACHE_PREFIX}:applied_event"
 _QUOTA_PREFIX = f"{_CACHE_PREFIX}:quota"
 _QUOTA_EVENT_PREFIX = f"{_CACHE_PREFIX}:quota_event"
+_CORE_MODULE_APPS = frozenset({"frappe", "platform_core"})
+_SHELL_PERMISSION_VERSION_KEY = "platform_core:shell:permission_version"
+_WORKSPACE_SYNC_STATE = threading.local()
 _KEY_PART = re.compile(r"[^\s:]+")
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
@@ -326,7 +329,7 @@ def _cache_key(app: str, generation: str) -> str:
 
 
 def subscription_update_hook() -> None:
-	"""Invalidate the site snapshot after a trusted subscription/configuration change.
+	"""Invalidate the site snapshot and refresh module workspace visibility after a plan change.
 
 	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
 	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
@@ -338,7 +341,8 @@ def subscription_update_hook() -> None:
 	events = frappe.conf.get("platform_plan_events") or {}
 	if isinstance(events, dict):
 		for app, event in events.items():
-			apply_plan_event(app, event)
+			_record_plan_event(app, event)
+	_sync_managed_workspaces()
 
 
 def _event_version(event) -> tuple[str, int] | None:
@@ -351,12 +355,7 @@ def _event_version(event) -> tuple[str, int] | None:
 	return plan, version
 
 
-def apply_plan_event(app: str, event) -> bool:
-	"""Apply a trusted Press plan event when its version is newer than the applied one.
-
-	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
-	Trusted server code only. Press is still read again when the snapshot expires.
-	"""
+def _record_plan_event(app: str, event) -> bool:
 	parsed = _event_version(event)
 	if parsed is None or app not in _settings():
 		return False
@@ -367,6 +366,18 @@ def apply_plan_event(app: str, event) -> bool:
 		return False
 	frappe.cache.set_value(key, {"plan": plan, "version": version})
 	frappe.cache.set_value(_cache_key(app, _generation()), (plan, True, False), expires_in_sec=CACHE_SECONDS)
+	return True
+
+
+def apply_plan_event(app: str, event) -> bool:
+	"""Apply a trusted Press plan event when its version is newer than the applied one.
+
+	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
+	Trusted server code only. Press is still read again when the snapshot expires.
+	"""
+	if not _record_plan_event(app, event):
+		return False
+	_sync_managed_workspaces(app)
 	return True
 
 
@@ -504,6 +515,7 @@ def renew_subscription(app: str, period_id: str) -> None:
 	if not frappe.has_permission(doctype, ptype="write", print_logs=False):
 		frappe.throw(frappe._("You cannot change this app's records."), frappe.PermissionError)
 	_periods(app, settings).renew(period_id)
+	_sync_managed_workspaces(app)
 
 
 def _assigned_plan(app: str) -> str | None:
@@ -787,11 +799,10 @@ class SubscriptionGate:
 			return float(instant)
 		raise ValueError("The clock must return a finite timestamp or an aware datetime.")
 
-	def decide(self, app: str, feature: str, operation: str) -> dict:
-		return self.decide_with_rules(app, feature, operation)[0]
-
-	def decide_with_rules(self, app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
-		"""Return the decision and the plan rules that produced it (quota checks need the rules)."""
+	def _evaluate_plan(
+		self,
+		app: str,
+	) -> tuple[bool, bool, bool, bool, bool, bool, str | None, dict | None, frozenset[str]]:
 		raw_settings = _settings().get(app)
 		installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
 		managed = isinstance(raw_settings, dict) and installed
@@ -834,12 +845,12 @@ class SubscriptionGate:
 			if has_free_plan:
 				plan = free_plan
 				plan_rules = plans[free_plan]
-				active_features = _feature_codes(plan_rules.get("features"))
+				active_features = _capabilities(plan_rules)
 			elif plan_rules is not None and "paid_features" in plan_rules:
 				raw_paid = plan_rules["paid_features"]
 				if isinstance(raw_paid, (list, tuple)):
 					paid_codes = _feature_codes(raw_paid)
-					active_features = _feature_codes(plan_rules.get("features")) - paid_codes
+					active_features = _capabilities(plan_rules) - paid_codes
 				else:
 					active_features = frozenset()
 				plan = None
@@ -850,7 +861,36 @@ class SubscriptionGate:
 				plan_rules = None
 				subscribed = False
 		else:
-			active_features = _feature_codes(plan_rules.get("features")) if plan_rules else frozenset()
+			active_features = _capabilities(plan_rules) if plan_rules else frozenset()
+
+		return (
+			installed,
+			managed,
+			enabled,
+			subscribed,
+			suspended,
+			trial_ended,
+			plan,
+			plan_rules if isinstance(plan_rules, dict) else None,
+			active_features,
+		)
+
+	def decide(self, app: str, feature: str, operation: str) -> dict:
+		return self.decide_with_rules(app, feature, operation)[0]
+
+	def decide_with_rules(self, app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
+		"""Return the decision and the plan rules that produced it (quota checks need the rules)."""
+		(
+			installed,
+			managed,
+			enabled,
+			subscribed,
+			suspended,
+			trial_ended,
+			plan,
+			plan_rules,
+			active_features,
+		) = self._evaluate_plan(app)
 
 		read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 		# A cached plan cannot grant access after suspension or a rejected subscription key.
@@ -892,8 +932,88 @@ class SubscriptionGate:
 					"read_only": read_only,
 				},
 			},
-			plan_rules if isinstance(plan_rules, dict) else None,
+			plan_rules,
 		)
+
+	def active_capabilities(self, app: str) -> frozenset[str]:
+		"""Return the active, rolled-out capability codes granted to `app` on the current site."""
+		(
+			_installed,
+			_managed,
+			enabled,
+			subscribed,
+			_suspended,
+			_trial_ended,
+			_plan,
+			_plan_rules,
+			active_features,
+		) = self._evaluate_plan(app)
+		if not (enabled and subscribed):
+			return frozenset()
+		return frozenset(code for code in active_features if in_rollout(app, code))
+
+	def workspace_visible(self, app: str, workspace: str | None = None) -> bool:
+		"""Decide on the server whether `app`'s workspace is visible from its plan capabilities."""
+		if not isinstance(app, str) or not app:
+			return False
+		if app in _CORE_MODULE_APPS:
+			return True
+		configured = _settings()
+		if app not in configured:
+			return True
+		raw_settings = configured.get(app)
+		if not isinstance(raw_settings, dict):
+			return False
+		capabilities = self.active_capabilities(app)
+		if not capabilities:
+			return False
+		if workspace is not None and "workspaces" in raw_settings:
+			workspace_rules = raw_settings.get("workspaces")
+			if not isinstance(workspace_rules, Mapping):
+				return False
+			if workspace in workspace_rules:
+				required_code = workspace_rules.get(workspace)
+				return (
+					isinstance(required_code, str)
+					and bool(required_code)
+					and required_code in capabilities
+				)
+		if "workspace_feature" in raw_settings:
+			required_code = raw_settings.get("workspace_feature")
+			return (
+				isinstance(required_code, str)
+				and bool(required_code)
+				and required_code in capabilities
+			)
+		return True
+
+	def module_open(self, app: str, action: str | None = None) -> bool:
+		"""Decide server-side module endpoint entitlement from plan capabilities, independent of UI visibility."""
+		if not isinstance(app, str) or not app:
+			return False
+		if app in _CORE_MODULE_APPS:
+			return True
+		configured = _settings()
+		if app not in configured:
+			return True
+		raw_settings = configured.get(app)
+		if not isinstance(raw_settings, dict):
+			return False
+		capabilities = self.active_capabilities(app)
+		if not capabilities:
+			return False
+		if action is not None and "actions" in raw_settings:
+			action_rules = raw_settings.get("actions")
+			if not isinstance(action_rules, Mapping):
+				return False
+			if action in action_rules:
+				required_code = action_rules.get(action)
+				return (
+					isinstance(required_code, str)
+					and bool(required_code)
+					and required_code in capabilities
+				)
+		return True
 
 	def has_feature(self, app: str, feature: str, *, operation: str = "write") -> bool:
 		return self.decide(app, feature, operation)["allowed"]
@@ -2472,7 +2592,7 @@ class PaymentNoticeInbox:
 
 
 def apply_subscription_event(event: SubscriptionEvent) -> None:
-	"""Drop the cached plan snapshot, so the next decision reads the plan Press confirmed."""
+	"""Drop the cached plan snapshot and synchronize module workspace visibility."""
 	subscription_update_hook()
 
 
@@ -2484,3 +2604,250 @@ def payment_notice(app=None, plan=None, enabled=None) -> dict:
 	inbox = PaymentNoticeInbox(PressNoticeVerifier(), apply_subscription_event)
 	inbox.receive(app, plan, enabled)
 	return {"accepted": True}
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspaceRecord:
+	"""One shared workspace belonging to an installed module on the active site."""
+
+	name: str
+	module: str
+	app: str
+	standard: bool
+	visible: bool
+
+
+class WorkspaceVisibilityStore(Protocol):
+	"""Persistence port reading and updating module workspace visibility on the current site."""
+
+	def list_workspaces(self, app: str) -> Sequence[WorkspaceRecord]: ...
+
+	def set_visibility(self, workspace: WorkspaceRecord, *, visible: bool) -> bool: ...
+
+	def invalidate_navigation(self) -> None: ...
+
+
+def _to_flag(raw_flag: object) -> bool:
+	if isinstance(raw_flag, bool):
+		return raw_flag
+	if isinstance(raw_flag, (int, float)):
+		return bool(int(raw_flag))
+	if isinstance(raw_flag, str) and raw_flag.strip().isdigit():
+		return bool(int(raw_flag.strip()))
+	return bool(raw_flag)
+
+
+class FrappeWorkspaceVisibilityStore:
+	"""Reads and updates site-local module workspace visibility through Frappe's workspace layer."""
+
+	def __init__(self, runtime: object = None) -> None:
+		self._runtime = runtime
+
+	def _active_runtime(self):
+		return frappe if self._runtime is None else self._runtime
+
+	@staticmethod
+	def _custom_workspace_tools(active: object):
+		if getattr(active, "__file__", None) is None:
+			return None, None
+		try:
+			from frappe.desk.doctype.custom_workspace.custom_workspace import (
+				get_customization,
+				upsert_property_customization,
+			)
+		except ImportError:
+			return None, None
+		return get_customization, upsert_property_customization
+
+	@staticmethod
+	def _layer_visibility(active: object, workspace_name: str, get_customization) -> str | None:
+		if callable(get_customization):
+			customization = get_customization(workspace_name)
+			if customization is not None:
+				raw_vis = _read_row_field(customization, "visibility")
+				return raw_vis if isinstance(raw_vis, str) else None
+			return None
+		database = getattr(active, "db", None)
+		reader = getattr(database, "get_value", None)
+		if callable(reader):
+			stored_vis = reader("Custom Workspace", workspace_name, "visibility")
+			return stored_vis if isinstance(stored_vis, str) else None
+		return None
+
+	def list_workspaces(self, app: str) -> Sequence[WorkspaceRecord]:
+		if not isinstance(app, str) or not app or app in _CORE_MODULE_APPS:
+			return ()
+		active = self._active_runtime()
+		query_all = getattr(active, "get_all", None)
+		if not callable(query_all):
+			return ()
+		# list-limit: the module definitions of one installed application, fixed by its code.
+		defined_modules = set(query_all("Module Def", filters={"app_name": app}, pluck="name") or ())
+		if not defined_modules:
+			return ()
+		# list-limit: the shared workspaces of one installed application on this site.
+		pages = query_all(
+			"Workspace",
+			filters={"public": 1, "module": ["in", sorted(defined_modules)]},
+			fields=["name", "module", "is_hidden", "standard", "public"],
+		)
+		get_customization, _unused_upsert = self._custom_workspace_tools(active)
+		records: list[WorkspaceRecord] = []
+		for page in pages or ():
+			page_name = _read_row_field(page, "name")
+			module_name = _read_row_field(page, "module")
+			if not isinstance(page_name, str) or not page_name or not isinstance(module_name, str):
+				continue
+			is_standard = _to_flag(_read_row_field(page, "standard"))
+			base_hidden = _to_flag(_read_row_field(page, "is_hidden"))
+			currently_visible = not base_hidden
+			if is_standard:
+				layer_vis = self._layer_visibility(active, page_name, get_customization)
+				if layer_vis == "Hidden":
+					currently_visible = False
+				elif layer_vis == "Visible":
+					currently_visible = True
+			records.append(
+				WorkspaceRecord(
+					name=page_name,
+					module=module_name,
+					app=app,
+					standard=is_standard,
+					visible=currently_visible,
+				)
+			)
+		return tuple(records)
+
+	def set_visibility(self, workspace: WorkspaceRecord, *, visible: bool) -> bool:
+		if workspace.visible == visible:
+			return False
+		active = self._active_runtime()
+		target_visibility = "Visible" if visible else "Hidden"
+		_unused_get, upsert_customization = self._custom_workspace_tools(active)
+		if workspace.standard:
+			if callable(upsert_customization):
+				upsert_customization(workspace.name, visibility=target_visibility)
+				return True
+			database = getattr(active, "db", None)
+			setter = getattr(database, "set_value", None)
+			if callable(setter):
+				setter("Custom Workspace", workspace.name, "visibility", target_visibility)
+				return True
+			return False
+		database = getattr(active, "db", None)
+		setter = getattr(database, "set_value", None)
+		if not callable(setter):
+			return False
+		setter("Workspace", workspace.name, "is_hidden", 0 if visible else 1, update_modified=False)
+		cache_service = getattr(active, "cache", None)
+		delete_key = getattr(cache_service, "delete_key", None)
+		if callable(delete_key):
+			delete_key("bootinfo")
+		return True
+
+	def invalidate_navigation(self) -> None:
+		active = self._active_runtime()
+		cache_service = getattr(active, "cache", None)
+		setter = getattr(cache_service, "set_value", None)
+		if callable(setter):
+			setter(_SHELL_PERMISSION_VERSION_KEY, uuid4().hex)
+		local_ctx = getattr(active, "local", None)
+		local_flags = getattr(local_ctx, "flags", None)
+		if isinstance(local_flags, dict):
+			local_flags.pop("platform_core_site_cache_changed", None)
+		req_cache = getattr(local_ctx, "request_cache", None)
+		if isinstance(req_cache, dict):
+			req_cache.pop("get_workspaces", None)
+
+
+class ModuleWorkspaceVisibilityService:
+	"""Synchronize site-local module workspace visibility from plan capabilities (CC-P253)."""
+
+	def __init__(
+		self,
+		gate: SubscriptionGate,
+		store: WorkspaceVisibilityStore,
+	) -> None:
+		if gate is None or not callable(getattr(gate, "workspace_visible", None)):
+			raise MissingServiceError(
+				"ModuleWorkspaceVisibilityService needs a SubscriptionGate with workspace_visible()."
+			)
+		if store is None or not (
+			callable(getattr(store, "list_workspaces", None))
+			and callable(getattr(store, "set_visibility", None))
+			and callable(getattr(store, "invalidate_navigation", None))
+		):
+			raise MissingServiceError(
+				"ModuleWorkspaceVisibilityService needs a WorkspaceVisibilityStore."
+			)
+		self._gate = gate
+		self._store = store
+
+	def sync_app(self, app: str) -> dict[str, bool]:
+		"""Apply plan-capability visibility to every shared workspace of `app` on this site."""
+		if not isinstance(app, str) or app not in _settings():
+			return {}
+		workspaces = self._store.list_workspaces(app)
+		if not workspaces:
+			return {}
+		decisions: dict[str, bool] = {}
+		changed = False
+		for workspace in workspaces:
+			visible = bool(self._gate.workspace_visible(app, workspace.name))
+			decisions[workspace.name] = visible
+			if self._store.set_visibility(workspace, visible=visible):
+				changed = True
+		if changed:
+			self._store.invalidate_navigation()
+		return decisions
+
+	def sync_all(self) -> dict[str, dict[str, bool]]:
+		"""Synchronize workspace visibility for every subscription-managed app on this site."""
+		outcomes: dict[str, dict[str, bool]] = {}
+		for app in tuple(_settings()):
+			app_decisions = self.sync_app(app)
+			if app_decisions:
+				outcomes[app] = app_decisions
+		return outcomes
+
+
+def workspace_visibility_service() -> ModuleWorkspaceVisibilityService:
+	"""Build the production workspace visibility service with the subscription gate and site store."""
+	return ModuleWorkspaceVisibilityService(
+		subscription_gate(),
+		FrappeWorkspaceVisibilityStore(),
+	)
+
+
+def _sync_managed_workspaces(app: str | None = None) -> dict[str, dict[str, bool]]:
+	if getattr(_WORKSPACE_SYNC_STATE, "active", False):
+		return {}
+	_WORKSPACE_SYNC_STATE.active = True
+	try:
+		service = workspace_visibility_service()
+		if app is not None:
+			decisions = service.sync_app(app)
+			return {app: decisions} if decisions else {}
+		return service.sync_all()
+	finally:
+		_WORKSPACE_SYNC_STATE.active = False
+
+
+def sync_module_workspaces(app: str | None = None) -> dict[str, dict[str, bool]]:
+	"""Synchronize module workspace visibility on the current site from plan capabilities."""
+	return _sync_managed_workspaces(app)
+
+
+def managed_subscription_apps() -> frozenset[str]:
+	"""Return application names configured under `platform_subscriptions` on the current site."""
+	return frozenset(app for app in _settings() if isinstance(app, str) and app not in _CORE_MODULE_APPS)
+
+
+def module_workspace_visible(app: str, workspace: str | None = None) -> bool:
+	"""Return whether `app`'s workspace is visible on the current site under its active plan."""
+	return subscription_gate().workspace_visible(app, workspace)
+
+
+def module_endpoints_open(app: str, action: str | None = None) -> bool:
+	"""Return whether `app`'s endpoints are authorized under its active plan, independent of UI visibility."""
+	return subscription_gate().module_open(app, action)

@@ -101,6 +101,7 @@ class AppManifestService:
 					"tools": tools_by_app.get(app, []),
 				}
 				for app in sorted(installed - closed_modules())
+				if _workspace_visible(app)
 			],
 		}
 
@@ -126,6 +127,21 @@ def _app_names(configured) -> set[str]:
 def closed_modules() -> set[str]:
 	"""Return the modules the current site has closed."""
 	return _app_names(frappe.conf.get(CLOSED_KEY))
+
+
+def _managed_subscription_apps() -> frozenset[str]:
+	reader = getattr(subscription, "managed_subscription_apps", None)
+	return frozenset() if not callable(reader) else reader()
+
+
+def _workspace_visible(app: str) -> bool:
+	checker = getattr(subscription, "module_workspace_visible", None)
+	return True if not callable(checker) else bool(checker(app))
+
+
+def _endpoints_open(app: str, action: str | None = None) -> bool:
+	checker = getattr(subscription, "module_endpoints_open", None)
+	return True if not callable(checker) else bool(checker(app, action))
 
 
 def _deny() -> None:
@@ -220,7 +236,7 @@ class InstalledModule:
 			_deny()
 		if operation == "configure":
 			return
-		if operation != "call" or app in closed_modules():
+		if operation != "call" or app in closed_modules() or not _endpoints_open(app, action):
 			_deny()
 		if not isinstance(action, str):
 			path = None
@@ -363,9 +379,9 @@ def _closed_now() -> set[str]:
 
 def run_module_job(module: str, action: str, params: dict | None = None):
 	"""Run a queued module command. A job of a closed module is skipped and touches no record."""
-	if not isinstance(module, str) or module in _closed_now():
+	if not isinstance(module, str) or module in _closed_now() or not _endpoints_open(module, action):
 		return {"module": module, "action": action, "status": "skipped"}
-	return LocalModuleDispatcher().dispatch(ModuleCommand(module, action, params or {}))
+	return LocalModuleDispatcher(MonotonicClock()).dispatch(ModuleCommand(module, action, params or {}))
 
 
 def refuse_closed_module_job(method: str | None = None, kwargs: dict | None = None, **_ignored) -> None:
@@ -375,7 +391,7 @@ def refuse_closed_module_job(method: str | None = None, kwargs: dict | None = No
 	with the module name. The worker calls every `before_job` hook before the job function.
 	"""
 	app = str(method or "").partition(".")[0]
-	if app and app in _closed_now():
+	if app and app not in ALWAYS_OPEN and (app in _closed_now() or not _endpoints_open(app)):
 		_deny()
 
 
@@ -398,7 +414,8 @@ def set_state(app: str, enabled: bool) -> dict:
 def guard_closed_module_request() -> None:
 	"""Check both the path and the submitted command, including Frappe overrides."""
 	closed = closed_modules()
-	if not closed:
+	managed = _managed_subscription_apps()
+	if not closed and not managed:
 		return
 	request = getattr(frappe.local, "request", None)
 	path = getattr(request, "path", "") or ""
@@ -407,20 +424,22 @@ def guard_closed_module_request() -> None:
 		if not isinstance(method, str) or not method:
 			continue
 		for target in (method, frappe.override_whitelisted_method(method)):
-			if target.partition(".")[0] in closed:
+			app = target.partition(".")[0]
+			if app in closed or (app in managed and not _endpoints_open(app)):
 				_deny()
 
 
 def refuse_closed_module_insert(doc, method=None) -> None:
 	"""Refuse a new record of a closed module, from any entry. Existing records stay."""
 	closed = closed_modules()
-	if not closed or frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+	managed = _managed_subscription_apps()
+	if (not closed and not managed) or frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
 		return
 	try:
 		app = frappe.get_doctype_app(doc.doctype)
 	except (KeyError, frappe.DoesNotExistError):
 		return
-	if app in closed:
+	if app in closed or (app in managed and not _endpoints_open(app)):
 		_deny()
 
 
@@ -525,7 +544,13 @@ def _core_owns_transaction() -> Iterator[None]:
 
 def _run_once(app: str, entries: Callable[[str], list[tuple[str, str]]], ledger: SetupLedger) -> list[tuple[str, str]]:
 	"""Run each entry of an open module once. An entry with a success record is skipped."""
-	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed() or app in closed_modules():
+	if (
+		not isinstance(app, str)
+		or app in ALWAYS_OPEN
+		or app not in _installed()
+		or app in closed_modules()
+		or not _endpoints_open(app)
+	):
 		_deny()
 	functions = []
 	for entry_id, path in entries(app):
@@ -652,7 +677,7 @@ class ModuleRemovalPreview:
 		]
 		return {
 			"module": app,
-			"enabled": app not in closed_modules(),
+			"enabled": app not in closed_modules() and _endpoints_open(app),
 			"read_only": True,
 			"doctype_count": len(doctypes),
 			"record_count": sum(entry["records"] for entry in doctypes),
@@ -714,7 +739,13 @@ def _calling_app(depth: int) -> str:
 
 
 def _readable(app: str) -> bool:
-	return bool(app) and app not in ALWAYS_OPEN and app in _installed() and app not in closed_modules()
+	return (
+		bool(app)
+		and app not in ALWAYS_OPEN
+		and app in _installed()
+		and app not in closed_modules()
+		and _endpoints_open(app)
+	)
 
 
 class ModuleSettingsReader(tuple):
@@ -774,7 +805,7 @@ class ModuleSettings:
 			self._check_write()
 			# The module may have been closed while this call waited for the lock.
 			config = frappe.get_site_config(cached=False)
-			if app in _app_names(config.get(CLOSED_KEY)):
+			if app in _app_names(config.get(CLOSED_KEY)) or not _endpoints_open(app):
 				_deny()
 			if not isinstance(name, str) or name not in _declared_settings(app):
 				frappe.throw(_("This module has no such setting."), frappe.ValidationError)
@@ -863,7 +894,7 @@ class ModuleEventBus:
 		closed = closed_modules()
 		found = []
 		for app in frappe.get_installed_apps(_ensure_on_bench=True):
-			if app in closed:
+			if app in closed or not _endpoints_open(app):
 				continue
 			for path in _listener_paths(app, event.key):
 				function = frappe.get_attr(path)
@@ -1035,6 +1066,7 @@ class ModuleFields:
 			or app in ALWAYS_OPEN
 			or app not in _installed()
 			or app in closed_modules()
+			or not _endpoints_open(app)
 		):
 			_deny()
 		plan = self.declared()

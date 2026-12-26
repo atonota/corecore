@@ -21,7 +21,8 @@ paths:
         The server checks the session before it reads any app data.
         A cookie of an expired or closed session gets 401 and `SessionExpired`.
 
-        The server lists only the apps installed on the site of the request. The site is the tenant.
+        The server lists only the apps installed and open on the site of the request. The site is the tenant.
+        For an app managed under `platform_subscriptions`, the server lists the module only while its active plan in `platform_core.subscription` grants capabilities (CC-P253).
         Apps of other sites never appear in the response. The apps are sorted by name.
         Screens come from the `app_module_screens` hook of each app.
         Help topics come from the `app_module_help_topics` hook of each app.
@@ -92,7 +93,7 @@ paths:
       description: |
         The endpoint needs an open Frappe session. A request without a session gets 403 and `PermissionError`.
         The module must be installed on the site of the request.
-        The site config must list the module's app in `sdk_enabled_apps`.
+        The site config must list the module's app in `sdk_enabled_apps`, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
         The app declares the module in its `sdk_modules` hook with a `module_class` path.
         The module class extends `platform_core.sdk.Module` and lists its public methods in `actions`.
         The server calls the method only when both the hook and the class list the action.
@@ -200,7 +201,7 @@ paths:
       description: |
         The endpoint needs an open Frappe session. The server checks the session first.
         Then the server checks that the module is installed on the site of the request and is open.
-        A module is closed when its name is in the `closed_app_modules` list of `site_config.json`.
+        A module is closed when its name is in the `closed_app_modules` list of `site_config.json`, or when it is managed under `platform_subscriptions` and its subscription has ended or grants no active plan capabilities on the server (CC-P253). Workspace visibility never replaces this authorization check.
         A closed, unknown or core module gets 403 and `PermissionError`. The module code does not run.
         So a closed module writes no new record.
         The module declares its actions in the `app_module_actions` hook, for example

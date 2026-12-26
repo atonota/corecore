@@ -18,13 +18,13 @@ from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
 	LocalModuleDispatcher,
-	MonotonicClock,
 	ModuleCommand,
 	ModuleFields,
 	ModuleRemovalPreview,
 	ModuleSettings,
 	ModuleSetup,
 	ModuleUpgrade,
+	MonotonicClock,
 	SetupLedger,
 	SiteModuleRecords,
 	SystemClock,
@@ -35,6 +35,7 @@ from platform_core.shell.app_modules import (
 from platform_core.shell.approved_extensions import ApprovedExtensions, approved_extensions
 from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
+from platform_core.subscription import module_endpoints_open
 
 
 def compatibility_service() -> CoreCompatibility:
@@ -88,11 +89,11 @@ def call_action(module: str, action: str):
 	if not isinstance(module, str) or not isinstance(action, str):
 		raise frappe.PermissionError
 	try:
-		if module.partition(".")[0] in closed_modules():
+		app = module.partition(".")[0]
+		if app in closed_modules() or not module_endpoints_open(app, action):
 			raise frappe.PermissionError
 		registry = Registry.current()
 		method = registry.check_permission(module, action)
-		app = module.partition(".")[0]
 		if not has_idempotency_header():
 			# CC-66: an SDK module action gets its own time budget too.
 			return module_dispatcher().within_budget(app, action, method)
