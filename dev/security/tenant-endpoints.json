@@ -1875,6 +1875,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "CC-P261 work calendar import. A desk user with create and write permission on PLT Work Calendar starts it by hand. The bench command import-work-calendar does the same. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.membership_retention.anonymize_ended_memberships",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P348 ended membership anonymization. A System Manager with write permission on PLT Organization Membership starts it by hand. The bench command anonymize-ended-memberships does the same. Contract: contracts/platform_core-membership-retention.openapi.yaml. No panel call."
     }
   ],
   "desk": [

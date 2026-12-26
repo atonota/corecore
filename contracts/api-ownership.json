@@ -2842,6 +2842,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.membership_retention.anonymize_ended_memberships",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/membership_retention.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.work_calendar.import_work_calendar",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/work_calendar.py",

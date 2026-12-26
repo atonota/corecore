@@ -9,7 +9,9 @@
   "organization",
   "user",
   "status",
-  "added_by"
+  "added_by",
+  "ended_on",
+  "anonymized_on"
  ],
  "fields": [
   {
@@ -52,11 +54,25 @@
    "label": "Added By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "description": "The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",
+   "fieldname": "ended_on",
+   "fieldtype": "Datetime",
+   "label": "Ended On",
+   "read_only": 1
+  },
+  {
+   "description": "The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",
+   "fieldname": "anonymized_on",
+   "fieldtype": "Datetime",
+   "label": "Anonymized On",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-24 20:00:00.000000",
+ "modified": "2026-12-26 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "PLT Organization Membership",

@@ -327,6 +327,9 @@ EXPECTED = {
     # CC-P261 work calendar import. A desk user with write permission on "PLT Work Calendar" calls it.
     # It stays off the Website User list.
     "platform_core.api.work_calendar.import_work_calendar": ADMIN,
+    # CC-P348 ended membership anonymization. A System Manager starts it by hand.
+    # It stays off the Website User list.
+    "platform_core.api.membership_retention.anonymize_ended_memberships": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

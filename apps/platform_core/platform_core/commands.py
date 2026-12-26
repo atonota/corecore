@@ -146,6 +146,27 @@ def import_work_calendar(context, country, year):
 	click.echo(f"{summary['name']}: {summary['holidays']} holidays, {summary['working_day_exceptions']} make-up working days.")
 
 
+@click.command("anonymize-ended-memberships")
+@pass_context
+def anonymize_ended_memberships(context):
+	"""Anonymize ended memberships whose retention period is over (CC-P348).
+
+	The HTTP endpoint `platform_core.api.membership_retention.anonymize_ended_memberships` does the
+	same cleanup. Members with an active "PLT Legal Hold" record stay as they are.
+	"""
+	from platform_core.identity import membership_retention
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		frappe.set_user("Administrator")
+		summary = membership_retention.anonymize_expired_memberships()
+		frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(summary, sort_keys=True))
+
+
 commands = [
 	export_organization_memberships,
 	deliver_audit_events,
@@ -153,4 +174,5 @@ commands = [
 	sync_commercial_consents,
 	count_unnormalized_text,
 	import_work_calendar,
+	anonymize_ended_memberships,
 ]

@@ -61,6 +61,7 @@ DOMAIN_FIELDS = ("domain", "verification_method", "verified_on", "verification_r
 MEMBERSHIP_DOCTYPE = "PLT Organization Membership"
 POLICY_DOCTYPE = "PLT Organization Sign-in Policy"
 ACTIVE = "active"
+ENDED = "ended"
 ENTERPRISE_SSO_ROLE = platforms.ENTERPRISE_SSO_ROLE
 
 
@@ -405,6 +406,17 @@ def membership_validate(doc) -> None:
 	before = None
 	if not doc.is_new():
 		before = doc.get_doc_before_save()
+		if before is not None and before.get("anonymized_on"):
+			frappe.throw(
+				_("An anonymized membership cannot be changed.", context="platform_core.identity"),
+				frappe.ValidationError,
+			)
+	# CC-P348: the retention period of an ended membership counts from `ended_on`.
+	if doc.status == ENDED:
+		if not doc.get("ended_on"):
+			doc.ended_on = now_datetime()
+	else:
+		doc.ended_on = None
 		if before is not None and (before.added_by or "") != (doc.added_by or ""):
 			frappe.throw(
 				_("Only the system writes the Added By field.", context="platform_core.identity"),

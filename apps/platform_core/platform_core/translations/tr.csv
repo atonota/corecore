@@ -1723,3 +1723,18 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Ended On,Bitiş Zamanı,PLT Organization Membership
+"The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",Üyeliğin bittiği zaman. Bu alanı sistem yazar. Biten kaydın saklama süresi bu zamandan başlar (CC-P348).,PLT Organization Membership
+Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
+"The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",Saklama temizliğinin kaydı anonim yaptığı zaman. Bu alanı sistem yazar. Anonim kayıt değiştirilemez (CC-P348).,PLT Organization Membership
+An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
+PLT Legal Hold,Yasal Bekletme,PLT Legal Hold
+"A legal hold on one user (CC-P348). While the hold is active, the retention cleanup does not change the user's ended membership records. Clear Active to release the hold. A hold is never deleted.","Bir kullanıcı için yasal bekletme (CC-P348). Bekletme etkin kaldıkça saklama temizliği kullanıcının biten üyelik kayıtlarını değiştirmez. Bekletmeyi kaldırmak için Etkin kutusunu boşaltın. Bekletme kaydı silinmez.",PLT Legal Hold
+User,Kullanıcı,PLT Legal Hold
+The user whose records must stay unchanged.,Kayıtları değişmeden kalması gereken kullanıcı.,PLT Legal Hold
+Active,Etkin,PLT Legal Hold
+Ticked while the hold applies. Clear it when the legal reason ends.,Bekletme sürdükçe işaretli kalır. Hukuki neden bitince işareti kaldırın.,PLT Legal Hold
+Reason,Neden,PLT Legal Hold
+"The legal reason of the hold, for example the file number of a court case.",Bekletmenin hukuki nedeni. Örneğin bir davanın dosya numarası.,PLT Legal Hold
+The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
+No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention

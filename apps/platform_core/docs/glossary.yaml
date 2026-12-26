@@ -243,3 +243,7 @@
   code: plt_work_calendar_exception
   doctype: PLT Work Calendar Exception
   definition_tr: Bu kayıt iş takviminin bir resmi tatilini ya da telafi iş gününü saklar.
+- term_tr: Yasal bekletme
+  code: plt_legal_hold
+  doctype: PLT Legal Hold
+  definition_tr: Bu kayıt bir kullanıcının kişisel kayıtlarının hukuki nedenle değişmemesini sağlar.

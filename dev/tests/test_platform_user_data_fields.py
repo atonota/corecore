@@ -32,6 +32,9 @@ LEFT_OUT = {
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
+    "PLT Legal Hold": (
+        "CC-P348 legal hold; account deletion must not change it and its legal reason stays with the company"
+    ),
 }
 
 # Fields that must never reach a download file.
