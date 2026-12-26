@@ -154,3 +154,13 @@ Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB de
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+
+## Benzer görünen metin
+
+`platform_core.sdk.homoglyph.skeleton(metin)` metnin iskeletini döndürür. İskelet, benzer görünen metinler için ortak anahtardır. Kural Unicode UTS #39 belgesinden gelir. Örneğin Kiril “а” ile yazılan “pаypal” ile Latin “paypal” aynı iskeleti alır.
+
+`mixed_script_words(metin)` karışık sözcükleri döndürür. Bu sözcüklerde Latin harfi ile Kiril ya da Yunan harfi birliktedir. Türkçe harfler Latin harfi sayılır. Bu yüzden “Ayşe Işık” karışık değildir.
+
+Veri `sdk/data/confusables.txt` dosyasındadır. Lisans ve sürüm kararı `docs/decisions/0033-uts39-confusables.md` dosyasındadır.
+
+Kimlik modülü bu iki işlevi kişi adında kullanır. Karışık ad 400 yanıtı alır. Başka bir kullanıcıya benzeyen ad kaydedilir. Bu durumda yanıt `similar_name` uyarısını taşır.
