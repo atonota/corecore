@@ -9,7 +9,10 @@ Settings live in Frappe defaults. They need no new DocType field:
   parent.
 - The user's country selects the measurement system from `config/measurement_systems.json`, a
   copy of `contracts/locales.json` (CC-P247). An unknown country gives metric.
-- The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
+- The tenant writes `market`, `transaction_currency`, `display_currency`,
+  `settlement_currency`, `reporting_currency` and `billing_country` as global defaults.
+  Empty `display_currency`, `settlement_currency` and `reporting_currency` values fall back to
+  `transaction_currency` (CC-P288).
 - The interface language comes from `User.language`, then from `System Settings.language`.
 - The time zone comes from `User.time_zone`, then from the site time zone.
 
@@ -50,6 +53,12 @@ MEASUREMENT_SYSTEMS = ("metric", "imperial")
 RED_RISE_REGIONS = frozenset({"CN", "JP", "KR"})
 COMPACT_REGIONS = frozenset({"CN", "JP", "KR"})
 DENSITY_HINTS = ("comfortable", "compact")
+CURRENCY_ROLE_KEYS = (
+	"transaction_currency",
+	"display_currency",
+	"settlement_currency",
+	"reporting_currency",
+)
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 
 TENANT = "__default"
@@ -942,6 +951,113 @@ class PhoneStandardizer:
 		return self.standardize(raw_phone, region=region, user=user).display
 
 
+@dataclass(frozen=True, slots=True)
+class TenantCurrencyRoles:
+	"""Four distinct currency roles configured for a tenant site (CC-P288)."""
+
+	transaction_currency: str | None
+	display_currency: str | None
+	settlement_currency: str | None
+	reporting_currency: str | None
+
+	def to_dict(self) -> dict[str, str | None]:
+		return {
+			"transaction_currency": self.transaction_currency,
+			"display_currency": self.display_currency,
+			"settlement_currency": self.settlement_currency,
+			"reporting_currency": self.reporting_currency,
+		}
+
+
+class TenantDefaultStore(Protocol):
+	"""Port reading and writing tenant-wide currency role defaults."""
+
+	def read_default(self, key: str) -> object: ...
+
+	def write_default(self, key: str, currency_code: str | None) -> None: ...
+
+
+class SiteTenantDefaultStore:
+	"""Frappe global-defaults adapter for tenant currency role settings."""
+
+	def __init__(self, runtime: Any = None) -> None:
+		self._runtime = runtime
+
+	def _database(self) -> Any:
+		active = frappe if self._runtime is None else self._runtime
+		return getattr(active, "db", None)
+
+	def read_default(self, key: str) -> object:
+		database = self._database()
+		if database is None or not callable(getattr(database, "get_default", None)):
+			return None
+		return database.get_default(key)
+
+	def write_default(self, key: str, currency_code: str | None) -> None:
+		database = self._database()
+		if database is None or not callable(getattr(database, "set_default", None)):
+			raise RuntimeError("SiteTenantDefaultStore requires an active Frappe site database.")
+		database.set_default(key, currency_code)
+
+
+class TenantCurrencyResolver:
+	"""Resolve and update the four currency roles of a tenant through an injected store (CC-P288).
+
+	`display_currency`, `settlement_currency` and `reporting_currency` each read their own
+	tenant setting first and fall back to `transaction_currency` when empty.
+	"""
+
+	def __init__(
+		self,
+		store: TenantDefaultStore | None = None,
+		market_currencies: Mapping[str, str] | None = None,
+	) -> None:
+		if store is not None and not callable(getattr(store, "read_default", None)):
+			raise TypeError("TenantCurrencyResolver needs a store with a read_default(key) method.")
+		if market_currencies is not None and not isinstance(market_currencies, Mapping):
+			raise TypeError("TenantCurrencyResolver market_currencies must be a mapping.")
+		self._store: TenantDefaultStore = SiteTenantDefaultStore() if store is None else store
+		self._market_currencies = (
+			dict(MARKET_CURRENCIES) if market_currencies is None else dict(market_currencies)
+		)
+
+	def resolve(self, *, market: str | None = None) -> TenantCurrencyRoles:
+		transaction = _code(self._store.read_default("transaction_currency"), CURRENCY) or (
+			self._market_currencies.get(market) if market else None
+		)
+		display = _code(self._store.read_default("display_currency"), CURRENCY) or transaction
+		settlement = _code(self._store.read_default("settlement_currency"), CURRENCY) or transaction
+		reporting = _code(self._store.read_default("reporting_currency"), CURRENCY) or transaction
+		return TenantCurrencyRoles(
+			transaction_currency=transaction,
+			display_currency=display,
+			settlement_currency=settlement,
+			reporting_currency=reporting,
+		)
+
+	def set_currency_role(self, role: str, currency_code: str | None) -> None:
+		if role not in CURRENCY_ROLE_KEYS:
+			frappe.throw(
+				frappe._("Unknown tenant currency role.", context="platform_core.locale"),
+				frappe.ValidationError,
+			)
+		if currency_code is None or (isinstance(currency_code, str) and not currency_code.strip()):
+			self._store.write_default(role, None)
+			return
+		cleaned = _code(currency_code, CURRENCY)
+		if cleaned is None:
+			frappe.throw(
+				frappe._("Enter a three-letter ISO 4217 currency code.", context="platform_core.locale"),
+				frappe.ValidationError,
+			)
+		self._store.write_default(role, cleaned)
+
+
+def set_tenant_currency(role: str, currency_code: str | None) -> None:
+	"""Write or clear one of the four tenant currency role defaults (CC-P288)."""
+	TenantCurrencyResolver().set_currency_role(role, currency_code)
+
+
 def get_locale(user: str) -> dict:
 	"""Locale of the session as the contract's Locale component. Reads only."""
 	language_tag, language, region = _language(user)
@@ -949,13 +1065,13 @@ def get_locale(user: str) -> dict:
 	markets = open_markets()
 	market = _market(user, markets)
 	cultural_region = user_region(user, region)
+	currencies = TenantCurrencyResolver().resolve(market=market)
 	return {
 		"language_tag": language_tag,
 		"language": language,
 		"region": region,
 		"time_zone": _time_zone(user),
-		"transaction_currency": _code(frappe.db.get_default("transaction_currency"), CURRENCY)
-		or MARKET_CURRENCIES.get(market),
+		**currencies.to_dict(),
 		"billing_country": _code(frappe.db.get_default("billing_country"), COUNTRY),
 		"measurement_system": MeasurementSystemResolver().for_user(user),
 		"text_direction": text_direction(language_tag),

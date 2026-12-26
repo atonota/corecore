@@ -405,6 +405,9 @@ Her değer ayrı bir alandadır. İstemci bir alanı başka bir alandan çıkarm
 | `region` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `GB` | `GB` |
 | `time_zone` | Metin. IANA saat dilimi adı. | `Europe/Istanbul` | Sitenin `formatting.time_zone` değeri |
 | `transaction_currency` | Metin ya da `null`. ISO 4217 para kodu. | `EUR` | `null` |
+| `display_currency` | Metin ya da `null`. ISO 4217 para kodu. | `TRY` | `transaction_currency` değeri |
+| `settlement_currency` | Metin ya da `null`. ISO 4217 para kodu. | `EUR` | `transaction_currency` değeri |
+| `reporting_currency` | Metin ya da `null`. ISO 4217 para kodu. | `TRY` | `transaction_currency` değeri |
 | `billing_country` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `TR` | `null` |
 | `measurement_system` | Metin. Değer `metric` ya da `imperial` olur. | `metric` | `metric` |
 | `text_direction` | Metin. Değer `ltr` ya da `rtl` olur. | `rtl` | `ltr` |
@@ -419,7 +422,8 @@ Alanların kuralları şunlardır:
 - `region` alanı sayı ve tarih biçimini seçer. Bu alan pazarı ve fatura ülkesini seçmez.
 - `region` alanı yalnız dil etiketinde bölge yoksa `null` olur. Örneğin etiket `tr` ise bölge `null` olur.
 - `time_zone` alanı kullanıcının saat dilimidir. Kullanıcı saat dilimi seçmediyse sunucu sitenin saat dilimini yazar.
-- `transaction_currency` alanı fiyat ve ödeme parasıdır. Sunucu önce kiracının ayarına bakar. Sonra seçili pazarın parasına bakar. İkisi de yoksa değer `null` olur.
+- `transaction_currency` alanı fiyat ve fatura işlem parasıdır. Sunucu önce kiracının ayarına bakar. Sonra seçili pazarın parasına bakar. İkisi de yoksa değer `null` olur.
+- `display_currency` alanı arayüzde referans gösterim parasıdır. `settlement_currency` alanı tahsilat parasıdır. `reporting_currency` alanı düzenlenen fatura kopyalarındaki raporlama parasıdır. Bu üç ayardan boş olan `transaction_currency` değerine düşer.
 - Para `null` ise istemci fiyat göstermez. İstemci fiyatlı bir eylem de sunmaz.
 - `billing_country` alanı kiracının fatura adresindeki ülkedir. Fatura adresi yoksa değer `null` olur.
 - `selected_market` her zaman `open_markets` listesindedir. Kayıtlı pazar listede yoksa sunucu `null` yazar. Bu durumda istemci kullanıcıdan pazar seçmesini ister.
@@ -446,7 +450,7 @@ Sunucu ayarları Frappe varsayılanlarından okur:
 1. Dil önce kullanıcının `User.language` alanından okunur. Bu alan boşsa `System Settings.language` okunur. İkisi de boşsa `en-GB` kullanılır.
 2. Saat dilimi önce `User.time_zone` alanından okunur. Değer geçersizse sitenin saat dilimi kullanılır.
 3. Kullanıcı ayarları `market`, `country`, `measurement_system` ve `density_hint` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
-4. Kiracı ayarları `market`, `transaction_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
+4. Kiracı ayarları `market`, `transaction_currency`, `display_currency`, `settlement_currency`, `reporting_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
 5. Kullanıcı ölçü sistemi seçmediyse kullanıcının ülkesi karar verir. Ülkenin değeri `contracts/locales.json` dosyasındaki `measurement_systems` tablosundan okunur. Örneğin `TR` için değer `metric`, `US` için değer `imperial` olur.
 6. Ülke bilinmiyorsa değer `metric` olur. Arayüz dili ve dil bölgesi ölçü sistemini seçmez.
 

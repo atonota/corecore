@@ -24,6 +24,9 @@ LOCALE_FIELDS = {
 	"region",
 	"time_zone",
 	"transaction_currency",
+	"display_currency",
+	"settlement_currency",
+	"reporting_currency",
 	"billing_country",
 	"measurement_system",
 	"text_direction",
@@ -44,7 +47,14 @@ class TestSessionLocale(IntegrationTestCase):
 		self.keep_tenant_language()
 		for key in ("market", "country", "measurement_system", "density_hint"):
 			self.keep_default(key, self.user)
-		for key in ("market", "transaction_currency", "billing_country"):
+		for key in (
+			"market",
+			"transaction_currency",
+			"display_currency",
+			"settlement_currency",
+			"reporting_currency",
+			"billing_country",
+		):
 			self.keep_default(key, "__default")
 		bump_permission_version()
 
@@ -103,6 +113,9 @@ class TestSessionLocale(IntegrationTestCase):
 				"region": "DE",
 				"time_zone": "Europe/Istanbul",
 				"transaction_currency": "EUR",
+				"display_currency": "EUR",
+				"settlement_currency": "EUR",
+				"reporting_currency": "EUR",
 				"billing_country": "TR",
 				"measurement_system": "metric",
 				"text_direction": "ltr",
