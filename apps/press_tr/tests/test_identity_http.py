@@ -31,6 +31,7 @@ from press_tr.api.test_retention import RetentionAccessTests
 from press_tr.api.test_site_setup import SiteSetupAccessTests
 from press_tr.api.test_support import SupportAccessTests
 from press_tr.api.test_team import TeamAccessTests
+from press_tr.api.test_tenant_erasure import TenantErasureAccessTests
 from press_tr.api.test_trial import TrialAccessTests
 from press_tr.mcp.test___init__ import McpAccessTests
 from press_tr.test_panel_settings import PanelSettingsAccessTests
@@ -59,6 +60,7 @@ class IdentityHttpTest(
 	SiteSetupAccessTests,
 	SupportAccessTests,
 	TeamAccessTests,
+	TenantErasureAccessTests,
 	TrialAccessTests,
 	TeamMembershipTests,
 	PressHttpClient,
