@@ -823,7 +823,7 @@
           "imperial"
         ],
         "default": "metric",
-        "description": "Measurement system for quantities. The default is metric."
+        "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric."
       },
       "selected_market": {
         "type": [

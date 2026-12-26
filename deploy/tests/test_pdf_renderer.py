@@ -20,7 +20,7 @@ APPLY = DEPLOY / "remote" / "apply"
 RENDERER = "pdf-renderer"
 NETWORK = "pdf-render"
 # Services that make PDFs: the web process (print view, download) and the queue worker.
-PDF_CLIENTS = {"tenant-web", "tenant-worker"}
+PDF_CLIENTS = {"tenant-web", "tenant-worker", "tenant-worker-long"}
 
 
 def top_level(text: str, section: str) -> str:
