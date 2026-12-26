@@ -42,6 +42,10 @@
   code: ptr_exchange_rate
   doctype: PTR Exchange Rate
   definition_tr: Bu kayıt günlük dolar ve Türk lirası kurunu saklar.
+- term_tr: Press KDV oranı
+  code: ptr_vat_rate
+  doctype: PTR VAT Rate
+  definition_tr: Bu kayıt bir ülkenin KDV oranını başlangıç tarihiyle saklar.
 - term_tr: Press MCP
   code: press_tr_mcp
   scope: press_tr module

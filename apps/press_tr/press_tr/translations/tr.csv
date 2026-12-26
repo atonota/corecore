@@ -625,7 +625,7 @@ The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.open
 VAT,KDV,Invoice
 VAT Rate,KDV Oranı,Invoice
 VAT percentage used on this invoice. Zero when no VAT applies.,Bu faturada kullanılan KDV oranıdır. KDV yoksa değer sıfırdır.,Invoice
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,Türkiye'deki takımın Türk lirası faturasına eklenen KDV tutarıdır.,Invoice
+VAT added to the amount due. Zero when no VAT applies or under reverse charge.,Ödenecek tutara eklenen KDV'dir. KDV yoksa ya da ters ibraz varsa değer sıfırdır.,Invoice
 VAT Percentage,KDV Oranı,Press Settings
 VAT percentage for Turkish lira invoices of teams in Türkiye.,Türkiye'deki takımların Türk lirası faturalarında kullanılan KDV oranıdır.,Press Settings
 Set the VAT percentage in Press Settings.,Press ayarlarında KDV oranını girin.,press_tr
@@ -651,3 +651,23 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+VAT Country,KDV Ülkesi,Invoice
+Country whose VAT rule was used on this invoice.,Bu faturada KDV kuralı kullanılan ülkedir.,Invoice
+Reverse Charge,Ters İbraz,Invoice
+Set when the business buyer accounts for the VAT itself.,KDV'yi alıcı işletme kendisi beyan ederse işaretlidir.,Invoice
+VAT Note,KDV Notu,Invoice
+"Legal VAT note printed on the invoice, such as the reverse charge note.","Faturaya basılan yasal KDV notudur. Örneğin ters ibraz notu böyledir.",Invoice
+VAT Number,KDV Numarası,Team
+"VAT number of a business team, with its country prefix.",İşletme takımının ülke koduyla başlayan KDV numarasıdır.,Team
+VAT Number Confirmed,KDV Numarası Doğrulandı,Team
+Set by an operator after the VAT number is checked. Only a confirmed number gives reverse charge.,Operatör KDV numarasını denetleyince bunu işaretler. Ters ibraz yalnız doğrulanmış numarada uygulanır.,Team
+VAT rate of one country from a start date. The newest row that started on or before the invoice day applies.,Bir ülkenin başlangıç tarihli KDV oranıdır. Fatura gününde ya da önce başlayan en yeni satır uygulanır.,PTR VAT Rate
+Country,Ülke,PTR VAT Rate
+Country of the team that receives the invoice.,Faturayı alan takımın ülkesidir.,PTR VAT Rate
+Valid From,Başlangıç Tarihi,PTR VAT Rate
+First invoice day on which this rate applies.,Bu oranın uygulandığı ilk fatura günüdür.,PTR VAT Rate
+Rate,Oran,PTR VAT Rate
+Standard VAT percentage of the country for a sale to a consumer.,Ülkenin tüketiciye satışta kullanılan genel KDV oranıdır.,PTR VAT Rate
+PTR VAT Rate,KDV Oranı,PTR VAT Rate
+"No VAT rate is set for {0} on {1}. Add the rate to the VAT rate table.",{1} günü için {0} KDV oranı yok. Oranı KDV oran tablosuna ekleyin.,press_tr
+The VAT rate must be from 0 to less than 100.,KDV oranı 0 ile 100 arasında olmalıdır. 100 olamaz.,press_tr

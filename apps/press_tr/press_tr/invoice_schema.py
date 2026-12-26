@@ -3,6 +3,10 @@
 CC-P208 (G-20): the VAT fields of the invoice and the VAT rate of "Press Settings" are installed here
 too. ``press_tr.invoice_tax.InvoiceVat`` fills the invoice fields.
 
+CC-P335: the invoice also keeps the VAT country, the reverse charge flag and its note. The team
+keeps its VAT number and whether an operator confirmed it. Only a confirmed number gives reverse
+charge. No VIES request is sent.
+
 ``press_tr.exchange_rates.set_invoice_rate`` fills these fields once, when the invoice leaves
 Draft. No Turkish lira price field is created on Site Plan: plan prices stay in US dollars.
 """
@@ -66,7 +70,52 @@ def sync_invoice_fields():
 					"read_only": 1,
 					"no_copy": 1,
 					"insert_after": "vat_rate",
-					"description": "VAT added to the amount due of a Turkish team's Turkish lira invoice.",
+					"description": "VAT added to the amount due. Zero when no VAT applies or under reverse charge.",
+				},
+				{
+					"fieldname": "vat_country",
+					"fieldtype": "Link",
+					"label": "VAT Country",
+					"options": "Country",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "vat_amount",
+					"description": "Country whose VAT rule was used on this invoice.",
+				},
+				{
+					"fieldname": "vat_reverse_charge",
+					"fieldtype": "Check",
+					"label": "Reverse Charge",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "vat_country",
+					"description": "Set when the business buyer accounts for the VAT itself.",
+				},
+				{
+					"fieldname": "vat_note",
+					"fieldtype": "Small Text",
+					"label": "VAT Note",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "vat_reverse_charge",
+					"description": "Legal VAT note printed on the invoice, such as the reverse charge note.",
+				},
+			],
+			"Team": [
+				{
+					"fieldname": "ptr_vat_number",
+					"fieldtype": "Data",
+					"label": "VAT Number",
+					"insert_after": "country",
+					"description": "VAT number of a business team, with its country prefix.",
+				},
+				{
+					"fieldname": "ptr_vat_number_valid",
+					"fieldtype": "Check",
+					"label": "VAT Number Confirmed",
+					"read_only": 1,
+					"insert_after": "ptr_vat_number",
+					"description": "Set by an operator after the VAT number is checked. Only a confirmed number gives reverse charge.",
 				},
 			],
 			"Press Settings": [

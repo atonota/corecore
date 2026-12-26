@@ -383,6 +383,8 @@ ai_write_closed_doctypes = [
 	"PTR MCP Call",
 	"PTR Site Setup Request",
 	"PTR Subscription Period",
+	# CC-P335: VAT rates change invoices. Only an operator enters them.
+	"PTR VAT Rate",
 ]
 
 fixtures = [

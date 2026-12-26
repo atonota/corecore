@@ -1,0 +1,56 @@
+{
+ "autoname": "format:{country}-{valid_from}",
+ "description": "VAT rate of one country from a start date. The newest row that started on or before the invoice day applies.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "country",
+  "valid_from",
+  "rate"
+ ],
+ "fields": [
+  {
+   "description": "Country of the team that receives the invoice.",
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Country",
+   "options": "Country",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "First invoice day on which this rate applies.",
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Valid From",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Standard VAT percentage of the country for a sale to a consumer.",
+   "fieldname": "rate",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Rate",
+   "reqd": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR VAT Rate",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "valid_from",
+ "sort_order": "DESC"
+}
