@@ -33,6 +33,9 @@ GUEST_METHODS = (
 	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
 	# raw body is checked before any record is read or written. The method is rate limited.
 	"press_tr.api.billing.iyzico_webhook",
+	# CC-P212: the operations site writes an e-invoice result over the private network. The HMAC
+	# signature over the timestamp and the raw body is checked before any record is read.
+	"press_tr.api.billing.record_e_invoice_result",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",
@@ -106,6 +109,8 @@ CUSTOMER_METHODS = (
 	# CC-P173: a team owner or admin starts a plan payment and reads its status.
 	"press_tr.api.billing.start_plan_checkout",
 	"press_tr.api.billing.get_checkout_status",
+	# CC-P212: a team owner or admin downloads the approved e-invoice PDF of an own invoice.
+	"press_tr.api.billing.download_e_invoice_pdf",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -136,6 +141,8 @@ PUBLIC_NAMES = {
 	# CC-P173: both are in CUSTOMER_METHODS.
 	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
 	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+	# CC-P212: in CUSTOMER_METHODS.
+	"billing.invoice_pdf": "press_tr.api.billing.download_e_invoice_pdf",
 }
 
 

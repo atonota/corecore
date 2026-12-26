@@ -74,3 +74,43 @@ class PlanCheckoutAccessTests:
 
 		with self.assertRaises(self.fake_frappe.DoesNotExistError):
 			self.status(form["conversation_id"])
+
+
+class EInvoiceAccessTests:
+	"""CC-P212: access tests of the e-invoice result and the e-invoice PDF endpoints.
+
+	``tests/test_cc_p212.py`` runs these tests. The operations site has no session: the signature
+	is the only proof of the caller. The PDF endpoint has the team check of every team endpoint.
+	"""
+
+	def test_record_e_invoice_result_guest_denied(self):
+		# A caller without the signature gets 401 before any record is read or written.
+		with self.assertRaises(self.signature_error) as refused:
+			self.send(self.result_body(), {})
+
+		self.assertEqual(refused.exception.http_status_code, 401)
+		self.assertInvoiceUnchanged()
+
+	def test_record_e_invoice_result_foreign_data_denied(self):
+		# A result signed with another key cannot write to a Press invoice.
+		raw = self.result_body()
+
+		with self.assertRaises(self.signature_error):
+			self.send(raw, self.signed_headers(raw, key="another-test-key-0123456789abcdef0123"))
+
+		self.assertInvoiceUnchanged()
+
+	def test_download_e_invoice_pdf_guest_denied(self):
+		self.approve()
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.download()
+
+	def test_download_e_invoice_pdf_foreign_data_denied(self):
+		# The admin of another team gets the same answer as for an invoice without a PDF.
+		self.approve()
+		self.customer.team = "team-b"
+
+		with self.assertRaises(self.frappe.DoesNotExistError):
+			self.download()

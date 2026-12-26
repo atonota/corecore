@@ -651,3 +651,46 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+Write the signed e-invoice result of one Press invoice.,Bir Press faturasının imzalı e-belge sonucunu yazın.,press_tr.openapi
+"The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.","Operasyon sitesi, e-belge sağlayıcısı yanıt verince bu ucu özel ağdan çağırır (CC-P212). Uç müşteri kenarında açık değildir. İstek Press oturumu taşımaz. Press, gövdeyi ve kayıtları okumadan önce HMAC-SHA256 imzasını denetler. İmza şu üç parça üzerinden hesaplanır: X-PTR-Timestamp değeri, bir nokta ve ham gövde. Anahtar press_e_invoice_result_secret site ayarıdır. İmza küçük harfli onaltılık yazılır. Press saatinden 300 saniyeden fazla uzak bir zaman damgası reddedilir. İmza yoksa ya da yanlışsa yanıt 401 olur ve hiçbir şey değişmez. Onaylı sonuçta PDF ve UBL XML faturanın özel dosyaları olarak saklanır. Press faturasının invoice_pdf alanı bu PDF'i gösterir. Onaylı fatura ETTN değerini korur. Yalnız reddedilen ya da iptal edilen e-belge yeni ETTN alabilir. Aynı sonuç yeniden gelirse hiçbir şey değişmez. Press GİB'e hiç bağlanmaz.",press_tr.openapi
+Unix time of the request in seconds.,İsteğin saniye cinsinden Unix zamanı.,press_tr.openapi
+"Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.","Zaman damgası, nokta ve ham gövdenin küçük harfli onaltılık HMAC-SHA256 değeri.",press_tr.openapi
+The name of the Press Invoice record.,Press Invoice kaydının adı.,press_tr.openapi
+The unique e-invoice number (ETTN) of the document.,Belgenin benzersiz e-belge numarası (ETTN).,press_tr.openapi
+"The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Onaylı PDF, base64 ile kodlanmış. gib_status Approved ise zorunludur. En çok 10 MiB olur.",press_tr.openapi
+"The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Onaylı UBL XML, base64 ile kodlanmış. gib_status Approved ise zorunludur. En çok 10 MiB olur.",press_tr.openapi
+"The result is on the invoice, including a repeated result.",Sonuç faturaya yazıldı. Yinelenen sonuç da bu yanıtı alır.,press_tr.openapi
+False when the invoice already had this result.,Fatura bu sonucu zaten taşıyorsa değer false olur.,press_tr.openapi
+"The signature or the timestamp is missing, wrong or too old. The invoice does not change.","İmza ya da zaman damgası eksik, yanlış veya çok eski. Fatura değişmez.",press_tr.openapi
+The invoice does not exist.,Fatura bulunamadı.,press_tr.openapi
+"The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.",Fatura henüz taslak. Ya da faturanın başka ETTN veya daha ileri durumda onaylı bir e-belgesi var.,press_tr.openapi
+"The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.",Gövde geçerli değil. Örneğin ETTN bir UUID değil ya da onaylı sonuçta PDF yok.,press_tr.openapi
+E-invoice result request limit reached.,E-belge sonucu istek sınırına ulaşıldı.,press_tr.openapi
+The press_e_invoice_result_secret setting is missing or shorter than 32 characters.,press_e_invoice_result_secret ayarı yok ya da 32 karakterden kısa.,press_tr.openapi
+Download the approved e-invoice PDF of an invoice of your team.,Takımınızın bir faturasının onaylı e-belge PDF'ini indirin.,press_tr.openapi
+The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.,Takım sahibi ya da takım yöneticisi bir faturanın PDF'ini ister (CC-P212). GİB e-belgeyi onaylayınca operasyon sitesi PDF'i saklar. Press bu PDF'i gönderir. Başka takımın faturası ve onaylı e-belgesi olmayan fatura aynı 404 yanıtını alır. Bu işlem bir şey değiştirmez. Bir kullanıcı 3600 saniyede en çok 120 PDF indirebilir.,press_tr.openapi
+The approved e-invoice PDF. The file name is the invoice name.,Onaylı e-belge PDF'i. Dosya adı fatura adıdır.,press_tr.openapi
+The team has no invoice with an approved e-invoice under this name.,Takımın bu adla onaylı e-belgesi olan bir faturası yok.,press_tr.openapi
+The user reached the PDF download limit.,Kullanıcı PDF indirme sınırına ulaştı.,press_tr.openapi
+The e-invoice result is not signed.,E-belge sonucu imzalı değil.,press_tr
+The e-invoice result is not valid.,E-belge sonucu geçerli değil.,press_tr
+The approved e-invoice PDF was not found.,Onaylı e-belge PDF'i bulunamadı.,press_tr
+The e-invoice result is not set up.,E-belge sonucu kurulmadı.,press_tr
+The invoice is not issued yet.,Fatura henüz kesilmedi.,press_tr
+The invoice already has an approved e-invoice.,Faturanın onaylı bir e-belgesi zaten var.,press_tr
+E-Invoice Type,E-Belge Türü,press_tr
+"E-invoice or e-archive invoice, as the operations site issued it.",Operasyon sitesinin düzenlediği belge türü: e-fatura ya da e-arşiv fatura.,press_tr
+ETTN,ETTN,press_tr
+Unique e-invoice number (ETTN) that GIB knows the document by.,GİB'in belgeyi tanıdığı benzersiz e-belge numarası (ETTN).,press_tr
+GIB Status,GİB Durumu,press_tr
+Last e-invoice status that the operations site reported from GIB.,Operasyon sitesinin GİB'den bildirdiği son e-belge durumu.,press_tr
+Approved E-Invoice PDF,Onaylı E-Belge PDF'i,press_tr
+Private PDF of the approved e-invoice. The customer downloads this file.,Onaylı e-belgenin özel PDF dosyası. Müşteri bu dosyayı indirir.,press_tr
+Approved E-Invoice XML,Onaylı E-Belge XML'i,press_tr
+Private UBL XML of the approved e-invoice.,Onaylı e-belgenin özel UBL XML dosyası.,press_tr
+E-Invoice,E-Fatura,press_tr
+E-Archive,E-Arşiv Fatura,press_tr
+Pending,Bekliyor,press_tr
+Approved,Onaylandı,press_tr
+Rejected,Reddedildi,press_tr
+Cancelled,İptal edildi,press_tr

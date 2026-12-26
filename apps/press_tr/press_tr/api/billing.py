@@ -9,6 +9,13 @@ CC-P173: a team owner or admin starts a plan payment and reads its status.
   of another team gets the same answer as a payment that does not exist.
 
 iyzico's own page asks for the card. The server never receives or stores card data.
+
+CC-P212: the e-invoice result of a Press invoice (``press_tr.e_invoice``).
+
+- ``record_e_invoice_result`` is called by the operations site over the private network. The
+  HMAC signature over the timestamp and the raw body is the only credential.
+- ``download_e_invoice_pdf`` gives a team owner or admin the approved e-invoice PDF of an invoice
+  of the own team.
 """
 
 import json
@@ -18,7 +25,7 @@ from urllib.parse import urlsplit
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from press_tr import iyzico, plans
+from press_tr import e_invoice, iyzico, plans
 from press_tr.api import rate_limit_namespace
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"
@@ -33,6 +40,9 @@ CHECKOUT_LIMIT_SECONDS = 3600
 # The panel asks for the status until the payment ends.
 STATUS_LIMIT = 600
 STATUS_LIMIT_SECONDS = 3600
+INVOICE_PDF_FIELDS = {"invoice"}
+PDF_LIMIT = 120
+PDF_LIMIT_SECONDS = 3600
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -145,3 +155,28 @@ def panel_address() -> str:
 	if not isinstance(panel, str) or urlsplit(panel).scheme != "https" or not urlsplit(panel).hostname:
 		raise iyzico.IyzicoUnavailableError(frappe._("Card payment is not set up.", context="press_tr"))
 	return panel.rstrip("/")
+
+
+# CC-P212: the operations site calls this over the private network. It carries no Press session.
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=120, seconds=60)
+def record_e_invoice_result() -> dict:
+	"""Write the signed e-invoice result of one invoice. A wrong or missing signature gets 401."""
+	return e_invoice.record_result(
+		frappe.request.get_data(cache=True, as_text=False),
+		frappe.get_request_header(e_invoice.TIMESTAMP_HEADER),
+		frappe.get_request_header(e_invoice.SIGNATURE_HEADER),
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def download_e_invoice_pdf(invoice: str) -> None:
+	"""CC-P212: send the approved e-invoice PDF of one invoice of the caller's own team."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team = team_admin(INVOICE_PDF_FIELDS)
+	limit_user_requests("press_tr.api.billing.download_e_invoice_pdf", PDF_LIMIT, PDF_LIMIT_SECONDS)
+	content = e_invoice.approved_pdf(invoice, team.name)
+	frappe.local.response["filename"] = f"{invoice}.pdf"
+	frappe.local.response["filecontent"] = content
+	frappe.local.response["type"] = "download"

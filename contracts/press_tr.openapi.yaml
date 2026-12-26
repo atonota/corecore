@@ -358,6 +358,136 @@ paths:
           description: The team has no payment with this conversation_id.
         "429":
           description: The user reached the status read limit.
+  /api/method/press_tr.api.billing.record_e_invoice_result:
+    post:
+      operationId: recordEInvoiceResult
+      summary: Write the signed e-invoice result of one Press invoice.
+      description: The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.
+      security: []
+      parameters:
+        - name: X-PTR-Timestamp
+          in: header
+          required: true
+          description: Unix time of the request in seconds.
+          schema:
+            type: string
+            pattern: "^[0-9]{1,12}$"
+        - name: X-PTR-Signature
+          in: header
+          required: true
+          description: Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, e_invoice_type, ettn, gib_status]
+              properties:
+                invoice:
+                  type: string
+                  maxLength: 140
+                  description: The name of the Press Invoice record.
+                e_invoice_type:
+                  type: string
+                  enum: [E-Invoice, E-Archive]
+                ettn:
+                  type: string
+                  format: uuid
+                  description: The unique e-invoice number (ETTN) of the document.
+                gib_status:
+                  type: string
+                  enum: [Pending, Approved, Rejected, Cancelled]
+                pdf:
+                  type: [string, "null"]
+                  contentEncoding: base64
+                  description: The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.
+                xml:
+                  type: [string, "null"]
+                  contentEncoding: base64
+                  description: The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.
+      responses:
+        "200":
+          description: The result is on the invoice, including a repeated result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invoice, ettn, gib_status, changed]
+                    properties:
+                      invoice:
+                        type: string
+                      ettn:
+                        type: string
+                        format: uuid
+                      gib_status:
+                        type: string
+                        enum: [Pending, Approved, Rejected, Cancelled]
+                      changed:
+                        type: boolean
+                        description: False when the invoice already had this result.
+        "401":
+          description: The signature or the timestamp is missing, wrong or too old. The invoice does not change.
+        "404":
+          description: The invoice does not exist.
+        "409":
+          description: The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.
+        "422":
+          description: The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.
+        "429":
+          description: E-invoice result request limit reached.
+        "503":
+          description: The press_e_invoice_result_secret setting is missing or shorter than 32 characters.
+  /api/method/press_tr.api.billing.download_e_invoice_pdf:
+    post:
+      x-frappe-original: [billing.invoice_pdf]
+      operationId: downloadEInvoicePdf
+      summary: Download the approved e-invoice PDF of an invoice of your team.
+      description: The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice]
+              properties:
+                invoice:
+                  type: string
+                  maxLength: 140
+                  description: The name of the Press Invoice record.
+      responses:
+        "200":
+          description: The approved e-invoice PDF. The file name is the invoice name.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "404":
+          description: The team has no invoice with an approved e-invoice under this name.
+        "429":
+          description: The user reached the PDF download limit.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
