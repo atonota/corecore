@@ -260,6 +260,10 @@ paths:
                       format: uri
                 amount:
                   description: Ignored. Press always uses the price of the Site Plan record.
+                store_card:
+                  type: boolean
+                  default: true
+                  description: Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.
       responses:
         "200":
           description: The iyzico payment form of this request number.
@@ -358,6 +362,101 @@ paths:
           description: The team has no payment with this conversation_id.
         "429":
           description: The user reached the status read limit.
+  /api/method/press_tr.api.billing.list_stored_cards:
+    post:
+      x-frappe-original: [billing.list_stored_cards]
+      operationId: listStoredCards
+      summary: List the stored card identifiers of your team.
+      description: The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stored card identifiers of the caller's team.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [cards]
+                    properties:
+                      cards:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [card]
+                          properties:
+                            card:
+                              type: string
+                              description: Name of the PTR Iyzico Stored Card record.
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "429":
+          description: The user reached the stored card list limit.
+  /api/method/press_tr.api.billing.delete_stored_card:
+    post:
+      x-frappe-original: [billing.delete_stored_card]
+      operationId: deleteStoredCard
+      summary: Delete one stored card of your team.
+      description: The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [card]
+              properties:
+                card:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the PTR Iyzico Stored Card record to remove.
+      responses:
+        "200":
+          description: The stored card was deleted at iyzico and removed from Press.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [card, deleted]
+                    properties:
+                      card:
+                        type: string
+                        description: Name of the PTR Iyzico Stored Card record.
+                      deleted:
+                        const: true
+        "403":
+          description: A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.
+        "429":
+          description: The user reached the stored card deletion limit.
+        "503":
+          description: Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam

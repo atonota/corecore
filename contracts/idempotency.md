@@ -246,6 +246,8 @@ Takım sahibi ya da takım yöneticisi plan ödemesini `press_tr.api.billing.sta
 
 Takım sahibi ya da takım yöneticisi ödemenin son durumunu `press_tr.api.billing.get_checkout_status` ucuyla okur. Bu uç bir şey değiştirmez. Başka bir takımın ödemesi bilinmeyen ödeme gibi 404 kodu alır.
 
+Ödeme formu varsayılan olarak kart saklama seçeneğiyle açılır (CC-P206). Müşteri kartı saklamayı seçip ödemeyi tamamladığında sunucu `cardUserKey` ve `cardToken` değerlerini `PTR Iyzico Stored Card` kaydına yazar ve takımın `payment_mode` alanını `Card` yapar. Kart numarası ve güvenlik kodu hiçbir zaman alınmaz ve saklanmaz. Takım sahibi ya da takım yöneticisi saklı kartları `press_tr.api.billing.list_stored_cards` ile listeler ve `press_tr.api.billing.delete_stored_card` ile hem iyzico'dan hem yerel kayıttan kaldırır.
+
 SA-11 gereği fatura alanları geçişte bir kez yazılır. Bu alanlar `transaction_amount`, `transaction_net`, `transaction_fee`, `exchange_rate` ve `amount_paid` alanlarıdır. Tekrar bildirimi bu alanları yeniden yazmaz.
 
 ## 9. Banka havalesi
@@ -280,6 +282,8 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: planları görme | `press.api.site.get_plans` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: ödemeyi başlatma | `press_tr.api.billing.start_plan_checkout` | yeni kayıt | evet | gerekir | gerekmez | var |
 | Plan satın alma: ödeme durumunu görme | `press_tr.api.billing.get_checkout_status` | okuma | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: saklı kartları görme | `press_tr.api.billing.list_stored_cards` | okuma | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: saklı kartı silme | `press_tr.api.billing.delete_stored_card` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
