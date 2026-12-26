@@ -29,6 +29,11 @@ paths:
         Tools come from the `ai_tools` registry. The server lists only the tools the user's roles may see.
         A list is empty when the app declares nothing.
 
+        `closed_apps` lists the installed modules the site has closed, sorted by name (CC-P271).
+        Each entry carries the reason, so the menu can tell why a module is missing.
+        `market_not_allowed`, `market_blocked` and `market_unknown` mean the market rule of the module refuses this tenant.
+        `closed_by_site` means a site owner closed the module and the market rule allows it.
+
         The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
         Only GET is accepted. The request has no parameters and no body.
         The limit is 120 requests per minute per signed-in user. Over the limit the server returns 429.
@@ -69,6 +74,8 @@ paths:
                             - {id: start, title: Getting started}
                           tools:
                             - {name: sample_list}
+                      closed_apps:
+                        - {name: payroll, reason: market_not_allowed}
         "401":
           description: The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`.
           content:
@@ -346,6 +353,18 @@ paths:
         When all modules are open, the server writes an empty list. It overrides a list in `common_site_config.json`.
         The server does not change or delete any record of the module. Opening the module again shows the same records.
         `frappe` and `platform_core` cannot be closed. An app that is not installed is refused.
+
+        Market rule (CC-P271): a module may declare `allowed_markets` and `blocked_markets` in its `app_module_markets` hook.
+        Example: `app_module_markets = {"allowed_markets": ["TR"], "blocked_markets": []}`. The codes are ISO 3166-1 alpha-2 codes.
+        Before the server opens a module, it reads the tenant's billing country (`billing_country` default)
+        and the tenant's market (`market` default) from the site.
+        A module without `allowed_markets` and `blocked_markets` opens in every market.
+        A module opens only when no tenant code is in `blocked_markets`.
+        With `allowed_markets`, at least one tenant code must be known and every known code must be in the list.
+        Otherwise the server refuses the request with 422 and `ModuleMarketError`. The module stays closed and nothing is written.
+        `module_market_error` in the response tells the reason and the codes the server compared.
+        Closing a module is never refused by the market rule.
+        The rule never opens a market. The `open_markets` setting of purchases is not read or changed.
         Only POST is accepted.
       x-yikici: false
       security:
@@ -387,6 +406,95 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "417":
           description: The `enabled` value is not true or false. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The market rule of the module refuses the tenant's billing country or market. The `exc_type` value is `ModuleMarketError`.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/FrappeError"}
+                  - type: object
+                    required: [module_market_error]
+                    properties:
+                      module_market_error: {$ref: "#/components/schemas/ModuleMarketError"}
+              examples:
+                refused:
+                  value:
+                    exc_type: ModuleMarketError
+                    module_market_error:
+                      code: ModuleMarketError
+                      module: payroll
+                      reason: market_not_allowed
+                      billing_country: DE
+                      market: null
+                      allowed_markets: [TR]
+                      blocked_markets: []
+  /api/method/platform_core.api.app_modules.preview_market_closures:
+    get:
+      tags: [modules]
+      operationId: previewAppModuleMarketClosures
+      summary: Lists the open modules whose market rule no longer allows the tenant (CC-P271).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The tenant's billing country or market may change after a module was opened.
+        The server reads the tenant's billing country and market again.
+        It checks every open installed module against its `app_module_markets` rule.
+        The response lists each open module that the rule now refuses, sorted by name.
+        `frappe`, `platform_core`, closed modules and modules without a rule are never listed.
+        This endpoint only reads. It closes nothing and writes nothing.
+        The site owner closes a listed module with `set_module_state`. The module keeps its records.
+        Only GET is accepted. The request has no parameters. The limit is 60 requests per minute per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The modules that would close under the market rule. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [read_only, billing_country, market, modules]
+                    properties:
+                      read_only: {type: boolean, const: true, description: The preview never changes the site.}
+                      billing_country: {type: [string, "null"], pattern: "^[A-Z]{2}$", description: Billing country of the tenant.}
+                      market: {type: [string, "null"], pattern: "^[A-Z]{2}$", description: Market of the tenant.}
+                      modules:
+                        type: array
+                        description: Open modules the market rule refuses, sorted by name.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [module, reason, allowed_markets, blocked_markets]
+                          properties:
+                            module: {type: string}
+                            reason: {type: string, enum: [market_not_allowed, market_blocked, market_unknown]}
+                            allowed_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
+                            blocked_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
+              examples:
+                payroll:
+                  value:
+                    message:
+                      read_only: true
+                      billing_country: DE
+                      market: null
+                      modules:
+                        - {module: payroll, reason: market_not_allowed, allowed_markets: [TR], blocked_markets: []}
+        "403":
+          description: No session or no System Manager role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -910,7 +1018,7 @@ components:
     Manifest:
       type: object
       additionalProperties: false
-      required: [version, apps]
+      required: [version, apps, closed_apps]
       properties:
         version:
           type: integer
@@ -920,6 +1028,35 @@ components:
           type: array
           description: Apps installed on the current site, sorted by name.
           items: {$ref: "#/components/schemas/AppModule"}
+        closed_apps:
+          type: array
+          description: Installed modules the site has closed, sorted by name, with the reason (CC-P271).
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, reason]
+            properties:
+              name: {type: string, description: Installed app name.}
+              reason:
+                type: string
+                enum: [closed_by_site, market_not_allowed, market_blocked, market_unknown]
+                description: |
+                  `market_not_allowed`: a tenant code is not in `allowed_markets`.
+                  `market_blocked`: a tenant code is in `blocked_markets`.
+                  `market_unknown`: the module has `allowed_markets` and the tenant has no billing country or market.
+                  `closed_by_site`: a site owner closed the module and the market rule allows it.
+    ModuleMarketError:
+      type: object
+      additionalProperties: false
+      required: [code, module, reason, billing_country, market, allowed_markets, blocked_markets]
+      properties:
+        code: {type: string, const: ModuleMarketError}
+        module: {type: string}
+        reason: {type: string, enum: [market_not_allowed, market_blocked, market_unknown]}
+        billing_country: {type: [string, "null"], pattern: "^[A-Z]{2}$"}
+        market: {type: [string, "null"], pattern: "^[A-Z]{2}$"}
+        allowed_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
+        blocked_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
     AppModule:
       type: object
       additionalProperties: false

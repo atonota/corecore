@@ -13,6 +13,7 @@ from platform_core.idempotency.write_guard import (
 	read_idempotency_header,
 	site_write_idempotency_service,
 )
+from platform_core.market_gate import ModuleMarketGate, module_market_gate
 from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
@@ -30,6 +31,7 @@ from platform_core.shell.app_modules import (
 	SystemClock,
 	UpgradeLedger,
 	closed_modules,
+	preview_market_closures as market_closure_preview,
 	set_state,
 )
 from platform_core.shell.approved_extensions import ApprovedExtensions, approved_extensions
@@ -47,9 +49,14 @@ def module_dispatcher() -> LocalModuleDispatcher:
 	return LocalModuleDispatcher(MonotonicClock())
 
 
+def market_gate() -> ModuleMarketGate:
+	"""Build the production market gate. It reads the tenant's billing country and market (CC-P271)."""
+	return module_market_gate()
+
+
 def manifest_service() -> AppManifestService:
-	"""Build the production manifest service with the real system clock."""
-	return AppManifestService(SystemClock())
+	"""Build the production manifest service with the real system clock and market gate."""
+	return AppManifestService(SystemClock(), market_gate())
 
 
 def write_idempotency_service() -> WriteIdempotencyService:
@@ -171,7 +178,17 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	require_session()
 	target = InstalledModule(module)
 	target.check_permission("configure")
-	return set_state(module, _flag(enabled))
+	return set_state(module, _flag(enabled), market_gate())
+
+
+# CC-P271: frappe.only_for limits this to the System Manager. It reads only and closes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def preview_market_closures() -> dict:
+	"""List the open modules whose market rule no longer allows the tenant. Read only. System Manager only."""
+	require_session()
+	frappe.only_for("System Manager")
+	return market_closure_preview(market_gate())
 
 
 # CC-55: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.

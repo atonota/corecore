@@ -172,6 +172,7 @@
       "platform_core.shell.app_modules.UpgradeLedger",
       "platform_core.shell.app_modules.SiteModuleRecords",
       "platform_core.shell.app_modules.closed_modules",
+      "platform_core.shell.app_modules.preview_market_closures",
       "platform_core.shell.app_modules.set_state",
       "platform_core.shell.approved_extensions.ApprovedExtensions",
       "platform_core.shell.approved_extensions.approved_extensions",

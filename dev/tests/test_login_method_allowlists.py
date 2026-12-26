@@ -226,6 +226,8 @@ EXPECTED = {
     "platform_core.api.app_modules.check_module_approval": ADMIN,
     # CC-63 removal preview. Only the System Manager reads it. It writes nothing.
     "platform_core.api.app_modules.preview_module_removal": ADMIN,
+    # CC-P271 market closure preview. Only the System Manager reads it. It writes nothing.
+    "platform_core.api.app_modules.preview_market_closures": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
     # CC-64 module upgrade. Only the System Manager runs it. It is not on the Website User list.
