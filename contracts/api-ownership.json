@@ -1857,6 +1857,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.get_checkout_status",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.billing.iyzico_webhook",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -1870,6 +1882,18 @@
     },
     {
       "endpoint": "press_tr.api.billing.reconcile_payments",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.billing.start_plan_checkout",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
       "owner_team": "press-tr",
@@ -2862,6 +2886,22 @@
     {
       "endpoint": "subscription.stop_renewal",
       "target": "press_tr.renewal.stop_renewal",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.start_plan_checkout",
+      "target": "press_tr.api.billing.start_plan_checkout",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.checkout_status",
+      "target": "press_tr.api.billing.get_checkout_status",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

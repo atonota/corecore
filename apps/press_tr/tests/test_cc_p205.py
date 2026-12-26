@@ -119,9 +119,9 @@ class MissingNotification(ReconcileCase):
 
 	def test_age_must_be_whole_minutes(self):
 		self.waiting_payment()
-		for value in ("0", "-5", "soon"):
-			with self.subTest(value=value), self.assertRaises(Exception):
-				self.billing.reconcile_payments(older_than_minutes=value)
+		for minutes in ("0", "-5", "soon"):
+			with self.subTest(minutes=minutes), self.assertRaises(Exception):
+				self.billing.reconcile_payments(older_than_minutes=minutes)
 		self.assertEqual(self.server.count(self.server.RETRIEVE), 0)
 
 

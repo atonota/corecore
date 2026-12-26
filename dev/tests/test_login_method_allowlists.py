@@ -152,6 +152,9 @@ EXPECTED = {
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # CC-P205: a System Manager reconciles the waiting iyzico payments. Desk only.
     "press_tr.api.billing.reconcile_payments": ADMIN,
+    # CC-P173: a team owner or admin starts a plan payment and reads its status.
+    "press_tr.api.billing.start_plan_checkout": PANEL,
+    "press_tr.api.billing.get_checkout_status": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,

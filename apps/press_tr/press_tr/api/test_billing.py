@@ -57,3 +57,46 @@ class ReconcilePaymentsAccessTests:
 
 		self.assertEqual(self.payments()[name]["status"], "Pending")
 		self.assertEqual(self.charges(), [])
+
+
+class PlanCheckoutAccessTests:
+	"""CC-P173: access tests of the plan checkout and the checkout status endpoints.
+
+	``tests/test_cc_p173.py`` runs these tests. The team check is the one of every team endpoint:
+	only a signed-in owner or admin of the team gets past it.
+	"""
+
+	def test_start_plan_checkout_guest_denied(self):
+		# A request without a team admin session opens no payment and never reaches iyzico.
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.start(plan=self.PLAN)
+
+		self.assertEqual(self.fake.committed.get(self.PAYMENT, {}), {})
+		self.assertEqual(self.server.calls, [])
+
+	def test_start_plan_checkout_foreign_data_denied(self):
+		# A team member who is not an admin cannot start a payment for the team.
+		self.customer.admin = False
+
+		with self.assertRaises(PermissionError):
+			self.start(plan=self.PLAN)
+
+		self.assertEqual(self.fake.committed.get(self.PAYMENT, {}), {})
+		self.assertEqual(self.server.calls, [])
+
+	def test_get_checkout_status_guest_denied(self):
+		form = self.start(plan=self.PLAN)
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.status(form["conversation_id"])
+
+	def test_get_checkout_status_foreign_data_denied(self):
+		# The admin of another team gets the same answer as for a payment that does not exist.
+		form = self.start(plan=self.PLAN)
+		self.customer.team = "team-b"
+
+		with self.assertRaises(self.fake_frappe.DoesNotExistError):
+			self.status(form["conversation_id"])
