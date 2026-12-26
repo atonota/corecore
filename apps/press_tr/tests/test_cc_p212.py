@@ -25,13 +25,16 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
+from iyzico_stubs import FakeFrappe, FakeIyzico, load, load_file
+from test_cc_p173 import FakeCustomer
+from test_iyzico_webhook import BASE_URL, CONF
+
 try:
 	import yaml
 except ImportError:  # The contract test needs PyYAML; dev/requirements-contract-tests.txt has it.
 	yaml = None
-from iyzico_stubs import FakeFrappe, FakeIyzico, load
-from test_cc_p173 import FakeCustomer
-from test_iyzico_webhook import BASE_URL, CONF
+
+EInvoiceAccessTests = load_file("press_tr/api/test_billing.py").EInvoiceAccessTests
 
 SIGNING_KEY = "operations-site-test-key-0123456789abcdef"
 INVOICE = "INV-2026-0001"
@@ -291,6 +294,25 @@ class UnsignedResultIsRefusedTest(EInvoiceResultCase):
 		with self.assertRaises(self.billing.e_invoice.ResultNotConfiguredError):
 			self.send(raw, signed_headers(raw))
 		self.assertEqual(self.invoice(), {"team": "team-a", "status": "Unpaid", "invoice_pdf": None})
+
+
+class Access(EInvoiceAccessTests, EInvoiceResultCase):
+	"""The endpoint access tests of ``press_tr/api/test_billing.py``."""
+
+	result_body = staticmethod(result_body)
+	signed_headers = staticmethod(signed_headers)
+
+	@property
+	def signature_error(self):
+		return self.billing.e_invoice.InvalidSignatureError
+
+	def approve(self):
+		raw = result_body()
+		self.send(raw, signed_headers(raw))
+
+	def assertInvoiceUnchanged(self):
+		self.assertEqual(self.invoice(), {"team": "team-a", "status": "Unpaid", "invoice_pdf": None})
+		self.assertNotIn("File", self.fake.committed)
 
 
 @unittest.skipIf(yaml is None, "Run with PyYAML installed")
