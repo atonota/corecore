@@ -1,0 +1,3 @@
+Contact: __SECURITY_CONTACT__
+Expires: 2027-12-25T00:00:00Z
+Preferred-Languages: tr, en

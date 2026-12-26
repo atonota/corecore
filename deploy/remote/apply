@@ -253,7 +253,7 @@ if [[ "$resume" == 0 ]]; then
     switch_link "releases/$id" "$pending"
     phase "$folder" preparing
     cp "$incoming"/{release.json,stack.yaml,stack.tenantless.yaml,edge.yaml,Caddyfile} "$folder/"
-    for name in edge.loopback.yaml Caddyfile.inner; do
+    for name in edge.loopback.yaml Caddyfile.inner security.txt; do
         [[ ! -f "$incoming/$name" ]] || cp "$incoming/$name" "$folder/"
     done
     cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
@@ -427,6 +427,17 @@ else
 fi
 
 # Edge proxy: one Caddy file per environment, then a reload without downtime.
+if [[ -f "$folder/security.txt" ]]; then
+    security_contact="$ATONOTA_SECURITY_CONTACT"
+    if [[ "$edge_mode" == public && -r "$ATONOTA_ETC/edge.env" ]]; then
+        security_contact="$(python3 -I "$here/settings.py" security-contact "$ATONOTA_ETC/edge.env" "$ATONOTA_SECURITY_CONTACT")"
+    fi
+    install -d -m 0755 "$ATONOTA_ROOT/web/$env" "$ATONOTA_ROOT/web/$env/.well-known"
+    python3 -I "$here/settings.py" render-security-txt "$folder/security.txt" "$security_contact" \
+        >"$ATONOTA_ROOT/web/$env/.well-known/security.txt.next"
+    chmod 0644 "$ATONOTA_ROOT/web/$env/.well-known/security.txt.next"
+    mv -T "$ATONOTA_ROOT/web/$env/.well-known/security.txt.next" "$ATONOTA_ROOT/web/$env/.well-known/security.txt"
+fi
 install -d -m 0755 "$edge_root/sites"
 cp "$folder/$edge_file" "$edge_root/edge.yaml"
 cp "$folder/$edge_config" "$edge_root/Caddyfile"

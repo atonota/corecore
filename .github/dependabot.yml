@@ -1,0 +1,35 @@
+# Dependency update rules for GitHub Actions, Python and npm packages (CC-P236, G-115).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "pip"
+    directories:
+      - "/apps/platform_core"
+      - "/apps/press_tr"
+      - "/apps/tr_localization"
+      - "/deploy/images"
+      - "/deploy/images/semgrep"
+      - "/deploy/jenkins"
+      - "/dev"
+      - "/dev/mobile_test_app"
+      - "/dev/press"
+      - "/dev/security"
+      - "/e2e/mcp_oauth"
+      - "/identity/account_api"
+      - "/identity/atonota_login"
+      - "/identity/identity_sync"
+      - "/libs/oidc_verify"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "npm"
+    directories:
+      - "/e2e"
+      - "/identity/keycloak/keycloakify"
+      - "/identity/keycloak/themes/identity/test"
+    schedule:
+      interval: "weekly"
