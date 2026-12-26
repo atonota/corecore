@@ -22,6 +22,8 @@ from datetime import date
 
 import frappe
 
+from platform_core.text_direction import with_root_direction
+
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
 OPEN_LANGUAGES = ("en", "tr")
@@ -336,7 +338,8 @@ class FrappeEmailChannel:
 		self._sendmail(
 			recipients=[recipient],
 			subject=subject,
-			message=message,
+			# CC-P275: the root of the body carries the direction of the email language.
+			message=with_root_direction(message, locale),
 			message_id=delivery_id,
 			email_headers={"Content-Language": locale},
 		)

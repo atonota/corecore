@@ -236,11 +236,13 @@ class InstallTests(unittest.TestCase):
         self.wkhtmltopdf.assert_not_called()
 
     def test_turkish_document_reaches_chrome_unchanged(self):
+        # Only the root gains the direction of the print language (CC-P275). The text stays whole.
+        rendered = ALLOWED_DOCUMENT.replace('<html lang="tr">', '<html dir="ltr" lang="tr">', 1)
         pdf_bytes = self.pdf.get_chrome_pdf("Standard", ALLOWED_DOCUMENT, {}, None, "chrome")
         self.assertEqual(pdf_bytes, b"%PDF-chrome")
-        self.chrome.assert_called_once_with("Standard", ALLOWED_DOCUMENT, {}, None, "chrome")
+        self.chrome.assert_called_once_with("Standard", rendered, {}, None, "chrome")
         self.assertEqual(self.pdf.get_pdf(ALLOWED_DOCUMENT, {"page-size": "A4"}), b"%PDF-wk")
-        self.wkhtmltopdf.assert_called_once_with(ALLOWED_DOCUMENT, {"page-size": "A4"})
+        self.wkhtmltopdf.assert_called_once_with(rendered, {"page-size": "A4"})
 
     def test_install_is_idempotent(self):
         chrome, pdf, reader = self.pdf.get_chrome_pdf, self.pdf.get_pdf, self.page.read_external_resource

@@ -23,6 +23,51 @@
       "required": ["line1", "city"]
     }
   },
+  "x-tax-id-rules": {
+    "description": "Tax number rules by billing country (CC-P291). A number that breaks the rule of its country gets invalid and the tax service is not called. A country without a rule goes straight to the tax service.",
+    "TR": {
+      "countries": ["TR"],
+      "service": "caller",
+      "formats": [
+        {"name": "VKN", "pattern": "^[0-9]{10}$", "check_digit": "Tax office number. For digit n from 1 to 9: t = (digit n + 10 - n) mod 10 and v = (t * 2^(10 - n)) mod 9. When t is not 0 and v is 0, v is 9. The tenth digit is (10 - (sum of v) mod 10) mod 10."},
+        {"name": "TCKN", "pattern": "^[1-9][0-9]{10}$", "check_digit": "Identity number. The tenth digit is ((sum of digits 1,3,5,7,9) * 7 - (sum of digits 2,4,6,8)) mod 10. The eleventh digit is the sum of the first ten digits mod 10."}
+      ]
+    },
+    "EU": {
+      "service": "vies",
+      "description": "VAT number of an EU country. Spaces, dots and hyphens are dropped and letters are made upper case. An optional prefix must be the VIES code of the billing country. Greece uses EL. The rest must match the pattern of the country. The VIES checker named in the site setting tax_id_vies_checker then checks the number. Without that setting the result is unavailable.",
+      "vies_codes": {"GR": "EL"},
+      "patterns": {
+        "AT": "^(?:U[0-9]{8})$",
+        "BE": "^(?:[01][0-9]{9})$",
+        "BG": "^(?:[0-9]{9,10})$",
+        "CY": "^(?:[0-9]{8}[A-Z])$",
+        "CZ": "^(?:[0-9]{8,10})$",
+        "DE": "^(?:[0-9]{9})$",
+        "DK": "^(?:[0-9]{8})$",
+        "EE": "^(?:[0-9]{9})$",
+        "ES": "^(?:[0-9A-Z][0-9]{7}[0-9A-Z])$",
+        "FI": "^(?:[0-9]{8})$",
+        "FR": "^(?:[0-9A-Z]{2}[0-9]{9})$",
+        "GR": "^(?:[0-9]{9})$",
+        "HR": "^(?:[0-9]{11})$",
+        "HU": "^(?:[0-9]{8})$",
+        "IE": "^(?:[0-9][0-9A-Z+*][0-9]{5}[A-Z]{1,2})$",
+        "IT": "^(?:[0-9]{11})$",
+        "LT": "^(?:[0-9]{9}|[0-9]{12})$",
+        "LU": "^(?:[0-9]{8})$",
+        "LV": "^(?:[0-9]{11})$",
+        "MT": "^(?:[0-9]{8})$",
+        "NL": "^(?:[0-9]{9}B[0-9]{2})$",
+        "PL": "^(?:[0-9]{10})$",
+        "PT": "^(?:[0-9]{9})$",
+        "RO": "^(?:[1-9][0-9]{1,9})$",
+        "SE": "^(?:[0-9]{10}01)$",
+        "SI": "^(?:[0-9]{8})$",
+        "SK": "^(?:[0-9]{10})$"
+      }
+    }
+  },
   "$defs": {
     "party": {
       "type": "object",
@@ -70,7 +115,7 @@
       "properties": {
         "result": {
           "enum": ["valid", "invalid", "unavailable"],
-          "description": "valid: the service confirmed the number. invalid: the service rejected the number. unavailable: the service did not answer, so nothing is known."
+          "description": "valid: the service confirmed the number. invalid: the format or check digit rule of the billing country in x-tax-id-rules rejected the number before any service call, or the service rejected the number. unavailable: the number passed the format rule but the service did not answer or is not set up, so nothing is known."
         },
         "checked_at": {"type": "string", "format": "date-time"},
         "billing_country": {"type": "string", "pattern": "^[A-Z]{2}$"}

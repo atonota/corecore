@@ -43,6 +43,9 @@ FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS keycloak-base
 FROM ${NODE_IMAGE} AS node-runtime
 
 FROM ${MAVEN_IMAGE} AS theme-build
+# Maven Central answers 429 to busy build hosts. Maven reads Google's mirror of Maven Central
+# (keycloakify/maven-settings.xml), checks every checksum, and waits and tries again up to ten times.
+ENV MAVEN_ARGS="--settings /theme/maven-settings.xml -C -Daether.connector.http.retryHandler.count=10 -Daether.connector.http.retryHandler.interval=10000 -Daether.connector.http.retryHandler.intervalMax=60000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503"
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
