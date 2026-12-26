@@ -1542,3 +1542,5 @@ Module event listener failed: {0},Modül olayı dinleyicisi hata verdi: {0},plat
 Panel cache generation update failed,Panel önbellek sürümü güncellenemedi,platform_core.shell
 Discovery rule of {0} is not valid: {1},{0} uygulamasının keşif kuralı geçersiz: {1},platform_core.shell
 Review the webhook delivery,Bildirim teslimini inceleyin,platform_core.sdk
+Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
+Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
