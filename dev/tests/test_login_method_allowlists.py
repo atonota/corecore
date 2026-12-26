@@ -242,6 +242,10 @@ EXPECTED = {
     "platform_core.api.customization.list_workspaces": PANEL,
     "platform_core.api.customization.set_workspace_layout": PANEL,
     "platform_core.api.customization.reset_workspace_layout": PANEL,
+    # CC-P304 tenant terms. Only System Manager and Tenant Admin pass `require_manager`.
+    "platform_core.api.customization.list_term_overrides": PANEL,
+    "platform_core.api.customization.set_term_override": PANEL,
+    "platform_core.api.customization.remove_term_override": PANEL,
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,

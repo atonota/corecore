@@ -1575,3 +1575,13 @@ Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Not saved,Kaydedilmedi,platform_core.terms
+A critical message cannot get another text.,Önemli bir iletinin metni değiştirilemez.,platform_core.terms
+Enter the source text.,Kaynak metni girin.,platform_core.terms
+Enter the translated text.,Yeni metni girin.,platform_core.terms
+Send every text of the term as plain text.,Terimin her metnini düz yazı olarak gönderin.,platform_core.terms
+A text of the term can have at most {0} characters.,Terimin bir metni en çok {0} karakter olabilir.,platform_core.terms
+The language {0} is not open on this site.,{0} dili bu sitede açık değil.,platform_core.terms
+A language can have at most {0} terms.,Bir dilde en çok {0} terim olabilir.,platform_core.terms
+The term has no text of its own.,Terimin size ait bir metni yok.,platform_core.terms
+A text of the term cannot contain the characters < > or &.,Terimin metninde < > ve & işaretleri olamaz.,platform_core.terms

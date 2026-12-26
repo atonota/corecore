@@ -19,6 +19,7 @@ from platform_core.shell.cache import (
 )
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
+from platform_core.shell.term_overrides import site_terms
 
 BOOTSTRAP_CACHE_SECONDS = 60
 
@@ -192,6 +193,9 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 		"languages": enabled_languages(),
 		# The brand of this site only. The record's save retires cached responses.
 		"branding": site_branding(),
+		# CC-P304: the tenant's own terms of this language and their version. A saved term retires
+		# cached responses, so the next bootstrap carries it without a build.
+		"terms": site_terms(language),
 		"workspaces": [
 			{
 				"name": page["name"],
@@ -232,13 +236,14 @@ def workspace_target_allowed(page: dict, context) -> bool:
 
 
 def compact_bootstrap(payload: dict) -> dict:
-	"""Keep identity, formatting, locale, languages and brand without returning a broken navigation tree."""
+	"""Keep identity, formatting, locale, languages, brand and terms without a broken navigation tree."""
 	summary = {
 		"user": {**payload["user"], "roles": []},
 		"formatting": payload["formatting"],
 		"locale": payload["locale"],
 		"languages": payload["languages"],
 		"branding": payload["branding"],
+		"terms": payload["terms"],
 		"installed_apps": [],
 		"workspaces": [],
 		"sidebars": [],
