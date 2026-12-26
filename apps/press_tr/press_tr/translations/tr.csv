@@ -933,3 +933,7 @@ Your card payment did not go through,Kartınızdan ödeme alınamadı,press_tr
 "We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.","{1} numaralı fatura için kayıtlı kartınızdan {0} TL alamadık. Ödemeyi yeniden deneyeceğiz. Ödemeyi fatura sayfasından da yapabilirsiniz.",press_tr
 Invoice,Fatura,PTR Iyzico Payment Record
 Press invoice this charge collects from the stored card. Empty for a checkout payment.,Bu ödeme kayıtlı karttan bu Press faturasını tahsil eder. Ödeme formuyla yapılan ödemede boş kalır.,PTR Iyzico Payment Record
+Operator Issuer,Operatör kimlik sunucusu,Support Access
+Verified Keycloak issuer URL of the support operator who opened this request.,Bu isteği açan destek operatörünün doğrulanmış Keycloak kimlik sunucusu adresi.,Support Access
+Operator Subject,Operatör kimliği,Support Access
+Verified permanent Keycloak subject identifier of the support operator who opened this request.,Bu isteği açan destek operatörünün doğrulanmış kalıcı Keycloak kullanıcı kimliği.,Support Access

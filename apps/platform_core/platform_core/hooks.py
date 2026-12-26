@@ -198,6 +198,8 @@ ai_write_closed_doctypes = [
 	"PLT Quota Counter",
 	# CC-P216: a consent record changes only through the consent endpoints, which write the audit history.
 	"PLT Consent Preference",
+	# CC-P229: support session audit records are immutable and written only by support_session.
+	"PLT Support Session",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
