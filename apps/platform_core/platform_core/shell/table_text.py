@@ -142,7 +142,7 @@ class TextEncodingDetector:
 				continue
 			by_text[text] = EncodingCandidate(encoding, text, self.score(text))
 		order = {encoding: index for index, encoding in enumerate(self.candidates)}
-		return sorted(by_text.values(), key=lambda item: (-item.score, order[item.encoding]))
+		return sorted(by_text.values(), key=lambda candidate: (-candidate.score, order[candidate.encoding]))
 
 	@staticmethod
 	def _decode_or_none(content: bytes, encoding: str) -> str | None:
@@ -212,12 +212,12 @@ class MojibakeRepair:
 		self._byte_of: dict[str, int] = {}
 		# Latin-1 first, then the extra letters of the Windows code pages.
 		for encoding in ("latin-1", "cp1252", "cp1254"):
-			for value in range(256):
+			for byte_value in range(256):
 				try:
-					char = bytes((value,)).decode(encoding)
+					char = bytes((byte_value,)).decode(encoding)
 				except UnicodeDecodeError:
 					continue
-				self._byte_of.setdefault(char, value)
+				self._byte_of.setdefault(char, byte_value)
 
 	def repair(self, text: str) -> str:
 		"""The repaired text, or the same text when nothing looks double encoded."""
@@ -234,10 +234,10 @@ class MojibakeRepair:
 	def _once(self, text: str) -> str | None:
 		raw = bytearray()
 		for char in text:
-			value = self._byte_of.get(char)
-			if value is None:
+			byte_value = self._byte_of.get(char)
+			if byte_value is None:
 				return None
-			raw.append(value)
+			raw.append(byte_value)
 		try:
 			return raw.decode("utf-8")
 		except UnicodeDecodeError:
@@ -272,10 +272,10 @@ _TAG_SHAPE = re.compile(r"[A-Za-z]{1,8}(?:[-_][A-Za-z0-9]{1,8})*", re.ASCII)
 class LanguageTagRepair:
 	"""Turns a language code into its BCP 47 form, for example `iw_IL` into `he-IL`."""
 
-	def repair(self, value: str) -> str:
-		if not _TAG_SHAPE.fullmatch(value):
-			return value
-		tag = value.replace("_", "-").lower()
+	def repair(self, code: str) -> str:
+		if not _TAG_SHAPE.fullmatch(code):
+			return code
+		tag = code.replace("_", "-").lower()
 		if tag in LEGACY_LANGUAGE_TAGS:
 			return LEGACY_LANGUAGE_TAGS[tag]
 		language, *rest = tag.split("-")

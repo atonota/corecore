@@ -225,17 +225,17 @@ class TablePreview:
 		self, row: int, column: str | None, raw: str, header: str | None, language: bool = False
 	) -> str:
 		"""The repaired cell text. Each change is listed as a suggestion."""
-		value = raw
-		repaired = self.mojibake.repair(value)
-		if repaired != value:
-			self._suggest(row, column if header is None else repaired, "mojibake", value, repaired)
-			value = repaired
+		cell_text = raw
+		repaired = self.mojibake.repair(cell_text)
+		if repaired != cell_text:
+			self._suggest(row, column if header is None else repaired, "mojibake", cell_text, repaired)
+			cell_text = repaired
 		if language:
-			tag = self.language_tags.repair(value)
-			if tag != value:
-				self._suggest(row, column, "language_tag", value, tag)
-				value = tag
-		return value
+			tag = self.language_tags.repair(cell_text)
+			if tag != cell_text:
+				self._suggest(row, column, "language_tag", cell_text, tag)
+				cell_text = tag
+		return cell_text
 
 	def _suggest(self, row: int, column: str | None, kind: str, original: str, suggested: str) -> None:
 		self._suggestions.append(

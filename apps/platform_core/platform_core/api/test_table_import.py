@@ -167,12 +167,12 @@ class TestTableImportEndpoint(IntegrationTestCase):
 
 	def test_windows_1254_bytes_are_detected_over_the_request_path(self):
 		"""CC-P331: the file bytes are sent in base64. A guest gets 403 for bytes too."""
-		data = base64.b64encode("Subject;Quantity\nŞule ağacı;2\n".encode("cp1254")).decode("ascii")  # noqa: RUF001
+		encoded_file = base64.b64encode("Subject;Quantity\nŞule ağacı;2\n".encode("cp1254")).decode("ascii")  # noqa: RUF001
 
-		guest = self.preview(get_test_client(use_cookies=False), None, content_base64=data)
+		guest = self.preview(get_test_client(use_cookies=False), None, content_base64=encoded_file)
 		self.assertEqual(guest.status_code, 403)
 
-		response = self.preview(self.login(IMPORTER), None, content_base64=data)
+		response = self.preview(self.login(IMPORTER), None, content_base64=encoded_file)
 		self.assertEqual(response.status_code, 200)
 		preview = response.json["message"]
 		self.assertTrue(preview["valid"])

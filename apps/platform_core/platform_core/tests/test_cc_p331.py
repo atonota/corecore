@@ -115,20 +115,20 @@ class SiteStandIn:
 		test.assertEqual(set(calls), {"exists"})
 
 
-def as_base64(data: bytes) -> str:
-	return base64.b64encode(data).decode("ascii")
+def as_base64(file_bytes: bytes) -> str:
+	return base64.b64encode(file_bytes).decode("ascii")
 
 
 class TestCCP331Acceptance(unittest.TestCase):
 	def test_cc_p331_a_windows_1254_file_shows_turkish_letters(self):
 		site = SiteStandIn(self, "ccp331.kodlama@example.test")
 		text = "Code;Name;City\nK-001;Şule Doğan;Muğla\nK-002;Ağah Şen;Şanlıurfa\n"
-		data = text.encode("cp1254")
+		file_bytes = text.encode("cp1254")
 		# The bytes are not UTF-8, so a reader that assumes UTF-8 would fail.
 		with self.assertRaises(UnicodeDecodeError):
-			data.decode("utf-8")
+			file_bytes.decode("utf-8")
 
-		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(data))
+		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(file_bytes))
 
 		self.assertEqual(preview["errors"], [])
 		self.assertTrue(preview["valid"])
@@ -148,9 +148,9 @@ class TestCCP331Acceptance(unittest.TestCase):
 
 	def test_cc_p331_b_double_encoded_city_is_repaired_and_listed(self):
 		site = SiteStandIn(self, "ccp331.onarim@example.test")
-		data = "Code,City\nK-101,Ä°stanbul\nK-102,Ankara\n".encode()
+		file_bytes = "Code,City\nK-101,Ä°stanbul\nK-102,Ankara\n".encode()
 
-		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(data))
+		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(file_bytes))
 
 		self.assertTrue(preview["valid"])
 		self.assertEqual(preview["rows"][0]["values"]["city"], "İstanbul")
@@ -172,9 +172,9 @@ class TestCCP331Acceptance(unittest.TestCase):
 
 	def test_cc_p331_c_legacy_language_code_becomes_bcp47(self):
 		site = SiteStandIn(self, "ccp331.dil@example.test")
-		data = b"Code,Language\nK-201,iw\nK-202,in\nK-203,tr\n"
+		file_bytes = b"Code,Language\nK-201,iw\nK-202,in\nK-203,tr\n"
 
-		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(data))
+		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(file_bytes))
 
 		self.assertTrue(preview["valid"])
 		self.assertEqual([row["values"]["language"] for row in preview["rows"]], ["he", "id", "tr"])
@@ -191,9 +191,9 @@ class TestCCP331Acceptance(unittest.TestCase):
 class TestCCP331Endpoint(unittest.TestCase):
 	def test_uncertain_encoding_shows_candidates_and_is_not_valid(self):
 		site = SiteStandIn(self, "ccp331.belirsiz@example.test")
-		data = "Code,Name\nK-301,山田太郎\n".encode("shift_jis")
+		file_bytes = "Code,Name\nK-301,山田太郎\n".encode("shift_jis")
 
-		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(data))
+		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(file_bytes))
 
 		self.assertFalse(preview["encoding"]["certain"])
 		names = [candidate["encoding"] for candidate in preview["encoding"]["candidates"]]
@@ -206,10 +206,10 @@ class TestCCP331Endpoint(unittest.TestCase):
 
 	def test_chosen_encoding_is_used(self):
 		SiteStandIn(self, "ccp331.secim@example.test")
-		data = "Code,Name\nK-302,山田太郎\n".encode("shift_jis")
+		file_bytes = "Code,Name\nK-302,山田太郎\n".encode("shift_jis")
 
 		preview = table_import_api.preview_table(
-			DOCTYPE, content_base64=as_base64(data), encoding="Shift_JIS"
+			DOCTYPE, content_base64=as_base64(file_bytes), encoding="Shift_JIS"
 		)
 
 		self.assertTrue(preview["valid"])
@@ -219,9 +219,9 @@ class TestCCP331Endpoint(unittest.TestCase):
 
 	def test_ebcdic_file_with_mainframe_line_ends(self):
 		SiteStandIn(self, "ccp331.ebcdic@example.test")
-		data = "Code;City\x85K-401;Iğdır\x85".encode("cp1026")
+		file_bytes = "Code;City\x85K-401;Iğdır\x85".encode("cp1026")
 
-		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(data))
+		preview = table_import_api.preview_table(DOCTYPE, content_base64=as_base64(file_bytes))
 
 		self.assertEqual(preview["encoding"]["name"], "cp1026")
 		self.assertEqual(preview["rows"][0]["values"], {"contact_code": "K-401", "city": "Iğdır"})
