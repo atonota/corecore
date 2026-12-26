@@ -1137,6 +1137,15 @@
       "evidence": "Needs a human session with CSRF; agent tokens are refused (docstring). No panel call."
     },
     {
+      "route": "/api/method/platform_core.identity.enterprise_sync.active_memberships",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only. The operator reads it by hand for atonota-login compare-memberships (CC-P183). No panel call."
+    },
+    {
       "route": "/api/method/platform_core.identity.login_policy.custom",
       "methods": [
         "GET",

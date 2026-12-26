@@ -2328,6 +2328,72 @@ paths:
         "401":
           $ref: "#/components/responses/OturumBitti"
 
+  /platform_core.identity.enterprise_sync.active_memberships:
+    get:
+      tags: [atonota-login]
+      operationId: listActiveOrganizationMemberships
+      summary: Lists the active organisation memberships for the membership comparison (CC-P183).
+      description: |
+        Keycloak organisation membership and the `PLT Organization Membership` record are kept apart.
+        No source is the master yet. That decision waits in AJA-392.
+        The `atonota-login compare-memberships` command compares the two sources. It reads this list.
+
+        The endpoint gives every active membership of the site. Each member names the Keycloak organisation id,
+        the Keycloak user id (`subject`) and the membership record name. The `subject` is null when the member
+        has no identity link of the platform realm yet. The answer holds no e-mail.
+        `organizations` names every organisation of the site, also one whose memberships all ended.
+
+        Only the `System Manager` role may call the endpoint. Any other caller gets 403 and `PermissionError`.
+        A guest gets 403 too. The endpoint only reads. It writes no record and does not reach Keycloak.
+        The hand-started command `bench --site <site> export-organization-memberships --path <file>` writes the same list to a file.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The active memberships of the site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [organizations, members]
+                    properties:
+                      organizations:
+                        type: array
+                        description: Keycloak organisation ids of the site, sorted.
+                        items: {type: string, minLength: 1}
+                      members:
+                        type: array
+                        description: One row per active membership.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [organization, subject, membership]
+                          properties:
+                            organization: {type: string, minLength: 1, description: Keycloak organisation id.}
+                            subject: {type: [string, "null"], description: Keycloak user id. Null without an identity link.}
+                            membership: {type: string, minLength: 1, description: Name of the membership record.}
+              examples:
+                one-difference:
+                  value:
+                    message:
+                      organizations: ["1a2b3c4d-0000-4000-8000-0000000183aa"]
+                      members:
+                        - {organization: "1a2b3c4d-0000-4000-8000-0000000183aa", subject: "6f1c2a9e-0d4b-4c8e-9a51-0000000183a2", membership: "MEM-A-0002"}
+                        - {organization: "1a2b3c4d-0000-4000-8000-0000000183aa", subject: null, membership: "MEM-A-0003"}
+        "403":
+          description: Guest or no `System Manager` role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+
   /platform_core.identity.login_policy.reset_password:
     post:
       tags: [yerel-giris-kapisi]
