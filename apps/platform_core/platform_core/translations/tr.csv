@@ -1573,3 +1573,36 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+PLT Reseller Commission Rate,Bayi Komisyon Oranı,DocType
+Effective From,Geçerlilik Başlangıcı,PLT Reseller Commission Rate
+Commission Rate,Komisyon Oranı,PLT Reseller Commission Rate
+Decision Note,Karar Notu,PLT Reseller Commission Rate
+PLT Reseller Commission Entry,Bayi Hakediş Satırı,DocType
+Entry Key,Satır Anahtarı,PLT Reseller Commission Entry
+Reseller Tenant,Bayi Sitesi,PLT Reseller Commission Entry
+Customer Tenant,Müşteri Sitesi,PLT Reseller Commission Entry
+Invoice Number,Fatura Numarası,PLT Reseller Commission Entry
+Entry Type,Satır Türü,PLT Reseller Commission Entry
+Earned,Kazanılan,PLT Reseller Commission Entry
+Reversal,Geri Alma,PLT Reseller Commission Entry
+Currency,Para Birimi,PLT Reseller Commission Entry
+Net Amount,Vergisiz Net Tutar,PLT Reseller Commission Entry
+Commission Rate,Komisyon Oranı,PLT Reseller Commission Entry
+Commission Amount,Hakediş Tutarı,PLT Reseller Commission Entry
+Occurred On,İşlem Tarihi,PLT Reseller Commission Entry
+Payment Reference,Ödeme Referansı,PLT Reseller Commission Entry
+A recorded commission rate cannot be modified.,Kaydedilen komisyon oranı değiştirilemez.,platform_core.reseller
+A recorded commission rate cannot be renamed.,Kaydedilen komisyon oranı yeniden adlandırılamaz.,platform_core.reseller
+A recorded commission rate cannot be deleted.,Kaydedilen komisyon oranı silinemez.,platform_core.reseller
+A recorded commission entry cannot be modified.,Kaydedilen hakediş satırı değiştirilemez.,platform_core.reseller
+A recorded commission entry cannot be renamed.,Kaydedilen hakediş satırı yeniden adlandırılamaz.,platform_core.reseller
+A recorded commission entry cannot be deleted.,Kaydedilen hakediş satırı silinemez.,platform_core.reseller
+No earned commission entry exists for this invoice.,Bu fatura için kazanılmış bir hakediş satırı bulunmuyor.,platform_core.reseller
+No reseller commission rate is configured for the payment date.,Ödeme tarihi için tanımlı bir bayi komisyon oranı bulunmuyor.,platform_core.reseller
+This invoice commission has already been reversed.,Bu faturanın hakedişi zaten geri alındı.,platform_core.reseller
+Commission rate must be between 0.00 and 100.00.,Komisyon oranı 0.00 ile 100.00 arasında olmalıdır.,platform_core.reseller
+Invoice net amount must be greater than zero.,Faturanın vergisiz net tutarı sıfırdan büyük olmalıdır.,platform_core.reseller
+Invoice number is already recorded with different payment values.,Bu fatura numarası farklı ödeme bilgileriyle zaten kaydedilmiş.,platform_core.reseller
+Refund net amount must be greater than zero.,İade edilen vergisiz net tutar sıfırdan büyük olmalıdır.,platform_core.reseller
+Refund net amount exceeds the remaining unreversed invoice net amount.,İade edilen net tutar faturanın kalan tutarını aşıyor.,platform_core.reseller
+Refund reference was already used with a different refund amount.,Bu iade referansı daha önce farklı bir tutarla kullanıldı.,platform_core.reseller

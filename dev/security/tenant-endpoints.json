@@ -1065,6 +1065,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/reseller-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.reseller.list_commissions",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P340). Requires Reseller Admin role and scopes commission rows to the serving reseller site. Contract: contracts/platform_core-reseller.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.list_customers",
       "methods": [
         "GET"
@@ -1074,6 +1083,24 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/reseller-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.reseller.record_invoice_refund",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Platform Operator in Desk only (CC-P340). Claws back earned commission at the invoice's frozen rate. Contract: contracts/platform_core-reseller.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.reseller.record_paid_invoice",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Platform Operator in Desk only (CC-P340). Writes an earned commission entry for a linked customer's paid tax-exclusive invoice. Contract: contracts/platform_core-reseller.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.request_customer",
       "methods": [
         "POST"
@@ -1081,6 +1108,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/reseller-client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.reseller.set_commission_rate",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Platform Operator in Desk only (CC-P340). Records a new dated reseller commission percentage without altering earlier rows. Contract: contracts/platform_core-reseller.openapi.yaml."
     },
     {
       "route": "/api/method/platform_core.api.shell.get_bootstrap",
