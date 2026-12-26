@@ -83,13 +83,21 @@ def source_files(app_dir: Path) -> list[Path]:
     return files
 
 
-def resolve_notification_locale(recipient: str | None, tenant: str | None) -> str:
+def resolve_notification_locale(
+    recipient: str | None, tenant: str | None, *, department: str | None = None, system: str | None = None
+) -> str:
     """Executable form of the notification language rule in the contract.
 
     The order comes from locales.json. A value counts only when its language is open.
     """
     locales = load(LOCALES)
-    values = {"recipient": recipient, "tenant": tenant, "default": locales["default_locale"]}
+    values = {
+        "recipient": recipient,
+        "department": department,
+        "tenant": tenant,
+        "system": system,
+        "default": locales["default_locale"],
+    }
     for source in locales["notification_locale_order"]:
         candidate = values[source]
         if candidate and candidate.split("-")[0] in locales["open_languages"]:
@@ -250,7 +258,9 @@ class CriticalMessagesTest(unittest.TestCase):
 
 class NotificationLocaleTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual(load(LOCALES)["notification_locale_order"], ["recipient", "tenant", "default"])
+        self.assertEqual(
+            load(LOCALES)["notification_locale_order"], ["recipient", "department", "tenant", "system", "default"]
+        )
 
     def test_recipient_language_wins(self):
         self.assertEqual(resolve_notification_locale("tr", "en-GB"), "tr")
@@ -265,6 +275,10 @@ class NotificationLocaleTest(unittest.TestCase):
     def test_closed_language_is_skipped(self):
         self.assertEqual(resolve_notification_locale("de", "tr"), "tr")
         self.assertEqual(resolve_notification_locale("de", "fr"), "en-GB")
+
+    def test_department_comes_before_tenant_and_system_before_default(self):
+        self.assertEqual(resolve_notification_locale(None, "en-GB", department="tr-TR"), "tr-TR")
+        self.assertEqual(resolve_notification_locale(None, None, system="tr"), "tr")
 
 
 class TermsAcceptanceTest(unittest.TestCase):

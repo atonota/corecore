@@ -67,10 +67,16 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `notification_locale_order` alanındadır:
 
 1. Önce alıcının kendi dili seçilir. Alanın adı `recipient` olur.
-2. Alıcının dili boşsa kiracının dili seçilir. Alanın adı `tenant` olur.
-3. İkisi de boşsa `en-GB` seçilir.
+2. Alıcının dili boşsa bölümün dili seçilir. Alanın adı `department` olur. Bu dili bir uygulama `locale_layer_resolvers` kancasıyla verir. Çekirdek bu katmanı boş bırakır.
+3. Bölümün dili de boşsa kiracının dili seçilir. Alanın adı `tenant` olur. Kiracının dili `System Settings.language` alanındadır.
+4. Kiracının dili de boşsa sistemin dili seçilir. Alanın adı `system` olur. Sistemin dili site ayarındaki `default_language` anahtarındadır.
+5. Hepsi boşsa `en-GB` seçilir.
 
 Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `de` ise bu adım atlanır. Sonra kiracının dili denenir.
+
+Gönderenin oturumundaki dil e-postanın dilini seçmez.
+
+Seçilen dilden bir yedek dil zinciri çıkar. Zincir CLDR üst dil kuralını izler. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur. Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
 
 Bu kural e-postaya ve uygulama bildirimine uygulanır. Tarih ve sayı da seçilen dilin biçimiyle yazılır. Örneğin Türkçe kullanıcıya giden e-postada tarih Türkçe yazılır.
 

@@ -36,6 +36,7 @@ SCHEMA_KEYWORDS = {
 	"properties",
 	"additionalProperties",
 	"items",
+	"minItems",
 	"maxItems",
 	"maxProperties",
 	"uniqueItems",
@@ -82,6 +83,8 @@ def matches(value, schema, components):
 				return False
 	if isinstance(value, list):
 		if "maxItems" in schema and len(value) > schema["maxItems"]:
+			return False
+		if "minItems" in schema and len(value) < schema["minItems"]:
 			return False
 		if "items" in schema and not all(matches(item, schema["items"], components) for item in value):
 			return False
@@ -164,6 +167,7 @@ LOCALE_FIELDS = {
 	"density_hint",
 	"selected_market",
 	"open_markets",
+	"fallback_chain",
 }
 # German interface, Turkish billing address and euro prices in the same session.
 LOCALE_MIXED = {
@@ -179,6 +183,7 @@ LOCALE_MIXED = {
 	"density_hint": "comfortable",
 	"selected_market": "TR",
 	"open_markets": ["TR"],
+	"fallback_chain": ["de-DE", "de", "en-GB"],
 }
 # The user and the tenant have no settings.
 LOCALE_EMPTY = {
@@ -194,6 +199,7 @@ LOCALE_EMPTY = {
 	"density_hint": "comfortable",
 	"selected_market": "TR",
 	"open_markets": ["TR"],
+	"fallback_chain": ["en-GB", "en-001", "en"],
 }
 
 
@@ -222,6 +228,7 @@ class TestLocaleContract(unittest.TestCase):
 		self.assertEqual(properties["language"]["default"], "en")
 		self.assertEqual(properties["region"]["default"], "GB")
 		self.assertEqual(properties["measurement_system"]["default"], "metric")
+		self.assertEqual(properties["fallback_chain"]["default"], ["en-GB", "en-001", "en"])
 		self.assertEqual(properties["text_direction"]["default"], "ltr")
 		self.assertEqual(properties["density_hint"]["default"], "comfortable")
 		self.assertIsNone(properties["transaction_currency"]["default"])
@@ -249,6 +256,9 @@ class TestLocaleContract(unittest.TestCase):
 			("selected_market", "tr"),
 			("open_markets", ["TR", "TR"]),
 			("open_markets", "TR"),
+			("fallback_chain", []),
+			("fallback_chain", ["de-AT", "de-AT"]),
+			("fallback_chain", ["de_AT"]),
 		):
 			self.assertFalse(
 				self.valid("Locale", {**LOCALE_MIXED, name: invalid_setting}), (name, invalid_setting)

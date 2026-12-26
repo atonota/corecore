@@ -238,16 +238,17 @@ class TestLabelLanguageOrder(LabelSandbox):
 			"CC159 Key Catalog Sample",
 			[{"fieldname": "due_date", "fieldtype": "Data", "label": "cc159.label.due_date"}],
 		)
+		# The fallback chain of tr-TR is tr-TR, tr, en-GB (CC-P268). The raw key in tr-TR is skipped.
 		catalogs = {
-			"tr": {"cc159.label.due_date": "cc159.label.due_date"},
-			"de": {"cc159.label.due_date": "Fällig"},
+			"tr-TR": {"cc159.label.due_date": "cc159.label.due_date"},
+			"tr": {"cc159.label.due_date": "Vade Tarihi"},
 		}
 
 		schema = self.call(
 			meta, user="cc159-e@example.test", user_language="tr-TR", company_language="de", catalogs=catalogs
 		)
 
-		self.assertEqual(self.labels(schema), {"due_date": "Fällig"})
+		self.assertEqual(self.labels(schema), {"due_date": "Vade Tarihi"})
 
 	def test_language_named_by_the_request_comes_first(self):
 		meta = FakeMeta(

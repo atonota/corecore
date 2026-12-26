@@ -5,8 +5,12 @@
 The rule is in contracts/locale-and-notifications.md, section 3 (AJA-1776):
 
 1. The recipient's own language (`User.language`).
-2. The tenant language (`System Settings.language`) when the recipient has none.
-3. en-GB when both are empty (Decision 44).
+2. The department language from the `locale_layer_resolvers` hook (CC-P268).
+3. The tenant language (`System Settings.language`).
+4. The system language (`default_language` in the site configuration).
+5. en-GB when all are empty (Decision 44).
+
+`platform_core.locale_chain.resolve_locale_chain` applies this order for labels too.
 
 A value counts only when its language is open. For example `de` is skipped.
 The sender's language never chooses the email language.
@@ -22,13 +26,14 @@ from datetime import date
 
 import frappe
 
+from platform_core.locale_chain import resolve_locale_chain
 from platform_core.text_direction import with_root_direction
 
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
 OPEN_LANGUAGES = ("en", "tr")
 DEFAULT_LOCALE = "en-GB"
-LOCALE_ORDER = ("recipient", "tenant", "default")
+LOCALE_ORDER = ("recipient", "department", "tenant", "system", "default")
 
 MONTHS = {
 	"en": (
@@ -116,11 +121,12 @@ def format_date(day: date, locale: str) -> str:
 
 
 def recipient_locale(recipient: str) -> str:
-	"""The email language of a user, chosen by the contract order."""
-	return choose_locale(
-		frappe.db.get_value("User", recipient, "language"),
-		frappe.db.get_single_value("System Settings", "language"),
-	)
+	"""The email language of a user, chosen by the contract order (CC-P268).
+
+	It is the same chain as the labels: recipient, department, tenant, system, en-GB. The sender's
+	session is not a layer here. A closed language in any layer is skipped.
+	"""
+	return resolve_locale_chain(recipient, site=frappe, with_session=False, check_all=True).language_tag
 
 
 def message_id(event_key: str, recipient: str) -> str:

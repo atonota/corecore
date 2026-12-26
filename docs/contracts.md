@@ -412,6 +412,7 @@ Her değer ayrı bir alandadır. İstemci bir alanı başka bir alandan çıkarm
 | `density_hint` | Metin. Değer `comfortable` ya da `compact` olur. | `compact` | `comfortable` |
 | `selected_market` | Metin ya da `null`. İki büyük harfli pazar kodu. | `TR` | `open_markets` listesinin ilk öğesi |
 | `open_markets` | Metin listesi. Öğeler tekrar etmez. | `["TR"]` | `["TR"]` |
+| `fallback_chain` | Metin listesi. Öğeler BCP 47 dil etiketidir. | `["de-AT", "de", "en-GB"]` | `["en-GB", "en-001", "en"]` |
 
 Alanların kuralları şunlardır:
 
@@ -428,6 +429,20 @@ Alanların kuralları şunlardır:
 - `trend_colors` alanı grafikteki artış ve azalış rengidir. Bölge karar verir. Önce kullanıcının ülkesine, sonra dil etiketinin bölgesine bakılır. `CN`, `JP` ve `KR` bölgelerinde artış kırmızı olur. Öteki bölgelerde artış yeşil olur. İstemci yönü yalnız renkle göstermez. Örneğin ok ya da işaret de ekler.
 - `density_hint` alanı ekran yoğunluğu önerisidir. Kullanıcının seçimi önce gelir. Seçim yoksa bölgenin varsayılanı kullanılır. `CN`, `JP` ve `KR` bölgelerinde değer `compact` olur. Öteki bölgelerde değer `comfortable` olur. İstemci bu öneri için yazıyı küçültmez.
 - Ürün sahibi pazar listesini henüz ilan etmedi. Liste gelene kadar yalnız `TR` pazarı açıktır.
+
+Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şöyledir:
+
+1. Oturum. İstek dili `_lang` alanıyla adlandırır.
+2. Kullanıcı. Değer `User.language` alanındadır.
+3. Bölüm. Bir uygulama bu katmanı `locale_layer_resolvers` kancasıyla ekler. Çekirdek bu katmanı boş bırakır.
+4. Kiracı. Değer `System Settings.language` alanındadır.
+5. Sistem. Değer site ayarındaki `default_language` anahtarındadır.
+6. Hiçbir katmanda dil yoksa sunucu `en-GB` yazar.
+
+Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `de-AT` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
+
+- `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
+- Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 
