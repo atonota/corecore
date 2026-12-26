@@ -1572,3 +1572,13 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+You can only read or change your own profile.,Yalnız kendi profilinizi okuyabilir ve değiştirebilirsiniz.,platform_core.identity
+The e-mail address cannot be changed here. Change it on the account page.,E-posta adresi burada değişmez. Adresi hesap sayfasında değiştirin.,platform_core.identity
+Send at least one profile field.,En az bir profil alanı gönderin.,platform_core.identity
+The first name is required and has at most 140 characters.,Ad zorunludur. Ad en çok 140 karakter olabilir.,platform_core.identity
+The last name has at most 140 characters.,Soyadı en çok 140 karakter olabilir.,platform_core.identity
+The profile image must be a file uploaded to this site.,Profil resmi bu siteye yüklenmiş bir dosya olmalıdır.,platform_core.identity
+This language is not open.,Bu dil açık değil.,platform_core.identity
+This time zone is not known.,Bu saat dilimi bilinmiyor.,platform_core.identity
+Send at least one notification setting.,En az bir bildirim ayarı gönderin.,platform_core.identity
+A notification setting is true or false.,Bildirim ayarı yalnız açık ya da kapalı olabilir.,platform_core.identity

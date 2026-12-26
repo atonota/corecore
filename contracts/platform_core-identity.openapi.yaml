@@ -1141,6 +1141,291 @@ paths:
         "429":
           $ref: "#/components/responses/IstekSiniri"
 
+  /platform_core.api.profile.get_my_profile:
+    get:
+      tags: [login]
+      operationId: getMyProfile
+      summary: Reads the signed-in user's own profile.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        The reply carries the name, the profile image, the language and the time zone.
+        The e-mail is read only. Keycloak owns it.
+        `account_url` is Keycloak's account page. Passwords and sessions change only there.
+        The reply carries `Cache-Control: private, no-store`. The limit is 120 requests per minute per user.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: user
+          in: query
+          required: false
+          description: Optional. Only the session user's own name is accepted. Another name returns 403.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The profile of the session user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [user, email, first_name, last_name, full_name, user_image, language, time_zone, account_url]
+                    additionalProperties: false
+                    properties:
+                      user: {type: string}
+                      email:
+                        type: string
+                        description: Read only. Keycloak owns the e-mail.
+                      first_name: {type: string}
+                      last_name: {type: [string, "null"]}
+                      full_name: {type: string}
+                      user_image: {type: [string, "null"]}
+                      language: {type: [string, "null"]}
+                      time_zone: {type: [string, "null"]}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.profile.update_my_profile:
+    post:
+      tags: [login]
+      operationId: updateMyProfile
+      summary: Changes the signed-in user's own name, profile image, language and time zone.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        The checks run in this order: session, person, fields. So another person's profile is 403, never 400.
+        Only five fields change: `first_name`, `last_name`, `user_image`, `language` and `time_zone`.
+        Send at least one of them. A missing field keeps its value.
+        An `email` field returns 400 and `EmailChangeNotAllowed`. The e-mail changes only in Keycloak.
+        Nothing is saved when one field is refused.
+        `language` must be an open language of `contracts/locales.json`, for example `tr` or `en-GB`.
+        `time_zone` must be an IANA time zone name, for example `Europe/Istanbul`.
+        `user_image` is a file address of this site that starts with `/files/` or `/private/files/`. An empty value removes it.
+        The reply has the `get_my_profile` shape.
+        The limit is 30 requests per minute per user.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                user:
+                  type: string
+                  description: Optional. Only the session user's own name is accepted. Another name returns 403.
+                first_name: {type: string, minLength: 1, maxLength: 140, description: First name. Required to be non-empty when sent.}
+                last_name: {type: [string, "null"], maxLength: 140, description: Last name. An empty value removes it.}
+                user_image: {type: [string, "null"], maxLength: 1000, description: File address of this site. An empty value removes it.}
+                language: {type: string, description: An open language, for example `tr`.}
+                time_zone: {type: string, description: An IANA time zone, for example `Europe/Istanbul`.}
+      responses:
+        "200":
+          description: The profile is saved. The reply is the new profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [user, email, first_name, last_name, full_name, user_image, language, time_zone, account_url]
+                    additionalProperties: false
+                    properties:
+                      user: {type: string}
+                      email:
+                        type: string
+                        description: Read only. Keycloak owns the e-mail.
+                      first_name: {type: string}
+                      last_name: {type: [string, "null"]}
+                      full_name: {type: string}
+                      user_image: {type: [string, "null"]}
+                      language: {type: [string, "null"]}
+                      time_zone: {type: [string, "null"]}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: |
+            A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+            An `email` field gives `EmailChangeNotAllowed`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.profile.get_my_notification_settings:
+    get:
+      tags: [login]
+      operationId: getMyNotificationSettings
+      summary: Reads the signed-in user's own notification settings.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        The switches are Frappe's `Notification Settings` of the user. An unset switch counts as on.
+        A new user has no record yet. Frappe creates it with its defaults on the first read.
+        The reply carries `Cache-Control: private, no-store`. The limit is 120 requests per minute per user.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: user
+          in: query
+          required: false
+          description: Optional. Only the session user's own name is accepted. Another name returns 403.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The notification switches of the session user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, enable_email_notifications, enable_email_mention, enable_email_assignment, enable_email_threads_on_assigned_document, enable_email_event_reminders, enable_email_share, account_url]
+                    additionalProperties: false
+                    properties:
+                      enabled: {type: boolean}
+                      enable_email_notifications: {type: boolean}
+                      enable_email_mention: {type: boolean}
+                      enable_email_assignment: {type: boolean}
+                      enable_email_threads_on_assigned_document: {type: boolean}
+                      enable_email_event_reminders: {type: boolean}
+                      enable_email_share: {type: boolean}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.profile.update_my_notification_settings:
+    post:
+      tags: [login]
+      operationId: updateMyNotificationSettings
+      summary: Changes the signed-in user's own notification settings.
+      description: |
+        The source is requirement G-99 and the task CC-P245.
+        The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session. A `user` value that names another person returns 403.
+        Send at least one switch. Each value is `true` or `false`. A missing switch keeps its value.
+        Nothing is saved when one value is refused.
+        The reply has the `get_my_notification_settings` shape.
+        The limit is 30 requests per minute per user.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                user:
+                  type: string
+                  description: Optional. Only the session user's own name is accepted. Another name returns 403.
+                enabled: {type: boolean, description: "Frappe Notification Settings switch `enabled`."}
+                enable_email_notifications: {type: boolean, description: "Frappe Notification Settings switch `enable_email_notifications`."}
+                enable_email_mention: {type: boolean, description: "Frappe Notification Settings switch `enable_email_mention`."}
+                enable_email_assignment: {type: boolean, description: "Frappe Notification Settings switch `enable_email_assignment`."}
+                enable_email_threads_on_assigned_document: {type: boolean, description: "Frappe Notification Settings switch `enable_email_threads_on_assigned_document`."}
+                enable_email_event_reminders: {type: boolean, description: "Frappe Notification Settings switch `enable_email_event_reminders`."}
+                enable_email_share: {type: boolean, description: "Frappe Notification Settings switch `enable_email_share`."}
+      responses:
+        "200":
+          description: The settings are saved. The reply is the new settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, enable_email_notifications, enable_email_mention, enable_email_assignment, enable_email_threads_on_assigned_document, enable_email_event_reminders, enable_email_share, account_url]
+                    additionalProperties: false
+                    properties:
+                      enabled: {type: boolean}
+                      enable_email_notifications: {type: boolean}
+                      enable_email_mention: {type: boolean}
+                      enable_email_assignment: {type: boolean}
+                      enable_email_threads_on_assigned_document: {type: boolean}
+                      enable_email_event_reminders: {type: boolean}
+                      enable_email_share: {type: boolean}
+                      account_url:
+                        type: [string, "null"]
+                        description: Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings.
+        "400":
+          description: A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+            Another person's profile is always 403, even when other fields are wrong too.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.api.auth.setup_keycloak_login:
     post:
       tags: [setup]

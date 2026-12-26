@@ -1047,6 +1047,42 @@
       "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.profile.get_my_profile",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.profile.update_my_profile",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.profile.get_my_notification_settings",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.profile.update_my_notification_settings",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
