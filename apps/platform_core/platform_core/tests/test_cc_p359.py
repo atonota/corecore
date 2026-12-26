@@ -19,7 +19,10 @@ import importlib
 import importlib.util
 import json
 import sys
+import re
+import traceback
 import types
+import uuid
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -86,6 +89,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		whitelist=decorator,
 		_=lambda text, context=None: text,
 		throw=_throw,
+		msgprint=lambda *_args, **_kwargs: None,
 		PermissionError=_PermissionError,
 		ValidationError=_ValidationError,
 		conf={},
@@ -162,6 +166,13 @@ class FakePress:
 				return _Answer(403, {"exc_type": "PermissionError"})
 			return _Answer(200, None, content=b"%PDF-1.7 own invoice", content_type="application/pdf")
 		if method == "press.saas.api.billing.create_payment_intent_for_buying_credits":
+			amount = (json or {}).get("amount")
+			if type(amount) not in (int, float):
+				# Press compares and multiplies the amount, so a text fails there with a server error.
+				return _Answer(500, {"exc_type": "TypeError"})
+			if amount < 5:
+				# Press refuses an amount below the unpaid total with a ValidationError.
+				return _Answer(417, {"exc_type": "ValidationError"})
 			return _Answer(200, {"message": {"client_secret": "pi_secret_test", "publishable_key": "pk_test", "extra": "x"}})
 		if method == "press.saas.api.site.get_plans":
 			return _Answer(200, {"message": [{"name": "plan-basic", "plan_title": "Basic", "price_usd": 10, "internal": "x"}]})
@@ -172,12 +183,85 @@ class FakePress:
 		return _Answer(404, {"exc_type": "DoesNotExistError"})
 
 
+NEW_KEY = object()
+UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+
+class _KeyMissingError(_ValidationError):
+	http_status_code = 400
+
+
+class _KeyReusedError(_ValidationError):
+	http_status_code = 422
+
+
+class FakeRecord:
+	"""Stands in for the inserted "PLT Payment Start" record. The secret sits in a password field."""
+
+	def __init__(self, data: dict) -> None:
+		self.data = dict(data)
+		self.inserted = False
+
+	def insert(self, ignore_permissions=False):
+		self.inserted = True
+		return self
+
+	def get_password(self, fieldname):
+		return self.data[fieldname]
+
+	def __getattr__(self, name):
+		try:
+			return self.__dict__["data"][name]
+		except KeyError:
+			raise AttributeError(name) from None
+
+
+class FakeIdempotencyLayer:
+	"""Stands in for `platform_core.idempotency.core`. Its own bench tests cover the database rows.
+
+	It keeps the contract rules this endpoint relies on: a lowercase UUID 4 key is required, the
+	scope is organization, account, endpoint and key, and a repeat with the same body replays.
+	"""
+
+	def __init__(self) -> None:
+		self.key = None
+		self.rows: dict = {}
+		self.scopes: list = []
+
+	def request_key(self):
+		return self.key
+
+	def request_body(self, args, kwargs):
+		return {"args": list(args), **kwargs}
+
+	def default_organization(self):
+		return OWN_SITE
+
+	def run(self, *, endpoint, key, payload, create_record, organization, account, render):
+		if not isinstance(key, str) or not UUID4.fullmatch(key):
+			raise _KeyMissingError("Something went wrong. Reload the page.")
+		scope = (organization, account, endpoint, key)
+		self.scopes.append(scope)
+		digest = json.dumps(payload, sort_keys=True, default=str)
+		if scope in self.rows:
+			first_digest, record = self.rows[scope]
+			if first_digest != digest:
+				raise _KeyReusedError("This request was already sent with other values.")
+			return render(record)
+		record = create_record()
+		self.rows[scope] = (digest, record)
+		return render(record)
+
+
 class CCP359Test(unittest.TestCase):
 	def setUp(self) -> None:
 		self.site_membership, self.billing = _load_modules()
 		self.press = FakePress()
 		self.response: dict = {}
 		self.response_headers: dict = {}
+		self.messages: list = []
+		self.layer = FakeIdempotencyLayer()
+		self.billing_payments = self.billing.PaymentStarts
 
 	def _frappe(self, caller: str, conf: dict | None = None) -> SimpleNamespace:
 		members = {ADMIN: ["Tenant Admin"], MEMBER: ["Employee"]}
@@ -206,12 +290,18 @@ class CCP359Test(unittest.TestCase):
 			get_roles=lambda user=None: members.get(user or caller, []),
 			_=lambda text, context=None: text,
 			throw=_throw,
+			msgprint=lambda text, **_kwargs: self.messages.append(text),
+			get_doc=lambda data: FakeRecord(data),
 			PermissionError=_PermissionError,
 			ValidationError=_ValidationError,
 		)
 
-	def _call(self, caller: str, endpoint: str, *, conf: dict | None = None, http_post=None, **kwargs):
+	def _call(
+		self, caller: str, endpoint: str, *, conf: dict | None = None, http_post=None, key=NEW_KEY, **kwargs
+	):
 		fake = self._frappe(caller, conf)
+		# A new click sends a new key. A retry passes the same key again.
+		self.layer.key = str(uuid.uuid4()) if key is NEW_KEY else key
 		requests_module = SimpleNamespace(
 			post=http_post or self.press, RequestException=_RequestException, Timeout=_Timeout
 		)
@@ -219,6 +309,7 @@ class CCP359Test(unittest.TestCase):
 			patch.object(self.site_membership, "frappe", fake),
 			patch.object(self.billing, "frappe", fake),
 			patch.object(self.billing, "requests", requests_module),
+			patch.object(self.billing, "PaymentStarts", lambda: self.billing_payments(layer=self.layer)),
 		):
 			return getattr(self.billing, endpoint)(**kwargs)
 
@@ -281,7 +372,8 @@ class CCP359Test(unittest.TestCase):
 		"""CC-P359-B: the administrator is allowed. A member may still read the plans."""
 		answer = self._call(ADMIN, "start_payment", amount="250.00")
 		self.assertEqual(answer, {"client_secret": "pi_secret_test", "publishable_key": "pk_test"})
-		self.assertEqual(self.press.calls[-1]["json"], {"amount": "250.00"})
+		self.assertEqual(self.press.calls[-1]["json"], {"amount": 250.0})
+		self.assertEqual(self._call(ADMIN, "start_payment", amount=99.5)["client_secret"], "pi_secret_test")
 		for amount in ("0", "-5", "1.234", "abc", "10000000", None):
 			with self.subTest(amount=amount), self.assertRaises(_ValidationError):
 				self._call(ADMIN, "start_payment", amount=amount)
@@ -324,6 +416,97 @@ class CCP359Test(unittest.TestCase):
 					self.assertEqual(failed.exception.http_status_code, 503)
 					self.assertIn("billing service", str(failed.exception))
 					self.assertNotIn("filecontent", self.response)
+
+	def test_payment_start_runs_once_per_idempotency_key(self) -> None:
+		"""CC-P359-B: a repeated click with the same key opens one intent (contracts/idempotency.md)."""
+		key = str(uuid.uuid4())
+		first = self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		again = self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		self.assertEqual(first, again)
+		self.assertEqual(len(self.press.calls), 1)
+		record = next(iter(self.layer.rows.values()))[1]
+		self.assertTrue(record.inserted)
+		self.assertEqual(record.doctype, "PLT Payment Start")
+		self.assertEqual(record.amount, 250.0)
+		self.assertEqual(self.layer.scopes[0], (OWN_SITE, ADMIN, "platform_core.api.billing.start_payment", key))
+		with self.assertRaises(_KeyReusedError):
+			self._call(ADMIN, "start_payment", amount="300.00", key=key)
+		self.assertEqual(len(self.press.calls), 1)
+		for missing in (None, "", "NOT-A-UUID", key.upper()):
+			with self.subTest(key=missing), self.assertRaises(_KeyMissingError):
+				self._call(ADMIN, "start_payment", amount="250.00", key=missing)
+		self.assertEqual(len(self.press.calls), 1)
+
+	def test_member_is_refused_before_the_idempotency_layer(self) -> None:
+		"""CC-P359-B: a known key does not let a member replay the administrator's answer."""
+		key = str(uuid.uuid4())
+		self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		with self.assertRaises(_PermissionError):
+			self._call(MEMBER, "start_payment", amount="250.00", key=key)
+		self.assertEqual(len(self.layer.scopes), 1)
+
+	def test_payment_start_uses_the_shared_layer_interface(self) -> None:
+		"""The fake layer must not drift from the real one: the names this module calls exist there."""
+		import ast
+
+		source = (PACKAGE / "idempotency" / "core.py").read_text(encoding="utf-8")
+		functions = {node.name: node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)}
+		for name in ("run", "request_key", "request_body", "default_organization"):
+			self.assertIn(name, functions)
+		run_arguments = {argument.arg for argument in functions["run"].args.kwonlyargs}
+		self.assertEqual(
+			run_arguments,
+			{"endpoint", "key", "payload", "create_record", "organization", "account", "render"},
+		)
+		doctype = json.loads(
+			(PACKAGE / "idempotency" / "doctype" / "plt_payment_start" / "plt_payment_start.json").read_text(
+				encoding="utf-8"
+			)
+		)
+		fields = {field["fieldname"]: field["fieldtype"] for field in doctype["fields"]}
+		self.assertEqual(fields["client_secret"], "Password")
+		self.assertTrue(all(permission.get("if_owner") for permission in doctype["permissions"]))
+
+	def test_press_refusing_the_amount_gives_a_clear_validation_error(self) -> None:
+		"""CC-P359-C: Press refuses the payment. The user learns that, not "try again later"."""
+		with self.assertRaises(_ValidationError) as refused:
+			self._call(ADMIN, "start_payment", amount="1")
+		self.assertNotIsInstance(refused.exception, self.billing.BillingServiceUnavailableError)
+		self.assertIn("could not be started", str(refused.exception))
+
+	def test_failures_never_carry_the_site_secret(self) -> None:
+		"""CC-P359-C: an error record holds frame locals in developer mode. No frame holds the secret."""
+
+		def timeout(*_args, **_kwargs):
+			raise _Timeout("Press did not answer")
+
+		cases = (
+			("list_invoices", {"http_post": timeout}, self.billing.BillingServiceUnavailableError),
+			("list_invoices", {"http_post": lambda *_a, **_k: _Answer(502, None, content=b"")}, self.billing.BillingServiceUnavailableError),
+			("download_invoice_pdf", {"invoice": "INV-FOREIGN-1"}, _PermissionError),
+			("start_payment", {"amount": "1"}, _ValidationError),
+		)
+		for endpoint, kwargs, kind in cases:
+			with self.subTest(endpoint=endpoint, kind=kind.__name__):
+				# Not assertRaises: it clears the frame locals this test reads.
+				error = None
+				try:
+					self._call(ADMIN, endpoint, **kwargs)
+				except kind as raised:
+					error = raised
+				self.assertIsInstance(error, kind)
+				self.assertIsNone(error.__cause__)
+				self.assertIsNone(error.__context__)
+				self.assertTrue(error.skip_error_log)
+				self.assertIn(str(error), self.messages)
+				product_frames = [
+					frame
+					for frame, _line in traceback.walk_tb(error.__traceback__)
+					if frame.f_code.co_filename == self.billing.__file__
+				]
+				self.assertTrue(product_frames)
+				for frame in product_frames:
+					self.assertNotIn(OWN_SECRET, repr(frame.f_locals))
 
 	def test_pdf_answer_that_is_not_a_pdf_is_not_passed_on(self) -> None:
 		"""CC-P359-C: an answer that is not a PDF is an error, not a document."""

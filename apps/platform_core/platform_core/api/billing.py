@@ -54,6 +54,8 @@ INVOICE_FIELDS = (
 	"payment_mode",
 )
 PAYMENT_METHOD_FIELDS = ("name", "brand", "last_4", "expiry_month", "expiry_year", "is_default")
+PAYMENT_START_DOCTYPE = "PLT Payment Start"
+START_PAYMENT_ENDPOINT = "platform_core.api.billing.start_payment"
 ENDPOINTS = (
 	"list_plans",
 	"start_payment",
@@ -78,25 +80,43 @@ class PressRefusedError(Exception):
 	"""Press refused the request for this team, for example an invoice of another team."""
 
 
+class PressRejectedError(Exception):
+	"""Press answered 417: it did not accept the request, for example the amount of a payment."""
+
+
 def _text(raw: Any) -> str:
 	return raw.strip() if isinstance(raw, str) else ""
 
 
+def _fail(kind: type[BaseException], text: str) -> None:
+	"""Raise `kind` with a fixed text and no chained error.
+
+	Callers raise it outside any `except` block. The Press client frame holds the site secret. In
+	developer mode Frappe stores an error record with the values of local variables, so no failure
+	of this module may carry that frame. The error record is skipped for the same reason.
+	"""
+	error = kind(text)
+	error.skip_error_log = True
+	frappe.msgprint(text, indicator="red")
+	raise error from None
+
+
 def _unavailable() -> None:
-	frappe.throw(
-		frappe._(
-			"The billing service is not reachable. Try again later.",
-			context=TRANSLATION_CONTEXT,
-		),
+	_fail(
 		BillingServiceUnavailableError,
+		frappe._("The billing service is not reachable. Try again later.", context=TRANSLATION_CONTEXT),
 	)
 
 
 def _refused() -> None:
-	frappe.throw(
-		frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+	_fail(
 		frappe.PermissionError,
+		frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
 	)
+
+
+def _invalid(text: str) -> None:
+	_fail(frappe.ValidationError, text)
 
 
 class PressBillingClient:
@@ -114,8 +134,8 @@ class PressBillingClient:
 		# Looked up per call, so the module's `requests` stays the only network path.
 		self._http_post = http_post or (lambda *args, **kwargs: requests.post(*args, **kwargs))
 
-	def _base_url(self, conf: Mapping[str, Any]) -> str | None:
-		base = _text(conf.get(BASE_URL_SETTING))
+	def _base_url(self) -> str | None:
+		base = _text(self._conf_reader().get(BASE_URL_SETTING))
 		parsed = urlsplit(base)
 		if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
 			return None
@@ -124,24 +144,27 @@ class PressBillingClient:
 		return base.rstrip("/")
 
 	def _post(self, method: str, payload: Mapping[str, Any]):
-		conf = self._conf_reader()
-		base = self._base_url(conf)
-		secret = _text(conf.get(SECRET_SETTING))
+		base = self._base_url()
 		site = self._site_reader()
-		if not base or not secret or not site:
+		if not base or not site or not _text(self._conf_reader().get(SECRET_SETTING)):
 			raise PressUnreachableError("Press is not set up for this site.")
+		answered = True
 		try:
 			response = self._http_post(
 				f"{base}/api/method/{method}",
 				json=dict(payload),
-				headers={"X-Site": site, "X-Site-Token": secret},
+				headers={"X-Site": site, "X-Site-Token": _text(self._conf_reader().get(SECRET_SETTING))},
 				timeout=PRESS_TIMEOUT_SECONDS,
 				allow_redirects=False,
 			)
-		except requests.RequestException as error:
-			raise PressUnreachableError("Press did not answer.") from error
+		except requests.RequestException:
+			answered = False
+		if not answered:
+			raise PressUnreachableError("Press did not answer.")
 		if response.status_code in (403, 404):
 			raise PressRefusedError(method)
+		if response.status_code == 417:
+			raise PressRejectedError(method)
 		if response.status_code != 200:
 			raise PressUnreachableError(f"Press answered {response.status_code}.")
 		return response
@@ -150,8 +173,8 @@ class PressBillingClient:
 		response = self._post(method, payload)
 		try:
 			body = response.json()
-		except ValueError as error:
-			raise PressUnreachableError("Press sent an answer that is not JSON.") from error
+		except ValueError:
+			body = None
 		if not isinstance(body, Mapping) or "message" not in body:
 			raise PressUnreachableError("Press sent an answer without a message.")
 		return body["message"]
@@ -209,8 +232,10 @@ def _rows(message: Any, fields: tuple[str, ...]) -> list[dict]:
 	return rows
 
 
-def _amount(raw: Any) -> str:
-	text = _text(raw) if isinstance(raw, str) else str(raw) if isinstance(raw, int | Decimal) else ""
+def _amount(raw: Any) -> Decimal:
+	if isinstance(raw, bool):
+		raw = None
+	text = _text(raw) if isinstance(raw, str) else str(raw) if isinstance(raw, int | float | Decimal) else ""
 	amount = None
 	if AMOUNT.fullmatch(text):
 		try:
@@ -218,33 +243,91 @@ def _amount(raw: Any) -> str:
 		except InvalidOperation:
 			amount = None
 	if amount is None or amount <= 0 or amount > MAX_AMOUNT:
-		frappe.throw(frappe._("The amount is not valid.", context=TRANSLATION_CONTEXT), frappe.ValidationError)
-	return text
+		_invalid(frappe._("The amount is not valid.", context=TRANSLATION_CONTEXT))
+	return amount
+
+
+class PaymentStarts:
+	"""Runs a payment start once per `Idempotency-Key` with the shared layer (contracts/idempotency.md).
+
+	The layer needs a result record to replay the first answer. "PLT Payment Start" is that record.
+	It keeps the client secret in an encrypted password field. A replay checks the read right again.
+	"""
+
+	def __init__(self, layer=None) -> None:
+		if layer is None:
+			# Late import: the layer needs the Frappe ORM, the read endpoints do not.
+			from platform_core.idempotency import core as layer
+		self._layer = layer
+
+	def once(self, amount: Any, open_intent: Callable[[], Mapping[str, Any]]) -> dict:
+		return self._layer.run(
+			endpoint=START_PAYMENT_ENDPOINT,
+			key=self._layer.request_key(),
+			payload=self._layer.request_body((), {"amount": amount}),
+			create_record=lambda: self._insert(open_intent()),
+			organization=self._layer.default_organization(),
+			account=frappe.session.user,
+			render=self.render,
+		)
+
+	@staticmethod
+	def _insert(intent: Mapping[str, Any]):
+		record = frappe.get_doc({"doctype": PAYMENT_START_DOCTYPE, **intent})
+		# ignore-permissions: the caller passed the administrator check and nobody may create this record type by hand. Only its owner reads it.
+		record.insert(ignore_permissions=True)
+		return record
+
+	@staticmethod
+	def render(record) -> dict:
+		return {
+			"client_secret": record.get_password("client_secret"),
+			"publishable_key": record.publishable_key,
+		}
 
 
 class BillingService:
 	"""The panel billing use cases. Each one checks the caller first and Press second."""
 
-	def __init__(self, access: BillingAccess, press: PressBillingClient) -> None:
+	def __init__(
+		self, access: BillingAccess, press: PressBillingClient, payments: PaymentStarts | None = None
+	) -> None:
 		self._access = access
 		self._press = press
+		self._payments = payments or PaymentStarts()
 
 	def list_plans(self) -> dict:
 		self._access.require_member()
 		return {"plans": _rows(self._press.call("press.saas.api.site.get_plans"), PLAN_FIELDS)}
 
 	def start_payment(self, amount: Any) -> dict:
+		"""Check the caller and the amount, then open the intent once per `Idempotency-Key`."""
 		self._access.require_admin()
 		checked = _amount(amount)
-		intent = self._press.call(
-			"press.saas.api.billing.create_payment_intent_for_buying_credits", amount=checked
-		)
+		return self._payments.once(amount, lambda: self._payment_intent(checked))
+
+	def _payment_intent(self, checked: Decimal) -> dict:
+		rejected = False
+		try:
+			# Press compares and multiplies the amount as a number, so it goes as a JSON number.
+			intent = self._press.call(
+				"press.saas.api.billing.create_payment_intent_for_buying_credits", amount=float(checked)
+			)
+		except PressRejectedError:
+			rejected = True
+		if rejected:
+			_invalid(
+				frappe._(
+					"The payment could not be started. Check the amount and try again.",
+					context=TRANSLATION_CONTEXT,
+				)
+			)
 		if not isinstance(intent, Mapping):
 			raise PressUnreachableError("Press sent a payment in an unknown shape.")
 		secret, key = _text(intent.get("client_secret")), _text(intent.get("publishable_key"))
 		if not secret or not key:
 			raise PressUnreachableError("Press sent a payment without its keys.")
-		return {"client_secret": secret, "publishable_key": key}
+		return {"amount": float(checked), "client_secret": secret, "publishable_key": key}
 
 	def list_invoices(self) -> dict:
 		self._access.require_admin()
@@ -254,12 +337,14 @@ class BillingService:
 		self._access.require_admin()
 		name = _text(invoice)
 		if not INVOICE_NAME.fullmatch(name):
-			frappe.throw(
-				frappe._("The invoice name is not valid.", context=TRANSLATION_CONTEXT), frappe.ValidationError
-			)
+			_invalid(frappe._("The invoice name is not valid.", context=TRANSLATION_CONTEXT))
+		content = None
 		try:
 			content = self._press.download("press.saas.api.billing.download_invoice", name=name)
 		except PressRefusedError:
+			content = None
+		if content is None:
+			# Another team's invoice and an unknown invoice get the same answer.
 			_refused()
 		return name, content
 
@@ -286,9 +371,11 @@ def _run(use_case: Callable[[BillingService], Any]) -> Any:
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	try:
 		return use_case(billing_service())
-	except (PressUnreachableError, PressRefusedError):
+	except (PressUnreachableError, PressRefusedError, PressRejectedError):
 		# A Press refusal outside the invoice download means the site identity is wrong.
-		_unavailable()
+		pass
+	# Raised outside the `except` block, so the error does not chain the Press client frame.
+	_unavailable()
 
 
 @frappe.whitelist(methods=["GET"])

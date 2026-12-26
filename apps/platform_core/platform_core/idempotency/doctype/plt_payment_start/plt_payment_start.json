@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 18:00:00.000000",
+ "description": "Internal result record of a panel payment start (CC-P359). The idempotency layer replays a repeated request from it. Only platform_core.api.billing writes it.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "amount",
+  "client_secret",
+  "publishable_key"
+ ],
+ "fields": [
+  {
+   "description": "Credit amount the team administrator asked for, sent to the billing service as a number.",
+   "fieldname": "amount",
+   "fieldtype": "Float",
+   "label": "Amount",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "description": "Client secret of the payment intent. The card form of the payment provider needs it. Stored encrypted.",
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "Client Secret",
+   "read_only": 1
+  },
+  {
+   "description": "Publishable key of the payment provider for this payment intent. It is not a secret.",
+   "fieldname": "publishable_key",
+   "fieldtype": "Data",
+   "label": "Publishable Key",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Idempotency",
+ "name": "PLT Payment Start",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "if_owner": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "if_owner": 1,
+   "read": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

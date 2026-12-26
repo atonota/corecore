@@ -1579,3 +1579,8 @@ The amount is not valid.,Tutar geçerli değil.,platform_core.billing
 The invoice name is not valid.,Fatura adı geçerli değil.,platform_core.billing
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+The payment could not be started. Check the amount and try again.,Ödeme başlatılamadı. Tutarı kontrol edip yeniden deneyin.,platform_core.billing
+Payment start records are internal.,Ödeme başlatma kayıtları iç kayıttır.,platform_core.billing
+Amount,Tutar,PLT Payment Start
+Client Secret,İstemci Gizli Anahtarı,PLT Payment Start
+Publishable Key,Açık Anahtar,PLT Payment Start

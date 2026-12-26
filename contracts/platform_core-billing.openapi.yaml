@@ -17,6 +17,8 @@ info:
     When Press is not set up, does not answer, answers with an error or sends an unreadable answer,
     the endpoint fails with HTTP 503 and the `BillingServiceUnavailableError` type. The server never
     returns an empty list or a made up value in place of the Press answer.
+    Errors carry a fixed message and no chained error. They skip the Frappe error record, because a
+    developer mode record stores local variable values and the Press client holds the site secret.
     Replies carry `Cache-Control: private, no-store`.
 x-site-settings:
   settings:
@@ -69,7 +71,20 @@ paths:
         The server asks `press.saas.api.billing.create_payment_intent_for_buying_credits` for a
         payment intent and returns only its client secret and publishable key. The card form of the
         payment provider asks for the card. This site never receives or stores card data.
+        The request needs an `Idempotency-Key` header (contracts/idempotency.md). The same key with
+        the same body returns the first answer with `Idempotent-Replayed: true` and opens no new
+        intent. The "PLT Payment Start" record keeps that answer. Its client secret sits in an
+        encrypted password field, and only the user who opened it may read it.
         Limited to 10 requests per 3600 seconds per signed-in user.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A lowercase UUID 4 that the panel creates on the first click.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          example: 3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b
       requestBody:
         required: true
         content:
@@ -80,9 +95,10 @@ paths:
               additionalProperties: false
               properties:
                 amount:
-                  type: string
-                  description: A positive amount with at most two decimals, at most 1000000.
-                  pattern: "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+                  type: [string, number]
+                  description: |
+                    A positive amount with at most two decimals, at most 1000000. A text must match
+                    `^[0-9]{1,7}(\.[0-9]{1,2})?$`. The server sends the amount to Press as a number.
                   example: "250.00"
       responses:
         "200":
@@ -101,10 +117,18 @@ paths:
                         type: string
                       publishable_key:
                         type: string
+        "417":
+          description: |
+            The amount is not valid, or Press did not accept the payment, for example because the
+            amount is below the unpaid total (`ValidationError`). The message says which.
         "400":
-          description: The amount is not valid (`ValidationError`).
+          description: The `Idempotency-Key` header is missing or not a lowercase UUID 4 (`IdempotencyKeyMissingError`).
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The first request with this key is still running (`IdempotencyInProgressError`). Ask again after 2 seconds.
+        "422":
+          description: The same key came with another body (`IdempotencyKeyReusedError`).
         "503":
           $ref: "#/components/responses/PressUnavailable"
   /platform_core.api.billing.list_invoices:
@@ -164,7 +188,7 @@ paths:
               schema:
                 type: string
                 format: binary
-        "400":
+        "417":
           description: The invoice name is not valid (`ValidationError`).
         "403":
           $ref: "#/components/responses/Forbidden"

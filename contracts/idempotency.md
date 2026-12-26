@@ -283,6 +283,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
+| Kredi yükleme: panelden ödeme başlatma | `platform_core.api.billing.start_payment` | yeni kayıt | evet | gerekir | gerekmez | var |
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | planlanan |
 | Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
@@ -300,6 +301,8 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
 
 İzin uçları hedef durum türündedir. Yine de sürüm koşulu alırlar. Kullanıcı eski bilgiyle karar vermemelidir.
+
+`platform_core.api.billing.start_payment` ucu ortak iş anahtarı katmanını kullanır (CC-P359). Uç bir ödeme niyeti açar. Ödeme niyeti, kart formuna verilen bekleyen ödemedir. Sonuç kaydı "PLT Payment Start" kaydıdır. Kayıt, kart formunun gizli anahtarını şifreli bir parola alanında tutar. Tekrar gelen istek yeni ödeme niyeti açmaz. Sunucu ilk yanıtı bu kayıttan yeniden üretir. Kaydı yalnız onu açan kullanıcı okur.
 
 ## 11. Toplu işlem ve dosya parçası
 
