@@ -1,0 +1,240 @@
+openapi: 3.1.0
+info:
+  title: Platform Core panel report run and record PDF API
+  version: 0.1.0
+  description: |
+    Panel endpoints for running a report and downloading the PDF of one record (CC-P246, G-72).
+    Frappe's own `frappe.desk.query_report.run` and `frappe.utils.print_format.download_pdf` are not
+    on the panel allow list. The panel calls these two endpoints instead.
+    The server takes the caller from the verified session, never from query or form parameters.
+    Every refusal is HTTP 403 (`PermissionError`) and carries no report rows and no record data.
+security:
+  - frappeSession: []
+paths:
+  /api/method/platform_core.api.reports.run_report:
+    post:
+      operationId: runPanelReport
+      summary: Run a report for the panel, or read the result of a queued heavy report
+      description: |
+        CC-P246. With `report_name` the server checks, in this order, the roles of the Report record,
+        the "report" right of the report's document type and the access engine's report gate
+        (`GuardedReport`, `platform_core.access.reports.guard`). The gate runs again inside the Report
+        document when Frappe executes the report.
+
+        A report marked "Prepared Report" in Frappe is heavy. It is queued on the "reports" worker
+        queue and runs as the user who asked for it. The answer is `status: queued` with a `job_id`.
+        The panel sends the same endpoint the `job_id` to read the result. Only that user reads it.
+        A result stays for 3600 seconds. The queued job asks the gate again before it reads data.
+        Reading a finished result checks the report rights again and keeps only the rows of the
+        caller's companies at the time of reading.
+
+        When the report has a company column (field `company` or a link to `Company`), only the rows
+        of the caller's own companies come back. The companies are the caller's "Company" user
+        permissions and default company. A row without a company is dropped, such as a total row.
+        When the report's document type links to `Company` but the rows show no company, the report
+        is refused with 403. Only Administrator gets every row.
+        At most 500 rows come back. `truncated` is true when more rows exist.
+        Limited to 30 requests per 60 seconds per signed-in user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                report_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Report record to run. Required when `job_id` is not sent.
+                  example: Sales Summary
+                filters:
+                  description: Report filters as an object or as a JSON text of at most 16384 bytes.
+                  oneOf:
+                    - type: object
+                    - type: string
+                  example:
+                    year: 2026
+                job_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Key of a queued heavy report returned by an earlier call.
+                  example: 4f1c0d9a7b2e4c6f8a1b3d5e7f9a0b2c
+      responses:
+        "200":
+          description: The report rows, or the state of a queued heavy report.
+          headers:
+            Cache-Control:
+              description: Private response that must never be stored.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    $ref: "#/components/schemas/ReportAnswer"
+        "403":
+          description: |
+            The caller is a guest, lacks the Report role or the report right, the report gate refused
+            the report, the report does not exist, the report reads company data without a company
+            column, or the `job_id` belongs to another user or is unknown (`PermissionError`).
+            No rows are returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "417":
+          description: A name, the job key or the filters are not valid (`ValidationError`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "429":
+          description: The signed-in user exceeded 30 requests within 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+  /api/method/platform_core.api.reports.download_pdf:
+    get:
+      operationId: downloadPanelRecordPdf
+      summary: Download the PDF of one record the caller may read and print
+      description: |
+        CC-P246. The record must exist and the caller needs both the "read" and the "print" right on
+        it. The access engine's record rules answer that check. A missing record gets the same 403
+        as a forbidden one, so the answer never tells which records exist.
+        A named print format must belong to the record's document type, be a document print format,
+        be enabled and not be a raw printing format. Without a name the document type's default
+        print format is used, or "Standard".
+        Replies carry `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+        Limited to 30 requests per 60 seconds per signed-in user.
+      parameters:
+        - name: doctype
+          in: query
+          required: true
+          description: Document type of the record.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          example: Sales Order
+        - name: name
+          in: query
+          required: true
+          description: Name of the record.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          example: SO-0001
+        - name: print_format
+          in: query
+          required: false
+          description: Print Format of the record's document type. Optional.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          example: Standard
+      responses:
+        "200":
+          description: The PDF of the record.
+          headers:
+            Content-Disposition:
+              description: Attachment header with the record name as file name.
+              schema:
+                type: string
+              example: filename="SO-0001.pdf"
+            Cache-Control:
+              description: Private response that must never be stored.
+              schema:
+                type: string
+                const: private, no-store
+            X-Content-Type-Options:
+              description: Stops MIME type sniffing in browsers.
+              schema:
+                type: string
+                const: nosniff
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: |
+            The caller is a guest, lacks the read or print right on the record, the record does not
+            exist, or the print format may not print this record (`PermissionError`). No PDF is made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "417":
+          description: A parameter is missing or not valid (`ValidationError`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "429":
+          description: The signed-in user exceeded 30 requests within 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Signed-in tenant site session cookie.
+  schemas:
+    ReportAnswer:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - done
+            - queued
+            - running
+            - refused
+            - failed
+          description: State of the run. `refused` means the gate refused the queued job.
+        report:
+          type: string
+          description: Name of the report.
+        job_id:
+          type: string
+          description: Key of the queued heavy report. The panel sends it back to read the result.
+        columns:
+          type: array
+          description: Report columns as Frappe returns them.
+          items:
+            type: object
+        result:
+          type: array
+          description: Report rows of the caller's own companies. At most 500 rows.
+          items:
+            oneOf:
+              - type: object
+              - type: array
+        truncated:
+          type: boolean
+          description: True when the report had more rows than were returned.
+    FrappeError:
+      type: object
+      required:
+        - exc_type
+      properties:
+        exc_type:
+          type: string
+          description: Frappe exception class name.

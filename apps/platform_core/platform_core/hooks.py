@@ -243,6 +243,9 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-P246: the report run asks the GuardedReport gate. The PDF checks the record and the print format.
+	"platform_core.api.reports.run_report",
+	"platform_core.api.reports.download_pdf",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
