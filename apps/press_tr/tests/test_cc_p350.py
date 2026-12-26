@@ -197,6 +197,24 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		self.issue("INV-3", before=None, status="Draft", currency="SEK", total="1200.00", **period)
 		self.assertEqual(self.revenue.export_revenue_schedule()["lines"], [])
 
+	def test_prepaid_credit_invoice_gives_no_line(self):
+		self.issue(
+			"INV-4",
+			status="Paid",
+			type="Prepaid Credits",
+			currency="SEK",
+			total="500.00",
+			period_start=date(2027, 1, 1),
+			period_end=date(2027, 12, 31),
+		)
+		self.assertEqual(self.revenue.export_revenue_schedule()["lines"], [])
+
+	def test_float_total_read_from_the_database_gives_money_text(self):
+		self.pay_yearly_krona_subscription()
+		self.fake.records["Invoice"]["INV-1"]["total"] = 1200.0
+		lines = self.revenue.export_revenue_schedule()["lines"]
+		self.assertEqual({line["amount"] for line in lines}, {"100.00"})
+
 	def test_invoice_without_ecb_rate_is_skipped_with_a_reason(self):
 		self.fake.records.setdefault("Invoice", {})["INV-9"] = {
 			"name": "INV-9",

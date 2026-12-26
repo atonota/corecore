@@ -40,8 +40,11 @@ PAID_STATES = ("Paid", "Refunded")
 REFUND_STATES = ("Unpaid", "Paid", "Refunded")
 LIRA = ecb_rates.TCMB_CURRENCY
 RATE_PLACES = Decimal("0.000001")
+# Press invoice type of a subscription. Prepaid credits and other types are not spread.
+SUBSCRIPTION_TYPE = "Subscription"
 INVOICE_FIELDS = (
 	"name",
+	"type",
 	"team",
 	"status",
 	"currency",
@@ -176,7 +179,7 @@ class RevenueSchedule:
 
 	def lines_for(self, invoice) -> list[dict]:
 		"""Return the revenue lines of one paid invoice. Nothing is written here."""
-		total = Decimal(str(_field(invoice, "total")))
+		total = exchange_rates.commercial_round(Decimal(str(_field(invoice, "total"))))
 		if not _field(invoice, "period_start") or not _field(invoice, "period_end"):
 			raise RevenueLineError("Invoice has no service period.")
 		months = service_months(
@@ -221,6 +224,7 @@ class RevenueSchedule:
 		for invoice in invoices:
 			if (
 				_field(invoice, "status") not in PAID_STATES
+				or _field(invoice, "type") not in (None, "", SUBSCRIPTION_TYPE)
 				or Decimal(str(_field(invoice, "total") or 0)) <= 0
 			):
 				continue
