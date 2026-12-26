@@ -1275,6 +1275,7 @@ The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız b
 The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
 This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
 You have no active membership in this company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
+This site has no company identity. Sign-in is closed.,Bu sitenin şirket kimliği yok. Giriş kapalı.,platform_core.identity
 This request is not valid for this site.,Bu istek bu site için geçerli değil.,platform_core.site_guard
 OAuth Client ID,OAuth İstemci Kimliği,PLT AI API
 Weight,Ağırlık,PLT AI API
