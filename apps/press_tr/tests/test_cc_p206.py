@@ -77,7 +77,13 @@ class FakeCustomer:
 class StoredCardCase(unittest.TestCase):
 	def setUp(self):
 		self.fake = FakeFrappe(CONF | {"platform_panel_url": "https://panel.example.test"})
-		self.fake.records["Team"]["team-b"] = {"user": "other-owner@example.test"}
+		# CC-P213: a team pays only with its own billing address in the team country.
+		self.fake.records["Team"]["team-b"] = {
+			"user": "other-owner@example.test",
+			"billing_address": "address-b",
+			"country": "Türkiye",
+		}
+		self.fake.records["Address"]["address-b"] = {"country": "Türkiye"}
 		self.fake.records["Site Plan"] = {
 			PLAN: {"enabled": 1, "price_try": Decimal(PLAN_PRICE), "price_usd": 400},
 		}

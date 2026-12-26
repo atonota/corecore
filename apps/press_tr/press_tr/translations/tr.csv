@@ -870,7 +870,6 @@ Name of the changed Invoice.,Değişen faturanın adı.,press_tr.openapi
 Press team of the invoice.,Faturanın Press takımı.,press_tr.openapi
 Saved due date.,Kaydedilen son ödeme günü.,press_tr.openapi
 Name of the submitted Payment Due Extension.,Onaylanan uzatma kaydının adı.,press_tr.openapi
-The invoice does not exist.,Fatura bulunamadı.,press_tr.openapi
 The team already has an active Payment Due Extension. No record changes.,Takımın zaten etkin bir uzatma kaydı var. Hiçbir kayıt değişmez.,press_tr.openapi
 "The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.","Neden boş, gün geçersiz ya da geçmişte olabilir. Gün mevcut son ödeme gününden sonra olmayabilir. Fatura ödenmemiş durumda olmayabilir. Bu durumlarda hiçbir kayıt değişmez.",press_tr.openapi
 Suspend the paid sites of one team with a reason.,Bir takımın ücretli sitelerini nedeniyle birlikte durdurur.,press_tr.openapi
@@ -990,7 +989,6 @@ Error Message,Hata İletisi,PTR Iyzico Refund
 iyzico error code and message of a declined refund.,Reddedilen iadenin iyzico hata kodu ve iletisi.,PTR Iyzico Refund
 Reason,Neden,PTR Iyzico Refund
 Reason recorded by the billing operator.,Fatura görevlisinin kaydettiği neden.,PTR Iyzico Refund
-Press invoice this charge collects from the stored card. Empty for a checkout payment.,Bu tahsilatın saklı karttan aldığı Press faturası. Ödeme formuyla yapılan ödemede boştur.,PTR Iyzico Payment Record
 Choose the invoice to refund.,İade edilecek faturayı seçin.,press_tr
 Only a paid invoice can be refunded.,Yalnız ödenmiş fatura iade edilebilir.,press_tr
 This invoice has no card payment to refund.,Bu faturanın iade edilecek kart ödemesi yok.,press_tr
