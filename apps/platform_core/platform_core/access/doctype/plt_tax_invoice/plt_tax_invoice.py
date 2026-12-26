@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+import frappe
+from frappe.model.document import Document
+
+TRANSLATION_CONTEXT = "platform_core.billing"
+
+
+class PLTTaxInvoice(Document):
+	"""Immutable frozen snapshot of an issued tax invoice."""
+
+	def validate(self) -> None:
+		if (
+			not self.is_new()
+			or self.get_doc_before_save() is not None
+			or bool(frappe.db.exists(self.doctype, self.name))
+		):
+			frappe.throw(
+				frappe._("An issued invoice cannot be modified.", context=TRANSLATION_CONTEXT),
+				frappe.ValidationError,
+			)
+
+	def db_update(self, *unused_args, **unused_kwargs) -> None:
+		frappe.throw(
+			frappe._("An issued invoice cannot be modified.", context=TRANSLATION_CONTEXT),
+			frappe.ValidationError,
+		)
+
+	def db_set(self, *unused_args, **unused_kwargs) -> None:
+		frappe.throw(
+			frappe._("An issued invoice cannot be modified.", context=TRANSLATION_CONTEXT),
+			frappe.ValidationError,
+		)
+
+	def before_rename(self, *unused_args, **unused_kwargs) -> None:
+		frappe.throw(
+			frappe._("An issued invoice cannot be renamed.", context=TRANSLATION_CONTEXT),
+			frappe.ValidationError,
+		)
+
+	def on_trash(self) -> None:
+		frappe.throw(
+			frappe._("An issued invoice cannot be deleted.", context=TRANSLATION_CONTEXT),
+			frappe.ValidationError,
+		)

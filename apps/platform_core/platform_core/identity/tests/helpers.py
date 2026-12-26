@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from frappe.installer import update_site_config
 from frappe.tests.test_api import make_request
-from frappe.utils import get_test_client
+from frappe.utils import cint, get_test_client
 from jwt.algorithms import RSAAlgorithm
 
 # Expected values come from docs/sozlesmeler.md sections 2 and 8 (D-1).
@@ -43,6 +43,9 @@ AYSE = "ayse.ornek@example.test"
 MEHMET = "mehmet.ornek@example.test"
 UNVERIFIED = "dogrulanmamis@example.test"
 SAMPLE_USERS = (AYSE, MEHMET, UNVERIFIED)
+# CC-P180: the company of a Keycloak-only test site and its membership record type.
+TEST_ORGANIZATION = "test-keycloak-only-org"
+MEMBERSHIP = "PLT Organization Membership"
 
 
 def refresh():
@@ -51,10 +54,20 @@ def refresh():
 
 
 class SiteSettings:
-	"""Writes test values into site config and restores the old values on exit."""
+	"""Writes test values into site config and restores the old values on exit.
+
+	CC-P180: a Keycloak-only site needs its company. When a test turns `identity_keycloak_only` on and
+	names no company, the test company is set and the sample users get an active membership of it.
+	"""
 
 	def __init__(self, overrides: dict | None = None):
 		self.values = {**TEST_SETTINGS, **(overrides or {})}
+		self.members = ()
+		if cint(self.values.get("identity_keycloak_only")) and "keycloak_organization_id" not in (
+			overrides or {}
+		):
+			self.values["keycloak_organization_id"] = TEST_ORGANIZATION
+			self.members = (AYSE, MEHMET)
 		self.old = {}
 
 	def __enter__(self):
@@ -62,9 +75,28 @@ class SiteSettings:
 			self.old[key] = frappe.conf.get(key)
 			update_site_config(key, value, validate=False)
 			frappe.local.conf[key] = value
+		for user in self.members:
+			ensure_user(user)
+			if not frappe.db.exists(
+				MEMBERSHIP, {"user": user, "organization": TEST_ORGANIZATION, "status": "active"}
+			):
+				frappe.get_doc(
+					{
+						"doctype": MEMBERSHIP,
+						"organization": TEST_ORGANIZATION,
+						"user": user,
+						"status": "active",
+					}
+				).insert(ignore_permissions=True)
+		if self.members:
+			refresh()
 		return self
 
 	def __exit__(self, *_exception_details):
+		if self.members:
+			# A direct delete: the trash hook would leave an ended record and close sessions.
+			frappe.db.delete(MEMBERSHIP, {"organization": TEST_ORGANIZATION})
+			refresh()
 		for key, old in self.old.items():
 			# update_site_config removes a key only for the literal "None" (frappe/installer.py:716).
 			update_site_config(key, "None" if old is None else old, validate=False)

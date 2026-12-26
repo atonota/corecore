@@ -8,6 +8,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from press.api.developer.marketplace import DeveloperApiHandler
 
+from press_tr import entitlement
 from press_tr.press_identity.customer import team_admin
 
 
@@ -32,7 +33,10 @@ def stop_renewal(subscription: str) -> dict:
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=1200, seconds=60)
 def get_subscription_info(secret_key: str) -> dict:
-	"""Extend the authenticated Press response without exposing the invoice or team."""
+	"""Extend the authenticated Press response without exposing the invoice or team.
+
+	CC-P174: a paid "PTR Subscription Period" of the team decides the plan and the last paid day.
+	"""
 	if not secret_key or set(frappe.form_dict) - {"cmd", "secret_key"}:
 		raise frappe.PermissionError
 	marketplace = DeveloperApiHandler(secret_key)
@@ -45,6 +49,15 @@ def get_subscription_info(secret_key: str) -> dict:
 		).timestamp()
 		if frappe.utils.getdate() >= end:
 			plan_status["enabled"] = 0
+	right = entitlement.current(marketplace.app_subscription_doc.team)
+	if right:
+		end = right["period_end"] + timedelta(days=1)
+		plan_status["plan"] = right["plan"]
+		plan_status["enabled"] = 1
+		plan_status["period_end"] = right["period_end"].isoformat()
+		plan_status["access_ends_at"] = datetime.combine(
+			end, time.min, ZoneInfo("Europe/Istanbul")
+		).timestamp()
 	return plan_status
 
 
