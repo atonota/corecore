@@ -30,10 +30,18 @@
   code: ptr_organization_closure
   doctype: PTR Organization Closure
   definition_tr: Bu kayıt kurum kapanışının sonucunu tutar. Takım ve verileri silinmez.
+- term_tr: Press kiracı silme teyidi
+  code: ptr_tenant_erasure
+  doctype: PTR Tenant Erasure
+  definition_tr: Bu kayıt saklama süresi biten kiracının yedeklerinin, anahtarlarının ve giriş istemcilerinin silindiğini imzayla doğrular.
 - term_tr: Press silme geçmişi
   code: ptr_deletion_history
   doctype: PTR Deletion History
   definition_tr: Bu kayıt bir kurumda tamamlanan silme işleminin numarasını, zamanını ve silinen kayıt sayısını tutar. Silinen kayıtların içeriği saklanmaz ve aynı işlem numarası bir kez yazılır.
+- term_tr: Press disk kotası aşımı
+  code: ptr_disk_quota_overage
+  doctype: PTR Disk Quota Overage
+  definition_tr: Bu kayıt disk kotasını aşan bir siteyi tutar. Kayıt aşımın ilk gününü ve uyarının gittiği zamanı saklar.
 - term_tr: Press faturalama
   code: press_billing
   scope: press_tr module
@@ -54,14 +62,30 @@
   code: custom_ptr_keycloak_org_id
   scope: Team Custom Field
   definition_tr: Bu alan Press takımına bağlı Keycloak kuruluşunun kimliğini saklar.
+- term_tr: varsayılan ödeme sağlayıcısı
+  code: custom_ptr_default_payment_provider
+  scope: Team Custom Field
+  definition_tr: Bu alan Press takımının kart ödemelerinde kullanılan varsayılan ödeme sağlayıcısını tutar.
 - term_tr: Ansible köprüsü
   code: ansible_bridge
   scope: press_tr package
   definition_tr: Bu paket Press'in Ansible geri çağrısını yeni Ansible sürümüne bağlar.
+- term_tr: banka havalesi kaydı
+  code: ptr_bank_transfer
+  doctype: PTR Bank Transfer
+  definition_tr: Bu kayıt bir takıma kredi ekleyen tek bir banka havalesini tutar. Banka hesabı ve referans birlikte tekildir.
+- term_tr: iyzico iade kaydı
+  code: ptr_iyzico_refund
+  doctype: PTR Iyzico Refund
+  definition_tr: Bu kayıt bir faturanın iyzico ile yapılan tek bir iadesini tutar. İş anahtarı tekildir.
 - term_tr: iyzico ödeme kaydı
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record
   definition_tr: Bu kayıt iyzico ile yapılan bir kart ödemesini tutar. Kaydın adı iyzico conversationId değeridir.
+- term_tr: iyzico saklı kartı
+  code: ptr_iyzico_stored_card
+  doctype: PTR Iyzico Stored Card
+  definition_tr: Bu kayıt bir takımın iyzico'da saklanan kart anahtarlarını tutar. Kart numarası ve güvenlik kodu saklanmaz.
 - term_tr: abonelik dönemi
   code: ptr_subscription_period
   doctype: PTR Subscription Period
@@ -78,3 +102,7 @@
   code: iyzico
   scope: press_tr module
   definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
+- term_tr: e-posta engeli
+  code: ptr_email_suppression
+  doctype: PTR Email Suppression
+  definition_tr: Bu kayıt, kalıcı geri dönüş veya şikâyet nedeniyle bir adrese e-posta gönderimini engeller.

@@ -237,7 +237,6 @@ apps/platform_core/platform_core/identity/sign_out.py
 apps/platform_core/platform_core/identity/site_settings.py
 apps/platform_core/platform_core/identity/step_up.py
 apps/platform_core/platform_core/identity/support_access.py
-apps/platform_core/platform_core/identity/support_session.py
 apps/platform_core/platform_core/identity/terms_acceptance.py
 apps/platform_core/platform_core/identity/test_enterprise_membership.py
 apps/platform_core/platform_core/identity/test_login_policy.py

@@ -117,6 +117,9 @@ class InvoiceVatCase(unittest.TestCase):
 		load(self, self.fake, extra_modules=self.press_modules())
 		sys.modules["frappe"].utils.flt = flt
 		sys.modules["frappe"].whitelist = lambda **_kwargs: lambda function: function
+		# CC-P207: press_tr.iyzico, loaded by the Invoice hook list, declares Frappe error classes.
+		sys.modules["frappe"].ValidationError = type("ValidationError", (Exception,), {})
+		sys.modules["frappe"].PermissionError = PermissionError
 		self.invoice_class = self.extended_invoice()
 
 	def press_modules(self):
@@ -131,6 +134,8 @@ class InvoiceVatCase(unittest.TestCase):
 			"press.press.doctype.communication_info.communication_info": SimpleNamespace(
 				get_communication_info=Mock()
 			),
+			# CC-P207: the Invoice hook list also loads press_tr.invoice_charge, which imports requests.
+			"requests": SimpleNamespace(RequestException=Exception),
 		}
 
 	def extended_invoice(self):

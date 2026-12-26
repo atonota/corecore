@@ -22,7 +22,7 @@ Depo bu kurala uymuyor. İmajda olay köprüsünden başka yedi eklenti var. Ayr
 | Eklenti | Öneri | Kısa gerekçe |
 | --- | --- | --- |
 | identity-sync olay köprüsü | Kalsın. G-152'nin tek istisnasıdır. | Kural bu köprüye açıkça izin verir. |
-| IP adresi ayıklayan olay deposu | Geçici istisna olsun. | G-76, olay kaydına IP adresi yazılmasını yasaklar. |
+| IP adresi ve gizli alan süzen olay deposu | Geçici istisna olsun. | Giriş olaylarında IP adresini korur; parolayı, kodu, oturum anahtarını ve giriş dışı IP adresini ayıklar (G-117, G-76). |
 | Hesap ekranı kapsam kancası | Kaldırılsın. | Realm verisini Java ile değiştirir. Bu iş realm dosyasının işidir. |
 | Güvenlik başlığı sağlayıcısı | Kaldırılsın. | Aynı sonuç realm ayarıyla alınabilir. Güvenlik incelemesi gerekir. |
 | MCP kaynak ve dönüş denetimi | Geçici istisna olsun. | Belirteç güvenliğini sağlar. Ayarla yapılan bir yol bulunamadı. |
@@ -61,7 +61,7 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
         "source": "repository",
         "jar": "keycloak-webhook-listener-identity-sync.jar",
         "recommendation": "temporary_exception",
-        "reason": "G-76 requires address-free event records and the built-in store writes source addresses.",
+        "reason": "Law 5651 and G-117 keep source addresses on sign-in events while stripping session ids, codes and non-sign-in addresses.",
         "contract_test": "identity/keycloak/event-listener JUnit tests and identity/keycloak/tests/test_event_listener.py",
         "exit": "Remove the override when the built-in store can omit IP addresses from both event types."
       },

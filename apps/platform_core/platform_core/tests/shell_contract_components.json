@@ -766,6 +766,9 @@
       "region",
       "time_zone",
       "transaction_currency",
+      "display_currency",
+      "settlement_currency",
+      "reporting_currency",
       "billing_country",
       "measurement_system",
       "text_direction",
@@ -809,6 +812,33 @@
         "pattern": "^[A-Z]{3}$",
         "default": null,
         "description": "ISO 4217 currency for prices and payments, such as EUR. The tenant setting comes first, then the currency of the selected market. Null when neither is set. With null the client shows no price and offers no priced action."
+      },
+      "display_currency": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[A-Z]{3}$",
+        "default": null,
+        "description": "ISO 4217 currency shown on reference price surfaces, such as TRY. Reads the tenant display_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+      },
+      "settlement_currency": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[A-Z]{3}$",
+        "default": null,
+        "description": "ISO 4217 currency in which payments are collected and settled, such as EUR. Reads the tenant settlement_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+      },
+      "reporting_currency": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[A-Z]{3}$",
+        "default": null,
+        "description": "ISO 4217 currency used for financial reporting amounts on issued invoices, such as TRY. Reads the tenant reporting_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
       },
       "billing_country": {
         "type": [

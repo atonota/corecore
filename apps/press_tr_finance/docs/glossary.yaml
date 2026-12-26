@@ -1,0 +1,16 @@
+- term_tr: Press finans uygulaması
+  code: press_tr_finance
+  scope: Frappe app
+  definition_tr: Bu uygulama Press'in ödenmiş faturasını operasyon sitesinde belgeye çevirir.
+- term_tr: Press finans modülü
+  code: press_finance
+  scope: press_tr_finance module
+  definition_tr: Bu modül Press faturası ayarlarını ve eşleme kayıtlarını tutar.
+- term_tr: Press finans ayarları
+  code: ptf_settings
+  doctype: PTF Settings
+  definition_tr: Bu kayıt şirketi, satış kalemini ve kredi yüklemesinin belge türünü tutar.
+- term_tr: Alınan Press faturası
+  code: ptf_press_invoice
+  doctype: PTF Press Invoice
+  definition_tr: Bu kayıt bir Press faturasını açılan tek ERPNext belgesine bağlar.
