@@ -8,12 +8,16 @@
 __BASE_HOST__ {
 	import security_headers
 	request_header X-Request-Id {http.request.uuid}
-	redir https://__FIRST_SITE__/panel 302
+	import security_txt __ENV__
+	handle {
+		redir https://__FIRST_SITE__/panel 302
+	}
 }
 
 __ID_HOST__ {
 	import security_headers
 	request_header X-Request-Id {http.request.uuid}
+	import security_txt __ENV__
 	# The admin console and the Admin REST API stay closed on the public host (P0 exit rule).
 	@admin path /admin /admin/* /realms/master /realms/master/*
 	respond @admin 404
@@ -29,6 +33,7 @@ __ID_HOST__ {
 __ID_API_HOST__ {
 	import security_headers
 	request_header X-Request-Id {http.request.uuid}
+	import security_txt __ENV__
 	respond 404
 }
 
@@ -54,6 +59,7 @@ __PRESS_HOST__ {
 		}
 	}
 	request_header @request_id_new X-Request-Id {http.request.uuid}
+	import security_txt __ENV__
 	# The refusals below hold only outside Tailscale. Desk record names may carry "%2F".
 	# Frappe 16 runs a "cmd" field before it reads the path, so "?cmd=" would reach any method.
 	# Dot segments and encoded slashes could reach another path behind nginx. Caddy cleans the path
@@ -119,6 +125,7 @@ __PRESS_HOST__ {
 __TENANT_SITES__ {
 	import security_headers
 	request_header X-Request-Id {http.request.uuid}
+	import security_txt __ENV__
 	handle_path /panel/assets/* {
 		root * /srv/web/__ENV__/current/assets
 		header Cache-Control "public, max-age=31536000, immutable"
