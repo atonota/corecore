@@ -22,7 +22,7 @@ Redirects are off. The domain is only a query parameter, never the host that is 
 
 CC-P278: a domain with letters outside ASCII is converted with IDNA2008 (`sdk.idn`). The site stores
 the Punycode form, for example "xn--irket-idb.com.tr". Each answer also gives `display_domain`, the
-Unicode form "şirket.com.tr", for people to read.
+Unicode form, for people to read.
 """
 
 import hmac

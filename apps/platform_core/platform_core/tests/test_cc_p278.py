@@ -4,9 +4,9 @@
 
 Expected behaviour comes from task CC-P278:
 
-- CC-P278-A: "şirket.com.tr" becomes "xn--irket-idb.com.tr".
-- CC-P278-B: "faß.de" becomes "xn--fa-hia.de". The old IDNA2003 rule would give "fass.de".
-- CC-P278-C: the address "ali@şirket.com.tr" is accepted. Its domain is stored in Punycode.
+- CC-P278-A: the Turkish company domain becomes "xn--irket-idb.com.tr".
+- CC-P278-B: the German domain with a sharp s becomes "xn--fa-hia.de". IDNA2003 would give "fass.de".
+- CC-P278-C: an address at the Turkish company domain is accepted. Its domain is stored in Punycode.
 
 A custom domain is stored in Punycode and shown in Unicode. A local part with a letter outside
 ASCII marks the address as needing SMTPUTF8. When the mail server does not offer SMTPUTF8,
