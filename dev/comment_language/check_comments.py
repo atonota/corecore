@@ -133,8 +133,13 @@ DATA_EXTENSIONS = {
 DATA_NAMES = {"LICENSE", "NOTICE", ".frappe"}
 # Translation catalogues hold screen text. Their own work item translates them.
 CATALOGUE = re.compile(r"(^|/)(messages_tr\.properties|tr\.po|tr\.csv)$")
+# Copied third-party data. Its "#" lines are the publisher's text, not our comments. The Unicode
+# confusables file names characters such as "LATIN SMALL LETTER DOTLESS I" next to the character
+# itself (CC-P256, docs/decisions/0033-uts39-confusables.md).
 DATA_PATHS = re.compile(
-    r"(^|/)(password-blacklists/|META-INF/services/)|(^|/)[^/]*license[^/]*\.txt$|(^|/)OFL\.txt$", re.I
+    r"(^|/)(password-blacklists/|META-INF/services/)|(^|/)[^/]*license[^/]*\.txt$|(^|/)OFL\.txt$"
+    r"|^apps/platform_core/platform_core/sdk/data/confusables\.txt$",
+    re.I,
 )
 
 CODE_EXTENSIONS = {

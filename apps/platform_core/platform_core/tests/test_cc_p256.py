@@ -6,7 +6,8 @@ Expected behaviour comes from task CC-P256:
 
 - CC-P256-A: the display name "p\u0430ypal" carries the Cyrillic "а". The server refuses the name.
 - CC-P256-B: the name "Иван" has only Cyrillic letters. The name is accepted.
-- CC-P256-C: the Turkish name "Ayşe Işık" is accepted and the reply has no warning.
+- CC-P256-C: the Turkish name "Ayse Isik" with its Turkish letters (s with cedilla, dotless i) is
+  accepted and the reply has no warning.
 - A new name with the UTS #39 skeleton of an existing name is accepted with a warning.
 - The local part of an e-mail address may not mix the scripts either.
 
@@ -345,7 +346,7 @@ class TestCCP256MixedScriptNames(unittest.TestCase):
 		self.assertEqual(len(sandbox.links), 1)
 
 	def test_cc_p256_c_turkish_name_is_accepted_without_warning(self):
-		"""CC-P256-C: "Ayşe Işık" is Latin only. It is accepted and no warning is given."""
+		"""CC-P256-C: the Turkish "Ayse Isik" is Latin only. It is accepted and no warning is given."""
 		sandbox = CCP256Sandbox("cc-p256-c.test", {"trial.other@cc-p256-c.test": "Mehmet Yılmaz"})
 
 		provisioned = sandbox.provision("trial.c@cc-p256-c.test", "Ayşe", "Işık")
