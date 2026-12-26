@@ -714,6 +714,15 @@
       "evidence": "G-70 saved list views (contracts/platform_core-list-view.openapi.yaml). Session user's own views only. No call found in metafrappe/frontend main 7d90487 on 3 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.meta.count_unnormalized_text",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P254). Counts plain-text fields and legacy records that are not in Unicode NFC form without modifying records or returning field text. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.get_doctype",
       "methods": [
         "GET"

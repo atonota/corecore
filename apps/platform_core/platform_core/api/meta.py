@@ -18,6 +18,10 @@ from platform_core.shell.request_policy import (
 	RequiredCheckQuery,
 	validate_query,
 )
+from platform_core.shell.text_normalization import (
+	count_unnormalized_text_report,
+	validate_unnormalized_text_query,
+)
 
 
 # The shared metadata function authorizes the DocType for HTTP and in-process callers.
@@ -91,3 +95,15 @@ def validate_mobile_policy() -> dict:
 	validate_query(BootstrapQuery)
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	return check_mobile_policy()
+
+
+@frappe.whitelist(methods=["GET"])
+def count_unnormalized_text(doctype: str | None = None) -> dict:
+	"""Count stored plain-text fields and records outside Unicode NFC for a System Manager (CC-P254)."""
+	frappe.only_for("System Manager", message=True)
+	if not frappe.has_permission("DocType", "read"):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	query_doctype = validate_unnormalized_text_query()
+	selected_doctype = doctype if doctype is not None else query_doctype
+	frappe.local.response_headers["Cache-Control"] = "private, no-store"
+	return count_unnormalized_text_report(doctype=selected_doctype)

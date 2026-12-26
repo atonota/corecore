@@ -25,6 +25,7 @@ from platform_core.shell import number_bounds
 from platform_core.shell.error_response import error_response_service
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
+from platform_core.shell.text_normalization import RecordTextNormalizer
 from platform_core.version_check import update_with_version
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -369,6 +370,8 @@ def save_record(user: str, district_selector=None, phone_standardizer=None) -> d
 	meta = frappe.get_meta(doctype)
 	service = error_response_service()
 	service.validate_field_values(meta, values)
+	# CC-P254: plain-text fields are normalized to NFC before unique checks and storage.
+	values = RecordTextNormalizer().prepare(meta, values)
 	# CC-162: phone fields are stored in canonical E.164 form. An incomplete number answers 400.
 	values = RecordPhoneStandardizer(phone_standardizer).prepare(meta, user, values)
 	linker = RecordProvinceDistrictLinker(district_selector)
