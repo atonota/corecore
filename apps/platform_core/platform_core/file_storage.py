@@ -23,6 +23,8 @@ object store. This module decides where a file goes:
    the site name, for example `kurum-a.example.com/private/report.pdf`.
 3. The backend is not registered, not reachable or set up wrongly: the upload is refused. The
    file is not written to the site's folders or to any other area.
+4. The backend reports a region outside the organization's `data_region` (CC-P270): the upload is
+   refused before the backend is reached. The backend reports its region through `region`.
 
 Frappe writes a new file through `File.save_file_on_filesystem` and deletes it through
 `File.delete_file_from_filesystem` (`frappe/core/doctype/file/file.py`). The `TenantStorageFile`
@@ -38,6 +40,8 @@ from urllib.parse import quote, unquote, urlsplit
 import frappe
 from frappe import _
 from frappe.utils import cint
+
+from platform_core import data_region
 
 SETTING = "file_storage"
 HOOK = "file_storage_backends"
@@ -69,6 +73,14 @@ class FileStorage:
 	def base_url(self) -> str:
 		"""The http or https address under which the stored keys are reached."""
 		raise NotImplementedError
+
+	@property
+	def region(self) -> str | None:
+		"""The region code of the area, such as `eu`. A subclass may report it from its connection.
+
+		By default the `region` entry of the `file_storage` value names it.
+		"""
+		return self.settings.get("region")
 
 	def check(self) -> None:
 		"""Raise `StorageUnavailableError` when the area cannot be reached."""
@@ -113,8 +125,8 @@ def tenant_name() -> str:
 	return site
 
 
-def selected_storage() -> FileStorage | None:
-	"""The reachable storage area the organization selected, or `None` if it selected none."""
+def configured_storage() -> FileStorage | None:
+	"""The storage area the organization selected, not yet reached, or `None` if it selected none."""
 	setting = organization_setting()
 	if setting is None:
 		return None
@@ -128,6 +140,20 @@ def selected_storage() -> FileStorage | None:
 	base = urlsplit(storage.base_url or "")
 	if base.scheme not in URL_SCHEMES or not base.netloc:
 		raise unavailable(_("The storage area of this organization is not set up correctly."))
+	return storage
+
+
+def selected_storage(for_removal: bool = False) -> FileStorage | None:
+	"""The reachable storage area the organization selected, or `None` if it selected none.
+
+	An area outside the organization's data region is refused before it is reached (CC-P270).
+	Removing a file writes no data, so a removal may still reach that area.
+	"""
+	storage = configured_storage()
+	if storage is None:
+		return None
+	if not for_removal:
+		data_region.require_region(storage.settings["backend"], storage.region)
 	storage.check()
 	return storage
 
@@ -189,7 +215,7 @@ class TenantStorageFile:
 	def delete_file_from_filesystem(self, only_thumbnail=False):
 		if not only_thumbnail and organization_setting() is not None:
 			try:
-				storage = selected_storage()
+				storage = selected_storage(for_removal=True)
 			except StorageUnavailableError:
 				# Frappe deletes the file after the commit. The record is gone, so log and go on.
 				frappe.log_error(title=_("The stored file could not be deleted."))

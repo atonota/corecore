@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Platform Core Data Region
+  version: 0.1.0
+  description: |
+    CC-P270. Each organization may keep its data in one region. The site's own `site_config.json`
+    names it with `data_region`, for example `tr`. The storage area (`file_storage`), every approved
+    model endpoint (`model_gateway_endpoints`) and the backup target (`backup_target`) report their own
+    region. A write to a target outside `data_region` is refused.
+paths:
+  /api/method/platform_core.data_region.region_mismatches:
+    get:
+      operationId: listDataRegionMismatches
+      summary: Lists the targets outside the organization's data region (CC-P270).
+      description: |
+        The endpoint compares `data_region` with the region that each target reports.
+        It lists the storage area, the backup target, each approved model endpoint and each entry of
+        `ai_data_regions` that does not match. A target that reports no region is listed too.
+        Without `data_region` the list is empty and `data_region` is null.
+        A `data_region` value that is not a region code gives one `setting_invalid` entry.
+
+        Only the `System Manager` role may call the endpoint. Any other caller gets 403 and `PermissionError`.
+        The endpoint only reads. It changes no setting and reaches no storage, model or backup target.
+        The hand-started command `bench --site <site> check-data-region` prints the same list.
+      x-yikici: false
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The data region and the targets that do not match it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [data_region, mismatches]
+                    properties:
+                      data_region:
+                        type: [string, "null"]
+                        description: The region code in lower case. Null when no valid value is set.
+                        pattern: "^[a-z][a-z0-9-]{0,31}$"
+                      mismatches:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [target, name, region, problem]
+                          properties:
+                            target:
+                              type: string
+                              enum: [data_region, file_storage, backup_target, ai_data_regions, model_endpoint]
+                            name:
+                              type: [string, "null"]
+                              description: Backend name, endpoint address or region entry. Null when it cannot be read.
+                            region:
+                              type: [string, "null"]
+                              description: The region the target reports. Null when it reports none.
+                            problem:
+                              type: string
+                              enum: [region_mismatch, region_missing, setting_invalid]
+              examples:
+                storage-in-eu:
+                  value:
+                    message:
+                      data_region: tr
+                      mismatches:
+                        - {target: file_storage, name: sample_store, region: eu, problem: region_mismatch}
+                        - {target: model_endpoint, name: "https://eu.provider.invalid", region: eu, problem: region_mismatch}
+        "403":
+          description: Guest or no `System Manager` role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+  schemas:
+    FrappeError:
+      type: object
+      properties:
+        exc_type: {type: string}
+        exception: {type: string}

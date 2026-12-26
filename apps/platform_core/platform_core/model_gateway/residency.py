@@ -9,16 +9,22 @@ Without a company policy the gateway routes as before. With a policy, an
 endpoint is used only when its declared region is allowed. An endpoint
 without a region is never used. When no endpoint of the route is in an
 allowed region, the request is refused. It never falls back to another region.
+
+CC-P270: the organization's data region (``data_region``, see ``platform_core.data_region``)
+narrows the allowed regions to that one region. ``ai_data_regions`` can only narrow it further:
+a policy that does not list the data region allows no endpoint at all.
 """
 
 from collections.abc import Callable
 
 import frappe
 
+from platform_core import data_region
 from platform_core.model_gateway.policy import Denied
 
 POLICY_KEY = "ai_data_regions"
 ENDPOINTS_KEY = "model_gateway_endpoints"
+DATA_REGION_KEY = data_region.SETTING
 MAX_REGION_LENGTH = 64
 
 
@@ -38,6 +44,9 @@ def _site_config(key):
 		return frappe.conf.get("ai_data_regions")
 	if key == ENDPOINTS_KEY:
 		return frappe.conf.get("model_gateway_endpoints")
+	if key == DATA_REGION_KEY:
+		# Only the site's own file names the data region, never the common file of the bench.
+		return data_region.configured_value()
 	return None
 
 
@@ -49,17 +58,29 @@ class RegionPolicy:
 			raise TypeError("RegionPolicy config_reader must be callable.")
 		self._read = config_reader or _site_config
 
+	def data_region(self):
+		"""Return the organization's data region, or None when it set none."""
+		configured = self._read(DATA_REGION_KEY)
+		if configured in (None, ""):
+			return None
+		region = data_region.normalize(configured)
+		if region is None:
+			raise Denied(503, "region_policy_invalid")
+		return region
+
 	def allowed(self):
 		"""Return the allowed regions, or None when the company set no policy."""
+		home = self.data_region()
 		configured = self._read(POLICY_KEY)
 		if configured is None:
-			return None
+			return None if home is None else frozenset({home})
 		if not isinstance(configured, (list, tuple)) or not configured:
 			raise Denied(503, "region_policy_invalid")
 		regions = [_region(entry) for entry in configured]
 		if any(region is None for region in regions):
 			raise Denied(503, "region_policy_invalid")
-		return frozenset(regions)
+		regions = frozenset(regions)
+		return regions if home is None else regions & {home}
 
 	def region_of(self, url):
 		"""Return the declared region of an approved endpoint, or None."""
