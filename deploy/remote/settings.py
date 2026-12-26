@@ -15,7 +15,7 @@ Usage:
   settings.py site-upstream <env> --etc <folder> [--sites "<site> ..."]   prints the Press host name
   settings.py check-sites <lists folder> <probe json> --env <env> [--first-install 0|1] <site>...
   settings.py site-fixed <lists folder> --env <env>   prints the fixed site values as JSON for site-probe.py
-  settings.py edge-trust loopback|subnet <address>...   prints the address a proxy may trust
+  settings.py edge-trust loopback|subnet|frontend <address>...   prints the address a proxy may trust
 """
 
 import argparse
@@ -178,6 +178,7 @@ def edge_trust(mode, words):
     (remote/apply). The answer must stay narrow, so every form but the expected one is refused:
       loopback  the proxy of the server reaches the published port from the server itself. The edge
                 sees the gateway address of its network. Exactly one single address passes.
+      frontend  for nginx: one small IPv4 subnet of the edge network.
       subnet    for the identity service: the subnet of the edge network of the environment, whose
                 only other member is the edge. The edge has no fixed address there. A wide subnet
                 does not pass: at most 65536 addresses (IPv4 /16) or one IPv6 /64.
@@ -206,6 +207,11 @@ def edge_trust(mode, words):
         if len(gateways) != 1:
             raise SettingsError(f"the edge needs exactly one gateway address to trust, found {len(gateways)}")
         return gateways[0]
+    if mode == "frontend":
+        networks = [small(word) for word in words]
+        if len(networks) != 1 or networks[0].version != 4:
+            raise SettingsError("the edge network needs one IPv4 subnet for nginx")
+        return str(networks[0])
     if mode == "subnet":
         subnets = list(dict.fromkeys(str(small(word)) for word in words))
         if not subnets:
@@ -357,7 +363,7 @@ def main(argv=None):
     fixed.add_argument("lists")
     fixed.add_argument("--env", choices=ENVIRONMENTS, required=True)
     trust = commands.add_parser("edge-trust", help="print the addresses the edge may trust")
-    trust.add_argument("mode", choices=("loopback", "subnet"))
+    trust.add_argument("mode", choices=("loopback", "subnet", "frontend"))
     trust.add_argument("words", nargs="*")
     host = commands.add_parser("host-env", help="read generated host values without shell evaluation")
     host.add_argument("path")
