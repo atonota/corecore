@@ -1119,6 +1119,15 @@
       "evidence": "metafrappe/frontend main 6ba86ec: src/api/tour-client.ts"
     },
     {
+      "route": "/api/method/platform_core.idempotency.api.purge_expired_keys",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P221: a System Manager deletes the expired idempotency key rows by hand. Contract: contracts/platform_core-idempotency.openapi.yaml. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.identity.enterprise_membership.approve_exception",
       "methods": [
         "POST"

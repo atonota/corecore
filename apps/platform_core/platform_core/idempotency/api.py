@@ -11,7 +11,7 @@ from platform_core.idempotency import core
 OPERATOR_ROLE = "System Manager"
 
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def purge_expired_keys() -> dict[str, int]:
 	"""Delete the key rows whose 24-hour retention ended and return how many rows were deleted."""
 	frappe.only_for(OPERATOR_ROLE)
