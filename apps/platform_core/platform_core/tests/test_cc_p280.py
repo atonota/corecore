@@ -42,28 +42,29 @@ class ActivityFeedTest(unittest.TestCase):
 	def get_all(self, doctype, *, filters, **kwargs):
 		self.assertEqual(doctype, "PLT Activity Event")
 		self.assertEqual(filters, {"reference_doctype": REQUEST, "reference_name": RECORD})
-		return [row for row in self.rows if row["doctype"] == doctype]
+		self.assertEqual(kwargs["page_length"], 100)
+		return [row for row in self.rows if row["doctype"] == doctype][kwargs["start"] :][:100]
 
 	def translate(self, source, *, context):
 		with (PACKAGE / "translations" / f"{self.site.local.lang}.csv").open() as stream:
 			return next((tr for en, tr, ctx in csv.reader(stream) if (en, ctx) == (source, context)), source)
 
-	def read(self, language):
+	def read(self, language, start=0):
 		self.site.local.lang = language
 		self.site.local.session.user = f"reader-{language}"
 		with patch.dict(sys.modules, {"frappe": self.site}):
 			from platform_core import activity_feed as activity
 
 			with patch.object(activity, "frappe", self.site):
-				return activity.list_events(REQUEST, RECORD)
+				return activity.list_events(REQUEST, RECORD, start)
 
 	def write(self, code="record.approved"):
 		event = AuditEvent.activity(code, REQUEST, RECORD)
 		append_audit_event(event, runtime=self.site)
 
 	def test_same_approval_in_two_sessions(self):
-		utils = SimpleNamespace(now_datetime=datetime.now, validate_email_address=Mock())
-		with patch.dict(sys.modules, {"frappe": self.site, "frappe.utils": utils}):
+		frappe_utils = SimpleNamespace(now_datetime=datetime.now, validate_email_address=Mock())
+		with patch.dict(sys.modules, {"frappe": self.site, "frappe.utils": frappe_utils}):
 			from platform_core.reseller import customers
 
 			with patch.object(customers, "frappe", self.site):
@@ -86,6 +87,10 @@ class ActivityFeedTest(unittest.TestCase):
 		append_audit_event(event, runtime=self.site)
 		self.assertEqual(json.loads(self.rows[1]["parameters"]), [RECORD, 1234])
 		self.assertEqual(self.read("tr")[0]["message"], f"{RECORD} kaydının 1234. onay adımı tamamlandı.")  # noqa: RUF001 - Turkish dotless i
+
+	def test_next_page_starts_after_the_requested_offset(self):
+		self.write()
+		self.assertEqual(self.read("de", start=1), [])
 
 	def test_denied_record_never_queries_feed(self):
 		self.write()

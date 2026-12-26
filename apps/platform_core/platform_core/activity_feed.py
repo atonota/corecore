@@ -9,7 +9,7 @@ from platform_core.audit_history import ACTIVITY_DOCTYPE, ACTIVITY_MESSAGES, Fra
 
 
 @frappe.whitelist(methods=["GET"])
-def list_events(reference_doctype: str, reference_name: str) -> list[dict]:
+def list_events(reference_doctype: str, reference_name: str, start: int = 0) -> list[dict]:
 	FrappeAuditSiteContext(frappe).current()
 	target = frappe.get_doc(reference_doctype, reference_name)
 	target.check_permission("read")
@@ -18,6 +18,8 @@ def list_events(reference_doctype: str, reference_name: str) -> list[dict]:
 		ACTIVITY_DOCTYPE,
 		filters={"reference_doctype": reference_doctype, "reference_name": reference_name},
 		fields=["event_code", "parameters", "recorded_at"],
+		start=max(0, start),
+		page_length=100,
 		order_by="recorded_at desc, name desc",
 	)
 	events = []

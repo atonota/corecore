@@ -233,6 +233,7 @@ website_user_allowed_methods = [
 	"platform_core.api.shell.get_bootstrap",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
+	"platform_core.activity_feed.list_events",
 	"platform_core.api.access.create_record_link",
 	"platform_core.api.access.open_record_link",
 	"platform_core.api.access.revoke_record_link",

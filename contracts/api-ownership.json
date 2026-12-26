@@ -59,6 +59,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.activity_feed.list_events",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/activity_feed.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.access.create_record_link",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
