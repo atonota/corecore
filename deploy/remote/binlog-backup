@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Rotate, encrypt and copy sealed MariaDB binary logs of tenant-db to offsite storage.
+# Manual step only: no cron or systemd timer is configured in the repository.
+set -euo pipefail
+umask 077
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+. "$here/common.sh"
+
+env="${1:?usage: binlog-backup <env>}"
+check_env_name "$env"
+base="$ATONOTA_ROOT/$env"
+current="$(cd -- "$base/backend-current" && pwd -P)"
+if tenantless "$current"; then
+    fail "$env runs without tenant-db"
+fi
+load_host_env "$current/host.env"
+load_host_env "$ATONOTA_ETC/$env/offsite.env"
+: "${ATONOTA_OFFSITE_REMOTE:?offsite storage is required}"
+: "${ATONOTA_BINLOG_BACKUP_RECIPIENT:?GPG recipient fingerprint is required}"
+[[ "$ATONOTA_OFFSITE_REMOTE" =~ ^[a-zA-Z0-9_-]+: ]] || fail "offsite destination must be an rclone remote"
+[[ "$ATONOTA_BINLOG_BACKUP_RECIPIENT" =~ ^[A-Fa-f0-9]{40}$ ]] || fail "invalid GPG fingerprint"
+
+logs_output="$(
+    stack "$current" exec -T tenant-db sh -ec \
+        "MARIADB_PWD=\"\$MARIADB_ROOT_PASSWORD\" exec mariadb -u root -N -B -e 'FLUSH BINARY LOGS; SHOW BINARY LOGS;'"
+)"
+all_logs=()
+while IFS=$'\t ' read -r name _; do
+    [[ -n "$name" ]] || continue
+    [[ "$name" =~ ^mysql-bin\.[0-9]{6}$ ]] || fail "unexpected binary log name: $name"
+    all_logs+=("$name")
+done <<<"$logs_output"
+((${#all_logs[@]} >= 2)) || fail "tenant-db reported no sealed binary log"
+
+state_dir="$base/backups/binlog"
+install -d -m 0700 "$state_dir"
+copied_list="$state_dir/copied.list"
+touch "$copied_list"
+pending="$(mktemp -d "$state_dir/batch-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")"
+trap 'rm -rf -- "$pending"' EXIT
+
+sealed_count=$((${#all_logs[@]} - 1))
+new_logs=()
+for ((index = 0; index < sealed_count; index++)); do
+    log_name="${all_logs[$index]}"
+    if grep -qxF -- "$log_name" "$copied_list"; then
+        continue
+    fi
+    stack "$current" exec -T tenant-db cat "/var/lib/mysql/$log_name" |
+        gpg --batch --trust-model always --recipient "$ATONOTA_BINLOG_BACKUP_RECIPIENT" \
+            --output "$pending/$log_name.gpg" --encrypt
+    new_logs+=("$log_name")
+done
+
+remote="${ATONOTA_OFFSITE_REMOTE%/}/$env/binlog"
+if ((${#new_logs[@]} > 0)); then
+    rclone copy --immutable "$pending" "$remote"
+    rclone check --one-way --download "$pending" "$remote"
+    for log_name in "${new_logs[@]}"; do
+        printf '%s\n' "$log_name" >>"$copied_list"
+    done
+fi
+
+now_epoch="$(date -u +%s)"
+metric_text="$(
+    printf '# HELP platform_binlog_backup_last_success_timestamp_seconds Unix timestamp of the last verified offsite MariaDB binary log copy.\n'
+    printf '# TYPE platform_binlog_backup_last_success_timestamp_seconds gauge\n'
+    printf 'platform_binlog_backup_last_success_timestamp_seconds{env="%s"} %s\n' "$env" "$now_epoch"
+)"
+printf '%s\n' "$metric_text" >"$state_dir/metrics.prom.next"
+mv -f "$state_dir/metrics.prom.next" "$state_dir/metrics.prom"
+if [[ -n "${ATONOTA_TEXTFILE_COLLECTOR_DIR:-}" ]]; then
+    install -d -m 0755 "$ATONOTA_TEXTFILE_COLLECTOR_DIR"
+    tmp_metric="$ATONOTA_TEXTFILE_COLLECTOR_DIR/.binlog_backup_${env}.prom.$$"
+    printf '%s\n' "$metric_text" >"$tmp_metric"
+    chmod 0644 "$tmp_metric"
+    mv -f "$tmp_metric" "$ATONOTA_TEXTFILE_COLLECTOR_DIR/binlog_backup_${env}.prom"
+fi
+rm -rf -- "$pending"
+trap - EXIT
+printf '%s\n' "$state_dir"

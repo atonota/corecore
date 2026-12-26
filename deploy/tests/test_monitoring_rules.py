@@ -37,6 +37,7 @@ REQUIRED_ALERTS = {
     "ContainerRestarting",
     "BackupMissing",
     "OffsiteBackupMissing",
+    "BinlogBackupStalled",
     "AvailabilityBudgetBurn",
     "DiskWillFillSoon",
     "CpuSaturated",
