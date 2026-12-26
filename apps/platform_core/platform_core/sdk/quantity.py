@@ -95,22 +95,22 @@ def unit_table() -> UnitTable:
 
 @dataclass(frozen=True, slots=True)
 class Quantity:
-	"""A measured value. `value` and `unit` are what the user entered. They are never rewritten."""
+	"""A measured value. `entered_value` and `entered_unit` are never rewritten."""
 
-	value: Decimal
-	unit: str
+	entered_value: Decimal
+	entered_unit: str
 	dimension: str = field(init=False)
 	base_unit: str = field(init=False)
 	base_value: Decimal = field(init=False)
 
 	def __post_init__(self):
 		table = unit_table()
-		value = _decimal(self.value, "value")
-		unit = table.unit(self.unit)
-		object.__setattr__(self, "value", value)
+		entered = _decimal(self.entered_value, "entered value")
+		unit = table.unit(self.entered_unit)
+		object.__setattr__(self, "entered_value", entered)
 		object.__setattr__(self, "dimension", unit.dimension)
 		object.__setattr__(self, "base_unit", table.base_unit(unit.dimension))
-		object.__setattr__(self, "base_value", _EXACT.multiply(value, unit.factor))
+		object.__setattr__(self, "base_value", _EXACT.multiply(entered, unit.factor))
 
 	def value_in(self, unit: str, *, places: int | None = None) -> Decimal:
 		"""The value in another unit of the same dimension. The stored value does not change.
@@ -121,9 +121,9 @@ class Quantity:
 		table = unit_table()
 		target = table.unit(unit)
 		if target.dimension != self.dimension:
-			raise ValueError(f"{self.unit} cannot be shown in {unit}.")
-		if target.code == self.unit:
-			return self.value
+			raise ValueError(f"{self.entered_unit} cannot be shown in {unit}.")
+		if target.code == self.entered_unit:
+			return self.entered_value
 		try:
 			return _EXACT.divide(self.base_value, target.factor)
 		except Inexact:
@@ -135,15 +135,15 @@ class Quantity:
 	def to_dict(self) -> dict:
 		"""Text form for storage. Decimals stay exact."""
 		return {
-			"value": str(self.value),
-			"unit": self.unit,
+			"entered_value": str(self.entered_value),
+			"entered_unit": self.entered_unit,
 			"base_unit": self.base_unit,
 			"base_value": str(self.base_value),
 		}
 
 	@classmethod
 	def from_dict(cls, stored: Mapping) -> "Quantity":
-		record = cls(_decimal(stored["value"], "value"), stored["unit"])
+		record = cls(_decimal(stored["entered_value"], "entered value"), stored["entered_unit"])
 		if stored["base_unit"] != record.base_unit or _decimal(stored["base_value"], "base_value") != record.base_value:
 			raise ValueError("The stored base value does not match the conversion table.")
 		return record

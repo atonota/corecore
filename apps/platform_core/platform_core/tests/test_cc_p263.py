@@ -21,14 +21,14 @@ class QuantityTest(unittest.TestCase):
 	def test_cc_p263_a_one_mile_is_stored_with_its_base_value(self):
 		quantity = Quantity(Decimal("1"), "mile")
 
-		self.assertEqual(quantity.value, Decimal("1"))
-		self.assertEqual(quantity.unit, "mile")
+		self.assertEqual(quantity.entered_value, Decimal("1"))
+		self.assertEqual(quantity.entered_unit, "mile")
 		self.assertEqual(quantity.dimension, "length")
 		self.assertEqual(quantity.base_unit, "metre")
 		self.assertEqual(quantity.base_value, Decimal("1609.344"))
 		self.assertEqual(
 			quantity.to_dict(),
-			{"value": "1", "unit": "mile", "base_unit": "metre", "base_value": "1609.344"},
+			{"entered_value": "1", "entered_unit": "mile", "base_unit": "metre", "base_value": "1609.344"},
 		)
 		self.assertEqual(Quantity.from_dict(quantity.to_dict()), quantity)
 
@@ -36,17 +36,17 @@ class QuantityTest(unittest.TestCase):
 		entered = Quantity(Decimal("2.5"), "mile")
 		stored = entered.to_dict()
 		quantity = entered
-		for _ in range(10):
+		for round_trip in range(10):
 			metres = quantity.value_in("metre")
-			self.assertEqual(metres, Decimal("4023.36"))
+			self.assertEqual(metres, Decimal("4023.36"), round_trip)
 			miles = Quantity(metres, "metre").value_in("mile")
-			self.assertEqual(miles, Decimal("2.5"))
+			self.assertEqual(miles, Decimal("2.5"), round_trip)
 			quantity = Quantity.from_dict(quantity.to_dict())
 
 		self.assertEqual(quantity, entered)
 		self.assertEqual(quantity.to_dict(), stored)
-		self.assertEqual(quantity.value, Decimal("2.5"))
-		self.assertEqual(quantity.unit, "mile")
+		self.assertEqual(quantity.entered_value, Decimal("2.5"))
+		self.assertEqual(quantity.entered_unit, "mile")
 
 	def test_cc_p263_c_float_value_is_refused(self):
 		with self.assertRaises(ValueError):
@@ -54,7 +54,7 @@ class QuantityTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			Quantity(True, "mile")
 		with self.assertRaises(ValueError):
-			Quantity.from_dict({"value": 1.0, "unit": "mile", "base_unit": "metre", "base_value": "1609.344"})
+			Quantity.from_dict({"entered_value": 1.0, "entered_unit": "mile", "base_unit": "metre", "base_value": "1609.344"})
 
 	def test_unknown_unit_and_tampered_record_are_refused(self):
 		with self.assertRaises(ValueError):
@@ -62,7 +62,7 @@ class QuantityTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			Quantity(Decimal("NaN"), "mile")
 		with self.assertRaises(ValueError):
-			Quantity.from_dict({"value": "1", "unit": "mile", "base_unit": "metre", "base_value": "1609"})
+			Quantity.from_dict({"entered_value": "1", "entered_unit": "mile", "base_unit": "metre", "base_value": "1609"})
 		with self.assertRaises(ValueError):
 			Quantity(Decimal("1"), "mile").value_in("kilogram")
 
@@ -70,7 +70,7 @@ class QuantityTest(unittest.TestCase):
 		quantity = Quantity(Decimal("1000"), "metre")
 
 		self.assertEqual(quantity.value_in("mile"), Decimal("0.621371"))
-		self.assertEqual(quantity.value, Decimal("1000"))
+		self.assertEqual(quantity.entered_value, Decimal("1000"))
 		self.assertEqual(quantity.base_value, Decimal("1000"))
 
 
@@ -83,8 +83,8 @@ class QuantityDisplayTest(unittest.TestCase):
 
 		self.assertEqual(self.display("imperial", "US").for_user(quantity, "a@example.com"), (Decimal("6.213712"), "mile"))
 		self.assertEqual(self.display("metric", "TR").for_user(quantity, "b@example.com"), (Decimal("10000"), "metre"))
-		self.assertEqual(quantity.value, Decimal("10"))
-		self.assertEqual(quantity.unit, "kilometre")
+		self.assertEqual(quantity.entered_value, Decimal("10"))
+		self.assertEqual(quantity.entered_unit, "kilometre")
 
 	def test_mixed_profile_shows_miles_and_kilograms_in_great_britain(self):
 		display = self.display("imperial", "GB")

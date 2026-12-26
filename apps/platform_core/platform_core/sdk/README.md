@@ -161,8 +161,8 @@ Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m
 
 Kayıt dört bilgi taşır:
 
-- `value` alanı girilen değeri tutar. Örnekte değer 1 olur.
-- `unit` alanı girilen birimi tutar. Örnekte birim mil olur.
+- `entered_value` alanı girilen değeri tutar. Örnekte değer 1 olur.
+- `entered_unit` alanı girilen birimi tutar. Örnekte birim mil olur.
 - `base_unit` alanı temel birimi tutar. Uzunlukta temel birim metre olur.
 - `base_value` alanı temel birimdeki değeri tutar. Örnekte değer 1609.344 olur.
 

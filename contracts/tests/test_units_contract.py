@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Checks for the unit conversion table (CC-P263).
 
 contracts/units.json is the only table of unit conversion factors. The app reads its copy in
