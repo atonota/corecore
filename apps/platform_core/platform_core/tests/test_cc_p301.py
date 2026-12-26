@@ -307,6 +307,7 @@ from platform_core.model_gateway.doctype.plt_ai_prompt_template.plt_ai_prompt_te
 USER_MESSAGES = [{"role": "user", "content": "Order 4820 arrives on Thursday."}]
 COMPLETE_PATH = "/api/method/platform_core.api.model.complete"
 USAGE_SUMMARY_PATH = "/api/method/platform_core.api.model.usage_summary"
+NO_OAUTH_ADDRESS = ""
 TEMPLATE_SCHEMA_PATH = (
 	PACKAGE_ROOT
 	/ "model_gateway"
@@ -349,7 +350,7 @@ def _trial_target() -> gateway.Target:
 			base_url="https://fake.provider.invalid",
 			auth_type="none",
 			oauth_client_id="",
-			oauth_token_url="",
+			oauth_token_url=NO_OAUTH_ADDRESS,
 		),
 		SimpleNamespace(name="cc-p301-account", enabled=1, has_monthly_budget=0, currency="USD"),
 		SimpleNamespace(name="cc-p301-provider", enabled=1, adapter="ccp301_fake", default_url=""),
