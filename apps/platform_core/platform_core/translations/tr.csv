@@ -65,7 +65,6 @@ Maximum requests in a minute. Zero removes this limit.,Bağlantı bir dakikada e
 Maximum tokens in a minute. Zero removes this limit.,Bağlantı bir dakikada en çok bu kadar token kullanır. Sıfır sınırı kaldırır.,
 Method used to authenticate the API request.,Geçit API isteğinde bu yöntemle kimliğini doğrular.,
 Model,Model,
-Model Gecidi,Model Geçidi,
 Model Price Currency,Model Fiyatının Para Birimi,
 Model selected for this attempt.,Geçit bu denemede bu modeli seçti.,
 Monthly Budget,Aylık Bütçe,
@@ -192,7 +191,6 @@ The UTC time when the installation last completed its delivery audit.,Kurulumun 
 List mobile installations for a user.,Kullanıcının telefon kurulumlarını listele.,
 Propose revoking one mobile installation.,Bir telefon kurulumunu iptal etmeyi öner.,
 Propose revoking all mobile installations for a user.,Kullanıcının bütün telefon kurulumlarını iptal etmeyi öner.,
-Request approval to run mobile cleanup in dry-run mode.,Temizlik denemesi için onay iste.,
 Only a System Manager can administer mobile installations.,Telefon kurulumlarını yalnız sistem yöneticisi yönetebilir.,
 The mobile account is unavailable.,Telefon hesabına erişilemiyor.,
 The mobile installation is unavailable.,Telefon kurulumuna erişilemiyor.,
@@ -200,7 +198,6 @@ Revoke one installation and request Keycloak session closure.,Bir kurulumu iptal
 Revoke all installations and request Keycloak session closure.,Bütün kurulumları iptal et ve Keycloak oturumlarının kapanmasını iste.,
 A prepared mobile revocation is required.,Önce telefon kurulumu için iptal önerisi hazırlayın.,
 Count expired mobile records without deleting them.,Süresi dolan mobil kayıtları say.,
-A prepared mobile cleanup preview is required.,Önce mobil temizlik önerisi hazırlayın.,
 PLT Mobile Revoked Session,İptal Edilen Mobil Oturum,
 Prevents a revoked Keycloak session from accessing mobile sync.,İptal edilen Keycloak oturumunun eşitlemeye erişimini engeller.,PLT Mobile Revoked Session
 Session key,Oturum anahtarı,PLT Mobile Revoked Session
@@ -393,9 +390,7 @@ A page of installations for the authenticated account.,Oturum açan hesabın kur
 Unix time of the last reported interactive action for this installation.,Bu kurulumda bildirilen son kullanıcı işleminin Unix zamanı.,PLT Mobile Installation
 Unix time when the server last scheduled remote session closure.,Sunucunun son kapatma isteğini sıraya aldığı Unix zamanı.,PLT Mobile Revoked Session
 Unix time used as the idle baseline for the current authenticated session.,Geçerli oturumun boşta kalma hesabında kullanılan Unix zamanı.,PLT Mobile Installation
-"Lists installations for the verified account, ordered by installation ID.",Doğrulanmış hesabın kurulumlarını kimliğe göre sıralar.,Mobile sync API
 "Lists installations for the signed-in account, ordered by installation ID.",Oturum açan hesabın kurulumlarını kimliğe göre sıralar.,Mobile sync API
-Revokes one owned installation and requests closure of its Keycloak session when present.,Hesabın kurulumunu iptal eder. Keycloak oturumu varsa kapatılmasını ister.,Mobile sync API
 "Revokes one owned installation. The Frappe browser session stays open.
 A browser with a valid session can register a replacement installation.
 ","Hesabın bir kurulumunu iptal eder. Frappe tarayıcı oturumu açık kalır.
@@ -560,7 +555,6 @@ No permission to change role permissions.,Rol izinlerini değiştirme izniniz yo
 No permission to create Access Rules.,Erişim kuralı oluşturma izniniz yok.,
 No permission to read Access Rules.,Erişim kurallarını okuma izniniz yok.,
 No permission to read {0}.,{0} kayıt türünü okuma izniniz yok.,
-No permission to search {0}.,{0} kayıt türünde arama izniniz yok.,
 Only a System Manager can explain another user's permission.,Başka kullanıcının iznini yalnız System Manager açıklayabilir.,
 Operator {0} needs a non-empty list of values.,{0} işleci boş olmayan bir değer listesi ister.,
 Permission level must be between 0 and {0}.,İzin seviyesi 0 ile {0} arasında olmalıdır.,
@@ -593,45 +587,12 @@ Report {0} refers to a report that cannot be found.,{0} raporu bulunamayan bir r
 Roles listed in roles_without_access can no longer read this document type once the rule is active.,Kural etkin olunca roles_without_access listesindeki roller bu kayıt türünü okuyamaz.,
 Change Access Rule {0} ({1}) on {2}: {3}.,{2} türündeki {0} ({1}) adlı Access Rule kaydını değiştir. Değişen alanlar: {3}.,
 Roles listed in roles_without_access can no longer read this document type once the change is saved.,Değişiklik kaydedilince roles_without_access listesindeki roller bu kayıt türünü okuyamaz.,
-"The phone sends pending operations and receives changes when connectivity returns.
-Request bodies may be at most 256 KiB. Larger requests return 413.
-The server accepts up to 60 requests per account per minute. Further requests return 429.
-This version starts with an empty allowlist. The server does not accept files.
-","Telefon, bağlantı gelince bekleyen işleri gönderir ve değişiklikleri alır.
-İstek gövdesi en çok 256 KiB olabilir. Aşımda 413 döner.
-Sunucu her hesaba dakikada en çok 60 istek işler. Aşımda 429 döner.
-Bu sürümde izin listesi boş başlar. Sunucu dosya kabul etmez.
-",OpenAPI mobile.info.description
-"Binds the installation to a verified Keycloak session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Telefon kurulumunu doğrulanmış Keycloak oturumuna bağlar.
-İptal edilen kurulum yeniden açılamaz. Yeni oturum yeni kurulum kimliği ister.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Hesabın bir kurulumunu veya bütün etkin kurulumlarını iptal eder.
-Yanıttaki sayı yerel iptali gösterir. Sunucu daha sonra oturum kapatma isteği gönderir.
-Başka bir geçerli oturumla tekli iptal yinelenebilir.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description
 "Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
 For an operation with the same ID and content, the server returns the original committed result.
 ","En çok 20 işi sırayla işler. Bir iş başarısız olursa bütün grubu geri alır.
 Sunucu aynı kimlik ve içerikle gelen işe ilk kesinleşen sonucu verir.
 ",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description
 Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,İmleç yoksa ilk kopyayı başlatır. Sonraki çağrılar sunucunun verdiği imleci kullanır.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description
-"Registers the mobile installation using a same-origin Frappe session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Telefon kurulumunu aynı kökendeki Frappe oturumuyla kaydeder.
-İptal edilen kurulum yeniden açılamaz. Yeni oturum yeni kurulum kimliği ister.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Hesabın bir kurulumunu veya bütün etkin kurulumlarını iptal eder.
-Yanıttaki sayı yerel iptali gösterir. Sunucu daha sonra oturum kapatma isteği gönderir.
-Başka bir geçerli oturumla tekli iptal yinelenebilir.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description
 Stores the original operation result for retries.,İlk iş sonucunu yeniden gönderim için saklar.,Mobile Operation.description
 "The server derives the key from the site, account, and operation ID.","Sunucu anahtarı site, hesap ve işlem kimliğinden üretir.",Mobile Operation.fields.operation_key.description
 The server uses this digest to compare the contents of a repeated request.,Sunucu bu özeti kullanarak yinelenen isteğin içeriğini karşılaştırır.,Mobile Operation.fields.content_digest.description
@@ -640,7 +601,6 @@ Tracks the sync sequence for the site.,Sitenin eşitleme sırasını tutar.,Mobi
 The site's only counter record uses this key.,Site için tek sayaç kaydı bu anahtarı taşır.,Mobile Sequence.fields.sequence_key.description
 The server assigns each new change a sequence number higher than this value.,Sunucu her yeni değişikliğe bu sayıdan büyük bir sıra numarası verir.,Mobile Sequence.fields.sequence.description
 The server rejects requests with a cursor below this sequence number.,Sunucu daha eski sıra numarası olan imleçle gelen isteği reddeder.,Mobile Sequence.fields.retention_floor.description
-Revokes one owned installation without signing out the current browser.,Hesabın bir kurulumunu iptal eder. Tarayıcı oturumu açık kalır.,Mobile sync API
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.ai
 This action cannot run inside a transaction with pending writes.,"Bu işlem, bekleyen yazı taşıyan bir işlemin içinde çalışamaz.",platform_core.ai
 "Send either a session cookie or an agent token, not both.",Oturum çerezini ya da aracı belirtecini gönderin. İkisini birlikte göndermeyin.,platform_core.ai
@@ -721,7 +681,6 @@ User on whose behalf the action ran.,İşlemin adına yapıldığı kullanıcı.
 Principal,Kimlik türü,PLT AI Action Log
 "How the caller proved its identity: a human session, an agent token or MCP OAuth.","Çağrıyı yapan taraf kimliğini kullanıcı oturumu, aracı belirteci veya MCP OAuth ile doğrular.",PLT AI Action Log
 Session ID,Konuşma kimliği,PLT AI Action Log
-SHA-256 of the conversation id the client sent. The id itself is not stored. Rows of one conversation share this value.,İstemcinin gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın satırları bu değeri paylaşır.,PLT AI Action Log
 Client Info,İstemci bilgisi,PLT AI Action Log
 "Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","Katman istemciyi tanıyorsa istemcinin sabit adı, tanımıyorsa ""other"". İstemcinin kendi metni saklanmaz.",PLT AI Action Log
 Stage,Adım,PLT AI Action Log
@@ -758,7 +717,6 @@ User who asked for the write. Only this user gives the first approval.,Yazmayı 
 Principal,Kimlik türü,PLT AI Action Proposal
 Identity type that opened the proposal.,Öneriyi açan kimlik türü.,PLT AI Action Proposal
 Session ID,Konuşma kimliği,PLT AI Action Proposal
-SHA-256 of the conversation id the client sent. The id itself is not stored.,İstemcinin gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz.,PLT AI Action Proposal
 Tool,Araç,PLT AI Action Proposal
 Name of the write tool that will run after approval.,Onaydan sonra çalışacak yazma aracının adı.,PLT AI Action Proposal
 Tool Class,Araç türü,PLT AI Action Proposal
@@ -926,7 +884,6 @@ Result,Sonuç,PLT AI File Chunk
 File Job,Dosya İşi,PLT AI Usage Log
 Chunk Index,Parça Sırası,PLT AI Usage Log
 Session ID,Konuşma kimliği,PLT AI Usage Log
-SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,İstemcinin model çağrısıyla gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın işlem günlüğü satırları bu değeri paylaşır. İstemci kimlik göndermediyse alan boş kalır.,PLT AI Usage Log
 No permission to explain permissions.,İzinleri açıklama yetkiniz yok.,
 Not permitted,İzin verilmedi,
 Not permitted,İzin verilmedi,platform_core.identity
@@ -1088,8 +1045,6 @@ PLT Bulk Job,Toplu İş,
 PLT Bulk Job Row,Toplu İş Satırı,
 Each row needs its own key.,Her satırın kendi anahtarı olmalı.,platform_core.idempotency
 Bulk job records are internal.,Toplu iş kayıtları sistemin iç kaydıdır.,platform_core.idempotency
-Conversation Digest,Konuşma izi,
-"SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
 This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
 New task: {title},Yeni iş: {title},platform_core.notification
 You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {title}. Son gün: {due_date}.,platform_core.notification
@@ -1174,7 +1129,6 @@ Primary Color,Birincil Renk,PLT Tenant Branding
 Accent Color,Vurgu Rengi,PLT Tenant Branding
 "Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Kiracının isteğe bağlı vurgu rengi. Renk altı haneli onaltılık sayıyla yazılır. Örnek: #b35c1e. Alan boşsa ürünün vurgu rengi kullanılır.",PLT Tenant Branding
 Use a public image file of this site as the logo.,Logo için bu sitenin herkese açık bir görsel dosyasını seçin.,shell.branding
-"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Birincil rengi altı haneli onaltılık sayıyla yazın. Örnek: #0a7d5a.",shell.branding
 {0} must be a six-digit hex color such as #12ab34.,{0} değeri #12ab34 gibi altı haneli onaltılık renk kodu olmalıdır.,shell.branding
 Logo file does not exist on this site.,Logo dosyası bu sitede bulunamadı.,shell.branding
 "Logo must be a PNG, JPEG, WebP or GIF image.","Logo PNG, JPEG, WebP veya GIF görseli olmalıdır.",shell.branding
@@ -1573,3 +1527,18 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+AI tool {0} failed,Yapay zekâ aracı {0} hata verdi,platform_core.ai
+AI tool {0} failed during execution,Yapay zekâ aracı {0} çalışırken hata verdi,platform_core.ai
+Tax number service did not answer,Vergi numarası hizmeti yanıt vermedi,platform_core.billing_identity
+Bulk job lock was not released,Toplu iş kilidi bırakılmadı,platform_core.idempotency
+Identity provider keys unavailable,Kimlik sağlayıcısının anahtarları alınamadı,platform_core.identity
+Enterprise network setting is invalid,Kurumsal ağ ayarı geçersiz,platform_core.identity.network_policy
+Identity endpoint failed: {0},Kimlik ucu hata verdi: {0},platform_core.identity
+Session activity key cleanup failed,Oturum etkinlik anahtarı silinemedi,platform_core.identity
+Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,platform_core.identity
+Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
+Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell
+Module event listener failed: {0},Modül olayı dinleyicisi hata verdi: {0},platform_core.shell
+Panel cache generation update failed,Panel önbellek sürümü güncellenemedi,platform_core.shell
+Discovery rule of {0} is not valid: {1},{0} uygulamasının keşif kuralı geçersiz: {1},platform_core.shell
+Review the webhook delivery,Bildirim teslimini inceleyin,platform_core.sdk

@@ -294,7 +294,7 @@ def check_tax_id(country: str, tax_id: str, checker: TaxIdChecker | None) -> dic
 			tax_id_result = "valid" if checker(country, tax_id) else "invalid"
 		except Exception:
 			# Timeout, network error or a service error: the number is not known to be wrong.
-			frappe.log_error(title="Tax number service did not answer")
+			frappe.log_error(title=_("Tax number service did not answer", context=CONTEXT))
 			tax_id_result = "unavailable"
 	return {"result": tax_id_result, "checked_at": now_datetime().isoformat(), "billing_country": country}
 

@@ -651,3 +651,5 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+iyzico payment amount mismatch,iyzico ödeme tutarı uyuşmuyor,press_tr
+Plan right could not be opened,Plan hakkı açılamadı,press_tr

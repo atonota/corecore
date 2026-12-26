@@ -133,7 +133,7 @@ def release_job(name: str) -> None:
 		frappe.db.commit()
 	except Exception:
 		# The original stop matters more. The lock still ends after `LOCK_SECONDS`.
-		frappe.log_error(title="Bulk job lock was not released")
+		frappe.log_error(title=_("Bulk job lock was not released", context="platform_core.idempotency"))
 
 
 def job_status(*, endpoint: str, key: str | None, organization: str, account: str) -> dict:

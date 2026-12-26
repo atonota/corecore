@@ -54,7 +54,7 @@ def safe_errors(fn):
 				if field in frappe.form_dict:
 					frappe.form_dict[field] = REDACTED
 			frappe.log_error(
-				title=f"Identity endpoint failed: {fn.__name__}",
+				title=_("Identity endpoint failed: {0}", context="platform_core.identity").format(fn.__name__),
 				message=json.dumps(
 					{"endpoint": fn.__name__, "error": type(error).__name__, "status": status}
 				),
