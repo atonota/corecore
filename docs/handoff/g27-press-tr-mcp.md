@@ -6,18 +6,19 @@ MCP, yapay zekâ aracının bir sunucudaki araçları çağırma yöntemidir. pr
 
 ## Sunucudaki araçlar
 
-Sunucuda sekiz araç vardır:
+Sunucuda dokuz araç vardır:
 
 - `list_marketplace_apps`
 - `get_app_plans`
 - `install_app`
+- `uninstall_app`
 - `change_app_plan`
 - `change_site_plan`
 - `get_invoices`
 - `get_upcoming_invoice`
 - `get_agent_job_status`
 
-Üç araç siteyi ya da faturayı değiştirir. Bunlar `install_app`, `change_app_plan` ve `change_site_plan` araçlarıdır. Bu araçlar `confirm` değeri `true` değilse yalnız önizleme döndürür.
+Dört araç siteyi ya da faturayı değiştirir. Bunlar `install_app`, `uninstall_app`, `change_app_plan` ve `change_site_plan` araçlarıdır. Bu araçlar `confirm` değeri `true` değilse yalnız önizleme döndürür.
 
 ## Sunucu ne zaman isteği kabul eder
 
@@ -42,6 +43,10 @@ Geçmiş için üç kural vardır:
 - `install_app` aracı yalnız “Published” durumundaki uygulamayı kurar.
 - `install_app` ve `change_app_plan` araçları kapalı planı kabul etmez.
 - `change_app_plan` aracı kapalı aboneliği açmaz. Abonelik kapalıysa araç hata verir.
+- `uninstall_app` aracı yalnız “Active” durumundaki siteden uygulama kaldırır. Site başka durumdaysa araç hata verir.
+- `uninstall_app` aracı yalnız sitede kurulu uygulamayı kaldırır. Araç `frappe` uygulamasını kaldırmaz.
+- `uninstall_app` aracı iki seçenek alır. `backup_offsite_first` değeri `true` ise Press önce site dışına yedek alır. `feedback` alanı kullanıcının geri bildirimidir.
+- Kaldırma onaylanırsa Press geri bildirimi “Marketplace App Feedback” listesine yazar. Yanıtta `"status": "triggered"` ve `job` alanı bulunur.
 
 ## Ön koşul
 
@@ -75,7 +80,7 @@ Geçmiş için üç kural vardır:
 
 DevOps sorumlusu şu denemeleri izinli ağdaki bir makineden yapar:
 
-1. Servis hesabının anahtarıyla `tools/list` isteği gönderin. Yanıtta sekiz aracın adı bulunmalıdır.
+1. Servis hesabının anahtarıyla `tools/list` isteği gönderin. Yanıtta dokuz aracın adı bulunmalıdır.
 2. `install_app` aracını `confirm` olmadan çağırın. Yanıtta `"preview": true` bulunmalıdır. Sitede yeni uygulama kurulmamalıdır.
 3. Aynı isteği başka bir “System Manager” hesabıyla gönderin. Sunucu 401 yanıtı vermelidir.
 4. Aynı isteği izinli olmayan bir ağdan gönderin. Sunucu 401 yanıtı vermelidir.

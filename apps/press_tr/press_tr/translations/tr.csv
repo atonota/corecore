@@ -369,6 +369,11 @@ The subscription is not for a Marketplace app.,Bu abonelik bir Marketplace uygul
 The plan is disabled.,Bu plan kapalı.,press_tr
 The app is not published.,Bu uygulama yayında değil.,press_tr
 The subscription is disabled.,Bu abonelik kapalı.,press_tr
+Feedback must be text of at most {0} characters.,Geri bildirim en çok {0} karakterlik metin olmalıdır.,press_tr
+backup_offsite_first must be true or false.,backup_offsite_first değeri true ya da false olmalıdır.,press_tr
+The site is not active.,Site etkin değil.,press_tr
+This app cannot be uninstalled.,Bu uygulama kaldırılamaz.,press_tr
+The app is not installed on this site.,Bu uygulama bu sitede kurulu değil.,press_tr
 MCP call history rows cannot be edited.,MCP çağrı geçmişindeki satırlar düzenlenemez.,press_tr
 MCP call history rows cannot be deleted.,MCP çağrı geçmişindeki satırlar silinemez.,press_tr
 History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,press_tr MCP sunucusuna gelen çağrıların geçmişi. Her araç çağrısı bir satır ekler. Reddedilen her istek de bir satır ekler. Satırlar hiç düzenlenmez.,PTR MCP Call
@@ -385,7 +390,7 @@ Arguments,Bağımsız değişkenler,PTR MCP Call
 Error,Hata,PTR MCP Call
 Error or refusal reason. Empty when the call succeeded.,Hata ya da ret nedeni. Çağrı başarılıysa alan boştur.,PTR MCP Call
 Commercial MCP server of press_tr.,press_tr'nin ticari MCP sunucusu.,press_tr.openapi
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Akışlı HTTP ile çalışan bir MCP sunucusudur. Uygulamalar, planlar, faturalar ve agent işleri için sekiz araç sunar. Sunucuyu yalnız ayarlı servis hesabı çağırabilir. İstek yalnız izinli bir ağdan gelebilir. Siteyi ya da faturayı değiştiren araç “confirm” doğru değilse yalnız önizleme döndürür. Her çağrı ve reddedilen her istek PTR MCP Call geçmişine yazılır.",press_tr.openapi
+"Streamable HTTP MCP server with nine tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Akışlı HTTP ile çalışan bir MCP sunucusudur. Uygulamalar, planlar, faturalar ve agent işleri için dokuz araç sunar. Sunucuyu yalnız ayarlı servis hesabı çağırabilir. İstek yalnız izinli bir ağdan gelebilir. Siteyi ya da faturayı değiştiren araç “confirm” doğru değilse yalnız önizleme döndürür. Her çağrı ve reddedilen her istek PTR MCP Call geçmişine yazılır.",press_tr.openapi
 A JSON-RPC 2.0 MCP request.,Bir JSON-RPC 2.0 MCP isteği.,press_tr.openapi
 The JSON-RPC result of the MCP request.,MCP isteğinin JSON-RPC sonucu.,press_tr.openapi
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP kapalı, çağıran servis hesabı değil ya da ağa izin yok.",press_tr.openapi

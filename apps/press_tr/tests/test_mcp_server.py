@@ -24,11 +24,12 @@ APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
 
 SERVICE_USER = "mcp-agent@example.test"
-COMMERCIAL_TOOLS = {"install_app", "change_app_plan", "change_site_plan"}
+COMMERCIAL_TOOLS = {"install_app", "uninstall_app", "change_app_plan", "change_site_plan"}
 ALL_TOOLS = {
 	"list_marketplace_apps",
 	"get_app_plans",
 	"install_app",
+	"uninstall_app",
 	"change_app_plan",
 	"change_site_plan",
 	"get_invoices",
@@ -165,7 +166,15 @@ class McpServerTest(unittest.TestCase):
 		import press_tr.mcp as server
 
 		self.server = server
-		self.site = SimpleNamespace(install_app=Mock(), change_plan=Mock(), team="team-a", plan="old")
+		self.site = SimpleNamespace(
+			install_app=Mock(),
+			uninstall_app=Mock(return_value="job-2"),
+			change_plan=Mock(),
+			team="team-a",
+			plan="old",
+			status="Active",
+			apps=[SimpleNamespace(app="frappe"), SimpleNamespace(app="crm_tr")],
+		)
 		self.team = SimpleNamespace(name="team-a", get_upcoming_invoice=Mock(return_value=None))
 		self.subscription = SimpleNamespace(
 			name="sub-1",
@@ -409,6 +418,7 @@ class McpServerTest(unittest.TestCase):
 		tools = self.tools()
 		previews = {
 			"install_app": tools["install_app"](site="demo.example.test", app="crm_tr", plan="crm-pro"),
+			"uninstall_app": tools["uninstall_app"](site="demo.example.test", app="crm_tr"),
 			"change_app_plan": tools["change_app_plan"](subscription="sub-1", new_plan="crm-pro"),
 			"change_site_plan": tools["change_site_plan"](site="demo.example.test", plan="business"),
 		}
@@ -499,6 +509,7 @@ class McpServerTest(unittest.TestCase):
 			("list_marketplace_apps", {}),
 			("get_app_plans", {"app": "crm_tr"}),
 			("install_app", {"site": "demo.example.test", "app": "crm_tr", "plan": "crm-pro"}),
+			("uninstall_app", {"site": "demo.example.test", "app": "crm_tr"}),
 			("change_app_plan", {"subscription": "sub-1", "new_plan": "crm-pro", "confirm": True}),
 			("change_site_plan", {"site": "demo.example.test", "plan": "business"}),
 			("get_invoices", {"team": "team-a"}),

@@ -1669,7 +1669,7 @@ paths:
     post:
       operationId: pressTrMcp
       summary: Commercial MCP server of press_tr.
-      description: Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.
+      description: Streamable HTTP MCP server with nine tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.
       security:
         - mcpServiceToken: []
       requestBody:
