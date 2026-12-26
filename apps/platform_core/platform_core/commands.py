@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Hand-started bench commands of platform_core. Frappe loads the `commands` list.
 
-No scheduled job runs these commands. Each one has an HTTP endpoint too.
+No scheduled job runs these commands.
 """
 
 import json
@@ -146,8 +146,23 @@ def import_work_calendar(context, country, year):
 	click.echo(f"{summary['name']}: {summary['holidays']} holidays, {summary['working_day_exceptions']} make-up working days.")
 
 
+@click.command("report-duplicate-memberships")
+@pass_context
+def report_duplicate_memberships(context):
+	"""List duplicate active memberships on the selected site without changing them."""
+	from platform_core.identity.membership_uniqueness import duplicate_memberships
+
+	frappe.init(site=get_site(context))
+	try:
+		frappe.connect()
+		click.echo(json.dumps(duplicate_memberships(), ensure_ascii=False))
+	finally:
+		frappe.destroy()
+
+
 commands = [
 	export_organization_memberships,
+	report_duplicate_memberships,
 	deliver_audit_events,
 	verify_audit_chain,
 	sync_commercial_consents,
