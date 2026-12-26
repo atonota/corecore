@@ -25,6 +25,10 @@ DocPerm rows, or its Custom DocPerm rows for a DocType that has them (Frappe `ge
 Every right of the profile roles must be a right of the admin's roles on the same DocType and level.
 A right the admin holds only on own records covers only the same owner-only right. A System Manager
 and the Administrator are not limited by this rule.
+
+CC-P256: an invitation whose name or e-mail local part mixes Latin letters with Cyrillic or Greek
+letters in one word gets 400 before identity-sync is called. A name that looks like another user's
+name is sent, and the reply carries the `similar_name` warning.
 """
 
 import re
@@ -34,7 +38,7 @@ import frappe
 from frappe import _
 from frappe.utils import validate_email_address
 
-from platform_core.identity import site_settings
+from platform_core.identity import person_name, site_settings
 from platform_core.identity.exceptions import (
 	IdentityConflict,
 	IdentityServiceUnavailable,
@@ -406,7 +410,10 @@ def invite_user(
 			_("A run needs the preview_digest of its preview.", context="platform_core.identity"),
 			InvalidInput,
 		)
+	person_name.check_email(email)
 	first, last = _name(first_name, "first_name"), _name(last_name, "last_name")
+	person_name.check_name(first, "first_name")
+	person_name.check_name(last, "last_name")
 	# G-16: a desk account is never made a panel user (exception to G-3: a system check).
 	user_type = frappe.db.get_value("User", {"name": email}, "user_type")
 	if user_type and user_type != WEBSITE_USER:
@@ -430,7 +437,12 @@ def invite_user(
 	subject = reply.get("subject")
 	if subject is not None and (not isinstance(subject, str) or len(subject) > 128):
 		raise _unavailable("invalid_reply")
-	result = {"dry_run": not run, "subject": subject, "previews": _previews(reply.get("previews"))}
+	result = {
+		"dry_run": not run,
+		"subject": subject,
+		"previews": _previews(reply.get("previews")),
+		"warnings": person_name.similar_name_warnings(person_name.full_name(first, last), email),
+	}
 	if run:
 		frappe.logger("platform_core.identity").info("invitation executed: approval=%s", approval)
 		return result

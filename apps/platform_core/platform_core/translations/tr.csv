@@ -1572,3 +1572,6 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,{0} alanında bir sözcük Latin harfleriyle Kiril ya da Yunan harflerini karıştırıyor.,platform_core.identity
+Another user of this site has a name that looks the same.,Bu sitede adı aynı görünen başka bir kullanıcı var.,platform_core.identity
+Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity

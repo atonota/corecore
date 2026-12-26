@@ -163,6 +163,16 @@ class FalseAlarmTests(unittest.TestCase):
         self.repo.write("apps/core/data.json", '{"a": "# Değer"}\n')
         self.assertEqual(self.repo.run("--check")[0], 0)
 
+    def test_copied_unicode_confusables_file_is_data(self):
+        """CC-P256: the Unicode file names characters such as the dotless i in its own "#" lines."""
+        line = "0131 ;\t0069 ;\tMA\t# ( ı → i ) LATIN SMALL LETTER DOTLESS I → LATIN SMALL LETTER I #\n"
+        self.repo.write("apps/platform_core/platform_core/sdk/data/confusables.txt", line)
+        self.assertEqual(self.repo.run("--check")[0], 0)
+
+    def test_other_text_files_are_still_scanned(self):
+        self.repo.write("apps/platform_core/platform_core/sdk/data/notes.txt", TURKISH_COMMENT)
+        self.assertEqual(self.repo.run("--check")[0], 1)
+
 
 class BaselineTests(unittest.TestCase):
     def setUp(self):
