@@ -112,8 +112,8 @@ class SiteCache:
 	def get_value(self, key, *args, **kwargs):
 		return self.values.get(key)
 
-	def set_value(self, key, value, *args, **kwargs):
-		self.values[key] = json.loads(json.dumps(value))
+	def set_value(self, key, cached, *args, **kwargs):
+		self.values[key] = json.loads(json.dumps(cached))
 
 
 class Report(SimpleNamespace):
@@ -270,7 +270,7 @@ class CCP246Sandbox:
 		rows = [dict(row) for row in self.report_rows]
 		if self.hide_company_column:
 			columns = [column for column in columns if column["fieldname"] != "company"]
-			rows = [{key: value for key, value in row.items() if key != "company"} for row in rows]
+			rows = [{field: cell for field, cell in row.items() if field != "company"} for row in rows]
 		return {"columns": columns, "result": rows}
 
 	def _require_session(self):

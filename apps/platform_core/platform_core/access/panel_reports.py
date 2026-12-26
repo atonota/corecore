@@ -52,10 +52,10 @@ STANDARD_PRINT_FORMAT = "Standard"
 QUEUED, RUNNING, DONE, REFUSED, FAILED = "queued", "running", "done", "refused", "failed"
 
 
-def _text(value: object, label: str) -> str:
-	if not isinstance(value, str) or not value.strip() or len(value) > MAX_NAME_LENGTH:
+def _text(raw: object, label: str) -> str:
+	if not isinstance(raw, str) or not raw.strip() or len(raw) > MAX_NAME_LENGTH:
 		frappe.throw(frappe._("{0} is not valid.", context=CONTEXT).format(label), frappe.ValidationError)
-	return value.strip()
+	return raw.strip()
 
 
 def _refuse(message: str) -> None:
@@ -140,12 +140,12 @@ class CompanyScope:
 		kept = []
 		for row in rows:
 			if isinstance(row, Mapping):
-				value = row.get(fieldname)
+				company = row.get(fieldname)
 			elif isinstance(row, list | tuple):
-				value = row[index] if index < len(row) else None
+				company = row[index] if index < len(row) else None
 			else:
-				value = None
-			if value and value in self.companies:
+				company = None
+			if company and company in self.companies:
 				kept.append(row)
 		return kept
 
@@ -188,7 +188,7 @@ class PanelReportRunner:
 				filters=values,
 			)
 			return {"status": QUEUED, "job_id": job_id, "report": name}
-		return {"status": DONE, "report": name, **self.result(user, report, values)}
+		return {"status": DONE, "report": name, **self.report_rows(user, report, values)}
 
 	def poll(self, user: str, job_id: object) -> dict:
 		key = _text(job_id, "job_id")
@@ -196,7 +196,7 @@ class PanelReportRunner:
 		if not record or record.get("owner") != user:
 			# A job of another user and an unknown job get the same answer.
 			_refuse(frappe._("You may not read this report result.", context=CONTEXT))
-		answer = {key_: value for key_, value in record.items() if key_ != "owner"}
+		answer = {field: stored for field, stored in record.items() if field != "owner"}
 		answer["job_id"] = key
 		if record.get("status") == DONE:
 			# A stored result is read later. The rights and companies of that moment decide.
@@ -221,10 +221,10 @@ class PanelReportRunner:
 		report_gate(report_name, user)
 		return report
 
-	def result(self, user: str, report, filters: dict) -> dict:
-		data = execute_report(report.name, filters) or {}
-		columns = list(data.get("columns") or [])
-		rows = self.narrow(user, report, columns, list(data.get("result") or []))
+	def report_rows(self, user: str, report, filters: dict) -> dict:
+		report_output = execute_report(report.name, filters) or {}
+		columns = list(report_output.get("columns") or [])
+		rows = self.narrow(user, report, columns, list(report_output.get("result") or []))
 		return {"columns": columns, "result": rows[:MAX_ROWS], "truncated": len(rows) > MAX_ROWS}
 
 	def narrow(self, user: str, report, columns: list, rows: list) -> list:
@@ -250,7 +250,7 @@ class PanelReportRunner:
 		self.store.put(job_id, {**record, "status": RUNNING})
 		try:
 			report = self.check(owner, report_name)
-			outcome = {"status": DONE, **self.result(owner, report, filters)}
+			outcome = {"status": DONE, **self.report_rows(owner, report, filters)}
 		except frappe.PermissionError:
 			outcome = {"status": REFUSED}
 		except Exception:
