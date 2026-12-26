@@ -10,12 +10,18 @@ form?.addEventListener("submit", async (event) => {
 	const status = document.getElementById("trial-request-status");
 	button.disabled = true;
 	status.textContent = "";
-	const { email, product, consent } = form.elements;
+	const { email, product, consent, marketing_consent: marketing } = form.elements;
 	try {
 		const response = await fetch(form.action, {
 			method: "POST",
 			headers: { "Content-Type": "application/json", Accept: "application/json" },
-			body: JSON.stringify({ email: email.value.trim(), product: product.value, consent: consent.checked }),
+			// CC-P214: the marketing box is separate. An empty or missing box is sent as false.
+			body: JSON.stringify({
+				email: email.value.trim(),
+				product: product.value,
+				consent: consent.checked,
+				marketing_consent: marketing ? marketing.checked : false,
+			}),
 		});
 		if (response.ok) {
 			// Every address gets the same answer, so the page never says whether an account exists.
