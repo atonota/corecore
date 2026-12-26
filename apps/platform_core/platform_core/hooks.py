@@ -269,6 +269,9 @@ website_user_allowed_methods = [
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
 	"platform_core.api.support.update_ticket",
+	# CC-P246: the report run asks the GuardedReport gate. The PDF checks the record and the print format.
+	"platform_core.api.reports.run_report",
+	"platform_core.api.reports.download_pdf",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",

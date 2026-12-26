@@ -305,6 +305,8 @@ EXPECTED = {
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,
+    "platform_core.api.reports.run_report": PANEL,
+    "platform_core.api.reports.download_pdf": PANEL,
     # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
     # they can write; Website Users stay off direct file upload endpoints (G-48).
     "platform_core.api.file_upload.start_file_upload": ADMIN,
