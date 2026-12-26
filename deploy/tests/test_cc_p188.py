@@ -1,19 +1,23 @@
+# SPDX-License-Identifier: MIT
 """Run backup entry points locally and evaluate missing series with Prometheus."""
 
 import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import time
 import unittest
+
+import test_remote
 
 DEPLOY = Path(__file__).resolve().parents[1]
 RULES = DEPLOY / "monitoring/prometheus/alerts.rules.json"
 
 
 class BackupMetrics(unittest.TestCase):
+    run_script = test_remote.RemoteScripts.run_script
+
     def setUp(self):
         work = tempfile.TemporaryDirectory(prefix="cc-p188-")
         self.addCleanup(work.cleanup)
@@ -41,19 +45,17 @@ class BackupMetrics(unittest.TestCase):
             program.chmod(0o700)
 
     def backup(self, script="backup", failure=""):
-        command = ["bash", DEPLOY / "remote" / script, "prod"]
-        if script == "backup":
-            command.append(self.release)
-        result = subprocess.run(
-            command, capture_output=True, text=True,
-            env={"PATH": f"{self.root}:{os.environ['PATH']}", "FAIL": failure,
-                 "ATONOTA_ROOT": str(self.root), "ATONOTA_ETC": str(self.root)},
+        arguments = [str(self.release)] if script == "backup" else []
+        self.environment = {"PATH": f"{self.root}:{os.environ['PATH']}"}
+        backup_process = self.run_script(
+            DEPLOY / "remote" / script, "prod", *arguments,
+            ATONOTA_ROOT=str(self.root), ATONOTA_ETC=str(self.root), FAIL=failure,
         )
         if failure:
-            self.assertNotEqual(result.returncode, 0)
+            self.assertNotEqual(backup_process.returncode, 0)
         else:
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue(Path(result.stdout.strip()).is_dir())
+            self.assertEqual(backup_process.returncode, 0, backup_process.stderr)
+            self.assertTrue(Path(backup_process.stdout.strip()).is_dir())
 
     def assert_metric(self, name, start):
         path = self.collector / f"{name}_prod.prom"
@@ -97,6 +99,8 @@ class BackupMetrics(unittest.TestCase):
 
 
 class BackupAlerts(unittest.TestCase):
+    run_script = test_remote.RemoteScripts.run_script
+
     @unittest.skipUnless(shutil.which("promtool"), "promtool is not installed")
     def test_missing_series_fire_even_when_another_environment_reports(self):
         cases = [{
@@ -131,5 +135,6 @@ class BackupAlerts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             spec = Path(directory) / "test.json"
             spec.write_text(json.dumps({"rule_files": [str(RULES)], "tests": cases}))
-            result = subprocess.run(["promtool", "test", "rules", spec], capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.environment = {"PATH": os.environ["PATH"]}
+            check = self.run_script(shutil.which("promtool"), "test", "rules", str(spec))
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
