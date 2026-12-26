@@ -120,7 +120,9 @@ if press_data "$folder"; then
     elif ((present > 0)); then
         fail "backup $backup holds only $present of the ${#PRESS_DUMPS[@]} Press dumps"
     else
-        say "backup $backup holds no Press dump; the Press data stays as it is"
+        # CC-P181: Press runs here, so a backup without its data would leave Press out of step
+        # with the tenant sites. Nothing has changed yet.
+        fail "backup $backup holds no Press dump, but Press runs in this release; nothing changed"
     fi
 elif [[ -e "$backup/${PRESS_DUMPS[0]}" ]]; then
     fail "backup $backup holds Press data, but Press does not run in this release"

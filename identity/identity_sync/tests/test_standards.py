@@ -65,7 +65,8 @@ class DebtTest(unittest.TestCase):
         text = (PACKAGE / "README.md").read_text(encoding="utf-8")
         section = text.split("## Bilinen eksikler", 1)[1].split("\n## ", 1)[0]
         bullets = [line for line in section.splitlines() if line.startswith("- ")]
-        self.assertGreaterEqual(len(bullets), 3)
+        # CC-P184 closed the `list_identities` debt. Two open debts remain.
+        self.assertGreaterEqual(len(bullets), 2)
         for bullet in bullets:
             with self.subTest(bullet=bullet[:50]):
                 self.assertTrue(bullet.startswith("- `BORC(mvp)`:"))

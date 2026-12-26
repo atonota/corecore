@@ -95,6 +95,27 @@ Dosyadaki her kullanıcı da bu kuruluşlardan birinin Keycloak üyesi olmalıd�
 
 Komut rolü dosyada olmayan kuruluş üyesinden geri alır. Örneğin üyeliği biten kullanıcı rolü kaybeder. Dosya kullanıcıyı yalnız Keycloak kullanıcı numarasıyla anar. Dosyada e-posta yoktur. Bu yüzden aynı e-postalı ikinci hesap rol almaz. Dosya başka bir rol taşıyamaz. Dosya sır taşımaz ve Git'e girmez.
 
+### Üyeliğin iki kaynağını karşılaştırma
+
+Kuruluş üyeliği iki yerde durur. Biri Keycloak kuruluşudur. Öteki Frappe'deki `PLT Organization Membership` kaydıdır. Esas kaynağın kararı AJA-392 görevindedir. Bu karar gelene kadar iki kaynak ayrı kalır. Karşılaştırma komutu iki kaynağın farkını yazar (CC-P183).
+
+DevOps sorumlusu karşılaştırmayı iki adımla yapar:
+
+1. `bench --site <site> export-organization-memberships --path <dosya>` komutu etkin üyelikleri dosyaya yazar.
+2. `bin/atonota-login compare-memberships --from-env --memberships <dosya> --organization <kimlik>` komutu dosyayı Keycloak kuruluş üyeleriyle karşılaştırır.
+
+Aynı listeyi `platform_core.identity.enterprise_sync.active_memberships` ucu da verir. Ucu yalnız `System Manager` rolü çağırabilir. Başka kullanıcı 403 yanıtı alır. Komut ucun yanıtını da dosya olarak kabul eder.
+
+DevOps sorumlusu beklenen kuruluşu `--organization` seçeneğiyle verir. Değeri Press'teki takımın `Team.keycloak_org_id` alanından alır. Dosya başka bir kuruluşu adlandırırsa komut Keycloak'ı okumadan durur. Hata kodu `organization_not_allowed` olur. Böylece bir kiracının dosyası başka kiracının üyelerini göstermez.
+
+Komut farkı iki yönde yazar:
+
+- Kullanıcı Keycloak kuruluşundan çıkmış olabilir. Frappe kaydı ise etkin kalmış olabilir. Komut bu üyeyi "not in Keycloak" satırıyla yazar.
+- Kullanıcı Keycloak kuruluşunda olabilir. Frappe'de etkin kaydı ise olmayabilir. Komut bu üyeyi "not in Frappe" satırıyla yazar.
+- Frappe üyesinin Keycloak hesabı henüz olmayabilir. Komut bu kaydı "no Keycloak account" satırıyla yazar.
+
+Komut yalnız okur. Keycloak'a ve Frappe'ye hiçbir şey yazmaz. Hiçbir rolü vermez ve geri almaz. Fark yoksa komut 0 koduyla biter. Fark varsa 3 koduyla biter. Komut bir hatayla durursa 1 koduyla biter. Dosyada ve çıktıda e-posta yoktur. Kullanıcıyı Keycloak kullanıcı numarası ve üyelik kaydının adı anlatır. Farkı DevOps sorumlusu elle düzeltir. Komut farkı kendiliğinden düzeltmez. Zamanlanmış iş bu komutu çalıştırmaz.
+
 Kurumsal sağlayıcılar kayıtta yoktur. `apply` komutu onları değiştirmez. Komut her kurumsal sağlayıcıyı şu sırayla denetler (G-160):
 
 1. `trustEmail` açıksa komut hata verir.

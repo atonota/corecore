@@ -54,6 +54,7 @@ SIGNATURE_HEADER = "X-Identity-Sync-Signature"
 TIMESTAMP_HEADER = "X-Identity-Sync-Timestamp"
 SIGNATURE_WINDOW_SECONDS = 300
 DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_OFFSET = 100, 500, 1_000_000
+MAX_TEAM_LENGTH = 140
 _NUMBER = re.compile(r"^[0-9]{1,7}$")
 # docs/sozlesmeler.md, section 7: a re-authentication older than this is refused.
 REAUTHENTICATION_MAX_AGE_SECONDS = 300
@@ -164,6 +165,24 @@ def _paged(name: str, rows: list, limit: int, offset: int) -> dict[str, object]:
     if len(rows) > limit:
         body["next_offset"] = offset + limit
     return body
+
+
+def _team_query(query: Query) -> str:
+    """Read the required `team` query parameter for deletion outcomes."""
+    if set(query) != {"team"}:
+        raise _BadRequest
+    team_values = query["team"]
+    if len(team_values) != 1:
+        raise _BadRequest
+    team_name = team_values[0]
+    if (
+        not team_name
+        or len(team_name) > MAX_TEAM_LENGTH
+        or team_name.strip() != team_name
+        or any(ord(character) < 32 or ord(character) == 127 for character in team_name)
+    ):
+        raise _BadRequest
+    return team_name
 
 
 class _RateLimiter:
@@ -449,6 +468,15 @@ class _Api:
     def _audit_deletion(azp: str, request_id: str, outcome: str) -> None:
         # The log names the request, never the person.
         _LOG.info("execute operation=delete_account azp=%s request_id=%s outcome=%s", azp, request_id, outcome)
+
+    def get_deletion_outcomes(self, query: Query, body: bytes, azp: str) -> Reply:
+        """List completed deletion outcomes of one Press company team. Only Press calls this."""
+        if body:
+            raise _BadRequest
+        team_name = _team_query(query)
+        outcomes = self._app.store.deletion_outcomes(team_name)
+        _LOG.info("read operation=list_deletion_outcomes azp=%s outcome=executed", azp)
+        return 200, {"outcomes": outcomes}
 
     # --- recovery key removal (AJA-420, design in AJA-426) ---
 
@@ -826,13 +854,19 @@ def make_server(
         "/v1/linked-accounts": settings.session_azp,
         "/v1/linked-accounts/unlink": settings.session_azp,
         "/v1/account-deletions": settings.deletion_azp,
+        "/v1/deletion-outcomes": settings.deletion_azp,
         # Press removes the old keys after an approved recovery. This is narrower than a deletion.
         "/v1/recovery-key-removals": settings.deletion_azp,
         # G-79: Press asks for a trial account. No approval layer: the email owner opens the link.
         "/v1/trial-signups": settings.trial_azp,
     }
     operator_routes = {"/v1/reconcile", "/v1/dead-letters/replay", "/v1/dead-letters", "/v1/operations"}
-    methods = {"/healthz": "GET", "/v1/events": "POST", **{path: route[0] for path, route in token_routes.items()}}
+    methods = {
+        "/healthz": "GET",
+        "/v1/events": "POST",
+        "/v1/deletion-outcomes": "GET",
+        **{path: route[0] for path, route in token_routes.items()},
+    }
     methods.update(dict.fromkeys(list_routes, "GET"))
 
     def route_name(path: str) -> str:
@@ -928,6 +962,8 @@ def make_server(
                 return 403, {"error": "forbidden"}
             if resolve is not None:
                 return api.post_resolve_operation(resolve.group(1), body, azp)
+            if path == "/v1/deletion-outcomes":
+                return api.get_deletion_outcomes(query, body, azp)
             if path in list_routes:
                 return list_routes[path](query)
             return token_routes[path][1](body, azp)
