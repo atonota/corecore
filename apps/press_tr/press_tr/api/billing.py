@@ -27,7 +27,8 @@ PANEL_SETTING = "platform_panel_url"
 # The iyzico fields the panel may send. The server sets the price, the currency and the basket.
 DETAIL_FIELDS = ("buyer", "shippingAddress", "billingAddress", "callbackUrl")
 # The panel field "amount" is accepted and ignored, so an old panel gets the plan price, not 403.
-CHECKOUT_FIELDS = {"plan", "details", "amount"}
+# CC-P214: the box of the three contract texts and the separate marketing box.
+CHECKOUT_FIELDS = {"plan", "details", "amount", "terms_accepted", "marketing_consent"}
 CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
 # The panel asks for the status until the payment ends.
@@ -51,10 +52,13 @@ def iyzico_webhook():
 
 
 @frappe.whitelist(methods=["POST"])
-def start_plan_checkout(plan: str, details=None, amount=None) -> dict:
+def start_plan_checkout(plan: str, details=None, amount=None, terms_accepted=None, marketing_consent=None) -> dict:
 	"""CC-P173: open the iyzico form for one paid plan of the caller's own team.
 
 	The team comes from the session. ``amount`` is ignored: the price is the "Site Plan" price.
+	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and
+	iyzico is not called. The team record keeps the version, the moment and the IP address of each
+	text. ``marketing_consent`` is the separate marketing box. A missing box is kept as no.
 	"""
 	# The team check needs Press. A late import keeps the iyzico notification free of it.
 	from press_tr.press_identity.customer import limit_user_requests, team_admin
@@ -71,7 +75,15 @@ def start_plan_checkout(plan: str, details=None, amount=None) -> dict:
 	if existing:
 		# A repeated request keeps the first price, so a price change does not refuse the same key.
 		price = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, existing, "amount")
-	return iyzico.start_checkout(team.name, key, price, details=checkout_details(details), plan=plan)
+	return iyzico.start_checkout(
+		team.name,
+		key,
+		price,
+		details=checkout_details(details),
+		plan=plan,
+		terms_accepted=terms_accepted,
+		marketing_consent=marketing_consent,
+	)
 
 
 @frappe.whitelist(methods=["POST"])

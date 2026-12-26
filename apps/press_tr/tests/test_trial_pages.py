@@ -62,6 +62,21 @@ class RequestPageTest(TrialPageCase):
 		# Native drop-down lists are not used (UI rule). Products are radio buttons.
 		self.assertNotIn("<select", output)
 
+	def test_marketing_box_is_separate_optional_and_shown_only_with_its_text(self):
+		# CC-P214: the marketing consent has its own box. It is not required and not ticked.
+		marketing = "https://atonota.example.test/ileti-izni/"
+		output = self.render(
+			"index.html", products=self.PRODUCTS, privacy_notice_url=NOTICE, marketing_consent_url=marketing
+		)
+		box = output.split('name="marketing_consent"', 1)[0].rsplit("<input", 1)[1]
+		self.assertIn('type="checkbox"', box)
+		self.assertNotIn("required", box + output.split('name="marketing_consent"', 1)[1].split(">", 1)[0])
+		self.assertNotIn("checked", box)
+		self.assertIn(f'href="{marketing}"', output)
+		self.assertEqual(output.count('type="checkbox"'), 2)
+		without = self.render("index.html", products=self.PRODUCTS, privacy_notice_url=NOTICE)
+		self.assertNotIn("marketing_consent", without)
+
 	def test_single_product_is_preselected(self):
 		output = self.render("index.html", products=self.PRODUCTS[:1], privacy_notice_url=NOTICE)
 		self.assertIn("checked", output)
@@ -129,16 +144,38 @@ class PageContextTest(unittest.TestCase):
 		from press_tr.www.trial import index
 
 		facade = Mock()
-		facade.conf = SimpleNamespace(press_trial_privacy_notice_url=NOTICE)
+		facade.conf = SimpleNamespace(press_trial_privacy_notice_url=NOTICE, press_privacy_notice_version="2026-12-03")
 		facade.get_all.return_value = [SimpleNamespace(name="erp", title="ERP")]
 		context = SimpleNamespace()
-		with patch.object(index, "frappe", facade), patch.object(index, "_", side_effect=same):
+		with (
+			patch.object(index, "frappe", facade),
+			patch("press_tr.terms.frappe", facade),
+			patch.object(index, "_", side_effect=same),
+		):
 			index.get_context(context)
 		facade.get_all.assert_called_once_with(
 			"Product Trial", filters={"published": 1}, fields=["name", "title"], order_by="title asc"
 		)
 		self.assertEqual(context.privacy_notice_url, NOTICE)
+		# CC-P214: no marketing text in the site config, so no marketing box.
+		self.assertEqual(context.marketing_consent_url, "")
 		self.assertEqual(context.no_cache, 1)
+
+	def test_request_page_closes_without_the_privacy_notice_version(self):
+		# CC-P214: the consent needs the version. Without it the form is closed like the endpoint.
+		from press_tr.www.trial import index
+
+		facade = Mock()
+		facade.conf = SimpleNamespace(press_trial_privacy_notice_url=NOTICE)
+		facade.get_all.return_value = []
+		context = SimpleNamespace()
+		with (
+			patch.object(index, "frappe", facade),
+			patch("press_tr.terms.frappe", facade),
+			patch.object(index, "_", side_effect=same),
+		):
+			index.get_context(context)
+		self.assertEqual(context.privacy_notice_url, "")
 
 	def test_start_page_reads_the_pending_trial_of_the_session(self):
 		from press_tr.www.trial import baslat

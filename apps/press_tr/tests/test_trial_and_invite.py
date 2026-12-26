@@ -237,7 +237,9 @@ class TrialStartTest(unittest.TestCase):
 		self.trial = trial
 		self.customer = customer
 
-	def call(self, form, *, owner=True, admin=False, user="owner@example.test", csrf="token-1", product=None):
+	def call(
+		self, form, *, owner=True, admin=False, user="owner@example.test", csrf="token-1", product=None, consent=None
+	):
 		facade = _facade(form, user=user, csrf=csrf)
 		facade.db.get_value.return_value = product if product is not None else 1
 		modules, _utils, product_trial = _press_modules(owner=owner, admin=admin)
@@ -245,6 +247,8 @@ class TrialStartTest(unittest.TestCase):
 			patch.dict(sys.modules, modules),
 			patch.object(self.trial, "frappe", facade),
 			patch.object(self.trial, "finish_pending"),
+			patch.object(self.trial, "pending_consent", return_value=consent or {}) as pending,
+			patch("press_tr.terms.frappe", facade),
 			patch.object(self.customer, "frappe", facade),
 			patch.object(self.trial, "_", side_effect=translate),
 			patch.object(self.customer, "_", side_effect=translate),
@@ -253,7 +257,25 @@ class TrialStartTest(unittest.TestCase):
 			patch("press_tr.press_identity.disposable_email._", side_effect=translate),
 		):
 			response_body = self.trial.start(**{k: v for k, v in form.items() if k == "product"})
+		self.pending = pending
 		return response_body, facade, product_trial
+
+	def test_start_copies_the_trial_consent_to_the_team(self):
+		# CC-P214: the consent of the trial request is kept on the team record like a payment acceptance.
+		consent = {
+			"custom_ptr_privacy_notice_version": "2026-12-03",
+			"custom_ptr_privacy_notice_accepted_at": "2026-11-30 10:00:00",
+			"custom_ptr_privacy_notice_accepted_ip": "192.0.2.10",
+			"custom_ptr_marketing_consent": 0,
+		}
+		_body, facade, _module = self.call({"product": "erp"}, consent=consent)
+
+		self.pending.assert_called_once_with("owner@example.test", "erp")
+		facade.db.set_value.assert_called_once_with("Team", "team-a", consent)
+
+	def test_start_without_a_kept_consent_writes_nothing_to_the_team(self):
+		_body, facade, _module = self.call({"product": "erp"})
+		facade.db.set_value.assert_not_called()
 
 	def test_owner_gets_the_trial_request_of_the_own_team(self):
 		response_body, facade, product_trial = self.call(

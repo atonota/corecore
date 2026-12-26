@@ -47,7 +47,7 @@ class PlanPaymentCase(unittest.TestCase):
 		self.iyzico = sys.modules["press_tr.iyzico"]
 
 	def checkout(self, plan=PLAN, amount=PRICE):
-		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(amount), plan=plan)
+		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(amount), plan=plan, terms_accepted=True)
 
 	def post_webhook(self, body, signature=None):
 		self.fake.request.body = json.dumps(body).encode()

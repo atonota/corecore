@@ -90,7 +90,7 @@ class PlanRightCase(unittest.TestCase):
 		}
 
 	def start_plan_payment(self):
-		form = self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(PRICE), plan=PLAN)
+		form = self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(PRICE), plan=PLAN, terms_accepted=True)
 		body = notification(form["token"], form["conversation_id"])
 		self.fake.request.body = json.dumps(body).encode()
 		self.fake.request.headers = {"X-IYZ-SIGNATURE-V3": sign(body)}

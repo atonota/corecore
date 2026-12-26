@@ -5,6 +5,7 @@
 <h1>{{ _("Start a free trial", context="press_tr") | e }}</h1>
 {% set trial_products = products | default([]) %}
 {% set notice = privacy_notice_url | default("") %}
+{% set marketing = marketing_consent_url | default("") %}
 {% if trial_products and notice %}
 <p>{{ _("Write your email address and choose a product. We send you a link to set your password.", context="press_tr") | e }}</p>
 <form id="trial-request" method="post" action="/api/method/trial.request"
@@ -28,6 +29,12 @@
         <input type="checkbox" name="consent" required>
         <span>{{ _("I read the privacy notice.", context="press_tr") | e }} <a href="{{ notice | e }}" target="_blank" rel="noopener">{{ _("Read the privacy notice", context="press_tr") | e }}</a></span>
     </label>
+    {% if marketing %}
+    <label class="trial-choice">
+        <input type="checkbox" name="marketing_consent">
+        <span>{{ _("Send me news and offers by email. This is optional.", context="press_tr") | e }} <a href="{{ marketing | e }}" target="_blank" rel="noopener">{{ _("Read the marketing consent text", context="press_tr") | e }}</a></span>
+    </label>
+    {% endif %}
     <button type="submit" class="btn btn-primary">{{ _("Send the link", context="press_tr") | e }}</button>
 </form>
 <p role="status" id="trial-request-status"></p>

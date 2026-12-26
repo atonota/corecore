@@ -48,7 +48,7 @@ from decimal import Decimal, InvalidOperation
 import frappe
 import requests
 
-from press_tr import entitlement, plans
+from press_tr import entitlement, plans, terms
 
 PAYMENT_DOCTYPE = "PTR Iyzico Payment Record"
 WEBHOOK_DOCTYPE = "PTR Iyzico Webhook Log"
@@ -164,12 +164,19 @@ def checkout_form(name):
 	}
 
 
-def start_checkout(team, idempotency_key, amount, details=None, plan=None):
+def start_checkout(
+	team, idempotency_key, amount, details=None, plan=None, *, terms_accepted=False, marketing_consent=None
+):
 	"""Open or reuse the payment record of this team and key, then return its iyzico form.
 
 	``details`` carries the iyzico buyer, address, basket and callback fields of the caller.
 	``plan`` names the press_tr plan this payment buys. Only a paid self service plan is allowed.
 	The caller gives the plan price in Turkish lira as ``amount``.
+
+	CC-P214: ``terms_accepted`` must be ``True``: the person ticked the box of the distance sales
+	contract, the preliminary information form and the privacy notice. ``marketing_consent`` is the
+	separate marketing box. Without the acceptance no record is written and iyzico is not called.
+	The acceptance is written to the team record in the same commit as the payment record.
 	"""
 	if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
 		raise IdempotencyKeyMissingError(
@@ -178,10 +185,13 @@ def start_checkout(team, idempotency_key, amount, details=None, plan=None):
 	amount = money(amount)
 	if plan is not None and plan not in plans.plan_names(self_service=True, trial=False):
 		raise PaymentMismatchError(frappe._("This plan cannot be paid online.", context="press_tr"))
+	accepted = terms.acceptance(terms.PAYMENT_TEXTS, terms_accepted, marketing_consent)
 	filters = {"team": team, "idempotency_key": idempotency_key}
 	name = find_payment(filters)
+	inserted = None
 	if name is None:
 		try:
+			terms.save(team, accepted)
 			# ignore-permissions: server side caller gives the team and the amount; the user picks no document.
 			record = frappe.get_doc(
 				{
@@ -195,13 +205,18 @@ def start_checkout(team, idempotency_key, amount, details=None, plan=None):
 					"form_claim_until": NO_CLAIM,
 				}
 			).insert(ignore_permissions=True)
-			name = record.name
-			# The record is kept before iyzico is called. No transaction stays open over the call.
+			name = inserted = record.name
+			# The record and the acceptance are kept before iyzico is called. No transaction stays open over the call.
 			frappe.db.commit()
 		except frappe.DuplicateEntryError:
 			# Another tab inserted the same key first. Use its record.
 			frappe.db.rollback()
 			name = find_payment(filters)
+			# The rollback removed the acceptance too. It is written again below.
+	if inserted is None:
+		# A retry with the same key writes the acceptance of this request. A refused retry below is
+		# rolled back by Frappe, a form request commits it with its claim.
+		terms.save(team, accepted)
 	stored_plan = frappe.db.get_value(PAYMENT_DOCTYPE, name, "plan") or None
 	if money(frappe.db.get_value(PAYMENT_DOCTYPE, name, "amount")) != amount or stored_plan != plan:
 		raise IdempotencyKeyReusedError(

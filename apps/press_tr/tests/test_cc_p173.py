@@ -81,6 +81,8 @@ class PlanCheckoutCase(unittest.TestCase):
 		self.iyzico = sys.modules["press_tr.iyzico"]
 
 	def start(self, key=REQUEST_ID, **fields):
+		# CC-P214: a payment needs the accepted contract texts. The panel sends the box.
+		fields.setdefault("terms_accepted", True)
 		self.customer.form = dict(fields)
 		self.fake.request.headers = {"Idempotency-Key": key} if key else {}
 		return self.billing.start_plan_checkout(**fields)
