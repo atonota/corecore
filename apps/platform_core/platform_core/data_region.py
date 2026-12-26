@@ -73,16 +73,16 @@ def own_site_config() -> dict:
 
 def configured_value():
 	"""The raw `data_region` value of the site's own file, or `None`."""
-	value = own_site_config().get(SETTING)
-	return None if value in (None, "") else value
+	setting = own_site_config().get(SETTING)
+	return None if setting in (None, "") else setting
 
 
 def site_region() -> str | None:
 	"""The organization's data region, or `None` when it set none."""
-	value = configured_value()
-	if value is None:
+	setting = configured_value()
+	if setting is None:
 		return None
-	region = normalize(value)
+	region = normalize(setting)
 	if region is None:
 		raise DataRegionError(_("The data region of this organization is not set up correctly."))
 	return region

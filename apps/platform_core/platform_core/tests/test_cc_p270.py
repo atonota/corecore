@@ -113,8 +113,8 @@ class TestCCP270DataRegion(IntegrationTestCase):
 		super().tearDown()
 
 	def configure(self, **settings):
-		for key, value in settings.items():
-			update_site_config(key, value)
+		for key, setting in settings.items():
+			update_site_config(key, setting)
 
 	def token_user(self, role="System Manager"):
 		email = f"ccp270-{frappe.generate_hash(length=8)}@example.test"
@@ -214,11 +214,11 @@ class TestCCP270DataRegion(IntegrationTestCase):
 		self.addCleanup(os.remove, path)
 
 		self.configure(data_region="tr", backup_target={"backend": BACKUP_BACKEND, "region": "us"})
-		self.assertRaises(data_region.DataRegionMismatchError, backup_target.send_backup, [path])
+		self.assertRaises(data_region.DataRegionMismatchError, backup_target.copy_backup_files, [path])
 		self.assertEqual(SampleRegionBackup.stored, {})
 
 		self.configure(backup_target={"backend": BACKUP_BACKEND, "region": "tr"})
-		self.assertEqual(backup_target.send_backup([path]), [f"{frappe.local.site}/ccp270-sample.sql.gz"])
+		self.assertEqual(backup_target.copy_backup_files([path]), [f"{frappe.local.site}/ccp270-sample.sql.gz"])
 		self.assertEqual(
 			SampleRegionBackup.stored, {f"{frappe.local.site}/ccp270-sample.sql.gz": b"CC-P270 ornek yedek"}
 		)
@@ -248,8 +248,8 @@ class TestCCP270DataRegion(IntegrationTestCase):
 		self.assertEqual(report["data_region"], "tr")
 		self.assertEqual(
 			sorted(
-				(item["target"], item["name"], item["region"], item["problem"])
-				for item in report["mismatches"]
+				(mismatch["target"], mismatch["name"], mismatch["region"], mismatch["problem"])
+				for mismatch in report["mismatches"]
 			),
 			[
 				("ai_data_regions", "eu", "eu", "region_mismatch"),
@@ -276,9 +276,9 @@ class TestCCP270DataRegion(IntegrationTestCase):
 			patch.object(commands.frappe, "connect"),
 			patch.object(commands.frappe, "destroy"),
 		):
-			result = CliRunner().invoke(commands.check_data_region, obj=context)
-		self.assertEqual(result.exit_code, 1, result.output)
-		report = json.loads(result.output)
+			command_run = CliRunner().invoke(commands.check_data_region, obj=context)
+		self.assertEqual(command_run.exit_code, 1, command_run.output)
+		report = json.loads(command_run.output)
 		self.assertEqual(report, data_region.mismatch_report())
 		self.assertEqual(len(report["mismatches"]), 4)
 		self.assertEqual(self.own_config_bytes(), before)

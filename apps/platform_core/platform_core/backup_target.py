@@ -15,7 +15,7 @@ backup_target_backends = {"<registered name>": "my_app.backup.MyBackupTarget"}
 ```
 
 The backend is a subclass of `BackupTarget`. It holds the real connection, for example to an
-object store, and reports its region through `region`. `send_backup` is the only way to write to
+object store, and reports its region through `region`. `copy_backup_files` is the only way to write to
 the target. It refuses a target outside `data_region` before the target is reached, and it builds
 every key under the site name, so a backend never chooses a path outside the organization.
 
@@ -103,7 +103,7 @@ def selected_target() -> BackupTarget:
 	return target
 
 
-def send_backup(paths: list[str]) -> list[str]:
+def copy_backup_files(paths: list[str]) -> list[str]:
 	"""Copy backup files of this site to its backup target. Returns the keys that were written.
 
 	Only files in the site's own `private/backups` folder are sent.
