@@ -231,3 +231,7 @@
   code: plt_undelivered_event
   doctype: PLT Undelivered Event
   definition_tr: Bu kayıt üç denemede teslim edilemeyen bildirimi elle yeniden gönderilene kadar saklar.
+- term_tr: Ticari ileti onayı
+  code: plt_commercial_consent
+  doctype: PLT Commercial Consent
+  definition_tr: Bu kayıt alıcının ileti kanalını, kararını ve çift onay kanıtını saklar.
