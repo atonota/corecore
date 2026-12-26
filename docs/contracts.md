@@ -500,6 +500,57 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
 - Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
 
+### İleri tarihli duvar saati (CC-P260)
+
+Duvar saati, kullanıcının seçtiği yerel tarih ve saattir. Örnek: Londra'da pazartesi 09:00.
+TZDB, saat dilimi kurallarını tutan IANA veritabanıdır. Kurallar yeni sürümle değişebilir.
+
+Sunucu ileri tarihli olayı üç değerle saklar:
+
+- `wall_time` alanı duvar saatidir. Saat dilimi farkı taşımaz. Örnek: `2027-10-25T09:00:00`.
+- `time_zone` alanı IANA saat dilimi adıdır. Örnek: `Europe/London`.
+- `at` alanı bu iki değerden hesaplanan UTC anıdır.
+
+Kod şu dosyalardadır:
+
+- SDK modeli `platform_core/sdk/wall_clock.py` dosyasındaki `WallClockEvent` sınıfıdır.
+- Kayıt türü `PLT Wall Clock Event` adını taşır. Kayıt saklanırken sunucu UTC anını hesaplar.
+- Kayıt iki zamanı metin olarak tutar. Masaüstü ekranı tarih ve saat alanını kullanıcının saat dilimine çevirir. Metin alanı bu çeviriden etkilenmez.
+- Yeniden hesaplama `platform_core/wall_clock_events.py` dosyasındadır.
+
+Kurallar şunlardır:
+
+- Kullanıcı olayı kaydederken yaz saati boşluğundaki saati seçemez. Sunucu bu saati reddeder.
+- Saat iki kez yaşanıyorsa kullanıcı “Repeated Hour” alanını doldurur.
+- Tekrarlayan olayın her anı kendi duvar saatinden hesaplanır. Sunucu önceki UTC anına saat eklemez.
+- Örneğin haftalık bir toplantı Londra'da 09:00'dadır. Londra 31 Ekim 2027 Pazar günü yaz saatinden çıkar. Toplantı yine 09:00'da kalır. UTC anı 08:00'dan 09:00'a kayar.
+- Tekrarlayan an yaz saati boşluğuna düşebilir. Bu durumda sunucu geçişten önceki farkı kullanır. Örneğin 01:30 yaz saatiyle 02:30 olur.
+
+Yeni TZDB sürümü bir saat diliminin kuralını değiştirebilir. Bu durumda yönetici yeniden hesaplamayı elle başlatır. İki yol vardır:
+
+1. Yönetici `bench --site <site> recalculate-wall-clock-events` komutunu çalıştırır.
+2. Yönetici ya da yapay zekâ aracı `platform_core.api.wall_clock.recalculate_wall_clock_events` ucunu çağırır.
+
+Yeniden hesaplama şöyle çalışır:
+
+- Yalnız “System Manager” rolü HTTP ucunu çağırabilir.
+- Varsayılan kip önizlemedir. Önizleme yalnız UTC anı değişecek olayları listeler. Hiçbir kayıt yazılmaz.
+- Komuta `--apply` eklenirse ya da uca `apply=1` gönderilirse uygulama kipi çalışır.
+- Uygulama kipi yalnız değişen olayların UTC anını yazar. Duvar saati ve saat dilimi adı değişmez.
+- Sunucu yalnız şu andan sonraki olayları hesaplar. Geçmiş olaylar değişmez.
+- Saat dilimi okunamayan kayıt `skipped` listesine girer. Sunucu bu kaydı değiştirmez.
+- Kullanıcı kaydı hesap sırasında değiştirebilir. Sunucu bu durumda kaydın üzerine yazmaz. Kayıt `skipped` listesine girer.
+- Sunucu saat dilimi kurallarını her hesapta dosyadan yeniden okur. Böylece çalışan süreç eski kuralı kullanmaz.
+- Zamanlanmış iş bu hesabı çalıştırmaz.
+
+Açılış verisi sunucunun TZDB sürümünü taşır. Alan `formatting.tzdb_version` adını taşır. Örnek: `2026f`. Sunucu sürümü okuyamazsa alan `null` olur. Sunucu sürümü şu sırayla okur:
+
+1. `zoneinfo.TZPATH` klasöründeki `+VERSION` dosyası.
+2. Aynı klasördeki `tzdata.zi` dosyasının ilk satırı.
+3. `tzdata` paketinin `IANA_VERSION` değeri.
+
+Sürüm değişince açılış verisinin önbellek anahtarı da değişir. Böylece istemci eski sürümü görmez.
+
 ### Website User için yöntem izin listesi
 
 - Website User yalnız izin listesindeki yöntemleri çağırabilir. Öteki her yöntem 403 döner. Kural `/api/method`, `/api/v1/method`, `/api/v2/method` ve `cmd` biçimlerinin hepsine uygulanır.

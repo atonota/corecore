@@ -1119,6 +1119,15 @@
       "evidence": "metafrappe/frontend main 6ba86ec: src/api/tour-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.wall_clock.recalculate_wall_clock_events",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P260: System Manager starts the recalculation of future wall-time events by hand. The bench command recalculate-wall-clock-events does the same work. Contract: contracts/platform_core-shell.openapi.yaml. No panel client."
+    },
+    {
       "route": "/api/method/platform_core.identity.enterprise_membership.approve_exception",
       "methods": [
         "POST"

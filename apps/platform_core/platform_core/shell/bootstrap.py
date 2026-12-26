@@ -19,6 +19,7 @@ from platform_core.shell.cache import (
 )
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
+from platform_core.time_values import default_tzdb
 
 BOOTSTRAP_CACHE_SECONDS = 60
 
@@ -133,6 +134,8 @@ def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: 
 			locale,
 			cint(frappe.conf.developer_mode),
 			frappe.conf.get("shell_navigation_hosts"),
+			# A new TZDB release on the server must not be hidden behind a cached response (CC-P260).
+			default_tzdb().version(),
 		]
 	)
 	return f"{BOOTSTRAP_KEY_PREFIX}{version}:{scope}"
@@ -187,6 +190,8 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 			"date_format": get_date_format(language),
 			"time_format": get_time_format(language),
 			"first_day_of_the_week": get_first_day_of_the_week(language),
+			# CC-P260: the client compares this release with its own before it shows future times.
+			"tzdb_version": default_tzdb().version(),
 		},
 		"locale": locale,
 		"languages": enabled_languages(),
