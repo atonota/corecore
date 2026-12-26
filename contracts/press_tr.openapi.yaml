@@ -1096,7 +1096,7 @@ paths:
       x-frappe-original: [site_setup.request]
       operationId: requestCompanySite
       summary: Open one company site for one setup request of your team.
-      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.
+      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.
       security:
         - pressSession: []
       parameters:
@@ -1136,12 +1136,16 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [request_id, site, replayed]
+                    required: [request_id, site, status, replayed]
                     properties:
                       request_id:
                         type: string
                       site:
                         type: string
+                      status:
+                        type: string
+                        enum: [Processing, Done, Failed]
+                        description: Done only after the site is Active and its settings job succeeded.
                       replayed:
                         type: boolean
         "400":
@@ -1194,13 +1198,13 @@ paths:
                         type: string
                       status:
                         type: string
-                        enum: [Processing, Done]
+                        enum: [Processing, Done, Failed]
                       last_step:
                         type: string
-                        enum: [Request Saved, Site Ordered, Setup Finished]
+                        enum: [Request Saved, Site Ordered, Settings Queued, Setup Finished]
                       current_step:
                         type: string
-                        enum: [Request Saved, Site Ordered, Setup Finished]
+                        enum: [Request Saved, Site Ordered, Settings Queued, Setup Finished]
                       step:
                         type: integer
                         minimum: 1
@@ -1223,6 +1227,9 @@ paths:
                       site:
                         type: string
                         description: Only when status is Done.
+                      error:
+                        type: string
+                        description: Only when status is Failed. A short message for the customer.
         "403":
           description: A human Press session of the team owner or a team admin is required. Other query fields are refused too.
         "404":

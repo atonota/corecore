@@ -509,6 +509,8 @@ Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} z
 Request Saved,Başvuru kaydedildi,press_tr
 Site Ordered,Site istendi,press_tr
 Setup Finished,Kurulum bitti,press_tr
+Settings Queued,Site ayarları sıraya alındı,press_tr
+The site settings could not be written. Contact support.,Site ayarları yazılamadı. Destek ekibine yazın.,press_tr
 This setup request was not found.,Bu kurulum başvurusu bulunamadı.,press_tr
 We received your payment of {0} TRY. Your plan is active for one month.,{0} TL ödemenizi aldık. Planınız bir ay boyunca açık.,press_tr
 This plan cannot be paid online.,Bu plan internetten ödenemez.,press_tr
@@ -528,8 +530,8 @@ First day of the period.,Dönemin ilk günü.,PTR Subscription Period
 Period End,Dönem Sonu,PTR Subscription Period
 Last day of the period.,Dönemin son günü.,PTR Subscription Period
 This share link is no longer valid.,Bu paylaşım bağlantısı artık geçerli değil.,press_tr
-"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler. Kurulumun iki adımı vardır: site ve ilk ayarlar (CC-71). Ayar adımı düştüyse tekrar gelen istek yalnız bu adımı çalıştırır.",press_tr.openapi
-Processing while the setup runs. Done after the site opened and its initial settings were written (CC-71).,Kurulum sürerken Processing olur. Site açılıp ilk ayarları yazılınca Done olur (CC-71).,PTR Site Setup Request
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler. Kurulumun iki adımı vardır: site ve ilk ayarlar (CC-71). Ayar adımı düştüyse tekrar gelen istek yalnız bu adımı çalıştırır. Press ayar işini yalnız sıraya alır (CC-P189). Site “Active” olana ve ayar işi başarıyla bitene kadar yanıtın durumu Processing kalır. Sonra durum Done olur. Ayar işi başarısız olursa durum Failed olur.",press_tr.openapi
+Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).,Kurulum sürerken Processing olur. Site “Active” olup ayar işi başarıyla bitince Done olur. Ayar işi başarısız olursa Failed olur (CC-P189).,PTR Site Setup Request
 "Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Kurulum hizmetinin bu istek için açtığı site. Site adımı bitince yazılır. Bu yüzden yeniden deneme yalnız ayar adımını çalıştırır (CC-71).",PTR Site Setup Request
 Last Paid Day,Ücretli dönemin son günü,Subscription
 Stop an app subscription after the last day of the current invoice.,Geçerli faturanın dönemi bitince uygulama aboneliğini durdurun.,press_tr.openapi
@@ -618,3 +620,7 @@ A System Manager with read permission on the company and on PTR Deletion History
 Name of the company (Press Team) whose deletion history is requested.,Silme geçmişi istenen kurumun (Press Team) adı.,press_tr.openapi
 "The caller lacks System Manager role, company read permission or history read permission.","Çağıran kişinin Sistem Yöneticisi rolü, kurum okuma izni veya geçmiş okuma izni yok.",press_tr.openapi
 The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.openapi
+Settings Job,Ayar işi,PTR Site Setup Request
+Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Sitenin ilk ayarlarını yazan Agent işi. Bu iş bitince istek de biter (CC-P189).,PTR Site Setup Request
+Done only after the site is Active and its settings job succeeded.,Done yalnız site Active olup ayar işi başarıyla bitince gelir.,press_tr.openapi
+Only when status is Failed. A short message for the customer.,Yalnız status değeri Failed olunca gelir. Müşteri için kısa bir iletidir.,press_tr.openapi

@@ -247,7 +247,8 @@ class CompanySiteEndpointTest(unittest.TestCase):
 		self.assertEqual(self.service.calls, [(TEAM, K1, "Acme Yazılım")])
 		self.assertEqual(self.service.committed_before_site, [True])
 		[row] = self.db.committed.values()
-		self.assertEqual((row.team, row.request_id, row.status, row.site), (TEAM, K1, "Done", S1))
+		# CC-P189: the settings job is only queued, so the request still runs.
+		self.assertEqual((row.team, row.request_id, row.status, row.site), (TEAM, K1, "Processing", S1))
 		self.assertEqual(self.admin_calls, [{"company_name"}, {"company_name"}])
 
 	def test_cc_04_b_same_number_with_another_company_name_is_refused(self):
@@ -256,14 +257,17 @@ class CompanySiteEndpointTest(unittest.TestCase):
 			self.call(K1, "Beta Lojistik")
 
 		self.assertEqual(refused.exception.http_status_code, 422)
-		self.assertEqual(first, {"request_id": K1, "site": S1, "replayed": False})
+		self.assertEqual(first, {"request_id": K1, "site": S1, "status": "Processing", "replayed": False})
 		self.assertEqual(len(self.service.calls), 1)
 		[row] = self.db.rows.values()
 		self.assertEqual((row.company_name, row.site), ("Acme Yazılım", S1))
 
 	def test_repeat_after_the_first_site_returns_the_first_result(self):
 		self.call(K1, "Acme Yazılım")
-		self.assertEqual(self.call(K1, "  Acme   Yazılım "), {"request_id": K1, "site": S1, "replayed": True})
+		self.assertEqual(
+			self.call(K1, "  Acme   Yazılım "),
+			{"request_id": K1, "site": S1, "status": "Processing", "replayed": True},
+		)
 		self.assertEqual(len(self.service.calls), 1)
 
 	def test_the_number_is_bound_to_the_team(self):

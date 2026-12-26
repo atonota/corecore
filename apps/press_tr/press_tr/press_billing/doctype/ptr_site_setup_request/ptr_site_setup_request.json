@@ -11,7 +11,8 @@
   "last_step",
   "attempt_id",
   "lock_expires_at",
-  "site"
+  "site",
+  "settings_job"
  ],
  "fields": [
   {
@@ -47,12 +48,12 @@
   },
   {
    "default": "Processing",
-   "description": "Processing while the setup runs. Done after the site opened and its initial settings were written (CC-71).",
+   "description": "Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "Processing\nDone",
+   "options": "Processing\nDone\nFailed",
    "read_only": 1,
    "reqd": 1
   },
@@ -62,7 +63,7 @@
    "fieldname": "last_step",
    "fieldtype": "Select",
    "label": "Last Step",
-   "options": "Request Saved\nSite Ordered\nSetup Finished",
+   "options": "Request Saved\nSite Ordered\nSettings Queued\nSetup Finished",
    "read_only": 1
   },
   {
@@ -87,6 +88,14 @@
    "in_list_view": 1,
    "label": "Site",
    "options": "Site",
+   "read_only": 1
+  },
+  {
+   "description": "Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).",
+   "fieldname": "settings_job",
+   "fieldtype": "Link",
+   "label": "Settings Job",
+   "options": "Agent Job",
    "read_only": 1
   }
  ],
