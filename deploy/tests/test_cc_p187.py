@@ -1008,7 +1008,7 @@ class RestoreDeletionReplayTests(unittest.TestCase):
             text=True,
         )
 
-    def _take_backup(self, release_folder: Path | None = None) -> Path:
+    def _capture_snapshot(self, release_folder: Path | None = None) -> Path:
         chosen = self.release_one if release_folder is None else release_folder
         completed = self._run_remote_script("backup", self.env_name, str(chosen))
         self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -1050,16 +1050,20 @@ class RestoreDeletionReplayTests(unittest.TestCase):
         self.assertEqual(early_reply["status"], "processed")
 
         # Take the older backup snapshot.
-        old_backup = self._take_backup()
+        backup_snapshot = self._capture_snapshot()
 
         # Verify the dated backup folder holds NO deletion ledger file.
-        backup_files = [entry.relative_to(old_backup).as_posix() for entry in old_backup.rglob("*") if entry.is_file()]
+        backup_files = [
+            entry.relative_to(backup_snapshot).as_posix()
+            for entry in backup_snapshot.rglob("*")
+            if entry.is_file()
+        ]
         self.assertFalse(any("ledger" in name for name in backup_files), backup_files)
 
         # Verify offsite storage has the encrypted deletion ledger in a separate folder, without plain text.
         offsite_env_dir = self.offsite_dir / "atonota-test-bucket" / self.env_name
         offsite_dated_files = [
-            entry.name for entry in (offsite_env_dir / old_backup.name).rglob("*") if entry.is_file()
+            entry.name for entry in (offsite_env_dir / backup_snapshot.name).rglob("*") if entry.is_file()
         ]
         self.assertFalse(any("ledger" in name for name in offsite_dated_files), offsite_dated_files)
         offsite_ledger_dir = offsite_env_dir / "deletion-ledger"
@@ -1086,8 +1090,8 @@ class RestoreDeletionReplayTests(unittest.TestCase):
         self.assertNotIn("@", ledger_raw)
         self.assertNotIn("sonra.silinen", ledger_raw)
 
-        # Now roll back and restore old_backup (where POST_BACKUP_ACCOUNT_ID was still alive!).
-        failed_id = self._stage_failed_migration_for_rollback(old_backup)
+        # Now roll back and restore backup_snapshot (where POST_BACKUP_ACCOUNT_ID was still alive!).
+        failed_id = self._stage_failed_migration_for_rollback(backup_snapshot)
         self.docker_log.unlink(missing_ok=True)
         self.targets.mark_writes()
 
@@ -1129,13 +1133,13 @@ class RestoreDeletionReplayTests(unittest.TestCase):
         self.targets.seed_account(POST_BACKUP_ACCOUNT_ID, "ikinci.uye@company-a.example.test", "Ikinci", "Uye")
 
         self._delete_account_via_http(EARLY_ACCOUNT_ID, float(int(time.time()) - 120))
-        older_backup = self._take_backup()
+        first_snapshot = self._capture_snapshot()
 
         # Ensure the second backup gets a strictly newer UTC second stamp.
         time.sleep(1.1)
         self._delete_account_via_http(POST_BACKUP_ACCOUNT_ID, float(int(time.time()) + 30))
-        newer_backup = self._take_backup()
-        self.assertGreater(newer_backup.name, older_backup.name)
+        second_snapshot = self._capture_snapshot()
+        self.assertGreater(second_snapshot.name, first_snapshot.name)
 
         offsite_ledger_dir = self.offsite_dir / "atonota-test-bucket" / self.env_name / "deletion-ledger"
         self.assertEqual(len(list(offsite_ledger_dir.glob("*-deletion-ledger.jsonl.gpg"))), 2)
@@ -1150,7 +1154,7 @@ class RestoreDeletionReplayTests(unittest.TestCase):
             "restore",
             self.env_name,
             str(self.release_one),
-            str(older_backup),
+            str(first_snapshot),
         )
         self.assertEqual(restored.returncode, 0, restored.stderr)
 
@@ -1166,7 +1170,7 @@ class RestoreDeletionReplayTests(unittest.TestCase):
     def test_cc_p187_b_empty_ledger_finishes_restore_normally(self) -> None:
         """CC-P187-B: when the deletion ledger is empty, restore and rollback finish normally."""
         self.targets.seed_account(ACTIVE_ACCOUNT_ID, "aktif.kisi@company-a.example.test", "Aktif", "Kisi")
-        backup_folder = self._take_backup()
+        backup_folder = self._capture_snapshot()
         self.assertFalse((self.identity_volume / "deletion_ledger.jsonl").exists())
 
         failed_id = self._stage_failed_migration_for_rollback(backup_folder)
@@ -1190,10 +1194,10 @@ class RestoreDeletionReplayTests(unittest.TestCase):
     def test_cc_p187_c_failed_deletion_replay_keeps_maintenance_mode_on(self) -> None:
         """CC-P187-C: when replay-deletions fails, restore fails and maintenance mode remains on."""
         self.targets.seed_account(POST_BACKUP_ACCOUNT_ID, "hata.deneme@company-a.example.test", "Hata", "Deneme")
-        old_backup = self._take_backup()
+        backup_snapshot = self._capture_snapshot()
 
         self._delete_account_via_http(POST_BACKUP_ACCOUNT_ID, float(int(time.time()) + 60))
-        failed_id = self._stage_failed_migration_for_rollback(old_backup)
+        failed_id = self._stage_failed_migration_for_rollback(backup_snapshot)
         self.docker_log.unlink(missing_ok=True)
         self.targets.fail_tenant_anonymize = True
 
@@ -1214,7 +1218,7 @@ class RestoreDeletionReplayTests(unittest.TestCase):
     def test_cc_p187_c_corrupted_ledger_fails_restore_and_keeps_maintenance_mode_on(self) -> None:
         """CC-P187-C: a damaged deletion ledger stops restore before maintenance mode turns off."""
         self.targets.seed_account(ACTIVE_ACCOUNT_ID, "saglam.uye@company-a.example.test", "Saglam", "Uye")
-        backup_folder = self._take_backup()
+        backup_folder = self._capture_snapshot()
         (self.identity_volume / "deletion_ledger.jsonl").write_text('{"unexpected":"field"}\n', encoding="utf-8")
 
         failed_id = self._stage_failed_migration_for_rollback(backup_folder)
