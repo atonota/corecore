@@ -490,7 +490,11 @@ def write_env(path, values, mode=0o600):
 
 
 # Keys whose value has a form the check reads. Every other key gets a plain fake value.
-FAKE_FORMS = {"ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test"}
+FAKE_FORMS = {
+    "ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test",
+    # remote/backup reads a full GPG fingerprint here (CC-P182).
+    "ATONOTA_IDENTITY_BACKUP_RECIPIENT": "0123456789ABCDEF0123456789ABCDEF01234567",
+}
 
 
 def filled(name):

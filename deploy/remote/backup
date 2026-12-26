@@ -6,6 +6,11 @@
 # A tenantless release (common.sh) has no tenant site here: Press backs the site up. The backup
 # then holds only the Keycloak database and the identity-sync database.
 # With ATONOTA_REQUIRE_OFFSITE_BACKUP=1 the copy to the offsite store must succeed too.
+# The two identity files go into the backup encrypted for ATONOTA_IDENTITY_BACKUP_RECIPIENT
+# (CC-P182): keycloak.dump.gpg and identity-sync.sqlite3.gpg. The data flows straight into gpg,
+# so no plain copy is written to the disk. With an offsite copy the recipient is required; without
+# it the backup stops before it reads any data. Without an offsite copy and without a recipient the
+# two files stay plain, on this server only.
 # This script runs only when a person or a deployment starts it. It is not scheduled.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,6 +21,33 @@ env="${1:?usage: backup <env> <release folder>}"
 folder="${2:?usage: backup <env> <release folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
+umask 077
+# The offsite settings come first: they name the key of the identity files.
+offsite=0
+if [[ -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
+    load_host_env "$ATONOTA_ETC/$env/offsite.env"
+    offsite=1
+elif [[ "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 ]]; then
+    fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
+fi
+recipient="${ATONOTA_IDENTITY_BACKUP_RECIPIENT:-}"
+if [[ "$offsite" == 1 && -z "$recipient" ]]; then
+    fail "$env copies its backup offsite, but ATONOTA_IDENTITY_BACKUP_RECIPIENT is missing in $ATONOTA_ETC/$env/offsite.env"
+fi
+if [[ -n "$recipient" ]]; then
+    [[ "$recipient" =~ ^[A-Fa-f0-9]{40}$ ]] || fail "ATONOTA_IDENTITY_BACKUP_RECIPIENT is not a full GPG fingerprint"
+fi
+
+# identity_file <name>: write standard input as <name>.gpg, encrypted for the recipient, or as
+# <name> when no recipient is set. gpg reads the plain data from the pipe and writes only ciphertext.
+identity_file() {
+    if [[ -n "$recipient" ]]; then
+        gpg --batch --yes --trust-model always --recipient "$recipient" --output "$out/$1.gpg" --encrypt
+    else
+        cat >"$out/$1"
+    fi
+}
+
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$ATONOTA_ROOT/$env/backups/$stamp"
 install -d -m 0700 "$out"
@@ -34,7 +66,7 @@ install -d -m 0700 "$out"
         stack "$folder" exec -T --user frappe tenant-web tar -C "$inside" -cf - . | tar -xf - -C "$out/tenant/$site"
         stack "$folder" exec -T --user frappe tenant-web rm -rf "$inside"
     done
-    stack "$folder" exec -T keycloak-db pg_dump --username keycloak --format custom keycloak >"$out/keycloak.dump"
+    stack "$folder" exec -T keycloak-db pg_dump --username keycloak --format custom keycloak | identity_file keycloak.dump
     # A one-off container reads the identity-sync volume, so the service itself can stay stopped.
     stack "$folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
 import sqlite3, sys
@@ -43,17 +75,14 @@ copy = sqlite3.connect("/tmp/backup.sqlite3")
 source.backup(copy)
 copy.close()
 with open("/tmp/backup.sqlite3", "rb") as data:
-    sys.stdout.buffer.write(data.read())' >"$out/identity-sync.sqlite3"
+    sys.stdout.buffer.write(data.read())' | identity_file identity-sync.sqlite3
     json_field "$folder/release.json" release_id >"$out/release-id"
     (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum >"$out.sums" && mv "$out.sums" SHA256SUMS)
 } >&2
 
 # Offsite copy: rclone remote from $ATONOTA_ETC/<env>/offsite.env (Hetzner Object Storage).
-if [[ -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
-    load_host_env "$ATONOTA_ETC/$env/offsite.env"
+if [[ "$offsite" == 1 ]]; then
     rclone copy --immutable "$out" "${ATONOTA_OFFSITE_REMOTE:?}/$env/$stamp" >&2
     rclone check "$out" "$ATONOTA_OFFSITE_REMOTE/$env/$stamp" >&2
-elif [[ "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 ]]; then
-    fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
 fi
 printf '%s\n' "$out"

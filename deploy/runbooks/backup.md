@@ -29,7 +29,9 @@ DevOps sorumlusu bu runbook'un sahibidir. DevOps sorumlusu kıdemli bir DevOps m
 1. DevOps sorumlusu sunucuya `deploy` kullanıcısıyla bağlanabilir.
 2. Ortamın `tenant-web` ve `keycloak-db` container'ları çalışır.
 3. rc ve prod için `/etc/atonota/<ortam>/offsite.env` dosyası vardır. Dosyanın anahtarları `deploy/settings/offsite.production.env.example` dosyasındadır.
-4. Diskte yedek için yer vardır. `DiskSpaceLow` uyarısı açıksa önce yer açın.
+4. `offsite.env` dosyasında `ATONOTA_IDENTITY_BACKUP_RECIPIENT` anahtarı vardır. Değer, GPG genel anahtarının 40 karakterlik parmak izidir. Bu anahtar yoksa yedek durur. O zaman sunucu dışı depoya hiçbir dosya gitmez.
+5. Sunucuda yalnız GPG genel anahtarı bulunur. Özel anahtarı yedek sorumlusu saklar. Özel anahtarı Git'e ve günlüğe yazmayın.
+6. Diskte yedek için yer vardır. `DiskSpaceLow` uyarısı açıksa önce yer açın.
 
 ## Adımlar
 
@@ -55,7 +57,7 @@ Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe g
 ## Doğrulama
 
 1. Yedek klasörüne girin. Şu komutu çalıştırın: `sha256sum --quiet --check SHA256SUMS`. Komut hiçbir şey yazmamalıdır.
-2. Klasörde `keycloak.dump`, `identity-sync.sqlite3` ve `release-id` dosyaları olmalıdır.
+2. Klasörde `release-id` dosyası olmalıdır. Kimlik dosyaları şifreli olmalıdır. Dosya adları `keycloak.dump.gpg` ve `identity-sync.sqlite3.gpg` olur.
 3. Her kiracı sitesi için `tenant/<site>` klasörü olmalıdır.
 4. rc ve prod için sunucu dışı kopyayı denetleyin. Betik bunu `rclone check` ile kendisi yapar. Çıktıda hata olmamalıdır.
 5. İzleme sistemi `BackupMissing`, `OffsiteBackupMissing` ve `BinlogBackupStalled` uyarılarını kapalı göstermelidir.
@@ -70,5 +72,13 @@ Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe g
 - izleme sistemine son başarılı yedek zamanını yazan ölçüm.
 
 Bu parçalar devir notundadır: `docs/handoff/g113-g114-monitoring-backup.md`.
+
+## Kimlik yedeğini geri yükleme
+
+`deploy/remote/restore` şifreli kimlik dosyalarını kendisi açar. Açılmış veri diske yazılmaz. Veri doğrudan container'a gider.
+
+1. DevOps sorumlusu yedek özel anahtarını geri yüklemeden önce GPG anahtar halkasına alır.
+2. Betik veritabanına dokunmadan önce iki dosyayı da açmayı dener.
+3. Dosya açılmazsa betik durur. Bu durumda Keycloak ve eşitleme verisi değişmez.
 
 Site yedeğinin şifrelenmesi G-49 işidir. Şifrenin canlı denemesi `deploy/live/backup_encryption.py` betiğindedir.
