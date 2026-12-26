@@ -102,6 +102,8 @@ ADMIN_METHOD = (
 	"press_tr.api.ops.mark_as_uncollectible",
 	# CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
 	"press_tr.api.ops.refund_invoice",
+	# CC-P328: the same operator closes a short-paid invoice with a withholding certificate.
+	"press_tr.api.ops.settle_withholding",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",

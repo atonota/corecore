@@ -208,6 +208,8 @@ EXPECTED = {
     "press_tr.api.ops.mark_as_uncollectible": ADMIN,
     # CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
     "press_tr.api.ops.refund_invoice": ADMIN,
+    # CC-P328: the same operator closes a short-paid invoice with a withholding certificate.
+    "press_tr.api.ops.settle_withholding": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,

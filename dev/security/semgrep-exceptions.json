@@ -61,8 +61,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+  "sha256": "6207161051356e6c09d2622429a650e9fdaccfafb82ebfdbb71df63b6f88ed5e",
+  "reviewNote": "26 Aralık 2026 (CC-P328). hooks.py içinde ai_write_closed_doctypes listesine PTR Withholding Certificate eklendi ve request_policy.py içinde ADMIN_METHOD listesine press_tr.api.ops.settle_withholding eklendi. Yeni uç görevli kimliğini, takım iznini, fatura yazma iznini ve kayıt izinlerini doğrudan denetlediği için yeni Semgrep bulgusu oluşmadı. Mevcut bulguların kuralları, satırları ve gerekçeleri değişmedi. Kaynak özeti semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

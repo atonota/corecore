@@ -127,6 +127,15 @@ Full and partial refunds are allowed up to the paid amount. An accepted refund m
 "Refunded" and writes a negative "Adjustment" Balance Transaction. A declined refund changes
 neither and is written to the "Error Log".
 
+CC-P328: the same operator closes a short-paid invoice with a withholding tax certificate
+(`press_tr.api.ops.settle_withholding`, or the hand-started `bench settle-withholding` command).
+The bank transfer is recorded first with `record_bank_transfer`. The bank description finds the
+open invoice even when letters, spaces or the text encoding differ, for example `S` for `Ş`.
+The transfer amount and the certificate amount must add up to the invoice amount. Otherwise the
+request is refused and the answer gives the difference. The certificate number, amount and
+private file are kept in `PTR Withholding Certificate`. The transfer credit pays the invoice
+through a negative "Adjustment" Balance Transaction, and the invoice turns "Paid".
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.

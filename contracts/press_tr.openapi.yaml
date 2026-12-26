@@ -2728,6 +2728,115 @@ paths:
           description: The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.
         "503":
           description: iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.
+  /api/method/press_tr.api.ops.settle_withholding:
+    post:
+      operationId: settleWithholding
+      summary: Mark one short-paid invoice paid with a bank transfer and a withholding tax certificate.
+      description: A registered human billing operator with the Press Ops Billing role closes an invoice that the customer paid short because it withheld tax (CC-P328). The bank transfer is first recorded with record_bank_transfer. Press finds the unpaid invoice of the transfer's team from the bank description. The match ignores case, spaces, punctuation and Turkish letters, so S matches Ş. The transfer amount and the certificate amount must add up to amount_due_with_tax of the invoice. Otherwise Press refuses the request and the error gives the difference. Press stores the certificate number, amount and private file in PTR Withholding Certificate, uses the transfer credit with one submitted negative Adjustment Balance Transaction and marks the invoice Paid. The operator and reason are written to the invoice comment. The bench command settle-withholding calls the same endpoint. Press does not check the withholding rate.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bank_transfer, bank_description, certificate_number, certificate_amount, certificate_file, reason]
+              properties:
+                bank_transfer:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the PTR Bank Transfer record. One transfer settles one invoice.
+                bank_description:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Description of the transfer from the bank statement. It must name the invoice number.
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the unpaid invoice. Leave it out to find the invoice from the bank description.
+                certificate_number:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Number of the withholding tax certificate. One team uses one number once.
+                certificate_amount:
+                  type: [string, number]
+                  description: Positive certificate amount with at most two decimal places.
+                certificate_file:
+                  type: string
+                  pattern: '^/private/files/'
+                  maxLength: 140
+                  description: URL of the private File that the same operator uploaded and that has no other attachment.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the invoice comment.
+      responses:
+        "200":
+          description: The settled invoice, including on a repeated request with the same transfer and certificate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, invoice, status, certificate_number, certificate_amount, paid_amount, invoice_amount, currency, balance_transaction]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the PTR Withholding Certificate record.
+                      invoice:
+                        type: string
+                        description: Name of the settled invoice.
+                      status:
+                        type: string
+                        enum: [Paid]
+                        description: New invoice status.
+                      certificate_number:
+                        type: string
+                        description: Stored certificate number in upper case.
+                      certificate_amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Certificate amount formatted to two decimal places.
+                      paid_amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Bank transfer amount used for the invoice.
+                      invoice_amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Invoice amount with tax. It equals the paid amount plus the certificate amount.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the invoice and the transfer.
+                      balance_transaction:
+                        type: string
+                        description: Name of the submitted negative Adjustment Balance Transaction.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The bank transfer or the invoice does not exist.
+        "417":
+          description: A field is missing or invalid, or the certificate file is not a private file of this operator.
+        "422":
+          description: The total does not match the invoice (WithholdingTotalMismatchError with the difference), the description names no single unpaid invoice of the team (InvoiceReferenceNotFoundError), the invoice is not open (InvoiceNotOpenError), or the transfer, invoice or certificate number is already settled (WithholdingConflictError).
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp

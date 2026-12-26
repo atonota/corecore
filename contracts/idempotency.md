@@ -303,6 +303,21 @@ Aynı anahtar ikinci kez gelirse sunucu iyzico'ya yeni istek göndermez. Sonuç 
 
 iyzico yanıtı kaybolabilir. Bu durumda kayıt “Pending” kalır ve hata “Error Log” kaydına yazılır. Operatör iyzico panelinden sonucu denetler. Sunucu aynı iade için ikinci istek göndermez.
 
+### Stopaj belgesiyle fatura kapatma
+
+Bu bölüm CC-P328 kalemine dayanır.
+
+Bazı müşteriler faturadan vergi keser. Bu kesintiye stopaj denir. Müşteri eksik tutarı havaleyle öder. Kalan tutar için stopaj belgesi gönderir.
+
+1. Operatör önce havaleyi `press_tr.api.ops.record_bank_transfer` ile kaydeder.
+2. Operatör sonra `press_tr.api.ops.settle_withholding` ucunu çağırır. Aynı iş `bench settle-withholding` komutuyla da yapılır.
+3. Sunucu banka açıklamasından takımın ödenmemiş faturasını bulur. Büyük ve küçük harf, boşluk ve Türkçe harf farkı eşleşmeyi bozmaz.
+4. Havale tutarı ile belge tutarının toplamı fatura tutarına eşit olmalıdır. Toplam tutmazsa sunucu isteği reddeder. Yanıt farkı yazar.
+5. Sunucu belge numarasını, tutarını ve dosyasını “PTR Withholding Certificate” kaydına yazar.
+6. Sunucu havale kredisini eksi tutarlı bir bakiye hareketiyle faturaya kullanır. Sonra faturayı “Paid” yapar.
+
+İş anahtarı havale kaydıdır. Bir havale tek faturayı kapatır. Aynı istek ikinci kez gelirse sunucu ilk sonucu döner. Başka bilgiyle gelirse sunucu 422 kodu ve `WithholdingConflictError` hatası döner. Stopaj oranını mali müşavir belirler. Sunucu oranı denetlemez.
+
 ## 10. Uç listesi
 
 Tablodaki sütunların anlamı şöyledir:
@@ -329,6 +344,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | var |
 | Ödenmiş fatura: operasyon sitesinde belge açma | `press_tr_finance.api.invoice.create_fc_invoice` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Fatura iadesi: operatör iadesi | `press_tr.api.ops.refund_invoice` | yeni kayıt | evet | gerekir | gerekmez | var |
+| Stopaj: belgeyle fatura kapatma | `press_tr.api.ops.settle_withholding` | hedef durum | evet | gerekir | gerekmez | var |
 | Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Şirket sitesi: kurulum adımlarını görme | `press_tr.api.site_setup.company_site_progress` | okuma | hayır | gerekmez | gerekmez | var |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
@@ -391,6 +407,9 @@ Kullanıcıya görünen metnin kaynağı İngilizcedir. Türkçesi çeviri dosya
 | Banka referansı başka işte kullanıldı | 422 | `BankReferenceConflictError` | `This bank reference is already used.` | "Bu banka referansı zaten kullanılmış." |
 | iyzico iadeyi reddetti | 422 | `RefundDeclinedError` | `iyzico declined the refund.` | "iyzico iadeyi reddetti." |
 | İade ödenen tutarı aşıyor | 422 | `RefundExceedsPaidError` | `The refund cannot be larger than the paid amount that is left.` | "İade, ödenen tutarın kalanından büyük olamaz." |
+| Havale ve stopaj toplamı faturayı tutmuyor | 422 | `WithholdingTotalMismatchError` | `The transfer and the certificate do not add up to the invoice amount. Difference: {0} {1}.` | "Havale ve belge fatura tutarını tutmuyor. Fark: {0} {1}." |
+| Banka açıklaması tek faturayı göstermiyor | 422 | `InvoiceReferenceNotFoundError` | `The bank description does not name one unpaid invoice of this team.` | "Banka açıklaması bu takımın tek bir ödenmemiş faturasını göstermiyor." |
+| Havale ya da belge zaten kullanıldı | 422 | `WithholdingConflictError` | `This transfer, invoice or certificate number is already settled.` | "Bu havale, fatura ya da belge numarası zaten kullanıldı." |
 
 Bu uçlar `/api/method/` yoluyla çağrılır. İstemci hatayı yanıttaki `exc_type` alanından tanır. Frappe bu alanı bu yolun hata yanıtına koyar. `/api/v2/` yolunda alanın adı `errors[].type` olur. Bir uç `/api/v2/` yoluna geçerse istemci o alanı okur.
 
