@@ -1,7 +1,11 @@
 """Idempotent installation through native Frappe document operations."""
 
+from collections.abc import Callable
+
 import frappe
 from frappe import _
+
+from tr_localization.company import TaxTemplateInstaller
 
 # ERPNext keeps Address level one for its own "is_your_company_address" field, with its own
 # roles. The identity number therefore owns level two (PO decision, AJA-6592).
@@ -129,12 +133,35 @@ def install_identity_permissions(first_install: bool = False) -> None:
         print(message)
 
 
+class LocalizationInstaller:
+    """Run installation and migration steps with injected site services."""
+
+    def __init__(
+        self,
+        currency_installer: Callable[[], None] | None = None,
+        address_field_installer: Callable[..., None] | None = None,
+        tax_installer: TaxTemplateInstaller | None = None,
+    ) -> None:
+        self._configure_currency = currency_installer or configure_currency
+        self._install_address_fields = address_field_installer or install_address_fields
+        self._tax_installer = tax_installer
+
+    def after_migrate(self) -> None:
+        self._configure_currency()
+        self._install_address_fields()
+
+    def after_install(self) -> None:
+        self._configure_currency()
+        self._install_address_fields(first_install=True)
+        # Installation is an administrator operation. No caller-selected company is queried.
+        active_tax_installer = self._tax_installer or TaxTemplateInstaller()
+        active_tax_installer.install_for_existing_companies()
+
+
 def after_migrate() -> None:
     """Apply the field permissions and currency correction to existing installations."""
-    configure_currency()
-    install_address_fields()
+    LocalizationInstaller().after_migrate()
 
 
 def after_install() -> None:
-    configure_currency()
-    install_address_fields(first_install=True)
+    LocalizationInstaller().after_install()

@@ -33,6 +33,7 @@ def fake_frappe():
     frappe.conf = {"trl_address_catalogue_ready": True}
     frappe.throw = Mock(side_effect=ValueError)
     frappe.db = Mock()
+    frappe.get_installed_apps = Mock(return_value=["frappe", "erpnext", "tr_localization"])
     frappe.get_all = Mock(return_value=[])
     frappe.get_doc = Mock()
     frappe.only_for = Mock()
