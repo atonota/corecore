@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: AGPL-3.0
+"""CC-P202 and CC-P203: HTTP endpoints for billing operator money and account actions."""
+
+from decimal import Decimal
+
+import frappe
+from frappe import _
+
+from press_tr.press_billing.ops import (
+	BALANCE_TRANSACTION_DOCTYPE,
+	BANK_TRANSFER_DOCTYPE,
+	INVOICE_DOCTYPE,
+	PAYMENT_DUE_EXTENSION_DOCTYPE,
+	BankReferenceConflictError,
+	FrappeAccountActions,
+	FrappeBillingLedger,
+	OperatorAccountService,
+	OperatorAuthorizer,
+	OperatorBillingService,
+	PaymentDueExtensionConflictError,
+	parse_due_date,
+	require_document_name,
+	require_reason,
+	require_team_name,
+)
+from press_tr.press_identity import operators
+
+__all__ = [
+	"BankReferenceConflictError",
+	"PaymentDueExtensionConflictError",
+	"allocate_credit",
+	"extend_payment_due",
+	"mark_as_uncollectible",
+	"record_bank_transfer",
+	"suspend_team",
+	"unsuspend_team",
+]
+
+
+@frappe.whitelist(methods=["POST"])
+def record_bank_transfer(
+	team: str | None = None,
+	amount: str | int | float | Decimal | None = None,
+	bank_account: str | None = None,
+	bank_reference: str | None = None,
+	reason: str | None = None,
+	currency: str | None = None,
+) -> dict:
+	"""Record one received bank transfer for a team and add its credit once."""
+	authorizer = OperatorAuthorizer(frappe, operators)
+	operator_user = authorizer.require_billing_operator()
+	team_name = require_team_name(team)
+	team_document = frappe.get_doc("Team", team_name)
+	team_document.check_permission("read")
+	if (
+		not frappe.has_permission(BANK_TRANSFER_DOCTYPE, "read")
+		or not frappe.has_permission(BANK_TRANSFER_DOCTYPE, "create")
+		or not frappe.has_permission(BANK_TRANSFER_DOCTYPE, "write")
+		or not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "create")
+		or not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "submit")
+	):
+		frappe.throw(
+			_("Financial changes require a billing operator.", context="press_tr"),
+			frappe.PermissionError,
+		)
+	service = OperatorBillingService(authorizer, FrappeBillingLedger(frappe))
+	return service.record_bank_transfer(
+		operator_user=operator_user,
+		team_document=team_document,
+		amount=amount,
+		bank_account=bank_account,
+		bank_reference=bank_reference,
+		reason=reason,
+		currency=currency,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def allocate_credit(
+	team: str | None = None,
+	amount: str | int | float | Decimal | None = None,
+	source: str | None = None,
+	reason: str | None = None,
+) -> dict:
+	"""Allocate positive credit to a team with an explicit source and mandatory reason."""
+	authorizer = OperatorAuthorizer(frappe, operators)
+	operator_user = authorizer.require_billing_operator()
+	team_name = require_team_name(team)
+	team_document = frappe.get_doc("Team", team_name)
+	team_document.check_permission("read")
+	if not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "create") or not frappe.has_permission(
+		BALANCE_TRANSACTION_DOCTYPE, "submit"
+	):
+		frappe.throw(
+			_("Financial changes require a billing operator.", context="press_tr"),
+			frappe.PermissionError,
+		)
+	service = OperatorBillingService(authorizer, FrappeBillingLedger(frappe))
+	return service.allocate_credit(
+		operator_user=operator_user,
+		team_document=team_document,
+		amount=amount,
+		source=source,
+		reason=reason,
+	)
+
+
+def _deny_financial_change() -> None:
+	frappe.throw(
+		_("Financial changes require a billing operator.", context="press_tr"),
+		frappe.PermissionError,
+	)
+
+
+def _invoice_name(invoice: str | None) -> str:
+	return require_document_name(invoice, _("Choose the invoice to change.", context="press_tr"))
+
+
+def _account_service() -> OperatorAccountService:
+	return OperatorAccountService(FrappeAccountActions(frappe))
+
+
+@frappe.whitelist(methods=["POST"])
+def extend_payment_due(
+	invoice: str | None = None,
+	due_date: str | None = None,
+	reason: str | None = None,
+) -> dict:
+	"""Move the due date of one unpaid invoice and record an active Payment Due Extension."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	normalized_date = parse_due_date(due_date)
+	invoice_document = frappe.get_doc(INVOICE_DOCTYPE, _invoice_name(invoice))
+	invoice_document.check_permission("write")
+	if not frappe.has_permission(PAYMENT_DUE_EXTENSION_DOCTYPE, "create"):
+		_deny_financial_change()
+	return _account_service().extend_payment_due(
+		operator_user=operator_user,
+		invoice_document=invoice_document,
+		due_date=normalized_date,
+		reason=normalized_reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def suspend_team(team: str | None = None, reason: str | None = None) -> dict:
+	"""Suspend the paid sites of one team through Press Team.suspend_sites."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	team_document = frappe.get_doc("Team", require_team_name(team))
+	team_document.check_permission("read")
+	return _account_service().suspend_team(
+		operator_user=operator_user,
+		team_document=team_document,
+		reason=normalized_reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def unsuspend_team(team: str | None = None, reason: str | None = None) -> dict:
+	"""Start the suspended sites of one team again through Press Team.unsuspend_sites."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	team_document = frappe.get_doc("Team", require_team_name(team))
+	team_document.check_permission("read")
+	return _account_service().unsuspend_team(
+		operator_user=operator_user,
+		team_document=team_document,
+		reason=normalized_reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_as_uncollectible(invoice: str | None = None, reason: str | None = None) -> dict:
+	"""Mark one unpaid invoice as Uncollectible with a mandatory reason."""
+	operator_user = OperatorAuthorizer(frappe, operators).require_billing_operator()
+	normalized_reason = require_reason(reason)
+	invoice_document = frappe.get_doc(INVOICE_DOCTYPE, _invoice_name(invoice))
+	invoice_document.check_permission("write")
+	return _account_service().mark_as_uncollectible(
+		operator_user=operator_user,
+		invoice_document=invoice_document,
+		reason=normalized_reason,
+	)

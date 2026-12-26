@@ -1665,6 +1665,419 @@ paths:
                         type: boolean
         "403":
           description: The caller does not have permission to apply panel settings.
+  /api/method/press_tr.api.ops.record_bank_transfer:
+    post:
+      operationId: recordBankTransfer
+      summary: Record one bank transfer and add credit to a team once.
+      description: A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, amount, bank_account, bank_reference, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team that receives the transferred credit.
+                amount:
+                  type: [string, number]
+                  description: Positive transfer amount with at most two decimal places.
+                bank_account:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the receiving bank account.
+                bank_reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Bank transfer reference from the receipt.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the record comment.
+                currency:
+                  type: string
+                  pattern: '^[A-Za-z]{3}$'
+                  default: TRY
+                  description: Three-letter ISO currency code of the bank transfer.
+      responses:
+        "200":
+          description: Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, team, bank_account, bank_reference, amount, currency, balance_transaction]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the PTR Bank Transfer record.
+                      team:
+                        type: string
+                        description: Press team that received the credit.
+                      bank_account:
+                        type: string
+                        description: Receiving bank account identifier.
+                      bank_reference:
+                        type: string
+                        description: Trimmed uppercase bank transfer reference.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Recorded transfer amount formatted to two decimal places.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Uppercase three-letter currency code of the transfer.
+                      balance_transaction:
+                        type: string
+                        description: Name of the submitted Balance Transaction record.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: A required field is missing, blank or invalid, or the transfer currency does not match the team currency.
+        "422":
+          description: The bank account and reference are already recorded with a different team, amount or currency.
+  /api/method/press_tr.api.ops.allocate_credit:
+    post:
+      operationId: allocateTeamCredit
+      summary: Allocate credit to a team with an explicit source and reason.
+      description: A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, amount, source, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team that receives the allocated credit.
+                amount:
+                  type: [string, number]
+                  description: Positive credit amount with at most two decimal places.
+                source:
+                  type: string
+                  enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                  description: Credit source recorded on the Balance Transaction.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the record comment.
+      responses:
+        "200":
+          description: Submitted Balance Transaction summary and updated ending balance.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, team, amount, currency, source, ending_balance]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the submitted Balance Transaction record.
+                      team:
+                        type: string
+                        description: Press team that received the credit.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Allocated credit amount formatted to two decimal places.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the Balance Transaction.
+                      source:
+                        type: string
+                        enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                        description: Credit source recorded on the Balance Transaction.
+                      ending_balance:
+                        type: string
+                        pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                        description: Team ending balance after this transaction formatted to two decimal places.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team, amount, source or reason is missing or invalid.
+  /api/method/press_tr.api.ops.extend_payment_due:
+    post:
+      operationId: extendPaymentDue
+      summary: Move the due date of one unpaid invoice with a reason.
+      description: A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, due_date, reason]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the unpaid Press Invoice.
+                due_date:
+                  type: string
+                  format: date
+                  description: New due date in YYYY-MM-DD form.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: Saved due date and the submitted Payment Due Extension.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invoice, team, due_date, payment_due_extension]
+                    properties:
+                      invoice:
+                        type: string
+                        description: Name of the changed Invoice.
+                      team:
+                        type: string
+                        description: Press team of the invoice.
+                      due_date:
+                        type: string
+                        format: date
+                        description: Saved due date.
+                      payment_due_extension:
+                        type: string
+                        description: Name of the submitted Payment Due Extension.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The invoice does not exist.
+        "409":
+          description: The team already has an active Payment Due Extension. No record changes.
+        "417":
+          description: The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.
+  /api/method/press_tr.api.ops.suspend_team:
+    post:
+      operationId: suspendTeam
+      summary: Suspend the paid sites of one team with a reason.
+      description: A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: Sites that Press changed and sites that did not reach the Suspended status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, status, sites, failed_sites]
+                    properties:
+                      team:
+                        type: string
+                        description: Press team of the action.
+                      status:
+                        type: string
+                        enum: [suspended, partial]
+                        description: suspended when every selected site stopped, partial when at least one site is in failed_sites.
+                      sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Sites that Press selected for this action.
+                      failed_sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team or reason is missing, blank or too long.
+  /api/method/press_tr.api.ops.unsuspend_team:
+    post:
+      operationId: unsuspendTeam
+      summary: Start the suspended sites of one team again with a reason.
+      description: A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: Sites that Press changed and sites that did not reach the Active status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, status, sites, failed_sites]
+                    properties:
+                      team:
+                        type: string
+                        description: Press team of the action.
+                      status:
+                        type: string
+                        enum: [active]
+                        description: Requested team state.
+                      sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Sites that Press selected for this action.
+                      failed_sites:
+                        type: array
+                        items:
+                          type: string
+                        description: Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team or reason is missing, blank or too long.
+        "500":
+          description: Press could not start one of the sites. No site and no comment changes.
+  /api/method/press_tr.api.ops.mark_as_uncollectible:
+    post:
+      operationId: markInvoiceUncollectible
+      summary: Mark one unpaid invoice as uncollectible with a reason.
+      description: A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, reason]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the unpaid Press Invoice.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.
+      responses:
+        "200":
+          description: The invoice is now Uncollectible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invoice, team, status]
+                    properties:
+                      invoice:
+                        type: string
+                        description: Name of the changed Invoice.
+                      team:
+                        type: string
+                        description: Press team of the invoice.
+                      status:
+                        type: string
+                        enum: [Uncollectible]
+                        description: New invoice status.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The invoice does not exist.
+        "417":
+          description: The reason is blank or the invoice is not unpaid. No record changes.
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp
@@ -1703,6 +2116,11 @@ components:
       in: cookie
       name: sid
       description: An authenticated System Manager session with standard Frappe CSRF protection.
+    billingOperatorSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.
     identitySync:
       type: http
       scheme: bearer

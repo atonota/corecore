@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: AGPL-3.0
+import re
+from uuid import uuid4
+
+RECORD_TRANSFER_ROUTE = "/api/method/press_tr.api.ops.record_bank_transfer?team=company-a"
+ALLOCATE_CREDIT_ROUTE = "/api/method/press_tr.api.ops.allocate_credit?team=company-a"
+# CC-P203: operator account actions. Each route is denied before any record is read.
+EXTEND_PAYMENT_DUE_ROUTE = (
+	"/api/method/press_tr.api.ops.extend_payment_due?invoice=inv-a&due_date=2099-01-01&reason=r"
+)
+SUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.suspend_team?team=company-a&reason=r"
+UNSUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.unsuspend_team?team=company-a&reason=r"
+MARK_AS_UNCOLLECTIBLE_ROUTE = "/api/method/press_tr.api.ops.mark_as_uncollectible?invoice=inv-a&reason=r"
+
+
+class OpsAccessTests:
+	def _customer_csrf_headers_for_ops(self):
+		subject = uuid4().hex
+		session = self.sign_in(subject, f"{subject}@example.test", uuid4().hex)
+		status, _headers, page = self.exchange("GET", "/account-deletion", session)
+		self.assertEqual(status, 200)
+		csrf = re.search(rb'name="csrf_token" value="([^"]+)"', page).group(1).decode()
+		return {**session, "X-Frappe-CSRF-Token": csrf}
+
+	def test_record_bank_transfer_guest_denied(self):
+		self.assertEqual(self.exchange("POST", RECORD_TRANSFER_ROUTE)[0], 403)
+
+	def test_record_bank_transfer_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", RECORD_TRANSFER_ROUTE, headers)[0], 403)
+
+	def test_allocate_credit_guest_denied(self):
+		self.assertEqual(self.exchange("POST", ALLOCATE_CREDIT_ROUTE)[0], 403)
+
+	def test_allocate_credit_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", ALLOCATE_CREDIT_ROUTE, headers)[0], 403)
+
+	def test_extend_payment_due_guest_denied(self):
+		self.assertEqual(self.exchange("POST", EXTEND_PAYMENT_DUE_ROUTE)[0], 403)
+
+	def test_extend_payment_due_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", EXTEND_PAYMENT_DUE_ROUTE, headers)[0], 403)
+
+	def test_suspend_team_guest_denied(self):
+		self.assertEqual(self.exchange("POST", SUSPEND_TEAM_ROUTE)[0], 403)
+
+	def test_suspend_team_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", SUSPEND_TEAM_ROUTE, headers)[0], 403)
+
+	def test_unsuspend_team_guest_denied(self):
+		self.assertEqual(self.exchange("POST", UNSUSPEND_TEAM_ROUTE)[0], 403)
+
+	def test_unsuspend_team_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", UNSUSPEND_TEAM_ROUTE, headers)[0], 403)
+
+	def test_mark_as_uncollectible_guest_denied(self):
+		self.assertEqual(self.exchange("POST", MARK_AS_UNCOLLECTIBLE_ROUTE)[0], 403)
+
+	def test_mark_as_uncollectible_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", MARK_AS_UNCOLLECTIBLE_ROUTE, headers)[0], 403)
