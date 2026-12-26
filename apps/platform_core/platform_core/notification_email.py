@@ -22,6 +22,7 @@ from datetime import date
 
 import frappe
 
+from platform_core.quiet_hours import COMMERCIAL, TRANSACTIONAL, QuietHoursGuard, require_message_class
 from platform_core.text_direction import with_root_direction
 
 # Copy of contracts/locales.json. The app is installed without that folder.
@@ -169,6 +170,17 @@ class NotificationDelivery:
 	allowed_channels: tuple[str, ...]
 	delivered_channels: tuple[str, ...]
 	locale: str
+	# CC-P308: set when a commercial message falls in the recipient's quiet hours.
+	refusal: Mapping[str, str] | None = None
+
+	@property
+	def refusal_reason(self) -> str | None:
+		return self.refusal["reason"] if self.refusal else None
+
+	@property
+	def retry_at(self) -> str | None:
+		"""First allowed instant in UTC, such as 2027-01-15T05:00:00Z. The caller retries then."""
+		return self.refusal["retry_at"] if self.refusal else None
 
 
 class ChannelPreferences:
@@ -379,7 +391,9 @@ class NotificationDispatcher:
 		translate=None,
 		escape_html=None,
 		id_builder=None,
+		quiet_hours: QuietHoursGuard | None = None,
 	):
+		self._quiet_hours = quiet_hours
 		self._preferences = preferences
 		self._queue_selector = queue_selector
 		self._in_app_channel = in_app_channel
@@ -401,7 +415,9 @@ class NotificationDispatcher:
 		event_type: str | None = None,
 		record: tuple[str, str] | None = None,
 		channels: Iterable[str] | None = None,
+		message_class: str = TRANSACTIONAL,
 	) -> NotificationDelivery:
+		require_message_class(message_class)
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
@@ -427,6 +443,10 @@ class NotificationDispatcher:
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
+		if refused := self._quiet_hours_refusal(
+			recipient, clean_key, event_kind, selected_queue, permitted, message_class
+		):
+			return refused
 		locale = self._locale_resolver(recipient)
 		formatted_args = {
 			key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()
@@ -469,9 +489,11 @@ class NotificationDispatcher:
 		record: tuple[str, str] | None = None,
 		channels: Iterable[str] | None = None,
 		enqueue_after_commit: bool = True,
+		message_class: str = TRANSACTIONAL,
 	) -> NotificationDelivery:
 		if self._job_queue is None:
 			raise RuntimeError("A job queue service is required to enqueue notifications.")
+		require_message_class(message_class)
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
@@ -497,6 +519,10 @@ class NotificationDispatcher:
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
+		if refused := self._quiet_hours_refusal(
+			recipient, clean_key, event_kind, selected_queue, permitted, message_class
+		):
+			return refused
 		delivery_id = self._id_builder(clean_key, recipient)
 		self._job_queue.submit(
 			"platform_core.notification_email.deliver_notification",
@@ -510,6 +536,7 @@ class NotificationDispatcher:
 			event_type=event_kind,
 			record=record,
 			channels=target_channels,
+			message_class=message_class,
 		)
 		return NotificationDelivery(
 			recipient=recipient,
@@ -519,6 +546,35 @@ class NotificationDispatcher:
 			allowed_channels=permitted,
 			delivered_channels=(),
 			locale=self._locale_resolver(recipient),
+		)
+
+	def _quiet_hours_refusal(
+		self,
+		recipient: str,
+		event_key: str,
+		event_kind: str,
+		queue: str,
+		permitted: tuple[str, ...],
+		message_class: str,
+	) -> NotificationDelivery | None:
+		"""Refuse a commercial message in the recipient's local quiet hours (CC-P308)."""
+		if message_class != COMMERCIAL:
+			return None
+		if self._quiet_hours is None:
+			# Fail closed: a commercial message never goes out without the quiet hours check.
+			raise RuntimeError("A quiet hours guard is required to send commercial messages.")
+		refusal = self._quiet_hours.check(recipient)
+		if refusal is None:
+			return None
+		return NotificationDelivery(
+			recipient=recipient,
+			event_key=event_key,
+			event_type=event_kind,
+			queue=queue,
+			allowed_channels=permitted,
+			delivered_channels=(),
+			locale=DEFAULT_LOCALE,
+			refusal=refusal.to_dict(),
 		)
 
 	@staticmethod
@@ -540,6 +596,7 @@ def _default_dispatcher() -> NotificationDispatcher:
 		email_channel=FrappeEmailChannel(frappe.db, frappe.sendmail),
 		access_policy=NotificationAccessPolicy(frappe.db, site_conf, has_perm),
 		job_queue=FrappeJobQueue(enqueue_fn) if enqueue_fn is not None else None,
+		quiet_hours=QuietHoursGuard(),
 	)
 
 
@@ -557,8 +614,13 @@ def deliver_notification(
 	event_type: str | None = None,
 	record: tuple[str, str] | None = None,
 	channels: Iterable[str] | None = None,
+	message_class: str = TRANSACTIONAL,
 ) -> NotificationDelivery:
-	"""Deliver a localized notification across the channels permitted by the recipient."""
+	"""Deliver a localized notification across the channels permitted by the recipient.
+
+	A commercial message (`message_class="commercial"`) is refused in the recipient's local quiet
+	hours. The refusal carries `retry_at` in UTC (CC-P308).
+	"""
 	return _default_dispatcher().deliver(
 		recipient=recipient,
 		event_key=event_key,
@@ -567,6 +629,7 @@ def deliver_notification(
 		event_type=event_type,
 		record=record,
 		channels=channels,
+		message_class=message_class,
 	)
 
 
@@ -580,6 +643,7 @@ def enqueue_notification(
 	record: tuple[str, str] | None = None,
 	channels: Iterable[str] | None = None,
 	enqueue_after_commit: bool = True,
+	message_class: str = TRANSACTIONAL,
 ) -> NotificationDelivery:
 	"""Queue a localized notification onto the worker queue suited to `event_type`."""
 	return _default_dispatcher().enqueue(
@@ -591,6 +655,7 @@ def enqueue_notification(
 		record=record,
 		channels=channels,
 		enqueue_after_commit=enqueue_after_commit,
+		message_class=message_class,
 	)
 
 
@@ -614,6 +679,32 @@ def send_notification(
 		channels=(EMAIL_CHANNEL,),
 	)
 	return EMAIL_CHANNEL in delivery.delivered_channels
+
+
+def send_commercial_notification(
+	*,
+	recipient: str,
+	event_key: str,
+	notification: dict,
+	args: dict,
+	event_type: str | None = None,
+	record: tuple[str, str] | None = None,
+) -> NotificationDelivery:
+	"""Queue a commercial email unless the recipient's local quiet hours forbid it (CC-P308).
+
+	A refused delivery has `refusal_reason` "QUIET_HOURS" and `retry_at`, the first allowed
+	instant in UTC. Nothing is scheduled. The caller sends again at or after `retry_at`.
+	"""
+	return deliver_notification(
+		recipient=recipient,
+		event_key=event_key,
+		notification=notification,
+		args=args,
+		event_type=event_type,
+		record=record,
+		channels=(EMAIL_CHANNEL,),
+		message_class=COMMERCIAL,
+	)
 
 
 def send_event_notifications(
