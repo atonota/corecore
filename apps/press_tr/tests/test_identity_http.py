@@ -455,7 +455,9 @@ class IdentityHttpTest(
 		self.assertEqual(subjects, sorted(subjects))
 		self.assertNotIn(tombstone_subject, subjects)
 		self.assertNotIn(other_issuer_subject, subjects)
-		self.assertTrue(all(set(row) == {"issuer", "subject", "enabled"} for row in rows))
+		self.assertTrue(
+			all(set(row) == {"issuer", "subject", "enabled", "email", "organization_ids"} for row in rows)
+		)
 		start = subjects.index(open_subject)
 		status, first = self.identity_inventory({"start": start, "page_length": 1}, token)
 		self.assertEqual(status, 200)
@@ -463,7 +465,15 @@ class IdentityHttpTest(
 			first,
 			{
 				"message": {
-					"identities": [{"issuer": ISSUER, "subject": open_subject, "enabled": True}],
+					"identities": [
+						{
+							"issuer": ISSUER,
+							"subject": open_subject,
+							"enabled": True,
+							"email": f"{open_subject}@example.test",
+							"organization_ids": [],
+						}
+					],
 					"has_next_page": True,
 				},
 			},
@@ -471,7 +481,13 @@ class IdentityHttpTest(
 		next_rows = self.collect_identity_pages(token, start=start + 1)
 		self.assertEqual(
 			next(row for row in next_rows if row["subject"] == closed_subject),
-			{"issuer": ISSUER, "subject": closed_subject, "enabled": False},
+			{
+				"issuer": ISSUER,
+				"subject": closed_subject,
+				"enabled": False,
+				"email": f"{closed_subject}@example.test",
+				"organization_ids": [],
+			},
 		)
 		status, final = self.identity_inventory({"start": len(subjects)}, token)
 		self.assertEqual(status, 200)
@@ -500,7 +516,11 @@ class IdentityHttpTest(
 			rows = first["message"]["identities"] + self.collect_identity_pages(token, start=500)
 			self.assertEqual(
 				[row for row in rows if row["subject"].startswith(prefix)],
-				[{"issuer": ISSUER, "subject": fixture, "enabled": False} for fixture in fixtures],
+				[
+					# The fixture links name no existing user, so no e-mail and no team is found.
+					{"issuer": ISSUER, "subject": fixture, "enabled": False, "email": "", "organization_ids": []}
+					for fixture in fixtures
+				],
 			)
 		finally:
 			frappe.db.delete("PTR Identity Link", {"name": ["in", fixtures]})

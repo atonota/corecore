@@ -147,8 +147,8 @@ class EnvironmentFiles(unittest.TestCase):
             self.assertEqual(environments[name]["ATONOTA_AUTO_RESTORE_ON_FAILURE"], "0")
 
     def test_press_switch_is_off_where_press_is_not_safe(self):
-        # Blocker E-2: remote/backup, remote/restore and remote/apply do not cover the Press site
-        # yet, so rc and prod never run Press (review finding B2).
+        # Blocker E-2: the project owner and the DevOps owner have not opened Press in rc and prod
+        # (review finding B2). The scripts cover the Press site since CC-P176 and CC-P181.
         environments = release.load_environments()
         for name, settings in environments.items():
             self.assertIn(settings["ATONOTA_PRESS_ENABLED"], ("0", "1"), name)
