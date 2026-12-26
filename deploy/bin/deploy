@@ -41,7 +41,7 @@ else
         "$packed"/settings/*.production.env.example)
     # The edge behind the proxy of the server (AJA-6832). A release built before it has no such
     # files; check-deploy above needs them only when the release asks for that edge.
-    for name in edge.loopback.yaml Caddyfile.inner; do
+    for name in edge.loopback.yaml Caddyfile.inner security.txt; do
         [[ ! -f "$packed/compose/$name" ]] || files+=("$packed/compose/$name")
     done
 fi

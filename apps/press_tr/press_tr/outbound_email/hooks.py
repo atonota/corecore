@@ -6,6 +6,7 @@
 """
 
 import datetime
+import hashlib
 
 import frappe
 
@@ -40,9 +41,22 @@ def _account(doc):
 	}
 
 
+BLOCK = "PTR Email Suppression"
+
+
+def address_key(email):
+	return hashlib.sha256(delivery.address_of(email).encode()).hexdigest()
+
+
+def is_blocked(email):
+	return bool(frappe.db.exists(BLOCK, address_key(email)))
+
+
 def send_queued(email_queue, sender, recipient, message):
 	# Frappe skips delivery in tests unless a test asks for it. Keep that behaviour.
 	if frappe.in_test and not frappe.flags.testing_email:
+		return
+	if is_blocked(recipient):
 		return
 	account = email_queue.get_email_account(raise_error=True)
 	delivery.deliver(

@@ -15,18 +15,22 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
 | `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
+| `contracts/press_tr_finance.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
 | `contracts/account_api.openapi.json` | hesap-api | Etkin |
+| `contracts/login_audit.openapi.json` | kimlik-realm | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-reports.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/locales.json` | platform-core-kabuk | Etkin |
 | `contracts/critical_messages.json` | platform-core-kabuk | Etkin |
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/consent_preference.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
@@ -37,9 +41,13 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-work-calendar.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-support.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-webhooks.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 

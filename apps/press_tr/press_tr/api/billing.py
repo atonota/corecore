@@ -9,6 +9,13 @@ CC-P173: a team owner or admin starts a plan payment and reads its status.
   of another team gets the same answer as a payment that does not exist.
 
 iyzico's own page asks for the card. The server never receives or stores card data.
+
+CC-P212: the e-invoice result of a Press invoice (``press_tr.e_invoice``).
+
+- ``record_e_invoice_result`` is called by the operations site over the private network. The
+  HMAC signature over the timestamp and the raw body is the only credential.
+- ``download_e_invoice_pdf`` gives a team owner or admin the approved e-invoice PDF of an invoice
+  of the own team.
 """
 
 import json
@@ -18,7 +25,7 @@ from urllib.parse import urlsplit
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from press_tr import iyzico, plans
+from press_tr import e_invoice, iyzico, plans
 from press_tr.api import rate_limit_namespace
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"
@@ -27,12 +34,19 @@ PANEL_SETTING = "platform_panel_url"
 # The iyzico fields the panel may send. The server sets the price, the currency and the basket.
 DETAIL_FIELDS = ("buyer", "shippingAddress", "billingAddress", "callbackUrl")
 # The panel field "amount" is accepted and ignored, so an old panel gets the plan price, not 403.
-CHECKOUT_FIELDS = {"plan", "details", "amount"}
+# CC-P214: the box of the three contract texts and the separate marketing box. CC-P206: the card storage choice.
+CHECKOUT_FIELDS = {"plan", "details", "amount", "terms_accepted", "marketing_consent", "store_card"}
 CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
 # The panel asks for the status until the payment ends.
 STATUS_LIMIT = 600
 STATUS_LIMIT_SECONDS = 3600
+INVOICE_PDF_FIELDS = {"invoice"}
+PDF_LIMIT = 120
+PDF_LIMIT_SECONDS = 3600
+CARD_LIST_LIMIT = 120
+CARD_DELETE_LIMIT = 30
+CARD_LIMIT_SECONDS = 3600
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -51,10 +65,16 @@ def iyzico_webhook():
 
 
 @frappe.whitelist(methods=["POST"])
-def start_plan_checkout(plan: str, details=None, amount=None) -> dict:
-	"""CC-P173: open the iyzico form for one paid plan of the caller's own team.
+def start_plan_checkout(
+	plan: str, details=None, amount=None, terms_accepted=None, marketing_consent=None, store_card: bool = True
+) -> dict:
+	"""CC-P173, CC-P206: open the iyzico form for one paid plan of the caller's own team.
 
 	The team comes from the session. ``amount`` is ignored: the price is the "Site Plan" price.
+	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and
+	iyzico is not called. The team record keeps the version, the moment and the IP address of each
+	text. ``marketing_consent`` is the separate marketing box. A missing box is kept as no.
+	``store_card`` opens the form with iyzico's card storage option by default.
 	"""
 	# The team check needs Press. A late import keeps the iyzico notification free of it.
 	from press_tr.press_identity.customer import limit_user_requests, team_admin
@@ -66,12 +86,25 @@ def start_plan_checkout(plan: str, details=None, amount=None) -> dict:
 		raise iyzico.IdempotencyKeyMissingError(
 			frappe._("Something went wrong. Reload the page.", context="press_tr")
 		)
+	if not isinstance(store_card, bool):
+		raise iyzico.PaymentMismatchError(
+			frappe._("The payment details are not valid.", context="press_tr")
+		)
 	price = plan_price(plan)
 	existing = iyzico.find_payment({"team": team.name, "idempotency_key": key})
 	if existing:
 		# A repeated request keeps the first price, so a price change does not refuse the same key.
 		price = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, existing, "amount")
-	return iyzico.start_checkout(team.name, key, price, details=checkout_details(details), plan=plan)
+	return iyzico.start_checkout(
+		team.name,
+		key,
+		price,
+		details=checkout_details(details),
+		plan=plan,
+		store_card=store_card,
+		terms_accepted=terms_accepted,
+		marketing_consent=marketing_consent,
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -93,6 +126,26 @@ def get_checkout_status(conversation_id: str) -> dict:
 		"amount": str(iyzico.money(frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "amount"))),
 		"currency": frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "currency"),
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def list_stored_cards() -> dict:
+	"""CC-P206: list the stored card identifiers of the caller's own team without exposing keys."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team = team_admin(set())
+	limit_user_requests("press_tr.api.billing.list_stored_cards", CARD_LIST_LIMIT, CARD_LIMIT_SECONDS)
+	return {"cards": iyzico.StoredCards().list_for_team(team.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_stored_card(card: str) -> dict:
+	"""CC-P206: remove one stored card of the caller's own team at iyzico and in Press."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team = team_admin({"card"})
+	limit_user_requests("press_tr.api.billing.delete_stored_card", CARD_DELETE_LIMIT, CARD_LIMIT_SECONDS)
+	return iyzico.StoredCards().delete(team.name, card)
 
 
 def plan_price(plan) -> Decimal:
@@ -145,3 +198,45 @@ def panel_address() -> str:
 	if not isinstance(panel, str) or urlsplit(panel).scheme != "https" or not urlsplit(panel).hostname:
 		raise iyzico.IyzicoUnavailableError(frappe._("Card payment is not set up.", context="press_tr"))
 	return panel.rstrip("/")
+
+
+@frappe.whitelist(methods=["POST"])
+def reconcile_payments(older_than_minutes: int = iyzico.RECONCILE_AFTER_MINUTES) -> dict:
+	"""CC-P205: an operator compares the waiting iyzico payments with iyzico. No schedule runs it.
+
+	Only a "System Manager" may start it. The answer lists the settled, failed, pending and review
+	payment records of this run.
+	"""
+	frappe.only_for(iyzico.OPERATOR_ROLE)
+	try:
+		minutes = int(older_than_minutes)
+	except (TypeError, ValueError):
+		minutes = 0
+	if minutes < 1:
+		frappe.throw(frappe._("Enter the age of the payments in whole minutes.", context="press_tr"))
+	return iyzico.reconcile_payments(minutes)
+
+
+# CC-P212: the operations site calls this over the private network. It carries no Press session.
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=120, seconds=60)
+def record_e_invoice_result() -> dict:
+	"""Write the signed e-invoice result of one invoice. A wrong or missing signature gets 401."""
+	return e_invoice.record_result(
+		frappe.request.get_data(cache=True, as_text=False),
+		frappe.get_request_header(e_invoice.TIMESTAMP_HEADER),
+		frappe.get_request_header(e_invoice.SIGNATURE_HEADER),
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def download_e_invoice_pdf(invoice: str) -> None:
+	"""CC-P212: send the approved e-invoice PDF of one invoice of the caller's own team."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team = team_admin(INVOICE_PDF_FIELDS)
+	limit_user_requests("press_tr.api.billing.download_e_invoice_pdf", PDF_LIMIT, PDF_LIMIT_SECONDS)
+	content = e_invoice.approved_pdf(invoice, team.name)
+	frappe.local.response["filename"] = f"{invoice}.pdf"
+	frappe.local.response["filecontent"] = content
+	frappe.local.response["type"] = "download"

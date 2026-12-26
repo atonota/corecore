@@ -16,6 +16,8 @@ before_request = [
 	# CC-68: fix the site from the registered domain table before any hook reads site data.
 	# No fallback to the first site. Only the G-40 refusal and the clock run earlier.
 	"platform_core.net.site_routing.pin_request_site",
+	# CC-P196: keep the edge's X-Request-Id for logs, error tracking and outbound calls.
+	"platform_core.observability.request_id.remember_request_id",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -23,6 +25,8 @@ before_request = [
 	"platform_core.shell.app_modules.guard_closed_module_request",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
+	# CC-P215: a linked user who has not accepted the current terms gets 403 on the panel and the API.
+	"platform_core.identity.terms_acceptance.check_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
 	"platform_core.net.frappe_egress.install",
 	# G-51: the PDF renderer loads no outside address and no local file.
@@ -39,6 +43,7 @@ persistent_cache_keys = [
 ]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
+	"platform_core.access.service_keys.authenticate_request",
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
@@ -48,6 +53,9 @@ auth_hooks = [
 	"platform_core.access.service_scope.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
+	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
+	# The G-53 Desk check stays near the end, because only the guest probe may follow it.
+	"platform_core.identity.terms_acceptance.check_request",
 	"platform_core.config.desk_policy.after_auth",
 	# White label (AJA-5427): a guest who comes through the edge gets no answer from the probe.
 	"platform_core.config.guest_probe.after_auth",
@@ -83,6 +91,8 @@ override_whitelisted_methods = {
 	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
 	# CC-191: a member marks only their own notification as read.
 	"frappe.desk.doctype.notification_log.notification_log.mark_as_read": "platform_core.notification_inbox.mark_as_read",
+	# CC-P244: "mark all as read" marks only the signed-in member's rows and returns the new count.
+	"frappe.desk.doctype.notification_log.notification_log.mark_all_as_read": "platform_core.notification_inbox.mark_all_as_read",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -191,6 +201,13 @@ ai_write_closed_doctypes = [
 	"PLT Quota Counter",
 	# CC-P359: a payment start record is written once by platform_core.api.billing.start_payment.
 	"PLT Payment Start",
+	# CC-P216: a consent record changes only through the consent endpoints, which write the audit history.
+	"PLT Consent Preference",
+	# CC-P229: support session audit records are immutable and written only by support_session.
+	"PLT Support Session",
+	# CC-P241: subscriptions and undelivered notifications change only through the webhook endpoints and jobs.
+	"PLT Event Subscription",
+	"PLT Undelivered Event",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -220,11 +237,16 @@ user_data_fields = [
 	{"doctype": "PLT Identity Link", "filter_by": "user"},
 	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
+	# CC-P216: the consent record of a signed-in user. A visitor's record has no user.
+	{"doctype": "PLT Consent Preference", "filter_by": "user"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
 	"platform_core.api.auth.get_csrf_token",
+	# CC-P215: a panel account reads and accepts the current terms. The subject comes from the session.
+	"platform_core.identity.terms_acceptance.current_terms",
+	"platform_core.identity.terms_acceptance.accept_terms",
 	# `atonota_login` reads (AJA-459). The server takes the person from the session, never from the request.
 	"platform_core.api.auth.list_login_providers",
 	"platform_core.api.auth.list_linked_accounts",
@@ -252,6 +274,13 @@ website_user_allowed_methods = [
 	"platform_core.api.billing.download_invoice_pdf",
 	"platform_core.api.billing.list_payment_methods",
 	"platform_core.api.billing.get_credit",
+	# CC-P234: active company members reply, attach private verified chunks and edit tickets by version.
+	"platform_core.api.support.add_reply",
+	"platform_core.api.support.upload_attachment_chunk",
+	"platform_core.api.support.update_ticket",
+	# CC-P246: the report run asks the GuardedReport gate. The PDF checks the record and the print format.
+	"platform_core.api.reports.run_report",
+	"platform_core.api.reports.download_pdf",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
@@ -284,6 +313,11 @@ website_user_allowed_methods = [
 	"platform_core.api.tour.save_tour_progress",
 	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
 	"platform_core.api.privacy.request_personal_data",
+	# CC-P245 (G-99): each user reads and changes only their own profile and notification settings.
+	"platform_core.api.profile.get_my_profile",
+	"platform_core.api.profile.update_my_profile",
+	"platform_core.api.profile.get_my_notification_settings",
+	"platform_core.api.profile.update_my_notification_settings",
 	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
 	"platform_core.api.discovery.list_suggestions",
 	"platform_core.api.discovery.dismiss_suggestion",
@@ -292,6 +326,11 @@ website_user_allowed_methods = [
 	"platform_core.api.list_view.save_saved_view",
 	# G-132: the panel resolves a surrogate ID. The endpoint checks the read permission on the record.
 	"platform_core.api.record_identity.resolve_record",
+	# CC-P216: each person saves, reads and withdraws only the own measurement consent.
+	"platform_core.identity.consent_preferences.save_preferences",
+	"platform_core.identity.consent_preferences.get_preferences",
+	"platform_core.identity.consent_preferences.withdraw_consent",
+	"platform_core.identity.consent_preferences.measure",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -332,8 +371,14 @@ website_user_allowed_methods = [
 	"platform_core.api.access.remove_role_permission",
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
+	"platform_core.api.access.create_api_key",
+	"platform_core.api.access.list_api_keys",
+	"platform_core.api.access.revoke_api_key",
 	# G-64: the panel's AI action log. The endpoint refuses everyone but the two manager roles.
 	"platform_core.api.access.list_ai_action_logs",
+	# CC-P228: the panel's audit records and their CSV export. The endpoints refuse everyone but the two manager roles.
+	"platform_core.api.access.list_audit_records",
+	"platform_core.api.access.export_audit_records",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
@@ -389,6 +434,8 @@ doc_events = {
 			"platform_core.subscription.guard_document",
 		],
 		"validate": [
+			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
+			"platform_core.shell.text_normalization.normalize_document_text",
 			"platform_core.html_sanitize.sanitize_rich_text",
 			# CC-02: a link must point to an existing record of the type in the field schema.
 			"platform_core.sdk.links.check_links",
@@ -408,7 +455,11 @@ doc_events = {
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
 		],
-		"on_trash": ["platform_core.maintenance_window.guard_document"],
+		"on_trash": [
+			"platform_core.maintenance_window.guard_document",
+			# CC-P226: audit history records are append-only and refuse deletion on trash.
+			"platform_core.audit_history.enforce_append_only_audit",
+		],
 	},
 	"User": {
 		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
@@ -635,6 +686,8 @@ has_permission = {"*": "platform_core.access.hooks.has_permission"}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
+	# CC-P196: an Error Log record keeps the request id of the edge in its metadata.
+	"Error Log": ["platform_core.observability.request_id.RequestIdErrorLog"],
 	"Personal Data Download Request": ["platform_core.identity.personal_data.OwnDownload"],
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],

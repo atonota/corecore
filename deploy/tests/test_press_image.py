@@ -408,6 +408,11 @@ class StackServesPress(unittest.TestCase):
         # CC-P173: a team admin starts a plan payment and reads its status.
         "/api/method/billing.start_plan_checkout",
         "/api/method/billing.checkout_status",
+        # CC-P212: a team admin downloads the approved e-invoice PDF.
+        "/api/method/billing.invoice_pdf",
+        # CC-P206: a team admin lists and removes the team's stored cards.
+        "/api/method/billing.list_stored_cards",
+        "/api/method/billing.delete_stored_card",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",
@@ -419,6 +424,7 @@ class StackServesPress(unittest.TestCase):
         "/api/method/trial.request",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
         "/api/method/billing.payment_notice",
+        "/api/method/email.feedback",
     }
 
     def test_trial_settings_are_documented_for_production(self):
