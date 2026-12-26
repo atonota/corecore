@@ -113,14 +113,14 @@ def po_entries(path: Path) -> list[Entry]:
                 raise ValueError(f"{path}:{number}: string without a keyword")
             fields[key] += po_string(line, path, number)
             continue
-        name, _, value = line.partition(" ")
+        name, _, quoted = line.partition(" ")
         if name not in {"msgctxt", "msgid", "msgid_plural"} and not name.startswith("msgstr"):
             raise ValueError(f"{path}:{number}: unknown keyword {name}")
         opens_entry = name == "msgctxt" or (name == "msgid" and key != "msgctxt")
         if opens_entry:
             flush()
             start = number
-        fields[name] = po_string(value.strip(), path, number)
+        fields[name] = po_string(quoted.strip(), path, number)
         key = name
     flush()
     return entries

@@ -60,11 +60,11 @@ class TestAcceptance(CatalogCase):
             """,
         )
 
-        result = self.run_check(path)
+        check_run = self.run_check(path)
 
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn(f"{path}:2: error: placeholders differ", result.stderr)
-        self.assertIn("source has {0}, translation has none", result.stderr)
+        self.assertEqual(check_run.returncode, 1, check_run.stdout + check_run.stderr)
+        self.assertIn(f"{path}:2: error: placeholders differ", check_run.stderr)
+        self.assertIn("source has {0}, translation has none", check_run.stderr)
 
     def test_b_template_expression_in_translation_fails_as_injection(self):
         path = self.write(
@@ -72,19 +72,19 @@ class TestAcceptance(CatalogCase):
             "Welcome,Hoş geldiniz {{ frappe.session }},\n",
         )
 
-        result = self.run_check(path)
+        check_run = self.run_check(path)
 
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn(f"{path}:1: error: template injection", result.stderr)
+        self.assertEqual(check_run.returncode, 1, check_run.stdout + check_run.stderr)
+        self.assertIn(f"{path}:1: error: template injection", check_run.stderr)
 
     def test_c_long_untranslated_row_warns_but_passes(self):
         path = self.write("app/app/translations/tr.csv", f"{LONG_SOURCE},{LONG_SOURCE},\n")
 
-        result = self.run_check(path)
+        check_run = self.run_check(path)
 
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"{path}:1: warning: translation is the same as the long source", result.stdout)
-        self.assertEqual(result.stderr, "")
+        self.assertEqual(check_run.returncode, 0, check_run.stdout + check_run.stderr)
+        self.assertIn(f"{path}:1: warning: translation is the same as the long source", check_run.stdout)
+        self.assertEqual(check_run.stderr, "")
 
     def test_short_identical_row_is_not_reported(self):
         path = self.write("app/app/translations/tr.csv", "PDF,PDF,\nAPI,API,\n")
