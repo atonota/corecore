@@ -63,20 +63,60 @@ SOURCE_LANGUAGE = "en"
 TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
 # Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
-DOTTED_I_CASE = {"İ": "i", "I": "ı"}
+DOTTED_I_CASE = {"İ": "i", "I": "\u0131"}
 SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
-TURKISH_ALPHABET = "0123456789abcçdefgğhıijklmnoöpqrsştuüvwxyz"
+TURKISH_ALPHABET = "0123456789abcçdefgğh\u0131ijklmnoöpqrsştuüvwxyz"
 TURKISH_LETTER_RANK = {letter: rank for rank, letter in enumerate(TURKISH_ALPHABET)}
 TURKISH_CIRCUMFLEX = str.maketrans({"â": "a", "î": "i", "û": "u"})
+ALPHABET_RANKS = {
+	"tr": TURKISH_LETTER_RANK,
+	"az": {letter: rank for rank, letter in enumerate("0123456789abcçdeəfgğhx\u0131ijkqlmnoöprsştuüvyz")},
+	"sv": {letter: rank for rank, letter in enumerate("0123456789abcdefghijklmnopqrstuvwxyzåäö")},
+}
 DEFAULT_DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
 DEFAULT_DISTRICT_CATALOGUE_APP = "tr_localization"
 ADDRESS_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
 MAX_ADDRESS_CATALOGUE_ROWS = 2000
 
 
+def _base_language(language_tag: str) -> str:
+	parsed = parse_language_tag(language_tag)
+	return parsed[1] if parsed else ""
+
+
+def upper(text: str, language_tag: str) -> str:
+	"""Apply Turkic dotted I before Unicode uppercasing."""
+	if _base_language(language_tag) in SEARCH_CASE_RULES:
+		text = unicodedata.normalize("NFC", text).replace("i", "İ")
+	return text.upper()
+
+
+def lower(text: str, language_tag: str) -> str:
+	"""Lowercase the whole word to preserve contextual forms such as final sigma."""
+	rule = SEARCH_CASE_RULES.get(_base_language(language_tag))
+	if rule:
+		text = unicodedata.normalize("NFC", text).translate(str.maketrans(rule))
+	return text.lower()
+
+
+def collation_key(text: str, language_tag: str) -> tuple:
+	"""Use dictionary order for German and distinct letter ranks for local alphabets."""
+	language = _base_language(language_tag)
+	text = unicodedata.normalize("NFC", text)
+	if language == "de":
+		folded = text.casefold()
+		base = "".join(c for c in unicodedata.normalize("NFD", folded) if not unicodedata.combining(c))
+		return base, folded
+	if ranks := ALPHABET_RANKS.get(language):
+		folded = fold_search_text(text, language_tag)
+		if language == "tr":
+			folded = folded.translate(TURKISH_CIRCUMFLEX)
+		return tuple((ranks.get(letter, len(ranks)), ord(letter)) for letter in folded)
+	return (text,)
+
+
 def _turkish_sort_key(place_name: str) -> tuple[tuple[int, int], ...]:
-	folded = fold_search_text(place_name, "tr-TR").translate(TURKISH_CIRCUMFLEX)
-	return tuple((TURKISH_LETTER_RANK.get(letter, len(TURKISH_ALPHABET)), ord(letter)) for letter in folded)
+	return collation_key(place_name, "tr")
 
 
 def _clean_place_name(raw_place: object) -> str:
@@ -1020,11 +1060,7 @@ def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 	"""
 	if not isinstance(raw_text, str):
 		raise ValueError("The search text must be text.")
-	parsed = parse_language_tag(language_tag)
-	rule = SEARCH_CASE_RULES.get(parsed[1], {}) if parsed else {}
-	text = unicodedata.normalize("NFC", raw_text)
-	for capital, small in rule.items():
-		text = text.replace(capital, small)
+	text = lower(unicodedata.normalize("NFC", raw_text), language_tag)
 	return unicodedata.normalize("NFC", text.casefold())
 
 
