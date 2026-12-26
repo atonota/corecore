@@ -72,6 +72,8 @@ API_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 # Desk methods for a System Manager. They answer only on Tailscale.
 ADMIN_METHOD = (
 	"press_tr.api.maintenance.cleanup_expired_sessions",
+	# CC-P221: an operator suspends the active sites whose trial ended.
+	"press_tr.api.maintenance.suspend_expired_trials",
 	# CC-45: a System Manager removes one company's approved records whose retention ended.
 	"press_tr.api.retention.purge_expired_records",
 	# CC-47: a System Manager records and reads sanitized company deletion count history.

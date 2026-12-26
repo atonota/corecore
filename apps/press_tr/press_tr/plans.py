@@ -222,7 +222,10 @@ def set_trial_end_date(doc, method=None):
 
 
 def suspend_expired_trials():
-	"""Stop each active site whose trial ended. An operator runs this with ``bench execute``.
+	"""Stop each active site whose trial ended. An operator starts this by hand.
+
+	The HTTP method is ``press_tr.api.maintenance.suspend_expired_trials`` (CC-P221). ``bench
+	execute`` runs this function too. No schedule runs it.
 
 	Press has no step that stops a site when its trial ends. Choosing a paid plan runs Press's
 	``Site.change_plan``, which unsuspends the site and clears ``trial_end_date``.

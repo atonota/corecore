@@ -1393,6 +1393,38 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.api.maintenance.suspend_expired_trials:
+    post:
+      operationId: suspendExpiredTrialSites
+      summary: Suspend the active sites whose trial ended.
+      description: An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: Number and names of the suspended sites in the message object.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [suspended, sites]
+                    additionalProperties: false
+                    properties:
+                      suspended:
+                        type: integer
+                        minimum: 0
+                        description: Number of sites the call suspended.
+                      sites:
+                        type: array
+                        description: Names of the sites the call suspended.
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance. No site changes.
   /api/method/press_tr.api.retention.purge_expired_records:
     post:
       operationId: purgeExpiredRetentionRecords

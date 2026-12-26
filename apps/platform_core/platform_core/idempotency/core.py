@@ -391,15 +391,23 @@ def replay(row: frappe._dict, render: Callable[[Document], object]):
 	return render(record)
 
 
-# BORC(mvp): nothing calls `purge_expired()` yet. Effect: expired key rows stay in the table, and
-# each row keeps the user id in its `account` field until it is deleted (G-15). Owner: Team A PO
-# decides the schedule; V-9 requires an explicit `cron` decision. Closes when a follow-up task adds
-# a `scheduler_events` entry in `platform_core/hooks.py` that runs this function at least daily.
-def purge_expired() -> None:
-	"""Delete rows older than the 24-hour retention. Nothing schedules this function yet."""
+# BORC(mvp): no schedule runs `purge_expired()`. A System Manager starts it by hand through
+# `platform_core.idempotency.api.purge_expired_keys` (CC-P221). Effect: until someone calls the
+# endpoint, expired key rows stay in the table, and each row keeps the user id in its `account`
+# field (G-15). Owner: Team A PO decides the schedule; V-9 requires an explicit `cron` decision.
+# Closes when a follow-up task adds a `scheduler_events` entry in `platform_core/hooks.py` that
+# runs this function at least daily.
+def purge_expired() -> int:
+	"""Delete rows older than the 24-hour retention and return how many rows were deleted."""
 	cutoff = retention_start()
-	frappe.db.delete(KEY_DOCTYPE, {"status": DONE, "finished_at": ("<", cutoff)})
-	frappe.db.delete(KEY_DOCTYPE, {"status": PROCESSING, "lock_expires_at": ("<", cutoff)})
+	removed = 0
+	for filters in (
+		{"status": DONE, "finished_at": ("<", cutoff)},
+		{"status": PROCESSING, "lock_expires_at": ("<", cutoff)},
+	):
+		removed += frappe.db.count(KEY_DOCTYPE, filters)
+		frappe.db.delete(KEY_DOCTYPE, filters)
+	return removed
 
 
 def in_progress():

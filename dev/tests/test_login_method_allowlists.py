@@ -163,6 +163,7 @@ EXPECTED = {
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
+    "press_tr.api.maintenance.suspend_expired_trials": ADMIN,
     # CC-45: a System Manager removes one company's approved records whose retention ended.
     "press_tr.api.retention.purge_expired_records": ADMIN,
     # CC-47: a System Manager records and reads sanitized company deletion count history.

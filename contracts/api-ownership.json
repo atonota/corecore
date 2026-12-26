@@ -1547,6 +1547,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.idempotency.api.purge_expired_keys",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/idempotency/api.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.identity.enterprise_membership.approve_exception",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/identity/enterprise_membership.py",
@@ -2014,6 +2026,18 @@
     },
     {
       "endpoint": "press_tr.api.maintenance.cleanup_expired_sessions",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/maintenance.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.maintenance.suspend_expired_trials",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/maintenance.py",
       "owner_team": "press-tr",
