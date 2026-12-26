@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "17c0ba353a06fd35945f9dab26ac7b5a3daa7639ab9f880d7fde471921b9ce87",
+      "reviewNote": "26 Aralık 2026. CC-P241 kapsamında api/webhooks.py ve sdk/webhooks.py incelendi. İki uç rolü yardımcı işlevde denetler. İki kayıt yazımını yalnız uç ve sunucu işi yapar. Dört yeni bulgu gerekçesiyle eklendi. Önceki bulgu listesi değişmedi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -786,6 +786,30 @@
           "path": "apps/platform_core/platform_core/api/domains.py",
           "line": 28,
           "reason": "Requires the System Manager or Tenant Admin role in domain_ownership.require_admin before any field check, DNS read or site setting write (CC-74)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/webhooks.py",
+          "line": 31,
+          "reason": "CC-P241 create_event_subscription. _require_admin refuses every caller without the System Manager or Tenant Admin role of this site before any field check, DNS read or record write."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/webhooks.py",
+          "line": 55,
+          "reason": "CC-P241 redeliver_undelivered_event. _require_admin refuses every caller without the System Manager or Tenant Admin role of this site before the record is read or a job is queued."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/sdk/webhooks.py",
+          "line": 239,
+          "reason": "CC-P241 FrappeEventStore.add_subscription. Only the create_event_subscription endpoint calls it, after its admin role check and the request forgery guard. The DocType grants no create right."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/sdk/webhooks.py",
+          "line": 274,
+          "reason": "CC-P241 FrappeEventStore.add_undelivered. Only the server-side delivery job calls it after the third failed try. It is never an endpoint. The DocType grants no create right."
         }
       ],
       "files": [
@@ -827,7 +851,9 @@
         "apps/platform_core/platform_core/identity/company_address.py",
         "apps/platform_core/platform_core/notification_inbox.py",
         "apps/platform_core/platform_core/subscription.py",
-        "apps/platform_core/platform_core/api/domains.py"
+        "apps/platform_core/platform_core/api/domains.py",
+        "apps/platform_core/platform_core/api/webhooks.py",
+        "apps/platform_core/platform_core/sdk/webhooks.py"
       ]
     }
   ]

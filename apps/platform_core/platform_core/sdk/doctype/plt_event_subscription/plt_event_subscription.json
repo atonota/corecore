@@ -1,0 +1,87 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 13:00:00.000000",
+ "description": "Stored receiver of one event for one company (CC-P241). Created only through the create_event_subscription endpoint. The receiver address passes the request forgery guard.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_name",
+  "company",
+  "url",
+  "enabled",
+  "signing_secret"
+ ],
+ "fields": [
+  {
+   "description": "Event name the receiver gets, for example order.created.",
+   "fieldname": "event_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Event Name",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Company whose events are delivered to this receiver.",
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Company",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Public HTTPS address of the receiver. Internal network addresses are refused.",
+   "fieldname": "url",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Receiver URL",
+   "length": 2000,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "description": "Only enabled subscriptions get new notifications.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "description": "Standard Webhooks signing secret. Stored encrypted and shown only once when the subscription is created.",
+   "fieldname": "signing_secret",
+   "fieldtype": "Password",
+   "label": "Signing Secret",
+   "length": 255,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Event Subscription",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

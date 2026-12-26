@@ -1525,6 +1525,24 @@
       "evidence": "CC-74 adds it for the panel's custom domain page. No panel caller exists yet."
     },
     {
+      "route": "/api/method/platform_core.api.webhooks.create_event_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P241 event subscription endpoint for site administrators. No panel caller exists yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.webhooks.redeliver_undelivered_event",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P241 event subscription endpoint for site administrators. No panel caller exists yet."
+    },
+    {
       "route": "/api/method/platform_core.api.identity.set_company_status",
       "methods": [
         "POST"

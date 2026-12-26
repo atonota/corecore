@@ -1,0 +1,119 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 13:00:00.000000",
+ "description": "Notification that was not delivered after three tries (CC-P241). Only a manual redelivery sends it again.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "subscription",
+  "event",
+  "company",
+  "delivery_id",
+  "body",
+  "attempts",
+  "last_status",
+  "status",
+  "queued_at"
+ ],
+ "fields": [
+  {
+   "description": "Subscription whose receiver did not accept the notification.",
+   "fieldname": "subscription",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Subscription",
+   "options": "PLT Event Subscription",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Event name of the notification.",
+   "fieldname": "event",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Event Name",
+   "read_only": 1
+  },
+  {
+   "description": "Company of the notification.",
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "label": "Company",
+   "read_only": 1
+  },
+  {
+   "description": "Value of the webhook-id header. A redelivery sends the same value, so the receiver can skip a copy.",
+   "fieldname": "delivery_id",
+   "fieldtype": "Data",
+   "label": "Delivery ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "description": "Exact JSON body of the notification.",
+   "fieldname": "body",
+   "fieldtype": "Long Text",
+   "label": "Body",
+   "read_only": 1
+  },
+  {
+   "description": "Number of delivery tries so far.",
+   "fieldname": "attempts",
+   "fieldtype": "Int",
+   "label": "Attempts",
+   "read_only": 1
+  },
+  {
+   "description": "HTTP status of the last try. 0 means that no answer came.",
+   "fieldname": "last_status",
+   "fieldtype": "Int",
+   "label": "Last HTTP Status",
+   "read_only": 1
+  },
+  {
+   "default": "Pending",
+   "description": "Pending waits for a manual redelivery. Queued waits for the background job. Redelivered was delivered by hand.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Pending\nQueued\nRedelivered",
+   "read_only": 1
+  },
+  {
+   "description": "Time when the last manual redelivery was queued. A Queued record older than 15 minutes may be queued again.",
+   "fieldname": "queued_at",
+   "fieldtype": "Datetime",
+   "label": "Queued At",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Undelivered Event",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -189,6 +189,9 @@ ai_write_closed_doctypes = [
 	"PLT Subscription Refund",
 	# CC-P179: quota counters change only through the locked reservation in quota_counter.
 	"PLT Quota Counter",
+	# CC-P241: subscriptions and undelivered notifications change only through the webhook endpoints and jobs.
+	"PLT Event Subscription",
+	"PLT Undelivered Event",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).

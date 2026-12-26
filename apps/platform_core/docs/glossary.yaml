@@ -211,3 +211,11 @@
   code: plt_quota_counter
   doctype: PLT Quota Counter
   definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
+- term_tr: Olay bildirimi aboneliği
+  code: plt_event_subscription
+  doctype: PLT Event Subscription
+  definition_tr: Bu kayıt bir şirketin bir olayı için alıcı adresini ve şifreli imza anahtarını saklar.
+- term_tr: Teslim edilemeyen bildirim
+  code: plt_undelivered_event
+  doctype: PLT Undelivered Event
+  definition_tr: Bu kayıt üç denemede teslim edilemeyen bildirimi elle yeniden gönderilene kadar saklar.
