@@ -1,0 +1,81 @@
+{
+ "autoname": "field:press_invoice",
+ "description": "One row per received Press invoice. The name is the Press invoice name, so one Press invoice makes at most one document.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "press_invoice",
+  "press_team",
+  "press_invoice_type",
+  "document_type",
+  "document_name"
+ ],
+ "fields": [
+  {
+   "description": "Press invoice name. It is unique on the site.",
+   "fieldname": "press_invoice",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Press Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Press team that paid the invoice.",
+   "fieldname": "press_team",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Press Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Invoice type Press sent, for example Subscription or Prepaid Credits.",
+   "fieldname": "press_invoice_type",
+   "fieldtype": "Data",
+   "label": "Press Invoice Type",
+   "read_only": 1
+  },
+  {
+   "description": "ERPNext document type made for the Press invoice.",
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document Type",
+   "options": "DocType",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "ERPNext document made for the Press invoice.",
+   "fieldname": "document_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Document Name",
+   "options": "document_type",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Finance",
+ "name": "PTF Press Invoice",
+ "naming_rule": "By fieldname",
+ "permissions": [
+  {
+   "create": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

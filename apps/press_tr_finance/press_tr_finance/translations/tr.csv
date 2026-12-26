@@ -1,0 +1,25 @@
+The {0} value must be a JSON object.,{0} değeri bir JSON nesnesi olmalı.,
+The {0} value has no {1}.,{0} değerinde {1} yok.,
+"No document type is chosen for credit top-ups. Choose one in {0}. Nothing was written for Press invoice {1}.",Kredi yüklemesi için belge türü seçilmedi. {0} içinde bir tür seçin. {1} Press faturası için hiçbir şey yazılmadı.,
+Credit top-up document type missing,Kredi yüklemesinin belge türü eksik,
+{0} is not a supported credit top-up document type.,{0} kredi yüklemesi için desteklenen bir belge türü değil.,
+Press invoice type {0} has no document mapping.,{0} Press fatura türünün belge eşlemesi yok.,
+Only a paid Press invoice can be received.,Yalnız ödenmiş Press faturası alınabilir.,
+The invoice belongs to another Press team.,Fatura başka bir Press takımına ait.,
+Choose the company in {0}.,{0} içinde şirketi seçin.,
+Choose the sales item in {0}.,{0} içinde satış kalemini seçin.,
+Choose the credit top-up account in {0}.,{0} içinde kredi yüklemesi hesabını seçin.,
+The paid amount must be above zero.,Ödenen tutar sıfırdan büyük olmalı.,
+An invoice amount is not a number.,Faturadaki bir tutar sayı değil.,
+Press invoice {0},Press faturası {0},
+Press credit top-up {0},Press kredi yüklemesi {0},
+Press Team,Press takımı,
+Company,Şirket,PTF Settings
+Sales Item,Satış kalemi,PTF Settings
+Credit Top-up Document Type,Kredi yüklemesinin belge türü,PTF Settings
+Credit Top-up Account,Kredi yüklemesi hesabı,PTF Settings
+Press Invoice,Press faturası,PTF Press Invoice
+Press Invoice Type,Press fatura türü,PTF Press Invoice
+Document Type,Belge türü,PTF Press Invoice
+Document Name,Belge adı,PTF Press Invoice
+You may not receive Press invoices on this site.,Bu sitede Press faturası alma izniniz yok.,

@@ -15,6 +15,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
 | `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
+| `contracts/press_tr_finance.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
 | `contracts/account_api.openapi.json` | hesap-api | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
