@@ -5378,5 +5378,41 @@
     "reason": "Test runs the repository's own backup scripts, gpg and sha256sum by a resolved path, with fixed arguments and no shell.",
     "owner": "canli-dagitim",
     "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the pinned edge image it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "ready = subprocess.run([*docker, \"image\", \"inspect\", image], capture_output=True, timeout=60).returncode == 0",
+    "statementSha256": "d39b651bb627cb161739a59431f01ca19e56b551943d45f34ea06fbd0802a5de",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "ready = ready or subprocess.run([*docker, \"pull\", image], capture_output=True, timeout=300).returncode == 0",
+    "statementSha256": "a77bfa0c9189745408fed502f69b0b17f6c65e028ea60359551b595f84aeb902",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "150af05122a95926a99469601fcf05c7899773dc5670b4819203dbe478b5ec87",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   }
 ]

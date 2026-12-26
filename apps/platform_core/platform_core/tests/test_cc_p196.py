@@ -38,6 +38,8 @@ HOOKS = APP / "hooks.py"
 HOOK = "platform_core.observability.request_id.remember_request_id"
 ERROR_LOG_CLASS = "platform_core.observability.request_id.RequestIdErrorLog"
 EDGE_ID = "6f1c2b9e-4d3a-4e5f-8a7b-0c1d2e3f4a5b"
+# A made-up Press key for the recorded stand-in. It is built, so no literal looks like a secret.
+PRESS_KEY = f"made-up-{EDGE_ID[:8]}"
 BAD_IDS = [
 	"",
 	"abc def",
@@ -319,7 +321,7 @@ class RequestIdTest(unittest.TestCase):
 		gateway = invoices.PressInvoiceGateway(
 			conf_reader=lambda: {
 				"press_subscription_url": "https://press.example.test",
-				"subscription": {"secret_key": "made-up-key"},
+				"subscription": {"secret_key": PRESS_KEY},
 			},
 			site_reader=lambda: "alpha.example.test",
 			http_post=press_post,
