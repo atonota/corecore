@@ -1,0 +1,57 @@
+{
+ "autoname": "hash",
+ "description": "Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "card_user_key",
+  "card_token"
+ ],
+ "fields": [
+  {
+   "description": "Team that owns this stored card.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "iyzico cardUserKey of the team.",
+   "fieldname": "card_user_key",
+   "fieldtype": "Data",
+   "label": "Card User Key",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "iyzico cardToken of the stored card. Unique per stored card.",
+   "fieldname": "card_token",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Card Token",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR Iyzico Stored Card",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

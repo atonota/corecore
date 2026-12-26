@@ -14,6 +14,8 @@
   "amount",
   "currency",
   "plan",
+  "invoice",
+  "store_card",
   "status",
   "token",
   "payment_page_url",
@@ -72,6 +74,23 @@
    "fieldtype": "Link",
    "options": "Site Plan",
    "description": "Plan this payment buys. Empty for a credit payment.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "label": "Invoice",
+   "options": "Invoice",
+   "description": "Press invoice this charge collects from the stored card. Empty for a checkout payment.",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "store_card",
+   "label": "Store Card",
+   "fieldtype": "Check",
+   "default": "1",
+   "description": "Whether the checkout form offers card storage at iyzico.",
    "read_only": 1
   },
   {
@@ -169,5 +188,6 @@
    "report": 1,
    "export": 1
   }
- ]
+ ],
+ "modified": "2026-12-26 12:00:00.000000"
 }

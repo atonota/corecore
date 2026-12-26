@@ -54,6 +54,10 @@
   code: custom_ptr_keycloak_org_id
   scope: Team Custom Field
   definition_tr: Bu alan Press takımına bağlı Keycloak kuruluşunun kimliğini saklar.
+- term_tr: varsayılan ödeme sağlayıcısı
+  code: custom_ptr_default_payment_provider
+  scope: Team Custom Field
+  definition_tr: Bu alan Press takımının kart ödemelerinde kullanılan varsayılan ödeme sağlayıcısını tutar.
 - term_tr: Ansible köprüsü
   code: ansible_bridge
   scope: press_tr package
@@ -62,6 +66,10 @@
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record
   definition_tr: Bu kayıt iyzico ile yapılan bir kart ödemesini tutar. Kaydın adı iyzico conversationId değeridir.
+- term_tr: iyzico saklı kartı
+  code: ptr_iyzico_stored_card
+  doctype: PTR Iyzico Stored Card
+  definition_tr: Bu kayıt bir takımın iyzico'da saklanan kart anahtarlarını tutar. Kart numarası ve güvenlik kodu saklanmaz.
 - term_tr: abonelik dönemi
   code: ptr_subscription_period
   doctype: PTR Subscription Period

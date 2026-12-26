@@ -74,3 +74,45 @@ class PlanCheckoutAccessTests:
 
 		with self.assertRaises(self.fake_frappe.DoesNotExistError):
 			self.status(form["conversation_id"])
+
+
+class StoredCardAccessTests:
+	"""CC-P206: access tests of the stored card list and deletion endpoints.
+
+	``tests/test_cc_p206.py`` runs these tests. Only a signed-in owner or admin of the card's own
+	team may list or remove a stored card. Every refusal ends with 403 and sends nothing to iyzico.
+	"""
+
+	def test_list_stored_cards_guest_denied(self):
+		self.finish_stored_card_checkout()
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.list_cards()
+
+	def test_list_stored_cards_foreign_data_denied(self):
+		self.finish_stored_card_checkout()
+		self.customer.team = "team-b"
+
+		self.assertEqual(self.list_cards(), {"cards": []})
+
+	def test_delete_stored_card_guest_denied(self):
+		card_name = self.finish_stored_card_checkout()
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.remove_card(card_name)
+
+		self.assertIn(card_name, self.stored_cards())
+		self.assertEqual(self.server.delete_calls, [])
+
+	def test_delete_stored_card_foreign_data_denied(self):
+		# Another team's member or admin gets 403 and never triggers an iyzico delete request.
+		card_name = self.finish_stored_card_checkout()
+		self.customer.team = "team-b"
+
+		with self.assertRaises(PermissionError):
+			self.remove_card(card_name)
+
+		self.assertIn(card_name, self.stored_cards())
+		self.assertEqual(self.server.delete_calls, [])

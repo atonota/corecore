@@ -14,6 +14,19 @@
       "length": 255,
       "read_only": 1,
       "unique": 1
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Team-custom_ptr_default_payment_provider",
+      "dt": "Team",
+      "fieldname": "custom_ptr_default_payment_provider",
+      "fieldtype": "Data",
+      "label": "Default Payment Provider",
+      "description": "Payment provider used for card charges of this Press team.",
+      "default": "iyzico",
+      "insert_after": "payment_mode",
+      "length": 64,
+      "read_only": 1
     }
   ],
   "property_setters": [

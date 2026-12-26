@@ -67,6 +67,9 @@ PRESS_ALIASES = {
     # CC-P173: a team admin starts a plan payment and reads its status.
     "billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
     "billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+    # CC-P206: a team admin lists and removes the team's stored cards.
+    "billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+    "billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

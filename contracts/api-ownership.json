@@ -1869,6 +1869,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.delete_stored_card",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.billing.get_checkout_status",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -1891,6 +1903,18 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.api.billing.list_stored_cards",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "press_tr.api.billing.start_plan_checkout",
@@ -2902,6 +2926,22 @@
     {
       "endpoint": "billing.checkout_status",
       "target": "press_tr.api.billing.get_checkout_status",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.list_stored_cards",
+      "target": "press_tr.api.billing.list_stored_cards",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.delete_stored_card",
+      "target": "press_tr.api.billing.delete_stored_card",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
