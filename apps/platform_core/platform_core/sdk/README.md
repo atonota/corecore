@@ -154,3 +154,15 @@ Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB de
 Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+
+## Uluslararası alan adı ve e-posta
+
+`platform_core.sdk.idn` modülü alan adlarını IDNA2008 kuralıyla çevirir (CC-P278).
+
+- `to_ascii_domain("şirket.com.tr")` sonucu `xn--irket-idb.com.tr` olur. Bu biçimi saklayın.
+- `to_unicode_domain("xn--fa-hia.de")` sonucu `faß.de` olur. Bu biçimi kullanıcıya gösterin.
+- `parse_email` adresi denetler. Adres `şirket.com.tr` alan adındaysa `address` alanındaki alan adı `xn--irket-idb.com.tr` olur.
+
+Bazı adreslerde @ işaretinden önceki kısımda İngilizce dışı harf vardır. Bu adreslerde `smtputf8` alanı `True` olur. Bu adresler posta sunucusunun SMTPUTF8 desteğini ister.
+
+`smtp_mail_options` gönderimden önce sunucuyu denetler. Sunucu SMTPUTF8 desteklemiyorsa işlev `SmtpUtf8NotSupportedError` hatası verir. Gönderim bu hatayla durur.

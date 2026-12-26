@@ -30,6 +30,8 @@ class NotificationRecipientsTest(unittest.TestCase):
 			sendmail=lambda **mail: self.mail.append(mail),
 			utils=SimpleNamespace(escape_html=str),
 			_=lambda text, **kwargs: text,
+			# CC-P278: notification_email defines its SMTPUTF8 error on Frappe's ValidationError.
+			ValidationError=type("ValidationError", (Exception,), {}),
 		)
 		# Restore both the module cache and the parent package attributes after each example.
 		self.enterContext(patch.dict(sys.modules, frappe=self.site))
