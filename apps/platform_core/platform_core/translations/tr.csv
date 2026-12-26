@@ -1573,3 +1573,6 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+This purchase cannot continue due to sanctions and export control screening.,Bu satın alma yaptırım ve ihracat kontrolü taraması nedeniyle sürdürülemiyor.,platform_core.sanctions_screening
+The sanctions screening service did not answer. Try again later.,Yaptırım tarama servisi yanıt vermedi. Daha sonra yeniden deneyin.,platform_core.sanctions_screening
+Enter the billing country and organisation name and payment country before you buy.,Satın almadan önce fatura ülkesi ile kurum adını ve ödeme ülkesini girin.,platform_core.sanctions_screening
