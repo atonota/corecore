@@ -72,6 +72,14 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Regions whose numbers put a comma before the decimals, as in CLDR (CC-P276). Others use a dot.
+COMMA_DECIMAL_REGIONS = frozenset(
+	(
+		"AD AL AM AO AR AT AZ BA BE BG BO BR BY CL CM CO CR CV CY CZ DE DK DZ EC EE ES "
+		"FI FO FR GE GL GR HR HU ID IS IT KZ LT LU LV MA MD ME MK MZ NL NO PL PT PY RO "
+		"RS RU SE SI SK SM SN TN TR UA UY UZ VE VN XK ZA"
+	).split()
+)
 # Country names that a site may store instead of the two-letter code (CC-162).
 COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
 # Sign and minor-unit digits of a currency (CC-156). A code without a row is refused.
@@ -1061,8 +1069,14 @@ def user_country(user: str) -> str | None:
 	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
 
 
-def user_region(user: str, language_region: str | None) -> str | None:
-	"""Region of the user for cultural defaults: the user's country, then the language region."""
+def user_region(user: str, language_region: str | None = None) -> str | None:
+	"""Region of the user for cultural defaults: the user's country, then the language region.
+
+	Without `language_region` the region of the user's stored language is read from the locale
+	chain (CC-P268), such as "TR" for tr-TR. The CSV export reads its decimal mark this way (CC-P276).
+	"""
+	if language_region is None:
+		language_region = resolve_locale_chain(user, site=frappe, with_session=False).region
 	return user_country(user) or _code(language_region, COUNTRY)
 
 
@@ -1299,6 +1313,11 @@ def _resolve_phone_region(region: object) -> str | None:
 	if (parsed := parse_language_tag(region)) and parsed[2]:
 		return parsed[2]
 	raise ValueError("Invalid phone region.")
+
+
+def decimal_separator_for_region(region: str | None) -> str:
+	"""Decimal mark of a region's numbers: a comma for TR, a dot for GB or an unknown region."""
+	return "," if isinstance(region, str) and region.upper() in COMMA_DECIMAL_REGIONS else "."
 
 
 def _key_title(key: str) -> str:
