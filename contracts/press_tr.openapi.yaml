@@ -1829,6 +1829,100 @@ paths:
           description: The Press team does not exist.
         "417":
           description: The team, amount, source or reason is missing or invalid.
+  /api/method/press_tr.api.ops.refund_invoice:
+    post:
+      operationId: refundInvoice
+      summary: Refund all or part of one paid invoice through iyzico.
+      description: A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoice, reason]
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the paid Press invoice to refund.
+                amount:
+                  type: [string, number]
+                  description: Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the invoice comment.
+      responses:
+        "200":
+          description: The accepted refund, including on a repeated request with the same Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, invoice, amount, currency, status, balance_transaction, remaining]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.
+                      invoice:
+                        type: string
+                        description: Name of the refunded invoice.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Refunded amount formatted to two decimal places.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the refund.
+                      status:
+                        type: string
+                        enum: [SUCCESS]
+                        description: SUCCESS means iyzico accepted the refund.
+                      balance_transaction:
+                        type: string
+                        description: Name of the submitted negative Adjustment Balance Transaction.
+                      remaining:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Paid amount left to refund after this refund.
+        "400":
+          description: The Idempotency-Key header is missing or is not a lowercase UUID 4.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The invoice does not exist.
+        "409":
+          description: The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.
+        "417":
+          description: The invoice, amount or reason is missing or invalid.
+        "422":
+          description: The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.
+        "503":
+          description: iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp

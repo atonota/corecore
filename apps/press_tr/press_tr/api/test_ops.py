@@ -4,6 +4,7 @@ from uuid import uuid4
 
 RECORD_TRANSFER_ROUTE = "/api/method/press_tr.api.ops.record_bank_transfer?team=company-a"
 ALLOCATE_CREDIT_ROUTE = "/api/method/press_tr.api.ops.allocate_credit?team=company-a"
+REFUND_INVOICE_ROUTE = "/api/method/press_tr.api.ops.refund_invoice?invoice=INV-company-a"
 
 
 class OpsAccessTests:
@@ -28,3 +29,10 @@ class OpsAccessTests:
 	def test_allocate_credit_foreign_data_denied(self):
 		headers = self._customer_csrf_headers_for_ops()
 		self.assertEqual(self.exchange("POST", ALLOCATE_CREDIT_ROUTE, headers)[0], 403)
+
+	def test_refund_invoice_guest_denied(self):
+		self.assertEqual(self.exchange("POST", REFUND_INVOICE_ROUTE)[0], 403)
+
+	def test_refund_invoice_foreign_data_denied(self):
+		headers = {**self._customer_csrf_headers_for_ops(), "Idempotency-Key": str(uuid4())}
+		self.assertEqual(self.exchange("POST", REFUND_INVOICE_ROUTE, headers)[0], 403)

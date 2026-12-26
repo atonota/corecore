@@ -263,6 +263,31 @@ Operatör havaleyi `press_tr.api.ops.record_bank_transfer` ile kaydeder. Bu uçt
 
 Bu uçta `Idempotency-Key` başlığı ayrıca gerekmez. Banka referansı bu işi görür.
 
+### Fatura iadesi
+
+Bu bölüm CC-P204, G-19, G-20 ve SA-23 kalemlerine dayanır.
+
+Operatör ödenmiş faturayı `press_tr.api.ops.refund_invoice` ile iade eder. Operatör, “Press Ops Billing” rolü olan kayıtlı kişidir.
+
+1. Operatör isteği `Idempotency-Key` başlığıyla gönderir.
+2. Sunucu fatura için “SUCCESS” durumundaki iyzico ödemesini bulur.
+3. Sunucu iyzico'dan ödenen kalemin `paymentTransactionId` değerini alır.
+4. Sunucu bir “PTR Iyzico Refund” kaydı açar. Kaydın durumu “Pending” olur. Kayıt iyzico çağrısından önce kalıcı yapılır.
+5. Sunucu iyzico'ya bir iade isteği gönderir. İstekte `paymentTransactionId` ve tutar bulunur.
+6. iyzico iadeyi onaylarsa sunucu faturayı “Refunded” yapar. Sunucu eksi tutarlı bir bakiye hareketi de yazar. Bu iki yazma aynı veritabanı işlemindedir.
+7. iyzico iadeyi reddederse kayıt “Failed” olur. Fatura ve bakiye değişmez. Hata “Error Log” kaydına yazılır.
+
+İade tam ya da kısmi olabilir. Tutar boş gelirse sunucu ödenen tutarın kalanını iade eder. Onaylanan ve süren iadelerin toplamı ödenen tutarı aşamaz.
+
+Aynı anahtar ikinci kez gelirse sunucu iyzico'ya yeni istek göndermez. Sonuç şöyledir:
+
+- İlk iade onaylandıysa sunucu ilk sonucu döner.
+- İlk iade sürüyorsa sunucu 409 kodu ve `IdempotencyInProgressError` hatası döner.
+- İlk iade reddedildiyse sunucu `RefundDeclinedError` hatasını yeniden döner. Operatör yeni denemede yeni anahtar üretir.
+- Anahtar başka fatura ya da başka tutarla gelirse sunucu 422 kodu ve `IdempotencyKeyReusedError` hatası döner.
+
+iyzico yanıtı kaybolabilir. Bu durumda kayıt “Pending” kalır ve hata “Error Log” kaydına yazılır. Operatör iyzico panelinden sonucu denetler. Sunucu aynı iade için ikinci istek göndermez.
+
 ## 10. Uç listesi
 
 Tablodaki sütunların anlamı şöyledir:
@@ -285,6 +310,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | var |
+| Fatura iadesi: operatör iadesi | `press_tr.api.ops.refund_invoice` | yeni kayıt | evet | gerekir | gerekmez | var |
 | Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Şirket sitesi: kurulum adımlarını görme | `press_tr.api.site_setup.company_site_progress` | okuma | hayır | gerekmez | gerekmez | var |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
@@ -343,6 +369,8 @@ Kullanıcıya görünen metnin kaynağı İngilizcedir. Türkçesi çeviri dosya
 | İlk istek sürüyor | 409 | `IdempotencyInProgressError` | `Processing` | "İşleniyor" |
 | Kayıt başkası tarafından değişti | 409 | `VersionConflictError` | `This record changed after you opened it.` | "Bu kayıt siz açtıktan sonra değişti." |
 | Banka referansı başka işte kullanıldı | 422 | `BankReferenceConflictError` | `This bank reference is already used.` | "Bu banka referansı zaten kullanılmış." |
+| iyzico iadeyi reddetti | 422 | `RefundDeclinedError` | `iyzico declined the refund.` | "iyzico iadeyi reddetti." |
+| İade ödenen tutarı aşıyor | 422 | `RefundExceedsPaidError` | `The refund cannot be larger than the paid amount that is left.` | "İade, ödenen tutarın kalanından büyük olamaz." |
 
 Bu uçlar `/api/method/` yoluyla çağrılır. İstemci hatayı yanıttaki `exc_type` alanından tanır. Frappe bu alanı bu yolun hata yanıtına koyar. `/api/v2/` yolunda alanın adı `errors[].type` olur. Bir uç `/api/v2/` yoluna geçerse istemci o alanı okur.
 

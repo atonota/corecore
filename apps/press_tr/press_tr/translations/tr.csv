@@ -699,3 +699,55 @@ Currency of the Balance Transaction.,Balance Transaction kaydının para birimi.
 Team ending balance after this transaction formatted to two decimal places.,Bu işlemden sonraki iki ondalık basamaklı takım kapanış bakiyesi.,press_tr.openapi
 "The team, amount, source or reason is missing or invalid.","Takım, tutar, kaynak veya neden eksik ya da geçersiz.",press_tr.openapi
 An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,Press Ops Billing rolüne ve standart Frappe CSRF korumasına sahip doğrulanmış kayıtlı görevli oturumu.,press_tr.openapi
+One operator refund of a paid invoice through iyzico.,Görevlinin iyzico ile yaptığı tek bir fatura iadesi.,PTR Iyzico Refund
+Idempotency Key,İş Anahtarı,PTR Iyzico Refund
+"Idempotency-Key of the operator request. Unique, so one key sends one refund request.",Görevli isteğinin Idempotency-Key değeri. Tekildir. Bu yüzden bir anahtar tek iade isteği gönderir.,PTR Iyzico Refund
+Team,Takım,PTR Iyzico Refund
+Team of the refunded invoice.,İade edilen faturanın takımı.,PTR Iyzico Refund
+Invoice,Fatura,PTR Iyzico Refund
+Paid Press invoice that this refund returns.,Bu iadenin geri ödediği ödenmiş Press faturası.,PTR Iyzico Refund
+Payment Record,Ödeme Kaydı,PTR Iyzico Refund
+iyzico payment that collected the invoice.,Faturayı tahsil eden iyzico ödemesi.,PTR Iyzico Refund
+Payment Transaction ID,Ödeme İşlem Kimliği,PTR Iyzico Refund
+iyzico paymentTransactionId of the paid basket item sent with the refund request.,İade isteğiyle gönderilen ödenmiş sepet kaleminin iyzico paymentTransactionId değeri.,PTR Iyzico Refund
+Amount,Tutar,PTR Iyzico Refund
+"Refunded amount. Full or partial, never more than the paid amount left.",İade edilen tutar. Tam ya da kısmi olabilir. Ödenen tutarın kalanından büyük olamaz.,PTR Iyzico Refund
+Currency,Para Birimi,PTR Iyzico Refund
+Currency of the refund.,İadenin para birimi.,PTR Iyzico Refund
+Status,Durum,PTR Iyzico Refund
+"Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.",iyzico yanıt vermeden önce Pending olur. iyzico onaylayınca SUCCESS olur. iyzico reddedince Failed olur.,PTR Iyzico Refund
+Refund Payment ID,İade Ödeme Kimliği,PTR Iyzico Refund
+Payment ID that iyzico returned with the accepted refund.,iyzico'nun onaylanan iadeyle döndürdüğü ödeme kimliği.,PTR Iyzico Refund
+Balance Transaction,Bakiye Hareketi,PTR Iyzico Refund
+Submitted Balance Transaction written for the accepted refund.,Onaylanan iade için yazılan onaylı bakiye hareketi.,PTR Iyzico Refund
+Remaining After,Sonra Kalan,PTR Iyzico Refund
+Paid amount left to refund after this refund was accepted.,Bu iade onaylandıktan sonra iade edilebilecek kalan ödeme tutarı.,PTR Iyzico Refund
+Error Message,Hata İletisi,PTR Iyzico Refund
+iyzico error code and message of a declined refund.,Reddedilen iadenin iyzico hata kodu ve iletisi.,PTR Iyzico Refund
+Reason,Neden,PTR Iyzico Refund
+Reason recorded by the billing operator.,Fatura görevlisinin kaydettiği neden.,PTR Iyzico Refund
+Invoice,Fatura,PTR Iyzico Payment Record
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,Bu tahsilatın saklı karttan aldığı Press faturası. Ödeme formuyla yapılan ödemede boştur.,PTR Iyzico Payment Record
+Choose the invoice to refund.,İade edilecek faturayı seçin.,press_tr
+Only a paid invoice can be refunded.,Yalnız ödenmiş fatura iade edilebilir.,press_tr
+This invoice has no card payment to refund.,Bu faturanın iade edilecek kart ödemesi yok.,press_tr
+The refund cannot be larger than the paid amount that is left.,"İade, ödenen tutarın kalanından büyük olamaz.",press_tr
+iyzico declined the refund.,iyzico iadeyi reddetti.,press_tr
+Refund all or part of one paid invoice through iyzico.,Ödenmiş bir faturanın tamamını ya da bir kısmını iyzico ile iade edin.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.",Press Ops Billing rolü olan kayıtlı bir fatura görevlisi ödenmiş bir faturayı iade eder (CC-P204). Press faturanın SUCCESS durumundaki PTR Iyzico Payment Record kaydını bulur. Press ödenen sepet kaleminin paymentTransactionId değerini iyzico'dan okur. Press bu paymentTransactionId ile iyzico'ya tek bir iade isteği gönderir. Press iyzico'yu çağırmadan önce bir PTR Iyzico Refund kaydını kalıcı yapar (contracts/idempotency.md 9. bölüm). Idempotency-Key başlığı istek numarasını taşır. Bu yüzden aynı numara ikinci iade isteği göndermez. Tutar yoksa Press ödenen tutarın kalanını iade eder. Onaylanan ve süren iadelerin toplamı ödenen tutarı aşmaz. iyzico onaylarsa fatura Refunded olur. Eksi tutarlı onaylı bir Adjustment Balance Transaction iadeyi kaydeder. Görevli ve neden fatura yorumuna yazılır. iyzico reddederse fatura ve bakiye değişmez. iyzico hatası Error Log kaydına yazılır.,press_tr.openapi
+Name of the paid Press invoice to refund.,İade edilecek ödenmiş Press faturasının adı.,press_tr.openapi
+Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.,En çok iki ondalık basamaklı pozitif iade tutarı. Ödenen tutarın kalanını iade etmek için boş bırakın.,press_tr.openapi
+Mandatory operator reason written to the invoice comment.,Fatura yorumuna yazılan zorunlu görevli nedeni.,press_tr.openapi
+"The accepted refund, including on a repeated request with the same Idempotency-Key.",Onaylanan iade. Aynı Idempotency-Key ile gelen tekrar isteğinde de bu yanıt döner.,press_tr.openapi
+Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.,PTR Iyzico Refund kaydının adı. iyzico bu adı conversationId olarak alır.,press_tr.openapi
+Name of the refunded invoice.,İade edilen faturanın adı.,press_tr.openapi
+Refunded amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş iade tutarı.,press_tr.openapi
+Currency of the refund.,İadenin para birimi.,press_tr.openapi
+SUCCESS means iyzico accepted the refund.,"SUCCESS, iyzico'nun iadeyi onayladığını gösterir.",press_tr.openapi
+Name of the submitted negative Adjustment Balance Transaction.,Onaylanan eksi tutarlı Adjustment Balance Transaction kaydının adı.,press_tr.openapi
+Paid amount left to refund after this refund.,Bu iadeden sonra iade edilebilecek kalan ödeme tutarı.,press_tr.openapi
+The invoice does not exist.,Fatura bulunamadı.,press_tr.openapi
+The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.,Aynı Idempotency-Key ile gelen ilk isteğin iyzico yanıtı henüz yok. Press ikinci iade isteği göndermez.,press_tr.openapi
+"The invoice, amount or reason is missing or invalid.","Fatura, tutar veya neden eksik ya da geçersiz.",press_tr.openapi
+"The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.","Fatura iyzico ile ödenmemiş, tutar ödenen tutarın kalanından büyük, iyzico iadeyi reddetmiş (RefundDeclinedError) ya da aynı Idempotency-Key başka fatura veya tutarla gelmiş.",press_tr.openapi
+iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.,iyzico'ya ulaşılamadı ya da yanıtı kayboldu. Yanıtı kaybolan iade Pending kalır ve Error Log kaydına yazılır.,press_tr.openapi

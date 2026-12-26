@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""CC-P202: HTTP endpoints for billing operator bank transfers and credit allocation."""
+"""CC-P202: HTTP endpoints for billing operator bank transfers and credit allocation.
+
+CC-P204: ``refund_invoice`` refunds a paid invoice with an iyzico refund request.
+"""
 
 from decimal import Decimal
 
@@ -15,9 +18,17 @@ from press_tr.press_billing.ops import (
 	OperatorBillingService,
 	require_team_name,
 )
+from press_tr.press_billing.refunds import (
+	INVOICE_DOCTYPE,
+	REFUND_DOCTYPE,
+	FrappeRefundLedger,
+	IyzicoRefundGateway,
+	IyzicoRefundService,
+	require_invoice_name,
+)
 from press_tr.press_identity import operators
 
-__all__ = ["BankReferenceConflictError", "allocate_credit", "record_bank_transfer"]
+__all__ = ["BankReferenceConflictError", "allocate_credit", "record_bank_transfer", "refund_invoice"]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -85,4 +96,35 @@ def allocate_credit(
 		amount=amount,
 		source=source,
 		reason=reason,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def refund_invoice(
+	invoice: str | None = None,
+	amount: str | int | float | Decimal | None = None,
+	reason: str | None = None,
+) -> dict:
+	"""Refund all or part of a paid invoice through iyzico, once per ``Idempotency-Key``."""
+	authorizer = OperatorAuthorizer(frappe, operators)
+	operator_user = authorizer.require_billing_operator()
+	invoice_document = frappe.get_doc(INVOICE_DOCTYPE, require_invoice_name(invoice))
+	invoice_document.check_permission("write")
+	if (
+		not frappe.has_permission(REFUND_DOCTYPE, "create")
+		or not frappe.has_permission(REFUND_DOCTYPE, "write")
+		or not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "create")
+		or not frappe.has_permission(BALANCE_TRANSACTION_DOCTYPE, "submit")
+	):
+		frappe.throw(
+			_("Financial changes require a billing operator.", context="press_tr"),
+			frappe.PermissionError,
+		)
+	service = IyzicoRefundService(FrappeRefundLedger(frappe), IyzicoRefundGateway())
+	return service.refund_invoice(
+		operator_user=operator_user,
+		invoice_document=invoice_document,
+		amount=amount,
+		reason=reason,
+		idempotency_key=frappe.get_request_header("Idempotency-Key"),
 	)

@@ -122,6 +122,19 @@ def settings():
 
 def call_iyzico(path, body):
 	"""Send one signed request to iyzico (IYZWSv2). Any failure is ``IyzicoUnavailableError``."""
+	status_code, answer = send_iyzico(path, body)
+	if status_code != 200 or not isinstance(answer, dict) or answer.get("status") != "success":
+		raise IyzicoUnavailableError(
+			frappe._("Card payment is not available. Try again.", context="press_tr")
+		)
+	return answer
+
+
+def send_iyzico(path, body):
+	"""Send one signed request and return ``(HTTP status, answer)``. Only a lost answer raises.
+
+	CC-P204: the refund needs to tell a decline of iyzico from a lost answer.
+	"""
 	api_key, secret_key, base_url = settings()
 	raw = json.dumps(body, separators=(",", ":"))
 	random_key = f"{int(time.time() * 1000)}{secrets.token_hex(4)}"
@@ -142,11 +155,7 @@ def call_iyzico(path, body):
 		raise IyzicoUnavailableError(
 			frappe._("Card payment is not available. Try again.", context="press_tr")
 		) from error
-	if response.status_code != 200 or not isinstance(answer, dict) or answer.get("status") != "success":
-		raise IyzicoUnavailableError(
-			frappe._("Card payment is not available. Try again.", context="press_tr")
-		)
-	return answer
+	return response.status_code, answer
 
 
 def find_payment(filters):
@@ -335,7 +344,7 @@ def read_notification(raw, signature):
 	_api_key, secret_key, _base_url = settings()
 	try:
 		body = json.loads(raw)
-	except (ValueError, TypeError):
+	except ValueError, TypeError:
 		body = None
 	fields = (*SIGNED_FIELDS, "iyziReferenceCode")
 	if not isinstance(body, dict) or not all(isinstance(body.get(field), str) for field in fields):

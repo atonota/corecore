@@ -377,6 +377,7 @@ ai_write_closed_doctypes = [
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
+	"PTR Iyzico Refund",
 	"PTR Iyzico Webhook Log",
 	"PTR Team Invitation",
 	"PTR MCP Call",

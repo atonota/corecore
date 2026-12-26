@@ -61,6 +61,8 @@ assert frappe.db.get_value("User", email, "user_type") == "System User"
 # The run copies app files without a migrate. The trial request table is new (G-79).
 frappe.reload_doc("press_identity", "doctype", "ptr_trial_signup", force=True)
 frappe.reload_doc("press_billing", "doctype", "ptr_bank_transfer", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_iyzico_payment_record", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_iyzico_refund", force=True)
 frappe.db.commit()
 PY
 

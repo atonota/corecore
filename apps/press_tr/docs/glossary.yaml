@@ -62,6 +62,10 @@
   code: ptr_bank_transfer
   doctype: PTR Bank Transfer
   definition_tr: Bu kayıt bir takıma kredi ekleyen tek bir banka havalesini tutar. Banka hesabı ve referans birlikte tekildir.
+- term_tr: iyzico iade kaydı
+  code: ptr_iyzico_refund
+  doctype: PTR Iyzico Refund
+  definition_tr: Bu kayıt bir faturanın iyzico ile yapılan tek bir iadesini tutar. İş anahtarı tekildir.
 - term_tr: iyzico ödeme kaydı
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record

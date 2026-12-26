@@ -1,0 +1,159 @@
+{
+ "autoname": "hash",
+ "description": "One operator refund of a paid invoice through iyzico.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "idempotency_key",
+  "team",
+  "invoice",
+  "payment_record",
+  "payment_transaction_id",
+  "amount",
+  "currency",
+  "status",
+  "refund_payment_id",
+  "balance_transaction",
+  "remaining_after",
+  "error_message",
+  "reason"
+ ],
+ "fields": [
+  {
+   "description": "Idempotency-Key of the operator request. Unique, so one key sends one refund request.",
+   "fieldname": "idempotency_key",
+   "fieldtype": "Data",
+   "label": "Idempotency Key",
+   "length": 36,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Team of the refunded invoice.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Paid Press invoice that this refund returns.",
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Invoice",
+   "options": "Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "iyzico payment that collected the invoice.",
+   "fieldname": "payment_record",
+   "fieldtype": "Link",
+   "label": "Payment Record",
+   "options": "PTR Iyzico Payment Record",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "iyzico paymentTransactionId of the paid basket item sent with the refund request.",
+   "fieldname": "payment_transaction_id",
+   "fieldtype": "Data",
+   "label": "Payment Transaction ID",
+   "read_only": 1
+  },
+  {
+   "description": "Refunded amount. Full or partial, never more than the paid amount left.",
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "TRY",
+   "description": "Currency of the refund.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "length": 3,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "Pending",
+   "description": "Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Pending\nSUCCESS\nFailed",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Payment ID that iyzico returned with the accepted refund.",
+   "fieldname": "refund_payment_id",
+   "fieldtype": "Data",
+   "label": "Refund Payment ID",
+   "read_only": 1
+  },
+  {
+   "description": "Submitted Balance Transaction written for the accepted refund.",
+   "fieldname": "balance_transaction",
+   "fieldtype": "Link",
+   "label": "Balance Transaction",
+   "options": "Balance Transaction",
+   "read_only": 1
+  },
+  {
+   "description": "Paid amount left to refund after this refund was accepted.",
+   "fieldname": "remaining_after",
+   "fieldtype": "Currency",
+   "label": "Remaining After",
+   "read_only": 1
+  },
+  {
+   "description": "iyzico error code and message of a declined refund.",
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Error Message",
+   "read_only": 1
+  },
+  {
+   "description": "Reason recorded by the billing operator.",
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR Iyzico Refund",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Press Ops Billing",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

@@ -14,6 +14,7 @@
   "amount",
   "currency",
   "plan",
+  "invoice",
   "status",
   "token",
   "payment_page_url",
@@ -73,6 +74,15 @@
    "options": "Site Plan",
    "description": "Plan this payment buys. Empty for a credit payment.",
    "read_only": 1
+  },
+  {
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "label": "Invoice",
+   "options": "Invoice",
+   "description": "Press invoice this charge collects from the stored card. Empty for a checkout payment.",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "status",

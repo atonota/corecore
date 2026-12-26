@@ -2049,6 +2049,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.ops.refund_invoice",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.retention.purge_expired_records",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/retention.py",

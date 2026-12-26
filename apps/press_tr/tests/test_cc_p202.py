@@ -445,10 +445,14 @@ class OperatorBankTransferAndCreditTests(unittest.TestCase):
 			"frappe.model": framework.model,
 			"frappe.model.document": framework.model.document,
 			"press_tr.api": api_package,
+			# CC-P204: press_tr.api.ops also loads the iyzico refund client. These tests never call it.
+			"requests": ModuleType("requests"),
 		}
 		cleared = (
 			"press_tr.press_identity.operators",
 			"press_tr.press_billing.ops",
+			"press_tr.press_billing.refunds",
+			"press_tr.iyzico",
 			"press_tr.api.ops",
 		)
 		for patcher in (
