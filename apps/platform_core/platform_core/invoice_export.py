@@ -15,6 +15,9 @@ The currency has its own column. An amount cell never carries a currency sign.
 
 Amounts are decimal text and are copied, never recalculated. A float never takes part.
 
+`CsvTableWriter` is the one CSV writer of the product. The list export of the panel uses it too,
+with the delimiter, decimal separator and byte order mark of the user's region (CC-P276).
+
 Company invoice downloads (`InvoiceDownloadService`, CC-40) build on the same CSV and spreadsheet
 writers while verifying the site's company, the caller's download permission, and the invoice
 record's owner before any document is built.
@@ -27,7 +30,7 @@ import io
 import json
 import re
 import zipfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from html import escape
@@ -57,6 +60,9 @@ AMOUNT_COLUMNS = ("net", "tax", "gross")
 
 # file format -> (column delimiter, decimal separator)
 CSV_FORMATS = {"csv": (",", "."), "csv_semicolon": (";", ",")}
+CSV_DELIMITERS = (",", ";", "\t")
+DECIMAL_SEPARATORS = (".", ",")
+UTF8_BOM = b"\xef\xbb\xbf"
 EXPORT_FORMATS = ("csv", "csv_semicolon", "xlsx")
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CSV_CONTENT_TYPE = "text/csv; charset=utf-8"
@@ -145,7 +151,12 @@ def _billing_period(invoice_record: Mapping[str, Any]) -> str:
 		return explicit.strip()
 	period_start = invoice_record.get("period_start")
 	period_end = invoice_record.get("period_end")
-	if isinstance(period_start, str) and period_start.strip() and isinstance(period_end, str) and period_end.strip():
+	if (
+		isinstance(period_start, str)
+		and period_start.strip()
+		and isinstance(period_end, str)
+		and period_end.strip()
+	):
 		return f"{period_start.strip()}..{period_end.strip()}"
 	raise ValueError("billing_period: non-empty billing period is required")
 
@@ -216,14 +227,97 @@ def _rows(invoice: Mapping[str, Any]) -> list[dict[str, str | Decimal | None]]:
 def _company_rows(invoice_record: Mapping[str, Any]) -> list[dict[str, str | Decimal | None]]:
 	company = _company_identifier(invoice_record)
 	billing_period = _billing_period(invoice_record)
-	return [
-		{**row, "company": company, "billing_period": billing_period}
-		for row in _rows(invoice_record)
-	]
+	return [{**row, "company": company, "billing_period": billing_period} for row in _rows(invoice_record)]
 
 
 def _plain(number: Decimal) -> str:
 	return format(number, "f")
+
+
+@dataclass(frozen=True, slots=True)
+class CsvLayout:
+	"""How a CSV file is written: column delimiter, decimal mark, byte order mark and quoting.
+
+	With `quote_text` every text cell is quoted and every number cell stays bare, so a reader
+	can tell "00123" the text from 123 the number.
+	"""
+
+	delimiter: str = ","
+	decimal_separator: str = "."
+	bom: bool = False
+	quote_text: bool = False
+
+	def __post_init__(self) -> None:
+		if self.delimiter not in CSV_DELIMITERS:
+			raise ValueError(f"unknown delimiter: {self.delimiter!r}")
+		if self.decimal_separator not in DECIMAL_SEPARATORS:
+			raise ValueError(f"unknown decimal separator: {self.decimal_separator!r}")
+		if self.delimiter == self.decimal_separator:
+			raise ValueError("the delimiter must differ from the decimal separator")
+
+
+class _Bare:
+	"""Number text that the writer leaves unquoted. The csv module quotes only `str` cells."""
+
+	__slots__ = ("text",)
+
+	def __init__(self, text: str) -> None:
+		self.text = text
+
+	def __str__(self) -> str:
+		return self.text
+
+
+class CsvTableWriter:
+	"""Write rows of cells as CSV text or bytes (CC-40, CC-194, CC-P276).
+
+	A cell is None, text or a number. A number is written in plain digits with the layout's
+	decimal mark, never in exponent form. A float is written by its shortest exact text.
+	Text that starts like a formula gets a leading apostrophe, so a spreadsheet does not run it.
+	"""
+
+	def __init__(self, layout: CsvLayout | None = None) -> None:
+		self._layout = CsvLayout() if layout is None else layout
+
+	@property
+	def layout(self) -> CsvLayout:
+		return self._layout
+
+	def number_text(self, number: int | float | Decimal) -> str:
+		if isinstance(number, bool):
+			return "1" if number else "0"
+		if isinstance(number, int):
+			return str(number)
+		exact = Decimal(repr(number)) if isinstance(number, float) else number
+		if not exact.is_finite():
+			return str(number)
+		return _plain(exact).replace(".", self._layout.decimal_separator)
+
+	def cell(self, cell_value: Any) -> Any:
+		if cell_value is None:
+			return ""
+		if isinstance(cell_value, (bool, int, float, Decimal)):
+			text = self.number_text(cell_value)
+			return _Bare(text) if self._layout.quote_text else text
+		text = cell_value if isinstance(cell_value, str) else str(cell_value)
+		# CSV has no cell types. The apostrophe stops a spreadsheet from running the text.
+		return "'" + text if text.startswith(_FORMULA_START) else text
+
+	def text(self, rows: Iterable[Sequence[Any]]) -> str:
+		out = io.StringIO()
+		writer = csv.writer(
+			out,
+			delimiter=self._layout.delimiter,
+			lineterminator="\r\n",
+			quoting=csv.QUOTE_STRINGS if self._layout.quote_text else csv.QUOTE_MINIMAL,
+		)
+		for row in rows:
+			writer.writerow([self.cell(cell_value) for cell_value in row])
+		return out.getvalue()
+
+	def encode(self, rows: Iterable[Sequence[Any]]) -> bytes:
+		body = self.text(rows).encode("utf-8")
+		return UTF8_BOM + body if self._layout.bom else body
 
 
 def _write_csv(
@@ -235,21 +329,8 @@ def _write_csv(
 	if file_format not in CSV_FORMATS:
 		raise ValueError(f"unknown file format: {file_format!r}")
 	delimiter, decimal_separator = CSV_FORMATS[file_format]
-
-	def cell(cell_value: str | Decimal | None) -> str:
-		if cell_value is None:
-			return ""
-		if isinstance(cell_value, Decimal):
-			return _plain(cell_value).replace(".", decimal_separator)
-		# CSV has no cell types. The apostrophe stops a spreadsheet from running the text.
-		return "'" + cell_value if cell_value.startswith(_FORMULA_START) else cell_value
-
-	out = io.StringIO()
-	writer = csv.writer(out, delimiter=delimiter, lineterminator="\r\n")
-	writer.writerow(columns)
-	for row in rows:
-		writer.writerow([cell(row.get(name)) for name in columns])
-	return out.getvalue()
+	writer = CsvTableWriter(CsvLayout(delimiter=delimiter, decimal_separator=decimal_separator))
+	return writer.text([columns, *([row.get(name) for name in columns] for row in rows)])
 
 
 def to_csv(invoice: Mapping[str, Any], *, file_format: str = "csv") -> str:

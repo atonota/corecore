@@ -1,0 +1,62 @@
+{
+	"$comment": "Only table of unit conversion factors (CC-P263). Each factor is an exact decimal text: base units for one unit. profiles name the display unit of each dimension. country_profiles replace a measurement system's profile in one country, such as miles with kilograms in GB. apps/platform_core/platform_core/config/units.json is a copy, because the app is installed without contracts/.",
+	"display_places": 6,
+	"dimensions": {
+		"length": {
+			"base_unit": "metre",
+			"units": {
+				"millimetre": "0.001",
+				"centimetre": "0.01",
+				"metre": "1",
+				"kilometre": "1000",
+				"inch": "0.0254",
+				"foot": "0.3048",
+				"yard": "0.9144",
+				"mile": "1609.344"
+			}
+		},
+		"mass": {
+			"base_unit": "kilogram",
+			"units": {
+				"gram": "0.001",
+				"kilogram": "1",
+				"tonne": "1000",
+				"ounce": "0.028349523125",
+				"pound": "0.45359237",
+				"stone": "6.35029318"
+			}
+		},
+		"volume": {
+			"base_unit": "litre",
+			"units": {
+				"millilitre": "0.001",
+				"litre": "1",
+				"cubic_metre": "1000",
+				"us_gallon": "3.785411784",
+				"imperial_gallon": "4.54609"
+			}
+		}
+	},
+	"profiles": {
+		"metric": {
+			"length": "metre",
+			"mass": "kilogram",
+			"volume": "litre"
+		},
+		"imperial": {
+			"length": "mile",
+			"mass": "pound",
+			"volume": "us_gallon"
+		},
+		"uk": {
+			"length": "mile",
+			"mass": "kilogram",
+			"volume": "litre"
+		}
+	},
+	"country_profiles": {
+		"GB": {
+			"imperial": "uk"
+		}
+	}
+}
