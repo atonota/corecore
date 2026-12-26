@@ -1989,6 +1989,30 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.ops.allocate_credit",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.ops.record_bank_transfer",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.retention.purge_expired_records",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/retention.py",

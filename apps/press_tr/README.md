@@ -82,6 +82,12 @@ count history (`press_tr.api.deletion_history.get_deletion_history`). Only the o
 number, company, timestamp and deleted count are stored in `PTR Deletion History`. Record
 contents are discarded, and each operation number is recorded once per company.
 
+CC-P202: a registered billing operator with the `Press Ops Billing` role can record an
+incoming bank transfer once per `(bank_account, bank_reference)` pair
+(`press_tr.api.ops.record_bank_transfer`, stored in `PTR Bank Transfer`) and allocate
+manual credit (`press_tr.api.ops.allocate_credit`). Both endpoints require a reason and
+write the operator and reason to the record comment.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.

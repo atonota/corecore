@@ -56,8 +56,8 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
-  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "b64b847adc6481614e7adc115be4d819f9d00ad2891f3b905b3895234bbd6629",
+  "reviewNote": "26 Aralık 2026 (CC-P202). hooks.py içinde ai_write_closed_doctypes listesine PTR Bank Transfer eklendi ve request_policy.py içinde ADMIN_METHOD listesine press_tr.api.ops.record_bank_transfer ile press_tr.api.ops.allocate_credit eklendi. Yeni uçlar görevli kimliğini, takım iznini ve kayıt izinlerini doğrudan denetlediği için yeni Semgrep bulgusu oluşmadı. Mevcut bulguların kuralları, satırları ve gerekçeleri değişmedi. Kaynak özeti semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

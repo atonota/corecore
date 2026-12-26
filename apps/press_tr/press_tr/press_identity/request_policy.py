@@ -78,6 +78,9 @@ ADMIN_METHOD = (
 	"press_tr.api.deletion_history.record_deletion_outcome",
 	"press_tr.api.deletion_history.sync_deletion_history",
 	"press_tr.api.deletion_history.get_deletion_history",
+	# CC-P202: a registered Press Ops Billing operator records bank transfers and allocates credit.
+	"press_tr.api.ops.record_bank_transfer",
+	"press_tr.api.ops.allocate_credit",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
