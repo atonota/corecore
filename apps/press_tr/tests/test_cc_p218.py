@@ -105,8 +105,8 @@ class LifecyclePeriodsTest(unittest.TestCase):
 			self.press[name.rsplit(".", 1)[1]] = module
 
 	def set_periods(self, **fields):
-		for field, value in fields.items():
-			self.store.set_single_value(SETTINGS, field, value)
+		for field, period in fields.items():
+			self.store.set_single_value(SETTINGS, field, period)
 
 	def run_press_job(self, job_type):
 		"""Run the hook and then the Press job, in Frappe 16 order (``execute_job``, ``run_scheduled_job``)."""

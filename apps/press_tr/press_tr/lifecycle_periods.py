@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """CC-P218 (SA-13): read the suspension and archival periods of Press from "Press Settings".
 
 Press v0.154.1 keeps these periods as code constants. ``before_job`` sets the constant of a Press
@@ -57,17 +58,17 @@ def press_default(field) -> int:
 	return defaults.setdefault(constant, getattr(module, constant))
 
 
-def press_value(field, value) -> int:
+def press_value(field, period) -> int:
 	if field == SUSPENSION_DAY:
-		return value - FIRST_SUSPENSION_DAY
-	return value
+		return period - FIRST_SUSPENSION_DAY
+	return period
 
 
 def apply_constant(field) -> None:
 	module_name, constant = CONSTANTS[field]
-	value = setting(field)
+	period = setting(field)
 	default = press_default(field)
-	setattr(import_module(module_name), constant, press_value(field, value) if value else default)
+	setattr(import_module(module_name), constant, press_value(field, period) if period else default)
 
 
 def before_job(method=None, kwargs=None, transaction_type=None, **_hook_arguments) -> None:
@@ -115,14 +116,14 @@ def cutoff_in_days(days):
 
 def validate_settings(doc, method=None) -> None:
 	"""Reject a period that Press cannot use. A blank field keeps Press's value."""
-	values = {field: int(doc.get(field) or 0) for field in (*CONSTANTS, RETENTION_DAYS)}
-	if any(value < 0 for value in values.values()):
+	periods = {field: int(doc.get(field) or 0) for field in (*CONSTANTS, RETENTION_DAYS)}
+	if any(period < 0 for period in periods.values()):
 		frappe.throw(_("A period cannot be negative.", context="press_tr"))
-	day = values[SUSPENSION_DAY]
+	day = periods[SUSPENSION_DAY]
 	if day and not FIRST_SUSPENSION_DAY <= day <= LAST_SUSPENSION_DAY:
 		frappe.throw(_("The suspension day must be between 2 and 28.", context="press_tr"))
-	archive = values[ARCHIVE_DAYS] or press_default(ARCHIVE_DAYS)
-	notice = values[NOTICE_DAYS] or press_default(NOTICE_DAYS)
+	archive = periods[ARCHIVE_DAYS] or press_default(ARCHIVE_DAYS)
+	notice = periods[NOTICE_DAYS] or press_default(NOTICE_DAYS)
 	if notice >= archive:
 		frappe.throw(_("The archive warning must come before the archive day.", context="press_tr"))
 
