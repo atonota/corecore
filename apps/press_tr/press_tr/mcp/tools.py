@@ -17,6 +17,12 @@ from press_tr.mcp.history import recorded
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
 MAX_NAME_LENGTH = 140
+MAX_FEEDBACK_LENGTH = 2000
+# Press marks a running site "Active". Uninstalling on any other status would queue work on a
+# site that is being created, updated, suspended or archived.
+ACTIVE_SITE_STATUS = "Active"
+# Removing the framework app would break the site; Press itself never offers it.
+PROTECTED_APPS = frozenset({"frappe"})
 
 
 def _limit(requested) -> int:
@@ -68,21 +74,26 @@ def _json_safe(payload):
 
 @contextlib.contextmanager
 def _acting_team(team: str):
-	"""Make `frappe.local.team()` return the team that owns the site.
+	"""Make Press read the team that owns the site as the acting team.
 
-	Press checks whether the team may install a paid app with `frappe.local.team()`. The service
-	account has no team of its own, so without this the check fails or reads the wrong team.
+	Press checks whether the team may install a paid app with `frappe.local.team()`. Press files
+	uninstall feedback under `get_current_team()`, which reads `frappe.local.team_name` in a
+	request. The service account has no team of its own, so without this the check fails or the
+	feedback lands on the wrong team.
 	"""
 	missing = object()
-	previous = getattr(frappe.local, "team", missing)
-	frappe.local.team = lambda: frappe.get_doc("Team", team)
+	values = {"team": lambda: frappe.get_doc("Team", team), "team_name": team}
+	previous = {key: getattr(frappe.local, key, missing) for key in values}
+	for key, value in values.items():
+		setattr(frappe.local, key, value)
 	try:
 		yield
 	finally:
-		if previous is missing:
-			del frappe.local.team
-		else:
-			frappe.local.team = previous
+		for key, value in previous.items():
+			if value is missing:
+				delattr(frappe.local, key)
+			else:
+				setattr(frappe.local, key, value)
 
 
 def _preview(action: str, **details) -> dict:
@@ -153,6 +164,62 @@ def install_app(site: str, app: str, plan: str | None = None, confirm: bool = Fa
 		"status": "triggered" if job else "already_installed",
 		"job": job or None,
 	}
+
+
+def _clean_feedback(feedback) -> str:
+	if feedback is None:
+		return ""
+	if not isinstance(feedback, str) or len(feedback) > MAX_FEEDBACK_LENGTH:
+		frappe.throw(
+			_("Feedback must be text of at most {0} characters.", context="press_tr").format(
+				MAX_FEEDBACK_LENGTH
+			),
+			frappe.ValidationError,
+		)
+	return feedback.strip()
+
+
+@mcp.tool()
+@recorded
+def uninstall_app(
+	site: str,
+	app: str,
+	create_offsite_backup: bool = False,
+	feedback: str = "",
+	confirm: bool = False,
+) -> dict:
+	"""Uninstall an app from an active site, with an optional offsite backup and feedback.
+
+	Without confirm=true this returns a preview and changes nothing.
+	"""
+	cleaned_site = _require("Site", site)
+	cleaned_app = _clean_name(app)
+	if not isinstance(create_offsite_backup, bool):
+		frappe.throw(
+			_("create_offsite_backup must be true or false.", context="press_tr"), frappe.ValidationError
+		)
+	cleaned_feedback = _clean_feedback(feedback)
+	site_doc = frappe.get_doc("Site", cleaned_site)
+	if site_doc.status != ACTIVE_SITE_STATUS:
+		frappe.throw(_("The site is not active.", context="press_tr"))
+	if cleaned_app in PROTECTED_APPS:
+		frappe.throw(_("This app cannot be uninstalled.", context="press_tr"))
+	if not any(row.app == cleaned_app for row in site_doc.apps or []):
+		frappe.throw(_("The app is not installed on this site.", context="press_tr"))
+	details = {
+		"site": cleaned_site,
+		"app": cleaned_app,
+		"create_offsite_backup": create_offsite_backup,
+		"feedback": cleaned_feedback,
+	}
+	if confirm is not True:
+		return _preview("uninstall_app", **details)
+	with _acting_team(site_doc.team):
+		# Press records the feedback, queues the Agent Job and returns its name.
+		job = site_doc.uninstall_app(
+			cleaned_app, create_offsite_backup=create_offsite_backup, feedback=cleaned_feedback
+		)
+	return {"action": "uninstall_app", **details, "status": "triggered", "job": job}
 
 
 @mcp.tool()
