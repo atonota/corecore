@@ -1603,3 +1603,4 @@ Record,Kayıt,PLT Legal Hold
 Active,Etkin,PLT Legal Hold
 Released,Kaldırıldı,PLT Legal Hold
 You are not allowed to do this.,Bu işlem için yetkiniz yok.,platform_core.privacy
+Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale

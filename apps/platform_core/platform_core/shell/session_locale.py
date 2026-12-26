@@ -5,12 +5,16 @@ default. Choosing a language does not open a market or change the currency.
 
 Settings live in Frappe defaults. They need no new DocType field:
 
-- The user writes `market`, `country` and `measurement_system` with the user as parent.
+- The user writes `market`, `country`, `measurement_system` and `density_hint` with the user as
+  parent.
 - The user's country selects the measurement system from `config/measurement_systems.json`, a
   copy of `contracts/locales.json` (CC-P247). An unknown country gives metric.
 - The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
 - The interface language comes from `User.language`, then from `System Settings.language`.
 - The time zone comes from `User.time_zone`, then from the site time zone.
+
+The script of the language gives `text_direction` (CC-P275). The user's country, then the language
+region, gives `trend_colors` and the default `density_hint`.
 
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
@@ -33,6 +37,7 @@ from zoneinfo import ZoneInfo
 import frappe
 
 from platform_core.market_gate import open_markets
+from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
 
 # Decision 44: British English when the user and the tenant have no language.
@@ -41,6 +46,10 @@ DEFAULT_LANGUAGE_TAG = "en-GB"
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
 MEASUREMENT_SYSTEMS = ("metric", "imperial")
 # Copy of `measurement_systems` in contracts/locales.json. The app is installed without that folder.
+# CC-P275: regions where a rising value is red and the screen is dense by default.
+RED_RISE_REGIONS = frozenset({"CN", "JP", "KR"})
+COMPACT_REGIONS = frozenset({"CN", "JP", "KR"})
+DENSITY_HINTS = ("comfortable", "compact")
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 
 TENANT = "__default"
@@ -63,20 +72,60 @@ SOURCE_LANGUAGE = "en"
 TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
 # Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
-DOTTED_I_CASE = {"İ": "i", "I": "ı"}
+DOTTED_I_CASE = {"İ": "i", "I": "\u0131"}
 SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
-TURKISH_ALPHABET = "0123456789abcçdefgğhıijklmnoöpqrsştuüvwxyz"
+TURKISH_ALPHABET = "0123456789abcçdefgğh\u0131ijklmnoöpqrsştuüvwxyz"
 TURKISH_LETTER_RANK = {letter: rank for rank, letter in enumerate(TURKISH_ALPHABET)}
 TURKISH_CIRCUMFLEX = str.maketrans({"â": "a", "î": "i", "û": "u"})
+ALPHABET_RANKS = {
+	"tr": TURKISH_LETTER_RANK,
+	"az": {letter: rank for rank, letter in enumerate("0123456789abcçdeəfgğhx\u0131ijkqlmnoöprsştuüvyz")},
+	"sv": {letter: rank for rank, letter in enumerate("0123456789abcdefghijklmnopqrstuvwxyzåäö")},
+}
 DEFAULT_DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
 DEFAULT_DISTRICT_CATALOGUE_APP = "tr_localization"
 ADDRESS_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
 MAX_ADDRESS_CATALOGUE_ROWS = 2000
 
 
+def _base_language(language_tag: str) -> str:
+	parsed = parse_language_tag(language_tag)
+	return parsed[1] if parsed else ""
+
+
+def upper(text: str, language_tag: str) -> str:
+	"""Apply Turkic dotted I before Unicode uppercasing."""
+	if _base_language(language_tag) in SEARCH_CASE_RULES:
+		text = unicodedata.normalize("NFC", text).replace("i", "İ")
+	return text.upper()
+
+
+def lower(text: str, language_tag: str) -> str:
+	"""Lowercase the whole word to preserve contextual forms such as final sigma."""
+	rule = SEARCH_CASE_RULES.get(_base_language(language_tag))
+	if rule:
+		text = unicodedata.normalize("NFC", text).translate(str.maketrans(rule))
+	return text.lower()
+
+
+def collation_key(text: str, language_tag: str) -> tuple:
+	"""Use dictionary order for German and distinct letter ranks for local alphabets."""
+	language = _base_language(language_tag)
+	text = unicodedata.normalize("NFC", text)
+	if language == "de":
+		folded = text.casefold()
+		base = "".join(c for c in unicodedata.normalize("NFD", folded) if not unicodedata.combining(c))
+		return base, folded
+	if ranks := ALPHABET_RANKS.get(language):
+		folded = fold_search_text(text, language_tag)
+		if language == "tr":
+			folded = folded.translate(TURKISH_CIRCUMFLEX)
+		return tuple((ranks.get(letter, len(ranks)), ord(letter)) for letter in folded)
+	return (text,)
+
+
 def _turkish_sort_key(place_name: str) -> tuple[tuple[int, int], ...]:
-	folded = fold_search_text(place_name, "tr-TR").translate(TURKISH_CIRCUMFLEX)
-	return tuple((TURKISH_LETTER_RANK.get(letter, len(TURKISH_ALPHABET)), ord(letter)) for letter in folded)
+	return collation_key(place_name, "tr")
 
 
 def _clean_place_name(raw_place: object) -> str:
@@ -899,6 +948,7 @@ def get_locale(user: str) -> dict:
 	# One list for the bootstrap and the purchase gate: `config/open_markets.json` (AJA-1932).
 	markets = open_markets()
 	market = _market(user, markets)
+	cultural_region = user_region(user, region)
 	return {
 		"language_tag": language_tag,
 		"language": language,
@@ -908,6 +958,9 @@ def get_locale(user: str) -> dict:
 		or MARKET_CURRENCIES.get(market),
 		"billing_country": _code(frappe.db.get_default("billing_country"), COUNTRY),
 		"measurement_system": MeasurementSystemResolver().for_user(user),
+		"text_direction": text_direction(language_tag),
+		"trend_colors": trend_colors(cultural_region),
+		"density_hint": density_hint(user, cultural_region),
 		"selected_market": market,
 		"open_markets": markets,
 	}
@@ -968,6 +1021,36 @@ def user_country(user: str) -> str | None:
 	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
 
 
+def user_region(user: str, language_region: str | None) -> str | None:
+	"""Region of the user for cultural defaults: the user's country, then the language region."""
+	return user_country(user) or _code(language_region, COUNTRY)
+
+
+def trend_colors(region: str | None) -> dict[str, str]:
+	"""Colours of a rise and a fall (CC-P275). A rise is red in CN, JP and KR, green elsewhere."""
+	if region in RED_RISE_REGIONS:
+		return {"increase": "red", "decrease": "green"}
+	return {"increase": "green", "decrease": "red"}
+
+
+def density_hint(user: str, region: str | None) -> str:
+	"""Suggested screen density (CC-P275). The user's choice first, then the region default."""
+	choice = frappe.db.get_default("density_hint", user)
+	if choice in DENSITY_HINTS:
+		return choice
+	return "compact" if region in COMPACT_REGIONS else "comfortable"
+
+
+def set_density_hint(user: str, density: str) -> None:
+	"""Write the user's own choice of screen density to the user setting."""
+	if density not in DENSITY_HINTS:
+		frappe.throw(
+			frappe._("Choose comfortable or compact.", context="platform_core.locale"),
+			frappe.ValidationError,
+		)
+	frappe.db.set_default("density_hint", density, user)
+
+
 def show_instant(instant, user: str) -> dict[str, str]:
 	"""Show one stored instant in the user's time zone (CC-157). Reads only.
 
@@ -1020,11 +1103,7 @@ def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 	"""
 	if not isinstance(raw_text, str):
 		raise ValueError("The search text must be text.")
-	parsed = parse_language_tag(language_tag)
-	rule = SEARCH_CASE_RULES.get(parsed[1], {}) if parsed else {}
-	text = unicodedata.normalize("NFC", raw_text)
-	for capital, small in rule.items():
-		text = text.replace(capital, small)
+	text = lower(unicodedata.normalize("NFC", raw_text), language_tag)
 	return unicodedata.normalize("NFC", text.casefold())
 
 
