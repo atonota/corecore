@@ -214,7 +214,6 @@ apps/platform_core/platform_core/identity/anonymization.py
 apps/platform_core/platform_core/identity/anonymization_scope.py
 apps/platform_core/platform_core/identity/api.py
 apps/platform_core/platform_core/identity/csrf_token.py
-apps/platform_core/platform_core/identity/enterprise_membership.py
 apps/platform_core/platform_core/identity/enterprise_rules.py
 apps/platform_core/platform_core/identity/enterprise_sync.py
 apps/platform_core/platform_core/identity/exceptions.py
@@ -254,7 +253,6 @@ apps/platform_core/platform_core/identity/doctype/plt_identity_link/__init__.py
 apps/platform_core/platform_core/identity/doctype/plt_identity_link/plt_identity_link.py
 apps/platform_core/platform_core/identity/doctype/plt_identity_link/test_plt_identity_link.py
 apps/platform_core/platform_core/identity/doctype/plt_organization_membership/__init__.py
-apps/platform_core/platform_core/identity/doctype/plt_organization_membership/plt_organization_membership.py
 apps/platform_core/platform_core/identity/doctype/plt_organization_sign_in_policy/__init__.py
 apps/platform_core/platform_core/identity/doctype/plt_organization_sign_in_policy/plt_organization_sign_in_policy.py
 apps/platform_core/platform_core/identity/doctype/plt_terms_acceptance/__init__.py

@@ -96,11 +96,14 @@ RECORDS = (
 
 def _write_records() -> None:
 	if REAL_FRAPPE:
+		from platform_core.identity import enterprise_membership
+
 		frappe.db.delete(MEMBERSHIP, {"user": ("in", [MEMBER, OUTSIDER])})
-		for organization, user, status in RECORDS:
-			frappe.get_doc(
-				{"doctype": MEMBERSHIP, "organization": organization, "user": user, "status": status}
-			).insert()
+		with enterprise_membership.identity_sync_write():
+			for organization, user, status in RECORDS:
+				frappe.get_doc(
+					{"doctype": MEMBERSHIP, "organization": organization, "user": user, "status": status}
+				).insert()
 		return
 	frappe.db.rows = {
 		f"ccp180-{number}": {"organization": organization, "user": user, "status": status}

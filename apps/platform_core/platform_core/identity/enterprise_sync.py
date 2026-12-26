@@ -24,17 +24,18 @@ organisation id (AJA-391). The apply step takes the role back only from their me
 names a user only by the subject of the identity link of the platform realm. The file holds no
 e-mail. A member without such a link has no Keycloak account yet and is not in the file.
 
-The active memberships travel the same way for the comparison command (CC-P183, AJA-392):
+The active memberships travel the same way for the comparison command (CC-P183, CC-P346):
 
 1. `bench --site <site> export-organization-memberships --path <file>` writes the list. The same
    list comes from the `active_memberships` endpoint, for `System Manager` only.
 2. `bin/atonota-login compare-memberships --from-env --memberships <file>` reads the Keycloak
-   organisation members and prints the differences in both directions. It writes nothing.
+   organisation members, prints the differences in both directions and produces an approval-gated
+   remediation proposal that derives Frappe from idpass through `identity-sync`. It writes nothing.
 
 The membership file is `{"organizations": [...], "members": [...]}`. Each member names the
 organisation, the platform realm subject and the membership record. The subject is null when the
-member has no identity link yet. The file holds no e-mail. Neither source is chosen as the master
-here, and no difference is fixed by itself (AJA-392).
+member has no identity link yet. The file holds no e-mail. idpass is the single source of truth,
+and no difference is fixed without human approval (CC-P346).
 
 No scheduled job runs these exports.
 """
