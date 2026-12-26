@@ -663,7 +663,8 @@
       "rounding_method",
       "date_format",
       "time_format",
-      "first_day_of_the_week"
+      "first_day_of_the_week",
+      "tzdb_version"
     ],
     "properties": {
       "time_zone": {
@@ -705,6 +706,9 @@
           "Saturday"
         ],
         "description": "First day of the week for the response language. The Language record overrides System Settings."
+      },
+      "tzdb_version": {
+        "$ref": "#/components/schemas/TzdbVersion"
       }
     }
   },
@@ -853,5 +857,159 @@
     "type": "string",
     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])$",
     "description": "Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid."
+  },
+  "TzdbVersion": {
+    "type": [
+      "string",
+      "null"
+    ],
+    "pattern": "^[0-9]{4}[a-z]+$",
+    "description": "Release of the IANA time zone database (TZDB) that the server uses, such as 2026f. Null when the server cannot read the release name."
+  },
+  "WallTime": {
+    "type": "string",
+    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?$",
+    "description": "Local date and time without a time zone offset, such as 2027-10-25T09:00:00. It is read in the time zone named next to it."
+  },
+  "WallClockEvent": {
+    "type": "object",
+    "description": "One future event kept as wall time and IANA time zone (CC-P260). at is calculated from them. Each occurrence of a repeating event is calculated again from its own wall time, so a weekly 09:00 Europe/London meeting stays at 09:00 and its UTC instant moves by one hour when summer time ends.",
+    "required": [
+      "wall_time",
+      "time_zone",
+      "at",
+      "fold",
+      "repeat"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "wall_time": {
+        "$ref": "#/components/schemas/WallTime"
+      },
+      "time_zone": {
+        "type": "string",
+        "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$",
+        "description": "IANA time zone of the wall time, such as Europe/London."
+      },
+      "at": {
+        "$ref": "#/components/schemas/Instant",
+        "description": "UTC instant calculated from wall_time and time_zone under the server TZDB."
+      },
+      "fold": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          0,
+          1,
+          null
+        ],
+        "description": "When the clocks go back and the wall time happens twice: 0 is the first instant, 1 is the second. Null when the wall time happens once."
+      },
+      "repeat": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "weekly",
+          null
+        ],
+        "description": "Repeat rule. Null for a one-off event. weekly repeats on the same weekday at the same wall time."
+      }
+    }
+  },
+  "WallClockChange": {
+    "type": "object",
+    "description": "One event whose UTC instant changes under the server TZDB.",
+    "required": [
+      "event",
+      "time_zone",
+      "wall_time",
+      "previous_at",
+      "at"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "event": {
+        "type": "string",
+        "description": "Name of the PLT Wall Clock Event record."
+      },
+      "time_zone": {
+        "type": "string",
+        "description": "IANA time zone of the event. It does not change."
+      },
+      "wall_time": {
+        "$ref": "#/components/schemas/WallTime"
+      },
+      "previous_at": {
+        "$ref": "#/components/schemas/Instant",
+        "description": "Stored UTC instant before the recalculation."
+      },
+      "at": {
+        "$ref": "#/components/schemas/Instant",
+        "description": "UTC instant under the server TZDB."
+      }
+    }
+  },
+  "WallClockRecalculation": {
+    "type": "object",
+    "description": "Result of one recalculation of future wall-time events (CC-P260).",
+    "required": [
+      "mode",
+      "tzdb_version",
+      "changes",
+      "skipped",
+      "written"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "preview",
+          "apply"
+        ],
+        "description": "preview wrote nothing. apply wrote the changed events."
+      },
+      "tzdb_version": {
+        "$ref": "#/components/schemas/TzdbVersion"
+      },
+      "changes": {
+        "type": "array",
+        "description": "Events at or after now whose UTC instant changes, ordered by the stored UTC instant. Events whose instant stays are not listed.",
+        "items": {
+          "$ref": "#/components/schemas/WallClockChange"
+        }
+      },
+      "skipped": {
+        "type": "array",
+        "description": "Rows that could not be read and were left alone, such as a row with an unknown time zone.",
+        "items": {
+          "type": "object",
+          "required": [
+            "event",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "event": {
+              "type": "string",
+              "description": "Name of the PLT Wall Clock Event record."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Why the row was skipped."
+            }
+          }
+        }
+      },
+      "written": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Number of events written. Always 0 in preview mode."
+      }
+    }
   }
 }

@@ -1572,3 +1572,16 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+PLT Wall Clock Event,Duvar Saati Etkinliği,PLT Wall Clock Event
+"One future event kept as the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB rule change the command recalculate-wall-clock-events calculates the UTC instant again from the wall time (CC-P260).","Kullanıcının seçtiği duvar saatiyle tutulan ileri tarihli bir etkinlik. Kayıt duvar saatini, IANA saat dilimini ve bunlardan hesaplanan UTC anını tutar. Saat dilimi kuralı değişince recalculate-wall-clock-events komutu UTC anını duvar saatinden yeniden hesaplar (CC-P260).",PLT Wall Clock Event
+Wall Time,Duvar Saati,PLT Wall Clock Event
+Repeated Hour,Tekrarlanan Saat,PLT Wall Clock Event
+UTC Instant,UTC Anı,PLT Wall Clock Event
+"Short name of the event, such as Weekly team meeting.",Etkinliğin kısa adı. Örnek: Haftalık ekip toplantısı.,PLT Wall Clock Event
+"Local date and time the user chose, without a time zone, in the form 2027-10-25T09:00:00. It never changes when the time zone rules change.",Kullanıcının seçtiği yerel tarih ve saat. Saat dilimi bilgisi taşımaz. Biçim 2027-10-25T09:00:00 şeklindedir. Saat dilimi kuralı değişince bu değer değişmez.,PLT Wall Clock Event
+"IANA time zone name of the wall time, such as Europe/London.",Duvar saatinin IANA saat dilimi adı. Örnek: Europe/London.,PLT Wall Clock Event
+"Which of two instants a wall time means when the clocks go back and the hour happens twice. 0 is the first, 1 is the second. Empty when the wall time happens once.","Saatler geri alınınca aynı saat iki kez yaşanır. Bu alan hangi anın seçildiğini gösterir. 0 ilk anı, 1 ikinci anı gösterir. Saat bir kez yaşanıyorsa alan boş kalır.",PLT Wall Clock Event
+Repeat rule. Empty for a one-off event. Weekly: each occurrence is on the same weekday at the same wall time.,Tekrar kuralı. Tek seferlik etkinlikte alan boş kalır. Haftalık seçilirse etkinlik her hafta aynı gün ve aynı duvar saatinde olur.,PLT Wall Clock Event
+"UTC instant calculated from the wall time and the time zone, in the form 2027-10-25T08:00:00+00:00. It is written on save and by the recalculation command only.",Duvar saati ve saat diliminden hesaplanan UTC anı. Biçim 2027-10-25T08:00:00+00:00 şeklindedir. Bu değeri yalnız kaydetme işlemi ve yeniden hesaplama komutu yazar.,PLT Wall Clock Event
+Pass apply as 0 for a preview or 1 to write.,"Önizleme için apply değerini 0, yazmak için 1 gönderin.",platform_core.wall_clock
+Choose a wall time that happens once in {0}: {1},{0} saat diliminde bir kez yaşanan bir duvar saati seçin: {1},platform_core.wall_clock
