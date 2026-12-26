@@ -708,7 +708,7 @@ Kurallar `docs/sozlesmeler.md` dosyasının 10. bölümündedir.
 Yapay zekâ bu servisin yazma uçlarını doğrudan yürütemez.
 Yapay zekâ aracısı yalnız okur ve önizleme ister. Önizleme hiçbir kaydı değiştirmez.
 Kiracı işlemini `platform_core` içindeki onay katmanı başlatır.
-Platform mutabakatı ve kuyruk işlemleri ayrı operatör onayı ister.
+Platform mutabakatı ve kuyruk işlemleri ayrı operatör onayı ister (O-38).
 Onay katmanı insan onayladıktan sonra kendi servis belirteciyle çağırır.
 
 Akış şudur:
@@ -742,8 +742,8 @@ Kiracı istemcisi kendi kuruluşuna onaylı davet gönderir. Yalnız kendi kurul
 Kendi üyelerinin oturumlarını da kapatabilir. Başka kuruluş için yanıt 403 olur.
 `_require_own_organization` kuruluşu doğrular. Kiracı, doğrulanmış belirtecin `azp` değerinden bulunur.
 İşlem sonuçlandırılırken kuruluş işlem kaydından alınır. İstek gövdesi bu kuruluşu seçemez.
-Platform mutabakatı, yeniden işletme ve kuyruk listeleri yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcilerine açıktır.
-Bu kural önizlemeleri de kapsar. Kiracı istemcisi 403 alır.
+Şu uçları yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcileri kullanabilir: POST /v1/reconcile, POST /v1/dead-letters/replay,
+GET /v1/dead-letters ve GET /v1/operations. Bu kural önizlemeleri de kapsar. Kiracı istemcisi 403 alır.
 Operatörün yürütme isteği insan onayını ve eşleşen önizleme özetini taşımalıdır.
 `IDENTITY_SYNC_PREVIEW_AZP` istemcileri davetleri önizleyebilir. İş yürütemez ve platform kuyruklarına erişemez.
 Operatör, önizleme ve silme listeleri birbirinden ve kiracı listelerinden ayrıdır.
