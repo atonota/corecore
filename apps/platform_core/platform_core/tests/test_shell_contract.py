@@ -152,6 +152,9 @@ class TestShellProjectionContract(unittest.TestCase):
 
 # GILT opening data (AJA-1766). Each locale and market value is a separate field.
 LOCALE_FIELDS = {
+	"formatting_preferences",
+	"content_language",
+	"jurisdiction",
 	"language_tag",
 	"language",
 	"region",
@@ -166,6 +169,9 @@ LOCALE_FIELDS = {
 LOCALE_MIXED = {
 	"language_tag": "de-DE",
 	"language": "de",
+	"formatting_preferences": {},
+	"content_language": "de",
+	"jurisdiction": None,
 	"region": "DE",
 	"time_zone": "Europe/Istanbul",
 	"transaction_currency": "EUR",
@@ -178,6 +184,9 @@ LOCALE_MIXED = {
 LOCALE_EMPTY = {
 	"language_tag": "en-GB",
 	"language": "en",
+	"formatting_preferences": {},
+	"content_language": "en",
+	"jurisdiction": None,
 	"region": "GB",
 	"time_zone": "Europe/Istanbul",
 	"transaction_currency": None,
@@ -206,6 +215,19 @@ class TestLocaleContract(unittest.TestCase):
 
 	def test_mixed_language_billing_and_currency_session_is_valid(self):
 		self.assertTrue(self.valid("Locale", LOCALE_MIXED))
+
+	def test_unicode_preferences_match_the_interface_tag(self):
+		payload = {
+			**LOCALE_EMPTY,
+			"language_tag": "en-u-hc-h23-fw-mon",
+			"region": None,
+			"formatting_preferences": {"hc": "h23", "fw": "mon"},
+			"content_language": "de",
+			"jurisdiction": "TR",
+		}
+		self.assertTrue(self.valid("Locale", payload))
+		for invalid in ({"hc": "h25"}, {"fw": "monday"}, {"unknown": "value"}):
+			self.assertFalse(self.valid("Locale", {**payload, "formatting_preferences": invalid}))
 
 	def test_empty_settings_fall_back_to_en_gb(self):
 		properties = self.components["Locale"]["properties"]
