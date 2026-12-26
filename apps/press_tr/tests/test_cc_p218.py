@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CC-P218 (SA-13): Press reads the suspension and archival periods from "Press Settings".
 
-Press v0.154.1 keeps the periods as constants. The Press modules below copy the code that uses them:
+Press v0.154.1 keeps the periods as constants. The functions below copy the Press code that uses them:
 ``press/press/doctype/team/suspend_sites.py`` (``SUSPENSION_DAYS``, ``execute``),
 ``press/press/doctype/site/site.py`` (``ARCHIVE_AFTER_SUSPEND_DAYS``, ``NOTIFY_BEFORE_ARCHIVAL_DAYS``)
 and ``press/press/doctype/site_backup/site_backup.py`` (six-month cutoff of the retention job).
@@ -15,7 +15,7 @@ import ast
 import sys
 import unittest
 from datetime import date, datetime, timedelta
-from types import ModuleType
+from types import FunctionType, ModuleType
 
 from rate_stubs import APP_ROOT, FakeFrappe, Rejected, load
 
@@ -29,44 +29,53 @@ RETENTION_JOB = (
 )
 NOW = datetime(2026, 12, 26, 9, 0)
 
-# Press v0.154.1, press/press/doctype/team/suspend_sites.py, without the e-mail.
-PRESS_SUSPEND_SITES = """
-SUSPENSION_DAYS = 14
+# The functions below copy Press v0.154.1. ``setUp`` binds each one to its own fake Press module, so
+# the names they read (``SUSPENSION_DAYS``, ``frappe`` and the rest) come from that module.
+
 
 def execute():
-	today = getdate()
-	first_day_of_month = get_first_day(today)
-	fifteenth_day_of_month = add_days(first_day_of_month, SUSPENSION_DAYS)
+	"""press/press/doctype/team/suspend_sites.py ``execute``, without the e-mail."""
+	today = getdate()  # noqa: F821
+	first_day_of_month = get_first_day(today)  # noqa: F821
+	fifteenth_day_of_month = add_days(first_day_of_month, SUSPENSION_DAYS)  # noqa: F821
 
 	if today >= first_day_of_month and today <= fifteenth_day_of_month:
 		return
 
-	for d in get_teams_with_unpaid_invoices()[:30]:
-		suspended.append(d)
-"""
+	for team_row in get_teams_with_unpaid_invoices()[:30]:  # noqa: F821
+		suspended.append(team_row)  # noqa: F821
 
-# Press v0.154.1, press/press/doctype/site/site.py: the constants and the two archival thresholds.
-PRESS_SITE = """
-ARCHIVE_AFTER_SUSPEND_DAYS = 21
-NOTIFY_BEFORE_ARCHIVAL_DAYS = 2
 
 def archive_suspended_sites():
-	return frappe.utils.add_to_date(frappe.utils.now(), days=-ARCHIVE_AFTER_SUSPEND_DAYS)
+	"""press/press/doctype/site/site.py ``archive_suspended_sites``: the archive threshold."""
+	return frappe.utils.add_to_date(frappe.utils.now(), days=-ARCHIVE_AFTER_SUSPEND_DAYS)  # noqa: F821
+
 
 def notify_sites_before_archival():
-	notify_threshold = frappe.utils.add_to_date(
-		frappe.utils.now(), days=-(ARCHIVE_AFTER_SUSPEND_DAYS - NOTIFY_BEFORE_ARCHIVAL_DAYS)
+	"""press/press/doctype/site/site.py ``notify_sites_before_archival``: both thresholds."""
+	notify_threshold = frappe.utils.add_to_date(  # noqa: F821
+		frappe.utils.now(),  # noqa: F821
+		days=-(ARCHIVE_AFTER_SUSPEND_DAYS - NOTIFY_BEFORE_ARCHIVAL_DAYS),  # noqa: F821
 	)
-	archive_threshold = frappe.utils.add_to_date(frappe.utils.now(), days=-ARCHIVE_AFTER_SUSPEND_DAYS)
-	return notify_threshold, archive_threshold, NOTIFY_BEFORE_ARCHIVAL_DAYS
-"""
+	archive_threshold = frappe.utils.add_to_date(frappe.utils.now(), days=-ARCHIVE_AFTER_SUSPEND_DAYS)  # noqa: F821
+	return notify_threshold, archive_threshold, NOTIFY_BEFORE_ARCHIVAL_DAYS  # noqa: F821
 
-# Press v0.154.1, press/press/doctype/site_backup/site_backup.py: the cutoff of the retention job.
-PRESS_SITE_BACKUP = """
+
 def delete_backups_for_archived_sites_after_retention():
-	cutoff_date = frappe.utils.add_to_date(frappe.utils.now(), months=-6)
+	"""press/press/doctype/site_backup/site_backup.py: the cutoff of the retention job."""
+	cutoff_date = frappe.utils.add_to_date(frappe.utils.now(), months=-6)  # noqa: F821
 	return cutoff_date
-"""
+
+
+# Press module -> its v0.154.1 constants and the copied functions
+PRESS_MODULES = {
+	"press.press.doctype.team.suspend_sites": ({"SUSPENSION_DAYS": 14}, (execute,)),
+	"press.press.doctype.site.site": (
+		{"ARCHIVE_AFTER_SUSPEND_DAYS": 21, "NOTIFY_BEFORE_ARCHIVAL_DAYS": 2},
+		(archive_suspended_sites, notify_sites_before_archival),
+	),
+	"press.press.doctype.site_backup.site_backup": ({}, (delete_backups_for_archived_sites_after_retention,)),
+}
 
 
 def add_to_date(day, months=0, days=0):
@@ -80,20 +89,16 @@ class LifecyclePeriodsTest(unittest.TestCase):
 		self.store = FakeFrappe(self)
 		self.press = {}
 		self.suspended = []
-		press_modules = {
-			"press.press.doctype.team.suspend_sites": PRESS_SUSPEND_SITES,
-			"press.press.doctype.site.site": PRESS_SITE,
-			"press.press.doctype.site_backup.site_backup": PRESS_SITE_BACKUP,
-		}
-		extra = {name: ModuleType(name) for name in press_modules}
+		extra = {name: ModuleType(name) for name in PRESS_MODULES}
 		(self.periods,) = load(self, self.store, "press_tr.lifecycle_periods", extra_modules=extra)
 		frappe = sys.modules["frappe"]
 		frappe.utils.add_to_date = add_to_date
 		frappe.utils.now = lambda: NOW
 		frappe.utils.get_first_day = lambda day: day.replace(day=1)
-		for name, source in press_modules.items():
+		for name, (constants, functions) in PRESS_MODULES.items():
 			module = extra[name]
 			module.__dict__.update(
+				constants,
 				frappe=frappe,
 				getdate=frappe.utils.getdate,
 				add_days=frappe.utils.add_days,
@@ -101,7 +106,8 @@ class LifecyclePeriodsTest(unittest.TestCase):
 				get_teams_with_unpaid_invoices=lambda: [{"team": "team-unpaid@example.test"}],
 				suspended=self.suspended,
 			)
-			exec(compile(source, name, "exec"), module.__dict__)
+			for function in functions:
+				setattr(module, function.__name__, FunctionType(function.__code__, module.__dict__))
 			self.press[name.rsplit(".", 1)[1]] = module
 
 	def set_periods(self, **fields):
