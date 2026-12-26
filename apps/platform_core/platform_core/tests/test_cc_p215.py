@@ -163,8 +163,8 @@ class TrialSite:
 		self.tables[LINK].append(Row(user=user, subject=subject, issuer=issuer))
 
 	def sign_in(self, user: str, subject: str | None):
-		data = {"keycloak_iss": ISSUER, "keycloak_sub": subject} if subject else {}
-		self.frappe.session = SimpleNamespace(user=user, data=data)
+		session_data = {"keycloak_iss": ISSUER, "keycloak_sub": subject} if subject else {}
+		self.frappe.session = SimpleNamespace(user=user, data=session_data)
 
 	def acceptances(self, subject: str = SUBJECT) -> list[Row]:
 		return [row for row in self.tables[ACCEPTANCE] if row["user"] == subject]
@@ -176,7 +176,7 @@ class TrialSite:
 		self.frappe.local.response_headers = {}
 		try:
 			for hook in HOOKS["before_request"]:
-				module, _, function = hook.rpartition(".")
+				module, _dot, function = hook.rpartition(".")
 				if module == MODULE:
 					getattr(terms_acceptance, function)()
 			if path.startswith("/api/method/" + MODULE + "."):
@@ -230,12 +230,12 @@ class TrialSite:
 		rows = self._rows(doctype, filters)
 		return rows[0]["name"] if rows else None
 
-	def _get_doc(self, value, name=None):
-		if isinstance(value, dict):
-			document = Doc(value)
+	def _get_doc(self, doctype_or_values, name=None):
+		if isinstance(doctype_or_values, dict):
+			document = Doc(doctype_or_values)
 			document.site = self
 			return document
-		return Doc(self._rows(value, name)[0])
+		return Doc(self._rows(doctype_or_values, name)[0])
 
 	def open(self):
 		"""Bind the product module to this site for the test."""
@@ -307,7 +307,7 @@ class TestCCP215AcceptCurrentTerms(SiteTest):
 	def test_subject_comes_from_session_not_from_parameter(self):
 		site = self.make_site("cc-p215-a2.localhost")
 		site.publish("2026-12-01")
-		status, _ = site.request(
+		status, _body = site.request(
 			ACCEPT, "POST", terms_version="2026-12-01", shown_locale="tr", user=OTHER_SUBJECT
 		)
 		self.assertNotEqual(status, 200)

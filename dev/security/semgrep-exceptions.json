@@ -388,7 +388,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "a68aeaa1cf979345855ed5788da0f6f33d9643f44d8f4e3b7aaef582ed922c55",
+      "sha256": "c565396ddd34ebb432d68d5b51e452a56e33d1c8eed84922806c3133a4981961",
       "reviewNote": "26 Aralık 2026 Cumartesi, CC-P215: terms_acceptance.py iki uç ve panel kapısı kazandı. accept satırı 139, publish_version satırı 113 oldu. Yeni uçlar nosemgrep notunda yetki gerekçesini yazar. hooks.py kapıyı before_request ve auth_hooks listelerine ekledi. Yeni Semgrep bulgusu yoktur.",
       "findings": [
         {

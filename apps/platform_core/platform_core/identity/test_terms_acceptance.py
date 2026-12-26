@@ -52,8 +52,8 @@ class TestTermsAcceptanceHttp(FrappeAPITestCase):
 		return client
 
 	def accept(self, client, version: str, **extra):
-		data = {"terms_version": version, "shown_locale": "tr", **extra}
-		return h.request(client.post, ACCEPT, data=data, headers=h.csrf_headers(client))
+		form = {"terms_version": version, "shown_locale": "tr", **extra}
+		return h.request(client.post, ACCEPT, data=form, headers=h.csrf_headers(client))
 
 	def records(self, subject: str) -> int:
 		h.refresh()

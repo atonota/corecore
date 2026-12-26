@@ -50,9 +50,10 @@ auth_hooks = [
 	"platform_core.access.service_scope.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
-	"platform_core.config.desk_policy.after_auth",
 	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
+	# The G-53 Desk check stays near the end, because only the guest probe may follow it.
 	"platform_core.identity.terms_acceptance.check_request",
+	"platform_core.config.desk_policy.after_auth",
 	# White label (AJA-5427): a guest who comes through the edge gets no answer from the probe.
 	"platform_core.config.guest_probe.after_auth",
 ]
