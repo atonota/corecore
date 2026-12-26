@@ -262,6 +262,8 @@ website_user_allowed_methods = [
 	# CC-189: the service checks the session user against the record of the file on every read.
 	"platform_core.api.access.create_file_download_link",
 	"platform_core.api.access.download_file",
+	# CC-P320: only a user who may read the stored file and its attached record verifies its signature.
+	"platform_core.api.signature_verification.verify_file_signature",
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
@@ -705,3 +707,8 @@ before_job = [
 	# CC-60: a job of a closed module is refused before it starts.
 	"platform_core.shell.app_modules.refuse_closed_module_job",
 ]
+
+# CC-P320: registered electronic signature verifiers. A site picks one with `signature_verifier`.
+signature_verifiers = {
+	"fake": "platform_core.signature_verification.FakeSignatureVerifier",
+}

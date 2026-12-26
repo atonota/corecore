@@ -1875,6 +1875,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "CC-P261 work calendar import. A desk user with create and write permission on PLT Work Calendar starts it by hand. The bench command import-work-calendar does the same. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.signature_verification.verify_file_signature",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P320). Checks read permission on the File record and its attached target record before reading stored bytes or calling the site's SignatureVerifier. Contract: contracts/platform_core-signature-verification.openapi.yaml."
     }
   ],
   "desk": [
