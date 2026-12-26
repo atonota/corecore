@@ -46,8 +46,8 @@ class FakeSession(dict):
 		except KeyError as missing:
 			raise AttributeError(key) from missing
 
-	def __setattr__(self, key, value):
-		self[key] = value
+	def __setattr__(self, key, field_value):
+		self[key] = field_value
 
 
 class FakeOpsDocument(billing_fixture.FakeDocument):
@@ -162,7 +162,9 @@ class FakePressOpsSite(billing_fixture.FakePressBillingSite):
 	def save_document(self, document) -> None:
 		payload = document.snapshot()
 		self.records[payload["doctype"]][payload["name"]] = {
-			key: value for key, value in payload.items() if key not in {"doctype", "name"}
+			field_name: field_value
+			for field_name, field_value in payload.items()
+			if field_name not in {"doctype", "name"}
 		}
 
 	def change_team_sites(self, team_name: str, target_status: str, reason) -> list[str]:
