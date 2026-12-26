@@ -339,7 +339,7 @@ class TrialDatabase:
 	) -> list:
 		rows = [row for row in self._table(doctype).values() if self._matches(row, filters)]
 		if order_by:
-			sort_field, _, direction = order_by.partition(" ")
+			sort_field, _space, direction = order_by.partition(" ")
 			reverse = direction.strip().lower() == "desc"
 			rows.sort(
 				key=lambda row: (row.get(sort_field) is None, row.get(sort_field), row.get("_seq", 0)),
@@ -718,7 +718,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 
 		company_a_key = str(uuid.uuid4())
 		company_a_table = "Sipariş Kodu,Adet\nSP-301,2\nSP-302,5\n"
-		waiting_reply, _ = trial.call_start_import(
+		waiting_reply, _initial_headers = trial.call_start_import(
 			company_a_table,
 			site=COMPANY_A,
 			user=IMPORTER_A,
@@ -745,7 +745,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 
 		# Company B is under its limit and one global worker slot is free, so Company B starts at once.
 		company_b_key = str(uuid.uuid4())
-		company_b_reply, _ = trial.call_start_import(
+		company_b_reply, _company_b_headers = trial.call_start_import(
 			"Sipariş Kodu,Adet\nSP-401,8\n",
 			site=COMPANY_B,
 			user=IMPORTER_B,
@@ -758,7 +758,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 		# Once Company A's running job finishes in PLT Bulk Job, Company A's waiting job can run.
 		trial.db.set_value(JOB_DOCTYPE, running_job_id, {"status": "done", "lock_expires_at": None})
 		trial.db.commit()
-		finished_a_reply, _ = trial.call_start_import(
+		finished_a_reply, _finished_a_headers = trial.call_start_import(
 			company_a_table,
 			site=COMPANY_A,
 			user=IMPORTER_A,
@@ -780,7 +780,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 			"SP-503,3\n"
 		)
 
-		first_reply, _ = trial.call_start_import(table_text, idempotency_key=key)
+		first_reply, _first_headers = trial.call_start_import(table_text, idempotency_key=key)
 		self.assertEqual(first_reply["status"], "partial")
 		self.assertEqual((first_reply["succeeded_rows"], first_reply["failed_rows"]), (2, 1))
 		self.assertEqual(trial.db.count(DOCTYPE), 2)
@@ -793,7 +793,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 
 		trial.insert_attempts.clear()
 		trial.failing_codes.clear()
-		retried_reply, _ = trial.call_retry_failed_rows(table_text, idempotency_key=key)
+		retried_reply, _retried_headers = trial.call_retry_failed_rows(table_text, idempotency_key=key)
 
 		self.assertEqual(trial.insert_attempts, ["SP-502"])
 		self.assertEqual(retried_reply["job"], first_reply["job"])
@@ -824,7 +824,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 		trial = CcP201TrialSite()
 		key = str(uuid.uuid4())
 		table_text = "Sipariş Kodu,Adet\nSP-550,3\n"
-		first_reply, _ = trial.call_start_import(table_text, idempotency_key=key)
+		first_reply, _conflict_headers = trial.call_start_import(table_text, idempotency_key=key)
 		trial.db.set_value(
 			JOB_DOCTYPE,
 			first_reply["job"],
@@ -837,7 +837,7 @@ class TestCcP201BulkImport(unittest.TestCase):
 
 	def test_job_queue_counts_running_jobs_from_plt_bulk_job_across_workers(self):
 		trial = CcP201TrialSite(slots=2, per_company=1)
-		stack, _ = trial.context(site=COMPANY_A, user=IMPORTER_A)
+		stack, _queue_headers = trial.context(site=COMPANY_A, user=IMPORTER_A)
 		with stack:
 			worker_one = trial.bulk_layer.job_queue("platform_core.api.bulk.start_import")
 			worker_two = trial.bulk_layer.job_queue("platform_core.api.bulk.start_import")
