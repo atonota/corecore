@@ -13,6 +13,14 @@
   carries the machine-readable ``code``. ``confirm`` asks the provider for the state of a payment
   and gives the plan right once.
 
+CC-P357: ``MethodCatalog`` also reads ``other_markets``: the methods of every other two letter
+market code. Paddle serves them as the merchant of record (``press_tr.paddle``). A market listed
+by name, for example ``TR`` (iyzico) or ``RU`` (YooKassa), never falls into ``other_markets``.
+Each provider names the ``currency`` of its price. Paddle takes the US dollar price.
+The market of a payment is the ISO code of the team's "Country" (``team_market``). A team without
+a country pays only in ``TR``. A request with another market gets 422 ``PaymentMarketMismatch``, so
+a team in Turkey or Russia cannot move its payment to Paddle.
+
 iyzico keeps its own signed notification and its own settlement (``press_tr.iyzico``). For an
 iyzico payment ``confirm`` uses that settlement, so the right is written in one place only.
 """
@@ -20,6 +28,7 @@ iyzico payment ``confirm`` uses that settlement, so the right is written in one 
 import importlib
 import inspect
 import json
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -32,7 +41,15 @@ from press_tr import entitlement, iyzico
 METHODS_FILE = Path(__file__).parent / "config" / "payment_methods.json"
 SETTING = "payment_providers"
 DEFAULT_PROVIDER = "iyzico"
-DEFAULT_PROVIDERS = {DEFAULT_PROVIDER: "press_tr.payment_providers.IyzicoProvider"}
+# CC-P357: a team without a known country pays in Turkey, as before Paddle.
+DEFAULT_MARKET = "TR"
+DEFAULT_PROVIDERS = {
+	DEFAULT_PROVIDER: "press_tr.payment_providers.IyzicoProvider",
+	# CC-P357: Paddle is the merchant of record outside Turkey.
+	"paddle": "press_tr.paddle.PaddleProvider",
+}
+# A market code is the two letter ISO 3166 country code, for example DE.
+MARKET_CODE = re.compile(r"[A-Z]{2}")
 # A provider class must live in this app. A site setting cannot load another module.
 ALLOWED_PREFIX = "press_tr."
 PENDING, SUCCESS, FAILED, REVIEW = "Pending", "SUCCESS", "Failed", "Review"
@@ -47,6 +64,12 @@ class PaymentMarketClosedError(frappe.ValidationError):
 
 class PaymentMethodClosedError(frappe.ValidationError):
 	"""The method is not open in the market."""
+
+	http_status_code = 422
+
+
+class PaymentMarketMismatchError(frappe.ValidationError):
+	"""The market is not the market of the team's country."""
 
 	http_status_code = 422
 
@@ -84,6 +107,8 @@ class PaymentProvider(ABC):
 
 	# The methods this provider can serve, for example "card".
 	methods: frozenset[str] = frozenset()
+	# CC-P357: the currency of the plan price this provider takes.
+	currency: str = iyzico.CURRENCY
 
 	def __init__(self, name: str):
 		# The name in the method catalog. The payment record keeps it.
@@ -127,22 +152,46 @@ def market_code(market) -> str:
 	return market.strip().upper() if isinstance(market, str) else ""
 
 
+def team_market(team: str) -> str:
+	"""CC-P357: the market of the team, from the ISO code of its "Country". ``TR`` when unknown."""
+	country = frappe.db.get_value("Team", team, "country")
+	code = market_code(frappe.db.get_value("Country", country, "code")) if country else ""
+	return code if MARKET_CODE.fullmatch(code) else DEFAULT_MARKET
+
+
+def require_team_market(team: str, market) -> str:
+	"""Refuse a market that is not the team's market. The team's country decides the provider."""
+	expected = team_market(team)
+	if market_code(market) != expected:
+		refuse(
+			PaymentMarketMismatchError,
+			{"market": market_code(market) or None, "team_market": expected},
+			frappe._("This market does not match the country of your team.", context="press_tr"),
+		)
+	return expected
+
+
 class MethodCatalog:
 	"""The open payment methods of each market, in the order of the setting."""
 
-	def __init__(self, markets: dict[str, list[dict]]):
+	def __init__(self, markets: dict[str, list[dict]], other_markets: list[dict] | None = None):
 		self.markets = {
 			market_code(code): [(row["method"], row["provider"]) for row in rows]
 			for code, rows in markets.items()
 		}
+		# CC-P357: the methods of every two letter market code that is not listed by name.
+		self.other_markets = [(row["method"], row["provider"]) for row in other_markets or ()]
 
 	@classmethod
 	def from_file(cls, path: Path = METHODS_FILE) -> MethodCatalog:
-		return cls(json.loads(path.read_text(encoding="utf-8"))["markets"])
+		setting = json.loads(path.read_text(encoding="utf-8"))
+		return cls(setting["markets"], setting.get("other_markets"))
 
 	def methods(self, market) -> tuple[str, list[tuple[str, str]]]:
 		code = market_code(market)
 		rows = self.markets.get(code)
+		if rows is None and MARKET_CODE.fullmatch(code):
+			rows = self.other_markets
 		if not rows:
 			refuse(
 				PaymentMarketClosedError,
@@ -291,7 +340,9 @@ class PaymentService:
 			# ignore-permissions: the locked record is settled only after the provider's answer matched the amount.
 			payment.save(ignore_permissions=True)
 			self.open_right(payment, state.payment_id)
-			iyzico.send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid, plan)
+			iyzico.send_receipt(
+				frappe.db.get_value("Team", payment.team, "user"), paid, plan, currency=payment.currency
+			)
 			frappe.db.commit()
 			return SUCCESS
 		except Exception:

@@ -1,0 +1,327 @@
+# SPDX-License-Identifier: AGPL-3.0
+"""CC-P357: Paddle takes the payment in markets outside Turkey. Paddle is the merchant of record.
+
+- ``PaddleProvider`` implements the CC-P290 ``PaymentProvider`` interface. It opens one "PTR Iyzico
+  Payment Record" per team and ``Idempotency-Key`` with the provider name ``paddle``. The record is
+  committed before Paddle is called. Then it asks Paddle for one transaction and returns the
+  address of Paddle's own checkout page. The card goes to Paddle. The server never receives or
+  stores card data.
+- The price is the US dollar price of the "Site Plan" record. It is sent as a price without tax
+  (``tax_mode`` "external"). Paddle is the merchant of record: Paddle works out the VAT, the GST
+  and the US sales tax, adds it on top, pays it and writes the invoice. press_tr adds no tax of its
+  own to a Paddle payment and writes no invoice for it.
+- ``handle_notification`` checks the ``Paddle-Signature`` header before it reads or writes a
+  record: HMAC-SHA256 with the notification secret over ``<ts>:<raw body>``. A wrong or old
+  signature gets 401. A signed notification for another payment gets 422.
+- After a valid notification the server asks Paddle for the transaction again and applies only
+  that answer (``PaymentService.confirm``). The payment record is locked there, so a repeated
+  notification opens no second period and sends no second email. The plan right opens with the
+  CC-P174 rule (``PaymentService.open_right``).
+
+Only the Paddle sandbox and live API addresses are allowed. Tests use a fake server.
+"""
+
+import hashlib
+import hmac
+import json
+import re
+import time
+from decimal import Decimal, InvalidOperation
+
+import frappe
+import requests
+
+from press_tr import iyzico
+from press_tr.payment_providers import (
+	FAILED,
+	FINAL_STATES,
+	PENDING,
+	SUCCESS,
+	PaymentProvider,
+	PaymentRequest,
+	PaymentService,
+	PaymentState,
+	key_reused,
+)
+
+PROVIDER = "paddle"
+SANDBOX_BASE_URL = "https://sandbox-api.paddle.com"
+ALLOWED_BASE_URLS = (SANDBOX_BASE_URL, "https://api.paddle.com")
+TRANSACTIONS_PATH = "/transactions"
+CURRENCY = "USD"
+# US dollar amounts go to Paddle in cents.
+MINOR_UNITS = Decimal(100)
+SIGNATURE_HEADER = "Paddle-Signature"
+# Paddle signs the time of sending. An older notification is refused, so a copy cannot be replayed later.
+SIGNATURE_MAX_AGE_SECONDS = 300
+# (connect, read) seconds.
+TIMEOUT = (5, 15)
+TRANSACTION_ID = re.compile(r"txn_[0-9a-z]{26}")
+# Paddle's "paid" and "completed" both mean that the money was taken.
+PAID_STATES = ("paid", "completed")
+NOTICE_EVENTS = ("transaction.paid", "transaction.completed", "transaction.canceled")
+# The tax category every Paddle account may use without approval.
+TAX_CATEGORY = "standard"
+
+
+class PaddleUnavailableError(frappe.ValidationError):
+	http_status_code = 503
+
+
+def unavailable(error=None):
+	failure = PaddleUnavailableError(
+		frappe._("Card payment is not available. Try again.", context="press_tr")
+	)
+	if error is not None:
+		failure.__cause__ = error
+	return failure
+
+
+def settings():
+	api_key = getattr(frappe.conf, "paddle_api_key", None)
+	secret = getattr(frappe.conf, "paddle_webhook_secret", None)
+	base_url = getattr(frappe.conf, "paddle_base_url", None) or SANDBOX_BASE_URL
+	if not api_key or not secret or base_url not in ALLOWED_BASE_URLS:
+		raise PaddleUnavailableError(frappe._("This payment method is not set up.", context="press_tr"))
+	return api_key, secret, base_url
+
+
+def call_paddle(path, body=None):
+	"""Send one request to the Paddle API. Return the transaction in ``data``. Any failure is ``PaddleUnavailableError``."""
+	api_key, _secret, base_url = settings()
+	headers = {
+		"Authorization": f"Bearer {api_key}",
+		"Paddle-Version": "1",
+		"Content-Type": "application/json",
+		"Accept": "application/json",
+	}
+	try:
+		if body is None:
+			response = requests.get(base_url + path, headers=headers, timeout=TIMEOUT, allow_redirects=False)
+		else:
+			response = requests.post(
+				base_url + path,
+				data=json.dumps(body, separators=(",", ":")),
+				headers=headers,
+				timeout=TIMEOUT,
+				allow_redirects=False,
+			)
+		answer = response.json()
+	except (requests.RequestException, ValueError) as error:
+		raise unavailable(error) from error
+	if response.status_code not in (200, 201) or not isinstance(answer, dict):
+		raise unavailable()
+	transaction = answer.get("data")
+	if not isinstance(transaction, dict):
+		raise unavailable()
+	return transaction
+
+
+def cents(amount: Decimal) -> str:
+	return str(int(iyzico.money(amount) * MINOR_UNITS))
+
+
+def from_cents(cents_text) -> Decimal:
+	if not isinstance(cents_text, str) or not cents_text.isdigit():
+		raise mismatch()
+	try:
+		return iyzico.money(Decimal(cents_text) / MINOR_UNITS)
+	except InvalidOperation as error:
+		raise mismatch() from error
+
+
+def mismatch():
+	return iyzico.PaymentMismatchError(
+		frappe._("The payment answer does not match this payment.", context="press_tr")
+	)
+
+
+def transaction_body(name, request: PaymentRequest) -> dict:
+	"""One plan, one month, the price without tax. Paddle adds the tax of the buyer's country."""
+	return {
+		"items": [
+			{
+				"quantity": 1,
+				"price": {
+					"description": request.plan,
+					"name": request.plan,
+					"tax_mode": "external",
+					"unit_price": {"amount": cents(request.amount), "currency_code": CURRENCY},
+					"product": {"name": request.plan, "tax_category": TAX_CATEGORY},
+				},
+			}
+		],
+		"currency_code": CURRENCY,
+		"collection_mode": "automatic",
+		"custom_data": {"conversation_id": name, "team": request.team, "plan": request.plan},
+	}
+
+
+def checkout_address(transaction, name) -> tuple[str, str]:
+	"""The transaction id and the address of Paddle's own checkout page."""
+	transaction_id = transaction.get("id")
+	checkout = transaction.get("checkout")
+	address = checkout.get("url") if isinstance(checkout, dict) else None
+	custom = transaction.get("custom_data")
+	if (
+		not isinstance(transaction_id, str)
+		or not TRANSACTION_ID.fullmatch(transaction_id)
+		or not isinstance(custom, dict)
+		or custom.get("conversation_id") != name
+		or not isinstance(address, str)
+		or not address.startswith("https://")
+	):
+		raise mismatch()
+	return transaction_id, address
+
+
+class PaddleProvider(PaymentProvider):
+	"""Paddle's own checkout page takes the card. Paddle is the merchant of record."""
+
+	methods = frozenset({"card"})
+	currency = CURRENCY
+
+	def start_payment(self, request: PaymentRequest) -> dict:
+		settings()
+		filters = {"team": request.team, "idempotency_key": request.idempotency_key}
+		name = iyzico.find_payment(filters)
+		if name is None:
+			name = self.insert_record(request)
+		stored = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "amount")
+		stored_plan = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "plan") or None
+		if iyzico.money(stored) != iyzico.money(request.amount) or stored_plan != request.plan:
+			raise key_reused()
+		if frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "token"):
+			return iyzico.checkout_form(name)
+		# No transaction yet, or its answer was lost. Only the claim holder asks Paddle.
+		claim = iyzico.take_form_claim(name)
+		try:
+			transaction_id, address = checkout_address(
+				call_paddle(TRANSACTIONS_PATH, transaction_body(name, request)), name
+			)
+		except Exception:
+			iyzico.release_form_claim(name, claim)
+			raise
+		frappe.db.set_value(
+			iyzico.PAYMENT_DOCTYPE,
+			{"name": name, "form_claim": claim, "token": ["is", "not set"]},
+			{"token": transaction_id, "payment_page_url": address},
+		)
+		frappe.db.commit()
+		return iyzico.checkout_form(name)
+
+	def insert_record(self, request: PaymentRequest) -> str:
+		try:
+			# ignore-permissions: the caller takes the team from the session and the amount from the plan.
+			record = frappe.get_doc(
+				{
+					"doctype": iyzico.PAYMENT_DOCTYPE,
+					"team": request.team,
+					"idempotency_key": request.idempotency_key,
+					"amount": iyzico.money(request.amount),
+					"currency": CURRENCY,
+					"plan": request.plan,
+					"provider": self.name,
+					"status": PENDING,
+					"form_claim_until": iyzico.NO_CLAIM,
+				}
+			).insert(ignore_permissions=True)
+			# The record is kept before Paddle is called. No transaction stays open over the call.
+			frappe.db.commit()
+			return record.name
+		except frappe.DuplicateEntryError:
+			# Another tab inserted the same key first. Use its record.
+			frappe.db.rollback()
+			return iyzico.find_payment({"team": request.team, "idempotency_key": request.idempotency_key})
+
+	def payment_status(self, conversation_id: str) -> PaymentState:
+		"""Ask Paddle for the transaction. Only Paddle's own answer decides."""
+		transaction_id = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "token")
+		if not transaction_id:
+			return PaymentState(status=PENDING)
+		transaction = call_paddle(f"{TRANSACTIONS_PATH}/{transaction_id}")
+		custom = transaction.get("custom_data")
+		if (
+			transaction.get("id") != transaction_id
+			or not isinstance(custom, dict)
+			or custom.get("conversation_id") != conversation_id
+		):
+			raise mismatch()
+		status = transaction.get("status")
+		if status == "canceled":
+			return PaymentState(status=FAILED)
+		if status not in PAID_STATES:
+			return PaymentState(status=PENDING)
+		details = transaction.get("details")
+		totals = details.get("totals") if isinstance(details, dict) else None
+		# The subtotal less a discount from Paddle's page is the price without Paddle's tax.
+		# It must equal the price we asked for, so a discounted payment goes to "Review".
+		subtotal = None
+		if isinstance(totals, dict):
+			subtotal = from_cents(totals.get("subtotal")) - from_cents(totals.get("discount") or "0")
+		plan = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "plan")
+		return PaymentState(
+			status=SUCCESS,
+			amount=subtotal,
+			currency=transaction.get("currency_code"),
+			# A plan from another payment gives no payment id, so the payment goes to "Review".
+			payment_id=transaction_id if custom.get("plan") == plan else None,
+		)
+
+
+def read_signature(header) -> tuple[int, list[str]]:
+	"""Split ``ts=<seconds>;h1=<hex>`` into the time and the signatures."""
+	timestamp, signatures = None, []
+	for part in header.split(";") if isinstance(header, str) else ():
+		key, _sep, part_text = part.strip().partition("=")
+		if key == "ts" and part_text.isdigit():
+			timestamp = int(part_text)
+		elif key == "h1" and part_text:
+			signatures.append(part_text)
+	if timestamp is None or not signatures:
+		raise invalid_signature()
+	return timestamp, signatures
+
+
+def invalid_signature():
+	return iyzico.InvalidSignatureError(frappe._("The notification is not valid.", context="press_tr"))
+
+
+def read_notification(raw, header) -> dict:
+	"""Return the notification body only when Paddle's signature over the raw body is right."""
+	_api_key, secret, _base_url = settings()
+	timestamp, signatures = read_signature(header)
+	if abs(time.time() - timestamp) > SIGNATURE_MAX_AGE_SECONDS or not isinstance(raw, bytes):
+		raise invalid_signature()
+	expected = hmac.new(secret.encode(), f"{timestamp}:".encode() + raw, hashlib.sha256).hexdigest()
+	if not any(hmac.compare_digest(expected, signature) for signature in signatures):
+		raise invalid_signature()
+	try:
+		body = json.loads(raw)
+	except ValueError:
+		body = None
+	if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
+		raise invalid_signature()
+	return body
+
+
+def handle_notification(raw, header) -> dict:
+	"""Process one Paddle notification. A payment that already ended is not processed again."""
+	body = read_notification(raw, header)
+	if body.get("event_type") not in NOTICE_EVENTS:
+		return {"processed": False, "replayed": False}
+	transaction = body["data"]
+	custom = transaction.get("custom_data")
+	conversation_id = custom.get("conversation_id") if isinstance(custom, dict) else None
+	transaction_id = transaction.get("id")
+	name = None
+	if isinstance(conversation_id, str) and isinstance(transaction_id, str):
+		name = iyzico.find_payment({"name": conversation_id, "token": transaction_id, "provider": PROVIDER})
+	if not name:
+		raise iyzico.PaymentMismatchError(
+			frappe._("The notification does not match a payment.", context="press_tr")
+		)
+	if frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "status") in FINAL_STATES:
+		return {"processed": True, "replayed": True}
+	status = PaymentService.default().confirm(name)
+	return {"processed": True, "replayed": False, "status": status}

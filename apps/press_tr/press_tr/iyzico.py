@@ -383,9 +383,17 @@ def mark_processed(reference):
 		frappe.db.set_value(WEBHOOK_DOCTYPE, reference, "processed", 1)
 
 
-def send_receipt(user, amount, plan=None):
-	"""Queue the receipt. A plan payment calls it only after its right is open (CC-P174)."""
-	if plan:
+def send_receipt(user, amount, plan=None, currency=CURRENCY):
+	"""Queue the receipt. A plan payment calls it only after its right is open (CC-P174).
+
+	CC-P357: a Paddle payment is in US dollars. Paddle sends its own invoice with the tax.
+	"""
+	if plan and currency != CURRENCY:
+		subject = frappe._("Your plan is active", context="press_tr")
+		message = frappe._(
+			"We received your payment of {0} {1}. Your plan is active for one month.", context="press_tr"
+		).format(amount, currency)
+	elif plan:
 		subject = frappe._("Your plan is active", context="press_tr")
 		message = frappe._(
 			"We received your payment of {0} TRY. Your plan is active for one month.", context="press_tr"

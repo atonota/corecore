@@ -93,3 +93,38 @@ class PaymentMethodsAccessTests:
 		# A request that names another team is refused. The team comes only from the session.
 		with self.assertRaises(PermissionError):
 			self.list_methods(market="TR", team="team-b")
+
+
+class PaddleWebhookAccessTests:
+	"""CC-P357: access tests of the Paddle notification endpoint.
+
+	``tests/test_cc_p357.py`` runs these tests. Paddle calls the endpoint without a session, so
+	the ``Paddle-Signature`` header is the only proof of the caller.
+	"""
+
+	def test_paddle_webhook_guest_denied(self):
+		# A guest without Paddle's signature is refused before anything is read or written.
+		form = self.checkout()
+		self.fake.request.body = self.notification(form["conversation_id"])
+		self.fake.request.headers = {}
+
+		with self.assertRaises(self.iyzico.InvalidSignatureError):
+			self.billing.paddle_webhook()
+
+		self.assertEqual(self.payments()[form["conversation_id"]]["status"], "Pending")
+		self.assertEqual(self.periods(), {})
+
+	def test_paddle_webhook_foreign_data_denied(self):
+		# A signed notification that names another team's payment changes nothing.
+		form = self.checkout()
+		other = self.start(
+			key="7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", plan=self.PLAN, market="DE", method="card"
+		)
+		body = json.loads(self.notification(form["conversation_id"]))
+		body["data"]["custom_data"]["conversation_id"] = other["conversation_id"]
+
+		with self.assertRaises(self.iyzico.PaymentMismatchError):
+			self.post_webhook(json.dumps(body).encode())
+
+		self.assertEqual(self.periods(), {})
+		self.assertEqual(self.payments()[other["conversation_id"]]["status"], "Pending")

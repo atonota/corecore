@@ -12,6 +12,7 @@
     "apps/press_tr/press_tr/api/trial.py",
     "apps/press_tr/press_tr/hooks.py",
     "apps/press_tr/press_tr/iyzico.py",
+    "apps/press_tr/press_tr/paddle.py",
     "apps/press_tr/press_tr/press_identity/accounts.py",
     "apps/press_tr/press_tr/press_identity/anonymization.py",
     "apps/press_tr/press_tr/press_identity/custom/support_access.json",
@@ -59,8 +60,8 @@
     "apps/press_tr/press_tr/payment_providers.py",
     "apps/press_tr/press_tr/fake_payment_provider.py"
   ],
-  "sha256": "49af7cbddcb4e05df3a16c75d4e9826df2c4be9fa2e74df382c974dcb70d0f41",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P290: apps/press_tr/press_tr/api/billing.py list_payment_methods ucunu aldı. Uç team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. start_plan_checkout pazar ve yöntem alanlarını aldı. Kapalı yöntem kayıt yazılmadan 422 alır. İncelenen uç satırları 38, 53 ve 77 yerine 52, 67 ve 115 oldu. Yeni dosyalar payment_providers.py ve fake_payment_provider.py dört ignore_permissions satırı taşır. Sahte sağlayıcı yalnız allow_tests açık sitede çalışır. Gerekçeleri bulgu listesindedir. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
+  "sha256": "5bda2db1ea6cf9837f045447438a3dace91081475cbc48992dd31e552eeaaaf5",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P173, CC-P174, CC-P175, CC-P179 ve CC-P176. apps/press_tr/press_tr/api/billing.py plan ödemesini başlatma ve durum okuma uçlarını aldı. Satır 53 ve 77 team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. iyzico_webhook satırı 10'dan 38'e kaydı. apps/press_tr/press_tr/iyzico.py ödeme hakkı açılamazsa işlemi geri alır (CC-P174). Yeni Semgrep bulgusu yoktur; yalnız satırlar kaydı. 26 Aralık 2026, CC-P184 ana dalla birleşti: apps/press_tr/press_tr/api/identity.py list_identities e-posta ve kurum kimliklerini döndürür, organization_ids_by_user eklendi. İncelenen satırlar değişmedi. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P208 ana dalla birleşti: apps/press_tr/press_tr/hooks.py extend_doctype_class listesine Invoice satırını ekler. Yeni uç, izin yolu ya da Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P290: apps/press_tr/press_tr/api/billing.py list_payment_methods ucunu aldı. Uç team_admin() ile oturum, CSRF ve takım sahibi ya da yönetici denetimi yapar. start_plan_checkout pazar ve yöntem alanlarını aldı. Kapalı yöntem kayıt yazılmadan 422 alır. İncelenen uç satırları 38, 53 ve 77 yerine 52, 67 ve 115 oldu. Yeni dosyalar payment_providers.py ve fake_payment_provider.py dört ignore_permissions satırı taşır. Sahte sağlayıcı yalnız allow_tests açık sitede çalışır. Gerekçeleri bulgu listesindedir. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı. 26 Aralık 2026, CC-P357: apps/press_tr/press_tr/api/billing.py paddle_webhook ucunu aldı. Paddle bu uca oturum olmadan istek atar. Uç önce Paddle-Signature imzasını denetler. İmza yanlışsa ya da 300 saniyeden eskiyse 401 döner. Uç dakikada 600 istekle sınırlıdır. İncelenen uç satırları 52, 67, 105 ve 115 yerine 61, 91, 131 ve 141 oldu. Yeni uç satırı 76'dır. start_plan_checkout pazarı ekibin ülkesiyle karşılaştırır. Farklı pazar kayıt yazılmadan 422 alır. Yeni dosya paddle.py 216. satırda bir ignore_permissions satırı taşır. iyzico.py satırları makbuz değişikliği yüzünden kaydı. payment_providers.py satırları pazar denetimi yüzünden kaydı. Gerekçeler bulgu listesindedir. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -185,25 +186,31 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 52,
+      "line": 61,
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 67,
-      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details, amount, market and method fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key. CC-P290: the method must be open in the market before any record is written, otherwise 422 with the code PaymentMethodClosed."
+      "line": 76,
+      "reason": "CC-P357. Paddle calls this notification endpoint without a session. handle_notification first checks the Paddle-Signature header: HMAC-SHA256 with the site's Paddle notification secret over the signed time and the raw body. A wrong, missing or older than 300 seconds signature gets 401 before any record is read or written. The payment record must match the signed transaction id, the signed conversation_id and the provider name paddle, otherwise 422. The right opens only after Paddle's own server side transaction query says paid or completed with the stored amount and currency. A payment that already ended is not processed again. A per-IP rate limit of 600 calls a minute applies."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 115,
+      "line": 91,
+      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details, amount, market and method fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key. CC-P290: the method must be open in the market before any record is written, otherwise 422 with the code PaymentMethodClosed. CC-P357: the market must be the ISO code of the team's Country record; a team without a country pays only in TR. Another market gets 422 PaymentMarketMismatch before a record is written, so a team in Turkey or Russia cannot move its payment to Paddle. The Paddle price is the US dollar price of the Site Plan record."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 141,
       "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the conversation_id field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The payment is looked up by name and the session team together, so a payment of another team is not found. The call only reads."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 105,
+      "line": 131,
       "reason": "CC-P290. team_admin() requires a signed-in human identity, a matching CSRF token and only the market field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The call only reads the press_tr setting file config/payment_methods.json and returns no team data."
     },
     {
@@ -269,19 +276,19 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 423,
+      "line": 431,
       "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 437,
+      "line": 445,
       "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount, currency or plan basket; no credit and no plan period is written (AJA-1753, CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 456,
+      "line": 464,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {
@@ -401,20 +408,26 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/payment_providers.py",
-      "line": 264,
+      "line": 313,
       "reason": "CC-P290. PaymentService.apply holds the row lock of the payment record and marks it Failed only after the provider's own server side answer said Failed. A final record never changes again. The user sends no field of the record."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/payment_providers.py",
-      "line": 278,
+      "line": 327,
       "reason": "CC-P290. PaymentService.apply holds the row lock of the payment record and moves it to Review when the provider's answer has another amount or currency or no payment id. The team gets nothing and an operator checks the record."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/payment_providers.py",
-      "line": 292,
+      "line": 341,
       "reason": "CC-P290. PaymentService.apply holds the row lock of the payment record and settles it only after the provider's answer matched the stored amount and currency. The plan period is unique per payment record and payment id, so the right is written once."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/paddle.py",
+      "line": 216,
+      "reason": "CC-P357. PaddleProvider.insert_record writes one PTR Iyzico Payment Record per team and Idempotency-Key before Paddle is called. start_plan_checkout reaches it only after team_admin(): the team comes from the session and the US dollar amount from the Site Plan record. The user picks no document."
     }
   ],
   "additionalReviews": [
