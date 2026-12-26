@@ -57,6 +57,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.activity_feed.list_events",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P280 record activity (contracts/platform_core-access.openapi.yaml). No frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_record_link",
       "methods": [
         "POST"

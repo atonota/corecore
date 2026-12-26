@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "8859f8541d68b764987b56aef12d9661a29bcaaa1f0082f67a574e4a1d679089",
+      "reviewNote": "26 Aralık 2026 Cumartesi günü CC-P280 için 66 bulguyu karşılaştırdım. customers.py dosyasında iki satır numarası değişti. Yeni bulgu yok.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -634,13 +634,13 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 57,
+          "line": 59,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 106,
+          "line": 108,
           "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
         },
         {
