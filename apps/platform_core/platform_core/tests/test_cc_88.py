@@ -635,10 +635,12 @@ class _CC88SiteSandbox:
 		stack.enter_context(
 			patch.object(
 				list_export_mod,
-				"build_csv_response",
-				lambda rows, filename: self.exported_tables.append((rows, filename)),
+				"send_csv_file",
+				lambda rows, filename, _layout: self.exported_tables.append((rows, filename)),
 			)
 		)
+		# The region of the file layout has its own test (CC-P276).
+		stack.enter_context(patch.object(list_export_mod, "user_region", lambda account: None))
 		return stack
 
 
