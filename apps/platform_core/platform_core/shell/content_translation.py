@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Site-local translations for authorized text fields."""
 
 import hashlib

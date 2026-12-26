@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Translations are addressed by the canonical source and language, never by free text."""
 
 import hashlib

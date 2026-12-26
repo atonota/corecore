@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Field translations use the source document's permissions and current value."""
 
 from unittest.mock import patch
