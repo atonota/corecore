@@ -173,6 +173,12 @@ def invite_user(
 	last_name: object = None,
 	dry_run: object = None,
 	preview_digest: object = None,
+	*,
+	second_last_name: object = None,
+	title: object = None,
+	pronunciation: object = None,
+	language: object = None,
+	name_order: object = None,
 ) -> dict:
 	"""Previews or runs the invitation of a person into this tenant (G-16, G-79, G-98).
 
@@ -180,8 +186,30 @@ def invite_user(
 	Too many requests of one user in a short time get 429.
 	"""
 	user_admin.require_manager()
-	_only("email", "first_name", "last_name", "dry_run", "preview_digest")
-	return user_admin.invite_user(email, first_name, last_name, dry_run, preview_digest)
+	_only(
+		"email",
+		"first_name",
+		"last_name",
+		"dry_run",
+		"preview_digest",
+		"second_last_name",
+		"title",
+		"pronunciation",
+		"language",
+		"name_order",
+	)
+	return user_admin.invite_user(
+		email,
+		first_name,
+		last_name,
+		dry_run,
+		preview_digest,
+		second_last_name=second_last_name,
+		title=title,
+		pronunciation=pronunciation,
+		language=language,
+		name_order=name_order,
+	)
 
 
 # --- company address of an application (CC-69). Only the “System Manager” calls it. ---

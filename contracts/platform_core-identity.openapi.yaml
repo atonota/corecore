@@ -3460,6 +3460,15 @@ paths:
                 email: {type: string, maxLength: 254}
                 first_name: {type: string, maxLength: 150}
                 last_name: {type: string, maxLength: 150}
+                second_last_name: {type: string, maxLength: 150}
+                title: {type: string, maxLength: 150}
+                pronunciation: {type: string, maxLength: 150, description: Reading of the name, separate from its spelling.}
+                language: {type: string, maxLength: 150, description: Language tag. Defaults to the request language.}
+                name_order:
+                  type: string
+                  enum: [auto, given_first, family_first]
+                  default: auto
+                  description: Automatic order puts family names first for ja, zh, ko and hu.
                 dry_run:
                   type: boolean
                   description: true for the preview, false for the run. The field must be written.
@@ -3478,9 +3487,12 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [dry_run, subject, previews]
+                    required: [dry_run, subject, previews, display_name]
                     properties:
                       dry_run: {type: boolean}
+                      display_name:
+                        type: string
+                        description: Title and ordered nonempty name parts. Empty when no name was provided.
                       subject:
                         type: [string, "null"]
                         description: The Keycloak id of the user. Null in a preview when the user does not exist yet.

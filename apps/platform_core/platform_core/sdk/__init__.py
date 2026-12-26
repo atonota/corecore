@@ -6,6 +6,8 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from platform_core.sdk.person_name import PersonName as PersonName
+
 
 @dataclass(frozen=True, slots=True)
 class Extension:

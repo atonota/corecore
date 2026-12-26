@@ -402,12 +402,21 @@ class _Api:
         email = _text(payload, "email", required=True, max_length=254)
         organization_id = _text(payload, "organization_id", required=True)
         first_name, last_name = _text(payload, "first_name"), _text(payload, "last_name")
+        name_fields = {
+            field: _text(payload, field)
+            for field in ("second_last_name", "title", "pronunciation", "language", "name_order")
+            if field in payload
+        }
+        if name_fields.get("name_order", "auto") not in ("auto", "given_first", "family_first"):
+            raise _BadRequest
+        # Keycloak has one family-name field. Keep both surnames in their original order.
+        family = " ".join(filter(None, (last_name, name_fields.get("second_last_name"))))
         if not _EMAIL.fullmatch(email) or not RESOURCE_ID.fullmatch(organization_id):
             raise _BadRequest
         digest = None if dry_run else self._approved_digest("invite_user", payload, azp)
         keycloak = self._app.keycloak
         self._require_own_organization(azp, organization_id)
-        preview = keycloak.invite_user(email, first_name, last_name, organization_id, dry_run=True)
+        preview = keycloak.invite_user(email, first_name, family, organization_id, dry_run=True)
         previews = [item.to_dict() for item in preview.previews]
         # The digest also covers the request fields: one invitation's approval does not fit another.
         # It is keyed, so it cannot be used to test a guessed e-mail.
@@ -416,6 +425,7 @@ class _Api:
                 "email": email.lower(),
                 "first_name": first_name,
                 "last_name": last_name,
+                **name_fields,
                 "organization_id": organization_id,
                 "previews": previews,
             }
@@ -429,7 +439,7 @@ class _Api:
         # The approval and the journal are written together. A crash after this line leaves
         # the operation on record, so the spent approval is never the only trace.
         self._claim("invite_user", payload, azp, digest, (organization_id, [item.operation for item in preview.previews]))
-        return self._run_invitation(payload, azp, email, first_name, last_name, organization_id, preview)
+        return self._run_invitation(payload, azp, email, first_name, family, organization_id, preview)
 
     def _run_invitation(
         self,
