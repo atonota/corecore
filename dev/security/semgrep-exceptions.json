@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "dcfd227baab73ed582d97aeedba7f0c1e5ada610d4a459064a2b58221b750f8e",
-      "reviewNote": "26 Aralık 2026 Cumartesi günü CC-P278 için değişen dosyaları inceledim. identity/user_admin.py dosyasına sdk.idn içe aktarma satırı eklendi. Kayıtlı ignore-permissions satırı 258'den 259'a kaydı. Kontrol ve kod aynı kaldı. provisioning.py, domain_ownership.py, notification_email.py ve sdk/idn.py dosyalarında yeni Semgrep bulgusu yoktur.",
+      "sha256": "1c09a91898ded40ef441c19331744b2f747267fcc2f03bcb57949744576db022",
+      "reviewNote": "26 Aralık 2026 Cumartesi günü CC-P278 için değişen dosyaları inceledim. identity/user_admin.py dosyasına sdk.idn içe aktarma satırı eklendi. Kayıtlı ignore-permissions satırı 258'den 259'a kaydı. Kontrol ve kod aynı kaldı. Öteki değişen dosyalarda yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
