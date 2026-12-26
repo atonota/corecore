@@ -10,6 +10,11 @@
     "source": "docs/evidence/site-ledger-e78ba766.md"
   },
   {
+    "package": "idna",
+    "license": "BSD-3-Clause",
+    "source": "https://pypi.org/pypi/idna/3.7/json"
+  },
+  {
     "package": "maven:org.jboss.logging:jboss-logging",
     "license": "Apache-2.0",
     "source": "https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.6.1.Final/jboss-logging-3.6.1.Final.pom"

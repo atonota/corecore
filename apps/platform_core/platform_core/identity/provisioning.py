@@ -23,6 +23,7 @@ from platform_core.identity.exceptions import (
 	InvalidInput,
 	UnknownIssuer,
 )
+from platform_core.sdk import idn
 
 LINK = "PLT Identity Link"
 WEBSITE_USER = "Website User"
@@ -203,10 +204,30 @@ def _email(value: object) -> str:
 		frappe.throw(
 			_("Field {0} is required.", context="platform_core.identity").format("email"), InvalidInput
 		)
-	email = value.strip().lower()
+	email = normalize_user_email(value)
 	if validate_email_address(email) != email:
 		frappe.throw(_("E-mail address is not valid.", context="platform_core.identity"), InvalidInput)
 	return email
+
+
+def normalize_user_email(raw_email: str) -> str:
+	"""CC-P278: the stored form of a user's address, with the domain in Punycode (IDNA2008).
+
+	A Frappe user account needs an ASCII local part. An address that needs SMTPUTF8 is refused here.
+	"""
+	try:
+		address = idn.parse_email(raw_email)
+	except idn.InvalidEmailError:
+		frappe.throw(_("E-mail address is not valid.", context="platform_core.identity"), InvalidInput)
+	if address.smtputf8:
+		frappe.throw(
+			_(
+				"This e-mail address needs SMTPUTF8. A user account needs a local part in ASCII letters.",
+				context="platform_core.identity",
+			),
+			InvalidInput,
+		)
+	return f"{address.local.lower()}@{address.domain}"
 
 
 def _bool(data: dict, field: str, default: bool | None = None) -> bool:

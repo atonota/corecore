@@ -1573,3 +1573,5 @@ Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,pl
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+This e-mail address needs SMTPUTF8. A user account needs a local part in ASCII letters.,Bu e-posta adresi SMTPUTF8 ister. Kullanıcı hesabında @ işaretinden önceki kısım yalnız İngilizce harflerden oluşmalıdır.,platform_core.identity
+The mail server does not support SMTPUTF8. The e-mail to {0} was not sent.,Posta sunucusu SMTPUTF8 desteklemiyor. {0} adresine e-posta gönderilmedi.,platform_core.notification

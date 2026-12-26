@@ -13,15 +13,24 @@ The sender's language never chooses the email language.
 
 One event sends one email. The caller names the event with `event_key`. The event key and the
 recipient give a fixed Message-Id. When the Email Queue already holds that Message-Id, nothing is sent.
+
+CC-P278: the recipient's domain is converted to Punycode with IDNA2008 before it is queued. A local
+part with a letter outside ASCII needs SMTPUTF8 (RFC 6531). Frappe's Email Queue never asks the
+server for SMTPUTF8, so such an address goes through `SmtpUtf8Mailer`. That mailer uses the outgoing
+Email Account of the site. When the server does not offer SMTPUTF8, sending stops with
+`SmtpUtf8Unsupported` and nothing is sent.
 """
 
 import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from email.message import EmailMessage
+from email.policy import SMTPUTF8 as SMTPUTF8_POLICY
 
 import frappe
 
+from platform_core.sdk import idn
 from platform_core.text_direction import with_root_direction
 
 # Copy of contracts/locales.json. The app is installed without that folder.
@@ -316,12 +325,76 @@ class FrappeInAppChannel:
 		return True
 
 
+class SmtpUtf8Unsupported(frappe.ValidationError):
+	"""The recipient needs SMTPUTF8 and the outgoing mail server does not offer it."""
+
+
+# One SMTPUTF8 delivery is sent once. The key lives as long as a notification can be retried.
+SMTPUTF8_SENT_KEY = "platform_core:smtputf8_sent:"
+SMTPUTF8_SENT_TTL = 7 * 24 * 60 * 60
+
+
+class SmtpUtf8Mailer:
+	"""Sends one e-mail with the SMTPUTF8 option over the session of a Frappe SMTP server.
+
+	`server` has the `session` of `frappe.email.smtp.SMTPServer`: an smtplib session after EHLO.
+	`sent` keeps the delivery ids already sent, like `frappe.cache`.
+	"""
+
+	def __init__(self, *, server, sender: str, sent, from_header: str | None = None):
+		self._server = server
+		self._sender = sender
+		self._from_header = from_header or sender
+		self._sent = sent
+
+	@classmethod
+	def for_outgoing_account(cls) -> "SmtpUtf8Mailer":
+		from frappe.email.doctype.email_account.email_account import EmailAccount
+
+		account = EmailAccount.find_outgoing(_raise_error=True)
+		return cls(
+			server=account.get_smtp_server(),
+			sender=account.email_id,
+			from_header=account.default_sender,
+			sent=frappe.cache,
+		)
+
+	def deliver(
+		self, *, recipient: idn.EmailAddress, delivery_id: str, subject: str, html: str, locale: str
+	) -> bool:
+		key = SMTPUTF8_SENT_KEY + delivery_id
+		if self._sent.get_value(key):
+			return False
+		session = self._server.session
+		try:
+			options = idn.smtp_mail_options([recipient, idn.parse_email(self._sender)], session)
+		except idn.SmtpUtf8NotSupportedError:
+			frappe.throw(
+				frappe._(
+					"The mail server does not support SMTPUTF8. The e-mail to {0} was not sent.",
+					context=TRANSLATION_CONTEXT,
+				).format(recipient.display),
+				SmtpUtf8Unsupported,
+			)
+		message = EmailMessage(policy=SMTPUTF8_POLICY)
+		message["From"] = self._from_header
+		message["To"] = recipient.address
+		message["Subject"] = subject
+		message["Message-ID"] = f"<{delivery_id}>"
+		message["Content-Language"] = locale
+		message.set_content(html, subtype="html")
+		session.sendmail(self._sender, [recipient.address], message.as_bytes(), mail_options=options)
+		self._sent.set_value(key, 1, expires_in_sec=SMTPUTF8_SENT_TTL)
+		return True
+
+
 class FrappeEmailChannel:
 	"""Queue a localized notification email in Frappe's Email Queue."""
 
-	def __init__(self, db, sendmail):
+	def __init__(self, db, sendmail, utf8_mailer: SmtpUtf8Mailer | None = None):
 		self._db = db
 		self._sendmail = sendmail
+		self._utf8_mailer = utf8_mailer
 
 	def deliver(
 		self,
@@ -335,15 +408,31 @@ class FrappeEmailChannel:
 	) -> bool:
 		if self._db.exists("Email Queue", {"message_id": delivery_id}):
 			return False
+		# CC-P278-A: a recipient domain goes to the mail server in Punycode.
+		address = _email_address(recipient)
+		body = with_root_direction(message, locale)
+		if address is not None and address.smtputf8:
+			mailer = self._utf8_mailer or SmtpUtf8Mailer.for_outgoing_account()
+			return mailer.deliver(
+				recipient=address, delivery_id=delivery_id, subject=subject, html=body, locale=locale
+			)
 		self._sendmail(
-			recipients=[recipient],
+			recipients=[address.address if address is not None else recipient],
 			subject=subject,
 			# CC-P275: the root of the body carries the direction of the email language.
-			message=with_root_direction(message, locale),
+			message=body,
 			message_id=delivery_id,
 			email_headers={"Content-Language": locale},
 		)
 		return True
+
+
+def _email_address(recipient: str) -> idn.EmailAddress | None:
+	"""The parsed address, or None for a value that is not an address. Frappe then checks it."""
+	try:
+		return idn.parse_email(recipient)
+	except idn.InvalidEmailError:
+		return None
 
 
 class FrappeJobQueue:

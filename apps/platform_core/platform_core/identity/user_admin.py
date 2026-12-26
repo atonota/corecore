@@ -42,6 +42,7 @@ from platform_core.identity.exceptions import (
 )
 from platform_core.identity.login_accounts import _TRANSPORT_ERRORS, _identity_sync_origin, _send
 from platform_core.identity.service_client import identity_sync_bearer, invalidate_identity_sync_bearer
+from platform_core.sdk import idn
 
 LINK = "PLT Identity Link"
 WEBSITE_USER = "Website User"
@@ -397,8 +398,15 @@ def invite_user(
 	require_manager()
 	if not isinstance(email, str) or len(email) > MAX_EMAIL or not _EMAIL.fullmatch(email.strip()):
 		frappe.throw(_("email must be an e-mail address.", context="platform_core.identity"), InvalidInput)
-	email = email.strip().lower()
-	if not validate_email_address(email):
+	# CC-P278: the domain is stored in Punycode (IDNA2008). A user account needs an ASCII local part.
+	try:
+		address = idn.parse_email(email)
+	except idn.InvalidEmailError:
+		address = None
+	if address is None or address.smtputf8:
+		frappe.throw(_("email must be an e-mail address.", context="platform_core.identity"), InvalidInput)
+	email = f"{address.local.lower()}@{address.domain}"
+	if validate_email_address(email) != email:
 		frappe.throw(_("email must be an e-mail address.", context="platform_core.identity"), InvalidInput)
 	run = not _flag(dry_run)
 	if run and (not isinstance(preview_digest, str) or not _DIGEST.fullmatch(preview_digest)):

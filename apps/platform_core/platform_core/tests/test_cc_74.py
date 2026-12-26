@@ -216,7 +216,7 @@ class DomainOwnershipTest(DomainSiteCase):
 		self.now += timedelta(hours=1)
 		binding = self.endpoints.confirm_domain_verification(domain=DOMAIN)
 
-		self.assertEqual(binding, {"domain": DOMAIN, "bound": True})
+		self.assertEqual(binding, {"domain": DOMAIN, "display_domain": DOMAIN, "bound": True})
 		self.assertEqual(self.sites.config("site-a")["domains"], [DOMAIN])
 		self.assertTrue(self.opens(DOMAIN, "site-a"))
 		# The domain belongs to site A only. Site B keeps its own domain.

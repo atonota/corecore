@@ -57,6 +57,7 @@ paths:
               example:
                 message:
                   domain: www.sirket.example.test
+                  display_domain: www.sirket.example.test
                   bound: false
                   record_type: TXT
                   record_name: _corecore-challenge.www.sirket.example.test
@@ -105,6 +106,7 @@ paths:
               example:
                 message:
                   domain: www.sirket.example.test
+                  display_domain: www.sirket.example.test
                   bound: true
         '400':
           $ref: '#/components/responses/DomainNotAllowed'
@@ -161,15 +163,21 @@ components:
         domain:
           type: string
           maxLength: 254
-          description: Public DNS name with at least two labels. Case and one trailing dot are ignored.
+          description: |
+            Public DNS name with at least two labels. Case and one trailing dot are ignored.
+            A name with letters outside ASCII is converted with IDNA2008 (CC-P278).
+            For example `şirket.com.tr` becomes `xn--irket-idb.com.tr`.
     Challenge:
       type: object
-      required: [domain, bound, record_type, record_name, record_value, expires_at]
+      required: [domain, display_domain, bound, record_type, record_name, record_value, expires_at]
       additionalProperties: false
       properties:
         domain:
           type: string
-          description: The domain in lower case.
+          description: The stored domain in lower case. A name outside ASCII is in Punycode (IDNA2008).
+        display_domain:
+          type: string
+          description: The same domain in Unicode, for people to read. For example `şirket.com.tr`.
         bound:
           type: boolean
           const: false
@@ -188,11 +196,15 @@ components:
           description: The value is stale from this moment, 24 hours after the request.
     Binding:
       type: object
-      required: [domain, bound]
+      required: [domain, display_domain, bound]
       additionalProperties: false
       properties:
         domain:
           type: string
+          description: The stored domain in lower case. A name outside ASCII is in Punycode (IDNA2008).
+        display_domain:
+          type: string
+          description: The same domain in Unicode, for people to read.
         bound:
           type: boolean
           const: true

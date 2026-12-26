@@ -18,6 +18,9 @@ dependencies = [
     "PyPika @ git+https://github.com/frappe/pypika@7ef6e40215d46cd531e8c4e58650b84c11abbd04",
     "redis~=7.1.0",
     "requests~=2.33.0",
+    # CC-P278: IDNA2008 for domain names and e-mail addresses (BSD-3-Clause).
+    # requests installs it. The Frappe 16.55 image holds idna 3.20. See docs/decisions/0033-idna2008.md.
+    "idna>=3.7,<4",
     "urllib3>=2.2.0,<3",
     "Werkzeug~=3.1.9",
 ]

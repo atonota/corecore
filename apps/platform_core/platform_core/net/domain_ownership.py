@@ -19,6 +19,10 @@ moment, the router serves neither of them. The safe answer wins.
 The TXT record is read through a DNS-over-HTTPS service (JSON API, RFC 8484 style). The server
 owner pins it in `domain_verification_resolver` of site_config.json. A tenant cannot change it.
 Redirects are off. The domain is only a query parameter, never the host that is called.
+
+CC-P278: a domain with letters outside ASCII is converted with IDNA2008 (`sdk.idn`). The site stores
+the Punycode form, for example "xn--irket-idb.com.tr". Each answer also gives `display_domain`, the
+Unicode form "şirket.com.tr", for people to read.
 """
 
 import hmac
@@ -34,6 +38,7 @@ from frappe import _
 from frappe.installer import update_site_config
 
 from platform_core.net import site_routing
+from platform_core.sdk import idn
 
 RECORD_PREFIX = "_corecore-challenge"
 VALUE_PREFIX = "corecore-domain-verification="
@@ -93,10 +98,14 @@ def require_admin() -> None:
 
 
 def check_domain(raw: object) -> str:
-	"""A public DNS name with at least two labels, in lower case. Ports, IPs and wildcards are refused."""
-	text = raw.strip().lower() if isinstance(raw, str) else ""
-	if text.endswith("."):
-		text = text[:-1]
+	"""A public DNS name with at least two labels, in Punycode and lower case (IDNA2008).
+
+	Ports, IPs, wildcards and names that IDNA2008 refuses are refused.
+	"""
+	try:
+		text = idn.to_ascii_domain(raw)
+	except idn.InvalidDomainError:
+		text = ""
 	labels = text.split(".")
 	refused = (
 		not text
@@ -114,6 +123,11 @@ def check_domain(raw: object) -> str:
 	if refused:
 		frappe.throw(_("Enter a public domain name.", context="platform_core.net"), DomainNotAllowed)
 	return text
+
+
+def display_domain(domain: str) -> str:
+	"""The Unicode form of a stored Punycode domain, for people to read."""
+	return idn.to_unicode_domain(domain)
 
 
 class CacheChallengeStore:
@@ -232,14 +246,13 @@ class DomainOwnership:
 	def request(self, raw_domain: object) -> dict:
 		domain = check_domain(raw_domain)
 		if domain in self._binder.bound():
-			return {"domain": domain, "bound": True}
+			return _answer(domain, bound=True)
 		self._refuse_taken(domain)
 		expires_at = self._clock() + self._ttl
 		token = self._new_token()
 		self._store.put(domain, {"token": token, "expires_at": expires_at.isoformat()}, self._ttl)
 		return {
-			"domain": domain,
-			"bound": False,
+			**_answer(domain, bound=False),
 			"record_type": "TXT",
 			"record_name": record_name(domain),
 			"record_value": VALUE_PREFIX + token,
@@ -250,7 +263,7 @@ class DomainOwnership:
 		domain = check_domain(raw_domain)
 		if domain in self._binder.bound():
 			self._store.delete(domain)
-			return {"domain": domain, "bound": True}
+			return _answer(domain, bound=True)
 		self._refuse_taken(domain)
 		expected = self._current_value(domain)
 		try:
@@ -272,7 +285,7 @@ class DomainOwnership:
 			)
 		self._binder.bind(domain)
 		self._store.delete(domain)
-		return {"domain": domain, "bound": True}
+		return _answer(domain, bound=True)
 
 	def _current_value(self, domain: str) -> str:
 		challenge = self._store.get(domain) or {}
@@ -293,6 +306,10 @@ class DomainOwnership:
 	def _refuse_taken(self, domain: str) -> None:
 		if self._binder.taken_elsewhere(domain):
 			frappe.throw(_("This domain belongs to another site.", context="platform_core.net"), DomainTaken)
+
+
+def _answer(domain: str, *, bound: bool) -> dict:
+	return {"domain": domain, "display_domain": display_domain(domain), "bound": bound}
 
 
 def record_name(domain: str) -> str:
