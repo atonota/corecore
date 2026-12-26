@@ -4,7 +4,8 @@
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import NAMESPACE_URL, uuid5
-from xml.etree import ElementTree
+
+from lxml import etree
 
 from press_tr import gib_ubl
 
@@ -67,7 +68,7 @@ class DirectProvider:
 		self.client.reserve()
 		response = self.client.submit(document.kind, signed, document.ettn)
 		invoice.db_set({"gib_response": response.decode()})
-		result = ElementTree.fromstring(response)
+		result = etree.fromstring(response, etree.XMLParser(resolve_entities=False, no_network=True))
 		if result.findtext("Status") != "Approved" or result.findtext("Number") != number:
 			self.log(title="Check the GIB response", message=invoice.name)
 			return signed

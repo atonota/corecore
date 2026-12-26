@@ -91,6 +91,11 @@ class InvoiceSchemaTest(unittest.TestCase):
 		self.assertEqual(
 			names,
 			[
+				"gib_state",
+				"gib_number",
+				"gib_ettn",
+				"gib_response",
+				"gib_xml",
 				"try_exchange_rate",
 				"try_exchange_rate_date",
 				"try_exchange_rate_source",
