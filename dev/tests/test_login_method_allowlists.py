@@ -164,6 +164,9 @@ EXPECTED = {
     "press_tr.api.billing.record_e_invoice_result": TENANT,
     # CC-P212: a team owner or admin downloads the approved e-invoice PDF.
     "press_tr.api.billing.download_e_invoice_pdf": PANEL,
+    # CC-P206: a team owner or admin lists and removes the team's stored cards.
+    "press_tr.api.billing.list_stored_cards": PANEL,
+    "press_tr.api.billing.delete_stored_card": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,

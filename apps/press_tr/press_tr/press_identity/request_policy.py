@@ -116,6 +116,9 @@ CUSTOMER_METHODS = (
 	"press_tr.api.billing.get_checkout_status",
 	# CC-P212: a team owner or admin downloads the approved e-invoice PDF of an own invoice.
 	"press_tr.api.billing.download_e_invoice_pdf",
+	# CC-P206: a team owner or admin lists and removes the team's stored cards.
+	"press_tr.api.billing.list_stored_cards",
+	"press_tr.api.billing.delete_stored_card",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -148,6 +151,9 @@ PUBLIC_NAMES = {
 	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
 	# CC-P212: in CUSTOMER_METHODS.
 	"billing.invoice_pdf": "press_tr.api.billing.download_e_invoice_pdf",
+	# CC-P206: both are in CUSTOMER_METHODS.
+	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 }
 
 

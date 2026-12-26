@@ -34,8 +34,8 @@ PANEL_SETTING = "platform_panel_url"
 # The iyzico fields the panel may send. The server sets the price, the currency and the basket.
 DETAIL_FIELDS = ("buyer", "shippingAddress", "billingAddress", "callbackUrl")
 # The panel field "amount" is accepted and ignored, so an old panel gets the plan price, not 403.
-# CC-P214: the box of the three contract texts and the separate marketing box.
-CHECKOUT_FIELDS = {"plan", "details", "amount", "terms_accepted", "marketing_consent"}
+# CC-P214: the box of the three contract texts and the separate marketing box. CC-P206: the card storage choice.
+CHECKOUT_FIELDS = {"plan", "details", "amount", "terms_accepted", "marketing_consent", "store_card"}
 CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
 # The panel asks for the status until the payment ends.
@@ -44,6 +44,9 @@ STATUS_LIMIT_SECONDS = 3600
 INVOICE_PDF_FIELDS = {"invoice"}
 PDF_LIMIT = 120
 PDF_LIMIT_SECONDS = 3600
+CARD_LIST_LIMIT = 120
+CARD_DELETE_LIMIT = 30
+CARD_LIMIT_SECONDS = 3600
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -62,13 +65,16 @@ def iyzico_webhook():
 
 
 @frappe.whitelist(methods=["POST"])
-def start_plan_checkout(plan: str, details=None, amount=None, terms_accepted=None, marketing_consent=None) -> dict:
-	"""CC-P173: open the iyzico form for one paid plan of the caller's own team.
+def start_plan_checkout(
+	plan: str, details=None, amount=None, terms_accepted=None, marketing_consent=None, store_card: bool = True
+) -> dict:
+	"""CC-P173, CC-P206: open the iyzico form for one paid plan of the caller's own team.
 
 	The team comes from the session. ``amount`` is ignored: the price is the "Site Plan" price.
 	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and
 	iyzico is not called. The team record keeps the version, the moment and the IP address of each
 	text. ``marketing_consent`` is the separate marketing box. A missing box is kept as no.
+	``store_card`` opens the form with iyzico's card storage option by default.
 	"""
 	# The team check needs Press. A late import keeps the iyzico notification free of it.
 	from press_tr.press_identity.customer import limit_user_requests, team_admin
@@ -79,6 +85,10 @@ def start_plan_checkout(plan: str, details=None, amount=None, terms_accepted=Non
 	if not isinstance(key, str) or not iyzico.IDEMPOTENCY_KEY.fullmatch(key):
 		raise iyzico.IdempotencyKeyMissingError(
 			frappe._("Something went wrong. Reload the page.", context="press_tr")
+		)
+	if not isinstance(store_card, bool):
+		raise iyzico.PaymentMismatchError(
+			frappe._("The payment details are not valid.", context="press_tr")
 		)
 	price = plan_price(plan)
 	existing = iyzico.find_payment({"team": team.name, "idempotency_key": key})
@@ -91,6 +101,7 @@ def start_plan_checkout(plan: str, details=None, amount=None, terms_accepted=Non
 		price,
 		details=checkout_details(details),
 		plan=plan,
+		store_card=store_card,
 		terms_accepted=terms_accepted,
 		marketing_consent=marketing_consent,
 	)
@@ -115,6 +126,26 @@ def get_checkout_status(conversation_id: str) -> dict:
 		"amount": str(iyzico.money(frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "amount"))),
 		"currency": frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "currency"),
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def list_stored_cards() -> dict:
+	"""CC-P206: list the stored card identifiers of the caller's own team without exposing keys."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team = team_admin(set())
+	limit_user_requests("press_tr.api.billing.list_stored_cards", CARD_LIST_LIMIT, CARD_LIMIT_SECONDS)
+	return {"cards": iyzico.StoredCards().list_for_team(team.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_stored_card(card: str) -> dict:
+	"""CC-P206: remove one stored card of the caller's own team at iyzico and in Press."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team = team_admin({"card"})
+	limit_user_requests("press_tr.api.billing.delete_stored_card", CARD_DELETE_LIMIT, CARD_LIMIT_SECONDS)
+	return iyzico.StoredCards().delete(team.name, card)
 
 
 def plan_price(plan) -> Decimal:

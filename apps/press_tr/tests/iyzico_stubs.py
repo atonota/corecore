@@ -36,6 +36,7 @@ TERMS_CONF = {
 # Unique indexes the real DocTypes declare. The name is always unique.
 UNIQUE_INDEXES = {
 	"PTR Iyzico Payment Record": (("team", "idempotency_key"), ("token",)),
+	"PTR Iyzico Stored Card": (("card_token",),),
 	"PTR Subscription Period": (("payment_record",), ("payment_id",)),
 }
 
@@ -210,18 +211,27 @@ class FakeFrappe:
 			"remark": remark,
 		}
 
-	def get_value(self, doctype, filters, field, for_update=False):
+	def get_value(self, doctype, filters, field, as_dict=False, for_update=False):
 		rows = self.records.get(doctype, {})
 		if isinstance(filters, str):
+			matched_name = filters if filters in rows else None
 			row = rows.get(filters)
 		else:
-			found = [row for name, row in rows.items() if self._matches(name, row, filters)]
-			row = found[0] if found else None
+			found = [(name, row) for name, row in rows.items() if self._matches(name, row, filters)]
+			matched_name, row = found[0] if found else (None, None)
 		if row is None:
 			return None
-		if isinstance(field, list):
-			return tuple(row.get(key) for key in field)
-		return row.get(field)
+		if isinstance(field, (list, tuple)):
+			picked = {key: (matched_name if key == "name" else row.get(key)) for key in field}
+			return picked if as_dict else tuple(picked[key] for key in field)
+		picked_value = matched_name if field == "name" else row.get(field)
+		return {field: picked_value} if as_dict else picked_value
+
+	def delete_doc(self, doctype, name, ignore_permissions=False, delete_permanently=False):
+		rows = self.records.get(doctype, {})
+		if name not in rows:
+			raise FakeDoesNotExistError(f"{doctype} {name}")
+		del rows[name]
 
 	def set_value(self, doctype, name, field, new_value=None, update_modified=True):
 		"""Like Frappe: a dict ``name`` is the filter of one UPDATE statement, a dict ``field`` sets
@@ -277,6 +287,7 @@ class FakeFrappe:
 		frappe.only_for = self.only_for
 		frappe.get_all = self.get_all
 		frappe.get_doc = self.get_doc
+		frappe.delete_doc = self.delete_doc
 		frappe.get_conf = lambda: SimpleNamespace(**self.conf)
 		frappe.conf = SimpleNamespace(**self.conf)
 		frappe.sendmail = self.sendmail
@@ -333,13 +344,18 @@ class FakeIyzico:
 	RequestException = FakeTimeout
 	INITIALIZE = "/payment/iyzipos/checkoutform/initialize/auth/ecom"
 	RETRIEVE = "/payment/iyzipos/checkoutform/auth/ecom/detail"
+	CARD_STORAGE = "/cardstorage/card"
 
 	def __init__(self, base_url):
 		self.base_url = base_url
 		self.forms = {}
+		self.stored_cards = {}
 		self.calls = []
+		self.delete_calls = []
 		self.lose_next_initialize = False
 		self.retrieve_down = False
+		self.delete_down = False
+		self.save_card = True
 		self.payment_status = "SUCCESS"
 		# paymentId per form token. A form without an entry is paid as "pay-1".
 		self.payment_ids = {}
@@ -357,12 +373,19 @@ class FakeIyzico:
 				during()
 			self.counter += 1
 			token = f"token-{self.counter}"
+			register_card = body.get("registerCard") == 1
+			card_user_key = body.get("cardUserKey") or f"card-user-{self.counter}"
+			card_token = f"card-token-{self.counter}"
 			self.forms[token] = {
 				"conversationId": body["conversationId"],
+				"paymentId": f"pay-{self.counter}",
 				"basketId": body["basketId"],
 				"paidPrice": body["paidPrice"],
 				"currency": body["currency"],
 				"itemIds": [line["id"] for line in body.get("basketItems", ())],
+				"registerCard": register_card,
+				"cardUserKey": card_user_key,
+				"cardToken": card_token,
 			}
 			if self.lose_next_initialize:
 				self.lose_next_initialize = False
@@ -379,13 +402,20 @@ class FakeIyzico:
 			if self.retrieve_down:
 				raise FakeTimeout("connect timed out")
 			form = self.forms[body["token"]]
+			card_fields = {}
+			if self.payment_status == "SUCCESS" and form["registerCard"] and self.save_card:
+				self.stored_cards[(form["cardUserKey"], form["cardToken"])] = True
+				card_fields = {
+					"cardUserKey": form["cardUserKey"],
+					"cardToken": form["cardToken"],
+				}
 			return FakeResponse(
 				{
 					"status": "success",
 					"paymentStatus": self.payment_status,
 					"token": body["token"],
 					"conversationId": form["conversationId"],
-					"paymentId": self.payment_ids.get(body["token"], "pay-1"),
+					"paymentId": self.payment_ids.get(body["token"], form["paymentId"]),
 					"price": form["paidPrice"],
 					"paidPrice": form["paidPrice"],
 					"currency": form["currency"],
@@ -393,6 +423,28 @@ class FakeIyzico:
 					"itemTransactions": [{"itemId": item_id} for item_id in form["itemIds"]],
 					"iyziCommissionRateAmount": "2.50",
 					"iyziCommissionFee": "0.25",
+					**card_fields,
+				}
+			)
+		return FakeResponse({"status": "failure", "errorMessage": "unknown path"}, 404)
+
+	def delete(self, url, headers=None, **options):
+		path = url.removeprefix(self.base_url)
+		body = json.loads(options["data"])
+		self.calls.append((path, body, headers or {}))
+		self.delete_calls.append((path, body, headers or {}))
+		if path == self.CARD_STORAGE:
+			if self.delete_down:
+				raise FakeTimeout("connect timed out")
+			card_pair = (body.get("cardUserKey"), body.get("cardToken"))
+			if card_pair not in self.stored_cards:
+				return FakeResponse({"status": "failure", "errorMessage": "card not found"})
+			del self.stored_cards[card_pair]
+			return FakeResponse(
+				{
+					"status": "success",
+					"locale": body.get("locale", "en"),
+					"conversationId": body.get("conversationId"),
 				}
 			)
 		return FakeResponse({"status": "failure", "errorMessage": "unknown path"}, 404)
@@ -406,6 +458,7 @@ def load(test, fake, iyzico, *modules):
 	frappe = fake.module()
 	requests = ModuleType("requests")
 	requests.post = iyzico.post
+	requests.delete = iyzico.delete
 	requests.RequestException = FakeTimeout
 	for patcher in (
 		patch.object(sys, "path", [str(APP_ROOT), *sys.path]),

@@ -53,6 +53,7 @@ import time
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from typing import Protocol
 
 import frappe
 import requests
@@ -63,6 +64,7 @@ from press_tr.billing_address import BillingAddress
 PAYMENT_DOCTYPE = "PTR Iyzico Payment Record"
 WEBHOOK_DOCTYPE = "PTR Iyzico Webhook Log"
 PERIOD_DOCTYPE = "PTR Subscription Period"
+STORED_CARD_DOCTYPE = "PTR Iyzico Stored Card"
 # Press bills every press_tr plan monthly (plans._site_plan). One payment buys one month.
 PERIOD_MONTHS = 1
 SIGNATURE_HEADER = "X-IYZ-SIGNATURE-V3"
@@ -70,6 +72,14 @@ SANDBOX_BASE_URL = "https://sandbox-api.iyzipay.com"
 ALLOWED_BASE_URLS = (SANDBOX_BASE_URL, "https://api.iyzipay.com")
 INITIALIZE_PATH = "/payment/iyzipos/checkoutform/initialize/auth/ecom"
 RETRIEVE_PATH = "/payment/iyzipos/checkoutform/auth/ecom/detail"
+CARD_STORAGE_PATH = "/cardstorage/card"
+CARD_PAYMENT_MODE = "Card"
+PAYMENT_PROVIDER = "iyzico"
+TEAM_PROVIDER_FIELD = "custom_ptr_default_payment_provider"
+STORED_CARD_LIMIT = 50
+FORBIDDEN_CARD_FIELDS = frozenset(
+	{"paymentCard", "card", "cardNumber", "cvc", "cvv", "expireMonth", "expireYear", "cardHolderName"}
+)
 # (connect, read) seconds.
 TIMEOUT = (5, 15)
 CURRENCY = "TRY"
@@ -136,7 +146,7 @@ def settings():
 	return api_key, secret_key, base_url
 
 
-def call_iyzico(path, body):
+def call_iyzico(path, body, method="POST"):
 	"""Send one signed request to iyzico (IYZWSv2). Any failure is ``IyzicoUnavailableError``."""
 	api_key, secret_key, base_url = settings()
 	raw = json.dumps(body, separators=(",", ":"))
@@ -150,9 +160,14 @@ def call_iyzico(path, body):
 		"Accept": "application/json",
 	}
 	try:
-		response = requests.post(
-			base_url + path, data=raw, headers=headers, timeout=TIMEOUT, allow_redirects=False
-		)
+		if method == "DELETE":
+			response = requests.delete(
+				base_url + path, data=raw, headers=headers, timeout=TIMEOUT, allow_redirects=False
+			)
+		else:
+			response = requests.post(
+				base_url + path, data=raw, headers=headers, timeout=TIMEOUT, allow_redirects=False
+			)
 		answer = response.json()
 	except (requests.RequestException, ValueError) as error:
 		raise IyzicoUnavailableError(
@@ -163,6 +178,118 @@ def call_iyzico(path, body):
 			frappe._("Card payment is not available. Try again.", context="press_tr")
 		)
 	return answer
+
+
+class CardStorageGateway(Protocol):
+	def delete_card(self, *, conversation_id: str, card_user_key: str, card_token: str) -> None:
+		"""Remove one stored card from the payment provider."""
+
+
+class IyzicoCardGateway:
+	"""Calls iyzico's card storage service over IYZWSv2 without handling card numbers."""
+
+	def __init__(self, caller=call_iyzico):
+		self._call = caller
+
+	def delete_card(self, *, conversation_id: str, card_user_key: str, card_token: str) -> None:
+		answer = self._call(
+			CARD_STORAGE_PATH,
+			{
+				"locale": "en",
+				"conversationId": conversation_id,
+				"cardUserKey": card_user_key,
+				"cardToken": card_token,
+			},
+			method="DELETE",
+		)
+		if answer.get("conversationId") not in (None, conversation_id):
+			raise PaymentMismatchError(
+				frappe._("The card deletion answer does not match this request.", context="press_tr")
+			)
+
+
+class StoredCards:
+	"""Stores and deletes a team's iyzico card references (CC-P206). Card numbers never enter Press."""
+
+	def __init__(self, gateway: CardStorageGateway | None = None):
+		self._gateway = IyzicoCardGateway() if gateway is None else gateway
+
+	def user_key(self, team: str) -> str | None:
+		rows = frappe.get_all(
+			STORED_CARD_DOCTYPE,
+			filters={"team": team},
+			fields=["card_user_key"],
+			order_by="creation desc",
+			limit=1,
+		)
+		return rows[0]["card_user_key"] if rows else None
+
+	def store(self, team: str, card_user_key: str, card_token: str) -> str:
+		existing = frappe.db.get_value(
+			STORED_CARD_DOCTYPE,
+			{"card_token": card_token},
+			["name", "team"],
+			as_dict=True,
+		)
+		if existing:
+			if existing["team"] != team:
+				raise PaymentMismatchError(
+					frappe._("The payment answer does not match this payment.", context="press_tr")
+				)
+			card_name = existing["name"]
+		else:
+			# ignore-permissions: runs inside settle_payment after iyzico's verified answer returned cardUserKey and cardToken for this team's payment.
+			record = frappe.get_doc(
+				{
+					"doctype": STORED_CARD_DOCTYPE,
+					"team": team,
+					"card_user_key": card_user_key,
+					"card_token": card_token,
+				}
+			).insert(ignore_permissions=True)
+			card_name = record.name
+		frappe.db.set_value(
+			"Team",
+			team,
+			{"payment_mode": CARD_PAYMENT_MODE, TEAM_PROVIDER_FIELD: PAYMENT_PROVIDER},
+		)
+		return card_name
+
+	def list_for_team(self, team: str) -> list[dict]:
+		rows = frappe.get_all(
+			STORED_CARD_DOCTYPE,
+			filters={"team": team},
+			fields=["name"],
+			order_by="creation desc",
+			limit=STORED_CARD_LIMIT,
+		)
+		return [{"card": row["name"]} for row in rows]
+
+	def delete(self, team: str, card: str) -> dict:
+		row = None
+		if isinstance(card, str) and card:
+			row = frappe.db.get_value(
+				STORED_CARD_DOCTYPE,
+				{"name": card, "team": team},
+				["name", "card_user_key", "card_token"],
+				as_dict=True,
+			)
+		if not row:
+			frappe.throw(
+				frappe._("This stored card cannot be removed.", context="press_tr"),
+				frappe.PermissionError,
+			)
+		self._gateway.delete_card(
+			conversation_id=row["name"],
+			card_user_key=row["card_user_key"],
+			card_token=row["card_token"],
+		)
+		# ignore-permissions: team_admin verified the team owner or admin, and the lookup above matched row.team == team before iyzico deleted the card.
+		frappe.delete_doc(
+			STORED_CARD_DOCTYPE, row["name"], ignore_permissions=True, delete_permanently=True
+		)
+		frappe.db.commit()
+		return {"card": row["name"], "deleted": True}
 
 
 def find_payment(filters):
@@ -181,7 +308,16 @@ def checkout_form(name):
 
 
 def start_checkout(
-	team, idempotency_key, amount, details=None, plan=None, *, terms_accepted=False, marketing_consent=None
+	team,
+	idempotency_key,
+	amount,
+	details=None,
+	plan=None,
+	store_card=True,
+	cards: StoredCards | None = None,
+	*,
+	terms_accepted=False,
+	marketing_consent=None,
 ):
 	"""Open or reuse the payment record of this team and key, then return its iyzico form.
 
@@ -193,11 +329,16 @@ def start_checkout(
 	contract, the preliminary information form and the privacy notice. ``marketing_consent`` is the
 	separate marketing box. Without the acceptance no record is written and iyzico is not called.
 	The acceptance is written to the team record in the same commit as the payment record.
+	``store_card`` opens the form with iyzico's card storage option when True (CC-P206).
 	"""
 	if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
 		raise IdempotencyKeyMissingError(
 			frappe._("Something went wrong. Reload the page.", context="press_tr")
 		)
+	if not isinstance(store_card, bool):
+		raise PaymentMismatchError(frappe._("The payment details are not valid.", context="press_tr"))
+	if isinstance(details, dict) and FORBIDDEN_CARD_FIELDS.intersection(details):
+		raise PaymentMismatchError(frappe._("The payment details are not valid.", context="press_tr"))
 	amount = money(amount)
 	if plan is not None and plan not in plans.plan_names(self_service=True, trial=False):
 		raise PaymentMismatchError(frappe._("This plan cannot be paid online.", context="press_tr"))
@@ -218,6 +359,7 @@ def start_checkout(
 					"amount": amount,
 					"currency": CURRENCY,
 					"plan": plan,
+					"store_card": int(store_card),
 					"status": "Pending",
 					"form_claim_until": NO_CLAIM,
 				}
@@ -235,7 +377,13 @@ def start_checkout(
 		# rolled back by Frappe, a form request commits it with its claim.
 		terms.save(team, accepted)
 	stored_plan = frappe.db.get_value(PAYMENT_DOCTYPE, name, "plan") or None
-	if money(frappe.db.get_value(PAYMENT_DOCTYPE, name, "amount")) != amount or stored_plan != plan:
+	stored_flag = frappe.db.get_value(PAYMENT_DOCTYPE, name, "store_card")
+	expected_store = True if stored_flag is None else bool(stored_flag)
+	if (
+		money(frappe.db.get_value(PAYMENT_DOCTYPE, name, "amount")) != amount
+		or stored_plan != plan
+		or expected_store != store_card
+	):
 		raise IdempotencyKeyReusedError(
 			frappe._(
 				"This action was sent with different details. Reload the page and try again.",
@@ -244,6 +392,8 @@ def start_checkout(
 		)
 	if frappe.db.get_value(PAYMENT_DOCTYPE, name, "token"):
 		return checkout_form(name)
+	card_store = StoredCards() if cards is None else cards
+	existing_user_key = card_store.user_key(team) if store_card else None
 	# No token: this is the first call or its answer was lost. Ask with the same conversationId,
 	# but only with the form claim. Without it another request is asking iyzico right now.
 	claim = take_form_claim(name)
@@ -259,6 +409,8 @@ def start_checkout(
 				"currency": CURRENCY,
 				"basketId": name,
 				"paymentGroup": "PRODUCT",
+				"registerCard": 1 if store_card else 0,
+				**({"cardUserKey": existing_user_key} if existing_user_key else {}),
 				**({"basketItems": plan_basket(plan, amount)} if plan else {}),
 			},
 		)
@@ -430,7 +582,7 @@ def send_receipt(user, amount, plan=None):
 	frappe.sendmail(recipients=[user], subject=subject, message=message)
 
 
-def settle_payment(token, conversation_id, reference=None):
+def settle_payment(token, conversation_id, reference=None, cards: StoredCards | None = None):
 	"""The single transition of a payment. The notification, the return page and reconciliation
 	all call it. It charges only after iyzico's own answer says "SUCCESS"."""
 	name = find_payment({"token": token})
@@ -508,6 +660,17 @@ def settle_payment(token, conversation_id, reference=None):
 			frappe.get_doc("Team", payment.team).allocate_credit_amount(
 				paid, source=CREDIT_SOURCE, remark=f"iyzico {name}"
 			)
+		card_user_key = payment_answer.get("cardUserKey")
+		card_token = payment_answer.get("cardToken")
+		if (
+			payment.get("store_card") != 0
+			and isinstance(card_user_key, str)
+			and card_user_key.strip()
+			and isinstance(card_token, str)
+			and card_token.strip()
+		):
+			card_store = StoredCards() if cards is None else cards
+			card_store.store(payment.team, card_user_key.strip(), card_token.strip())
 		mark_processed(reference)
 		# The Email Queue record is part of this transaction. A rollback removes it with the charge.
 		send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid, plan)

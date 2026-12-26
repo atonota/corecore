@@ -22,6 +22,7 @@ BENCH_FREE_MODULES = (
     "test_cc_p205",
     "test_cc_p223",
     "test_cc_p202",
+    "test_cc_p206",
     "test_exchange_rates",
     "test_invoice_email",
     "test_iyzico_webhook",

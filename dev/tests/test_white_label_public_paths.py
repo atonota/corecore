@@ -69,6 +69,9 @@ PRESS_ALIASES = {
     "billing.checkout_status": "press_tr.api.billing.get_checkout_status",
     # CC-P212: a team admin downloads the approved e-invoice PDF.
     "billing.invoice_pdf": "press_tr.api.billing.download_e_invoice_pdf",
+    # CC-P206: a team admin lists and removes the team's stored cards.
+    "billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+    "billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {
