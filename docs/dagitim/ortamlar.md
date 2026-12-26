@@ -334,13 +334,13 @@ Bellek hesabı şu varsayımları kullanır:
 
 | Ortam başına ayrılan pay | Bellek hesabı | Bellekten çıkan üst sınır |
 | --- | --- | --- |
-| Kiracı web işçileri için 6 GB | `6 / 1 = 6` | 6 işçi |
+| Kiracı web işçileri için 4 GB | `4 / 1 = 4` | 4 işçi |
 | Press web işçileri için 2 GB | `2 / 1 = 2` | 2 işçi |
-| İki kuyruk servisi için toplam 4 GB | `4 / 2 = 2` | Toplam 2 süreç |
+| Üç kuyruk servisi için toplam 6 GB | `6 / 2 = 3` | Toplam 3 süreç |
 
 `C_t`, kiracı web işçilerine ayrılan çekirdek payıdır.
 `C_p`, Press web işçilerine ayrılan çekirdek payıdır.
-`C_q`, iki kuyruk servisine ayrılan toplam çekirdek payıdır.
+`C_q`, üç kuyruk servisine ayrılan toplam çekirdek payıdır.
 `C_env`, diğer servislerden sonra ortama ayrılan çekirdek payıdır.
 `C_s`, zamanlayıcının çekirdek payıdır. `C_b`, yedek işinin çekirdek payıdır.
 Bu iki işlemci payı da doğrulanmadı. Sayıları ölçüm belirler.
@@ -357,9 +357,9 @@ Sorumlu, yedek çalışırken bu koşulu ayrıca doğrular.
 
 | Ayar veya süreç grubu | Önerilen hesap |
 | --- | --- |
-| `ATONOTA_GUNICORN_WORKERS` | `min(2 * C_t + 1, 6)` |
+| `ATONOTA_GUNICORN_WORKERS` | `min(2 * C_t + 1, 4)` |
 | `ATONOTA_PRESS_GUNICORN_WORKERS` | `min(2 * C_p + 1, 2)` |
-| `tenant-worker` ve `press-worker` toplamı | `min(C_q, 2)` |
+| `tenant-worker`, `tenant-worker-long` ve `press-worker` toplamı | `min(C_q, 3)` |
 
 `min`, çekirdek ve bellek sınırlarından küçük olanı seçer.
 Kesirli sonuç aşağı yuvarlanır.
@@ -372,20 +372,21 @@ Bellek varsayımı dört kolu birlikte kapsar.
 Mevcut geçici değerler kiracı için `4`, Press için `2` olarak korunur.
 Çekirdek sayısı bilinmediğinden bu değerler formül sonucu değildir.
 Her kuyruk servisi için geçici öneri bir süreçtir.
-Press açıksa toplam iki kuyruk süreci için `C_q` en az 2 olmalıdır.
-Her süreç `bench worker --queue short,default,long` komutunu kullanır.
-Üç kuyruk adı, üç ayrı süreç anlamına gelmez.
-Uzun işler kısa işlerin beklemesini artırabilir. DevOps sorumlusu bekleme sürelerini ayrı ölçer.
+Press açıksa üç kuyruk süreci için `C_q` en az 3 olmalıdır.
+`tenant-worker` kısa ve normal işleri çalıştırır.
+`tenant-worker-long` yalnız uzun işleri çalıştırır.
+`press-worker` kendi üç kuyruğunu dinler.
+Hüseyin Cengiz bekleme sürelerini ayrı ölçer.
 Press kapalıysa Press süreçleri çalışmaz. Ayrılan pay kiracıya otomatik aktarılmaz.
 
 Press açıkken geçici değerlerin hesabı aşağıdadır. Zamanlayıcı ve yedek aynı anda çalışıyor kabul edilir.
 
 | Hesap | Toplam |
 | --- | --- |
-| Bir ortamın geçici değerleri | `(4 + 2) * 1 + 2 * 2 + 1 + 3 = 14 GB` |
-| Dört ortam ve diğer servisler | `64 + 4 * 14 = 120 GB` |
-| Sunucuda kalan bellek | `128 - 120 = 8 GB` |
-| Bir ortamın işçi bellek sınırları | `(6 + 2) * 1 + 2 * 2 + 1 + 3 = 16 GB` |
+| Bir ortamın geçici değerleri | `(4 + 2) * 1 + 3 * 2 + 1 + 3 = 16 GB` |
+| Dört ortam ve diğer servisler | `64 + 4 * 16 = 128 GB` |
+| Sunucuda kalan bellek | `128 - 128 = 0 GB` |
+| Bir ortamın işçi bellek sınırları | `(4 + 2) * 1 + 3 * 2 + 1 + 3 = 16 GB` |
 | Dört ortam bellek sınırındayken sunucu | `64 + 4 * 16 = 128 GB` |
 
 İşçilere ayrılan pay toplam `4 * 12 = 48 GB` olur.
