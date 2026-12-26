@@ -85,10 +85,19 @@ class InvoiceSchemaTest(unittest.TestCase):
 	def test_invoice_keeps_its_rate_in_read_only_fields(self):
 		self.schema.sync_invoice_fields()
 		fields = self.fields.call_args.args[0]
-		self.assertEqual(list(fields), ["Invoice"])
+		# CC-P208 adds the VAT fields of the invoice and the VAT rate of Press Settings.
+		self.assertEqual(list(fields), ["Invoice", "Press Settings"])
 		names = [field["fieldname"] for field in fields["Invoice"]]
 		self.assertEqual(
-			names, ["try_exchange_rate", "try_exchange_rate_date", "try_exchange_rate_source", "try_total"]
+			names,
+			[
+				"try_exchange_rate",
+				"try_exchange_rate_date",
+				"try_exchange_rate_source",
+				"try_total",
+				"vat_rate",
+				"vat_amount",
+			],
 		)
 		for field in fields["Invoice"]:
 			with self.subTest(field=field["fieldname"]):

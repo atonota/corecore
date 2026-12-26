@@ -51,6 +51,8 @@ class MeasurementTest(unittest.TestCase):
                 "GET /v1/dead-letters": ("read", 500),
                 "POST /v1/dead-letters/replay (preview)": ("read", 500),
                 "POST /v1/dead-letters/replay (execute)": ("write", 1000),
+                "POST /v1/deletions/replay (preview)": ("read", 500),
+                "POST /v1/deletions/replay (execute)": ("write", 1000),
                 "GET /v1/operations": ("read", 500),
                 "POST /v1/operations/{operation_id}/resolve": ("write", 1000),
                 "POST /v1/invitations (preview)": ("read", 500),
@@ -85,7 +87,11 @@ class MeasurementTest(unittest.TestCase):
         # Reconcile and replay run one approved plan at a time. Of 20 approvals given for the same
         # preview, the others are refused with 409 by design. That is counted on its own.
         rows = {row["endpoint"]: row for row in self.report["endpoints"]}
-        for name in ("POST /v1/reconcile (execute)", "POST /v1/dead-letters/replay (execute)"):
+        for name in (
+            "POST /v1/reconcile (execute)",
+            "POST /v1/dead-letters/replay (execute)",
+            "POST /v1/deletions/replay (execute)",
+        ):
             with self.subTest(endpoint=name):
                 self.assertEqual(rows[name]["concurrent_errors"], 0)
                 self.assertGreaterEqual(rows[name]["concurrent_conflicts"], 1)

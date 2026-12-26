@@ -333,6 +333,8 @@ extend_doctype_class = {
 	# CC-P220: a trial site moves to a paid plan only with a stored card.
 	"Site": ["press_tr.support.service.SiteSupportPolicy", "press_tr.trial_upgrade.TrialUpgradeCardPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
+	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
+	"Invoice": ["press_tr.invoice_tax.InvoiceVat"],
 }
 
 override_whitelisted_methods = {

@@ -50,13 +50,17 @@ def card_required_answer(site, plan) -> dict:
 	}
 
 
-def needs_card(site, plan, cards=None) -> bool:
+def has_stored_card(team) -> bool:
+	"""Whether the team has a stored iyzico card (CC-P206 record)."""
+	return bool(frappe.get_all(iyzico.STORED_CARD_DOCTYPE, filters={"team": team}, pluck="name", limit=1))
+
+
+def needs_card(site, plan, has_card=has_stored_card) -> bool:
 	if plans.OPERATOR_ROLE in frappe.get_roles():
 		return False
 	if not is_trial_plan(site.plan) or is_trial_plan(plan):
 		return False
-	card_store = iyzico.StoredCards() if cards is None else cards
-	return not any(card_store.has_card(team) for team in billing_teams(site.team))
+	return not any(has_card(team) for team in billing_teams(site.team))
 
 
 class TrialUpgradeCardPolicy:

@@ -208,10 +208,6 @@ class StoredCards:
 		)
 		return rows[0]["card_user_key"] if rows else None
 
-	def has_card(self, team: str) -> bool:
-		"""CC-P220: whether the team has at least one stored card."""
-		return bool(frappe.get_all(STORED_CARD_DOCTYPE, filters={"team": team}, pluck="name", limit=1))
-
 	def store(self, team: str, card_user_key: str, card_token: str) -> str:
 		existing = frappe.db.get_value(
 			STORED_CARD_DOCTYPE,

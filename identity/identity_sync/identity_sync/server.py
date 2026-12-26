@@ -1,6 +1,8 @@
 """Service HTTP endpoints. The contract is in `contracts/identity_sync.openapi.yaml`.
 
-The server uses the Python standard-library `http.server` module and processes requests serially.
+The server uses the Python standard-library `http.server` module. Each request runs in its own
+thread, at most `MAX_REQUEST_THREADS` at once (CC-P191). Reads run side by side. Writes share one
+lock and run one after another, so a slow target call holds up other writes but never a read.
 
 Authentication rules:
 
@@ -21,9 +23,10 @@ import logging
 import re
 import socket
 import sqlite3
+import threading
 import time
 from collections.abc import Callable, Mapping
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from identity_sync.app import App
@@ -39,11 +42,12 @@ from identity_sync.events import (
     parse_event,
 )
 from identity_sync.deadline import remaining
+from identity_sync.deletion_ledger import LedgerError, parse_utc_timestamp
 from identity_sync.httpjson import HttpError, TransportError, deadline
 from identity_sync.keycloak_admin import TRIAL_ACTIONS, InviteResult, PlanChanged
 from identity_sync.mapping import Tenant, service_client_id
 from identity_sync import login_reads, pipeline
-from identity_sync.pipeline import PreviewChanged, replay_report
+from identity_sync.pipeline import PreviewChanged, deletion_replay_report, replay_report
 from identity_sync.store import Busy
 
 __all__ = ["TokenRejected", "make_server"]
@@ -71,6 +75,24 @@ RESOLVE_ROUTE = "/v1/operations/{operation_id}/resolve"
 TRIAL_RESULT_KEEP_SECONDS = 86400
 # The platform list holds no personal data and may be kept for a short time (AJA-459).
 LOGIN_PROVIDER_CACHE_SECONDS = 30.0
+# Request threads that run at once (CC-P191). A request beyond the cap waits in the connection
+# queue until a thread is free.
+MAX_REQUEST_THREADS = 16
+# Writes that may wait for the write lock at once. A waiting write gives its thread back, so the
+# waits never use up the threads the reads need. A write beyond this number gets 503 `busy`.
+MAX_WAITING_WRITES = 64
+# Routes that change nothing. They run beside the writes. Every other route takes the write lock.
+# `/v1/linked-accounts` is a POST only to keep the person's id out of the URL.
+READ_ROUTES = frozenset(
+    {
+        "/healthz",
+        "/v1/login-providers",
+        "/v1/linked-accounts",
+        "/v1/dead-letters",
+        "/v1/operations",
+        "/v1/deletion-outcomes",
+    }
+)
 
 Reply = tuple[int, object]
 Query = Mapping[str, list[str]]
@@ -197,13 +219,16 @@ class _RateLimiter:
         self._per_minute = per_minute
         self._window = -1
         self._counts: dict[str, int] = {}
+        # Request threads count at the same time.
+        self._lock = threading.Lock()
 
     def allow(self, address: str, now: float) -> bool:
         window = int(now // 60)
-        if window != self._window:
-            self._window, self._counts = window, {}
-        self._counts[address] = self._counts.get(address, 0) + 1
-        return self._counts[address] <= self._per_minute
+        with self._lock:
+            if window != self._window:
+                self._window, self._counts = window, {}
+            self._counts[address] = self._counts.get(address, 0) + 1
+            return self._counts[address] <= self._per_minute
 
 
 class _Api:
@@ -286,7 +311,7 @@ class _Api:
 
     def _approved_digest(self, operation: str, payload: Mapping[str, object], azp: str) -> str:
         """Check who asks and the shape of the approval. Consumes nothing."""
-        platform_operation = operation in {"reconcile", "replay_dead_letters"}
+        platform_operation = operation in {"reconcile", "replay_dead_letters", "replay_deletions"}
         allowed = self._settings.operator_azp if platform_operation else self._settings.execute_azp
         wrong_domain = azp.startswith("site-") if platform_operation else self._tenant_of(azp) is None
         if azp not in allowed or wrong_domain:
@@ -343,6 +368,33 @@ class _Api:
             return 409, {"error": "preview_changed"}
         self._audit("replay_dead_letters", payload, azp, "executed")
         return 200, {"results": replay_report(results)}
+
+    def post_deletion_replay(self, body: bytes, azp: str) -> Reply:
+        payload = _json_object(body)
+        dry_run = _flag(payload, "dry_run")
+        allowed_fields = {"dry_run", "since"} if dry_run else {"dry_run", "since", "preview_digest", "approval_id"}
+        if set(payload) != allowed_fields:
+            raise _BadRequest
+        since = _text(payload, "since", required=True, max_length=32)
+        try:
+            parse_utc_timestamp(since)
+        except ValueError:
+            raise _BadRequest from None
+        if dry_run:
+            outcomes = self._app.processor.replay_deletions(since=since, dry_run=True)
+            return 200, {
+                "since": since,
+                "results": deletion_replay_report(outcomes),
+                "preview_digest": self._app.processor.deletion_replay_digest(since, outcomes),
+            }
+        digest = self._approval("replay_deletions", payload, azp)
+        try:
+            outcomes = self._app.processor.replay_deletions(since=since, expected_digest=digest)
+        except PreviewChanged:
+            self._audit("replay_deletions", payload, azp, "preview_changed")
+            return 409, {"error": "preview_changed"}
+        self._audit("replay_deletions", payload, azp, "executed")
+        return 200, {"since": since, "results": deletion_replay_report(outcomes)}
 
     def post_invitation(self, body: bytes, azp: str) -> Reply:
         payload = _json_object(body)
@@ -805,10 +857,69 @@ class _Api:
         return 200, {"operation_id": operation_id, "state": "resolved", "resolution": resolution}
 
 
-class _SerialHTTPServer(HTTPServer):
-    # Keep mutations serial, but admit the supported burst of twenty clients.
-    # TCPServer's backlog of five can drop connections before HTTP dispatch.
+class _ThreadedHTTPServer(ThreadingHTTPServer):
+    """Run each request in its own thread, at most `max_threads` at once (CC-P191).
+
+    The accept loop waits for a free thread before it takes the next connection. Extra clients
+    wait in the connection queue. The queue admits the supported burst of twenty clients:
+    TCPServer's backlog of five can drop connections before HTTP dispatch.
+
+    A request that waits for the write lock hands its slot back with `lend_slot()` and takes a
+    slot again with `return_slot()` before it runs. So only running requests count against the cap.
+    """
+
     request_queue_size = 128
+    daemon_threads = True
+
+    def __init__(
+        self,
+        address: tuple[str, int],
+        request_handler: type[BaseHTTPRequestHandler],
+        *,
+        max_threads: int,
+        on_thread_end: Callable[[], None],
+    ) -> None:
+        if max_threads < 1:
+            raise ValueError("max_threads must be at least 1")
+        self._slots = threading.BoundedSemaphore(max_threads)
+        self._on_thread_end = on_thread_end
+        self._stopping = threading.Event()
+        super().__init__(address, request_handler)
+
+    def process_request(self, request: socket.socket, client_address: tuple[str, int]) -> None:
+        # Poll, so `shutdown()` still ends the accept loop while every thread is busy.
+        while not self._slots.acquire(timeout=0.05):
+            if self._stopping.is_set():
+                self.shutdown_request(request)
+                return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request: socket.socket, client_address: tuple[str, int]) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            try:
+                self._on_thread_end()
+            finally:
+                self._slots.release()
+
+    @property
+    def stopping(self) -> bool:
+        return self._stopping.is_set()
+
+    def lend_slot(self) -> None:
+        self._slots.release()
+
+    def return_slot(self) -> None:
+        self._slots.acquire()
+
+    def shutdown(self) -> None:
+        self._stopping.set()
+        super().shutdown()
 
 
 def make_server(
@@ -819,19 +930,25 @@ def make_server(
     port: int,
     request_timeout: float = 10.0,
     clock: Callable[[], float] = time.time,
+    max_threads: int = MAX_REQUEST_THREADS,
 ) -> HTTPServer:
     """Build the server. `verifier` verifies service tokens and raises `TokenRejected` on failure.
 
     `request_timeout` is the total time allowed to read one request's headers and body.
     The unit is seconds. `clock` checks the signature time window.
+    `max_threads` is the number of requests that run at once.
     """
     api = _Api(app)
+    # Writes run one after another, as on the serial server before CC-P191.
+    write_lock = threading.Lock()
+    waiting_writes = threading.BoundedSemaphore(MAX_WAITING_WRITES)
     settings = app.settings
     secret = settings.webhook_secret.encode("utf-8")
     TokenHandler = Callable[[bytes, str], Reply]
     token_routes: dict[str, tuple[str, TokenHandler]] = {
         "/v1/reconcile": ("POST", api.post_reconcile),
         "/v1/dead-letters/replay": ("POST", api.post_replay),
+        "/v1/deletions/replay": ("POST", api.post_deletion_replay),
         "/v1/invitations": ("POST", api.post_invitation),
         "/v1/sessions/revoke": ("POST", api.post_revoke_session),
         "/v1/login-providers": ("GET", api.get_login_providers),
@@ -860,7 +977,13 @@ def make_server(
         # G-79: Press asks for a trial account. No approval layer: the email owner opens the link.
         "/v1/trial-signups": settings.trial_azp,
     }
-    operator_routes = {"/v1/reconcile", "/v1/dead-letters/replay", "/v1/dead-letters", "/v1/operations"}
+    operator_routes = {
+        "/v1/reconcile",
+        "/v1/dead-letters/replay",
+        "/v1/deletions/replay",
+        "/v1/dead-letters",
+        "/v1/operations",
+    }
     methods = {
         "/healthz": "GET",
         "/v1/events": "POST",
@@ -889,7 +1012,7 @@ def make_server(
 
         def setup(self) -> None:
             super().setup()
-            # The server is single-threaded. A total deadline bounds header and body reads.
+            # A thread is held while a request is read. A total deadline bounds header and body reads.
             self.rfile.close()
             deadline = time.monotonic() + request_timeout
             self.rfile = io.BufferedReader(_DeadlineReader(self.connection, deadline))
@@ -924,7 +1047,7 @@ def make_server(
             except Busy:
                 # Another process is handling an event. The caller must retry.
                 return 503, {"error": "busy"}
-            except sqlite3.Error:
+            except (sqlite3.Error, LedgerError):
                 _LOG.error("storage failed on %s", route_name(parts.path))
                 return 500, {"error": "storage_failed"}
             except (HttpError, TransportError) as error:
@@ -947,12 +1070,12 @@ def make_server(
             body = self._read_body()
             if body is None:
                 return 413, {"error": "too_large"}
-            # Authenticate before interpreting the body.
+            # Authenticate before interpreting the body, and before waiting for the write lock.
             if path == "/v1/events":
                 mode = _event_mode(query)
                 if not self._signature_ok(body, mode):
                     return 401, {"error": "bad_signature"}
-                return api.post_event(body, mode)
+                return self._write(lambda: api.post_event(body, mode))
             azp = self._caller()
             if azp is None:
                 return 401, {"error": "unauthorized"}
@@ -960,13 +1083,44 @@ def make_server(
             if azp not in allowed or (path in operator_routes and azp.startswith("site-")):
                 _LOG.warning("access route=%s azp=%s outcome=forbidden", route_name(path), azp)
                 return 403, {"error": "forbidden"}
+            call = self._handler(path, query, body, azp, resolve)
+            return call() if path in READ_ROUTES else self._write(call)
+
+        @staticmethod
+        def _handler(
+            path: str, query: Query, body: bytes, azp: str, resolve: re.Match[str] | None
+        ) -> Callable[[], Reply]:
             if resolve is not None:
-                return api.post_resolve_operation(resolve.group(1), body, azp)
+                return lambda: api.post_resolve_operation(resolve.group(1), body, azp)
             if path == "/v1/deletion-outcomes":
-                return api.get_deletion_outcomes(query, body, azp)
+                return lambda: api.get_deletion_outcomes(query, body, azp)
             if path in list_routes:
-                return list_routes[path](query)
-            return token_routes[path][1](body, azp)
+                return lambda: list_routes[path](query)
+            return lambda: token_routes[path][1](body, azp)
+
+        def _write(self, call: Callable[[], Reply]) -> Reply:
+            """Run a write under the shared write lock, one write at a time (CC-P191).
+
+            While it waits, the request gives its thread slot back, so reads keep running.
+            """
+            if not waiting_writes.acquire(blocking=False):
+                return 503, {"error": "busy"}
+            server = self.server
+            try:
+                server.lend_slot()
+                try:
+                    write_lock.acquire()
+                finally:
+                    server.return_slot()
+            finally:
+                waiting_writes.release()
+            try:
+                if server.stopping:
+                    # The server is shutting down. A write that waited must not start now.
+                    return 503, {"error": "busy"}
+                return call()
+            finally:
+                write_lock.release()
 
         def _read_body(self) -> bytes | None:
             raw_length = self.headers.get("Content-Length")
@@ -1032,4 +1186,6 @@ def make_server(
             route = route_name(urlsplit(getattr(self, "path", "")).path)
             _LOG.info("%s %s", route, status if status.isdigit() else "-")
 
-    return _SerialHTTPServer((host, port), RequestHandler)
+    return _ThreadedHTTPServer(
+        (host, port), RequestHandler, max_threads=max_threads, on_thread_end=app.store.release_thread_connection
+    )

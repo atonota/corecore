@@ -319,9 +319,13 @@ PY
     fi
 
     # Older releases have one Keycloak writer. Stop the peer too when the current release has it.
+    tenant_workers=(tenant-worker)
     identity_writers=(identity-sync keycloak)
     if [[ -L "$current" ]]; then
         current_services="$(stack "$current" config --services)"
+        if grep -Fxq tenant-worker-long <<<"$current_services"; then
+            tenant_workers+=(tenant-worker-long)
+        fi
         if grep -Fxq keycloak-peer <<<"$current_services"; then
             identity_writers+=(keycloak-peer)
         fi
@@ -340,7 +344,7 @@ PY
         phase "$folder" stopping
         say "maintenance mode on"
         stack "$current" exec -T --user frappe tenant-web bench --site all set-maintenance-mode on
-        stack "$current" stop tenant-frontend tenant-socket tenant-worker "${identity_writers[@]}"
+        stack "$current" stop tenant-frontend tenant-socket "${tenant_workers[@]}" "${identity_writers[@]}"
         stack "$current" stop tenant-scheduler 2>/dev/null || true
         say "back up $env before $id"
         phase "$folder" backing-up
