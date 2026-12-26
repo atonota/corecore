@@ -11,7 +11,7 @@ dynamic = ["version"]
 dependencies = [
     "oidc_verify==0.1.0",
     "packaging>=24",
-    "redis~=7.1.0",
+    "redis>=7.1,<8.3",
     "requests~=2.33.0",
     "urllib3>=2.2.0,<3",
     "Werkzeug~=3.1.9",
