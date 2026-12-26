@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Press sends the full Team and Address documents to create-fc-invoice."""
 
 import re

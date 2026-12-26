@@ -82,6 +82,15 @@ class InvoiceSchemaTest(unittest.TestCase):
 		}
 		(self.schema,) = load(self, FakeFrappe(self), "press_tr.invoice_schema", extra_modules=extra)
 
+	def test_fields_live_on_the_documents_press_serializes(self):
+		self.schema.sync_billing_fields()
+		installed = self.fields.call_args.args[0]
+		for doctype, fields in (
+			("Team", {"is_efatura_taxpayer": "Check", "kep_address": "Data"}),
+			("Address", {"tax_id": "Data", "tax_office": "Data"}),
+		):
+			self.assertEqual({f["fieldname"]: f["fieldtype"] for f in installed[doctype]}, fields)
+
 	def test_invoice_keeps_its_rate_in_read_only_fields(self):
 		self.schema.sync_invoice_fields()
 		fields = self.fields.call_args.args[0]
@@ -113,6 +122,11 @@ class LiraPricingHooksTest(unittest.TestCase):
 			"press_tr.pricing.require_usd_equivalent", self.hooks.doc_events["Site Plan"]["validate"]
 		)
 		self.assertEqual(self.hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
+
+	def test_billing_fields_are_created_on_install_and_migrate(self):
+		entry = "press_tr.invoice_schema.sync_billing_fields"
+		self.assertEqual(self.hooks.after_install.count(entry), 1)
+		self.assertEqual(self.hooks.after_migrate.count(entry), 1)
 
 	def test_invoice_fields_are_created_on_install_and_migrate(self):
 		entry = "press_tr.invoice_schema.sync_invoice_fields"

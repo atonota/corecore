@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Run on a disposable Press site. The invoice client never reaches a network."""
 
 import json
@@ -45,11 +46,11 @@ class TestBillingAddress(IntegrationTestCase):
 		):
 			invoice.create_invoice_on_frappeio()
 		client.session.post.assert_called_once()
-		data = client.session.post.call_args.kwargs["data"]
-		self.assertEqual(json.loads(data["address"])["tax_id"], "9876543217")
-		self.assertEqual(json.loads(data["address"])["tax_office"], "Test")
-		self.assertEqual(json.loads(data["team"])["is_efatura_taxpayer"], 1)
-		self.assertEqual(json.loads(data["team"])["kep_address"], "kep@example.test")
+		payload = client.session.post.call_args.kwargs["data"]
+		self.assertEqual(json.loads(payload["address"])["tax_id"], "9876543217")
+		self.assertEqual(json.loads(payload["address"])["tax_office"], "Test")
+		self.assertEqual(json.loads(payload["team"])["is_efatura_taxpayer"], 1)
+		self.assertEqual(json.loads(payload["team"])["kep_address"], "kep@example.test")
 
 		address.tax_id = "10000000147"
 		with self.assertRaises(frappe.ValidationError):

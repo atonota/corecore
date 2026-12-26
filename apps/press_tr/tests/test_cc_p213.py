@@ -1,7 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0
 """CC-P213: synthetic identities and the team's server-side billing address."""
 
 import importlib
-import json
 import runpy
 from pathlib import Path
 from types import SimpleNamespace
@@ -50,14 +50,3 @@ class BillingIdentity(PlanCheckoutCase):
 				self.start(plan=PLAN, details=DETAILS)
 		self.assertFalse(self.initialize_calls())
 		self.assertFalse(self.payments())
-
-	def test_fields_live_on_the_documents_press_serializes(self):
-		for doctype, fields in (
-			("Team", {"is_efatura_taxpayer": "Check", "kep_address": "Data"}),
-			("Address", {"tax_id": "Data", "tax_office": "Data"}),
-		):
-			path = APP / "press_identity/custom" / f"{doctype.lower()}.json"
-			custom = json.loads(path.read_text())
-			self.assertEqual(custom["sync_on_migrate"], 1)
-			types = {f["fieldname"]: f["fieldtype"] for f in custom["custom_fields"] if f["dt"] == doctype}
-			self.assertLessEqual(fields.items(), types.items())

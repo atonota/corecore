@@ -49,3 +49,40 @@ def sync_invoice_fields():
 			],
 		}
 	)
+
+
+
+def sync_billing_fields():
+	"""Keep the exact field names consumed by the operations site's invoice endpoint."""
+	create_custom_fields(
+		{
+			"Address": [
+				{
+					"fieldname": "tax_id",
+					"fieldtype": "Data",
+					"label": "Tax or Identity Number",
+					"insert_after": "country",
+				},
+				{
+					"fieldname": "tax_office",
+					"fieldtype": "Data",
+					"label": "Tax Office",
+					"insert_after": "tax_id",
+				},
+			],
+			"Team": [
+				{
+					"fieldname": "is_efatura_taxpayer",
+					"fieldtype": "Check",
+					"label": "e-Invoice Taxpayer",
+					"insert_after": "custom_ptr_keycloak_org_id",
+				},
+				{
+					"fieldname": "kep_address",
+					"fieldtype": "Data",
+					"label": "KEP Address",
+					"insert_after": "is_efatura_taxpayer",
+				},
+			],
+		}
+	)
