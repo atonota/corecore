@@ -42,12 +42,12 @@ class DuplicateRuleKeyError(RetentionRulesError):
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-	result: dict[str, Any] = {}
-	for key, value in pairs:
-		if key in result:
+	parsed: dict[str, Any] = {}
+	for key, rule_part in pairs:
+		if key in parsed:
 			raise DuplicateRuleKeyError(f"The retention rule file repeats the key {key!r}.")
-		result[key] = value
-	return result
+		parsed[key] = rule_part
+	return parsed
 
 
 def _check_rule(where: str, rule: Any) -> None:
