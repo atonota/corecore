@@ -305,10 +305,15 @@ doc_events = {
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
+	# CC-P189: a saved Active site, or a saved settings job, ends the company site setup request.
 	"Site": {
 		"validate": "press_tr.backup_keys.validate_site_keys",
-		"on_update": "press_tr.setup_wizard.start_setup_wizard",
+		"on_update": [
+			"press_tr.setup_wizard.start_setup_wizard",
+			"press_tr.site_setup.settle_site_setup",
+		],
 	},
+	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
