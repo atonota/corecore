@@ -2207,12 +2207,15 @@
           "billing_country",
           "measurement_system",
           "selected_market",
-          "open_markets"
+          "open_markets",
+          "formatting_preferences",
+          "content_language",
+          "jurisdiction"
         ],
         "properties": {
           "language_tag": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-u(-[a-z0-9][a-z](-[a-z0-9]{3,8})+)+)?$",
             "default": "en-GB",
             "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting."
           },
@@ -2279,6 +2282,63 @@
               "type": "string",
               "pattern": "^[A-Z]{2}$"
             }
+          },
+          "formatting_preferences": {
+            "type": "object",
+            "description": "Unicode display preferences. User formatting_preferences JSON overrides individual tag keys. ca only changes display. Calendar days remain Gregorian YYYY-MM-DD.",
+            "additionalProperties": false,
+            "properties": {
+              "hc": {
+                "type": "string",
+                "enum": [
+                  "h11",
+                  "h12",
+                  "h23",
+                  "h24"
+                ]
+              },
+              "fw": {
+                "type": "string",
+                "enum": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri",
+                  "sat",
+                  "sun"
+                ]
+              },
+              "nu": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{3,8}$"
+              },
+              "ca": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{3,8}(-[a-z0-9]{3,8})*$"
+              },
+              "ms": {
+                "type": "string",
+                "enum": [
+                  "metric",
+                  "ussystem",
+                  "uksystem"
+                ]
+              }
+            }
+          },
+          "content_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "User content language. Defaults to the interface language."
+          },
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{2}$",
+            "description": "Legal jurisdiction selected by the user, independent of billing country."
           }
         }
       },

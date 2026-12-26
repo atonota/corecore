@@ -44,7 +44,7 @@ MEASUREMENT_SYSTEMS = ("metric", "imperial")
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 
 TENANT = "__default"
-LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9]{3}))?$")
+BASE_LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9]{3}))?$")
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
@@ -936,11 +936,15 @@ class PhoneStandardizer:
 def get_locale(user: str) -> dict:
 	"""Locale of the session as the contract's Locale component. Reads only."""
 	language_tag, language, region = _language(user)
+	content = parse_language_tag(frappe.db.get_default("content_language", user))
 	# One list for the bootstrap and the purchase gate: `config/open_markets.json` (AJA-1932).
 	markets = open_markets()
 	market = _market(user, markets)
 	return {
 		"language_tag": language_tag,
+		"formatting_preferences": _formatting_preferences(language_tag, user),
+		"content_language": content[1] if content else language,
+		"jurisdiction": _code(frappe.db.get_default("jurisdiction", user), COUNTRY),
 		"language": language,
 		"region": region,
 		"time_zone": _time_zone(user),
@@ -1218,19 +1222,70 @@ def _resolve_phone_region(region: object) -> str | None:
 	raise ValueError("Invalid phone region.")
 
 
+PREFERENCE_PATTERNS = {
+	"hc": re.compile(r"h11|h12|h23|h24"),
+	"fw": re.compile(r"mon|tue|wed|thu|fri|sat|sun"),
+	"nu": re.compile(r"[a-z0-9]{3,8}"),
+	"ca": re.compile(r"[a-z0-9]{3,8}(?:-[a-z0-9]{3,8})*"),
+	"ms": re.compile(r"metric|ussystem|uksystem"),
+}
+
+
+def _unicode_keywords(extension: str) -> dict[str, str] | None:
+	"""Read Unicode key/type pairs, including multi-part calendars. Reject duplicate keys."""
+	parts = extension.split("-")
+	keywords = {}
+	index = 0
+	while index < len(parts):
+		key = parts[index]
+		if not re.fullmatch(r"[a-z0-9][a-z]", key) or key in keywords:
+			return None
+		index += 1
+		start = index
+		while index < len(parts) and re.fullmatch(r"[a-z0-9]{3,8}", parts[index]):
+			index += 1
+		if start == index:
+			return None
+		keywords[key] = "-".join(parts[start:index])
+	return keywords
+
+
+def _formatting_preferences(tag: str, user: str) -> dict[str, str]:
+	extension = tag.partition("-u-")[2]
+	keywords = _unicode_keywords(extension) if extension else {}
+	stored = frappe.db.get_default("formatting_preferences", user)
+	if isinstance(stored, str):
+		try:
+			stored = json.loads(stored)
+		except ValueError:
+			stored = None
+	preferences = {}
+	for source in (keywords, stored):
+		if isinstance(source, dict):
+			for key, pattern in PREFERENCE_PATTERNS.items():
+				preference = source.get(key)
+				if isinstance(preference, str) and pattern.fullmatch(preference):
+					preferences[key] = preference
+	return preferences
+
+
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
-	"""Split a language tag such as en-GB or en-gb into the tag, language and region."""
-	if not isinstance(raw_tag, str) or not raw_tag.strip():
+	"""Normalize the interface tag while keeping the language and region independent of -u-."""
+	if not isinstance(raw_tag, str) or not raw_tag.isascii():
 		return None
-	parts = raw_tag.strip().replace("_", "-").split("-")
-	normal = [parts[0].lower()]
+	base, separator, extension = raw_tag.strip().lower().replace("_", "-").partition("-u-")
+	if separator and _unicode_keywords(extension) is None:
+		return None
+	parts = base.split("-")
+	normal = [parts[0]]
 	for part in parts[1:]:
 		normal.append(part.title() if len(part) == 4 else part.upper())
 	tag = "-".join(normal)
-	match = LANGUAGE_TAG.match(tag)
+	match = BASE_LANGUAGE_TAG.fullmatch(tag)
 	if not match:
 		return None
-	return tag, match.group(1), match.group(3) if match.group(3) and match.group(3).isalpha() else None
+	region = match.group(3)
+	return tag + separator + extension, match.group(1), region if region and region.isalpha() else None
 
 
 def _language(user: str) -> tuple[str, str, str | None]:

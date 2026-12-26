@@ -19,6 +19,9 @@ from platform_core.shell.cache import bump_permission_version
 from platform_core.tests.test_shell_contract import SCHEMA_FILE, matches
 
 LOCALE_FIELDS = {
+	"formatting_preferences",
+	"content_language",
+	"jurisdiction",
 	"language_tag",
 	"language",
 	"region",
@@ -39,7 +42,14 @@ class TestSessionLocale(IntegrationTestCase):
 		self.keep_user_value("language")
 		self.keep_user_value("time_zone")
 		self.keep_tenant_language()
-		for key in ("market", "country", "measurement_system"):
+		for key in (
+			"market",
+			"country",
+			"measurement_system",
+			"formatting_preferences",
+			"content_language",
+			"jurisdiction",
+		):
 			self.keep_default(key, self.user)
 		for key in ("market", "transaction_currency", "billing_country"):
 			self.keep_default(key, "__default")
@@ -97,6 +107,9 @@ class TestSessionLocale(IntegrationTestCase):
 			{
 				"language_tag": "de-DE",
 				"language": "de",
+				"formatting_preferences": {},
+				"content_language": "de",
+				"jurisdiction": None,
 				"region": "DE",
 				"time_zone": "Europe/Istanbul",
 				"transaction_currency": "EUR",
