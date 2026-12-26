@@ -12,15 +12,15 @@ example GBP, CHF, SEK, NOK, CAD, AUD and USD.
   invoice with its date and source. The rate never changes after that.
 - A refund or a subscription change names its first invoice in ``ecb_first_invoice``. It then uses
   the rate of that first invoice, not the rate of its own day.
-- ECB publishes no Russian ruble (RUB) rate. A ruble invoice is refused with a clear reason. The
-  product owner chooses the ruble source later.
+- RUB uses the Bank of Russia (CBR) daily euro quotation. Only a same-day stored CBR
+  rate can skip the download. A failed download never falls back to ECB or an older record.
 - A Turkish lira invoice gets no ECB rate. Its TCMB rule (``press_tr.exchange_rates``) stays as it is.
 
 The download uses the fixed ECB address and the safe reader of ``press_tr.exchange_rates``.
 """
 
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import frappe
@@ -34,8 +34,7 @@ BASE_CURRENCY = "EUR"
 OPERATOR_ROLE = "System Manager"
 # A Turkish lira invoice keeps the TCMB rule of press_tr.exchange_rates.
 TCMB_CURRENCY = "TRY"
-# ECB does not publish these currencies. The product owner chooses their source.
-UNPUBLISHED = {"RUB": "Russian ruble"}
+RUBLE_SOURCE = "CBR"
 # The longest ECB gap is the Easter break: no rate from Thursday to Tuesday. A week is enough.
 MAX_AGE_DAYS = 7
 CURRENCY_CODE = re.compile(r"\A[A-Z]{3}\Z")
@@ -59,6 +58,8 @@ def parse_rates(body: bytes) -> tuple[date, dict[str, Decimal]]:
 		currency = str(row.attrib.get("currency", "")).strip()
 		if not CURRENCY_CODE.match(currency) or currency in rates:
 			raise ValueError("ECB answer has an unexpected currency code.")
+		if currency == "RUB":
+			continue
 		rates[currency] = exchange_rates._positive(row.attrib.get("rate"))
 	if not rates:
 		raise ValueError("ECB answer has no rate.")
@@ -76,6 +77,21 @@ def _field(row, name):
 	return getter(name) if callable(getter) else getattr(row, name, None)
 
 
+def parse_ruble(body: bytes) -> tuple[date, Decimal]:
+	"""CBR quotes a nominal quantity of euros in rubles, with a decimal comma."""
+	root = exchange_rates.parse_xml(body)
+	euros = [row for row in root.all("Valute") if row.child_text("CharCode") == BASE_CURRENCY]
+	if root.tag != "ValCurs" or len(euros) != 1:
+		raise ValueError("Missing or ambiguous euro quotation.")
+	day = datetime.strptime(root.attrib.get("Date", ""), "%d.%m.%Y").date()
+	nominal = euros[0].child_text("Nominal") or ""
+	value = euros[0].child_text("Value") or ""
+	if not re.fullmatch(r"[1-9][0-9]*", nominal) or not re.fullmatch(r"[0-9]+(?:,[0-9]+)?", value):
+		raise ValueError("Invalid euro quotation.")
+	rate = exchange_rates._positive(value.replace(",", ".")) / Decimal(nominal)
+	return day, exchange_rates._positive(rate)
+
+
 class EcbRateBook:
 	"""Records ECB rates and freezes them on invoices.
 
@@ -83,41 +99,67 @@ class EcbRateBook:
 	stand-ins for both. The product uses the real module and the fixed ECB address.
 	"""
 
-	def __init__(self, runtime=None, fetch=None):
+	def __init__(self, runtime=None, fetch=None, fetch_ruble=None):
 		self._frappe = runtime or frappe
 		self._fetch = fetch or (lambda: exchange_rates.download(exchange_rates.SOURCE_URLS[SOURCE]))
+
+		self._fetch_ruble = fetch_ruble or (
+			lambda: exchange_rates.download(exchange_rates.SOURCE_URLS[RUBLE_SOURCE])
+		)
+
+	def ruble_quote(self, day):
+		try:
+			published, rate = parse_ruble(self._fetch_ruble())
+			if not 0 <= (day - published).days <= MAX_AGE_DAYS:
+				raise ValueError("Invalid publication date.")
+		except (ValueError, ArithmeticError) as exc:
+			raise EcbRateError(
+				self.translate(
+					"No valid ruble rate was available from the Bank of Russia (CBR). The invoice was not issued."
+				)
+			) from exc
+		return {"currency": "RUB", "source": RUBLE_SOURCE, "rate_date": published, "rate": rate}
 
 	def translate(self, message):
 		return self._frappe._(message, context="press_tr")
 
-	def update(self) -> dict:
+	def update(self, currency=None) -> dict:
 		"""Fetch the ECB file once and record every currency. A known day is not written twice."""
-		try:
-			day, rates = parse_rates(self._fetch())
-		except ArithmeticError as exc:
-			raise exchange_rates.RateSourceError("ECB rate is not a usable number.") from exc
-		if day > self._frappe.utils.getdate():
-			raise exchange_rates.RateSourceError("ECB rate date is in the future.")
+		source = SOURCE
+		if currency == "RUB":
+			quote = self.ruble_quote(self._frappe.utils.getdate())
+			day, rates, source = quote["rate_date"], {"RUB": quote["rate"]}, RUBLE_SOURCE
+		else:
+			try:
+				day, rates = parse_rates(self._fetch())
+			except ArithmeticError as exc:
+				raise exchange_rates.RateSourceError("ECB rate is not a usable number.") from exc
+			if day > self._frappe.utils.getdate():
+				raise exchange_rates.RateSourceError("ECB rate date is in the future.")
 		for currency, rate in sorted(rates.items()):
-			name = f"{SOURCE}-{currency}-{day.isoformat()}"
+			name = f"{source}-{currency}-{day.isoformat()}"
 			if not self._frappe.db.exists(DOCTYPE, name):
 				record = self._frappe.get_doc(
 					{"doctype": DOCTYPE, "currency": currency, "rate_date": day, "rate": str(rate)}
 				)
 				# ignore-permissions: no role may create ECB rate records. Only this update writes them.
 				record.insert(set_name=name, ignore_permissions=True)
-		return {"source": SOURCE, "rate_date": day.isoformat(), "currencies": sorted(rates)}
+		return {"source": source, "rate_date": day.isoformat(), "currencies": sorted(rates)}
 
 	def rate_on(self, currency: str, day) -> dict:
 		"""Return the newest ECB rate of ``currency`` dated on or before ``day``."""
 		day = _as_date(day)
-		if currency in UNPUBLISHED:
-			raise EcbRateError(
-				self.translate(
-					"ECB publishes no rate for the {0} ({1}). The invoice was not issued. "
-					"The product owner must choose a source for this currency."
-				).format(UNPUBLISHED[currency], currency)
-			)
+		if currency == "RUB":
+			name = f"{RUBLE_SOURCE}-RUB-{day.isoformat()}"
+			stored = self._frappe.db.get_value(DOCTYPE, name, "rate")
+			if stored is None:
+				return self.ruble_quote(day)
+			return {
+				"currency": currency,
+				"rate": Decimal(str(stored)),
+				"rate_date": day,
+				"source": RUBLE_SOURCE,
+			}
 		if currency == BASE_CURRENCY:
 			return {"currency": currency, "rate": Decimal("1"), "rate_date": day, "source": SOURCE}
 		rows = self._frappe.get_all(
@@ -159,9 +201,9 @@ class EcbRateBook:
 		# An invoice of another team is treated like an unknown invoice.
 		if not _field(row, "ecb_rate") or _field(row, "team") != doc.get("team"):
 			raise EcbRateError(
-				self.translate("The first invoice {0} has no ECB rate. The invoice was not issued.").format(
-					first
-				)
+				self.translate(
+					"The first invoice {0} has no reference rate. The invoice was not issued."
+				).format(first)
 			)
 		if _field(row, "currency") != doc.get("currency"):
 			raise EcbRateError(
@@ -182,9 +224,9 @@ class EcbRateBook:
 		if frozen:
 			if any(
 				str(doc.get(field) or "") != str(before.get(field) or "")
-				for field in (*INVOICE_FIELDS, FIRST_INVOICE_FIELD)
+				for field in (*INVOICE_FIELDS, FIRST_INVOICE_FIELD, "currency")
 			):
-				self._frappe.throw(self.translate("You cannot change the ECB rate of the invoice."))
+				self._frappe.throw(self.translate("You cannot change the reference rate of the invoice."))
 			return
 		currency = doc.get("currency")
 		if doc.get("status") == "Draft" or not currency or currency == TCMB_CURRENCY:
@@ -200,7 +242,7 @@ class EcbRateBook:
 			else:
 				rate = self.rate_on(currency, self._frappe.utils.getdate())
 		except EcbRateError as exc:
-			self._frappe.throw(str(exc), title=self.translate("Invoice has no ECB rate"))
+			self._frappe.throw(str(exc), title=self.translate("Invoice has no reference rate"))
 			return
 		doc.ecb_rate = str(rate["rate"])
 		doc.ecb_rate_date = rate["rate_date"]
@@ -226,7 +268,18 @@ def update_ecb_rates() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def refresh_rates() -> dict:
+def refresh_rates(currency: str | None = None) -> dict:
 	"""A System Manager starts the ECB rate update by hand."""
 	frappe.only_for(OPERATOR_ROLE)
+	if currency == "RUB":
+		return update_ruble_rate()
+	if currency is not None:
+		frappe.throw(frappe._("Only RUB can be requested separately.", context="press_tr"))
 	return update_ecb_rates()
+
+
+def update_ruble_rate() -> dict:
+	try:
+		return EcbRateBook().update("RUB")
+	except EcbRateError:
+		frappe.throw(frappe._("The Bank of Russia ruble rate could not be updated.", context="press_tr"))

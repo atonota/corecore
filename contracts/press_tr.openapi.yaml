@@ -1807,13 +1807,24 @@ paths:
   /api/method/press_tr.ecb_rates.refresh_rates:
     post:
       operationId: refreshEcbRates
-      summary: Fetch and record today's ECB reference rates.
-      description: A System Manager starts this update by hand (CC-P337). Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                currency:
+                  type: string
+                  enum: [RUB]
+      summary: Fetch ECB reference rates or the Bank of Russia ruble rate.
+      description: A System Manager starts this update by hand (CC-P337). For RUB, update-cbr-rate and this endpoint read the Bank of Russia daily euro rate. Otherwise Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.
       security:
         - deskSession: []
       responses:
         "200":
-          description: The ECB file date and the recorded currency codes.
+          description: The bulletin date and the recorded currency codes.
           content:
             application/json:
               schema:
@@ -1827,7 +1838,7 @@ paths:
                     properties:
                       source:
                         type: string
-                        enum: [ECB]
+                        enum: [ECB, CBR]
                       rate_date:
                         type: string
                         format: date
@@ -1839,7 +1850,7 @@ paths:
         "403":
           description: The caller is not a System Manager. Press fetches nothing.
         "417":
-          description: ECB did not answer with a usable file. The old rates stay in use.
+          description: The bank did not return a usable rate.
   /api/method/press_tr.api.retention.purge_expired_records:
     post:
       operationId: purgeExpiredRetentionRecords

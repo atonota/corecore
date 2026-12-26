@@ -62,8 +62,8 @@
     "libs/oidc_verify/src/oidc_verify/verification.py",
     "apps/press_tr/press_tr/ecb_rates.py"
   ],
-  "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+  "sha256": "e8416533a37765f48aa7281936110f4eae423b7d036d5b1cc1e7c65d7c16be38",
+  "reviewNote": "CC-P343 için CC-P337 denetimlerini koruduk. Yalnız sistem yöneticisi HTTP üzerinden kur günceller. Komut aynı kayıt yolunu kullanır.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -488,14 +488,14 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/ecb_rates.py",
-      "line": 108,
+      "line": 146,
       "reason": "No role may create PTR ECB Rate records. Only the System Manager rate update and the Administrator bench command write them."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/ecb_rates.py",
-      "line": 228,
-      "reason": "Requires the System Manager role before fetching and recording ECB rates."
+      "line": 271,
+      "reason": "Requires the System Manager role before fetching and recording ECB or CBR rates."
     }
   ],
   "additionalReviews": [

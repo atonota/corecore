@@ -7,7 +7,7 @@ Frappe's own scheduler runs ``update_rate`` once a day (``scheduler_events`` in 
 rate used is kept in a ``PTR Exchange Rate`` record with its date, source and value. When both
 sources fail, the last known rate stays in use and System Managers get an email.
 
-Only the two fixed addresses in ``SOURCE_URLS`` are called. They are constants, not settings.
+Only the fixed addresses in ``SOURCE_URLS`` are called. They are constants, not settings.
 Each request has a timeout, follows no redirect and reads at most ``MAX_BYTES``. The XML is read
 with expat directly: a DOCTYPE, an entity declaration or an external entity stops the parser, so
 no entity is ever expanded or fetched. This is the method defusedxml uses.
@@ -36,6 +36,7 @@ import frappe
 DOCTYPE = "PTR Exchange Rate"
 OPERATOR_ROLE = "System Manager"
 SOURCE_URLS = {
+	"CBR": "https://www.cbr.ru/scripts/XML_daily.asp",
 	"TCMB": "https://www.tcmb.gov.tr/kurlar/today.xml",
 	"ECB": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
 }
@@ -48,7 +49,7 @@ STALE_DAYS = 3
 RATE_PLACES = Decimal("0.0001")
 MONEY_PLACES = Decimal("0.01")
 XML_DECLARATION = re.compile(rb"\A\s*<\?xml[^>]*?encoding=[\"']([A-Za-z0-9_-]+)[\"'][^>]*\?>")
-ALLOWED_ENCODINGS = {"utf-8", "iso-8859-9", "windows-1254"}
+ALLOWED_ENCODINGS = {"utf-8", "iso-8859-9", "windows-1254", "windows-1251"}
 # G-10: an issued invoice keeps these values. ``try_total`` follows the invoice total.
 INVOICE_FIELDS = ("try_exchange_rate", "try_exchange_rate_date", "try_exchange_rate_source")
 # G-10 rate checks, fixed by the product owner. Lira per one US dollar, limits included.
@@ -103,6 +104,10 @@ def download(url: str) -> bytes:
 
 
 def _read(requests, url: str) -> bytes:
+	# The undated CBR bulletin may already quote tomorrow after the daily fixing.
+	options = {}
+	if url == SOURCE_URLS["CBR"]:
+		options["params"] = {"date_req": frappe.utils.getdate().strftime("%d/%m/%Y")}
 	started = time.monotonic()
 	with requests.get(
 		url,
@@ -110,6 +115,7 @@ def _read(requests, url: str) -> bytes:
 		allow_redirects=False,
 		stream=True,
 		headers={"Accept": "application/xml"},
+		**options,
 	) as response:
 		if response.status_code != 200:
 			raise RateSourceError(f"Exchange rate source answered {response.status_code}.")

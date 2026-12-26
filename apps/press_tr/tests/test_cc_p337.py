@@ -226,7 +226,7 @@ class NextDayRateChangeTest(EcbInvoiceCase):
 		values = {**self.fake.records["Invoice"]["INV-1"], "ecb_rate": "11.5000"}
 		with self.assertRaises(Rejected) as raised:
 			self.save(self.invoice(before=before, **values))
-		self.assertIn("cannot change the ECB rate", str(raised.exception))
+		self.assertIn("cannot change the reference rate", str(raised.exception))
 		values = {**self.fake.records["Invoice"]["INV-1"], "ecb_first_invoice": "INV-9"}
 		with self.assertRaises(Rejected):
 			self.save(self.invoice(before=before, **values))
@@ -241,7 +241,7 @@ class NextDayRateChangeTest(EcbInvoiceCase):
 		self.issue_on_wednesday()
 		with self.assertRaises(Rejected) as raised:
 			self.save(self.invoice(name="INV-2", team="team-b", currency="SEK", ecb_first_invoice="INV-1"))
-		self.assertIn("has no ECB rate", str(raised.exception))
+		self.assertIn("has no reference rate", str(raised.exception))
 
 	def test_rate_older_than_a_week_is_refused(self):
 		self.serve_ecb(WEDNESDAY)
@@ -262,9 +262,8 @@ class RubleInvoiceTest(EcbInvoiceCase):
 		with self.assertRaises(Rejected) as raised:
 			self.save(doc)
 		message = str(raised.exception)
-		self.assertIn("ECB publishes no rate for the Russian ruble (RUB)", message)
+		self.assertIn("Bank of Russia (CBR)", message)
 		self.assertIn("The invoice was not issued", message)
-		self.assertIn("product owner must choose", message)
 		self.assertIsNone(doc.get("ecb_rate"))
 
 	def test_currency_without_a_recorded_rate_is_refused(self):

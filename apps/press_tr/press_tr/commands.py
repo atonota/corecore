@@ -26,4 +26,21 @@ def update_ecb_rates_command(context):
 		frappe.destroy()
 
 
-commands = [update_ecb_rates_command]
+@click.command("update-cbr-rate", help="Record the Bank of Russia daily ruble rate.")
+@pass_context
+def update_cbr_rate_command(context):
+	import frappe
+
+	frappe.init(get_site(context))
+	frappe.connect()
+	try:
+		from press_tr.ecb_rates import update_ruble_rate
+
+		result = update_ruble_rate()
+		frappe.db.commit()
+		click.echo(f"CBR {result['rate_date']}: RUB")
+	finally:
+		frappe.destroy()
+
+
+commands = [update_ecb_rates_command, update_cbr_rate_command]
