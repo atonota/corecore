@@ -1543,6 +1543,15 @@
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.commercial_consent.sync_commercial_consents",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Manual System Manager sync on the current site. Contract: contracts/platform_core-notifications.openapi.yaml. No frontend call."
+    },
+    {
       "route": "/api/method/platform_core.notification_inbox.mark_as_read",
       "methods": [
         "POST"

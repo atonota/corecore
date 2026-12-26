@@ -15,7 +15,34 @@ security:
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
+x-commercial-email:
+  description: >-
+    Pass event_type commercial (also marketing or promotional) to the notification
+    dispatcher. Queueing and delivery both require local double opt-in and current
+    IYS approval. Denials return IYS_CONSENT_REQUIRED. Invoice mail is transactional.
+    Set iys_provider to a dotted provider factory path, or fake on a test site.
+    Run bench --site SITE sync-commercial-consents to pull decisions manually.
 paths:
+  /platform_core.commercial_consent.sync_commercial_consents:
+    post:
+      operationId: syncCommercialConsents
+      summary: Pull IYS decisions for existing consent records on this site
+      description: Only a System Manager with write access to the records may sync.
+      responses:
+        "200":
+          description: The number of changed records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: integer
+                    minimum: 0
+                    description: Number of decisions updated on this site.
+        "403":
+          description: The caller cannot manage consent records.
   /platform_core.notification_inbox.mark_as_read:
     post:
       x-frappe-original: [frappe.desk.doctype.notification_log.notification_log.mark_as_read]

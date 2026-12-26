@@ -1,0 +1,63 @@
+{
+ "doctype": "DocType",
+ "name": "PLT Commercial Consent",
+ "module": "Identity",
+ "description": "One commercial messaging decision per recipient and channel on this site.",
+ "engine": "InnoDB",
+ "field_order": [
+  "recipient",
+  "channel",
+  "status",
+  "source",
+  "confirmed_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "recipient",
+   "label": "Recipient",
+   "fieldtype": "Data",
+   "description": "Address that receives commercial messages on this site.",
+   "reqd": 1,
+   "options": "Email"
+  },
+  {
+   "fieldname": "channel",
+   "label": "Channel",
+   "fieldtype": "Select",
+   "description": "Delivery channel covered by this decision.",
+   "options": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "description": "Latest consent decision for this recipient and channel.",
+   "options": "Approved\nRejected",
+   "reqd": 1
+  },
+  {
+   "fieldname": "source",
+   "label": "Source",
+   "fieldtype": "Data",
+   "description": "Where the decision was recorded, such as a confirmation link or IYS.",
+   "reqd": 1
+  },
+  {
+   "fieldname": "confirmed_at",
+   "label": "Confirmed At",
+   "fieldtype": "Datetime",
+   "description": "Time when the recipient completed the second confirmation step."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "track_changes": 1,
+ "modified": "2026-12-26 00:00:00.000000"
+}
