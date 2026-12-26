@@ -54,10 +54,18 @@ EXPECTED = {
 	"set_role_permission": (403, 403, 403, 403, 200),
 	"remove_role_permission": (403, 403, 403, 403, 200),
 	"deliver_audit_events": (403, 403, 403, 403, 200),
+	"verify_audit_chain": (403, 403, 403, 403, 200),
 	# G-98: the “Tenant Admin” role also gets 200. Its tests are in `test_permission_log.py`.
+	# This matrix has no configured service user or issued key.
+	"create_api_key": (403, 403, 403, 403, 403),
+	"list_api_keys": (403, 403, 403, 403, 200),
+	"revoke_api_key": (403, 403, 403, 403, 404),
 	"list_permission_logs": (403, 403, 403, 403, 200),
 	# G-64: the “Tenant Admin” role also gets 200. Its tests are in `test_ai_action_log_view.py`.
 	"list_ai_action_logs": (403, 403, 403, 403, 200),
+	# CC-P228: the “Tenant Admin” role also gets 200. Its tests are in `test_audit_records_view.py`.
+	"list_audit_records": (403, 403, 403, 403, 200),
+	"export_audit_records": (403, 403, 403, 403, 200),
 	"search_link": (403, 200, 403, 200, 200),
 	"search_link, custom function": (403, 403, 403, 403, 403),
 	"search_widget": (403, 403, 403, 200, 200),
@@ -123,7 +131,9 @@ class TestEntryMatrix(AccessRuleTestCase):
 		requests = frappe.get_all(REQUEST, filters={"target_type": DOCTYPE}, pluck="name")
 		for doctype, names in ((LINK, links), (REQUEST, requests)):
 			if names:
-				frappe.db.delete("Activity Log", {"reference_doctype": doctype, "reference_name": ("in", names)})
+				frappe.db.delete(
+					"Activity Log", {"reference_doctype": doctype, "reference_name": ("in", names)}
+				)
 				frappe.db.delete(doctype, {"name": ("in", names)})
 		# Committed on purpose: the requests used another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
@@ -190,8 +200,22 @@ class TestEntryMatrix(AccessRuleTestCase):
 				{"body": {"doctype": DOCTYPE, "role": ROLE_NO_RULE}},
 			),
 			"deliver_audit_events": ("POST", ACCESS + "deliver_audit_events", {"body": {}}),
+			"verify_audit_chain": ("POST", ACCESS + "verify_audit_chain", {"body": {}}),
+			"create_api_key": (
+				"POST",
+				ACCESS + "create_api_key",
+				{"body": {"service_user": "Guest", "operations": ["ToDo:read"]}},
+			),
+			"list_api_keys": ("GET", ACCESS + "list_api_keys", {}),
+			"revoke_api_key": ("POST", ACCESS + "revoke_api_key", {"body": {"key_id": "missing"}}),
 			"list_permission_logs": ("GET", ACCESS + "list_permission_logs", {"query": {"page_length": 5}}),
 			"list_ai_action_logs": ("GET", ACCESS + "list_ai_action_logs", {"query": {"page_length": 5}}),
+			"list_audit_records": (
+				"GET",
+				ACCESS + "list_audit_records",
+				{"query": {"record_type": "Version", "page_length": 5}},
+			),
+			"export_audit_records": ("GET", ACCESS + "export_audit_records", {"query": {"record_type": "Version"}}),
 			"search_link": ("POST", SEARCH_LINK, {"body": search}),
 			"search_link, custom function": ("POST", SEARCH_LINK, {"body": {**search, **custom}}),
 			"search_widget": ("POST", SEARCH_WIDGET, {"body": search}),
@@ -219,6 +243,15 @@ class TestEntryMatrix(AccessRuleTestCase):
 	@patch(
 		"platform_core.access.audit_delivery.AuditDelivery.deliver",
 		new=lambda self: {"delivered": 0, "failed": False},
+	)
+	@patch(
+		"platform_core.access.audit_delivery.AuditDelivery.verify",
+		new=lambda self, events=None: {
+			"valid": True,
+			"checked": 0,
+			"head_digest": "0" * 64,
+			"broken_at": None,
+		},
 	)
 	def test_every_endpoint_for_every_kind_of_caller(self):
 		clients = {caller: self.login(user) for caller, user in USERS.items()}
@@ -294,8 +327,8 @@ class TestEntryMatrix(AccessRuleTestCase):
 
 	def test_the_table_names_every_endpoint_of_the_engine(self):
 		"""A new endpoint must get its row here."""
-		from platform_core.api import access
 		from platform_core.access import link_search
+		from platform_core.api import access
 
 		endpoints = {
 			function.__name__

@@ -26,6 +26,7 @@ DATA_USER_FIELDS = {
 
 # Records bound to a person that stay out of the hook, with the reason.
 LEFT_OUT = {
+    "PLT Service Key": "Site credentials link to a service account. Never export a credential digest.",
     "PLT AI Action Proposal": (
         "args, preview and revert JSON copy other records; the AI Action Log row of each step is in the file"
     ),
@@ -61,6 +62,7 @@ EXPECTED = [
     {"doctype": "PLT Identity Link", "filter_by": "user"},
     {"doctype": "PLT Mobile Account State", "filter_by": "account"},
     {"doctype": "PLT AI Usage Log", "filter_by": "user"},
+    {"doctype": "PLT Consent Preference", "filter_by": "user"},
     {
         "doctype": "PLT Age Consent Status",
         "filter_by": "user",

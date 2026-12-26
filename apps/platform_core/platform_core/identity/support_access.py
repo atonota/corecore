@@ -65,6 +65,7 @@ RESTRICTED_DOCTYPES = frozenset(
 		"Token Cache",
 		"PLT Identity Link",
 		"PLT Identity Deletion",
+		"PLT Support Session",
 		"PLT Access Rule",
 		"PLT Tenant Settings",
 		"PLT Tenant Branding",

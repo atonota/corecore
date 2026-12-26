@@ -5,7 +5,8 @@
     "tr_localization"
   ],
   "excluded_apps": {
-    "press_tr": "It runs on the Press control plane. The tenant image does not install it."
+    "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
+    "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it."
   },
   "sources": {
     "spa": "The panel single page app calls it. Evidence names the file in metafrappe/frontend.",
@@ -57,6 +58,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.api.access.create_api_key",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P242 service key management for tenant administrators (contracts/platform_core-access.openapi.yaml). No panel in this repository."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_record_link",
       "methods": [
         "POST"
@@ -91,6 +101,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-64 AI action log page (contracts/platform_core-access.openapi.yaml); the panel screen comes in a separate atonota/corecore-web pull request."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.list_api_keys",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P242 service key management for tenant administrators (contracts/platform_core-access.openapi.yaml). No panel in this repository."
     },
     {
       "route": "/api/method/platform_core.api.access.list_permission_logs",
@@ -136,6 +155,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.revoke_api_key",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P242 service key management for tenant administrators (contracts/platform_core-access.openapi.yaml). No panel in this repository."
     },
     {
       "route": "/api/method/platform_core.api.access.revoke_record_link",
@@ -714,6 +742,15 @@
       "evidence": "G-70 saved list views (contracts/platform_core-list-view.openapi.yaml). Session user's own views only. No call found in metafrappe/frontend main 7d90487 on 3 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.meta.count_unnormalized_text",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P254). Counts plain-text fields and legacy records that are not in Unicode NFC form without modifying records or returning field text. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.get_doctype",
       "methods": [
         "GET"
@@ -1075,6 +1112,42 @@
       "evidence": "Panel age-class evaluation and guardian verification request for CC-P325 (contracts/platform_core-identity.openapi.yaml)."
     },
     {
+      "route": "/api/method/platform_core.api.profile.get_my_profile",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.profile.update_my_profile",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.profile.get_my_notification_settings",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.profile.update_my_notification_settings",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
@@ -1147,6 +1220,15 @@
       "evidence": "metafrappe/frontend main 6ba86ec: src/api/tour-client.ts"
     },
     {
+      "route": "/api/method/platform_core.idempotency.api.purge_expired_keys",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P221: a System Manager deletes the expired idempotency key rows by hand. Contract: contracts/platform_core-idempotency.openapi.yaml. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.identity.enterprise_membership.approve_exception",
       "methods": [
         "POST"
@@ -1165,6 +1247,42 @@
       "evidence": "Needs a human session with CSRF; agent tokens are refused (docstring). No panel call."
     },
     {
+      "route": "/api/method/platform_core.identity.consent_preferences.get_preferences",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 consent screen reads the purposes. The screen is not in this repository. It only reads."
+    },
+    {
+      "route": "/api/method/platform_core.identity.consent_preferences.measure",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 browser measurement events pass here. The server sends nothing to a vendor without consent. No client in this repository yet."
+    },
+    {
+      "route": "/api/method/platform_core.identity.consent_preferences.save_preferences",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 consent screen saves the four purposes. The screen is not in this repository. Each person reaches only the own record."
+    },
+    {
+      "route": "/api/method/platform_core.identity.consent_preferences.withdraw_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P216 consent screen withdraws the consent in one step. The screen is not in this repository."
+    },
+    {
       "route": "/api/method/platform_core.identity.enterprise_sync.active_memberships",
       "methods": [
         "GET"
@@ -1172,6 +1290,24 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "System Manager only. The operator reads it by hand for atonota-login compare-memberships (CC-P183). No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.identity.terms_acceptance.accept_terms",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P215: the terms acceptance screen of the panel will call it. The screen is not in this repository yet. The terms gate leaves this call open."
+    },
+    {
+      "route": "/api/method/platform_core.identity.terms_acceptance.current_terms",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P215: the terms acceptance screen of the panel will call it. The screen is not in this repository yet. The terms gate leaves this call open."
     },
     {
       "route": "/api/method/platform_core.identity.login_policy.custom",
@@ -1400,6 +1536,33 @@
       "evidence": "In website_user_allowed_methods (CC-40). Verifies the site company, active membership, administrator role and invoice ownership before downloading. Contract: contracts/platform_core-invoices.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.add_reply",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission before recording an idempotent customer reply. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.update_ticket",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, then enforces optimistic version checking via update_with_version (HTTP 409 on stale version). Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.upload_attachment_chunk",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, stores private-only chunks via ResumableUploadService and verifies content with upload_guard. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"
@@ -1418,6 +1581,15 @@
       "evidence": "Per-company server response-time summary of CC-25 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active company's calculated request durations."
     },
     {
+      "route": "/api/method/platform_core.api.observability.get_metrics",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "integration",
+      "evidence": "Prometheus scrape of CC-P193 with the platform-metrics service token (OTHER_SERVICE_ENDPOINTS in platform_core/identity/service_token.py). Returns the active company's p95, 5xx count and queue backlog without labels that name a company, person or address. Contract: contracts/platform_core-observability.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.check_module_approval",
       "methods": [
         "GET"
@@ -1434,6 +1606,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-193 table import preview; no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.bulk.start_import",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P201 bulk table import (contracts/platform_core-table-import.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.bulk.retry_failed_rows",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P201 bulk table import retry of failed rows (contracts/platform_core-table-import.openapi.yaml); no frontend call yet."
     },
     {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
@@ -1479,6 +1669,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-195 resumable chunked file upload missing-chunk status (contracts/platform_core-access.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.file_upload.purge_expired_file_uploads",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P222 manual cleanup of expired resumable uploads; System Manager only (contracts/platform_core-access.openapi.yaml); no frontend call yet."
     },
     {
       "route": "/api/method/platform_core.api.file_upload.start_file_upload",
@@ -1535,6 +1734,15 @@
       "evidence": "CC-187: System Manager triggers delivery to the configured site receiver. No panel client."
     },
     {
+      "route": "/api/method/platform_core.api.access.verify_audit_chain",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P227: System Manager verifies the exported audit hash chain by hand. Hand-started command and HTTP endpoint; no panel client."
+    },
+    {
       "route": "/api/method/platform_core.api.domains.confirm_domain_verification",
       "methods": [
         "POST"
@@ -1551,6 +1759,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-74 adds it for the panel's custom domain page. No panel caller exists yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.webhooks.create_event_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P241 event subscription endpoint for site administrators. No panel caller exists yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.webhooks.redeliver_undelivered_event",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P241 event subscription endpoint for site administrators. No panel caller exists yet."
     },
     {
       "route": "/api/method/platform_core.api.identity.set_company_status",
@@ -1571,6 +1797,15 @@
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.commercial_consent.sync_commercial_consents",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Manual System Manager sync on the current site. Contract: contracts/platform_core-notifications.openapi.yaml. No frontend call."
+    },
+    {
       "route": "/api/method/platform_core.notification_inbox.mark_as_read",
       "methods": [
         "POST"
@@ -1578,6 +1813,24 @@
       "access": "authenticated",
       "source": "override",
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-191). Frappe Desk calls the original notification_log.mark_as_read path; only the member's own row is marked."
+    },
+    {
+      "route": "/api/method/platform_core.notification_inbox.list_notifications",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P244 merged list of the signed-in member's rows and this site's Press notifications (contracts/platform_core-notifications.openapi.yaml). Press is read with the server-owned service token. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.notification_inbox.mark_all_as_read",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "override",
+      "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
     },
     {
       "route": "/api/method/platform_core.notification_inbox.unread_count",
@@ -1605,6 +1858,51 @@
       "access": "guest",
       "source": "integration",
       "evidence": "Press sends payment notices here. Press confirms each one through get_subscription_info (CC-170)."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.export_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.list_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.reports.run_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P246). Checks the Report role, the report right and the GuardedReport gate. Heavy reports run in the reports queue. Only the caller's company rows return. Contract: contracts/platform_core-reports.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.reports.download_pdf",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P246). Checks the read and print rights on the record and the print format before the PDF is made. Contract: contracts/platform_core-reports.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.work_calendar.import_work_calendar",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P261 work calendar import. A desk user with create and write permission on PLT Work Calendar starts it by hand. The bench command import-work-calendar does the same. No panel call."
     }
   ],
   "desk": [

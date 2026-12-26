@@ -115,6 +115,9 @@ EXPECTED = {
     # The company administrator proves and binds a custom domain in the panel (CC-74).
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
+    # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
+    "platform_core.api.webhooks.create_event_subscription": ADMIN,
+    "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
@@ -126,6 +129,14 @@ EXPECTED = {
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,
     # CC-P183: the operator reads the active memberships for the comparison command.
     "platform_core.identity.enterprise_sync.active_memberships": ADMIN,
+    # CC-P215: the panel reads and accepts the current terms. The terms gate leaves both open.
+    "platform_core.identity.terms_acceptance.current_terms": PANEL,
+    "platform_core.identity.terms_acceptance.accept_terms": PANEL,
+    # CC-P216: the consent screen calls these before and after sign-in. Each person reaches the own record.
+    "platform_core.identity.consent_preferences.save_preferences": PUBLIC,
+    "platform_core.identity.consent_preferences.get_preferences": PUBLIC,
+    "platform_core.identity.consent_preferences.withdraw_consent": PUBLIC,
+    "platform_core.identity.consent_preferences.measure": PUBLIC,
     **{f"platform_core.identity.login_policy.{name}": CLOSED for name in LOCAL_SIGN_IN_WRAPPERS},
     # Press sign-in and account.
     "press_tr.api.auth.get_login_url": GUEST,
@@ -148,13 +159,26 @@ EXPECTED = {
     "press_tr.api.site_setup.request_company_site": PANEL,
     # CC-70: the same owner or admin reads the steps of the own setup request.
     "press_tr.api.site_setup.company_site_progress": PANEL,
+    # CC-P195: Prometheus reads the setup counts with the press-metrics service token.
+    "press_tr.api.site_setup.site_setup_metrics": SERVICE,
     "press_tr.renewal.stop_renewal": PANEL,
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
+    # CC-P205: a System Manager reconciles the waiting iyzico payments. Desk only.
+    "press_tr.api.billing.reconcile_payments": ADMIN,
+    "press_tr.outbound_email.feedback.receive": GUEST,
+    "press_tr.outbound_email.feedback.unblock": ADMIN,
     # CC-P173: a team owner or admin starts a plan payment and reads its status.
     "press_tr.api.billing.start_plan_checkout": PANEL,
     "press_tr.api.billing.get_checkout_status": PANEL,
+    # CC-P212: the operations site writes the signed e-invoice result over the private network.
+    "press_tr.api.billing.record_e_invoice_result": TENANT,
+    # CC-P212: a team owner or admin downloads the approved e-invoice PDF.
+    "press_tr.api.billing.download_e_invoice_pdf": PANEL,
+    # CC-P206: a team owner or admin lists and removes the team's stored cards.
+    "press_tr.api.billing.list_stored_cards": PANEL,
+    "press_tr.api.billing.delete_stored_card": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
@@ -163,12 +187,27 @@ EXPECTED = {
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
+    "press_tr.api.maintenance.suspend_expired_trials": ADMIN,
     # CC-45: a System Manager removes one company's approved records whose retention ended.
     "press_tr.api.retention.purge_expired_records": ADMIN,
+    # CC-P225: a System Manager erases a closed tenant whose deletion date passed.
+    "press_tr.api.tenant_erasure.erase_closed_tenant": ADMIN,
+    # CC-P252: a System Manager runs the disk quota check by hand.
+    "press_tr.api.disk_quota.check_disk_quota": ADMIN,
     # CC-47: a System Manager records and reads sanitized company deletion count history.
     "press_tr.api.deletion_history.record_deletion_outcome": ADMIN,
     "press_tr.api.deletion_history.sync_deletion_history": ADMIN,
     "press_tr.api.deletion_history.get_deletion_history": ADMIN,
+    # CC-P202: a registered Press Ops Billing operator records bank transfers and allocates credit.
+    "press_tr.api.ops.record_bank_transfer": ADMIN,
+    "press_tr.api.ops.allocate_credit": ADMIN,
+    # CC-P203: the same operator changes due dates, team suspension and uncollectible invoices.
+    "press_tr.api.ops.extend_payment_due": ADMIN,
+    "press_tr.api.ops.suspend_team": ADMIN,
+    "press_tr.api.ops.unsuspend_team": ADMIN,
+    "press_tr.api.ops.mark_as_uncollectible": ADMIN,
+    # CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
+    "press_tr.api.ops.refund_invoice": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,
@@ -193,6 +232,8 @@ EXPECTED = {
     "platform_core.api.observability.collect_rum": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
     "platform_core.api.observability.get_response_times": PANEL,
+    # CC-P193: Prometheus scrapes the company metrics with the platform-metrics service token.
+    "platform_core.api.observability.get_metrics": SERVICE,
     "platform_core.api.ai.issue_agent_token": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
     "platform_core.api.ai.list_second_approvals": PANEL,
@@ -251,6 +292,11 @@ EXPECTED = {
     "platform_core.api.privacy.submit_age_consent": PANEL,
     "platform_core.api.privacy.get_parental_consent_status": PANEL,
     "platform_core.api.privacy.confirm_parental_consent": PUBLIC,
+    # CC-P245 (G-99) own profile. A signed-in panel account reads and changes only its own profile.
+    "platform_core.api.profile.get_my_profile": PANEL,
+    "platform_core.api.profile.update_my_profile": PANEL,
+    "platform_core.api.profile.get_my_notification_settings": PANEL,
+    "platform_core.api.profile.update_my_notification_settings": PANEL,
     # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
     "platform_core.api.discovery.list_suggestions": PANEL,
     "platform_core.api.discovery.dismiss_suggestion": PANEL,
@@ -261,15 +307,30 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
+    # CC-P234 customer support replies, private verified chunk attachments and versioned ticket edits.
+    "platform_core.api.support.add_reply": PANEL,
+    "platform_core.api.support.upload_attachment_chunk": PANEL,
+    "platform_core.api.support.update_ticket": PANEL,
+    "platform_core.api.reports.run_report": PANEL,
+    "platform_core.api.reports.download_pdf": PANEL,
     # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
     # they can write; Website Users stay off direct file upload endpoints (G-48).
     "platform_core.api.file_upload.start_file_upload": ADMIN,
     "platform_core.api.file_upload.upload_file_chunk": ADMIN,
     "platform_core.api.file_upload.get_file_upload_status": ADMIN,
     "platform_core.api.file_upload.complete_file_upload": ADMIN,
+    # CC-P222 manual cleanup of expired uploads. Only the System Manager runs it.
+    "platform_core.api.file_upload.purge_expired_file_uploads": ADMIN,
     # CC-193 table import preview. A desk user with create permission on the type calls it.
     # It writes nothing and stays off the Website User list.
     "platform_core.api.table_import.preview_table": ADMIN,
+    # CC-P201 bulk table import and retry of failed rows. A user with create permission on the
+    # target type calls them; they stay off the Website User list like preview_table.
+    "platform_core.api.bulk.start_import": ADMIN,
+    "platform_core.api.bulk.retry_failed_rows": ADMIN,
+    # CC-P261 work calendar import. A desk user with write permission on "PLT Work Calendar" calls it.
+    # It stays off the Website User list.
+    "platform_core.api.work_calendar.import_work_calendar": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

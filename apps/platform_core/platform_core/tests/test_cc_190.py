@@ -19,6 +19,7 @@ class NotificationRecipientsTest(unittest.TestCase):
 		self.readers = {FIRST, SECOND}
 		self.mail = []
 		self.site = SimpleNamespace(
+			get_hooks=lambda key: [],
 			conf={"keycloak_organization_id": "cc-190"},
 			local=SimpleNamespace(site="cc-190.local"),
 			db=SimpleNamespace(
