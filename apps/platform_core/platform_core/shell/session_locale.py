@@ -1107,15 +1107,15 @@ class DefaultSearchAnalyzer:
 		if not self.ignore_accents:
 			return folded
 		# Fold Turkic I before decomposing accents. Keep marks in non-Latin scripts.
-		result = []
+		letters = []
 		latin = False
 		for char in unicodedata.normalize("NFD", folded):
 			if not unicodedata.category(char).startswith("M"):
 				latin = unicodedata.name(char, "").startswith("LATIN ")
 			elif latin:
 				continue
-			result.append(char)
-		return unicodedata.normalize("NFC", "".join(result))
+			letters.append(char)
+		return unicodedata.normalize("NFC", "".join(letters))
 
 	def analyze(self, text: str, language_tag: str) -> tuple[frozenset[str], ...]:
 		language = _base_language(language_tag)
@@ -1133,9 +1133,9 @@ class DefaultSearchAnalyzer:
 			if not isinstance(name, str) or not isinstance(aliases, list):
 				continue
 			group = {
-				key(self.normalize(value.strip(), language_tag))
-				for value in (name, *aliases)
-				if isinstance(value, str) and value.strip()
+				key(self.normalize(alias.strip(), language_tag))
+				for alias in (name, *aliases)
+				if isinstance(alias, str) and alias.strip()
 			}
 			for member in group:
 				groups.setdefault(member, set()).update(group)
