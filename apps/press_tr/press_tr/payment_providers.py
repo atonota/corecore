@@ -161,18 +161,18 @@ class ProviderRegistry:
 	@classmethod
 	def from_conf(cls) -> ProviderRegistry:
 		"""A broken setting opens no provider. It never falls back to iyzico without notice."""
-		value = getattr(frappe.conf, SETTING, None)
-		if isinstance(value, str):
+		setting = getattr(frappe.conf, SETTING, None)
+		if isinstance(setting, str):
 			try:
-				value = json.loads(value)
+				setting = json.loads(setting)
 			except ValueError:
-				value = False
-		if value is None:
-			value = {}
-		if not isinstance(value, dict):
+				setting = False
+		if setting is None:
+			setting = {}
+		if not isinstance(setting, dict):
 			frappe.log_error(title="Payment provider setting is not valid", message=SETTING)
 			return cls({})
-		return cls({**DEFAULT_PROVIDERS, **value})
+		return cls({**DEFAULT_PROVIDERS, **setting})
 
 	def get(self, name: str) -> PaymentProvider:
 		unavailable = PaymentProviderUnavailableError(
@@ -278,7 +278,7 @@ class PaymentService:
 				payment.save(ignore_permissions=True)
 				frappe.db.commit()
 				return REVIEW
-			for name, value in {
+			for field_name, field_value in {
 				"transaction_amount": paid,
 				"transaction_fee": Decimal("0.00"),
 				"transaction_net": paid,
@@ -287,7 +287,7 @@ class PaymentService:
 				"payment_id": state.payment_id,
 				"status": SUCCESS,
 			}.items():
-				setattr(payment, name, value)
+				setattr(payment, field_name, field_value)
 			# ignore-permissions: the locked record is settled only after the provider's answer matched the amount.
 			payment.save(ignore_permissions=True)
 			self.open_right(payment, state.payment_id)

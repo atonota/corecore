@@ -44,8 +44,8 @@ class FakeCache:
 	def get_value(self, key):
 		return self.values.get(key)
 
-	def set_value(self, key, value, expires_in_sec=None):
-		self.values[key] = value
+	def set_value(self, key, cached, expires_in_sec=None):
+		self.values[key] = cached
 
 
 class PaymentMethodsCase(PlanCheckoutCase):
