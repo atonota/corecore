@@ -21,6 +21,8 @@ import frappe
 import requests
 from frappe.rate_limiter import rate_limit
 
+from platform_core import quota_counter
+
 _CENT = Decimal("0.01")
 
 CACHE_SECONDS = 60
@@ -90,9 +92,15 @@ class UsageStore(Protocol):
 
 	def claim_event(self, key: str, *, expires_in_sec: int | None = None) -> bool: ...
 
+	def reserve_count(self, key: str, units: int, limit: int) -> int | None:
+		"""Add `units` while the total stays within `limit`. Return the new total, or None."""
+
 
 class CacheUsageStore:
-	"""Quota counter store backed by the tenant site's cache service."""
+	"""Quota counter store backed by the tenant site's cache service.
+
+	The tenant cache keeps nothing on disk. Production uses `DatabaseUsageStore` (CC-P179).
+	"""
 
 	def __init__(self, cache) -> None:
 		atomic = all(callable(getattr(cache, method, None)) for method in ("get", "incrby", "make_key"))
@@ -127,6 +135,42 @@ class CacheUsageStore:
 			return False
 		self._cache.set_value(key, 1, expires_in_sec=expires_in_sec)
 		return True
+
+	def reserve_count(self, key: str, units: int, limit: int) -> int | None:
+		if self.read_count(key) + units > limit:
+			return None
+		updated = self.add_count(key, units, expires_in_sec=QUOTA_KEY_SECONDS)
+		if updated > limit:
+			self.add_count(key, -units, expires_in_sec=QUOTA_KEY_SECONDS)
+			return None
+		return updated
+
+
+class DatabaseUsageStore:
+	"""Period quota counters kept in the site database (CC-P179).
+
+	A reservation locks the counter row, so two requests cannot both take the last unit. The cache
+	only speeds up reads and is rebuilt from the row after a restart. Rows do not expire, because a
+	period's usage is a billing record. `expires_in_sec` is accepted for the UsageStore contract.
+	"""
+
+	def __init__(self, counter) -> None:
+		methods = ("used", "reserve", "add", "claim")
+		if counter is None or not all(callable(getattr(counter, method, None)) for method in methods):
+			raise MissingServiceError("DatabaseUsageStore needs a durable counter.")
+		self._counter = counter
+
+	def read_count(self, key: str) -> int:
+		return self._counter.used(key)
+
+	def add_count(self, key: str, units: int, *, expires_in_sec: int | None = None) -> int:
+		return self._counter.add(key, units)
+
+	def claim_event(self, key: str, *, expires_in_sec: int | None = None) -> bool:
+		return self._counter.claim(key)
+
+	def reserve_count(self, key: str, units: int, limit: int) -> int | None:
+		return self._counter.reserve(key, units, limit)
 
 
 @dataclass(frozen=True, slots=True)
@@ -884,6 +928,7 @@ class QuotaUsageService:
 			callable(getattr(store, "read_count", None))
 			and callable(getattr(store, "add_count", None))
 			and callable(getattr(store, "claim_event", None))
+			and callable(getattr(store, "reserve_count", None))
 		):
 			raise MissingServiceError("QuotaUsageService needs a usage store.")
 		if calendar is not None and not isinstance(calendar, BillingCalendar):
@@ -964,11 +1009,8 @@ class QuotaUsageService:
 		if limit is None:
 			raise frappe.PermissionError(frappe._("The plan quota for this period has been reached."))
 		key = usage_key(site, app, feature, period)
-		if limit == 0 or self._store.read_count(key) + units > limit:
-			raise frappe.PermissionError(frappe._("The plan quota for this period has been reached."))
-		updated = self._store.add_count(key, units, expires_in_sec=QUOTA_KEY_SECONDS)
-		if updated > limit:
-			self._store.add_count(key, -units, expires_in_sec=QUOTA_KEY_SECONDS)
+		updated = None if limit == 0 else self._store.reserve_count(key, units, limit)
+		if updated is None:
 			raise frappe.PermissionError(frappe._("The plan quota for this period has been reached."))
 		return self._build_snapshot(site, app, feature, period, key, updated, True, limit)
 
@@ -1023,8 +1065,8 @@ class QuotaUsageService:
 
 
 def quota_service() -> QuotaUsageService:
-	"""Build the production quota usage service with the system clock and site cache."""
-	return QuotaUsageService(SystemClock(), CacheUsageStore(frappe.cache))
+	"""Build the production quota usage service with the system clock and durable site counters."""
+	return QuotaUsageService(SystemClock(), DatabaseUsageStore(quota_counter.site_counter()))
 
 
 def quota_status(
@@ -1559,24 +1601,28 @@ class InMemoryQuotaUsageStore:
 
 
 class FrappeQuotaUsageStore:
-	"""Site-scoped quota counter backed by Frappe's tenant cache."""
+	"""Site-scoped quota counter kept in the site database (CC-P179).
+
+	The check and the reservation are one step under a row lock. The site cache only speeds up
+	`used` and is rebuilt from the row after a restart.
+	"""
+
+	def __init__(self, counter=None) -> None:
+		if counter is None:
+			counter = quota_counter.site_counter()
+		self._counter = counter
 
 	def _key(self, site: str, app: str, metric: str) -> str:
 		return f"{_CACHE_PREFIX}:quota:{normalize_site_identifier(site)}:{app}:{metric}"
 
 	def reserve(self, *, site: str, app: str, metric: str, limit: int, amount: int = 1) -> int:
-		cache_key = self._key(site, app, metric)
-		stored = frappe.cache.get_value(cache_key, use_local_cache=False)
-		current = stored if type(stored) is int and stored >= 0 else 0
-		if current + amount > limit:
+		updated = self._counter.reserve(self._key(site, app, metric), amount, limit)
+		if updated is None:
 			raise QuotaExceededError(frappe._("Plan quota exceeded for this action."))
-		updated = current + amount
-		frappe.cache.set_value(cache_key, updated)
 		return updated
 
 	def used(self, *, site: str, app: str, metric: str) -> int:
-		stored = frappe.cache.get_value(self._key(site, app, metric), use_local_cache=False)
-		return stored if type(stored) is int and stored >= 0 else 0
+		return self._counter.used(self._key(site, app, metric))
 
 
 class FrappeSubscriptionRuntime:

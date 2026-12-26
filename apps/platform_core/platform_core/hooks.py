@@ -187,6 +187,8 @@ ai_write_closed_doctypes = [
 	"PLT Tax Invoice",
 	"PLT Tax Refund",
 	"PLT Subscription Refund",
+	# CC-P179: quota counters change only through the locked reservation in quota_counter.
+	"PLT Quota Counter",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).

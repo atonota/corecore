@@ -1567,3 +1567,6 @@ An issued invoice cannot be deleted.,Düzenlenen fatura silinemez.,platform_core
 A recorded refund cannot be modified.,Kaydedilen iade değiştirilemez.,platform_core.billing
 A recorded refund cannot be renamed.,Kaydedilen iade yeniden adlandırılamaz.,platform_core.billing
 A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.billing
+Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
+Counter Key,Sayaç Anahtarı,PLT Quota Counter
+Used Units,Kullanılan Birim,PLT Quota Counter
