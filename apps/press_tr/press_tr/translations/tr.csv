@@ -644,3 +644,58 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+One recorded bank transfer that adds credit to a team.,Bir takıma kredi ekleyen kayıtlı tek bir banka havalesi.,PTR Bank Transfer
+Team,Takım,PTR Bank Transfer
+Team that receives the transferred credit.,Havale edilen krediyi alan takım.,PTR Bank Transfer
+Bank Account,Banka Hesabı,PTR Bank Transfer
+Receiving bank account identifier. Unique together with the bank reference.,Paranın geldiği banka hesabının kimliği. Banka referansıyla birlikte tekildir.,PTR Bank Transfer
+Bank Reference,Banka Referansı,PTR Bank Transfer
+Trimmed uppercase bank transfer reference. Unique together with the bank account.,Boşlukları kırpılmış ve büyük harfe çevrilmiş banka havalesi referansı. Banka hesabıyla birlikte tekildir.,PTR Bank Transfer
+Amount,Tutar,PTR Bank Transfer
+Transferred credit amount.,Havale edilen kredi tutarı.,PTR Bank Transfer
+Currency,Para Birimi,PTR Bank Transfer
+Currency of the bank transfer.,Banka havalesinin para birimi.,PTR Bank Transfer
+Balance Transaction,Bakiye Hareketi,PTR Bank Transfer
+Submitted Balance Transaction created for this bank transfer.,Bu banka havalesi için oluşturulan onaylı bakiye hareketi.,PTR Bank Transfer
+Reason,Neden,PTR Bank Transfer
+Reason recorded by the billing operator.,Fatura görevlisinin kaydettiği neden.,PTR Bank Transfer
+Choose the team that receives the credit.,Krediyi alacak takımı seçin.,press_tr
+Enter a valid bank account identifier.,Geçerli bir banka hesabı kimliği girin.,press_tr
+Enter a valid bank transfer reference.,Geçerli bir banka havalesi referansı girin.,press_tr
+Enter a reason for this financial action.,Bu mali işlem için bir neden girin.,press_tr
+Choose a valid credit source.,Geçerli bir kredi kaynağı seçin.,press_tr
+Enter a valid three-letter currency code.,Geçerli üç harfli bir para birimi kodu girin.,press_tr
+Enter a positive amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif bir tutar girin.,press_tr
+This bank reference is already used.,Bu banka referansı zaten kullanılmış.,press_tr
+The transfer currency does not match the team currency.,Havale para birimi takımın para birimiyle uyuşmuyor.,press_tr
+Record one bank transfer and add credit to a team once.,Bir banka havalesini kaydedin ve takıma bir kez kredi ekleyin.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi bir takım için gelen banka havalesini kaydeder (CC-P202). Sunucu banka referansının başındaki ve sonundaki boşlukları siler ve harfleri büyük harfe çevirir. Alıcı banka hesabı ile biçimlenmiş banka referansı PTR Bank Transfer tablosunda birlikte tekildir. Aynı banka hesabı ve referans aynı takım, tutar ve para birimiyle yeniden gönderilirse sunucu ikinci kez kredi eklemeden ilk kaydı döner. Aynı banka hesabı ve referans farklı takım, tutar veya para birimiyle gönderilirse sunucu HTTP 422 kodu ve BankReferenceConflictError hatası döner. Her çağrıda neden zorunludur; görevli ve neden kaydın yorumuna yazılır.",press_tr.openapi
+Name of the Press team that receives the transferred credit.,Havale edilen krediyi alan Press takımının adı.,press_tr.openapi
+Positive transfer amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif havale tutarı.,press_tr.openapi
+Identifier of the receiving bank account.,Paranın geldiği banka hesabının kimliği.,press_tr.openapi
+Bank transfer reference from the receipt.,Dekonttaki banka havalesi referansı.,press_tr.openapi
+Mandatory operator reason written to the record comment.,Kaydın yorumuna yazılan zorunlu görevli nedeni.,press_tr.openapi
+Three-letter ISO currency code of the bank transfer.,Banka havalesinin üç harfli ISO para birimi kodu.,press_tr.openapi
+"Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.",Tekrar isteği dahil kaydedilen banka havalesi kaydı ve bağlı Balance Transaction adı.,press_tr.openapi
+Name of the PTR Bank Transfer record.,PTR Bank Transfer kaydının adı.,press_tr.openapi
+Press team that received the credit.,Krediyi alan Press takımı.,press_tr.openapi
+Receiving bank account identifier.,Paranın geldiği banka hesabının kimliği.,press_tr.openapi
+Trimmed uppercase bank transfer reference.,Boşlukları kırpılmış ve büyük harfe çevrilmiş banka havalesi referansı.,press_tr.openapi
+Recorded transfer amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş kayıtlı havale tutarı.,press_tr.openapi
+Uppercase three-letter currency code of the transfer.,Havalenin büyük harfli üç harfli para birimi kodu.,press_tr.openapi
+Name of the submitted Balance Transaction record.,Onaylanan Balance Transaction kaydının adı.,press_tr.openapi
+The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.,Çağıran kişi Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi değil ya da kayıt izinleri eksik.,press_tr.openapi
+The Press team does not exist.,Press takımı bulunamadı.,press_tr.openapi
+"A required field is missing, blank or invalid, or the transfer currency does not match the team currency.","Zorunlu bir alan eksik, boş ya da geçersiz veya havale para birimi takımın para birimiyle uyuşmuyor.",press_tr.openapi
+"The bank account and reference are already recorded with a different team, amount or currency.","Banka hesabı ve referans başka bir takım, tutar veya para birimiyle zaten kaydedilmiş.",press_tr.openapi
+Allocate credit to a team with an explicit source and reason.,Bir takıma açık kaynak ve nedenle kredi tahsis edin.,press_tr.openapi
+A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.,Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi bir takıma pozitif kredi tahsis eder (CC-P202). Press istenen kredi kaynağıyla tek bir Balance Transaction oluşturup onaylar ve görevli ile zorunlu nedeni kaydın yorumuna yazar.,press_tr.openapi
+Name of the Press team that receives the allocated credit.,Tahsis edilen krediyi alan Press takımının adı.,press_tr.openapi
+Positive credit amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif kredi tutarı.,press_tr.openapi
+Credit source recorded on the Balance Transaction.,Balance Transaction kaydına yazılan kredi kaynağı.,press_tr.openapi
+Submitted Balance Transaction summary and updated ending balance.,Onaylanan Balance Transaction özeti ve güncel kapanış bakiyesi.,press_tr.openapi
+Allocated credit amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş tahsis edilen kredi tutarı.,press_tr.openapi
+Currency of the Balance Transaction.,Balance Transaction kaydının para birimi.,press_tr.openapi
+Team ending balance after this transaction formatted to two decimal places.,Bu işlemden sonraki iki ondalık basamaklı takım kapanış bakiyesi.,press_tr.openapi
+"The team, amount, source or reason is missing or invalid.","Takım, tutar, kaynak veya neden eksik ya da geçersiz.",press_tr.openapi
+An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,Press Ops Billing rolüne ve standart Frappe CSRF korumasına sahip doğrulanmış kayıtlı görevli oturumu.,press_tr.openapi

@@ -371,6 +371,7 @@ override_whitelisted_methods = {
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
 
 ai_write_closed_doctypes = [
+	"PTR Bank Transfer",
 	"PTR Deletion History",
 	"PTR Identity Link",
 	"PTR Keycloak Session",
