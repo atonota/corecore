@@ -314,6 +314,7 @@ doc_events = {
 	"Invoice": {
 		"validate": "press_tr.exchange_rates.set_invoice_rate",
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
+		"on_change": "press_tr.gib_delivery.enqueue_invoice",
 	},
 	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
 	"Site Plan": {

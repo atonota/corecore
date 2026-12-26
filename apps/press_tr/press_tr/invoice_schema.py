@@ -14,6 +14,24 @@ def sync_invoice_fields():
 	create_custom_fields(
 		{
 			"Invoice": [
+				*[
+					{
+						"fieldname": "gib_" + key,
+						"fieldtype": fieldtype,
+						"label": label,
+						"read_only": 1,
+						"no_copy": 1,
+						"hidden": 1,
+						"print_hide": 1,
+					}
+					for key, fieldtype, label in (
+						("state", "Data", "GIB Delivery State"),
+						("number", "Data", "GIB Document Number"),
+						("ettn", "Data", "GIB UUID"),
+						("response", "Long Text", "GIB Response"),
+						("xml", "Long Text", "GIB Signed Invoice"),
+					)
+				],
 				{
 					"fieldname": "try_exchange_rate",
 					"fieldtype": "Float",
