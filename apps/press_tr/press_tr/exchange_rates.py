@@ -63,6 +63,9 @@ MAX_DEVIATION = Decimal("0.15")
 # real move of more than 15 percent would be refused forever and invoices would keep the old rate.
 # The limit also bounds that wait to 10 days. System Managers get an email on each refused day.
 DEVIATION_RECORD_MAX_AGE_DAYS = 10
+# CC-P337: the lira rate turns a US dollar total into lira. An invoice in another currency gets the
+# ECB rate of press_tr.ecb_rates instead, so it gets no lira rate. A lira invoice keeps this rule.
+LIRA_RATE_CURRENCIES = (None, "", "USD", "TRY")
 
 
 def commercial_round(amount: Decimal, places: Decimal = MONEY_PLACES) -> Decimal:
@@ -403,6 +406,8 @@ def set_invoice_rate(doc, method=None):
 		if any(str(doc.get(field) or "") != str(before.get(field) or "") for field in INVOICE_FIELDS):
 			frappe.throw(frappe._("You cannot change the invoice exchange rate.", context="press_tr"))
 	elif doc.get("status") != "Draft" and (before is None or before.get("status") == "Draft"):
+		if doc.get("currency") not in LIRA_RATE_CURRENCIES:
+			return
 		rate = current_rate()
 		if rate is None:
 			frappe.log_error(

@@ -651,3 +651,24 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+"ECB publishes no rate for the {0} ({1}). The invoice was not issued. The product owner must choose a source for this currency.","ECB, {0} ({1}) için kur yayımlamıyor. Fatura kesilmedi. Bu para biriminin kur kaynağını proje sahibi seçmeli.",press_tr
+"No ECB rate for {0} is recorded on or before {1}. The invoice was not issued. Update the ECB rates and issue the invoice again.","{1} ya da öncesine ait kayıtlı {0} ECB kuru yok. Fatura kesilmedi. ECB kurlarını güncelleyin ve faturayı yeniden kesin.",press_tr
+"The newest ECB rate for {0} is older than {1} days. The invoice was not issued. Update the ECB rates and issue the invoice again.","{0} için en yeni ECB kuru {1} günden eski. Fatura kesilmedi. ECB kurlarını güncelleyin ve faturayı yeniden kesin.",press_tr
+The first invoice {0} has no ECB rate. The invoice was not issued.,İlk fatura {0} için ECB kuru yok. Fatura kesilmedi.,press_tr
+The first invoice {0} uses another currency. The invoice was not issued.,İlk fatura {0} başka bir para birimiyle kesilmiş. Fatura kesilmedi.,press_tr
+You cannot change the ECB rate of the invoice.,Faturanın ECB kurunu değiştiremezsiniz.,press_tr
+Invoice has no ECB rate,Faturada ECB kuru yok,press_tr
+ECB rates could not be updated,ECB kurları güncellenemedi,press_tr
+ECB rates could not be updated. The old rates stay in use.,ECB kurları güncellenemedi. Eski kurlar kullanılmaya devam ediyor.,press_tr
+Daily ECB reference rate of one currency against the euro.,Bir para biriminin avroya karşı günlük ECB referans kuru.,PTR ECB Rate
+Rate Date,Kur Tarihi,PTR ECB Rate
+Date ECB published the rate.,ECB'nin kuru yayımladığı tarih.,PTR ECB Rate
+Currency,Para Birimi,PTR ECB Rate
+"Three-letter currency code, for example SEK.","Üç harfli para birimi kodu, örneğin SEK.",PTR ECB Rate
+Rate,Kur,PTR ECB Rate
+Units of the currency for one euro.,Bir avro karşılığı bu para biriminden miktar.,PTR ECB Rate
+Fetch and record today's ECB reference rates.,Bugünün ECB referans kurlarını alın ve kaydedin.,press_tr.openapi
+A System Manager starts this update by hand (CC-P337). Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.,"Bu güncellemeyi bir sistem yöneticisi elle başlatır (CC-P337). Press, ECB günlük dosyasını sabit adresinden indirir. Dosyadaki her para birimini bir avro karşılığı olarak kaydeder. Kayıtlı bir gün yeniden yazılmaz. Türk lirası dışındaki faturalar taslaktan çıkınca kayıtlı en yeni kuru alır. Fatura bu kuru sonra da korur. Bu güncellemeyi zamanlanmış bir iş çalıştırmaz. Aynı işi update-ecb-rates bench komutu da yapar.",press_tr.openapi
+The ECB file date and the recorded currency codes.,ECB dosyasının tarihi ve kaydedilen para birimi kodları.,press_tr.openapi
+The caller is not a System Manager. Press fetches nothing.,İsteği gönderen kişi sistem yöneticisi değil. Press hiçbir kur almaz.,press_tr.openapi
+ECB did not answer with a usable file. The old rates stay in use.,ECB kullanılabilir bir dosya göndermedi. Eski kurlar kullanılmaya devam ediyor.,press_tr.openapi
