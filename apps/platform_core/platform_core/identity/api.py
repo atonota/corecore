@@ -11,9 +11,29 @@ from collections.abc import Sequence
 import frappe
 from frappe import _
 
-from platform_core.identity import helpers, jwks, site_membership, site_settings, support_access
+from platform_core.identity import (
+	helpers,
+	jwks,
+	parental_consent,
+	site_membership,
+	site_settings,
+	support_access,
+)
 from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTokenRejected
-from platform_core.identity.mcp_tokens import mcp_oauth_config, verify_mcp_token
+
+
+def mcp_oauth_config() -> dict | None:
+	"""Return active MCP OAuth settings for this tenant site, or None when closed."""
+	from platform_core.identity import mcp_tokens
+
+	return mcp_tokens.mcp_oauth_config()
+
+
+def verify_mcp_token(token: str) -> dict:
+	"""Verify an external MCP bearer token against this site's identity settings."""
+	from platform_core.identity import mcp_tokens
+
+	return mcp_tokens.verify_mcp_token(token)
 
 LEEWAY = 30
 MOBILE_SCOPE = "mobile"
@@ -242,3 +262,23 @@ def support_record_allowed(doc: object, ptype: str | None = None, user: str | No
 def support_allowed_record_names(doctype: str, user: str | None = None) -> tuple[str, ...]:
 	"""Record names of `doctype` covered by active institution approvals for support operator `user`."""
 	return support_access_service().allowed_record_names(doctype=doctype, user=user)
+
+
+def digital_consent_age_policy() -> parental_consent.DigitalConsentAgePolicy:
+	"""Construct `DigitalConsentAgePolicy` wired to the current site's country and rule configuration."""
+	return parental_consent.default_age_policy()
+
+
+def parental_consent_service() -> parental_consent.ParentalConsentService:
+	"""Construct `ParentalConsentService` wired to the current Frappe site's store and mailer."""
+	return parental_consent.default_parental_consent_service()
+
+
+def may_process_personal_data(user: str | None) -> bool:
+	"""True when `user` is permitted to use features that process personal data (CC-P325)."""
+	return parental_consent.may_process_personal_data(user)
+
+
+def require_personal_data_consent(user: str | None = None) -> None:
+	"""Raise `ParentalConsentRequired` (403) when `user` awaits verified parental consent (CC-P325)."""
+	parental_consent.require_personal_data_consent(user)

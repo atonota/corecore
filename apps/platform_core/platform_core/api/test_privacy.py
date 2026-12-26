@@ -176,3 +176,71 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		response = self.send(self.login(OTHER), "GET", f"/api/resource/{DOCTYPE}/{name}")
 
 		self.assertEqual(response.status_code, 403)
+
+	# --- CC-P325: digital consent age and guardian confirmation over HTTP ---
+
+	def test_minor_waits_for_guardian_link_before_requesting_personal_data(self):
+		submit_api = "/api/method/platform_core.api.privacy.submit_age_consent"
+		status_api = "/api/method/platform_core.api.privacy.get_parental_consent_status"
+		confirm_api = "/api/method/platform_core.api.privacy.confirm_parental_consent"
+		frappe.db.delete("PLT Age Consent Status", {"user": ("in", PEOPLE)})
+		frappe.db.delete("PLT Parental Consent", {"user": ("in", PEOPLE)})
+		frappe.db.commit()
+		self.addCleanup(self._cleanup_consent_records)
+
+		self.assertEqual(
+			self.send(self.anonymous(), "POST", submit_api, body={"age": 15}).status_code,
+			403,
+		)
+		self.assertEqual(self.send(self.anonymous(), "GET", status_api).status_code, 403)
+
+		client = self.login(OWNER)
+		refused_dob = self.send(
+			client,
+			"POST",
+			submit_api,
+			body={"age": 15, "country": "DE", "birth_date": "2011-05-01"},
+		)
+		self.assertEqual(refused_dob.status_code, 400)
+
+		captured_links: list[str] = []
+		with patch("frappe.sendmail") as sendmail_mock:
+			submitted = self.send(
+				client,
+				"POST",
+				submit_api,
+				body={"age": 15, "country": "DE", "guardian_email": "fake-guardian@example.test"},
+			)
+			self.assertEqual(submitted.status_code, 200, submitted.get_data(as_text=True)[:500])
+			if sendmail_mock.call_args_list:
+				captured_links.append(sendmail_mock.call_args_list[0].kwargs["message"])
+		self.assertEqual(submitted.json["message"]["consent_status"], "pending_parental_consent")
+		self.assertFalse(submitted.json["message"]["personal_data_processing_allowed"])
+
+		blocked_download = self.send(client, "POST", API, body={})
+		self.assertEqual(blocked_download.status_code, 403)
+		self.assertEqual(self.requests_of(OWNER), [])
+
+		import re
+
+		self.assertEqual(len(captured_links), 1)
+		found_token = re.search(r"token=([A-Za-z0-9_-]+)", captured_links[0])
+		self.assertIsNotNone(found_token)
+		confirmed = self.send(
+			self.anonymous(),
+			"GET",
+			f"{confirm_api}?token={found_token.group(1)}",
+		)
+		self.assertEqual(confirmed.status_code, 200, confirmed.get_data(as_text=True)[:500])
+		self.assertEqual(confirmed.json["message"]["consent_status"], "approved")
+
+		allowed_download = self.send(client, "POST", API, body={})
+		self.assertEqual(allowed_download.status_code, 200, allowed_download.get_data(as_text=True)[:500])
+		self.assertEqual(len(self.requests_of(OWNER)), 1)
+
+	@staticmethod
+	def _cleanup_consent_records():
+		frappe.set_user("Administrator")
+		frappe.db.delete("PLT Age Consent Status", {"user": ("in", PEOPLE)})
+		frappe.db.delete("PLT Parental Consent", {"user": ("in", PEOPLE)})
+		frappe.db.commit()

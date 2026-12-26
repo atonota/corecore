@@ -189,6 +189,9 @@ ai_write_closed_doctypes = [
 	"PLT Subscription Refund",
 	# CC-P179: quota counters change only through the locked reservation in quota_counter.
 	"PLT Quota Counter",
+	# CC-P325: age classifications and verified guardian consents change only through parental_consent.
+	"PLT Age Consent Status",
+	"PLT Parental Consent",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -218,6 +221,17 @@ user_data_fields = [
 	{"doctype": "PLT Identity Link", "filter_by": "user"},
 	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
+	{
+		"doctype": "PLT Age Consent Status",
+		"filter_by": "user",
+		"redact_fields": ["pending_guardian_email"],
+		"clear_fields": ["pending_guardian_email"],
+	},
+	{
+		"doctype": "PLT Parental Consent",
+		"filter_by": "user",
+		"redact_fields": ["guardian_email"],
+	},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -275,6 +289,10 @@ website_user_allowed_methods = [
 	"platform_core.api.tour.save_tour_progress",
 	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
 	"platform_core.api.privacy.request_personal_data",
+	# CC-P325: digital consent age classification and guardian e-mail confirmation.
+	"platform_core.api.privacy.submit_age_consent",
+	"platform_core.api.privacy.get_parental_consent_status",
+	"platform_core.api.privacy.confirm_parental_consent",
 	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
 	"platform_core.api.discovery.list_suggestions",
 	"platform_core.api.discovery.dismiss_suggestion",

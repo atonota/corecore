@@ -1575,3 +1575,35 @@ Used Units,Kullanılan Birim,PLT Quota Counter
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Age consent status changes only through the parental consent service.,Yaş rıza durumu yalnız veli onayı hizmeti üzerinden değişir.,platform_core.identity
+Date of birth and numeric age cannot be stored.,Doğum tarihi ve sayısal yaş saklanamaz.,platform_core.identity
+Only a valid age class can be stored.,Yalnız geçerli bir yaş sınıfı saklanabilir.,platform_core.identity
+Age consent status records cannot be deleted.,Yaş rıza durumu kayıtları silinemez.,platform_core.identity
+Age consent status records cannot be renamed.,Yaş rıza durumu kayıtları yeniden adlandırılamaz.,platform_core.identity
+A parental consent record cannot be changed.,Veli onayı kaydı değiştirilemez.,platform_core.identity
+A parental consent record is written only after guardian e-mail confirmation.,Veli onayı kaydı yalnız veli e-postası doğrulandıktan sonra yazılır.,platform_core.identity
+A parental consent record cannot be deleted.,Veli onayı kaydı silinemez.,platform_core.identity
+Enter a valid whole-number age.,Geçerli bir tam sayı yaş girin.,platform_core.identity
+Parental consent confirmation required,Veli onayı doğrulaması gerekiyor,platform_core.identity
+Open the following link to confirm parental consent for this account: {0},Bu hesap için veli onayını doğrulamak üzere şu bağlantıyı açın: {0},platform_core.identity
+A valid signed-in user is required.,Geçerli bir oturum kullanıcısı gerekiyor.,platform_core.identity
+Enter a valid guardian e-mail address.,Geçerli bir veli e-posta adresi girin.,platform_core.identity
+The guardian e-mail address must differ from the user's own e-mail address.,Veli e-posta adresi kullanıcının kendi e-posta adresinden farklı olmalıdır.,platform_core.identity
+Date of birth is not accepted. Submit only the age for classification.,Doğum tarihi kabul edilmez. Sınıflandırma için yalnız yaş gönderin.,platform_core.identity
+The parental consent token is not valid.,Veli onayı doğrulama kodu geçerli değil.,platform_core.identity
+This parental consent link is not valid or has already been used.,Bu veli onayı bağlantısı geçerli değil ya da daha önce kullanıldı.,platform_core.identity
+This parental consent link has expired.,Bu veli onayı bağlantısının süresi doldu.,platform_core.identity
+Parental consent is required before using features that process personal data.,Kişisel veri işleyen özellikleri kullanmadan önce veli onayı gerekir.,platform_core.identity
+Age Class,Yaş Sınıfı,PLT Age Consent Status
+Rule Source,Kural Kaynağı,PLT Age Consent Status
+Consent Status,Onay Durumu,PLT Age Consent Status
+Pending Guardian E-mail,Bekleyen Veli E-postası,PLT Age Consent Status
+Pending Verification Digest,Bekleyen Doğrulama Özeti,PLT Age Consent Status
+Verification Expires At (UTC),Doğrulama Bitiş Zamanı (UTC),PLT Age Consent Status
+Parental Consent Record,Veli Onayı Kaydı,PLT Age Consent Status
+Updated At (UTC),Güncellenme Zamanı (UTC),PLT Age Consent Status
+Age Class,Yaş Sınıfı,PLT Parental Consent
+Rule Source,Kural Kaynağı,PLT Parental Consent
+Guardian E-mail,Veli E-postası,PLT Parental Consent
+Verified Via,Doğrulama Yolu,PLT Parental Consent
+Approved At (UTC),Onaylanma Zamanı (UTC),PLT Parental Consent

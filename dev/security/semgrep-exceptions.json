@@ -388,8 +388,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ac75cc30870d8ce16cb88b105e78f036a5e61360ed1322316b5dd7357c30c98b",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur.",
+      "sha256": "9837e9ebaeff4baedd416a84509a1ee67f562eddb8ce61e758ff891bc242ded2",
+      "reviewNote": "26 Aralık 2026, CC-P325: hooks.py ai_write_closed_doctypes, user_data_fields ve website_user_allowed_methods listelerine PLT Age Consent Status, PLT Parental Consent ve veli onayı uçlarını ekledi. Yeni Semgrep bulgusu yoktur; özet semgrep_exceptions.source_digest ile yenilendi.",
       "findings": [
         {
           "rule": "frappe-missing-permission",

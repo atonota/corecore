@@ -1038,6 +1038,25 @@
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.privacy.confirm_parental_consent",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "Guardian e-mail confirmation link for CC-P325 parental consent (contracts/platform_core-identity.openapi.yaml)."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.get_parental_consent_status",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Panel parental consent status check for CC-P325 (contracts/platform_core-identity.openapi.yaml)."
+    },
+    {
       "route": "/api/method/platform_core.api.privacy.request_personal_data",
       "methods": [
         "POST"
@@ -1045,6 +1064,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.submit_age_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Panel age-class evaluation and guardian verification request for CC-P325 (contracts/platform_core-identity.openapi.yaml)."
     },
     {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",

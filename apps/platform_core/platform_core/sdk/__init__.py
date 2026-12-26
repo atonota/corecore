@@ -219,11 +219,14 @@ class DocumentSchemaService:
 			if frappe.has_permission(kind, ptype="write", doc=doc)
 			else set()
 		)
+		from platform_core.identity.api import may_process_personal_data
+
 		readable_names = set(self.field_rules.readable(meta))
 		masked_finder = getattr(meta, "get_masked_fields", None)
 		if callable(masked_finder):
 			readable_names -= {getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
-		rules = FieldPolicy(frozenset(readable_names), frozenset(writable_names), _ai_fields(kind))
+		allowed_ai_fields = _ai_fields(kind) if may_process_personal_data(session_user) else frozenset()
+		rules = FieldPolicy(frozenset(readable_names), frozenset(writable_names), allowed_ai_fields)
 		option_factory = getattr(self.field_rules, "select_option_service", None)
 		option_service = option_factory() if callable(option_factory) else None
 		nodes = []

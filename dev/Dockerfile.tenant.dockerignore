@@ -18,6 +18,7 @@
 !contracts/billing_identity.schema.json
 !contracts/locales.json
 !contracts/terms_acceptance.schema.json
+!contracts/parental_consent.schema.json
 !contracts/platform_core-ai.openapi.yaml
 !contracts/platform_core-identity.openapi.yaml
 !contracts/platform_core-model-gateway.openapi.yaml
