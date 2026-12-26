@@ -1,0 +1,211 @@
+{
+	"providers": {
+		"hetzner": "Hetzner",
+		"aws": "Amazon Web Services"
+	},
+	"regions": [
+		{
+			"code": "hetzner:fsn1",
+			"provider": "hetzner",
+			"provider_region": "fsn1",
+			"location": "Falkenstein",
+			"country": "DE",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "hetzner:nbg1",
+			"provider": "hetzner",
+			"provider_region": "nbg1",
+			"location": "Nuremberg",
+			"country": "DE",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "hetzner:hel1",
+			"provider": "hetzner",
+			"provider_region": "hel1",
+			"location": "Helsinki",
+			"country": "FI",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "hetzner:ash",
+			"provider": "hetzner",
+			"provider_region": "ash",
+			"location": "Ashburn",
+			"country": "US",
+			"zone": "US",
+			"markets": [
+				"US"
+			]
+		},
+		{
+			"code": "hetzner:hil",
+			"provider": "hetzner",
+			"provider_region": "hil",
+			"location": "Hillsboro",
+			"country": "US",
+			"zone": "US",
+			"markets": [
+				"US"
+			]
+		},
+		{
+			"code": "aws:eu-central-1",
+			"provider": "aws",
+			"provider_region": "eu-central-1",
+			"location": "Frankfurt",
+			"country": "DE",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "aws:eu-west-3",
+			"provider": "aws",
+			"provider_region": "eu-west-3",
+			"location": "Paris",
+			"country": "FR",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "aws:eu-south-2",
+			"provider": "aws",
+			"provider_region": "eu-south-2",
+			"location": "Spain",
+			"country": "ES",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "aws:eu-north-1",
+			"provider": "aws",
+			"provider_region": "eu-north-1",
+			"location": "Stockholm",
+			"country": "SE",
+			"zone": "EU",
+			"markets": [
+				"DE",
+				"FR",
+				"ES",
+				"SE",
+				"FI",
+				"NO",
+				"CH",
+				"GB"
+			]
+		},
+		{
+			"code": "aws:eu-west-2",
+			"provider": "aws",
+			"provider_region": "eu-west-2",
+			"location": "London",
+			"country": "GB",
+			"zone": "GB",
+			"markets": [
+				"GB"
+			]
+		},
+		{
+			"code": "aws:eu-central-2",
+			"provider": "aws",
+			"provider_region": "eu-central-2",
+			"location": "Zurich",
+			"country": "CH",
+			"zone": "CH",
+			"markets": [
+				"CH"
+			]
+		},
+		{
+			"code": "aws:us-east-1",
+			"provider": "aws",
+			"provider_region": "us-east-1",
+			"location": "N. Virginia",
+			"country": "US",
+			"zone": "US",
+			"markets": [
+				"US"
+			]
+		},
+		{
+			"code": "aws:ca-central-1",
+			"provider": "aws",
+			"provider_region": "ca-central-1",
+			"location": "Canada Central",
+			"country": "CA",
+			"zone": "CA",
+			"markets": [
+				"CA"
+			]
+		},
+		{
+			"code": "aws:ap-southeast-2",
+			"provider": "aws",
+			"provider_region": "ap-southeast-2",
+			"location": "Sydney",
+			"country": "AU",
+			"zone": "AU",
+			"markets": [
+				"AU"
+			]
+		}
+	]
+}

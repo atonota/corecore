@@ -1723,3 +1723,8 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+"There is no data region for market {0}. The registration was stopped. The tenant's data may not be stored outside the allowed regions.","{0} pazarı için veri bölgesi yok. Kayıt durduruldu. Kiracının verisi izin verilen bölgelerin dışında saklanamaz.",platform_core.data_region
+The data region list is not valid: {0},Veri bölgesi listesi geçerli değil: {0},platform_core.data_region
+Market,Pazar,
+Data Region,Veri Bölgesi,
+Data Provider,Sunucu Sağlayıcısı,

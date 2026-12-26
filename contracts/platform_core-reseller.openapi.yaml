@@ -153,6 +153,13 @@ paths:
         The request belongs to the serving site. A `reseller_tenant` value in the body is ignored.
         The request does not create a site. A Platform Operator approves it later.
 
+        With `market`, the server first chooses the tenant's data region (CC-P339). The list is
+        `apps/platform_core/platform_core/config/data_regions.json`. It holds Hetzner and AWS regions.
+        Each region lists the markets it may serve. A region in the market's own country comes first.
+        When no region may serve the market, the request is not stored and the response is 422.
+        Russia (`RU`) has no region, so a Russian tenant is refused this way.
+        Without `market`, the request is stored without a data region, as before.
+
         Only “Reseller Admin” can call it. “Reseller Assistant” and every other role get 403.
       security:
         - frappeSession: []
@@ -174,11 +181,20 @@ paths:
                   format: email
                   maxLength: 140
                   description: E-mail address of the contact person at the customer.
+                market:
+                  type: string
+                  pattern: "^[A-Za-z]{2}$"
+                  description: Two letter country code of the customer's market, for example `DE`. Optional.
             examples:
               newCustomer:
                 value:
                   customer_name: Yeni Örnek Müşteri
                   contact_email: yeni.musteri@example.test
+              germanCustomer:
+                value:
+                  customer_name: Örnek Alman Müşteri
+                  contact_email: alman.musteri@example.test
+                  market: DE
       responses:
         "200":
           description: The request was opened.
@@ -193,12 +209,48 @@ paths:
                 pending:
                   value:
                     message: {name: 8f3a2c1b7d, status: Pending}
+                placed:
+                  value:
+                    message:
+                      name: 8f3a2c1b7d
+                      status: Pending
+                      market: DE
+                      data_region: hetzner:fsn1
+                      data_zone: EU
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
           description: A guest request, or the caller does not hold “Reseller Admin”.
         "417":
           description: The customer name is empty or too long, or the e-mail address is not valid.
+        "422":
+          description: |
+            No data region may serve the market. The request was not stored.
+            `exc_type` is `DataRegionUnavailableError`. `data_region_error` carries `code`, `market` and `message`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exc_type, data_region_error]
+                properties:
+                  exc_type: {type: string, enum: [DataRegionUnavailableError]}
+                  data_region_error:
+                    type: object
+                    required: [code, market, message]
+                    properties:
+                      code: {type: string, enum: [DataRegionUnavailableError]}
+                      market: {type: string, nullable: true, description: The market code of the request.}
+                      message: {type: string, description: The data location warning shown to the user.}
+              examples:
+                russia:
+                  value:
+                    exc_type: DataRegionUnavailableError
+                    data_region_error:
+                      code: DataRegionUnavailableError
+                      market: RU
+                      message: There is no data region for market RU. The registration was stopped. The tenant's data may not be stored outside the allowed regions.
+        "503":
+          description: The data region list is not valid. `exc_type` is `DataRegionSettingError`. Nothing was stored.
 
   /platform_core.api.reseller.approve_customer_request:
     post:
@@ -302,3 +354,12 @@ components:
           type: string
           enum: [Pending, Approved]
           description: Status of the request.
+        market:
+          type: string
+          description: Market of the request. Only when the request sent a market.
+        data_region:
+          type: string
+          description: Code of the chosen data region, for example `hetzner:fsn1`. Only when the request sent a market.
+        data_zone:
+          type: string
+          description: Zone of the chosen data region, for example `EU`. Only when the request sent a market.
