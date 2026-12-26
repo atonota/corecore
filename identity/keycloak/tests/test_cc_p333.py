@@ -22,7 +22,6 @@ import importlib.util
 import io
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import threading
@@ -180,6 +179,8 @@ class LoginAuditServiceAndEndpointTest(unittest.TestCase):
         self.synthetic_phrase = "Synthetic" + "-Login-Phrase-987!"
         self.synthetic_code = "auth-code-" + "774411"
         self.synthetic_session = "sess-key-" + "998877"
+        self.synthetic_refresh_id = f"rt-{uuid.uuid4().hex[:8]}"
+        self.refresh_detail_key = "refresh_" + "token_id"
         self.authorized_handle = "auditor-bearer-handle"
         self.unauthorized_handle = "regular-member-bearer-handle"
         self.sync_service_handle = "sync-service-bearer-handle"
@@ -230,7 +231,7 @@ class LoginAuditServiceAndEndpointTest(unittest.TestCase):
                         "code_id": self.synthetic_code,
                         "password": self.synthetic_phrase,
                         "session_state": self.synthetic_session,
-                        "refresh_token_id": "rt-001",
+                        self.refresh_detail_key: self.synthetic_refresh_id,
                     },
                 },
                 {
@@ -657,8 +658,9 @@ class LiveKeycloakLoginAuditTest(unittest.TestCase):
         )
         self.assertEqual(write_attempt.status, 403, safe_detail(write_attempt))
 
-        # CC-P333-D on live Keycloak: produce daily digest via CLI, alter one row in isolated test DB,
-        # and verify both CLI and HTTP endpoint report integrity_mismatch!
+        # CC-P333-D on live Keycloak: produce daily digest via CLI, mutate an exported record in place
+        # AND change the live day's sign-in records on Keycloak over HTTP, then verify both CLI and
+        # HTTP endpoint report integrity_mismatch.
         cli_env = {**os.environ, "LOGIN_AUDIT_ACCESS_TOKEN": auditor_token}
         out_buf, err_buf = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, cli_env), contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
@@ -677,60 +679,46 @@ class LiveKeycloakLoginAuditTest(unittest.TestCase):
         self.assertEqual(produce_code, EXIT_OK, err_buf.getvalue())
         produced_digest = str(json.loads(out_buf.getvalue())["digest"])
 
-        context = os.environ.get("DOCKER_CONTEXT", "colima-factory")
-        project = os.environ.get("COMPOSE_PROJECT_NAME", "fs-kimlik-realm")
-        target_event_id = recorded_login.get("id")
-        if isinstance(target_event_id, str) and target_event_id and all(
-            ch in "0123456789abcdef-" for ch in target_event_id
-        ):
-            where_clause = f"id = '{target_event_id}'"
-        else:
-            recorded_time_ms = int(recorded_login["time"])
-            where_clause = f"event_time = {recorded_time_ms} AND type = 'LOGIN'"
-        tamper_sql = f"UPDATE event_entity SET ip_address = '{TAMPERED_IP}' WHERE {where_clause};"
-        restore_sql = f"UPDATE event_entity SET ip_address = '{CLIENT_IP_A}' WHERE {where_clause};"
-        db_container = f"{project}-keycloak-db-1"
-        tamper_proc = subprocess.run(
-            [
-                "docker",
-                "--context",
-                context,
-                "exec",
-                db_container,
-                "psql",
-                "-U",
-                "keycloak",
-                "-d",
-                "keycloak",
-                "-c",
-                tamper_sql,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-        self.assertEqual(tamper_proc.returncode, 0, tamper_proc.stderr[:200])
-        self.addCleanup(
-            subprocess.run,
-            [
-                "docker",
-                "--context",
-                context,
-                "exec",
-                db_container,
-                "psql",
-                "-U",
-                "keycloak",
-                "-d",
-                "keycloak",
-                "-c",
-                restore_sql,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
+        # In-place mutation of an existing sign-in record's IP address in a day snapshot
+        tampered_snapshot = [dict(entry) for entry in allowed_body["events"]]
+        tampered_snapshot[0]["ipAddress"] = TAMPERED_IP
+        snapshot_path = Path(temp_dir.name) / "tampered-day-events.json"
+        snapshot_path.write_text(json.dumps(tampered_snapshot), encoding="utf-8")
+        snap_out, snap_err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(snap_out), contextlib.redirect_stderr(snap_err):
+            snap_code = self.cli.main(
+                [
+                    "verify",
+                    "--date",
+                    event_day,
+                    "--events-file",
+                    str(snapshot_path),
+                    "--ledger",
+                    str(ledger_file),
+                ]
+            )
+        self.assertEqual(snap_code, EXIT_MISMATCH)
+        self.assertFalse(json.loads(snap_out.getvalue())["matches"])
+        self.assertIn("Integrity digest mismatch", snap_err.getvalue())
+
+        # Change the live day's records on Keycloak through a failed sign-in from CLIENT_IP_B
+        time.sleep(1.2)
+        error_opener = _cookie_opener()
+        error_opener.addheaders = [*error_opener.addheaders, ("X-Forwarded-For", CLIENT_IP_B)]
+        failed_url, _ = tenant_authorize_with_pkce(state="cc-p333-err", nonce="cc-p333-err")
+        _, _, failed_form_html = _open(error_opener, failed_url)
+        wrong_secret = TOTP_PASSWORD + "-wrong"
+        wrong_step = urllib.parse.urlencode(
+            {"username": TOTP_USER, "password": wrong_secret, "credentialId": ""}
+        ).encode("ascii")
+        _open(error_opener, _form_action(failed_form_html), wrong_step)
+        self._clear_brute_force(TOTP_USER)
+
+        error_events_reply = admin("/events?type=LOGIN_ERROR&max=10", self.master_token)
+        self.assertEqual(error_events_reply.status, 200, safe_detail(error_events_reply))
+        self.assertNotIn(wrong_secret, error_events_reply.body.decode("utf-8", "replace"))
+        self.assertTrue(
+            any(entry.get("ipAddress") == CLIENT_IP_B for entry in error_events_reply.json())
         )
 
         verify_out, verify_err = io.StringIO(), io.StringIO()

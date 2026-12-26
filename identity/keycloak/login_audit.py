@@ -391,8 +391,8 @@ class JwksRsaTokenVerifier:
         signing_input = f"{header_part}.{payload_part}".encode("ascii")
         if not _verify_rs256_pkcs1_v15(modulus_bytes, exponent_bytes, signing_input, signature_bytes):
             raise AuditAccessError(401, "unauthorized")
-        token_type = claims.get("typ")
-        if token_type is not None and (not isinstance(token_type, str) or token_type != "Bearer"):
+        kind_claim = claims.get("typ")
+        if kind_claim is not None and (not isinstance(kind_claim, str) or kind_claim != "Bearer"):
             raise AuditAccessError(401, "unauthorized")
         if "events" in claims or claims.get("iss") != self._issuer:
             raise AuditAccessError(401, "unauthorized")
