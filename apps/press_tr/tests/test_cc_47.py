@@ -487,6 +487,181 @@ class CompanyDeletionHistoryTest(unittest.TestCase):
 			)
 		self.assertEqual(mismatched_team_site.records, {})
 
+	def test_cc_47_sync_deletion_history_against_real_identity_sync_server(self):
+		"""CC-P185: Press syncs completed deletion outcomes from the real identity-sync HTTP server."""
+		import http.client
+		import threading
+		from urllib.parse import urlencode
+
+		sync_root = APP.parents[1] / "identity" / "identity_sync"
+		added_paths = [str(sync_root)] if str(sync_root) not in sys.path else []
+		sys.path[:0] = added_paths
+		try:
+			from identity_sync.app import build_app
+			from identity_sync.auth import TokenRejected
+			from identity_sync.config import Settings
+			from identity_sync.events import Event
+			from identity_sync.mapping import Tenant
+			from identity_sync.server import make_server
+			from tests import fakes as sync_fakes
+		finally:
+			for entry in added_paths:
+				if entry in sys.path:
+					sys.path.remove(entry)
+
+		keycloak_server = sync_fakes.FakeKeycloak()
+		press_target = sync_fakes.FakePress()
+		tenant_alpha = sync_fakes.FakeTenant()
+		tenant_beta = sync_fakes.FakeTenant()
+		for local_server in (keycloak_server, press_target, tenant_alpha, tenant_beta):
+			self.addCleanup(local_server.close)
+
+		org_alpha_id = "22222222-2222-4222-8222-222222222222"
+		org_beta_id = "33333333-3333-4333-8333-333333333333"
+		press_target.teams[org_alpha_id] = {"name": "company-a", "members": set()}
+		press_target.teams[org_beta_id] = {"name": "company-b", "members": set()}
+		org_alpha = keycloak_server.add_organization(org_alpha_id, "company-a")
+		keycloak_server.add_organization(org_beta_id, "company-b")
+
+		first_subject = "11111111-1111-4111-8111-111111111111"
+		second_subject = "44444444-4444-4444-8444-444444444444"
+		keycloak_server.add_user(
+			sync_fakes.keycloak_user(subject=first_subject, email="first@company-a.example.test"),
+			[org_alpha],
+		)
+		keycloak_server.add_user(
+			sync_fakes.keycloak_user(subject=second_subject, email="second@company-a.example.test"),
+			[org_alpha],
+		)
+
+		site_clients = frozenset({"site-company-a-service", "site-company-b-service"})
+		service_settings = Settings(
+			keycloak_public_url=keycloak_server.url,
+			realm=sync_fakes.ISSUER_REALM,
+			client_id="identity-sync",
+			client_secret=uuid4().hex,
+			press_url=press_target.url,
+			tenants=(
+				Tenant(name="company-a", base_url=tenant_alpha.url, organization="company-a"),
+				Tenant(name="company-b", base_url=tenant_beta.url, organization="company-b"),
+			),
+			webhook_secret=sync_fakes.WEBHOOK_SECRET,
+			db_path=":memory:",
+			admin_scope=sync_fakes.ADMIN_SCOPE,
+			digest_key=sync_fakes.DIGEST_KEY,
+			http_timeout=5.0,
+			realm_id=sync_fakes.REALM_ID,
+			execute_azp=site_clients,
+			session_azp=site_clients,
+			operator_azp=frozenset({"identity-sync-operator"}),
+			preview_azp=frozenset({"ai-agent"}),
+			deletion_azp=frozenset({"press-service"}),
+			trial_azp=frozenset({"press-service"}),
+		)
+		sync_app = build_app(service_settings, sleep=lambda _pause: None)
+		self.addCleanup(sync_app.close)
+
+		press_site = FakeSite(
+			writable_teams=("company-a", "company-b"),
+			readable_teams=("company-a", "company-b"),
+		)
+		press_bearer = press_site.bearer_value
+		unauthorized_bearer = uuid4().hex
+
+		def verify_bearer(raw_bearer: str) -> dict[str, object]:
+			if raw_bearer == press_bearer:
+				return {"azp": "press-service", "aud": "identity-sync"}
+			if raw_bearer == unauthorized_bearer:
+				return {"azp": "site-company-a-service", "aud": "identity-sync"}
+			raise TokenRejected("invalid_bearer")
+
+		clock_now = 1_795_000_000.0
+		sync_httpd = make_server(
+			sync_app,
+			verify_bearer,
+			host="127.0.0.1",
+			port=0,
+			request_timeout=2.0,
+			clock=lambda: clock_now,
+		)
+		server_thread = threading.Thread(
+			target=sync_httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+		)
+		server_thread.start()
+		self.addCleanup(server_thread.join, 5)
+		self.addCleanup(sync_httpd.server_close)
+		self.addCleanup(sync_httpd.shutdown)
+		sync_port = sync_httpd.server_address[1]
+		sync_url = f"http://127.0.0.1:{sync_port}"
+
+		for seq_num, member_subject in enumerate((first_subject, second_subject), start=1):
+			verified_event = Event(
+				id=f"verify-{seq_num}",
+				kind="user",
+				type="VERIFY_EMAIL",
+				realm=sync_fakes.ISSUER_REALM,
+				time=seq_num,
+				user_id=member_subject,
+			)
+			self.assertEqual(sync_app.processor.handle(verified_event).status, "processed")
+
+		for member_subject in (first_subject, second_subject):
+			deletion_connection = http.client.HTTPConnection("127.0.0.1", sync_port, timeout=10.0)
+			try:
+				deletion_body = json.dumps(
+					{
+						"issuer": service_settings.issuer,
+						"subject": member_subject,
+						"reauthenticated_at": int(clock_now) - 5,
+					}
+				).encode("utf-8")
+				deletion_connection.request(
+					"POST",
+					"/v1/account-deletions",
+					body=deletion_body,
+					headers={
+						"Authorization": f"Bearer {press_site.bearer_value}",
+						"Content-Type": "application/json",
+					},
+				)
+				deletion_reply = deletion_connection.getresponse()
+				parsed_deletion = json.loads(deletion_reply.read().decode("utf-8"))
+				self.assertEqual(deletion_reply.status, 200)
+				self.assertEqual(parsed_deletion["status"], "processed")
+			finally:
+				deletion_connection.close()
+
+		def loopback_get(url: str, *, headers=None, params=None, timeout=None, allow_redirects=None, stream=None):
+			del timeout, allow_redirects, stream
+			parsed_target = urlsplit(url)
+			query_string = urlencode(params or {})
+			target_path = f"{parsed_target.path}?{query_string}" if query_string else parsed_target.path
+			connection = http.client.HTTPConnection("127.0.0.1", parsed_target.port, timeout=10.0)
+			try:
+				connection.request("GET", target_path, headers=dict(headers or {}))
+				http_reply = connection.getresponse()
+				raw_payload = json.loads(http_reply.read().decode("utf-8"))
+				return FakeUpstreamResponse(http_reply.status, raw_payload)
+			finally:
+				connection.close()
+
+		def exercise_live(domain, endpoint):
+			sys.modules["frappe"].conf.identity_sync_url = sync_url
+			sys.modules["requests"].get = loopback_get
+			alpha_report = endpoint.sync_deletion_history("company-a")
+			beta_report = endpoint.sync_deletion_history("company-b")
+
+			press_site.bearer_value = unauthorized_bearer
+			with self.assertRaises(domain.BadGateway):
+				endpoint.sync_deletion_history("company-a")
+			return alpha_report, beta_report
+
+		alpha_report, beta_report = self.run_with_site(press_site, exercise_live)
+		self.assertEqual(alpha_report["team"], "company-a")
+		self.assertEqual(alpha_report["total_deleted"], 2)
+		self.assertEqual(len(alpha_report["entries"]), 2)
+		self.assertEqual(beta_report, {"team": "company-b", "total_deleted": 0, "entries": []})
+
 
 if __name__ == "__main__":
 	unittest.main()

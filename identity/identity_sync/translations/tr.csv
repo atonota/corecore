@@ -1576,3 +1576,38 @@ The issuer of the realm. It must be equal to the issuer in the service settings.
 The time when the reviewer approved the recovery. The unit is seconds since 1970-01-01 00.00 UTC (Unix time).,İnceleyicinin kurtarmayı onayladığı zamandır. Birim 1970-01-01 00.00 UTC zamanından bu yana geçen saniyedir (Unix zamanı).,identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalRequest.properties.approved_at.description
 The old keys are gone and the sessions of the user ended.,Eski anahtarlar silindi ve kullanıcının oturumları kapandı.,identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalResult.properties.status.description
 The number of keys this call removed. A repeated call returns 0.,Bu çağrının sildiği anahtar sayısıdır. Tekrarlanan çağrı 0 döner.,identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalResult.properties.removed.description
+Lists the completed account deletion outcomes of one company team.,Bir kurum takımının tamamlanmış hesap silme sonuçlarını listeler.,identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.summary
+"The source is task CC-P185 and the Press deletion history contract (`apps/press_tr/press_tr/press_identity/deletion_history.py`).
+Press calls this endpoint to pull the completed deletion outcomes of one company team and record each operation once in `PTR Deletion History`.
+
+The `team` query parameter is required. The service returns only the completed account deletion outcomes recorded for that team, oldest first.
+An incomplete deletion job waiting in the dead-letter queue is not included until every step of the deletion flow finishes.
+
+Each entry in `outcomes` carries only `operation_id`, `team`, `deleted_at` and `deleted_count`.
+`operation_id` is the keyed digest of the deletion job (`del-...`).
+The reply never carries an email, a person name, a Keycloak user id or a business record name.
+
+Only Press can call the endpoint. The allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting.
+Tenant, preview and operator clients get 403. The endpoint only reads and is not an AI tool.
+","Kaynak CC-P185 görevi ve Press silme geçmişi sözleşmesidir (`apps/press_tr/press_tr/press_identity/deletion_history.py`).
+Press bir kurum takımının tamamlanmış silme sonuçlarını çekmek ve her işlemi `PTR Deletion History` içine bir kez kaydetmek için bu ucu çağırır.
+
+`team` sorgu alanı zorunludur. Servis yalnız bu takım için kayıtlı tamamlanmış hesap silme sonuçlarını en eskiden başlayarak döner.
+Bekleme kuyruğunda duran yarım kalmış silme işi, silme akışının bütün adımları bitene kadar listeye girmez.
+
+`outcomes` içindeki her kayıt yalnız `operation_id`, `team`, `deleted_at` ve `deleted_count` alanlarını taşır.
+`operation_id`, silme işinin anahtarlı özetidir (`del-...`).
+Yanıt e-posta, kişi adı, Keycloak kullanıcı kimliği ya da iş kaydı adı taşımaz.
+
+Ucu yalnız Press çağırabilir. İzinli istemciler `IDENTITY_SYNC_DELETION_AZP` ayarındadır.
+Kiracı, önizleme ve operatör istemcileri 403 alır. Uç yalnız okur ve yapay zekâ aracı değildir.
+",identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.description
+The name of the company team in Press whose completed deletion outcomes are requested.,Tamamlanmış silme sonuçları istenen Press kurum takımının adıdır.,identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.parameters[0].description
+"The completed deletion outcomes of the requested team, oldest first.",İstenen takımın tamamlanmış silme sonuçları. En eski kayıt ilk sıradadır.,identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.responses.200.description
+"The request is invalid. For example, `team` is missing, blank or repeated, another query parameter is present, or the request has a body.","İstek geçersizdir. Örneğin `team` eksiktir, boştur ya da tekrarlanmıştır, başka bir sorgu alanı vardır veya istek gövde taşır.",identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.responses.400.description
+The name of a company team in Press. It is between 1 and 140 printable characters without outer spaces.,Press'teki bir kurum takımının adıdır. Dış boşluk taşımayan 1 ile 140 arası görünür karakterden oluşur.,identity_sync.openapi.yaml: components.schemas.TeamName.description
+"One completed account deletion outcome for one company team. It carries no email, name or record content.","Bir kurum takımı için tamamlanmış tek hesap silme sonucudur. E-posta, ad ya da kayıt içeriği taşımaz.",identity_sync.openapi.yaml: components.schemas.DeletionOutcome.description
+The identifier of the completed deletion job. It is a keyed digest and does not reveal the user.,Tamamlanmış silme işinin kimliğidir. Anahtarlı özettir ve kullanıcıyı açık etmez.,identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.operation_id.description
+"The completion time of the deletion job in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).","Silme işinin UTC zaman dilimindeki tamamlanma anıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).",identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.deleted_at.description
+The number of deleted records for this team in this operation.,Bu işlemde bu takım için silinen kayıtların sayısıdır.,identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.deleted_count.description
+The completed deletion outcomes of the requested team.,İstenen takımın tamamlanmış silme sonuçlarıdır.,identity_sync.openapi.yaml: components.schemas.DeletionOutcomeList.properties.outcomes.description
