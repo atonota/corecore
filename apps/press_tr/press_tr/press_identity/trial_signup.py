@@ -15,6 +15,7 @@ while a variable still holds the address.
 """
 
 import hmac
+import json
 import time
 
 import frappe
@@ -23,6 +24,7 @@ from frappe import _
 from werkzeug.exceptions import ServiceUnavailable
 
 from press_tr.press_identity.deletion import service_token
+from press_tr.terms import TEAM_FIELDS as CONSENT_FIELDS
 
 TRIAL_SIGNUP = "PTR Trial Signup"
 PENDING, STARTED, EXPIRED = "Pending", "Started", "Expired"
@@ -83,14 +85,16 @@ def _address_key(record: str) -> str:
 	return frappe.cache.make_key(f"press_tr:trial-signup:{record}")
 
 
-def request_trial_signup(email: str, product: str) -> None:
+def request_trial_signup(email: str, product: str, consent: dict | None = None) -> None:
 	"""Keep a pending record and queue the identity-sync call. Over a limit nothing happens.
 
 	The caller answers the same way in every case. Over a limit the request stops quietly.
+	``consent`` holds the team fields of the accepted privacy notice and the marketing box
+	(CC-P214). The record keeps them until the trial starts and they move to the team.
 	"""
 	digest = email_digest(email)
 	try:
-		_request(digest, email, product)
+		_request(digest, email, product, consent)
 	except Exception as error:
 		reason = type(error).__name__
 		del email, error
@@ -98,7 +102,7 @@ def request_trial_signup(email: str, product: str) -> None:
 		raise ServiceUnavailable(_("Trial sign-up is not open yet.", context="press_tr")) from None
 
 
-def _request(digest: str, email: str, product: str) -> None:
+def _request(digest: str, email: str, product: str, consent: dict | None) -> None:
 	now = frappe.utils.now_datetime()
 	# Old requests go here. No scheduled job is needed.
 	frappe.db.delete(TRIAL_SIGNUP, {"expires_at": ("<", now)})
@@ -114,6 +118,7 @@ def _request(digest: str, email: str, product: str) -> None:
 			"status": PENDING,
 			"link_status": "Queued",
 			"expires_at": frappe.utils.add_to_date(now, hours=RECORD_HOURS),
+			"consent": frappe.as_json(consent) if consent else None,
 		}
 	)
 	# ignore-permissions: a guest request opens this pending record, and only this flow writes it.
@@ -209,6 +214,30 @@ def pending_product(email: str) -> str | None:
 		limit=1,
 	)
 	return rows[0].product if rows else None
+
+
+def pending_consent(email: str, product: str) -> dict:
+	"""CC-P214: the kept consent of the newest open trial request of this address and product.
+
+	An empty dict when there is none. Only the team fields of ``press_tr.terms`` are returned.
+	"""
+	digest = _known_digest(email)
+	if digest is None:
+		return {}
+	rows = frappe.get_all(
+		TRIAL_SIGNUP,
+		filters={"email_digest": digest, "product": product, "status": PENDING},
+		fields=["consent"],
+		order_by="creation desc",
+		limit=1,
+	)
+	try:
+		kept = json.loads(rows[0].consent) if rows and rows[0].consent else {}
+	except (TypeError, ValueError):
+		kept = {}
+	if not isinstance(kept, dict):
+		return {}
+	return {field: answer for field, answer in kept.items() if field in CONSENT_FIELDS}
 
 
 def finish_pending(email: str, product: str) -> None:

@@ -24,6 +24,15 @@ from unittest.mock import patch
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 30, 14, 0, 0)
+# CC-P214: made-up addresses and versions of the texts a payment needs. The texts are not real.
+TERMS_CONF = {
+	"press_distance_sales_contract_url": "https://texts.example.test/mesafeli-satis/",
+	"press_distance_sales_contract_version": "2026-12-01",
+	"press_preliminary_information_url": "https://texts.example.test/on-bilgilendirme/",
+	"press_preliminary_information_version": "2026-12-02",
+	"press_privacy_notice_url": "https://texts.example.test/aydinlatma/",
+	"press_privacy_notice_version": "2026-12-03",
+}
 # Unique indexes the real DocTypes declare. The name is always unique.
 UNIQUE_INDEXES = {
 	"PTR Iyzico Payment Record": (("team", "idempotency_key"), ("token",)),
@@ -104,7 +113,8 @@ class FakeFrappe:
 	def __init__(self, conf):
 		self.records = {"Team": {"team-a": {"user": "owner@example.test"}}}
 		self.committed = copy.deepcopy(self.records)
-		self.conf = dict(conf)
+		# CC-P214: a payment needs the contract texts. A test may replace or remove them.
+		self.conf = {**TERMS_CONF, **conf}
 		self.after_commit = AfterCommit()
 		self.errors = []
 		# Background jobs as (method, keyword arguments). The test runs them itself.
@@ -247,7 +257,8 @@ class FakeFrappe:
 		frappe.whitelist = lambda **_options: lambda function: function
 		frappe.request = self.request
 		frappe.get_request_header = lambda name, default=None: self.request.headers.get(name, default)
-		frappe.local = SimpleNamespace(response={})
+		# CC-P214: Frappe sets the address of every web request. The tests use a documentation address.
+		frappe.local = SimpleNamespace(response={}, request_ip="192.0.2.10")
 		rate_limiter = ModuleType("frappe.rate_limiter")
 		rate_limiter.rate_limit = lambda **_options: lambda function: function
 		frappe.rate_limiter = rate_limiter
@@ -379,8 +390,13 @@ def load(test, fake, iyzico, *modules):
 	patcher = patch.dict(sys.modules, {"press_tr.api": api})
 	patcher.start()
 	test.addCleanup(patcher.stop)
-	for name in modules:
+	# CC-P214: press_tr.iyzico imports press_tr.terms. A copy from another test holds another frappe.
+	for name in ("press_tr.terms", "press_tr.iyzico", *modules):
 		sys.modules.pop(name, None)
+		# `from press_tr import terms` reads the package attribute first. A stale one wins.
+		parent, _dot, child = name.rpartition(".")
+		if parent in sys.modules and child in vars(sys.modules[parent]):
+			delattr(sys.modules[parent], child)
 	return [importlib.import_module(name) for name in modules]
 
 

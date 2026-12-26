@@ -9,14 +9,15 @@ from frappe.exceptions import FrappeTypeError
 from frappe.rate_limiter import rate_limit
 from werkzeug.exceptions import HTTPException, ServiceUnavailable
 
+from press_tr import terms
 from press_tr.api import rate_limit_namespace
 from press_tr.press_identity.customer import team_admin
 from press_tr.press_identity.disposable_email import reject_disposable
-from press_tr.press_identity.trial_signup import finish_pending, request_trial_signup
+from press_tr.press_identity.trial_signup import finish_pending, pending_consent, request_trial_signup
 
 MAX_PRODUCT_LENGTH = 140
 MAX_EMAIL_LENGTH = 254
-SIGNUP_FIELDS = {"cmd", "email", "product", "consent"}
+SIGNUP_FIELDS = {"cmd", "email", "product", "consent", "marketing_consent"}
 
 
 def redact_email(endpoint):
@@ -43,7 +44,7 @@ def redact_email(endpoint):
 @redact_email
 @rate_limit_namespace("press_tr.api.trial.request_signup")
 @rate_limit(limit=5, seconds=3600)
-def request_signup(email: object, product: object, consent=None) -> dict[str, bool]:
+def request_signup(email: object, product: object, consent=None, marketing_consent=None) -> dict[str, bool]:
 	# G-79: a person without a session asks for a trial. Keycloak registration stays closed.
 	# The answer is the same for every address. The account work runs later in a background job,
 	# so neither the answer nor its time shows whether an account exists.
@@ -54,17 +55,19 @@ def request_signup(email: object, product: object, consent=None) -> dict[str, bo
 		raise FrappeTypeError(_("Email and product must be text.", context="press_tr"))
 	if set(frappe.form_dict) - SIGNUP_FIELDS or not 1 <= len(product) <= MAX_PRODUCT_LENGTH:
 		_deny()
-	if not frappe.conf.press_trial_privacy_notice_url:
-		# Consent needs the privacy notice. Without its address the trial form is closed.
+	if terms.text(terms.PRIVACY_NOTICE) is None:
+		# Consent needs the privacy notice. Without its address and version the trial form is closed.
 		raise ServiceUnavailable(_("Trial sign-up is not open yet.", context="press_tr"))
 	# The contract allows only `true`. The page sends JSON, so the value is a real boolean.
 	if consent is not True:
 		frappe.throw(_("Accept the privacy notice to continue.", context="press_tr"), frappe.ValidationError)
+	# CC-P214: the version, the moment and the IP address of the consent, and the marketing box.
+	accepted = terms.acceptance(terms.TRIAL_TEXTS, consent, marketing_consent)
 	address = _address(email)
 	reject_disposable(address)
 	if not frappe.db.get_value("Product Trial", product, "published"):
 		frappe.throw(_("This trial product is not available.", context="press_tr"), frappe.DoesNotExistError)
-	request_trial_signup(address, product)
+	request_trial_signup(address, product, accepted)
 	return {"received": True}
 
 
@@ -98,6 +101,8 @@ def start(product: str) -> dict[str, str | None]:
 	from press.api.product_trial import _get_or_create_site_request
 
 	request = _get_or_create_site_request(product, team.name, None)
+	# CC-P214: the consent of the trial request moves to the team record, like a payment acceptance.
+	terms.save(team.name, pending_consent(frappe.session.user, product))
 	finish_pending(frappe.session.user, product)
 	return {
 		"name": request.name,

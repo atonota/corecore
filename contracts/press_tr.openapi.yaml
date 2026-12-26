@@ -667,7 +667,7 @@ paths:
       x-frappe-original: [trial.request]
       operationId: requestTrialSignup
       summary: Ask for a trial without a session.
-      description: A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site setting `press_trial_privacy_notice_url` names the privacy notice. Logs and records never carry the address.
+      description: A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site settings name the address and the version of the privacy notice (`press_privacy_notice_url` or `press_trial_privacy_notice_url`, and `press_privacy_notice_version`). Logs and records never carry the address.
       security: []
       requestBody:
         required: true
@@ -689,7 +689,10 @@ paths:
                   description: The name of a published Product Trial.
                 consent:
                   const: true
-                  description: The person accepted the privacy notice shown on the trial page.
+                  description: The person accepted the privacy notice shown on the trial page. Press keeps its version, the moment and the IP address with the trial request (CC-P214).
+                marketing_consent:
+                  type: boolean
+                  description: The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).
       responses:
         "200":
           description: The request was received. The answer does not show whether an account exists.
@@ -711,17 +714,17 @@ paths:
         "404":
           description: The trial product does not exist or is not published.
         "417":
-          description: The address is malformed or disposable, or the privacy notice was not accepted. The answer looks only at the text and the domain, never at accounts.
+          description: The address is malformed or disposable, the privacy notice was not accepted, or the marketing answer is not valid. The answer looks only at the text and the domain, never at accounts.
         "429":
           description: The IP address sent more than 5 requests in one hour.
         "503":
-          description: The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
+          description: The privacy notice address or version or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
   /api/method/press_tr.api.trial.start:
     post:
       x-frappe-original: [trial.start]
       operationId: startTrial
       summary: Start a trial site request for your own team.
-      description: Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.
+      description: Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product. The call also copies the kept privacy notice and marketing consent of that trial request to the team record (CC-P214).
       security:
         - pressSession: []
       parameters:

@@ -16,6 +16,7 @@ The tests need Frappe but no site and no Press source. Press modules are stand-i
 
 import ast
 import datetime
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -41,6 +42,13 @@ CONTRACT = REPOSITORY / "contracts/press_tr.openapi.yaml"
 SIGNUP_ROUTE = "/api/method/press_tr.api.trial.request_signup"
 NOW = datetime.datetime(2026, 11, 30, 10, 0, 0)
 NOTICE = "https://atonota.example.test/kvkk/aydinlatma/"
+NOTICE_VERSION = "2026-12-03"
+MARKETING = {
+	"press_marketing_consent_url": "https://atonota.example.test/ileti-izni/",
+	"press_marketing_consent_version": "2026-12-04",
+}
+# A documentation address (RFC 5737). Frappe sets the address of every web request.
+REQUEST_IP = "192.0.2.10"
 
 
 def translate(message, *args, **kwargs):
@@ -105,6 +113,10 @@ def _facade(form=None, *, conf=None):
 	# The Frappe rate limiter runs only inside a request. These tests call the function directly.
 	facade.request = None
 	facade.__version__ = frappe.__version__
+	# CC-P214: a made-up version of the privacy notice, unless the test names its own.
+	facade.conf.press_privacy_notice_version = (conf or {}).get("press_privacy_notice_version", NOTICE_VERSION)
+	facade.local.request_ip = REQUEST_IP
+	facade.as_json = frappe.as_json
 	facade.utils.now_datetime.return_value = NOW
 	facade.utils.add_to_date.side_effect = lambda moment, **delta: moment + datetime.timedelta(**delta)
 	inserted = []
@@ -117,6 +129,18 @@ def _facade(form=None, *, conf=None):
 	facade.get_doc.side_effect = get_doc
 	facade.inserted = inserted
 	return facade
+
+
+# CC-P214: the team fields the trial request keeps for an empty marketing box.
+TRIAL_CONSENT = {
+	"custom_ptr_privacy_notice_version": NOTICE_VERSION,
+	"custom_ptr_privacy_notice_accepted_at": NOW,
+	"custom_ptr_privacy_notice_accepted_ip": REQUEST_IP,
+	"custom_ptr_marketing_consent": 0,
+	"custom_ptr_marketing_consent_version": None,
+	"custom_ptr_marketing_consent_at": NOW,
+	"custom_ptr_marketing_consent_ip": REQUEST_IP,
+}
 
 
 class RequestSignupEndpointTest(unittest.TestCase):
@@ -135,13 +159,16 @@ class RequestSignupEndpointTest(unittest.TestCase):
 			patch("frappe.rate_limiter.frappe", facade),
 			patch("press_tr.api.frappe", facade),
 			patch.object(self.trial, "_", side_effect=translate),
+			patch("press_tr.terms.frappe", facade),
+			patch("press_tr.terms._", side_effect=translate),
 			patch("press_tr.press_identity.disposable_email.frappe", facade),
 			patch("press_tr.press_identity.disposable_email._", side_effect=translate),
 			patch.object(self.trial, "request_trial_signup") as request,
 		):
 			self.request = request
 			# Frappe passes only the declared parameters. Other fields stay in the form.
-			arguments = {key: field for key, field in form.items() if key in {"email", "product", "consent"}}
+			declared = {"email", "product", "consent", "marketing_consent"}
+			arguments = {key: field for key, field in form.items() if key in declared}
 			answer = self.trial.request_signup(**arguments)
 		return answer, request, facade
 
@@ -152,7 +179,7 @@ class RequestSignupEndpointTest(unittest.TestCase):
 		answer, request, facade = self.call({"cmd": "press_tr.api.trial.request_signup", **self.valid()})
 
 		self.assertEqual(answer, {"received": True})
-		request.assert_called_once_with("yeni.kisi@example.test", "erp")
+		request.assert_called_once_with("yeni.kisi@example.test", "erp", TRIAL_CONSENT)
 		facade.db.get_value.assert_called_once_with("Product Trial", "erp", "published")
 
 	def test_the_email_leaves_the_form_before_any_check(self):
@@ -200,6 +227,40 @@ class RequestSignupEndpointTest(unittest.TestCase):
 	def test_without_a_privacy_notice_the_endpoint_is_closed(self):
 		with self.assertRaises(ServiceUnavailable):
 			self.call(self.valid(), conf={"press_trial_privacy_notice_url": ""})
+
+	def test_without_a_privacy_notice_version_the_endpoint_is_closed(self):
+		# CC-P214: the version comes from the site config. Without it no consent can be kept.
+		with self.assertRaises(ServiceUnavailable):
+			self.call(self.valid(), conf={"press_privacy_notice_version": ""})
+		self.request.assert_not_called()
+
+	def test_trial_consent_keeps_version_moment_and_ip(self):
+		# CC-P214: the trial request keeps the privacy notice acceptance like a payment does.
+		# CC-P214-C: the empty marketing box is kept as "No".
+		_answer, request, _facade_unused = self.call(self.valid())
+
+		consent = request.call_args.args[2]
+		self.assertEqual(consent["custom_ptr_privacy_notice_version"], NOTICE_VERSION)
+		self.assertEqual(consent["custom_ptr_privacy_notice_accepted_at"], NOW)
+		self.assertEqual(consent["custom_ptr_privacy_notice_accepted_ip"], REQUEST_IP)
+		self.assertEqual(consent["custom_ptr_marketing_consent"], 0)
+		self.assertEqual(consent["custom_ptr_marketing_consent_at"], NOW)
+		self.assertEqual(consent["custom_ptr_marketing_consent_ip"], REQUEST_IP)
+		# The trial asks only for the privacy notice. The payment texts are not marked accepted.
+		self.assertNotIn("custom_ptr_distance_sales_contract_version", consent)
+
+	def test_ticked_trial_marketing_box_is_kept_with_its_text_version(self):
+		_answer, request, _facade_unused = self.call(self.valid(marketing_consent=True), conf=MARKETING)
+
+		consent = request.call_args.args[2]
+		self.assertEqual(consent["custom_ptr_marketing_consent"], 1)
+		self.assertEqual(consent["custom_ptr_marketing_consent_version"], "2026-12-04")
+
+	def test_trial_marketing_box_must_be_yes_or_no_with_a_shown_text(self):
+		for form, conf in ((self.valid(marketing_consent="yes"), MARKETING), (self.valid(marketing_consent=True), None)):
+			with self.subTest(form=form), self.assertRaises(frappe.ValidationError):
+				self.call(form, conf=conf)
+			self.request.assert_not_called()
 
 	def error_log_record(self, form, **options):
 		"""Return the text Frappe 16 would write into the Error Log for this request.
@@ -278,9 +339,21 @@ class TrialSignupRecordTest(unittest.TestCase):
 
 		self.module = trial_signup
 
-	def run_request(self, facade, email="yeni@example.test", product="erp"):
+	def run_request(self, facade, email="yeni@example.test", product="erp", consent=None):
 		with patch.object(self.module, "frappe", facade):
-			self.module.request_trial_signup(email, product)
+			self.module.request_trial_signup(email, product, consent)
+
+	def test_request_keeps_the_consent_on_the_pending_record(self):
+		# CC-P214: the record keeps the consent until the trial starts. The address stays out.
+		facade = _facade()
+		self.run_request(facade, consent=TRIAL_CONSENT)
+
+		(doc,) = facade.inserted
+		kept = json.loads(doc.consent)
+		self.assertEqual(kept["custom_ptr_privacy_notice_version"], NOTICE_VERSION)
+		self.assertEqual(kept["custom_ptr_privacy_notice_accepted_ip"], REQUEST_IP)
+		self.assertEqual(kept["custom_ptr_marketing_consent"], 0)
+		self.assertNotIn("yeni@example.test", doc.consent)
 
 	def test_request_writes_a_pending_record_without_the_address(self):
 		facade = _facade()
@@ -576,6 +649,31 @@ class PendingTrialTest(unittest.TestCase):
 		self.assertEqual(kwargs["order_by"], "creation desc")
 		self.assertEqual(kwargs["limit"], 1)
 
+	def test_pending_consent_reads_the_newest_open_record_of_the_product(self):
+		# CC-P214: only the team fields of the consent leave the record.
+		facade = _facade()
+		kept = {**TRIAL_CONSENT, "custom_ptr_privacy_notice_accepted_at": "2026-11-30 10:00:00", "owner": "x"}
+		facade.get_all.return_value = [frappe._dict(consent=json.dumps(kept, default=str))]
+		with patch.object(self.module, "frappe", facade):
+			digest = self.module.email_digest("kisi@example.test")
+			consent = self.module.pending_consent("Kisi@Example.test", "erp")
+
+		self.assertEqual(consent["custom_ptr_privacy_notice_version"], NOTICE_VERSION)
+		self.assertEqual(consent["custom_ptr_privacy_notice_accepted_at"], "2026-11-30 10:00:00")
+		self.assertNotIn("owner", consent)
+		self.assertEqual(
+			facade.get_all.call_args.kwargs["filters"],
+			{"email_digest": digest, "product": "erp", "status": "Pending"},
+		)
+		self.assertEqual(facade.get_all.call_args.kwargs["order_by"], "creation desc")
+
+	def test_pending_consent_without_a_kept_consent_is_empty(self):
+		for rows in ([], [frappe._dict(consent=None)], [frappe._dict(consent="not json")]):
+			facade = _facade()
+			facade.get_all.return_value = rows
+			with self.subTest(rows=rows), patch.object(self.module, "frappe", facade):
+				self.assertEqual(self.module.pending_consent("kisi@example.test", "erp"), {})
+
 	def test_no_pending_record_gives_none(self):
 		facade = _facade()
 		facade.get_all.return_value = []
@@ -692,6 +790,7 @@ class TrialStartClosesPendingTest(unittest.TestCase):
 			patch.object(customer, "human_identity"),
 			patch("press_tr.press_identity.disposable_email.frappe", facade),
 			patch.object(trial, "finish_pending") as finish,
+			patch.object(trial, "pending_consent", return_value={}),
 		):
 			trial.start(product="erp")
 		finish.assert_called_once_with("owner@example.test", "erp")
@@ -820,7 +919,8 @@ class RouteAndContractTest(unittest.TestCase):
 			(APP / "press_identity/doctype/ptr_trial_signup/ptr_trial_signup.json").read_text(encoding="utf-8")
 		)
 		fields = {field["fieldname"]: field for field in definition["fields"]}
-		self.assertEqual(set(fields), {"email_digest", "product", "status", "link_status", "expires_at"})
+		# CC-P214: `consent` keeps versions, moments and the request IP address, never the email.
+		self.assertEqual(set(fields), {"email_digest", "product", "status", "link_status", "expires_at", "consent"})
 		self.assertEqual(fields["status"]["options"].split("\n"), ["Pending", "Started", "Expired"])
 		for field in fields.values():
 			with self.subTest(field=field["fieldname"]):

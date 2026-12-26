@@ -56,8 +56,8 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
-  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "e1ffcbc2e221c747c4b3e5315b3cdf8a6a712915cf5385a0f0f77d164d4e0ae2",
+  "reviewNote": "CC-P214 on task/cc-p214, based on main of 26 Aralık 2026. apps/press_tr/press_tr/iyzico.py checks and keeps the acceptance of the three binding texts before a payment record is written: one import and a new keyword-only consent check in start_checkout. The reviewed ignore_permissions statements moved from lines 181, 271, 348, 415, 429 and 448 to 191, 286, 363, 430, 444 and 463 and are unchanged. apps/press_tr/press_tr/api/trial.py reads the consent version and keeps it with the trial request, and trial.start copies it to the team. The reviewed whitelist statements moved from 42 and 88 to 43 and 91 and are unchanged. apps/press_tr/press_tr/press_identity/trial_signup.py keeps the consent on the pending record. The reviewed insert moved from line 120 to 125 and is unchanged. apps/press_tr/press_tr/press_identity/custom/team.json gained read-only acceptance fields. The new module apps/press_tr/press_tr/terms.py writes with frappe.db.set_value and has no Semgrep finding pattern. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -152,19 +152,19 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/trial.py",
-      "line": 88,
+      "line": 91,
       "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the product field. It then requires the team owner or an admin. Disposable e-mail is rejected and only a published Product Trial is used. The request is created for the caller's own team."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/trial.py",
-      "line": 42,
+      "line": 43,
       "reason": "G-79 guest trial request (request_signup). It accepts POST only, is rate limited to 5 calls an hour under its own namespace, rejects any form field other than email, product and consent, and drops the address from the form before logging. It needs the privacy notice address and an explicit consent of true, rejects disposable addresses and accepts only a published Product Trial. It reads no account and writes only a PTR trial request through request_trial_signup. The answer is the same for every address."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/trial_signup.py",
-      "line": 120,
+      "line": 125,
       "reason": "G-79 guest trial request record. The guest request_signup flow is its only writer. The record holds a keyed digest of the address, the product, the status and an expiry, never the address itself. Per-address and daily counters run before the insert, and expired records are deleted first. The address waits only in a short-lived cache entry for the background job."
     },
     {
@@ -230,37 +230,37 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 181,
+      "line": 191,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 271,
+      "line": 286,
       "reason": "activate_period writes the one plan period of a payment inside settle_payment, under the payment lock, only after iyzico's own server side answer said SUCCESS with the expected team record, amount, currency and plan basket. The caller is iyzico without a session. The period is unique per payment record and per iyzico paymentId, and the DocType is closed to AI writes in hooks.py (CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 348,
+      "line": 363,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 415,
+      "line": 430,
       "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 429,
+      "line": 444,
       "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount, currency or plan basket; no credit and no plan period is written (AJA-1753, CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 448,
+      "line": 463,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {
