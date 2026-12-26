@@ -54,7 +54,9 @@ class PreviewFixturesTest(unittest.TestCase):
         }
         client = PREVIEW.parents[1] / "apps/platform_core/platform_core/mobile/identity_sync_client.py"
         service_client = "platform_core.identity.service_client"
-        with patch.dict(sys.modules, {"frappe": frappe, service_client: Mock()}):
+        # CC-P196: the client also imports the request id helper of the tenant site.
+        request_id = "platform_core.observability.request_id"
+        with patch.dict(sys.modules, {"frappe": frappe, service_client: Mock(), request_id: Mock()}):
             with (
                 patch.dict(os.environ, settings, clear=True),
                 patch.object(sys, "argv", [str(source), "tenant-web"]),

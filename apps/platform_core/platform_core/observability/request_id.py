@@ -29,10 +29,10 @@ _FORMAT = re.compile(rf"[A-Za-z0-9-]{{1,{MAX_LENGTH}}}")
 _LOCAL_KEY = "edge_request_id"
 
 
-def valid_request_id(value: object) -> str | None:
+def valid_request_id(header_value: object) -> str | None:
 	"""Return the value when it has only letters, digits and hyphens. Otherwise return None."""
-	if isinstance(value, str) and _FORMAT.fullmatch(value):
-		return value
+	if isinstance(header_value, str) and _FORMAT.fullmatch(header_value):
+		return header_value
 	return None
 
 

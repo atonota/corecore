@@ -161,11 +161,11 @@ class RequestIdTest(unittest.TestCase):
 	def log_line(self, message: str, *args) -> str:
 		"""Write one line the way a Frappe module logger does and return the text it wrote."""
 		stream = io.StringIO()
-		handler = logging.StreamHandler(stream)
-		handler.setFormatter(logging.Formatter("%(levelname)s login_reads %(message)s"))
+		capture = logging.StreamHandler(stream)
+		capture.setFormatter(logging.Formatter("%(levelname)s login_reads %(message)s"))
 		logger = logging.getLogger("cc-p196-login_reads")
 		logger.propagate = False
-		logger.handlers = [handler]
+		logger.handlers = [capture]
 		logger.setLevel(logging.INFO)
 		logger.warning(message, *args)
 		return stream.getvalue()
@@ -182,8 +182,8 @@ class RequestIdTest(unittest.TestCase):
 		)
 		extensions = _hooks_value("extend_doctype_class")
 		classes = {
-			ast.literal_eval(key): ast.literal_eval(value)
-			for key, value in zip(extensions.keys, extensions.values, strict=True)
+			ast.literal_eval(key): ast.literal_eval(classes_node)
+			for key, classes_node in zip(extensions.keys, extensions.values, strict=True)
 			if isinstance(key, ast.Constant) and key.value == "Error Log"
 		}
 		self.assertEqual(classes, {"Error Log": [ERROR_LOG_CLASS]})
