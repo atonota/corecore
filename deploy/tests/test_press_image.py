@@ -405,6 +405,9 @@ class StackServesPress(unittest.TestCase):
         # CC-70: the same owner or admin reads the steps of the own setup request.
         "/api/method/site_setup.progress",
         "/api/method/subscription.stop_renewal",
+        # CC-P173: a team admin starts a plan payment and reads its status.
+        "/api/method/billing.start_plan_checkout",
+        "/api/method/billing.checkout_status",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",

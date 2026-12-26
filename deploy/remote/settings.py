@@ -48,6 +48,8 @@ LISTS = {
     "identity-sync": Target(
         "identity-sync.production.env.example", "env", "{etc}/{env}/identity-sync.env", "always"),
     "press": Target("press.production.env.example", "env", "{etc}/{env}/press.env", "press"),
+    # CC-P176: the key and the Agent database path of the Press backup (remote/backup).
+    "press-backup": Target("press-backup.production.env.example", "env", "{etc}/{env}/press-backup.env", "press"),
     "press-site": Target("press-site.production.env.example", "site", "sites/<site>/site_config.json", "press-image"),
     "offsite": Target("offsite.production.env.example", "env", "{etc}/{env}/offsite.env", "offsite"),
     "edge": Target("edge.production.env.example", "env", "{etc}/edge.env", "public-edge"),

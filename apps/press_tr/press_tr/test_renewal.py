@@ -39,6 +39,7 @@ class RenewalTest(unittest.TestCase):
 			"frappe": frappe,
 			"frappe.rate_limiter": SimpleNamespace(rate_limit=frappe.whitelist),
 			"press_tr.press_identity.customer": SimpleNamespace(team_admin=lambda fields: self.team),
+			"press_tr": SimpleNamespace(entitlement=SimpleNamespace(current=lambda team: None)),
 			"press.api.developer.marketplace": SimpleNamespace(
 				DeveloperApiHandler=lambda key: self.marketplace
 			),
