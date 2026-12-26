@@ -929,3 +929,7 @@ Name of the signed PTR Tenant Erasure record.,İmzalı “PTR Tenant Erasure” 
 Why nothing was deleted.,Hiçbir şeyin silinmeme nedeni.,press_tr.openapi
 The caller is not a System Manager.,Çağıran kişi Sistem Yöneticisi değildir.,press_tr.openapi
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Kapanış adı eksiktir, kapanış yoktur, Keycloak yönetici servis hesabı girilmemiştir ya da Keycloak bir isteği reddetmiştir.",press_tr.openapi
+Your card payment did not go through,Kartınızdan ödeme alınamadı,press_tr
+"We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.","{1} numaralı fatura için kayıtlı kartınızdan {0} TL alamadık. Ödemeyi yeniden deneyeceğiz. Ödemeyi fatura sayfasından da yapabilirsiniz.",press_tr
+Invoice,Fatura,PTR Iyzico Payment Record
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,Bu ödeme kayıtlı karttan bu Press faturasını tahsil eder. Ödeme formuyla yapılan ödemede boş kalır.,PTR Iyzico Payment Record
