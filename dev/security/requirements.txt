@@ -14,7 +14,7 @@ pydantic-core==2.41.5
 pyjwt==2.15.1
 pypdf==6.21.4
 pypika @ git+https://github.com/frappe/pypika@7ef6e40215d46cd531e8c4e58650b84c11abbd04
-redis==7.1.1
+redis==8.2.1
 requests==2.33.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
