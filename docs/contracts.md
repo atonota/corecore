@@ -438,9 +438,12 @@ Sunucu ayarları Frappe varsayılanlarından okur:
 
 1. Dil önce kullanıcının `User.language` alanından okunur. Bu alan boşsa `System Settings.language` okunur. İkisi de boşsa `en-GB` kullanılır.
 2. Saat dilimi önce `User.time_zone` alanından okunur. Değer geçersizse sitenin saat dilimi kullanılır.
-3. Kullanıcı ayarları `market` ve `measurement_system` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
+3. Kullanıcı ayarları `market`, `country` ve `measurement_system` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
 4. Kiracı ayarları `market`, `transaction_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
-5. Kullanıcı ölçü sistemi seçmediyse bölge karar verir. Bölge `GB` ya da `US` ise değer `imperial` olur. Öteki bölgelerde değer `metric` olur.
+5. Kullanıcı ölçü sistemi seçmediyse kullanıcının ülkesi karar verir. Ülkenin değeri `contracts/locales.json` dosyasındaki `measurement_systems` tablosundan okunur. Örneğin `TR` için değer `metric`, `US` için değer `imperial` olur.
+6. Ülke bilinmiyorsa değer `metric` olur. Arayüz dili ve dil bölgesi ölçü sistemini seçmez.
+
+Uygulama kurulurken `contracts/` klasörü gelmez. Bu yüzden uygulama tablonun bir kopyasını `platform_core/config/measurement_systems.json` dosyasında tutar. Kopya sözleşmeden farklıysa `contracts/tests/test_locale_contract.py` testi düşer.
 
 Kullanıcının ölçü seçimini `set_measurement_system` işlevi yazar. Bu işlev yalnız `metric` ve `imperial` değerini kabul eder.
 
