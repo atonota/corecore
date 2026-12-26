@@ -236,7 +236,7 @@ class CCP320TrialSite:
 		if verifier_setting is not None:
 			self.site_config["signature_verifier"] = verifier_setting
 		self._write_site_config()
-		self.hooks: dict[str, object] = {
+		self.registered_hooks: dict[str, object] = {
 			"signature_verifiers": {"fake": FAKE_VERIFIER_PATH},
 		}
 		self.custom_classes: dict[str, object] = {
@@ -297,9 +297,9 @@ class CCP320TrialSite:
 		self.frappe.local.conf = dict(self.site_config)
 
 	def register_verifier(self, key: str, dotted_path: str, verifier_cls: object) -> None:
-		registered = dict(self.hooks.get("signature_verifiers") or {})
+		registered = dict(self.registered_hooks.get("signature_verifiers") or {})
 		registered[key] = dotted_path
-		self.hooks["signature_verifiers"] = registered
+		self.registered_hooks["signature_verifiers"] = registered
 		self.custom_classes[dotted_path] = verifier_cls
 
 	def _seed_files(self) -> None:
@@ -355,7 +355,7 @@ class CCP320TrialSite:
 			return json.load(stream)
 
 	def _get_hooks(self, hook_name: str, *_args, **_kwargs):
-		return self.hooks.get(hook_name, {})
+		return self.registered_hooks.get(hook_name, {})
 
 	def _get_attr(self, dotted_path: str):
 		if dotted_path in self.custom_classes:
