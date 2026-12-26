@@ -17,6 +17,9 @@ Configure these site settings before starting the web process:
 - `keycloak_client_id` and `keycloak_client_secret` identify the Keycloak client. Keep the secret in site configuration.
 - `platform_panel_url` is where legacy Press login and signup pages redirect.
 - `press_identity_sync_user` identifies a dedicated, enabled Website User without administrative roles.
+- `press_metrics_user` identifies a second dedicated, enabled Website User without administrative roles.
+  Prometheus reads `press_tr.api.site_setup.site_setup_metrics` as this user. Its Keycloak token must come from the
+  `press-metrics` client (CC-P195).
 
 Register the exact callback and logout notification addresses in the
 [OpenAPI contract](../../contracts/press_tr.openapi.yaml).
