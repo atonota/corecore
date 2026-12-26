@@ -418,7 +418,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("<url>https://maven-central.storage-download.googleapis.com/maven2/</url>", settings)
         cache = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/cache@"))
         self.assertEqual(cache["with"]["path"], "identity/keycloak/keycloakify/node_modules/.cache/keycloakify/.m2")
-        self.assertIn("hashFiles('identity/keycloak/keycloakify/package-lock.json')", cache["with"]["key"])
+        self.assertEqual(cache["with"]["key"], "${{ steps.m2.outputs.name }}")
+        naming = find_step(job, "Name the Maven cache")
+        self.assertIn("hashFiles('identity/keycloak/keycloakify/package-lock.json')", naming["run"])
         names = [s.get("name") for s in job["steps"]]
         self.assertLess(names.index(cache["name"]), names.index("Build the theme archive"))
 
