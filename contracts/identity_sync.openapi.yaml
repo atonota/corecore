@@ -177,7 +177,8 @@ info:
     The database picks only jobs that may be tried now, at most 3 per event. A long queue is never read in full.
     The queue query itself stops at the deadline, even when it finds no job.
     The service does not hold the work lock while it calls a target. Other processes, for example a replay command, do not wait.
-    The service handles HTTP requests one at a time, so the 5-second limit also bounds the wait of the next request.
+    The service handles write requests one at a time, so the 5-second limit also bounds the wait of the next write.
+    Read requests do not wait for writes (CC-P191).
 
     Two calls for the same job never run at the same time. Before each try the service claims the job.
     The claim and the completion check are one database step. A job another process finished is not run again.
@@ -205,6 +206,11 @@ info:
     A storage file error returns 500 and `storage_failed`.
     If another process is handling an event, the service waits at most 10 seconds.
     If the time runs out, the service returns 503 and `busy`. The caller must send the request again.
+    Each request runs in its own thread, at most 16 at once (CC-P191). Extra requests wait in the connection queue.
+    These endpoints only read: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,
+    `GET /v1/dead-letters`, `GET /v1/operations` and `GET /v1/deletion-outcomes`. They run side by side.
+    Every other endpoint writes. Writes run one at a time. At most 64 writes wait for their turn.
+    A further write returns 503 and `busy`, and so does a waiting write while the service shuts down.
     On the event endpoint, a resend needs a new timestamp and a new signature.
     The connection of a request that does not complete its headers and body within 10 seconds is closed.
 
@@ -1002,6 +1008,56 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/deletions/replay:
+    post:
+      operationId: replayDeletions
+      summary: Replays completed account deletions from the deletion ledger since a given UTC time.
+      description: |
+        The source is task CC-P186. This endpoint is the HTTP counterpart of the `replay-deletions` command.
+        Completed account deletions are appended to a separate deletion ledger file outside the SQLite database.
+        Each ledger line holds only `issuer`, `subject`, `team` and `deleted_at`, and carries no email.
+
+        When the system is restored from an older backup, accounts deleted after the backup reappear in Keycloak, Press and the tenants.
+        An operator runs this endpoint with `since` set to the backup timestamp in UTC.
+        The service reads every ledger entry for the configured issuer whose `deleted_at` is at or after `since`.
+
+        A preview request carries `dry_run: true`. The service changes no record and returns the planned steps and `preview_digest`.
+        An execute request carries `dry_run: false`, `preview_digest` and `approval_id`.
+        Only `IDENTITY_SYNC_OPERATOR_AZP` clients can preview or execute this operation. Other clients get 403.
+        If the plan changed after the preview, the service returns 409 and executes nothing.
+        Running the command a second time with the same ledger skips finished jobs as `duplicate` and changes nothing.
+      x-durum: uygulandi
+      x-yikici: true
+      x-yurutme: yalniz-onay-katmani
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeletionReplayRequest"
+      responses:
+        "200":
+          description: The replay outcome of each selected deletion ledger entry. In a preview it also returns `preview_digest`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionReplayReport"
+        "400":
+          description: The body is invalid. For example, `dry_run` or `since` is missing, `since` is not a UTC timestamp, or the approval fields are missing in an execution.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/PreviewChanged"
+        "502":
+          $ref: "#/components/responses/UpstreamFailed"
   /v1/recovery-key-removals:
     post:
       operationId: removeRecoveryKeys
@@ -1890,6 +1946,86 @@ components:
           description: The completed deletion outcomes of the requested team.
           items:
             $ref: "#/components/schemas/DeletionOutcome"
+      additionalProperties: false
+    UtcTimestamp:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+      description: A timestamp in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).
+    DeletionReplayRequest:
+      description: The caller must write the `dry_run` and `since` fields explicitly. One of two forms is valid.
+      oneOf:
+        - $ref: "#/components/schemas/DeletionReplayPreviewRequest"
+        - $ref: "#/components/schemas/DeletionReplayExecuteRequest"
+    DeletionReplayPreviewRequest:
+      type: object
+      description: A preview request for replaying completed deletions from the ledger. The service changes no record.
+      required: [dry_run, since]
+      properties:
+        dry_run:
+          type: boolean
+          const: true
+        since:
+          $ref: "#/components/schemas/UtcTimestamp"
+      additionalProperties: false
+    DeletionReplayExecuteRequest:
+      type: object
+      description: An execute request for replaying completed deletions from the ledger. Only the operator approval client can send it.
+      required: [dry_run, since, preview_digest, approval_id]
+      properties:
+        dry_run:
+          type: boolean
+          const: false
+        since:
+          $ref: "#/components/schemas/UtcTimestamp"
+        preview_digest:
+          $ref: "#/components/schemas/PreviewDigest"
+        approval_id:
+          $ref: "#/components/schemas/ApprovalId"
+      additionalProperties: false
+    DeletionReplayReport:
+      type: object
+      required: [since, results]
+      properties:
+        since:
+          $ref: "#/components/schemas/UtcTimestamp"
+        results:
+          type: array
+          description: The replay status of each deletion ledger entry at or after `since`.
+          items:
+            $ref: "#/components/schemas/DeletionReplayEntryResult"
+        preview_digest:
+          $ref: "#/components/schemas/PreviewDigest"
+      additionalProperties: false
+    DeletionReplayEntryResult:
+      type: object
+      description: The replay result of one deletion ledger entry. It carries the keyed job id and no email or raw user id.
+      required: [event_id, deleted_at, team, status, actions]
+      properties:
+        event_id:
+          type: string
+          pattern: "^del-[0-9a-f]{40}$"
+          description: The keyed digest identifier of the account deletion job (`del-...`).
+        deleted_at:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          description: The ledger deletion time in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).
+        team:
+          type: string
+          maxLength: 512
+          description: The team recorded in the deletion ledger, or an empty string when the account had no team.
+        status:
+          type: string
+          enum: [processed, duplicate, dead_lettered, unknown, preview, failed]
+        actions:
+          type: array
+          items:
+            type: string
+        previews:
+          type: array
+          items:
+            $ref: "#/components/schemas/Preview"
+        plan_digest:
+          $ref: "#/components/schemas/PlanDigest"
       additionalProperties: false
     TrialSignupRequest:
       type: object

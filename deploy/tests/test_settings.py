@@ -868,10 +868,10 @@ class WorkerSizingProposal(unittest.TestCase):
                 for calculation in (
                     "(128 - 64) / 4 = 16 GB",
                     "16 - 1 - 3 = 12 GB",
-                    "6 / 1 = 6", "2 / 1 = 2", "4 / 2 = 2",
-                    "min(2 * C_t + 1, 6)",
+                    "4 / 1 = 4", "2 / 1 = 2", "6 / 2 = 3",
+                    "min(2 * C_t + 1, 4)",
                     "min(2 * C_p + 1, 2)",
-                    "min(C_q, 2)",
+                    "min(C_q, 3)",
                 ):
                     self.assertTrue(calculation in text, f"{path.name}: missing {calculation}")
                 self.assertIn("1 GB", text)
@@ -908,16 +908,16 @@ class WorkerSizingProposal(unittest.TestCase):
                 # Read the published operands. Catch stale totals and allocations
                 # that exceed the host budget when all four backups overlap.
                 match = re.search(
-                    r"\(4 \+ 2\) \* 1 \+ 2 \* 2 \+ (\d+) \+ (\d+) = (\d+) GB", text
+                    r"\(4 \+ 2\) \* 1 \+ 3 \* 2 \+ (\d+) \+ (\d+) = (\d+) GB", text
                 )
                 self.assertIsNotNone(match, "missing concurrent scheduler/backup peak")
                 scheduler, backup, per_environment = map(int, match.groups())
-                self.assertEqual(per_environment, (4 + 2) + 2 * 2 + scheduler + backup)
-                self.assertIn(f"64 + 4 * {per_environment} = 120 GB", text)
+                self.assertEqual(per_environment, (4 + 2) + 3 * 2 + scheduler + backup)
+                self.assertIn(f"64 + 4 * {per_environment} = 128 GB", text)
                 self.assertLessEqual(64 + 4 * per_environment, 128)
-                limits = re.search(r"\(6 \+ 2\) \* 1 \+ 2 \* 2 \+ 1 \+ 3 = (\d+) GB", text)
+                limits = re.search(r"\(4 \+ 2\) \* 1 \+ 3 \* 2 \+ 1 \+ 3 = (\d+) GB", text)
                 self.assertIsNotNone(limits, "missing peak at worker memory limits")
-                self.assertEqual(int(limits.group(1)), 6 + 2 + 2 * 2 + scheduler + backup)
+                self.assertEqual(int(limits.group(1)), 4 + 2 + 3 * 2 + scheduler + backup)
                 self.assertLessEqual(64 + 4 * int(limits.group(1)), 128)
 
     def test_prod_proposal_is_limited_to_test_data(self):
@@ -951,10 +951,11 @@ class WorkerSizingProposal(unittest.TestCase):
                 self.assertIn(f"--workers=${{{variable}:-{value}}}", block)
                 self.assertIn("--threads=4", block)
                 self.assertIn("--worker-class=gthread", block)
-        for service in ("tenant-worker", "press-worker"):
+        for service, queues in (("tenant-worker", "short,default"), ("tenant-worker-long", "long"),
+                                ("press-worker", "short,default,long")):
             with self.subTest(service=service):
                 block = re.search(rf"(?ms)^  {service}:\n(.*?)(?=^  [a-z]|\Z)", text).group(1)
-                self.assertIn('["bench", "worker", "--queue", "short,default,long"]', block)
+                self.assertIn(f'["bench", "worker", "--queue", "{queues}"]', block)
 
 
 class Packing(unittest.TestCase):

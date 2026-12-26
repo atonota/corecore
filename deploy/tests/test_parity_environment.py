@@ -91,7 +91,7 @@ class ComposeTest(unittest.TestCase):
     def test_started_services_exist_in_the_stack(self):
         parity = load_parity()
         self.assertLessEqual(set(parity.STACK_SERVICES), self.stack.keys())
-        for name in ("tenant-web", "tenant-socket", "tenant-worker", "tenant-frontend", "tenant-db"):
+        for name in ("tenant-web", "tenant-socket", "tenant-worker", "tenant-worker-long", "tenant-frontend", "tenant-db"):
             self.assertIn(name, parity.STACK_SERVICES)
 
     def test_edge_uses_the_image_of_the_production_edge(self):

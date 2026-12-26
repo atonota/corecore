@@ -100,24 +100,24 @@ services:
   # Yedek işi için 3 GB ayrılır. Bu pay doğrulanmadı.
   # Her ortamda eşzamanlı tek yedek işi varsayılır. Dört ortam aynı anda yedek alabilir.
   # İşçilere kalan bellek 16 - 1 - 3 = 12 GB olur.
-  # Ortam başına kiracı web payı 6 GB, Press web payı 2 GB olur.
-  # Web işçisi başına 1 GB varsayılır. Kiracı sınırı 6 / 1 = 6 olur.
+  # Ortam başına kiracı web payı 4 GB, Press web payı 2 GB olur.
+  # Web işçisi başına 1 GB varsayılır. Kiracı sınırı 4 / 1 = 4 olur.
   # Press sınırı 2 / 1 = 2 olur.
-  # Kuyruk payı 4 GB olur. Süreç başına 2 GB varsayılır. Sınır 4 / 2 = 2 olur.
+  # Kuyruk payı 6 GB olur. Süreç başına 2 GB varsayılır. Sınır 6 / 2 = 3 olur.
   # C_t, C_p ve C_q, ortamın kiracı, Press ve kuyruk süreçlerine ayrılan çekirdek paylarıdır.
   # C_env, diğer servislerden sonra ortama ayrılan çekirdek payıdır.
   # C_s zamanlayıcı payıdır. C_b yedek payıdır. İki işlemci payı da doğrulanmadı.
   # C_s > 0 ve C_b > 0 olmalıdır. Sayıları ölçüm belirler.
   # İşçi payı C_t + C_p + C_q <= C_env - C_s - C_b koşulunu sağlar.
   # Ortamların C_env toplamı, diğer servislerden kalan çekirdek sayısını aşamaz.
-  # Kiracı sınırı min(2 * C_t + 1, 6) olur.
+  # Kiracı sınırı min(2 * C_t + 1, 4) olur.
   # Press sınırı min(2 * C_p + 1, 2) olur.
-  # Kuyruk toplamı min(C_q, 2) olur. min iki sınırdan küçüğünü seçer.
+  # Kuyruk toplamı min(C_q, 3) olur. min iki sınırdan küçüğünü seçer.
   # 4 ve 2 geçici web değerleridir. Çekirdek bilinmediğinden formül sonucu değildir.
-  # gthread ve --threads=4 korunur. Kuyruklar aşağıdaki mevcut komutla çalışır.
-  # Geçici toplam (4 + 2) * 1 + 2 * 2 + 1 + 3 = 14 GB olur.
-  # Sunucu toplamı 64 + 4 * 14 = 120 GB olur. Kalan bellek 8 GB olur.
-  # Bellek sınırlarında (6 + 2) * 1 + 2 * 2 + 1 + 3 = 16 GB olur.
+  # gthread ve --threads=4 korunur. Press ile üç kuyruk süreci çalışır.
+  # Geçici toplam (4 + 2) * 1 + 3 * 2 + 1 + 3 = 16 GB olur.
+  # Sunucu toplamı 64 + 4 * 16 = 128 GB olur. Kalan bellek 0 GB olur.
+  # Bellek sınırlarında (4 + 2) * 1 + 3 * 2 + 1 + 3 = 16 GB olur.
   # Bu durumda sunucu toplamı 64 + 4 * 16 = 128 GB olur.
   # prod ortamına yalnız deneme verisi girer. Öneri gerçek müşteri yükünü kapsamaz.
   # Bu hesap kota uygulamaz. Bellek varsayımları ve sayılar yük altında ölçülmelidir.
@@ -165,9 +165,13 @@ services:
 
   tenant-worker:
     <<: *tenant-egress
-    # G-50 doğrulanmadı. Geçici öneri bir süreçtir. Üç kuyruk adı üç süreç anlamına gelmez.
-    # Press açıksa iki kuyruk servisi toplam iki süreçtir. Bellek hesabı yukarıdadır.
-    command: ["bench", "worker", "--queue", "short,default,long"]
+    command: ["bench", "worker", "--queue", "short,default"]
+    depends_on: [tenant-web]
+    networks: [internal, pdf-render]
+
+  tenant-worker-long:
+    <<: *tenant-egress
+    command: ["bench", "worker", "--queue", "long"]
     depends_on: [tenant-web]
     # Queued print jobs make PDFs too, so the worker also reaches the renderer (G-146).
     networks: [internal, pdf-render]
@@ -203,7 +207,7 @@ services:
   # site setting chromium_websocket_url instead of starting Chrome in the tenant container.
   # The container has no env file, no volume and no published port. Its file system is read-only;
   # Chrome writes only to the tmpfs. It joins only pdf-render, a network without a gateway, so it
-  # cannot reach the internet, the database, Redis or Keycloak. Only tenant-web and tenant-worker
+  # cannot reach the internet, the database, Redis or Keycloak. Only tenant-web and both tenant workers
   # share that network. remote/apply never turns the profile on; the image and the site setting
   # come in later work, so this service starts nothing on a server yet (deploy/tests/test_pdf_renderer.py).
   pdf-renderer:
@@ -439,7 +443,7 @@ networks:
   press-identity: {internal: true}
   # identity-sync and press-frontend only, also without a gateway.
   identity-press: {internal: true}
-  # tenant-web, tenant-worker and pdf-renderer only, without a gateway (G-146).
+  # tenant-web, both tenant workers and pdf-renderer only, without a gateway (G-146).
   pdf-render: {internal: true}
   # One edge network per environment (remote/apply creates it); the edge proxy joins each one.
   edge:
