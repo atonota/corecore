@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """One locale chain for the bootstrap, labels and notification emails (CC-P268).
 
 The first layer with a language wins: the session (`_lang` of the request), the user
