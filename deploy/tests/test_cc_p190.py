@@ -19,13 +19,13 @@ import tenant_load_isolation as trial  # noqa: E402
 class WorkerIsolation(unittest.TestCase):
     def run_load(self, mode, request=None):
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):
-            result = Path(folder) / "result.json"
+            report_path = Path(folder) / "result.json"
             code = trial.main([
                 "--first-site", "a.localhost", "--second-site", "b.localhost",
                 "--load-type", mode, "--samples", "2", "--concurrency", "1",
-                "--result", str(result),
+                "--result", str(report_path),
             ], request_factory=lambda *_: request)
-            report = json.loads(result.read_text())
+            report = json.loads(report_path.read_text())
             self.assertEqual(code, int(report["status"] == "fail"))
             return report
 

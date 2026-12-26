@@ -274,9 +274,9 @@ class RemoteScripts(unittest.TestCase):
 
     def test_long_worker_stops_before_backup_when_present(self):
         self.first_install()
-        result = self.apply("alpha", self.backend(2),
+        apply_process = self.apply("alpha", self.backend(2),
                             FAKE_SERVICES="tenant-web tenant-worker tenant-worker-long keycloak identity-sync")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(apply_process.returncode, 0, apply_process.stderr)
         stop = self.index(" stop tenant-frontend")
         self.assertIn("tenant-worker-long", self.calls()[stop].split())
         self.assertLess(stop, self.index("backup --with-files"))

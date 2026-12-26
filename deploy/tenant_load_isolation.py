@@ -264,7 +264,7 @@ def run_trial(request: Request, first_site: str, second_site: str, *, load_type=
               samples: int = 30, concurrency: int = 4, max_load_requests: int = 2_000,
               first_headers: dict | None = None, second_headers: dict | None = None) -> dict:
     second_headers = second_headers or {}
-    before_durations, before_errors, _ = measure(request, second_site, query, second_headers, samples)
+    before_durations, before_errors, before_outside = measure(request, second_site, query, second_headers, samples)
 
     load_request = request
     if load_type == "upload":

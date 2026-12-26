@@ -376,7 +376,7 @@ Press açıksa üç kuyruk süreci için `C_q` en az 3 olmalıdır.
 `tenant-worker` kısa ve normal işleri çalıştırır.
 `tenant-worker-long` yalnız uzun işleri çalıştırır.
 `press-worker` kendi üç kuyruğunu dinler.
-Hüseyin Cengiz bekleme sürelerini ayrı ölçer.
+DevOps sorumlusu bekleme sürelerini ayrı ölçer.
 Press kapalıysa Press süreçleri çalışmaz. Ayrılan pay kiracıya otomatik aktarılmaz.
 
 Press açıkken geçici değerlerin hesabı aşağıdadır. Zamanlayıcı ve yedek aynı anda çalışıyor kabul edilir.
