@@ -393,7 +393,7 @@ DEPLOY_PATTERNS = (
 # Production setting lists (blocker E-4). remote/apply checks the server against them.
 SETTING_LISTS = (
     "tenant", "tenant-db", "tenant-site", "keycloak", "keycloak-db", "identity-sync", "press",
-    "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
+    "press-backup", "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
 )
 NEEDED = (
     "compose/stack.yaml",

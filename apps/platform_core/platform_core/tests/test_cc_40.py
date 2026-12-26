@@ -460,7 +460,7 @@ class TestCC40CompanyInvoiceDownload(unittest.TestCase):
 
 	def test_invoice_issuance_process_remains_unchanged(self) -> None:
 		"""Out of scope check: purchase and InvoiceBook keep issuing frozen snapshots without company fields."""
-		book = self.tax_invoice.InvoiceBook()
+		book = self.tax_invoice.InvoiceBook(self.tax_invoice.InMemoryInvoiceStore())
 		rules = {
 			"ZZ": {
 				"standard": {
