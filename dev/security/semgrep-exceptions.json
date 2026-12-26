@@ -388,7 +388,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "a40b3c2f56542c206459da41c71a0afa4fae05945f8638b030a0cd62327dd6b1",
+      "sha256": "70e17fc4fb3a9e6fdc181d562087688597eed3e8d2e56e0b727cfe659229f165",
       "reviewNote": "26 Aralık 2026, CC-P338: veri koruma kuralları ve alt işleyen listesi eklendi. api/data_protection.py iki herkese açık okuma ucu ekledi, ikisinde de nosemgrep gerekçesi vardır. hooks.py yalnız iki liste satırı aldı. Tek yeni bulgu privacy/data_protection.py içindeki liste sürümü yazımıdır.",
       "findings": [
         {
@@ -833,7 +833,8 @@
         "apps/platform_core/platform_core/identity/company_address.py",
         "apps/platform_core/platform_core/notification_inbox.py",
         "apps/platform_core/platform_core/subscription.py",
-        "apps/platform_core/platform_core/api/domains.py"
+        "apps/platform_core/platform_core/api/domains.py",
+        "apps/platform_core/platform_core/privacy/data_protection.py"
       ]
     }
   ]
