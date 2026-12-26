@@ -169,7 +169,7 @@ class TestCCP193PrometheusMetrics(MetricsEndpointTestCase):
 		for step in range(1, 21):
 			response_time.default_tracker().record_duration(self.company, step * 100.0)
 		# The other company's slow requests never reach this company's output.
-		for _ in range(50):
+		for _slow_request in range(50):
 			response_time.default_tracker().record_duration(OTHER_COMPANY, 90_000.0)
 		body, samples = self.scrape_samples()
 		self.assertEqual(samples[("platform_response_time_p95_seconds", "")], 1.9)
@@ -180,7 +180,7 @@ class TestCCP193PrometheusMetrics(MetricsEndpointTestCase):
 		self.assertNotIn("@", body)
 
 	def test_cc_p193_b_queue_job_count_and_oldest_job_age(self):
-		_, before = self.scrape_samples()
+		_body, before = self.scrape_samples()
 		label = f'queue="{QUEUE}"'
 		jobs_before = before[("platform_queue_jobs", label)]
 		first = self.enqueue_waiting_job(frappe.local.site)
@@ -209,11 +209,11 @@ class TestCCP193PrometheusMetrics(MetricsEndpointTestCase):
 		self.enqueue_waiting_job(frappe.local.site)
 		frappe.cache.delete_value(prometheus.SNAPSHOT_CACHE_KEY, shared=True)
 		reader = prometheus.RQQueueReader(max_scanned_jobs=1)
-		entry = next(item for item in reader.backlog(frappe.local.site) if item.queue == QUEUE)
+		entry = next(queue_entry for queue_entry in reader.backlog(frappe.local.site) if queue_entry.queue == QUEUE)
 		self.assertTrue(entry.truncated)
 		self.assertLessEqual(entry.jobs, 1)
 		frappe.cache.delete_value(prometheus.SNAPSHOT_CACHE_KEY, shared=True)
-		_, samples = self.scrape_samples()
+		_body, samples = self.scrape_samples()
 		self.assertEqual(samples[("platform_queue_scan_truncated", f'queue="{QUEUE}"')], 0)
 
 	def test_cc_p193_c_request_without_service_token_gets_403(self):

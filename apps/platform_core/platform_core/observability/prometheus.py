@@ -103,11 +103,11 @@ class RQQueueReader:
 		snapshot = self._snapshot()
 		now = self._now()
 		site_entries = snapshot["sites"].get(site, {})
-		result = []
+		backlog_entries = []
 		for queue_type in snapshot["queues"]:
 			job_count, oldest = site_entries.get(queue_type, (0, None))
 			age = max(0.0, now - oldest) if oldest is not None else 0.0
-			result.append(
+			backlog_entries.append(
 				QueueBacklog(
 					queue=queue_type,
 					jobs=job_count,
@@ -115,7 +115,7 @@ class RQQueueReader:
 					truncated=queue_type in snapshot["truncated"],
 				)
 			)
-		return tuple(result)
+		return tuple(backlog_entries)
 
 	def _snapshot(self) -> dict:
 		import frappe
@@ -161,14 +161,14 @@ class RQQueueReader:
 		return {"queues": queues, "sites": sites, "truncated": truncated}
 
 
-def _number(value: float | int | None) -> str:
-	if value is None or (isinstance(value, float) and math.isnan(value)):
+def _number(sample: float | int | None) -> str:
+	if sample is None or (isinstance(sample, float) and math.isnan(sample)):
 		return "NaN"
-	if isinstance(value, int):
-		return str(value)
-	if math.isinf(value):
-		return "+Inf" if value > 0 else "-Inf"
-	return repr(round(float(value), 6))
+	if isinstance(sample, int):
+		return str(sample)
+	if math.isinf(sample):
+		return "+Inf" if sample > 0 else "-Inf"
+	return repr(round(float(sample), 6))
 
 
 def _label_value(text: str) -> str:
@@ -201,8 +201,8 @@ class PrometheusExporter:
 		def metric(name: str, kind: str, help_text: str, samples: list[tuple[str, object]]) -> None:
 			lines.append(f"# HELP {name} {help_text}")
 			lines.append(f"# TYPE {name} {kind}")
-			for labels, value in samples:
-				lines.append(f"{name}{labels} {_number(value)}")
+			for labels, sample in samples:
+				lines.append(f"{name}{labels} {_number(sample)}")
 
 		metric(
 			"platform_response_time_p95_seconds",
