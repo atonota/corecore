@@ -14,6 +14,12 @@
                                         file's source organisations (G-160, AJA-391); each
                                         --organization is a Keycloak organisation id of the
                                         tenant's Press team, and the file may name no other
+  atonota-login compare-memberships --from-env --memberships <file> --organization <id> [--json]
+                                        read only: compare the Frappe active memberships
+                                        (bench export-organization-memberships) with the Keycloak
+                                        organisation members and print the differences in both
+                                        directions; exit 0 when they match, 3 when they differ
+                                        and 1 on an error (CC-P183); --organization as for apply
   atonota-login --allow-local-http apply --from-env
                                         development only: records may use http to a local name
   atonota-login redirects --env alpha   print each platform's return address for an environment
@@ -45,6 +51,8 @@ from release import load_environments  # noqa: E402
 REALM_FILE = BACKEND / "identity" / "keycloak" / "realm" / "platform-realm.json"
 ENVIRONMENTS = BACKEND / "deploy" / "environments"
 ENVIRONMENT_CHOICES = ("alpha", "beta", "rc", "prod", "all")
+# Exit code of compare-memberships when the two sources differ. An error exits with 1.
+DIFFERENCES_FOUND = 3
 
 
 def render(arguments, registry):
@@ -101,6 +109,35 @@ def apply(arguments, registry):
     return 0
 
 
+def compare_memberships(arguments, registry):
+    """Read only. Neither source is the master (AJA-392), so no difference is fixed."""
+    environment = os.environ
+    for name in ("KC_PUBLIC_URL", "KC_BOOTSTRAP_ADMIN_USERNAME", "KC_BOOTSTRAP_ADMIN_PASSWORD"):
+        if not environment.get(name):
+            print(f"Set {name}.", file=sys.stderr)
+            return 2
+    url = keycloak_apply.checked_keycloak_url(environment["KC_PUBLIC_URL"], arguments.remote_host)
+    # The file is checked before Keycloak is reached. The expected organisations come from the
+    # operator, not from the tenant's file (AJA-391).
+    document = keycloak_apply.read_memberships(arguments.memberships)
+    if not set(document["organizations"]) <= set(arguments.organization):
+        print("The memberships file names an organisation of another tenant: organization_not_allowed.",
+              file=sys.stderr)
+        return 1
+    call = keycloak_apply.admin_caller(
+        url, environment["KC_BOOTSTRAP_ADMIN_USERNAME"], environment["KC_BOOTSTRAP_ADMIN_PASSWORD"]
+    )
+    report = keycloak_apply.compare_memberships(call, document, arguments.organization)
+    lines = keycloak_apply.difference_lines(report)
+    if arguments.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        for line in lines:
+            print(line)
+        print(f"{len(lines)} difference(s)." if lines else "The two membership sources match.")
+    return DIFFERENCES_FOUND if lines else 0
+
+
 def redirects(arguments, registry):
     if arguments.public_url:
         host = urllib.parse.urlsplit(arguments.public_url).hostname or ""
@@ -152,6 +189,17 @@ def main(argv=None):
     apply_parser.add_argument("--organization", action="append", default=[],
                               help="Expected Keycloak organisation id of the tenant's Press team "
                                    "(Team.keycloak_org_id). Repeat for each. Needed with --realm-roles.")
+    compare_parser = commands.add_parser(
+        "compare-memberships", help="Read only: compare Frappe memberships with Keycloak organisation members.")
+    compare_parser.add_argument("--from-env", action="store_true", required=True)
+    compare_parser.add_argument("--remote-host", help="Exact host of an approved remote Keycloak.")
+    compare_parser.add_argument("--memberships", type=Path, required=True,
+                                help="JSON file of bench export-organization-memberships or the "
+                                     "active_memberships endpoint answer.")
+    compare_parser.add_argument("--organization", action="append", required=True,
+                                help="Expected Keycloak organisation id of the tenant's Press team "
+                                     "(Team.keycloak_org_id). Repeat for each.")
+    compare_parser.add_argument("--json", action="store_true", help="Print the report as JSON.")
     redirect_parser = commands.add_parser("redirects", help="Print the return address of each platform.")
     target = redirect_parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--env", choices=ENVIRONMENT_CHOICES, help="alpha, beta, rc, prod or all")
@@ -164,7 +212,8 @@ def main(argv=None):
         return 2
     try:
         registry = platforms.load_platforms(arguments.platforms_dir, allow_local_http=arguments.allow_local_http)
-        handler = {"render": render, "apply": apply, "redirects": redirects}[arguments.command]
+        handler = {"render": render, "apply": apply, "redirects": redirects,
+                   "compare-memberships": compare_memberships}[arguments.command]
         return handler(arguments, registry)
     except (platforms.RegistryError, keycloak_apply.ApplyError) as error:
         print(str(error), file=sys.stderr)

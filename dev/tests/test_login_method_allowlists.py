@@ -124,6 +124,8 @@ EXPECTED = {
     # Corporate provider exceptions. System Manager only.
     "platform_core.identity.enterprise_membership.approve_exception": ADMIN,
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,
+    # CC-P183: the operator reads the active memberships for the comparison command.
+    "platform_core.identity.enterprise_sync.active_memberships": ADMIN,
     **{f"platform_core.identity.login_policy.{name}": CLOSED for name in LOCAL_SIGN_IN_WRAPPERS},
     # Press sign-in and account.
     "press_tr.api.auth.get_login_url": GUEST,
