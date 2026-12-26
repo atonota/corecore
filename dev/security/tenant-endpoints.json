@@ -84,6 +84,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.access.export_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
       "route": "/api/method/platform_core.api.access.list_ai_action_logs",
       "methods": [
         "GET"
@@ -91,6 +100,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-64 AI action log page (contracts/platform_core-access.openapi.yaml); the panel screen comes in a separate atonota/corecore-web pull request."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.list_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
     },
     {
       "route": "/api/method/platform_core.api.access.list_permission_logs",

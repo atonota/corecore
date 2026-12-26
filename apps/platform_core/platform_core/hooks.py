@@ -325,6 +325,9 @@ website_user_allowed_methods = [
 	"platform_core.api.access.list_permission_logs",
 	# G-64: the panel's AI action log. The endpoint refuses everyone but the two manager roles.
 	"platform_core.api.access.list_ai_action_logs",
+	# CC-P228: the panel's audit records and their CSV export. The endpoints refuse everyone but the two manager roles.
+	"platform_core.api.access.list_audit_records",
+	"platform_core.api.access.export_audit_records",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",

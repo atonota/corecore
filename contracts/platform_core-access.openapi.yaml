@@ -34,6 +34,8 @@ tags:
     description: Field level management. It changes the site settings.
   - name: role-permissions
     description: Role permission rows (G-62). They change the site settings.
+  - name: audit-records
+    description: Audit records of the site (CC-P228, G-101). Read-only.
   - name: search
     description: Link search. Read-only. Replaces two Frappe endpoints at their own address.
   - name: realtime
@@ -568,6 +570,172 @@ paths:
           $ref: "#/components/responses/SessionExpired"
         "403":
           description: A guest request, or the caller has neither of the two manager roles.
+
+  /platform_core.api.access.list_audit_records:
+    get:
+      tags: [audit-records]
+      operationId: listAuditRecords
+      summary: Returns a page of “Activity Log”, “Access Log” or “Version” rows, the newest first (CC-P228).
+      description: |
+        Frappe writes these audit rows. The endpoint reads them. It changes no record.
+        Each row has the same columns, whatever its type.
+        A “Version” row names the changed fields only. The old and new values stay in the record.
+
+        Only the company administrator calls this endpoint: the “System Manager” and
+        “Tenant Admin” roles. The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
+        Every other caller gets 403, before the query is checked. The document routes of the
+        three types stay closed to the “Tenant Admin” role.
+        An unknown query field, a missing or unknown `record_type`, a wrong date or
+        a number out of range gets 400.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: record_type
+          in: query
+          required: true
+          description: The audit record type to read.
+          schema: {type: string, enum: [Activity Log, Access Log, Version]}
+        - name: user
+          in: query
+          required: false
+          description: |
+            Only rows of this user. For “Activity Log” and “Access Log” this is the `user` field.
+            For “Version” this is the user who made the change (`owner`).
+          schema: {type: string, maxLength: 140}
+        - name: from_date
+          in: query
+          required: false
+          description: Only rows created on this day or later, in the site's time zone. For example `2026-12-01`.
+          schema: {type: string, format: date}
+        - name: to_date
+          in: query
+          required: false
+          description: Only rows created on this day or earlier. It must not be before `from_date`.
+          schema: {type: string, format: date}
+        - name: reference_doctype
+          in: query
+          required: false
+          description: |
+            Only rows about this document type. For example `ToDo`.
+            For “Activity Log” this is `reference_doctype`, for “Access Log” `export_from`
+            and for “Version” `ref_doctype`.
+          schema: {type: string, maxLength: 140}
+        - name: start
+          in: query
+          required: false
+          description: The number of rows to skip.
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: page_length
+          in: query
+          required: false
+          description: The number of rows in the page.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [record_type, records, start, page_length, has_more]
+                    properties:
+                      record_type: {type: string, enum: [Activity Log, Access Log, Version]}
+                      records:
+                        type: array
+                        items: {$ref: "#/components/schemas/AuditRecordRow"}
+                      start: {type: integer}
+                      page_length: {type: integer}
+                      has_more:
+                        type: boolean
+                        description: True when a next page exists.
+        "400":
+          description: A query field is unknown, a value is not allowed, or a number is out of range.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller is not the company administrator.
+
+  /platform_core.api.access.export_audit_records:
+    get:
+      tags: [audit-records]
+      operationId: exportAuditRecords
+      summary: Returns the audit rows that match the filters as one CSV file (CC-P228).
+      description: |
+        The file has the columns of `AuditRecordRow` in this order:
+        `record_type`, `name`, `created_at`, `user`, `reference_doctype`, `reference_name`,
+        `action`, `status`, `details`, `ip_address`. The first line holds the column names.
+        The rows are the newest first. The file is written by the invoice CSV writer
+        (`platform_core.invoice_export.rows_to_csv`). Text that starts like a formula gets a
+        leading apostrophe, so a spreadsheet does not run it.
+
+        The endpoint reads. It changes no record. At most 5000 rows leave in one file.
+        When more rows match, the endpoint gets 400 and the caller narrows the filters.
+
+        Same callers as `list_audit_records`. Every other caller gets 403.
+        The endpoint allows 20 calls a minute for each user.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: record_type
+          in: query
+          required: true
+          description: The audit record type to read.
+          schema: {type: string, enum: [Activity Log, Access Log, Version]}
+        - name: user
+          in: query
+          required: false
+          description: |
+            Only rows of this user. For “Activity Log” and “Access Log” this is the `user` field.
+            For “Version” this is the user who made the change (`owner`).
+          schema: {type: string, maxLength: 140}
+        - name: from_date
+          in: query
+          required: false
+          description: Only rows created on this day or later, in the site's time zone. For example `2026-12-01`.
+          schema: {type: string, format: date}
+        - name: to_date
+          in: query
+          required: false
+          description: Only rows created on this day or earlier. It must not be before `from_date`.
+          schema: {type: string, format: date}
+        - name: reference_doctype
+          in: query
+          required: false
+          description: |
+            Only rows about this document type. For example `ToDo`.
+            For “Activity Log” this is `reference_doctype`, for “Access Log” `export_from`
+            and for “Version” `ref_doctype`.
+          schema: {type: string, maxLength: 140}
+        - name: file_format
+          in: query
+          required: false
+          description: |
+            `csv` uses a comma between columns. `csv_semicolon` uses a semicolon between columns.
+          schema: {type: string, enum: [csv, csv_semicolon], default: csv}
+      responses:
+        "200":
+          description: The CSV file, sent as an attachment named `audit-<type>.csv`. For example `audit-version.csv`.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+              description: '`attachment` with the file name.'
+            Cache-Control:
+              schema: {type: string, const: "private, no-store"}
+          content:
+            text/csv:
+              schema: {type: string}
+        "400":
+          description: A query field is unknown, a value is not allowed, or more than 5000 rows match.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller is not the company administrator.
+        "429":
+          description: More than 20 calls in a minute.
 
   /platform_core.api.access.set_role_permission:
     post:
@@ -1718,6 +1886,30 @@ components:
           type: [string, "null"]
           description: The Version record of the change, when the step changed a record.
         ip: {type: [string, "null"], description: The IP address of the request.}
+    AuditRecordRow:
+      type: object
+      additionalProperties: false
+      required: [record_type, name, created_at, user, reference_doctype, reference_name, action, status, details, ip_address]
+      properties:
+        record_type: {type: string, enum: [Activity Log, Access Log, Version]}
+        name: {type: string, description: The name of the audit record.}
+        created_at: {type: string, description: The time of the record in the site's time zone.}
+        user: {type: [string, "null"], description: The user the record is about. For a Version, the user who made the change.}
+        reference_doctype: {type: [string, "null"], description: The document type the record is about.}
+        reference_name: {type: [string, "null"], description: The record the audit row is about.}
+        action:
+          type: [string, "null"]
+          description: |
+            “Activity Log”: the operation, for example `Login`. “Access Log”: the method or
+            the file type. “Version”: always `changed`.
+        status: {type: [string, "null"], description: “Activity Log” only. For example `Success` or `Failed`.}
+        details:
+          type: [string, "null"]
+          description: |
+            “Activity Log”: the subject. “Access Log”: the report name. The page content
+            and the filters of an “Access Log” row are left out, because they can carry report rows.
+            “Version”: the changed field names, separated by a comma. Values are left out.
+        ip_address: {type: [string, "null"], description: “Activity Log” only. The IP address of the request.}
     RolePermissionRow:
       type: object
       description: A permission row. Each right is 0 or 1.
