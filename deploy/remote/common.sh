@@ -43,17 +43,66 @@ load_host_env() {
 
 # Press runs only when the environment switch is 1 and the release carries the Press image.
 # bin/lib.sh has the same rule for the health check. Usage: press_on <switch> <release.json>
-# The switch is 1 only in alpha and beta, as in release.py (PRESS_ENVIRONMENTS). Backup and restore
-# do not cover the Press site yet (blocker E-2). Jenkins checks this too; the server checks again,
+# The switch is 1 only in alpha and beta, as in release.py (PRESS_ENVIRONMENTS). Backup, restore and
+# migrate cover the Press site (CC-P176, CC-P181), but the project owner and the DevOps owner have
+# not opened Press in rc and prod (blocker E-2). Jenkins checks this too; the server checks again,
 # because a person may run apply by hand (review 1, finding 5).
 press_on() {
     if [[ "$1" == 1 ]]; then
         case "${ATONOTA_ENV:?host.env is not loaded}" in
         alpha | beta) ;;
-        *) fail "ATONOTA_PRESS_ENABLED=1 is refused in $ATONOTA_ENV; Press is not backed up there yet (E-2)" ;;
+        *) fail "ATONOTA_PRESS_ENABLED=1 is refused in $ATONOTA_ENV; the project owner has not opened Press there (E-2)" ;;
         esac
     fi
     [[ "$1" == 1 ]] && python3 -I -c 'import json,sys; sys.exit("press" not in json.load(open(sys.argv[1]))["components"])' "$2"
+}
+
+# Press data of a backup (CC-P176): the database of the Press site and the job database of Press
+# Agent. Both dumps are encrypted with GnuPG for one public key. Each has a digest file
+# <dump>.sha256 beside it. The private key stays off the server; a restore needs it.
+# shellcheck disable=SC2034 # remote/backup and remote/restore read the list.
+PRESS_DUMPS=(press-db.sql.gpg press-agent.sqlite3.gpg)
+
+# press_data <release folder>: true when this release backs up and restores the Press data.
+# Press runs on the tenant MariaDB, so a tenantless release has no Press data here.
+press_data() {
+    press_on "$ATONOTA_PRESS_ENABLED" "$1/release.json" && ! tenantless "$1"
+}
+
+# Load /etc/atonota/<env>/press-backup.env and check its values.
+load_press_backup_settings() {
+    local file="$ATONOTA_ETC/$ATONOTA_ENV/press-backup.env"
+    [[ -r "$file" ]] || fail "Press runs in $ATONOTA_ENV, but $file is missing"
+    load_host_env "$file"
+    [[ "${ATONOTA_PRESS_BACKUP_RECIPIENT:-}" =~ ^[A-Fa-f0-9]{40}$ ]] ||
+        fail "$file: ATONOTA_PRESS_BACKUP_RECIPIENT is not a 40 character GPG fingerprint"
+    [[ "${ATONOTA_PRESS_AGENT_DB:-}" == /* && "$ATONOTA_PRESS_AGENT_DB" != *$'\n'* ]] ||
+        fail "$file: ATONOTA_PRESS_AGENT_DB is not an absolute path"
+    [[ "${ATONOTA_PRESS_HOST:-}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] ||
+        fail "host.env: ATONOTA_PRESS_HOST is not a site name"
+}
+
+# press_db_name <release folder>: print the database name of the Press site in this release. The
+# name comes from site_config.json on the Press volume, so a new stack gives its own name.
+press_db_name() {
+    local name
+    name="$(stack "$1" run --rm --no-deps -T --entrypoint /home/frappe/frappe-bench/env/bin/python press-web \
+        -I -c 'import json, sys
+print(json.load(open("/home/frappe/frappe-bench/sites/%s/site_config.json" % sys.argv[1]))["db_name"])' \
+        "$ATONOTA_PRESS_HOST")" || fail "the Press site $ATONOTA_PRESS_HOST has no readable site_config.json"
+    [[ "$name" =~ ^[A-Za-z0-9_]{1,64}$ ]] || fail "the Press site $ATONOTA_PRESS_HOST has no valid database name"
+    printf '%s\n' "$name"
+}
+
+# press_sql <release folder> <database> <mariadb arguments>: run mariadb or mariadb-dump as root
+# in tenant-db. The password comes from tenant-db.env inside the container (MYSQL_PWD), so it
+# never shows in a command line. The database name is checked by press_db_name.
+press_sql() {
+    local folder="$1" tool="$2"
+    shift 2
+    # shellcheck disable=SC2016
+    stack "$folder" exec -T tenant-db sh -c 'tool="$1"; shift; MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec "$tool" --user=root "$@"' \
+        press-sql "$tool" "$@"
 }
 
 # Point a link at a target in one rename, so readers never see a missing link.

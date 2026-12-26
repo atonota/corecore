@@ -17,8 +17,11 @@ the site. A `PLT Organization Membership` record holds a user's membership of on
    with an older version gets its roles and permissions computed again on the next request.
 
 Only the site's own company counts. A membership of another company is never read or changed here, so
-ending the A membership leaves the B site and its data open. A site without a company setting checks no
-membership. Administrator is never refused.
+ending the A membership leaves the B site and its data open. Administrator is never refused.
+
+6. A site with `identity_keycloak_only` on needs the company setting (CC-P180). Without it no user
+   opens a session, and an open session ends on the next request. A development site without
+   `identity_keycloak_only` and without a company setting checks no membership.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ MEMBERSHIP_DOCTYPE = "PLT Organization Membership"
 ACTIVE = "active"
 ENDED = "ended"
 SITE_ORGANIZATION_KEY = "keycloak_organization_id"
+KEYCLOAK_ONLY_KEY = "identity_keycloak_only"
 # Session data field with the active membership record of the site's company at sign-in.
 SESSION_FIELD = "platform_membership"
 EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
@@ -93,6 +97,25 @@ def site_organization() -> str:
 	return configured.strip() if isinstance(configured, str) else ""
 
 
+def keycloak_only() -> bool:
+	"""True when the site accepts only Keycloak sign-in (`identity_keycloak_only`, read like `cint`)."""
+	configured = frappe.conf.get(KEYCLOAK_ONLY_KEY)
+	try:
+		return bool(int(float(configured or 0)))
+	except (TypeError, ValueError):
+		return False
+
+
+def _membership_skipped(organization: str) -> bool:
+	"""True only on a site without a company setting that also allows local sign-in (CC-P180)."""
+	return not organization and not keycloak_only()
+
+
+def company_missing() -> bool:
+	"""True on a Keycloak-only site without a company setting. Sign-in is closed there (CC-P180)."""
+	return keycloak_only() and not site_organization()
+
+
 def active_membership(user: str | None, organization: str, exclude: str | None = None) -> str | None:
 	"""The name of the user's active membership record of `organization`, or None."""
 	if not user or user in EXEMPT_USERS or not organization:
@@ -108,13 +131,16 @@ def may_open_session(user: str | None) -> bool:
 	"""True when the verified `user` may open a session on this site (CC-22).
 
 	The user needs an active membership record of the site's company. An ended record or a record of
-	another company does not count. A site without a company setting checks no membership.
+	another company does not count. A site without a company setting checks no membership, unless
+	`identity_keycloak_only` is on: then nobody but Administrator opens a session (CC-P180).
 	Administrator is never refused. The check only reads: it never creates a membership.
 	"""
 	if not user or user == "Guest":
 		return False
+	if user in EXEMPT_USERS:
+		return True
 	organization = site_organization()
-	if not organization or user in EXEMPT_USERS:
+	if _membership_skipped(organization):
 		return True
 	return active_membership(user, organization) is not None
 
@@ -122,15 +148,17 @@ def may_open_session(user: str | None) -> bool:
 def session_values(user: str | None) -> dict:
 	"""Session data for a new session: the active membership of the site's company, or an empty text."""
 	organization = site_organization()
-	if not organization:
+	if _membership_skipped(organization):
 		return {}
 	return {SESSION_FIELD: active_membership(user, organization) or ""}
 
 
 def membership_ended(user: str | None, session_data) -> bool:
 	"""True when `user` lost the membership of the site's company. Read again on every request."""
+	if not user or user in EXEMPT_USERS:
+		return False
 	organization = site_organization()
-	if not organization or not user or user in EXEMPT_USERS:
+	if _membership_skipped(organization):
 		return False
 	# A removed history row never grants access to the current company.
 	return not active_membership(user, organization)

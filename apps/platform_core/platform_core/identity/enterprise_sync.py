@@ -24,6 +24,18 @@ organisation id (AJA-391). The apply step takes the role back only from their me
 names a user only by the subject of the identity link of the platform realm. The file holds no
 e-mail. A member without such a link has no Keycloak account yet and is not in the file.
 
+The active memberships travel the same way for the comparison command (CC-P183, AJA-392):
+
+1. `bench --site <site> export-organization-memberships --path <file>` writes the list. The same
+   list comes from the `active_memberships` endpoint, for `System Manager` only.
+2. `bin/atonota-login compare-memberships --from-env --memberships <file>` reads the Keycloak
+   organisation members and prints the differences in both directions. It writes nothing.
+
+The membership file is `{"organizations": [...], "members": [...]}`. Each member names the
+organisation, the platform realm subject and the membership record. The subject is null when the
+member has no identity link yet. The file holds no e-mail. Neither source is chosen as the master
+here, and no difference is fixed by itself (AJA-392).
+
 No scheduled job runs these exports.
 """
 
@@ -33,6 +45,7 @@ import json
 import os
 
 import frappe
+from frappe import _
 
 from platform_core.identity import enterprise_membership, enterprise_rules, site_settings
 
@@ -75,6 +88,25 @@ def export_exceptions(path: str) -> int:
 	return len(records)
 
 
+def _subjects(users: list[str], issuer: str) -> dict[str, str]:
+	"""The platform realm subject of each user, read in one query."""
+	if not users:
+		return {}
+	# The identity links are system data. The callers check the caller's role (exception to G-3).
+	# list-limit: the export must hold every linked member. A cut list would drop a member.
+	links = frappe.get_all(
+		LINK,
+		filters={"user": ("in", users), "issuer": issuer},
+		fields=["user", "subject"],
+		order_by="modified desc",
+	)
+	subjects = {}
+	for link in links:
+		# The newest link of a user wins, as a single lookup would return it.
+		subjects.setdefault(link.user, link.subject)
+	return subjects
+
+
 def realm_role_entries() -> list[dict]:
 	"""One entry per linked member who needs a realm role, keyed by the platform realm subject.
 
@@ -84,19 +116,7 @@ def realm_role_entries() -> list[dict]:
 	roles_by_user = enterprise_membership.realm_roles_by_user()
 	if not roles_by_user:
 		return []
-	# The identity links are system data. `export_realm_roles` checks the caller's role
-	# (exception to G-3).
-	# list-limit: the export must hold every linked member. A cut list would take roles away.
-	links = frappe.get_all(
-		LINK,
-		filters={"user": ("in", sorted(roles_by_user)), "issuer": issuer},
-		fields=["user", "subject"],
-		order_by="modified desc",
-	)
-	subjects = {}
-	for link in links:
-		# The newest link of a user wins, as a single lookup would return it.
-		subjects.setdefault(link.user, link.subject)
+	subjects = _subjects(sorted(roles_by_user), issuer)
 	entries = [
 		{"subject": subjects[user], "realm_roles": roles}
 		for user, roles in roles_by_user.items()
@@ -130,3 +150,56 @@ def export_realm_roles(path: str) -> int:
 	entries = realm_role_entries()
 	_write_private(path, {"organizations": source_organizations(), "entries": entries})
 	return len(entries)
+
+
+def membership_entries() -> list[dict]:
+	"""Every active membership: organisation, platform realm subject and record name. No e-mail.
+
+	The subject is None when the member has no identity link of the platform realm yet. The number
+	of queries does not grow with the number of members.
+	"""
+	# The memberships are system data. The callers check the caller's role (exception to G-3).
+	# list-limit: the comparison needs every active membership. A cut list would hide a difference.
+	memberships = frappe.get_all(
+		enterprise_membership.MEMBERSHIP_DOCTYPE,
+		filters={"status": enterprise_membership.ACTIVE},
+		fields=["name", "user", "organization"],
+		order_by="organization asc, name asc",
+	)
+	memberships = [row for row in memberships if row.organization and row.user and row.user != "Guest"]
+	if not memberships:
+		return []
+	subjects = _subjects(sorted({row.user for row in memberships}), site_settings.issuer())
+	return [
+		{"organization": row.organization, "subject": subjects.get(row.user), "membership": row.name}
+		for row in memberships
+	]
+
+
+def membership_report() -> dict:
+	"""The list that `atonota-login compare-memberships` compares with Keycloak (CC-P183).
+
+	`organizations` holds every organisation of the site, also one whose memberships all ended. So
+	the command also reports Keycloak members of such an organisation.
+	"""
+	return {"organizations": source_organizations(), "members": membership_entries()}
+
+
+@frappe.whitelist(methods=["GET"])
+def active_memberships() -> dict:
+	"""Active organisation memberships for the comparison command. `System Manager` only. Read only."""
+	frappe.only_for(enterprise_membership.APPROVER_ROLE)
+	if not frappe.has_permission(enterprise_membership.MEMBERSHIP_DOCTYPE, "read"):
+		frappe.throw(
+			_("You cannot read the organisation memberships.", context="platform_core.identity"),
+			frappe.PermissionError,
+		)
+	return membership_report()
+
+
+def export_memberships(path: str) -> int:
+	"""Write `active_memberships` to `path` with mode 0600. Returns the number of members."""
+	frappe.only_for(enterprise_membership.APPROVER_ROLE)
+	report = membership_report()
+	_write_private(path, report)
+	return len(report["members"])

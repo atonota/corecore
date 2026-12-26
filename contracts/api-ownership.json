@@ -1571,6 +1571,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.identity.enterprise_sync.active_memberships",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/identity/enterprise_sync.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.identity.login_policy.custom",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/identity/login_policy.py",
@@ -1857,6 +1869,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.get_checkout_status",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.billing.iyzico_webhook",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -1867,6 +1891,18 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.api.billing.start_plan_checkout",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "press_tr.api.deletion_history.get_deletion_history",
@@ -2850,6 +2886,22 @@
     {
       "endpoint": "subscription.stop_renewal",
       "target": "press_tr.renewal.stop_renewal",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.start_plan_checkout",
+      "target": "press_tr.api.billing.start_plan_checkout",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.checkout_status",
+      "target": "press_tr.api.billing.get_checkout_status",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

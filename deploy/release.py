@@ -30,7 +30,8 @@ REQUIRED = {
     "web": ("panel",),
 }
 # Environments that may run Press (ATONOTA_PRESS_ENABLED=1). remote/backup, remote/restore and
-# remote/apply do not cover the Press site yet (blocker E-2), so rc and prod never run it.
+# remote/apply cover the Press site (CC-P176, CC-P181). rc and prod stay closed until the project
+# owner and the DevOps owner decide (blocker E-2).
 PRESS_ENVIRONMENTS = ("alpha", "beta")
 ENV_KEYS = {
     "ATONOTA_ENV",
@@ -120,7 +121,7 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         if settings["ATONOTA_PRESS_ENABLED"] not in ("0", "1"):
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED must be 0 or 1")
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
-            raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED=1 is refused; Press is not backed up there yet (E-2)")
+            raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED=1 is refused; the project owner has not opened Press there (E-2)")
         label = settings["ATONOTA_HOST_LABEL"]
         if label != ("" if name == LAST else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
@@ -393,7 +394,7 @@ DEPLOY_PATTERNS = (
 # Production setting lists (blocker E-4). remote/apply checks the server against them.
 SETTING_LISTS = (
     "tenant", "tenant-db", "tenant-site", "keycloak", "keycloak-db", "identity-sync", "press",
-    "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
+    "press-backup", "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
 )
 NEEDED = (
     "compose/stack.yaml",

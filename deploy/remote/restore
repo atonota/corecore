@@ -2,6 +2,10 @@
 # Restore a backup taken by remote/backup into the release in <release folder>.
 # Usage: restore <env> <release folder> <backup folder>
 # Run only from rollback --restore-backup, with the Frappe processes stopped.
+# A backup with the Press dumps (CC-P176) also loads the Press site database and the Press Agent
+# job database. The GnuPG private key of the Press backup must be in the keyring of this user, and
+# Press Agent must be stopped. On an empty stack open the Press site first (bench new-site): the
+# dump goes into the database that the site_config.json of that site names.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
@@ -67,6 +71,41 @@ check_part_names() {
     done
 }
 
+# The Press dumps are checked and opened before anything changes. A damaged dump or a missing
+# key leaves every database as it is.
+press=0
+plain=""
+if press_data "$folder"; then
+    load_press_backup_settings
+    present=0
+    for name in "${PRESS_DUMPS[@]}"; do
+        [[ ! -e "$backup/$name" ]] || present=$((present + 1))
+    done
+    if ((present == ${#PRESS_DUMPS[@]})); then
+        press=1
+    elif ((present > 0)); then
+        fail "backup $backup holds only $present of the ${#PRESS_DUMPS[@]} Press dumps"
+    else
+        # CC-P181: Press runs here, so a backup without its data would leave Press out of step
+        # with the tenant sites. Nothing has changed yet.
+        fail "backup $backup holds no Press dump, but Press runs in this release; nothing changed"
+    fi
+elif [[ -e "$backup/${PRESS_DUMPS[0]}" ]]; then
+    fail "backup $backup holds Press data, but Press does not run in this release"
+fi
+if [[ "$press" == 1 ]]; then
+    plain="$(mktemp -d -t press-restore.XXXXXXXX)"
+    trap 'rm -rf -- "$plain"' EXIT
+    for name in "${PRESS_DUMPS[@]}"; do
+        if ! is_listed "./$name" || ! is_listed "./$name.sha256"; then
+            fail "backup $backup does not list $name or its digest"
+        fi
+        (cd "$backup" && sha256sum --quiet --check -- "$name.sha256") || fail "backup $backup: $name is damaged"
+        gpg --batch --no-tty --quiet --output "$plain/${name%.gpg}" --decrypt "$backup/$name" ||
+            fail "backup $backup: cannot decrypt $name; import the private key of the Press backup"
+    done
+fi
+
 # A tenantless release (common.sh) has no tenant site: only the identity data comes back.
 sites="$ATONOTA_TENANT_SITES"
 if tenantless "$folder"; then
@@ -108,4 +147,19 @@ stack "$folder" exec -T keycloak-db createdb --username keycloak keycloak
 stack "$folder" exec -T keycloak-db pg_restore --username keycloak --dbname keycloak --no-owner <"$backup/keycloak.dump"
 stack "$folder" run --rm --no-deps -T --entrypoint sh identity-sync -c 'cat >/data/identity_sync.sqlite3' \
     <"$backup/identity-sync.sqlite3"
+if [[ "$press" == 1 ]]; then
+    stack "$folder" up --detach --wait tenant-db
+    db="$(press_db_name "$folder")"
+    press_sql "$folder" mariadb -e "DROP DATABASE IF EXISTS \`$db\`; CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+    press_sql "$folder" mariadb --default-character-set=utf8mb4 "$db" <"$plain/press-db.sql"
+    # The job database of Agent: stale write-ahead files of the old database would damage it.
+    rm -f -- "$ATONOTA_PRESS_AGENT_DB-wal" "$ATONOTA_PRESS_AGENT_DB-shm"
+    install -m 0600 -- "$plain/press-agent.sqlite3" "$ATONOTA_PRESS_AGENT_DB.restore"
+    mv -T -- "$ATONOTA_PRESS_AGENT_DB.restore" "$ATONOTA_PRESS_AGENT_DB"
+    # shellcheck disable=SC2016 # The backticks quote table names for MariaDB.
+    counts="$(press_sql "$folder" mariadb --batch --skip-column-names \
+        -e 'SELECT (SELECT COUNT(*) FROM `tabSite`), (SELECT COUNT(*) FROM `tabSubscription`)' "$db")"
+    read -r sites_count subscriptions_count <<<"$counts"
+    say "press: $sites_count sites, $subscriptions_count subscriptions restored into $db"
+fi
 say "restored $backup into $env"

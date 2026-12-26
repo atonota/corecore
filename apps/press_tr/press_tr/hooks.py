@@ -364,6 +364,9 @@ override_whitelisted_methods = {
 	# CC-70: the panel shows the setup progress through a neutral name.
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
+	# CC-P173: a team admin starts a plan payment and reads its status.
+	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
+	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

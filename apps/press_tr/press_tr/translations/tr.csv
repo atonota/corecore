@@ -110,7 +110,9 @@ Message cleared after account anonymization.,Hesap anonim yapıldı. İleti metn
 This Press request is not allowed.,Press bu isteğe izin vermiyor.,press_tr
 Send a valid identity page start and length.,Geçerli ilk sıra ve kayıt sayısı gönderin.,press_tr
 List Press identities for reconciliation.,Karşılaştırma için Press kimliklerini listeleyin.,press_tr.openapi
-Lists identities for the configured issuer in subject order. Anonymous deletion records are omitted.,"Liste, ayarlı kaynağın kimliklerini kullanıcı kimliğine göre sıralar. Anonim silme kayıtları listeden çıkarılır.",press_tr.openapi
+Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.,"Liste, ayarlı kaynağın kimliklerini kullanıcı kimliğine göre sıralar. Her satır kullanıcının e-postasını ve takımlarının Keycloak kuruluş kimliklerini taşır. Anonim silme kayıtları listeden çıkarılır.",press_tr.openapi
+E-mail of the linked Press user. Empty when the link names no user.,Bağlı Press kullanıcısının e-postası. Bağ bir kullanıcıya ulaşmıyorsa değer boştur.,press_tr.openapi
+"Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.","Kullanıcının açık takımlarının Keycloak kuruluş kimlikleri, sıralı. Kuruluş kimliği olmayan takımlar ve kapatılmış takımlar listeye girmez.",press_tr.openapi
 Number of matching records to skip.,Listede atlanacak kayıt sayısı.,press_tr.openapi
 An identity page and a flag that indicates whether another page exists.,Yanıt kimlikleri verir. Sonraki sayfanın var olup olmadığını da gösterir.,press_tr.openapi
 The page start or length is invalid.,İlk sıra veya kayıt sayısı geçersiz.,press_tr.openapi
@@ -266,6 +268,8 @@ Card payment is not available. Try again.,Kartla ödeme şu an yapılamıyor. Ye
 Card payment is not set up.,Kartla ödeme henüz kurulmadı.,press_tr
 The payment form is opening. Try again in a moment.,Ödeme formu açılıyor. Biraz sonra yeniden deneyin.,press_tr
 Payment received,Ödemeniz alındı,press_tr
+Your plan is active,Planınız etkin,press_tr
+The plan could not be opened. Try again in a moment.,Plan açılamadı. Biraz sonra yeniden deneyin.,press_tr
 Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,press_tr
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr
 The notification is not valid.,Bildirim geçerli değil.,press_tr
@@ -538,7 +542,7 @@ The team keeps paid access through the returned date in Türkiye.,"Şirket, beli
 The caller cannot manage this subscription or there is no active billing period.,Bu aboneliği yönetme yetkiniz yok veya geçerli bir fatura dönemi bulunmuyor.,press_tr.openapi
 Read the app plan over the private tenant connection.,Şirketin özel bağlantısı üzerinden uygulama planını okuyun.,press_tr.openapi
 Press checks the app subscription key before returning the paid access deadline.,"Press, ücretli erişimin bitiş zamanını göndermeden önce uygulamanın abonelik anahtarını denetler.",press_tr.openapi
-"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.","Press siteyi, uygulamayı, planı ve etkinlik durumunu gönderir. Yenileme durduysa access_ends_at alanı erişimin kapandığı anı Unix zamanı olarak saniye cinsinden gösterir.",press_tr.openapi
+"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.","Press siteyi, uygulamayı, planı ve etkinlik durumunu gönderir. Yenileme durduysa access_ends_at alanı erişimin kapandığı anı Unix zamanı olarak saniye cinsinden gösterir. Takımın ödenmiş bir PTR Subscription Period kaydı bugünü kapsıyorsa yanıtı en yeni kayıt belirler (CC-P174). Bu durumda plan ödenen plandır ve enabled değeri 1 olur. period_end son ödenen günü ISO tarih biçiminde gösterir. access_ends_at ise Europe/Istanbul saatine göre ertesi günün başlangıcıdır.",press_tr.openapi
 Press did not accept the subscription key.,Press abonelik anahtarını kabul etmedi.,press_tr.openapi
 "A company record that waits for deletion (CC-45). The cleanup removes it only after company approval, after the retention date and without a legal hold.",Silinmeyi bekleyen bir şirket kaydıdır (CC-45). Temizlik kaydı yalnız üç koşulda kaldırır. Şirket onay vermiş olmalı. Saklama tarihi geçmiş olmalı. Kayıtta yasal koruma olmamalı.,PTR Retention Record
 Team,Şirket,PTR Retention Record
@@ -625,3 +629,25 @@ VAT added to the amount due of a Turkish team's Turkish lira invoice.,Türkiye'd
 VAT Percentage,KDV Oranı,Press Settings
 VAT percentage for Turkish lira invoices of teams in Türkiye.,Türkiye'deki takımların Türk lirası faturalarında kullanılan KDV oranıdır.,Press Settings
 Set the VAT percentage in Press Settings.,Press ayarlarında KDV oranını girin.,press_tr
+Start the card payment of one paid plan for your team.,Takımınız için ücretli bir planın kartla ödemesini başlatın.,press_tr.openapi
+"The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.",Takım sahibi ya da takım yöneticisi internetten satılan ücretli bir plan seçer (CC-P173). Press takımı oturumdan alır. Press Türk lirası fiyatını planın Site Plan kaydından okur. İstekteki tutarı kullanmaz. Press ödeme formunu iyzico'dan istemeden önce bir PTR Iyzico Payment Record yazar (contracts/idempotency.md 8. bölüm). Idempotency-Key başlığı istek numarasını taşır. Aynı numarayla gelen ikinci istek aynı formu alır. Press ilk fiyatı korur ve ikinci ödeme kaydı açmaz. Kart bilgisini iyzico'nun kendi sayfası ister. Press kart bilgisini almaz ve saklamaz. Bir kullanıcı 3600 saniyede en çok 30 ödeme başlatabilir.,press_tr.openapi
+"The name of an open, paid self service Site Plan, for example press-tr-starter.","Açık, ücretli ve internetten satılan bir Site Plan kaydının adı. Örneğin press-tr-starter.",press_tr.openapi
+"The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","iyzico'nun alıcı, adres ve dönüş alanları. Press yalnız bu dört alanı kullanır. Dönüş adresi paneldeki bir https adresi olmalıdır. Dönüş adresi yoksa Press panelin adresini kullanır.",press_tr.openapi
+Ignored. Press always uses the price of the Site Plan record.,Bu alan kullanılmaz. Press her zaman Site Plan kaydındaki fiyatı kullanır.,press_tr.openapi
+The iyzico payment form of this request number.,Bu istek numarasının iyzico ödeme formu.,press_tr.openapi
+The name of the payment record. get_checkout_status reads it.,Ödeme kaydının adı. get_checkout_status bu adla okur.,press_tr.openapi
+The iyzico form token.,iyzico formunun kimliği.,press_tr.openapi
+The iyzico page that asks for the card.,Kart bilgisini isteyen iyzico sayfası.,press_tr.openapi
+Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Aynı numaralı başka bir istek formu şu an iyzico'dan istiyor. Aynı numarayı biraz sonra yeniden gönderin.,press_tr.openapi
+"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Plan internetten ödenemiyor, dönüş adresi panelde değil ya da aynı numara başka bir planla gönderildi.",press_tr.openapi
+The user reached the payment start limit. Press opened no payment.,Kullanıcı ödeme başlatma sınırına ulaştı. Press ödeme açmadı.,press_tr.openapi
+"Card payment is not set up, or iyzico is not available. Send the same number again.",Kartla ödeme kurulmadı ya da iyzico şu an yanıt vermiyor. Aynı numarayı yeniden gönderin.,press_tr.openapi
+Read the last state of one payment of your team.,Takımınızın bir ödemesinin son durumunu okuyun.,press_tr.openapi
+"The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Takım sahibi ya da takım yöneticisi bir ödemenin kayıtlı durumunu okur (CC-P173). Pending, iyzico'nun ödemeyi henüz onaylamadığını gösterir. SUCCESS, ödemenin tamamlandığını gösterir. Failed, iyzico'nun ödemeyi reddettiğini gösterir. Kullanıcı yeni bir Idempotency-Key ile yeniden başlar. Review, iyzico yanıtının ödemeyle uyuşmadığını gösterir. Takım bir şey almaz ve bir operatör ödemeyi inceler. Başka bir takımın ödemesi bilinmeyen ödeme gibi aynı 404 yanıtını alır. Bu işlem bir şey değiştirmez. Bir kullanıcı 3600 saniyede en çok 600 durum okuyabilir.",press_tr.openapi
+The conversation_id that start_plan_checkout returned.,start_plan_checkout işleminin döndürdüğü conversation_id değeri.,press_tr.openapi
+The stored state of the payment.,Ödemenin kayıtlı durumu.,press_tr.openapi
+The team has no payment with this conversation_id.,Takımın bu conversation_id değeriyle bir ödemesi yok.,press_tr.openapi
+The user reached the status read limit.,Kullanıcı durum okuma sınırına ulaştı.,press_tr.openapi
+The payment was not found.,Ödeme bulunamadı.,press_tr
+The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
+The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
