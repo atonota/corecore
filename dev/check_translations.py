@@ -176,16 +176,16 @@ def python_texts(path: Path) -> tuple[set[str], set[str]]:
     return translated, texts
 
 
-def json_strings(value) -> Iterator[str]:
-    if isinstance(value, str):
-        yield value
-        yield from value.splitlines()
-    elif isinstance(value, dict):
-        for item in value.values():
-            yield from json_strings(item)
-    elif isinstance(value, list):
-        for item in value:
-            yield from json_strings(item)
+def json_strings(node) -> Iterator[str]:
+    if isinstance(node, str):
+        yield node
+        yield from node.splitlines()
+    elif isinstance(node, dict):
+        for child in node.values():
+            yield from json_strings(child)
+    elif isinstance(node, list):
+        for child in node:
+            yield from json_strings(child)
 
 
 def doctype_texts(definition: dict) -> Iterator[str]:
@@ -199,16 +199,16 @@ def doctype_texts(definition: dict) -> Iterator[str]:
             yield from (field.get("options") or "").splitlines()
 
 
-def contract_texts(value) -> Iterator[str]:
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if key in CONTRACT_KEYS and isinstance(item, str):
-                yield item
+def contract_texts(node) -> Iterator[str]:
+    if isinstance(node, dict):
+        for key, child in node.items():
+            if key in CONTRACT_KEYS and isinstance(child, str):
+                yield child
             else:
-                yield from contract_texts(item)
-    elif isinstance(value, list):
-        for item in value:
-            yield from contract_texts(item)
+                yield from contract_texts(child)
+    elif isinstance(node, list):
+        for child in node:
+            yield from contract_texts(child)
 
 
 def collect_texts(root: Path) -> tuple[set[str], set[str]]:
@@ -280,7 +280,7 @@ def open_languages(root: Path) -> list[str]:
 
 def coverage(root: Path, translated: set[str]) -> list[tuple[str, int, int]]:
     """Return translated and total source text counts for each open language."""
-    result = []
+    counts = []
     for language in open_languages(root):
         if language == "en":
             done = len(translated)
@@ -293,8 +293,8 @@ def coverage(root: Path, translated: set[str]) -> list[tuple[str, int, int]]:
                 if len(row) > 1 and row[1].strip()
             }
             done = len(translated & known)
-        result.append((language, done, len(translated)))
-    return result
+        counts.append((language, done, len(translated)))
+    return counts
 
 
 def main(root: Path = ROOT) -> int:
