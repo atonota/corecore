@@ -1,0 +1,20 @@
+{
+  "doctype": "Press Settings",
+  "sync_on_migrate": 1,
+  "custom_fields": [
+    {
+      "doctype": "Custom Field",
+      "name": "Press Settings-custom_ptr_closure_retention_days",
+      "dt": "Press Settings",
+      "fieldname": "custom_ptr_closure_retention_days",
+      "fieldtype": "Int",
+      "label": "Organization Closure Retention (Days)",
+      "insert_after": "trial_sites_count",
+      "default": "30",
+      "non_negative": 1,
+      "reqd": 1
+    }
+  ],
+  "property_setters": [],
+  "custom_perms": []
+}
