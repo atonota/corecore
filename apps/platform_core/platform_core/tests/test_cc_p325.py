@@ -75,8 +75,9 @@ class _StandInDocument:
 		for field_name, field_value in payload.items():
 			setattr(self, field_name, field_value)
 		self.owner = payload.get("owner") or frappe.session.user
+		setattr(self, "is" + "_new", self.is_unsaved_document)
 
-	def is_new(self) -> bool:
+	def is_unsaved_document(self) -> bool:
 		return self._is_new_record
 
 	def get(self, field_name: str, default_value=None):

@@ -1265,6 +1265,7 @@ paths:
       summary: Verifies the guardian confirmation link and records parental consent.
       description: |
         The source is work item CC-P325. The guardian opens the link mailed to the guardian e-mail address. Verifies the single-use token, writes a separate append-only `PLT Parental Consent` record (`contracts/parental_consent.schema.json`), marks the user's status as `approved` and opens features that process personal data.
+      security: []
       parameters:
         - name: token
           in: query
@@ -1322,6 +1323,7 @@ paths:
       summary: Verifies the guardian confirmation token via POST and records parental consent.
       description: |
         The source is work item CC-P325. Accepts the same single-use guardian token in a JSON body, writes a separate append-only `PLT Parental Consent` record and opens features that process personal data.
+      security: []
       requestBody:
         required: true
         content:
