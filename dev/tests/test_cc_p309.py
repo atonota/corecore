@@ -36,7 +36,7 @@ class FakeDoc:
         self.site = site
         self.values = values
 
-    def insert(self, ignore_permissions=False):
+    def insert(self):
         self.site.records.setdefault(self.values["doctype"], []).append(dict(self.values))
         return self
 
@@ -92,6 +92,7 @@ def fake_frappe(site):
     module.local = types.SimpleNamespace(response={})
     module.init = lambda site, sites_path: setattr(module, "site", site)
     module.connect = lambda: None
+    module.set_user = lambda user: setattr(module, "session_user", user)
     module.destroy = lambda: None
     module.clear_cache = lambda: None
     module.clear_messages = lambda: None
@@ -108,13 +109,13 @@ class FakeResponse:
         self.status_code = status_code
         self.mimetype = "application/json"
         self.is_streamed = False
-        self.data = json.dumps(body).encode()
+        self.body_bytes = json.dumps(body).encode()
 
     def get_data(self):
-        return self.data
+        return self.body_bytes
 
-    def set_data(self, data):
-        self.data = data.encode() if isinstance(data, str) else data
+    def set_data(self, body_text):
+        self.body_bytes = body_text.encode() if isinstance(body_text, str) else body_text
 
 
 class SignInMessageTests(unittest.TestCase):
@@ -196,6 +197,7 @@ class TrialSiteResponseTests(unittest.TestCase):
     def test_error_response_shows_marked_message(self):
         self.assertGreater(self.load_catalog(), 0)
         self.assertEqual(self.frappe.site, TRIAL_SITE)
+        self.assertEqual(self.frappe.session_user, "Administrator")
         self.assertTrue(any(r["language_code"] == "en-XA" for r in self.site.records["Language"]))
 
         def crash():

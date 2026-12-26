@@ -169,10 +169,12 @@ class SiteCatalogLoader:
         frappe.init(site=site, sites_path=str(self._sites_path))
         try:
             frappe.connect()
+            # The loader writes as the site administrator, so the normal permission checks pass.
+            frappe.set_user("Administrator")
             if not frappe.db.exists("Language", LANGUAGE):
                 frappe.get_doc(
                     {"doctype": "Language", "language_code": LANGUAGE, "language_name": "Pseudo English"}
-                ).insert(ignore_permissions=True)
+                ).insert()
             count = 0
             for row in rows:
                 filters = {"language": LANGUAGE, "source_text": row.source, "context": row.context or None}
@@ -182,7 +184,7 @@ class SiteCatalogLoader:
                 else:
                     frappe.get_doc(
                         {"doctype": "Translation", **filters, "translated_text": row.pseudo}
-                    ).insert(ignore_permissions=True)
+                    ).insert()
                 count += 1
             frappe.db.commit()
             frappe.clear_cache()
