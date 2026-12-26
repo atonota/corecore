@@ -155,6 +155,12 @@ paths:
         The first row holds the column labels. A text cell that starts with =, +, -, @,
         tab or carriage return is prefixed with a single quote, so a spreadsheet does not
         run it. Numbers stay numbers.
+        The file uses the same CSV writer as the invoice export (CC-P276). Text cells are
+        quoted and number cells are bare. `decimal_separator` defaults to the decimal mark
+        of the region in the user's language tag, such as a comma for tr-TR and a dot for
+        en-GB or a language without a region. `delimiter` defaults to a semicolon when the
+        decimal mark is a comma, otherwise to a comma. With `bom` the file starts with the
+        UTF-8 byte order mark EF BB BF, so a spreadsheet reads Turkish letters correctly.
         The file holds at most `limit` rows and stops before 8 MiB of cell text. The
         X-Export-Truncated header is 1 when more rows matched. The request accepts the
         current browser session cookie.
@@ -210,6 +216,32 @@ paths:
             maximum: 5000
             default: 5000
           example: 1000
+        - name: delimiter
+          in: query
+          description: |
+            Column delimiter: a comma, a semicolon or a tab. When it is missing, the
+            delimiter follows the decimal separator: a semicolon for a comma, otherwise a
+            comma. It may not equal the decimal separator.
+          schema:
+            type: string
+            enum: [',', ';', "\t"]
+          example: ';'
+        - name: decimal_separator
+          in: query
+          description: |
+            Decimal mark of number cells. When it is missing, it is the decimal mark of the
+            region in the user's language tag. A missing or unknown region gives a dot.
+          schema:
+            type: string
+            enum: ['.', ',']
+          example: ','
+        - name: bom
+          in: query
+          description: When true, the file starts with the UTF-8 byte order mark EF BB BF.
+          schema:
+            type: boolean
+            default: false
+          example: true
       responses:
         '200':
           description: CSV file of the readable rows.
@@ -229,10 +261,10 @@ paths:
               schema:
                 type: string
               example: |
-                "ID","Status","Description"
-                "a1b2c3","Open","Call the customer"
+                "ID";"Status";"Amount"
+                "a1b2c3";"Open";1234,5
         '400':
-          description: Invalid parameters, unknown fields, filters or unsupported DocType.
+          description: Invalid parameters, unknown fields, filters, unsupported DocType, or a delimiter equal to the decimal separator.
           content:
             application/json:
               schema:
