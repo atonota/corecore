@@ -649,7 +649,7 @@ class MaskedMachineTranslationTests(unittest.TestCase):
 
 	def test_cc_p300_a_code_names_and_personal_data_are_masked_outbound_and_unmasked_on_return(self):
 		source_text = (
-			"Launch Project Anka and kuzgun-7; contact ayse.yilmaz@example.test or +90 532 111 22 33."
+			"Launch Project Anka and kuzgun-7; contact ayse.yilmaz@example.test or +90 532 000 00 01."
 		)
 		with CCP300Site(
 			"a.cc-p300.localhost",
@@ -691,14 +691,14 @@ class MaskedMachineTranslationTests(unittest.TestCase):
 			"Kuzgun-7",
 			"kuzgun-7",
 			"ayse.yilmaz@example.test",
-			"532 111 22 33",
+			"532 000 00 01",
 		):
 			self.assertNotIn(hidden_term, serialized_outbound)
 
 		self.assertEqual(
 			reply["text"],
 			"Project Anka ve kuzgun-7 yayinini baslat; "
-			"ayse.yilmaz@example.test veya +90 532 111 22 33 ile iletisim kur.",
+			"ayse.yilmaz@example.test veya +90 532 000 00 01 ile iletisim kur.",
 		)
 		self.assertIsNone(MASK_TAG_PATTERN.search(reply["text"]))
 		self.assertEqual(reply["task"], "translation")
