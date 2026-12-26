@@ -118,7 +118,7 @@ ACCOUNT_DELETION = (
 class RegistrationTest(unittest.TestCase):
     def test_register_with_unverified_email_does_nothing(self) -> None:
         # The initial link requires a verified email address (AU-4).
-        self.assertEqual(plan(event("user", "REGISTER"), user(verified=False, orgs=())), ("CC-P235-A deneme",))
+        self.assertEqual(plan(event("user", "REGISTER"), user(verified=False, orgs=())), ())
 
     def test_verified_user_without_organization_gets_an_organization(self) -> None:
         # Registration flow: the service creates an Organization and adds the user.
