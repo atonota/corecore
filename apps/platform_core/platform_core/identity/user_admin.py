@@ -442,8 +442,8 @@ def invite_user(
 		)
 	payload = {"email": email}
 	for field in ("first_name", "last_name", "second_last_name", "title", "pronunciation"):
-		if value := getattr(name, field):
-			payload[field] = value
+		if name_part := getattr(name, field):
+			payload[field] = name_part
 	if locale:
 		payload["language"] = locale
 	if name.name_order != "auto":
