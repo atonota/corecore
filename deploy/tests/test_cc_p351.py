@@ -128,21 +128,21 @@ class EgressProxyTest(unittest.TestCase):
             return status, client.recv(1024)
 
     def test_cc_p351_a_allowed_service_reachable_after_its_address_changes(self):
-        # Public looking addresses; the connector routes them to local sockets.
-        self.upstream("93.184.215.14", "old")
-        self.upstream("93.184.215.15", "new")
-        self.dns["api.partner.example.test"] = ["93.184.215.14"]
+        # Public resolver addresses; the connector routes them to local sockets, never outside.
+        self.upstream("1.1.1.1", "old")
+        self.upstream("8.8.8.8", "new")
+        self.dns["api.partner.example.test"] = ["1.1.1.1"]
         self.assertEqual(self.tunnel("api.partner.example.test:443"), (200, b"old"))
 
-        self.dns["api.partner.example.test"] = ["93.184.215.15"]
+        self.dns["api.partner.example.test"] = ["8.8.8.8"]
         self.assertEqual(self.tunnel("api.partner.example.test:443"), (200, b"new"))
         self.assertEqual(
-            self.connected, [("93.184.215.14", 443), ("93.184.215.15", 443)],
+            self.connected, [("1.1.1.1", 443), ("8.8.8.8", 443)],
         )
 
     def test_cc_p351_a_customer_webhook_from_site_setting_is_allowed(self):
-        self.upstream("93.184.215.20", "hook")
-        self.dns["hooks.customer.example.test"] = ["93.184.215.20"]
+        self.upstream("9.9.9.9", "hook")
+        self.dns["hooks.customer.example.test"] = ["9.9.9.9"]
         self.assertEqual(self.tunnel("hooks.customer.example.test:443")[0], 403)
 
         # The site setting is read again on each request; no restart is needed.
@@ -150,12 +150,12 @@ class EgressProxyTest(unittest.TestCase):
         self.assertEqual(self.tunnel("hooks.customer.example.test:443"), (200, b"hook"))
 
     def test_cc_p351_b_unlisted_destination_is_refused(self):
-        self.upstream("93.184.215.30", "other")
-        self.dns["unlisted.example.test"] = ["93.184.215.30"]
+        self.upstream("8.8.8.8", "other")
+        self.dns["unlisted.example.test"] = ["8.8.8.8"]
         self.assertEqual(self.tunnel("unlisted.example.test:443")[0], 403)
-        self.assertEqual(self.tunnel("93.184.215.30:443")[0], 403)
+        self.assertEqual(self.tunnel("8.8.8.8:443")[0], 403)
         # The allowed name on a port that is not listed is refused as well.
-        self.dns["api.partner.example.test"] = ["93.184.215.30"]
+        self.dns["api.partner.example.test"] = ["8.8.8.8"]
         self.assertEqual(self.tunnel("api.partner.example.test:22")[0], 403)
         self.assertEqual(self.connected, [])
 
@@ -174,13 +174,13 @@ class EgressProxyTest(unittest.TestCase):
                 self.dns["api.partner.example.test"] = [address]
                 self.assertEqual(self.tunnel("api.partner.example.test:443")[0], 403)
         # One private answer among public ones fails the whole name closed.
-        self.dns["api.partner.example.test"] = ["93.184.215.14", "10.0.0.5"]
+        self.dns["api.partner.example.test"] = ["1.1.1.1", "10.0.0.5"]
         self.assertEqual(self.tunnel("api.partner.example.test:443")[0], 403)
         self.assertEqual(self.connected, [])
 
     def test_plain_http_request_is_forwarded_only_to_allowed_names(self):
-        self.upstream("93.184.215.40", "plain")
-        self.dns["hooks.customer.example.test"] = ["93.184.215.40"]
+        self.upstream("9.9.9.9", "plain")
+        self.dns["hooks.customer.example.test"] = ["9.9.9.9"]
         self.write_site({"egress_webhook_urls": ["http://hooks.customer.example.test/in"]})
         with socket.create_connection(self.proxy.server_address, timeout=2) as client:
             client.sendall(
@@ -194,7 +194,7 @@ class EgressProxyTest(unittest.TestCase):
             self.assertIn(b" 403 ", client.recv(1024))
 
     def test_invalid_site_setting_refuses_instead_of_opening(self):
-        self.dns["api.partner.example.test"] = ["93.184.215.14"]
+        self.dns["api.partner.example.test"] = ["1.1.1.1"]
         self.write_site({"egress_webhook_urls": "https://not-a-list.example.test"})
         self.assertEqual(self.tunnel("api.partner.example.test:443")[0], 403)
 

@@ -180,15 +180,15 @@ class EgressProxyHandler(socketserver.BaseRequestHandler):
         )
 
     def _read_head(self):
-        data = b""
-        while b"\r\n\r\n" not in data:
-            if len(data) > HEAD_LIMIT:
+        received = b""
+        while b"\r\n\r\n" not in received:
+            if len(received) > HEAD_LIMIT:
                 raise ValueError("request head too large")
             chunk = self.request.recv(65536)
             if not chunk:
                 raise ValueError("connection closed")
-            data += chunk
-        head, rest = data.split(b"\r\n\r\n", 1)
+            received += chunk
+        head, rest = received.split(b"\r\n\r\n", 1)
         lines = head.decode("latin-1").split("\r\n")
         return lines[0], lines[1:], rest
 
@@ -265,7 +265,9 @@ def main():
     if not FIREWALL.valid_port(port):
         sys.exit("invalid proxy port")
     policy = EgressProxyPolicy(SITES, os.environ)
-    with EgressProxyServer(("0.0.0.0", port), policy) as server:
+    # An empty host listens on every interface of this container. The service publishes no port;
+    # only containers on the internal network reach it.
+    with EgressProxyServer(("", port), policy) as server:
         server.serve_forever()
 
 
