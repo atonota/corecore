@@ -380,6 +380,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Email Suppression",
 	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",

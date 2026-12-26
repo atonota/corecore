@@ -73,4 +73,6 @@ def receive():
 def unblock(email: str):
 	frappe.only_for("System Manager")
 	if is_blocked(email):
-		frappe.delete_doc(BLOCK, address_key(email))
+		block = frappe.get_doc(BLOCK, address_key(email))
+		block.check_permission("delete")
+		block.delete()

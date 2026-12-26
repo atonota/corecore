@@ -26,7 +26,16 @@ class FakeProvider:
 		return body, hmac.new(self.secret.encode(), body, hashlib.sha256).hexdigest()
 
 
-class FeedbackTest(unittest.TestCase):
+with patch.object(sys, "path", [str(APPS / "press_tr"), *sys.path]):
+	FeedbackAccessTests = importlib.import_module("press_tr.outbound_email.test_feedback").FeedbackAccessTests
+
+
+class FeedbackTest(FeedbackAccessTests, unittest.TestCase):
+	def get_doc(self, record, key=None):
+		if key is not None:
+			return self.block
+		return SimpleNamespace(insert=lambda **kwargs: self.rows.setdefault(record["address_key"], record))
+
 	def setUp(self):
 		self.enterContext(
 			patch.object(sys, "path", [str(APPS / app) for app in ("press_tr", "platform_core")] + sys.path)
@@ -43,10 +52,9 @@ class FeedbackTest(unittest.TestCase):
 		)
 		self.site.db.exists.side_effect = lambda dt, key: isinstance(key, str) and key in self.rows
 		self.site.db.get_value.return_value = 1
-		self.site.get_doc.side_effect = lambda record: SimpleNamespace(
-			insert=lambda **kwargs: self.rows.setdefault(record["address_key"], record)
-		)
-		self.site.delete_doc.side_effect = lambda dt, key: self.rows.pop(key)
+		self.block = Mock()
+		self.block.delete.side_effect = self.rows.clear
+		self.site.get_doc.side_effect = self.get_doc
 		self.enterContext(
 			patch.dict(
 				sys.modules,
