@@ -22,6 +22,7 @@ import json
 import sys
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -248,6 +249,8 @@ class ConsentPreferenceEndpointTests(unittest.TestCase):
 		self.assertEqual(entry["reference_name"], row["name"])
 		self.assertEqual(entry["user"], "Guest")
 		self.assertEqual(json.loads(entry["content"])["purposes"], answer["purposes"])
+		# The Activity Log date column takes a datetime. An ISO text fails on MariaDB.
+		self.assertIsInstance(entry["communication_date"], datetime)
 
 	def test_cc_p216_a_visitor_without_session_gets_a_random_id(self):
 		site = ConsentSite("cc-p216-a2.localhost")

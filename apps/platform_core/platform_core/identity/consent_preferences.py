@@ -307,7 +307,8 @@ def _session_user() -> str:
 
 
 def _preferences() -> ConsentPreferences:
-	audit = AuditHistory(runtime=frappe, site_context=ConsentAuditContext(frappe), clock=_now)
+	# The audit history keeps its own clock: the Activity Log date column takes a datetime.
+	audit = AuditHistory(runtime=frappe, site_context=ConsentAuditContext(frappe))
 	return ConsentPreferences(store=FrappeConsentStore(frappe), audit=audit, session_user=_session_user)
 
 

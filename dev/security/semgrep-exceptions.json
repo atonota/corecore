@@ -388,7 +388,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "cbf0a68260486ddfc582f0d19f58baf7434bb3b7ad132999f9eedfeb12d14be3",
+      "sha256": "b8bb2c10ee70bec3c3bcbfdccfa6c46328f7c4a8b4a968e811840fc383a13d68",
       "reviewNote": "26 Aralık 2026, toplu birleştirme: CC-P175 fatura ve iade kayıtlarını, CC-P179 kota sayaçlarını veritabanına taşıdı. hooks.py iki değişikliğin DocType adlarını ai_write_closed_doctypes listesine ekledi. select_plan satırı 2390'a kaydı. Yeni Semgrep bulgusu yoktur. CC-P216 on task/cc-p216, 26 Aralık 2026: identity/consent_preferences.py joins the file list with two reviewed ignore_permissions lines (144, 147). hooks.py added the PLT Consent Preference DocType to ai_write_closed_doctypes and user_data_fields, and four consent methods to website_user_allowed_methods. No earlier reviewed line moved. The digest was recomputed with semgrep_exceptions.source_digest.",
       "findings": [
         {
