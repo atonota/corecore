@@ -266,6 +266,10 @@ EXPECTED = {
     # CC-193 table import preview. A desk user with create permission on the type calls it.
     # It writes nothing and stays off the Website User list.
     "platform_core.api.table_import.preview_table": ADMIN,
+    # CC-P201 bulk table import and retry of failed rows. A user with create permission on the
+    # target type calls them; they stay off the Website User list like preview_table.
+    "platform_core.api.bulk.start_import": ADMIN,
+    "platform_core.api.bulk.retry_failed_rows": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
