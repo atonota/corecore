@@ -48,9 +48,9 @@ IYZICO_CONF = dict(
 	iyzico_secret_key=secrets.token_hex(16),
 	iyzico_base_url=BASE_URL,
 )
-FIRST_KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
-SECOND_KEY = "7c9d2e4f-1a3b-4c5d-8e6f-0a1b2c3d4e5f"
-THIRD_KEY = "0d1e2f3a-4b5c-4d6e-9f0a-1b2c3d4e5f6a"
+FIRST_REQUEST_ID = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
+SECOND_REQUEST_ID = "7c9d2e4f-1a3b-4c5d-8e6f-0a1b2c3d4e5f"
+THIRD_REQUEST_ID = "0d1e2f3a-4b5c-4d6e-9f0a-1b2c3d4e5f6a"
 
 
 class FakeRequestException(Exception):
@@ -285,7 +285,11 @@ class OperatorRefundTests(unittest.TestCase):
 		ops_endpoint = self.load_modules(site, iyzico_server)
 
 		reply = self.refund(
-			site, ops_endpoint, FIRST_KEY, invoice="INV-0001", reason="Customer cancelled within the trial"
+			site,
+			ops_endpoint,
+			FIRST_REQUEST_ID,
+			invoice="INV-0001",
+			reason="Customer cancelled within the trial",
 		)
 
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 1)
@@ -322,7 +326,7 @@ class OperatorRefundTests(unittest.TestCase):
 		ops_endpoint = self.load_modules(site, iyzico_server)
 
 		first = self.refund(
-			site, ops_endpoint, FIRST_KEY, invoice="INV-0001", amount="400.00", reason="Unused days"
+			site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", amount="400.00", reason="Unused days"
 		)
 		self.assertEqual(first["amount"], "400.00")
 		self.assertEqual(first["remaining"], "1100.00")
@@ -330,12 +334,14 @@ class OperatorRefundTests(unittest.TestCase):
 
 		with self.assertRaises(FakeValidationError) as raised:
 			self.refund(
-				site, ops_endpoint, SECOND_KEY, invoice="INV-0001", amount="1100.01", reason="Too much"
+				site, ops_endpoint, SECOND_REQUEST_ID, invoice="INV-0001", amount="1100.01", reason="Too much"
 			)
 		self.assertEqual(type(raised.exception).__name__, "RefundExceedsPaidError")
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 1)
 
-		rest = self.refund(site, ops_endpoint, THIRD_KEY, invoice="INV-0001", reason="Rest of the payment")
+		rest = self.refund(
+			site, ops_endpoint, THIRD_REQUEST_ID, invoice="INV-0001", reason="Rest of the payment"
+		)
 		self.assertEqual(rest["amount"], "1100.00")
 		self.assertEqual(rest["remaining"], "0.00")
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 2)
@@ -351,10 +357,15 @@ class OperatorRefundTests(unittest.TestCase):
 		ops_endpoint = self.load_modules(site, iyzico_server)
 
 		first = self.refund(
-			site, ops_endpoint, FIRST_KEY, invoice="INV-0001", amount="500.00", reason="Unused days"
+			site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", amount="500.00", reason="Unused days"
 		)
 		second = self.refund(
-			site, ops_endpoint, FIRST_KEY, invoice="INV-0001", amount="500", reason="Retry after timeout"
+			site,
+			ops_endpoint,
+			FIRST_REQUEST_ID,
+			invoice="INV-0001",
+			amount="500",
+			reason="Retry after timeout",
 		)
 
 		self.assertEqual(second, first)
@@ -366,14 +377,19 @@ class OperatorRefundTests(unittest.TestCase):
 		# A second tab inserts the same key between the lookup and the insert.
 		site.hide_first_refund_lookup = True
 		concurrent = self.refund(
-			site, ops_endpoint, FIRST_KEY, invoice="INV-0001", amount="500.00", reason="Second tab"
+			site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", amount="500.00", reason="Second tab"
 		)
 		self.assertEqual(concurrent, first)
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 1)
 
 		with self.assertRaises(FakeValidationError) as raised:
 			self.refund(
-				site, ops_endpoint, FIRST_KEY, invoice="INV-0001", amount="600.00", reason="Other amount"
+				site,
+				ops_endpoint,
+				FIRST_REQUEST_ID,
+				invoice="INV-0001",
+				amount="600.00",
+				reason="Other amount",
 			)
 		self.assertEqual(type(raised.exception).__name__, "IdempotencyKeyReusedError")
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 1)
@@ -386,7 +402,7 @@ class OperatorRefundTests(unittest.TestCase):
 		ops_endpoint = self.load_modules(site, iyzico_server)
 
 		with self.assertRaises(FakeValidationError) as raised:
-			self.refund(site, ops_endpoint, FIRST_KEY, invoice="INV-0001", reason="Customer request")
+			self.refund(site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", reason="Customer request")
 		self.assertEqual(type(raised.exception).__name__, "RefundDeclinedError")
 
 		self.assertEqual(site.committed[INVOICE_DOCTYPE]["INV-0001"]["status"], "Paid")
@@ -402,7 +418,7 @@ class OperatorRefundTests(unittest.TestCase):
 
 		# The same key does not ask iyzico again. The operator uses a new key for a new try.
 		with self.assertRaises(FakeValidationError):
-			self.refund(site, ops_endpoint, FIRST_KEY, invoice="INV-0001", reason="Customer request")
+			self.refund(site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", reason="Customer request")
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 1)
 
 	def test_cc_p204_lost_refund_answer_keeps_pending_and_sends_no_second_request(self):
@@ -413,7 +429,7 @@ class OperatorRefundTests(unittest.TestCase):
 		ops_endpoint = self.load_modules(site, iyzico_server)
 
 		with self.assertRaises(FakeValidationError) as raised:
-			self.refund(site, ops_endpoint, FIRST_KEY, invoice="INV-0001", reason="Customer request")
+			self.refund(site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", reason="Customer request")
 		self.assertEqual(type(raised.exception).__name__, "IyzicoUnavailableError")
 		self.assertEqual([row["status"] for row in site.committed[REFUND_DOCTYPE].values()], ["Pending"])
 		self.assertEqual(len(site.committed[ERROR_LOG_DOCTYPE]), 1)
@@ -421,7 +437,7 @@ class OperatorRefundTests(unittest.TestCase):
 
 		iyzico_server.lose_refund_answer = False
 		with self.assertRaises(FakeValidationError) as raised:
-			self.refund(site, ops_endpoint, FIRST_KEY, invoice="INV-0001", reason="Customer request")
+			self.refund(site, ops_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", reason="Customer request")
 		self.assertEqual(type(raised.exception).__name__, "IdempotencyInProgressError")
 		self.assertEqual(iyzico_server.count(REFUND_PATH), 1)
 		self.assertEqual(self.balance_rows(site), [])
@@ -432,13 +448,13 @@ class OperatorRefundTests(unittest.TestCase):
 		ops_endpoint = self.load_modules(site, iyzico_server)
 
 		with self.assertRaises(FakeValidationError) as raised:
-			self.refund(site, ops_endpoint, SECOND_KEY, invoice="INV-0002", reason="Not paid")
+			self.refund(site, ops_endpoint, SECOND_REQUEST_ID, invoice="INV-0002", reason="Not paid")
 		self.assertEqual(type(raised.exception).__name__, "InvoiceNotRefundableError")
 		with self.assertRaises(FakeValidationError) as raised:
 			self.refund(site, ops_endpoint, "not-a-key", invoice="INV-0001", reason="Bad key")
 		self.assertEqual(type(raised.exception).__name__, "IdempotencyKeyMissingError")
 		with self.assertRaises(FakeValidationError):
-			self.refund(site, ops_endpoint, THIRD_KEY, invoice="INV-0001", reason="   ")
+			self.refund(site, ops_endpoint, THIRD_REQUEST_ID, invoice="INV-0001", reason="   ")
 
 		for caller in (SUPPORT_OPERATOR, CUSTOMER_USER, "Administrator", "Guest"):
 			other_site = FakeRefundSite()
@@ -446,7 +462,9 @@ class OperatorRefundTests(unittest.TestCase):
 			other_server = FakeIyzicoRefunds()
 			other_endpoint = self.load_modules(other_site, other_server)
 			with self.assertRaises(FakePermissionError):
-				self.refund(other_site, other_endpoint, FIRST_KEY, invoice="INV-0001", reason="Not allowed")
+				self.refund(
+					other_site, other_endpoint, FIRST_REQUEST_ID, invoice="INV-0001", reason="Not allowed"
+				)
 			self.assertEqual(other_server.calls, [])
 			self.assertEqual(other_site.records[INVOICE_DOCTYPE]["INV-0001"]["status"], "Paid")
 
