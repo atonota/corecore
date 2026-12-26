@@ -22,6 +22,18 @@ from platform_core.identity.terms_acceptance import (
 
 TERMS = "test-terms-of-use"
 SUBJECT = "00000000-0000-4000-8000-000000000781"
+COUNTRY = "TR"
+
+
+def publish(version, locale):
+	return publish_version(
+		TERMS,
+		version,
+		jurisdiction=COUNTRY,
+		locale=locale,
+		document_type="terms_of_use",
+		text=f"Sample terms {version} {locale}. Not legal content.",
+	)
 
 
 class TestTermsAcceptance(IntegrationTestCase):
@@ -32,7 +44,8 @@ class TestTermsAcceptance(IntegrationTestCase):
 		self.addCleanup(setattr, frappe.local, "lang", self.lang)
 		frappe.db.delete(ACCEPTANCE_DOCTYPE, {"terms_id": TERMS})
 		frappe.db.delete(VERSION_DOCTYPE, {"terms_id": TERMS})
-		publish_version(TERMS, "2026-11-01")
+		for locale in ("tr", "en", "en-GB"):
+			publish("2026-11-01", locale)
 
 	def count(self):
 		return frappe.db.count(ACCEPTANCE_DOCTYPE, {"terms_id": TERMS})
@@ -40,7 +53,7 @@ class TestTermsAcceptance(IntegrationTestCase):
 	def test_record_keeps_shown_language_after_language_change(self):
 		# The account language is English. The user switched the sign-up screen to Turkish.
 		frappe.local.lang = "en"
-		row = accept(TERMS, "2026-11-01", "tr", SUBJECT)
+		row = accept(TERMS, "2026-11-01", "tr", SUBJECT, jurisdiction=COUNTRY)
 
 		saved = record(row.name)
 		self.assertEqual(saved["shown_locale"], "tr")
@@ -51,14 +64,14 @@ class TestTermsAcceptance(IntegrationTestCase):
 
 	def test_record_matches_contract_fields(self):
 		schema = json.loads(terms_acceptance.contract_file().read_text(encoding="utf-8"))
-		saved = record(accept(TERMS, "2026-11-01", "en-GB", SUBJECT).name)
+		saved = record(accept(TERMS, "2026-11-01", "en-GB", SUBJECT, jurisdiction=COUNTRY).name)
 		self.assertEqual(set(saved), set(schema["properties"]))
 		self.assertEqual(set(schema["required"]), set(saved))
 
 	def test_old_acceptance_keeps_old_version_after_new_version(self):
-		old = accept(TERMS, "2026-11-01", "en", SUBJECT)
-		publish_version(TERMS, "2026-12-01")
-		new = accept(TERMS, "2026-12-01", "tr", SUBJECT)
+		old = accept(TERMS, "2026-11-01", "en", SUBJECT, jurisdiction=COUNTRY)
+		publish("2026-12-01", "tr")
+		new = accept(TERMS, "2026-12-01", "tr", SUBJECT, jurisdiction=COUNTRY)
 
 		self.assertEqual(self.count(), 2)
 		self.assertEqual(record(old.name)["terms_version"], "2026-11-01")
@@ -66,7 +79,7 @@ class TestTermsAcceptance(IntegrationTestCase):
 		self.assertEqual(record(new.name)["terms_version"], "2026-12-01")
 
 	def test_acceptance_is_append_only(self):
-		row = accept(TERMS, "2026-11-01", "en", SUBJECT)
+		row = accept(TERMS, "2026-11-01", "en", SUBJECT, jurisdiction=COUNTRY)
 		doc = frappe.get_doc(ACCEPTANCE_DOCTYPE, row.name)
 		doc.terms_version = "2026-12-01"
 		with self.assertRaises(frappe.PermissionError):
@@ -77,23 +90,23 @@ class TestTermsAcceptance(IntegrationTestCase):
 
 	def test_unknown_version_is_refused(self):
 		with self.assertRaises(TermsAcceptanceRefused) as caught:
-			accept(TERMS, "1999-01-01", "en", SUBJECT)
+			accept(TERMS, "1999-01-01", "en", SUBJECT, jurisdiction=COUNTRY)
 		self.assertEqual(caught.exception.http_status_code, 422)
 		self.assertEqual(self.count(), 0)
 
 	def test_unknown_terms_is_refused(self):
 		with self.assertRaises(TermsAcceptanceRefused):
-			accept("test-no-such-terms", "2026-11-01", "en", SUBJECT)
+			accept("test-no-such-terms", "2026-11-01", "en", SUBJECT, jurisdiction=COUNTRY)
 		self.assertEqual(frappe.db.count(ACCEPTANCE_DOCTYPE, {"terms_id": "test-no-such-terms"}), 0)
 
 	def test_closed_language_is_refused(self):
 		# Only the languages in contracts/locales.json are open.
 		for locale in ("de", "xx-YY", "", None, "TR"):
 			with self.subTest(locale=locale), self.assertRaises(TermsAcceptanceRefused):
-				accept(TERMS, "2026-11-01", locale, SUBJECT)
+				accept(TERMS, "2026-11-01", locale, SUBJECT, jurisdiction=COUNTRY)
 		self.assertEqual(self.count(), 0)
 
 	def test_missing_user_is_refused(self):
 		with self.assertRaises(TermsAcceptanceRefused):
-			accept(TERMS, "2026-11-01", "en", "")
+			accept(TERMS, "2026-11-01", "en", "", jurisdiction=COUNTRY)
 		self.assertEqual(self.count(), 0)

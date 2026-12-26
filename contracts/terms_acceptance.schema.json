@@ -1,28 +1,57 @@
 {
-  "info": {"title": "Terms acceptance record", "version": "0.1.0"},
+  "info": {"title": "Terms acceptance record", "version": "0.2.0"},
   "paths": {},
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "terms_acceptance.schema.json",
   "title": "Terms acceptance record",
-  "description": "One record for each acceptance of a binding text (AJA-1776). A new acceptance writes a new record. An old record is never changed or deleted by the product. The record keeps the language of the text that the user saw.",
+  "description": "One record for each acceptance of a binding text (AJA-1776, CC-P294). A new acceptance writes a new record. An old record is never changed or deleted by the product. The record keeps the language of the text that the user saw and the SHA-256 digest of that text. The published text versions are described in $defs.terms_version.",
   "type": "object",
   "x-append-only": true,
   "additionalProperties": false,
-  "required": ["acceptance_id", "terms_id", "terms_version", "shown_locale", "user", "accepted_at"],
+  "required": ["acceptance_id", "terms_id", "terms_version", "jurisdiction", "shown_locale", "text_sha256", "user", "accepted_at"],
   "properties": {
     "acceptance_id": {"type": "string", "minLength": 1, "description": "Unique id of this record."},
     "terms_id": {"type": "string", "minLength": 1, "description": "Id of the binding text. Example: terms-of-use."},
     "terms_version": {"type": "string", "minLength": 1, "description": "Version of the text that was shown. A new text gets a new version."},
-    "shown_locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "description": "Language of the text on the screen at the moment of acceptance. If the user changed the language during sign-up, this is the last shown language."},
+    "jurisdiction": {"$ref": "#/$defs/jurisdiction", "description": "Country of the text that was shown. It is the jurisdiction of the published terms version."},
+    "shown_locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "description": "Language of the text on the screen at the moment of acceptance. If the user changed the language during sign-up, this is the last shown language. If the chosen language has no text in the country, this is en-GB, the language of the fallback text."},
+    "text_sha256": {"$ref": "#/$defs/text_sha256", "description": "SHA-256 digest of the text that was shown. The server copies it from the published terms version after it checks the stored text against it."},
     "user": {"type": "string", "minLength": 1, "description": "Keycloak subject (sub) of the user who accepted."},
     "accepted_at": {"type": "string", "format": "date-time", "description": "Moment of acceptance in UTC, ISO 8601."}
+  },
+  "$defs": {
+    "jurisdiction": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "Two-letter ISO 3166-1 country code of the law that the text follows. Example: TR."},
+    "text_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Lowercase hex SHA-256 digest of the UTF-8 bytes of the text."},
+    "terms_version": {
+      "type": "object",
+      "title": "Published terms version",
+      "description": "One published text of a binding document for one country and one language (CC-P294). The server picks the text by country and language. If the language has no text in the country, the server picks the en-GB text. A published version is never changed or deleted. A new text gets a new version.",
+      "x-immutable": true,
+      "x-fallback-locale": "en-GB",
+      "additionalProperties": false,
+      "required": ["terms_id", "terms_version", "jurisdiction", "locale", "document_type", "text_sha256"],
+      "properties": {
+        "terms_id": {"type": "string", "minLength": 1, "description": "Id of the binding text. Example: terms-of-use."},
+        "terms_version": {"type": "string", "minLength": 1, "description": "Version of the text. A new text gets a new version."},
+        "jurisdiction": {"$ref": "#/$defs/jurisdiction", "description": "Country whose law the text follows. Example: TR."},
+        "locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "description": "Language of the text. The language must be open in contracts/locales.json. Example: tr or en-GB."},
+        "document_type": {
+          "type": "string",
+          "enum": ["terms_of_use", "data_processing_agreement", "imprint", "accessibility_statement"],
+          "description": "Kind of binding text. terms_of_use is the terms of use. data_processing_agreement is the data processing agreement. imprint is the legal notice of the provider. accessibility_statement is the accessibility statement."
+        },
+        "text_sha256": {"$ref": "#/$defs/text_sha256", "description": "SHA-256 digest of the published text. The server computes it when the version is published."}
+      }
+    }
   },
   "examples": [
     {
       "acceptance_id": "acc-0001",
       "terms_id": "terms-of-use",
       "terms_version": "2026-11-01",
+      "jurisdiction": "TR",
       "shown_locale": "tr",
+      "text_sha256": "0000000000000000000000000000000000000000000000000000000000000001",
       "user": "00000000-0000-4000-8000-000000000001",
       "accepted_at": "2026-11-27T09:30:00Z"
     }

@@ -274,9 +274,44 @@ class TermsAcceptanceTest(unittest.TestCase):
     def test_required_fields(self):
         self.assertEqual(
             set(self.schema["required"]),
-            {"acceptance_id", "terms_id", "terms_version", "shown_locale", "user", "accepted_at"},
+            {
+                "acceptance_id",
+                "terms_id",
+                "terms_version",
+                "jurisdiction",
+                "shown_locale",
+                "text_sha256",
+                "user",
+                "accepted_at",
+            },
         )
         self.assertFalse(self.schema["additionalProperties"])
+
+    def test_terms_version_carries_country_language_type_and_digest(self):
+        version = self.schema["$defs"]["terms_version"]
+        self.assertEqual(
+            set(version["required"]),
+            {"terms_id", "terms_version", "jurisdiction", "locale", "document_type", "text_sha256"},
+        )
+        self.assertEqual(
+            set(version["properties"]["document_type"]["enum"]),
+            {"terms_of_use", "data_processing_agreement", "imprint", "accessibility_statement"},
+        )
+        self.assertEqual(version["x-fallback-locale"], load(LOCALES)["default_locale"])
+        self.assertTrue(version["x-immutable"])
+
+    def test_every_field_has_a_description(self):
+        groups = [self.schema["properties"], self.schema["$defs"]["terms_version"]["properties"]]
+        for properties in groups:
+            for name, field in properties.items():
+                with self.subTest(name):
+                    self.assertTrue(field.get("description"))
+
+    def test_digest_shape(self):
+        pattern = self.schema["$defs"]["text_sha256"]["pattern"]
+        self.assertRegex("a" * 64, pattern)
+        self.assertNotRegex("A" * 64, pattern)
+        self.assertNotRegex("a" * 63, pattern)
 
     def test_shown_locale_shape(self):
         pattern = self.schema["properties"]["shown_locale"]["pattern"]
@@ -294,6 +329,8 @@ class TermsAcceptanceTest(unittest.TestCase):
                 self.assertEqual(set(example), set(self.schema["required"]))
                 self.assertRegex(example["shown_locale"], LOCALE)
                 self.assertIn(example["shown_locale"].split("-")[0], open_languages())
+                self.assertRegex(example["text_sha256"], self.schema["$defs"]["text_sha256"]["pattern"])
+                self.assertRegex(example["jurisdiction"], self.schema["$defs"]["jurisdiction"]["pattern"])
 
 
 class BillingIdentityTest(unittest.TestCase):
