@@ -29,4 +29,20 @@ def export_organization_memberships(context, path):
 	click.echo(f"{count} active memberships were written.")
 
 
-commands = [export_organization_memberships]
+@click.command("sync-commercial-consents")
+@pass_context
+def sync_commercial_consents(context):
+	"""Pull IYS decisions for one explicitly selected site."""
+	from platform_core.commercial_consent import sync_commercial_consents as sync
+
+	frappe.init(site=get_site(context))
+	try:
+		frappe.connect()
+		count = sync()
+		frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(f"Updated {count} consent records.")
+
+
+commands = [export_organization_memberships, sync_commercial_consents]

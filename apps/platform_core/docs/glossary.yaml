@@ -211,3 +211,7 @@
   code: plt_quota_counter
   doctype: PLT Quota Counter
   definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
+- term_tr: Ticari ileti onayı
+  code: plt_commercial_consent
+  doctype: PLT Commercial Consent
+  definition_tr: Bu kayıt alıcının ileti kanalını, kararını ve çift onay kanıtını saklar.

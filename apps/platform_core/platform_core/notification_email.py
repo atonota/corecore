@@ -167,6 +167,7 @@ class NotificationDelivery:
 	allowed_channels: tuple[str, ...]
 	delivered_channels: tuple[str, ...]
 	locale: str
+	reason_code: str | None = None
 
 
 class ChannelPreferences:
@@ -376,7 +377,9 @@ class NotificationDispatcher:
 		translate=None,
 		escape_html=None,
 		id_builder=None,
+		consent=None,
 	):
+		self._consent = consent
 		self._preferences = preferences
 		self._queue_selector = queue_selector
 		self._in_app_channel = in_app_channel
@@ -387,6 +390,18 @@ class NotificationDispatcher:
 		self._translate = translate or frappe._
 		self._escape_html = escape_html or frappe.utils.escape_html
 		self._id_builder = id_builder or message_id
+
+	def _blocked_reason(self, recipient, record, event_kind):
+		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
+			return "ACCESS_DENIED"
+		if event_kind in {"commercial", "marketing", "promotional"}:
+			if self._consent is None:
+				from platform_core.commercial_consent import CommercialConsent, provider
+
+				self._consent = CommercialConsent(frappe.db, provider)
+			if not self._consent.allows_email(recipient):
+				return "IYS_CONSENT_REQUIRED"
+		return None
 
 	def deliver(
 		self,
@@ -402,13 +417,16 @@ class NotificationDispatcher:
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
-		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
+		if reason := self._blocked_reason(recipient, record, event_kind):
+			if reason == "IYS_CONSENT_REQUIRED":
+				frappe.logger().info(reason)
 			return NotificationDelivery(
 				recipient=recipient,
 				event_key=clean_key,
 				event_type=event_kind,
 				queue=selected_queue,
 				allowed_channels=(),
+				reason_code=reason,
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
@@ -472,13 +490,16 @@ class NotificationDispatcher:
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
-		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
+		if reason := self._blocked_reason(recipient, record, event_kind):
+			if reason == "IYS_CONSENT_REQUIRED":
+				frappe.logger().info(reason)
 			return NotificationDelivery(
 				recipient=recipient,
 				event_key=clean_key,
 				event_type=event_kind,
 				queue=selected_queue,
 				allowed_channels=(),
+				reason_code=reason,
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
