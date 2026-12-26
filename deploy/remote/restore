@@ -2,6 +2,9 @@
 # Restore a backup taken by remote/backup into the release in <release folder>.
 # Usage: restore <env> <release folder> <backup folder>
 # Run only from rollback --restore-backup, with the Frappe processes stopped.
+# The identity files of a backup may be encrypted (keycloak.dump.gpg, identity-sync.sqlite3.gpg,
+# CC-P182). gpg opens them with the private key in the keyring of the person who restores. The
+# plain data flows straight into the containers and is never written to the disk of the server.
 # A backup with the Press dumps (CC-P176) also loads the Press site database and the Press Agent
 # job database. The GnuPG private key of the Press backup must be in the keyring of this user, and
 # Press Agent must be stopped. On an empty stack open the Press site first (bench new-site): the
@@ -71,6 +74,37 @@ check_part_names() {
     done
 }
 
+# identity_part <name>: print the file of one identity part, <name>.gpg before <name>. Only a file
+# that the checked list names is taken, as in backup_part.
+identity_part() {
+    local name
+    for name in "$1.gpg" "$1"; do
+        if [[ -f "$backup/$name" ]] && is_listed "./$name"; then
+            printf '%s\n' "$name"
+            return 0
+        fi
+    done
+    fail "backup $backup holds no checked file $1 or $1.gpg"
+}
+
+# identity_data <name>: write the plain data of one identity part to standard output.
+identity_data() {
+    if [[ "$1" == *.gpg ]]; then
+        gpg --batch --quiet --decrypt -- "$backup/$1"
+    else
+        cat -- "$backup/$1"
+    fi
+}
+
+# Both identity parts must open before any database changes. A missing key stops the restore here.
+keycloak_part="$(identity_part keycloak.dump)"
+sync_part="$(identity_part identity-sync.sqlite3)"
+for part in "$keycloak_part" "$sync_part"; do
+    if [[ "$part" == *.gpg ]]; then
+        gpg --batch --quiet --decrypt --output /dev/null -- "$backup/$part" ||
+            fail "backup $backup: $part could not be opened; import the private backup key first"
+    fi
+done
 # The Press dumps are checked and opened before anything changes. A damaged dump or a missing
 # key leaves every database as it is.
 press=0
@@ -144,9 +178,10 @@ for site in $sites; do
 done
 stack "$folder" exec -T keycloak-db dropdb --username keycloak --if-exists --force keycloak
 stack "$folder" exec -T keycloak-db createdb --username keycloak keycloak
-stack "$folder" exec -T keycloak-db pg_restore --username keycloak --dbname keycloak --no-owner <"$backup/keycloak.dump"
-stack "$folder" run --rm --no-deps -T --entrypoint sh identity-sync -c 'cat >/data/identity_sync.sqlite3' \
-    <"$backup/identity-sync.sqlite3"
+identity_data "$keycloak_part" |
+    stack "$folder" exec -T keycloak-db pg_restore --username keycloak --dbname keycloak --no-owner
+identity_data "$sync_part" |
+    stack "$folder" run --rm --no-deps -T --entrypoint sh identity-sync -c 'cat >/data/identity_sync.sqlite3'
 if [[ "$press" == 1 ]]; then
     stack "$folder" up --detach --wait tenant-db
     db="$(press_db_name "$folder")"

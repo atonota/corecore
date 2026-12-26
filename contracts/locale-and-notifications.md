@@ -117,8 +117,24 @@ Vergi numarası denetiminin sonucu `result` alanındadır. Üç değer vardır:
 | Değer | Anlamı | Ekran ne yapar |
 | --- | --- | --- |
 | `valid` | Servis numarayı doğruladı. | İşe devam eder. |
-| `invalid` | Servis numarayı reddetti. | "Numara yanlış" der. |
+| `invalid` | Ülke kuralı ya da servis numarayı reddetti. | "Numara yanlış" der. |
 | `unavailable` | Servis yanıt vermedi. Numara hakkında bilgi yok. | "Numara yanlış" demez. Taslağı korur. Sonra yeniden dener. |
+
+### `invalid` sonucunun iki kaynağı
+
+`invalid` sonucunu iki kaynak verir:
+
+1. Ülke kuralı numarayı reddeder. Bu durumda sunucu servisi hiç çağırmaz.
+2. Vergi servisi numarayı reddeder.
+
+Ülke kuralları şemadaki `x-tax-id-rules` bölümündedir. Kuralı olmayan ülkenin numarası doğrudan servise gider.
+
+- Türkiye (`TR`) için numara iki biçimden birine uymalıdır. Birincisi 10 haneli VKN (vergi kimlik numarası) biçimidir. İkincisi 11 haneli TCKN (T.C. kimlik numarası) biçimidir. Son haneler sağlama hanesidir. Sağlama hanesi yanlışsa sonuç `invalid` olur.
+- AB ülkesinin numarası o ülkenin KDV numarası kalıbına uymalıdır. Numaranın başındaki ülke kodu fatura ülkesinin kodu olmalıdır. Yunanistan için bu kod `EL` olur.
+- AB numarasını VIES denetler. VIES, AB'nin KDV numarası denetim servisidir. Denetleyiciyi site ayarındaki `tax_id_vies_checker` anahtarı seçer.
+- Şimdilik yalnız sahte denetleyici vardır. Değeri `fake` olur. Sahte denetleyici dışarıya istek atmaz.
+- Sahte denetleyici `tax_id_fake_vies_rejected` listesindeki numaraları reddeder. `tax_id_fake_vies_silent` listesindeki numaralara yanıt vermez. Numaralar ülke koduyla yazılır. Örneğin `DE999999999` yazılır.
+- Ayar yoksa AB numarasının sonucu `unavailable` olur.
 
 Bu sonuç vergi tutarı değildir. Vergi tutarı `contracts/tax-result.md` sözleşmesindedir. O sözleşmenin kaynak işi AJA-1756'dır.
 
