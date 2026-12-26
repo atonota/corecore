@@ -311,9 +311,6 @@ class TrialDocument:
 			if key not in {"doctype", "name", "modified"}
 		}
 
-	def is_new(self) -> bool:
-		return self._is_local
-
 	def get(self, key: str, default=None):
 		if key == "__islocal":
 			return self._is_local

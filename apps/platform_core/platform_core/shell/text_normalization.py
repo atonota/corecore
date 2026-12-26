@@ -511,9 +511,11 @@ class UnnormalizedTextCounter:
 			is_single, text_fields = self._scan_source.text_fields_of(current_doctype)
 			if not text_fields:
 				continue
-			counts_by_field: dict[str, int] = {fieldname: 0 for fieldname, _ in text_fields}
+			counts_by_field: dict[str, int] = {
+				fieldname: 0 for fieldname, _unused_fieldtype in text_fields
+			}
 			affected_records = 0
-			fieldnames = [fieldname for fieldname, _ in text_fields]
+			fieldnames = [fieldname for fieldname, _unused_fieldtype in text_fields]
 			for _record_name, stored_row in self._scan_source.iter_records(
 				current_doctype,
 				fieldnames,
