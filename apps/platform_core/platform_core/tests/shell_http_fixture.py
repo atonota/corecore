@@ -13,6 +13,8 @@ from urllib.parse import urlencode
 
 import frappe
 
+from platform_core.company_rate_limit import KEY_PREFIX as COMPANY_COUNTER_PREFIX
+
 SITE = "test-shell.localhost"
 DOCTYPE = "Kabuk Test Record"
 CHILD_DOCTYPE = "Shell Test Child"
@@ -256,6 +258,12 @@ class ShellHTTPFixture(unittest.TestCase):
 		cls.reader_sid = cls.login(READER)
 		cls.privileged_sid = cls.login(PRIVILEGED)
 		cls.desk_sid = cls.login(DESK)
+
+	def setUp(self):
+		super().setUp()
+		# CC-P199: every test starts with empty company counters, so many test requests
+		# in one minute do not reach a company limit that belongs to another test.
+		frappe.cache.delete_keys(f"{COMPANY_COUNTER_PREFIX}:")
 
 	@classmethod
 	def request(cls, path, sid=None, method="GET", data=None, headers=None, *, response_header_type=dict):
