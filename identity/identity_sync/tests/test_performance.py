@@ -61,6 +61,7 @@ class MeasurementTest(unittest.TestCase):
                 "POST /v1/linked-accounts/unlink": ("write", 1000),
                 "POST /v1/recovery-key-removals": ("write", 1000),
                 "POST /v1/account-deletions": ("write", 1000),
+                "GET /v1/deletion-outcomes": ("read", 500),
                 "POST /v1/trial-signups": ("write", 1000),
             },
         )

@@ -106,6 +106,9 @@ CUSTOMER_METHODS = (
 	# CC-70: the same team owner or admin reads the steps of the own request.
 	"press_tr.api.site_setup.company_site_progress",
 	"press_tr.renewal.stop_renewal",
+	# CC-P173: a team owner or admin starts a plan payment and reads its status.
+	"press_tr.api.billing.start_plan_checkout",
+	"press_tr.api.billing.get_checkout_status",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -133,6 +136,9 @@ PUBLIC_NAMES = {
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
+	# CC-P173: both are in CUSTOMER_METHODS.
+	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
+	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
 }
 
 

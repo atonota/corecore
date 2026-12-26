@@ -242,6 +242,9 @@ class _Bench:
         body = {"email": f"{self.fresh('trial')}@example.test", "request_id": self.fresh("trial-request")}
         return self.call("POST", "/v1/trial-signups", body, PRESS)
 
+    def list_deletion_outcomes(self) -> Callable[[], int]:
+        return self.call("GET", "/v1/deletion-outcomes?team=tenant1", None, PRESS)
+
     def preview_reconcile(self) -> Callable[[], int]:
         return self.call("POST", "/v1/reconcile", {"dry_run": True}, OPERATOR)
 
@@ -375,7 +378,7 @@ def run(
     write_limit_ms: float = WRITE_LIMIT_MS,
 ) -> dict[str, object]:
     # Every row costs samples + concurrency requests. A row with an execute form costs a preview too.
-    bench = _Bench(users, requests_needed=20 * (samples + concurrency))
+    bench = _Bench(users, requests_needed=25 * (samples + concurrency))
     try:
         store = bench.stack.app.store
         plan: list[tuple[str, str, Callable[[], Callable[[], int]]]] = [
@@ -385,6 +388,7 @@ def run(
             ("POST /v1/invitations (preview)", "read", bench.preview_invitation),
             ("GET /v1/login-providers", "read", bench.login_providers),
             ("POST /v1/linked-accounts", "read", bench.linked_accounts),
+            ("GET /v1/deletion-outcomes", "read", bench.list_deletion_outcomes),
         ]
         rows = [{"endpoint": name, "kind": kind, **_measure(prepare, samples, concurrency)} for name, kind, prepare in plan]
         # The two list endpoints and the replay preview are measured on a filled queue and journal.

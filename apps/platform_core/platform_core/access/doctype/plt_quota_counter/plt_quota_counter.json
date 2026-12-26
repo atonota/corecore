@@ -1,0 +1,37 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 09:00:00.000000",
+ "description": "Internal durable quota counter that changes what this site pays. The row name is a digest of the counter key.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "counter_key",
+  "used"
+ ],
+ "fields": [
+  {
+   "description": "Quota key of the counter: site, application, metric and, when present, billing period.",
+   "fieldname": "counter_key",
+   "fieldtype": "Small Text",
+   "label": "Counter Key",
+   "read_only": 1
+  },
+  {
+   "description": "Units reserved under the counter key.",
+   "fieldname": "used",
+   "fieldtype": "Long Int",
+   "label": "Used Units",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access",
+ "name": "PLT Quota Counter",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -196,6 +196,8 @@ Mutabakat hedeflerin kullanıcı listesini `list_identities` ucundan okur:
 - Servis bütün sayfaları okur. Farkları ancak son sayfadan sonra hesaplar.
 - Yanıt beklenen biçimde değilse ya da sayfalama bitmiyorsa servis hata verir. Yarım listeden sonuç çıkarmaz.
 - Keycloak'ta silinen hesabın farkı `job_id` taşır. Hesabın ham kimliği yanıtta yer almaz.
+- Press satırı `email` ve `organization_ids` alanlarını taşır (CC-P184). Servis bu alanlarla e-posta farkını ve fazla takım üyeliğini bulur.
+- Satırda bu alanlardan biri yoksa servis o farkı karşılaştırmaz.
 
 ## Yarıda kalan iş
 
@@ -480,6 +482,7 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | `POST /v1/linked-accounts/unlink` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/recovery-key-removals` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/trial-signups` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
+| `GET /v1/deletion-outcomes` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/account-deletions` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/events` | 401 | 401 | 401 | 401 | 401 | 401 | 202, imzayla |
 | `GET /healthz` | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
@@ -690,5 +693,4 @@ Bu sonuç bütün servislerin birlikte canlı çalıştığını göstermez.
 Bu maddeler bilerek bırakılan eksiklerdir. Her biri bir teknik borçtur. `BORC(mvp)` işareti, eksiğin MVP seviyesini tamamlamayı engellediğini gösterir.
 
 - `BORC(mvp)`: Servis canlı Keycloak, Press ve kiracıyla birlikte denenmedi. Gerçek Keycloak eklentisinin olay gönderimi ayrıca doğrulandı. Etki: Sahte hedeflerin kaçırdığı bir uyumsuzluk üretimde ortaya çıkabilir. Sorumlu: integration-e2e işi. Kapanma koşulu: Uçtan uca test gerçek servislerle geçer.
-- `BORC(mvp)`: `list_identities` satırı e-posta ve takım taşımaz. Etki: Mutabakat, var olan kaydın e-posta farkını ve fazla takım üyeliğini göremez. Sorumlu: orkestratör. Kapanma koşulu: Bu iki farkın nasıl bulunacağı sözleşmeye yazılır ya da farklar kapsam dışı sayılır.
 - `BORC(mvp)`: Bu servisin testleri ve biçim denetimi CI'da koşmaz. Etki: Bozulma yalnız elle çalıştırılan testte görülür. Sorumlu: DevOps sorumlusu. Kapanma koşulu: CI bu klasörün testlerini her değişiklikte koşar.

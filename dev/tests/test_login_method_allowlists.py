@@ -124,6 +124,8 @@ EXPECTED = {
     # Corporate provider exceptions. System Manager only.
     "platform_core.identity.enterprise_membership.approve_exception": ADMIN,
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,
+    # CC-P183: the operator reads the active memberships for the comparison command.
+    "platform_core.identity.enterprise_sync.active_memberships": ADMIN,
     **{f"platform_core.identity.login_policy.{name}": CLOSED for name in LOCAL_SIGN_IN_WRAPPERS},
     # Press sign-in and account.
     "press_tr.api.auth.get_login_url": GUEST,
@@ -150,6 +152,9 @@ EXPECTED = {
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
+    # CC-P173: a team owner or admin starts a plan payment and reads its status.
+    "press_tr.api.billing.start_plan_checkout": PANEL,
+    "press_tr.api.billing.get_checkout_status": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,

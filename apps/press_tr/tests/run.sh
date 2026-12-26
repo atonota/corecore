@@ -27,6 +27,8 @@ python3.14 -B -m unittest discover -s dev/press
 docker --context "$press_context" cp "$repo_app/press_tr/." "$container:$container_app/press_tr/"
 docker --context "$press_context" cp "$repo_app/tests/." "$container:$container_app/tests/"
 docker --context "$press_context" cp contracts/press_tr.openapi.yaml "$container:$container_app/tests/"
+# CC-P184 reads Press with the identity-sync client and compares with its reconcile code.
+docker --context "$press_context" cp identity/identity_sync/identity_sync "$container:$container_app/tests/"
 docker --context "$press_context" exec -i -e PRESS_TEST_PORT -e PRESS_TEST_PANEL_URL \
     -e PRESS_TEST_MEASURE_ANONYMIZATION "$container" bash -s <<'BENCH'
 set -eu

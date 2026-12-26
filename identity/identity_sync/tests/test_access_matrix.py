@@ -60,6 +60,7 @@ class Row:
     right_status: int
     wrong_azp: str
     other_tenant: int | None = 403
+    query: str = ""
 
 
 ROWS = (
@@ -81,6 +82,8 @@ ROWS = (
     Row("recovery key removal", "POST", "/v1/recovery-key-removals", None, PRESS, 200, SITE, 403),
     # G-79: Press asks for a trial account. The fake directory finds no user, so the service opens one.
     Row("trial signup", "POST", "/v1/trial-signups", {"email": "ayse@example.test", "request_id": "trial-1"}, PRESS, 200, SITE, 403),
+    # CC-P185: Press reads completed deletion outcomes of one company team.
+    Row("deletion outcomes", "GET", "/v1/deletion-outcomes", None, PRESS, 200, SITE, 403, query="?team=tenant1"),
     # Last: the right client of this row deletes the sample user that the rows above read.
     Row("account deletion", "POST", "/v1/account-deletions", None, PRESS, 200, SITE, 403),
 )
@@ -139,7 +142,9 @@ class MatrixCase(unittest.TestCase):
         all_headers = {"Content-Type": "application/json", **(headers or {})}
         if authorization is not None:
             all_headers["Authorization"] = authorization
-        request = urllib.request.Request(self.base + row.path, data=self.body_of(row), method=row.method, headers=all_headers)
+        request = urllib.request.Request(
+            self.base + row.path + row.query, data=self.body_of(row), method=row.method, headers=all_headers
+        )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return response.status

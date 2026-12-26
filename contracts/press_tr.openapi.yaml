@@ -213,6 +213,151 @@ paths:
           description: Notification request limit reached.
         "503":
           description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
+  /api/method/press_tr.api.billing.start_plan_checkout:
+    post:
+      x-frappe-original: [billing.start_plan_checkout]
+      operationId: startPlanCheckout
+      summary: Start the card payment of one paid plan for your team.
+      description: The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [plan]
+              properties:
+                plan:
+                  type: string
+                  description: The name of an open, paid self service Site Plan, for example press-tr-starter.
+                details:
+                  type: object
+                  description: The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.
+                  properties:
+                    buyer:
+                      type: object
+                    shippingAddress:
+                      type: object
+                    billingAddress:
+                      type: object
+                    callbackUrl:
+                      type: string
+                      format: uri
+                amount:
+                  description: Ignored. Press always uses the price of the Site Plan record.
+      responses:
+        "200":
+          description: The iyzico payment form of this request number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [conversation_id, token, payment_page_url, status]
+                    properties:
+                      conversation_id:
+                        type: string
+                        description: The name of the payment record. get_checkout_status reads it.
+                      token:
+                        type: string
+                        description: The iyzico form token.
+                      payment_page_url:
+                        type: [string, "null"]
+                        format: uri
+                        description: The iyzico page that asks for the card.
+                      status:
+                        type: string
+                        enum: [Pending, SUCCESS, Failed, Review]
+        "400":
+          description: The Idempotency-Key header is missing or is not a lowercase UUID 4.
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "409":
+          description: Another request with the same number is asking iyzico for the form now. Send the same number again a little later.
+        "422":
+          description: The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.
+        "429":
+          description: The user reached the payment start limit. Press opened no payment.
+        "503":
+          description: Card payment is not set up, or iyzico is not available. Send the same number again.
+  /api/method/press_tr.api.billing.get_checkout_status:
+    post:
+      x-frappe-original: [billing.checkout_status]
+      operationId: getCheckoutStatus
+      summary: Read the last state of one payment of your team.
+      description: The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [conversation_id]
+              properties:
+                conversation_id:
+                  type: string
+                  description: The conversation_id that start_plan_checkout returned.
+      responses:
+        "200":
+          description: The stored state of the payment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [conversation_id, status, plan, amount, currency]
+                    properties:
+                      conversation_id:
+                        type: string
+                      status:
+                        type: string
+                        enum: [Pending, SUCCESS, Failed, Review]
+                      plan:
+                        type: [string, "null"]
+                      amount:
+                        type: string
+                        pattern: "^[0-9]+\\.[0-9]{2}$"
+                      currency:
+                        type: string
+                        enum: [TRY]
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "404":
+          description: The team has no payment with this conversation_id.
+        "429":
+          description: The user reached the status read limit.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
@@ -414,7 +559,7 @@ paths:
     get:
       operationId: listIdentities
       summary: List Press identities for reconciliation.
-      description: Lists identities for the configured issuer in subject order. Anonymous deletion records are omitted.
+      description: Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.
       security:
         - identitySync: []
       parameters:
@@ -453,7 +598,7 @@ paths:
                         items:
                           type: object
                           additionalProperties: false
-                          required: [issuer, subject, enabled]
+                          required: [issuer, subject, enabled, email, organization_ids]
                           properties:
                             issuer:
                               type: string
@@ -461,6 +606,15 @@ paths:
                               type: string
                             enabled:
                               type: boolean
+                            email:
+                              type: string
+                              description: E-mail of the linked Press user. Empty when the link names no user.
+                            organization_ids:
+                              type: array
+                              uniqueItems: true
+                              description: Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.
+                              items:
+                                type: string
                       has_next_page:
                         type: boolean
         "400":
@@ -1088,7 +1242,7 @@ paths:
                 secret_key: {type: string, writeOnly: true}
       responses:
         "200":
-          description: Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.
+          description: Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.
         "401":
           description: Press did not accept the subscription key.
   /api/method/press_tr.api.site_setup.request_company_site:
