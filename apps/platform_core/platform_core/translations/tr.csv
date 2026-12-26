@@ -1588,3 +1588,5 @@ PLT Subprocessor List,Alt İşleyen Listesi,
 List Version,Liste Sürümü,PLT Subprocessor List
 Published At,Yayım Zamanı,PLT Subprocessor List
 Sub-processors,Alt İşleyenler,PLT Subprocessor List
+Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
+Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
