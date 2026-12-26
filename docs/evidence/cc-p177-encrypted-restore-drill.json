@@ -1,0 +1,278 @@
+{
+  "task": "CC-P177",
+  "stack": "local",
+  "note": "Local trial only. No server was touched. The reports hold key versions, never a key.",
+  "CC-P177-A": {
+    "requirement": "G-37",
+    "kind": "restore-drill",
+    "format": 4,
+    "stack": "local",
+    "started_at": "2026-12-25T22:03:00+00:00",
+    "source_site": "test-cc-p177.localhost",
+    "drill_site": "restore-drill-02d91857c3596576ef977e1bcd72cbe4.localhost",
+    "parts": [
+      "database",
+      "public",
+      "private"
+    ],
+    "checks": {
+      "target": {
+        "site": "restore-drill-02d91857c3596576ef977e1bcd72cbe4.localhost",
+        "exists": false,
+        "records": {},
+        "empty": true
+      },
+      "marker_restored": true,
+      "counts": {
+        "DocType": [
+          352,
+          352
+        ],
+        "User": [
+          4,
+          4
+        ],
+        "Note": [
+          1,
+          1
+        ],
+        "File": [
+          4,
+          4
+        ]
+      },
+      "attachment": {
+        "file_name": "restore-attachment-02d91857c3596576ef977e1bcd72cbe4.txt",
+        "source_sha256": "3806cb07388d7d99fb7b82c6bd733cf545c1000e2035ddaad9f7b90b1c863c74",
+        "restored": true,
+        "restored_sha256": "3806cb07388d7d99fb7b82c6bd733cf545c1000e2035ddaad9f7b90b1c863c74",
+        "matches": true
+      },
+      "file_access": {
+        "expected_sha256": "e0979bc7062edff6b2759c021ac1197981e5679ddadc5c1d2c79ea68e45360c7",
+        "source": {
+          "reader": {
+            "allowed": true,
+            "sha256": "e0979bc7062edff6b2759c021ac1197981e5679ddadc5c1d2c79ea68e45360c7"
+          },
+          "outsider": {
+            "allowed": false
+          }
+        },
+        "restored": {
+          "reader": {
+            "allowed": true,
+            "sha256": "e0979bc7062edff6b2759c021ac1197981e5679ddadc5c1d2c79ea68e45360c7"
+          },
+          "outsider": {
+            "allowed": false
+          }
+        }
+      },
+      "encryption": {
+        "encrypted": true,
+        "key_version": "k2",
+        "opened": [
+          "database",
+          "public",
+          "private"
+        ]
+      }
+    },
+    "recovery": {
+      "started_at": "2026-12-25T22:08:22.129439+00:00",
+      "ready_at": "2026-12-25T22:09:55.483298+00:00",
+      "target_seconds": 300,
+      "elapsed_seconds": 93.353859,
+      "difference_seconds": -206.646141,
+      "remaining_seconds": 206.646141,
+      "integrity_verified": true,
+      "target_met": true
+    },
+    "cleanup": {
+      "drill_site_dropped": true,
+      "backup_removed": false,
+      "marker_removed": true,
+      "file_removed": true,
+      "members_removed": true
+    },
+    "error": null,
+    "kept_backup": "/home/frappe/frappe-bench/sites/restore-drill/02d91857c3596576ef977e1bcd72cbe4",
+    "finished_at": "2026-12-25T22:10:38+00:00",
+    "status": "pass"
+  },
+  "CC-P177-B": {
+    "key_change": "After CC-P177-A the backup key of the site changed from version k2 to k3. The keyring kept k2 beside k3 and named k3 as current.",
+    "report": {
+      "requirement": "G-37",
+      "kind": "restore-drill-from-backup",
+      "format": 4,
+      "stack": "local",
+      "started_at": "2026-12-25T22:10:39+00:00",
+      "source_site": "test-cc-p177.localhost",
+      "drill_site": "restore-drill-02d91857c3596576ef977e1bcd72cbe4.localhost",
+      "parts": [
+        "database",
+        "public",
+        "private"
+      ],
+      "checks": {
+        "target": {
+          "site": "restore-drill-02d91857c3596576ef977e1bcd72cbe4.localhost",
+          "exists": false,
+          "records": {},
+          "empty": true
+        },
+        "marker_restored": true,
+        "counts": {
+          "DocType": [
+            352,
+            352
+          ],
+          "User": [
+            4,
+            4
+          ],
+          "Note": [
+            1,
+            1
+          ],
+          "File": [
+            4,
+            4
+          ]
+        },
+        "attachment": {
+          "file_name": "restore-attachment-02d91857c3596576ef977e1bcd72cbe4.txt",
+          "source_sha256": "3806cb07388d7d99fb7b82c6bd733cf545c1000e2035ddaad9f7b90b1c863c74",
+          "restored": true,
+          "restored_sha256": "3806cb07388d7d99fb7b82c6bd733cf545c1000e2035ddaad9f7b90b1c863c74",
+          "matches": true
+        },
+        "file_access": {
+          "expected_sha256": "e0979bc7062edff6b2759c021ac1197981e5679ddadc5c1d2c79ea68e45360c7",
+          "source": {
+            "reader": {
+              "allowed": true,
+              "sha256": "e0979bc7062edff6b2759c021ac1197981e5679ddadc5c1d2c79ea68e45360c7"
+            },
+            "outsider": {
+              "allowed": false
+            }
+          },
+          "restored": {
+            "reader": {
+              "allowed": true,
+              "sha256": "e0979bc7062edff6b2759c021ac1197981e5679ddadc5c1d2c79ea68e45360c7"
+            },
+            "outsider": {
+              "allowed": false
+            }
+          }
+        },
+        "encryption": {
+          "encrypted": true,
+          "key_version": "k2",
+          "opened": [
+            "database",
+            "public",
+            "private"
+          ]
+        }
+      },
+      "recovery": {
+        "started_at": "2026-12-25T22:10:41.466370+00:00",
+        "ready_at": "2026-12-25T22:11:17.921478+00:00",
+        "target_seconds": 300,
+        "elapsed_seconds": 36.455108,
+        "difference_seconds": -263.544892,
+        "remaining_seconds": 263.544892,
+        "integrity_verified": true,
+        "target_met": true
+      },
+      "cleanup": {
+        "drill_site_dropped": true,
+        "backup_removed": true,
+        "marker_removed": true,
+        "file_removed": true,
+        "members_removed": true
+      },
+      "error": null,
+      "backup": "/home/frappe/frappe-bench/sites/restore-drill/02d91857c3596576ef977e1bcd72cbe4",
+      "finished_at": "2026-12-25T22:11:20+00:00",
+      "status": "pass"
+    }
+  },
+  "CC-P177-C": {
+    "wrong_key": "The keyring named version k9, a random key that the site never used.",
+    "report": {
+      "requirement": "G-37",
+      "kind": "restore-drill",
+      "format": 4,
+      "stack": "local",
+      "started_at": "2026-12-25T21:52:07+00:00",
+      "source_site": "test-cc-p177.localhost",
+      "drill_site": "restore-drill-6f8a7c5dabec2bf9c095ac88188e67c0.localhost",
+      "parts": [
+        "database",
+        "public",
+        "private"
+      ],
+      "checks": {
+        "target": {
+          "site": "restore-drill-6f8a7c5dabec2bf9c095ac88188e67c0.localhost",
+          "exists": false,
+          "records": {},
+          "empty": true
+        },
+        "marker_restored": false,
+        "counts": {},
+        "attachment": {
+          "file_name": "restore-attachment-6f8a7c5dabec2bf9c095ac88188e67c0.txt",
+          "source_sha256": "88945ca0f2f8848dce565792d72882af492edd54f35d00bff428bde7b832e562",
+          "restored": false,
+          "restored_sha256": null,
+          "matches": false
+        },
+        "file_access": {
+          "expected_sha256": "00ac5af6e6d0ebbe27bc304ddc5ea96d9e10cd635c9773e812ad259b62b3762b",
+          "source": {
+            "reader": {
+              "allowed": true,
+              "sha256": "00ac5af6e6d0ebbe27bc304ddc5ea96d9e10cd635c9773e812ad259b62b3762b"
+            },
+            "outsider": {
+              "allowed": false
+            }
+          },
+          "restored": {}
+        },
+        "encryption": {
+          "encrypted": true,
+          "key_version": "k9",
+          "opened": []
+        }
+      },
+      "recovery": {
+        "started_at": "2026-12-25T21:57:51.605276+00:00",
+        "ready_at": null,
+        "target_seconds": 300,
+        "elapsed_seconds": null,
+        "difference_seconds": null,
+        "remaining_seconds": null,
+        "integrity_verified": false,
+        "target_met": false
+      },
+      "cleanup": {
+        "drill_site_dropped": true,
+        "backup_removed": true,
+        "marker_removed": true,
+        "file_removed": true,
+        "members_removed": true
+      },
+      "error": "The database part does not open with key version k9. The key is wrong or the part is damaged",
+      "finished_at": "2026-12-25T22:02:38+00:00",
+      "status": "fail"
+    }
+  }
+}

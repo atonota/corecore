@@ -130,6 +130,12 @@ class FakeFrappe:
 				elif operator == "<":
 					if actual is None or not actual < operand:
 						return False
+				elif operator == "<=":
+					if actual is None or not actual <= operand:
+						return False
+				elif operator == ">=":
+					if actual is None or not actual >= operand:
+						return False
 				else:
 					raise AssertionError(f"filter operator {operator} is not faked")
 			elif actual != expected:

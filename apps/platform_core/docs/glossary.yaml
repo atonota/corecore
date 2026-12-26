@@ -195,3 +195,19 @@
   code: plt_subscription_period
   doctype: PLT Subscription Period
   definition_tr: Bu kayıt sağlayıcının doğruladığı dönemin kimliğini ve bitişini saklar.
+- term_tr: Vergi faturası
+  code: plt_tax_invoice
+  doctype: PLT Tax Invoice
+  definition_tr: Bu kayıt kesilen faturanın değişmez numarasını, tutarını ve donmuş kopyasını saklar.
+- term_tr: Vergi iadesi
+  code: plt_tax_refund
+  doctype: PLT Tax Refund
+  definition_tr: Bu kayıt fatura satırı iadesinin tekil anahtarını ve muhasebe tutarlarını saklar.
+- term_tr: Abonelik iadesi
+  code: plt_subscription_refund
+  doctype: PLT Subscription Refund
+  definition_tr: Bu kayıt abonelik ödemesine bağlı iade tutarını ve kalan bakiyeyi saklar.
+- term_tr: Kota sayacı
+  code: plt_quota_counter
+  doctype: PLT Quota Counter
+  definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.
