@@ -105,7 +105,7 @@ LANGUAGE_NAMES = {
 	"en": {"tr": "Turkish", "en": "English", "de": "German"},
 	"de": {"tr": "Türkisch", "en": "Englisch", "de": "Deutsch"},
 }
-# The legal sentence needs the predicate form in Turkish. Example: "Türkçedir".
+# The Turkish legal sentence needs the predicate form of the language name.
 LEGAL_NAMES = {
 	"tr": {"tr": "Türkçedir", "en": "İngilizcedir", "de": "Almancadır"},
 	"en": LANGUAGE_NAMES["en"],

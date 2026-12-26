@@ -64,7 +64,8 @@ def _site_frappe(tenant_language, site_config, sender_language="tr"):
 
 	def get_single_value(doctype, field):
 		reads.append((doctype, field))
-		assert (doctype, field) == ("System Settings", "language")
+		if (doctype, field) != ("System Settings", "language"):
+			raise AssertionError(f"unexpected setting {doctype}.{field}")
 		return tenant_language
 
 	def get_value(doctype, name, field):
