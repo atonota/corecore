@@ -139,6 +139,43 @@
           }
         }
       ]
+    },
+    {
+      "name": "site_setup",
+      "rules": [
+        {
+          "alert": "SiteSetupFailed",
+          "expr": "delta(press_tr_site_setup_requests{status=\"Failed\"}[1h]) > 0",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "A company site setup failed in the last hour on {{ $labels.instance }}.",
+            "description": "The Failed count of PTR Site Setup Request grew. The metric names no team or company (CC-P195).",
+            "runbook_url": "deploy/runbooks/alerts.md#sitesetupfailed"
+          }
+        },
+        {
+          "alert": "SiteSetupStalled",
+          "expr": "press_tr_site_setup_oldest_open_age_seconds > 1800",
+          "for": "5m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "A company site setup has been Processing for more than 30 minutes on {{ $labels.instance }}.",
+            "description": "The oldest open PTR Site Setup Request is older than 30 minutes. The setup stopped midway or runs too long (CC-P195).",
+            "runbook_url": "deploy/runbooks/alerts.md#sitesetupstalled"
+          }
+        },
+        {
+          "alert": "SiteSetupMetricsMissing",
+          "expr": "absent(press_tr_site_setup_oldest_open_age_seconds)",
+          "for": "15m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "Prometheus reads no site setup metrics from Press.",
+            "description": "The scrape of press_tr.api.site_setup.site_setup_metrics fails, so failed setups stay unseen (CC-P195).",
+            "runbook_url": "deploy/runbooks/alerts.md#sitesetupmetricsmissing"
+          }
+        }
+      ]
     }
   ]
 }
