@@ -77,7 +77,7 @@ def clean_purposes(preferences: Any) -> dict[str, bool]:
 		_refuse(_("Send the consent choices as an object.", context=CONTEXT))
 	if set(preferences) - set(PURPOSES):
 		_refuse(_("A consent purpose is not known.", context=CONTEXT))
-	if any(not isinstance(value, bool) for value in preferences.values()):
+	if any(not isinstance(choice, bool) for choice in preferences.values()):
 		_refuse(_("A consent choice must be true or false.", context=CONTEXT))
 	return {purpose: preferences.get(purpose, False) for purpose in PURPOSES}
 
@@ -103,13 +103,13 @@ def clean_event(event: Any) -> dict[str, Any]:
 	properties = event.get("properties", {})
 	if not isinstance(properties, dict) or len(properties) > MAX_EVENT_PROPERTIES:
 		_refuse(_("The measurement event is not valid.", context=CONTEXT))
-	for key, value in properties.items():
+	for property_name, property_content in properties.items():
 		plain = (
-			value is None
-			or isinstance(value, (bool, int, float))
-			or (isinstance(value, str) and len(value) <= MAX_PROPERTY_TEXT)
+			property_content is None
+			or isinstance(property_content, (bool, int, float))
+			or (isinstance(property_content, str) and len(property_content) <= MAX_PROPERTY_TEXT)
 		)
-		if not isinstance(key, str) or not EVENT_NAME.match(key) or not plain:
+		if not isinstance(property_name, str) or not EVENT_NAME.match(property_name) or not plain:
 			_refuse(_("The measurement event is not valid.", context=CONTEXT))
 	cleaned: dict[str, Any] = {"name": name}
 	if "properties" in event:
@@ -138,8 +138,8 @@ class FrappeConsentStore:
 	def write(self, name: str | None, values: dict[str, Any]) -> dict[str, Any]:
 		if name:
 			document = self._runtime.get_doc(DOCTYPE, name)
-			for field, value in values.items():
-				setattr(document, field, value)
+			for field, field_content in values.items():
+				setattr(document, field, field_content)
 			# ignore-permissions: visitors have no role; the record was found by the session user or by the visitor's own random id.
 			document.save(ignore_permissions=True)
 		else:

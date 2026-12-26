@@ -123,7 +123,11 @@ class StoredDoc(SimpleNamespace):
 		table[self.name] = self.fields()
 
 	def fields(self) -> dict:
-		return {key: value for key, value in self.__dict__.items() if not key.startswith("_")}
+		return {
+			attribute: content
+			for attribute, content in self.__dict__.items()
+			if not attribute.startswith("_")
+		}
 
 
 class ConsentSite:
