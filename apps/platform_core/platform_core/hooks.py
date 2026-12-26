@@ -83,6 +83,8 @@ override_whitelisted_methods = {
 	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
 	# CC-191: a member marks only their own notification as read.
 	"frappe.desk.doctype.notification_log.notification_log.mark_as_read": "platform_core.notification_inbox.mark_as_read",
+	# CC-P244: "mark all as read" marks only the signed-in member's rows and returns the new count.
+	"frappe.desk.doctype.notification_log.notification_log.mark_all_as_read": "platform_core.notification_inbox.mark_all_as_read",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
