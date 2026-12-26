@@ -27,6 +27,7 @@ from press_tr.api.test_auth import AuthAccessTests
 from press_tr.api.test_deletion_history import DeletionHistoryAccessTests
 from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
+from press_tr.api.test_ops import OpsAccessTests
 from press_tr.api.test_retention import RetentionAccessTests
 from press_tr.api.test_site_setup import SiteSetupAccessTests
 from press_tr.api.test_support import SupportAccessTests
@@ -53,6 +54,7 @@ class IdentityHttpTest(
 	IdentityAccessTests,
 	MaintenanceAccessTests,
 	McpAccessTests,
+	OpsAccessTests,
 	PanelSettingsAccessTests,
 	PricingAccessTests,
 	RetentionAccessTests,
