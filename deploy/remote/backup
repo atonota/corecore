@@ -49,11 +49,19 @@ with open("/tmp/backup.sqlite3", "rb") as data:
 } >&2
 
 # Offsite copy: rclone remote from $ATONOTA_ETC/<env>/offsite.env (Hetzner Object Storage).
+offsite_checked=0
 if [[ -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
     load_host_env "$ATONOTA_ETC/$env/offsite.env"
     rclone copy --immutable "$out" "${ATONOTA_OFFSITE_REMOTE:?}/$env/$stamp" >&2
     rclone check "$out" "$ATONOTA_OFFSITE_REMOTE/$env/$stamp" >&2
+    offsite_checked=1
 elif [[ "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 ]]; then
     fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
+fi
+if [[ -n "${ATONOTA_TEXTFILE_COLLECTOR_DIR:-}" ]]; then
+    write_backup_metric backup "$env"
+    if [[ "$offsite_checked" == 1 ]]; then
+        write_backup_metric offsite_backup "$env"
+    fi
 fi
 printf '%s\n' "$out"

@@ -109,6 +109,36 @@
       "name": "backups",
       "rules": [
         {
+          "alert": "BackupMetricAbsent",
+          "expr": "absent(platform_backup_last_success_timestamp_seconds{env=\"alpha\"}) or absent(platform_backup_last_success_timestamp_seconds{env=\"beta\"}) or absent(platform_backup_last_success_timestamp_seconds{env=\"rc\"}) or absent(platform_backup_last_success_timestamp_seconds{env=\"prod\"})",
+          "labels": {"severity": "critical"},
+          "annotations": {
+            "summary": "{{ $labels.env }} has no local backup timestamp.",
+            "description": "Check the local backup and the node exporter textfile collector.",
+            "runbook_url": "deploy/runbooks/backup.md"
+          }
+        },
+        {
+          "alert": "OffsiteBackupMetricAbsent",
+          "expr": "absent(platform_offsite_backup_last_success_timestamp_seconds{env=\"rc\"}) or absent(platform_offsite_backup_last_success_timestamp_seconds{env=\"prod\"})",
+          "labels": {"severity": "critical"},
+          "annotations": {
+            "summary": "{{ $labels.env }} has no verified offsite backup timestamp.",
+            "description": "Check the verified offsite backup and the node exporter textfile collector.",
+            "runbook_url": "deploy/runbooks/backup.md"
+          }
+        },
+        {
+          "alert": "IdentityBackupMissing",
+          "expr": "time() - platform_identity_backup_last_success_timestamp_seconds > 26 * 3600 or absent(platform_identity_backup_last_success_timestamp_seconds)",
+          "labels": {"severity": "critical"},
+          "annotations": {
+            "summary": "The identity backup timestamp is missing or older than 26 hours.",
+            "description": "Check the identity backup and the node exporter textfile collector.",
+            "runbook_url": "deploy/runbooks/backup.md"
+          }
+        },
+        {
           "alert": "BackupMissing",
           "expr": "time() - platform_backup_last_success_timestamp_seconds > 26 * 3600",
           "labels": {"severity": "critical"},
