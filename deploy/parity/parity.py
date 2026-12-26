@@ -50,7 +50,7 @@ LOCAL_TAG = os.environ.get("PARITY_LOCAL_TAG") or "fs-parity-tenant:local"
 # identity services wait for their own work (README.md, "Eksikler").
 STACK_SERVICES = [
     "tenant-db", "tenant-redis-cache", "tenant-redis-queue",
-    "tenant-web", "tenant-socket", "tenant-worker", "tenant-frontend",
+    "tenant-web", "tenant-socket", "tenant-worker", "tenant-worker-long", "tenant-frontend",
 ]
 EXTRA_SERVICES = ["caddy", "mailpit"]
 # sites/apps.txt of the tenant image, in install order (images/tenant.Dockerfile).

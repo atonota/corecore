@@ -6,10 +6,12 @@ Never write secrets to the repository, logs, or error messages.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from identity_sync.deletion_ledger import default_ledger_path
 from identity_sync.mapping import Tenant, browser_client_id, service_client_id
 
 PREFIX = "IDENTITY_SYNC_"
@@ -43,6 +45,7 @@ class Settings:
     tenants: tuple[Tenant, ...] = ()
     webhook_secret: str = field(default="", repr=False)
     db_path: str = ":memory:"
+    deletion_ledger_path: str = ""
     # Scope of the Admin API token (docs/sozlesmeler.md, section 2). The service account's
     # Keycloak roles reach only a token requested with this scope.
     admin_scope: str = DEFAULT_ADMIN_SCOPE
@@ -112,6 +115,12 @@ class Settings:
     @property
     def jwks_url(self) -> str:
         return f"{self.keycloak_base_url}/realms/{self.realm}/protocol/openid-connect/certs"
+
+    @property
+    def resolved_ledger_path(self) -> str:
+        if self.deletion_ledger_path:
+            return self.deletion_ledger_path
+        return default_ledger_path(self.db_path)
 
 
 def _url(name: str, value: str) -> str:
@@ -228,6 +237,20 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         raise ConfigError(f"{PREFIX}DIGEST_KEY must be at least {MIN_DIGEST_KEY_LENGTH} characters long")
     internal = get("KEYCLOAK_INTERNAL_URL")
     trial_redirect = get("TRIAL_REDIRECT_URI")
+    db_setting = get("DB")
+    raw_ledger = get("DELETION_LEDGER").strip()
+    ledger_setting = raw_ledger or default_ledger_path(db_setting)
+    if db_setting != ":memory:" and ledger_setting != ":memory:":
+        normalized_db = os.path.abspath(db_setting)
+        normalized_ledger = os.path.abspath(ledger_setting)
+        forbidden_ledger_paths = {
+            normalized_db,
+            f"{normalized_db}-wal",
+            f"{normalized_db}-shm",
+            f"{normalized_db}.lock",
+        }
+        if normalized_ledger in forbidden_ledger_paths:
+            raise ConfigError(f"{PREFIX}DELETION_LEDGER must be a separate file outside {PREFIX}DB")
     return Settings(
         keycloak_public_url=_url(f"{PREFIX}KEYCLOAK_PUBLIC_URL", get("KEYCLOAK_PUBLIC_URL")),
         keycloak_internal_url=_url(f"{PREFIX}KEYCLOAK_INTERNAL_URL", internal) if internal else "",
@@ -239,7 +262,8 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         press_url=_url(f"{PREFIX}PRESS_URL", get("PRESS_URL")),
         tenants=tenants,
         webhook_secret=get("WEBHOOK_SECRET"),
-        db_path=get("DB"),
+        db_path=db_setting,
+        deletion_ledger_path=ledger_setting,
         http_timeout=timeout,
         anonymize_timeout=anonymize_timeout,
         host=get("HOST", "127.0.0.1"),

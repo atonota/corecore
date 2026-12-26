@@ -34,7 +34,7 @@ services:
       - tenant-logs:/home/frappe/frappe-bench/logs
       - panel-web:/srv/panel:ro
 
-  tenant-worker:
+  tenant-worker: &parity-worker
     environment:
       TENANT_EGRESS_SMTP_HOST: mailpit
       TENANT_EGRESS_SMTP_PORT: "1025"
@@ -45,6 +45,8 @@ services:
       - tenant-sites:/home/frappe/frappe-bench/sites
       - tenant-logs:/home/frappe/frappe-bench/logs
       - panel-web:/srv/panel:ro
+
+  tenant-worker-long: *parity-worker
 
   tenant-scheduler:
     environment:

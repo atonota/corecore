@@ -272,6 +272,15 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertEqual(self.link("alpha", "backend-current"), self.release_link(1))
 
+    def test_long_worker_stops_before_backup_when_present(self):
+        self.first_install()
+        apply_process = self.apply("alpha", self.backend(2),
+                            FAKE_SERVICES="tenant-web tenant-worker tenant-worker-long keycloak identity-sync")
+        self.assertEqual(apply_process.returncode, 0, apply_process.stderr)
+        stop = self.index(" stop tenant-frontend")
+        self.assertIn("tenant-worker-long", self.calls()[stop].split())
+        self.assertLess(stop, self.index("backup --with-files"))
+
     def test_next_release_stops_writers_before_the_backup(self):
         # Writes between the backup and the stop were lost on restore (review 1, finding 3).
         self.first_install()
@@ -287,6 +296,7 @@ class RemoteScripts(unittest.TestCase):
         migrate = self.index(" migrate")
         self.assertLess(pull, maintenance)
         self.assertLess(maintenance, stop)
+        self.assertNotIn("tenant-worker-long", self.calls()[stop].split())
         for writer in ("tenant-worker", "tenant-socket", "identity-sync", "keycloak"):
             self.assertIn(writer, self.calls()[stop])
         self.assertLess(stop, backup)
