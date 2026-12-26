@@ -1,4 +1,4 @@
-"""G-149 RUM collection point and CC-25 company response-time summary endpoint.
+"""G-149 RUM collection point, CC-25 company response-time summary and CC-P193 Prometheus metrics.
 
 Contract: `contracts/platform_core-observability.openapi.yaml`.
 """
@@ -10,6 +10,9 @@ from frappe.rate_limiter import rate_limit
 
 from platform_core.company_rate_limit import company_rate_limit
 from platform_core.observability import response_time, rum
+
+# CC-P193: the Keycloak client that Prometheus uses for its client-credentials token.
+METRICS_SERVICE = "platform-metrics"
 
 
 # The sign-in page is a measured journey too, so guests may send a beacon.
@@ -43,3 +46,23 @@ def get_response_times(**query) -> dict:
 			frappe.PermissionError,
 		)
 	return response_time.read_current_company_summary()
+
+
+# The verified `platform-metrics` service claim authorizes the scrape; a browser sign-in has none.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_metrics(**query):
+	"""Return the active company's p95, 5xx count and queue backlog in Prometheus text format."""
+	# Imported here: the CC-25 contract tests load this module with a stand-in framework.
+	from werkzeug.wrappers import Response
+
+	from platform_core.identity.api import require_service_token
+	from platform_core.observability import prometheus
+
+	require_service_token(METRICS_SERVICE)
+	query.pop("cmd", None)
+	if query:
+		frappe.throw(frappe._("The metrics endpoint accepts no parameters."), frappe.ValidationError)
+	if not response_time.default_tracker().current_company():
+		frappe.throw(frappe._("No company site is active for this request."), frappe.PermissionError)
+	return Response(prometheus.default_exporter().render(), status=200, content_type=prometheus.CONTENT_TYPE)

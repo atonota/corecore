@@ -139,6 +139,55 @@
           }
         }
       ]
+    },
+    {
+      "name": "application",
+      "rules": [
+        {
+          "alert": "CompanyLatencyHigh",
+          "expr": "platform_response_time_p95_seconds{job=\"platform\"} > 2 and on (env, instance) rate(platform_response_time_measured_requests_total{job=\"platform\"}[10m]) > 0.05",
+          "for": "10m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "Company site {{ $labels.instance }} answers slowly: p95 is above 2 seconds.",
+            "description": "The 95th percentile of the recent signed-in requests stays above 2 seconds for 10 minutes while the site has signed-in traffic (CC-P193).",
+            "runbook_url": "deploy/runbooks/alerts.md#companylatencyhigh"
+          }
+        },
+        {
+          "alert": "CompanyErrorRateHigh",
+          "expr": "sum by (env, instance) (rate(platform_http_server_errors_total{job=\"platform\"}[5m])) / sum by (env, instance) (rate(platform_http_responses_total{job=\"platform\"}[5m])) > 0.05 and sum by (env, instance) (rate(platform_http_responses_total{job=\"platform\"}[5m])) > 0.1",
+          "for": "10m",
+          "labels": {"severity": "critical"},
+          "annotations": {
+            "summary": "More than 5 percent of the responses of {{ $labels.instance }} are 5xx errors.",
+            "description": "The 5xx share stays above 5 percent for 10 minutes while the site has traffic (CC-P193).",
+            "runbook_url": "deploy/runbooks/alerts.md#companyerrorratehigh"
+          }
+        },
+        {
+          "alert": "QueueJobWaitingTooLong",
+          "expr": "platform_queue_oldest_job_age_seconds{job=\"platform\"} > 600",
+          "for": "10m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "The oldest job in queue {{ $labels.queue }} of {{ $labels.instance }} waits more than 10 minutes.",
+            "description": "No worker takes the jobs of this queue in time. The backlog of the company grows (CC-P193).",
+            "runbook_url": "deploy/runbooks/alerts.md#queuejobwaitingtoolong"
+          }
+        },
+        {
+          "alert": "QueueBacklogLarge",
+          "expr": "platform_queue_jobs{job=\"platform\"} > 1000",
+          "for": "15m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "More than 1000 jobs wait in queue {{ $labels.queue }} of {{ $labels.instance }}.",
+            "description": "The queue of the company stays above 1000 waiting jobs for 15 minutes (CC-P193).",
+            "runbook_url": "deploy/runbooks/alerts.md#queuebackloglarge"
+          }
+        }
+      ]
     }
   ]
 }

@@ -41,6 +41,10 @@ REQUIRED_ALERTS = {
     "AvailabilityBudgetBurn",
     "DiskWillFillSoon",
     "CpuSaturated",
+    "CompanyLatencyHigh",
+    "CompanyErrorRateHigh",
+    "QueueJobWaitingTooLong",
+    "QueueBacklogLarge",
 }
 SEVERITIES = {"warning", "critical"}
 DURATION = re.compile(r"^([0-9]+(ms|s|m|h|d|w|y))+$")
