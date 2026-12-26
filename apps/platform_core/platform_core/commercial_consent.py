@@ -102,4 +102,6 @@ class CommercialConsent:
 @frappe.whitelist(methods=["POST"])
 def sync_commercial_consents() -> int:
 	frappe.only_for("System Manager")
+	if not frappe.has_permission(DOCTYPE, "write"):
+		frappe.throw(frappe._("You cannot update commercial consents."), frappe.PermissionError)
 	return CommercialConsent(frappe.db, provider).sync()

@@ -26,9 +26,9 @@ class TestCommercialConsent(IntegrationTestCase):
 
 	def test_missing_consent_blocks_delivery_and_queue(self):
 		for action in (mail.deliver_notification, mail.enqueue_notification):
-			result = action(**self.payload, event_type="commercial")
-			self.assertEqual(result.reason_code, "IYS_CONSENT_REQUIRED")
-			self.assertFalse(result.delivered_channels)
+			delivery = action(**self.payload, event_type="commercial")
+			self.assertEqual(delivery.reason_code, "IYS_CONSENT_REQUIRED")
+			self.assertFalse(delivery.delivered_channels)
 		self.send.assert_not_called()
 
 	def test_invoice_bypasses_registry(self):
