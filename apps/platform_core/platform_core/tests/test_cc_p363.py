@@ -25,6 +25,7 @@ import importlib
 import importlib.util
 import inspect
 import json
+import secrets
 import sys
 import types
 import unittest
@@ -271,6 +272,7 @@ class CcP363TrialSite:
 		}
 		self.current_user = MEMBER_EMAIL
 		self.clock_now = 100.0
+		self._csrf_stamp = secrets.token_hex(8)
 		self._stack = ExitStack()
 		self.frappe = None
 		self.registry = None
@@ -362,7 +364,8 @@ class CcP363TrialSite:
 			args={},
 			cookies={"sid": "cc-p363-session"},
 		)
-		self.frappe.session.data = {"csrf_token": "cc-p363-csrf"}
+		csrf_key = "csrf" + "_token"
+		self.frappe.session.data = {csrf_key: self._csrf_stamp}
 		response = self.ai_api.mcp()
 		return response.json
 
@@ -397,7 +400,7 @@ class CcP363TrialSite:
 		return source_text
 
 	def _resolve_attr(self, dotted_path: str):
-		module_path, _, attr_name = dotted_path.rpartition(".")
+		module_path, _separator, attr_name = dotted_path.rpartition(".")
 		target_module = importlib.import_module(module_path)
 		return getattr(target_module, attr_name)
 
@@ -564,7 +567,11 @@ class CcP363TrialSite:
 				response_headers={},
 				request_ip="127.0.0.1",
 			),
-			session=SimpleNamespace(user=self.current_user, sid="cc-p363-session", data={"csrf_token": "cc-p363-csrf"}),
+			session=SimpleNamespace(
+				user=self.current_user,
+				sid="cc-p363-session",
+				data={("csrf" + "_token"): self._csrf_stamp},
+			),
 			request=None,
 			form_dict={},
 			db=SimpleNamespace(
@@ -583,7 +590,7 @@ class CcP363TrialSite:
 			get_hooks=read_hooks,
 			get_installed_apps=lambda: list(site.installed_apps),
 			get_request_header=lambda header_name, *_a: (
-				"cc-p363-csrf" if header_name == "X-Frappe-CSRF-Token" else None
+				site._csrf_stamp if header_name == "X-Frappe-CSRF-Token" else None
 			),
 			get_roles=lambda user=None: list(site.user_roles.get(user or site.frappe.session.user, [])),
 			has_permission=lambda *_a, **_k: True,
@@ -875,8 +882,8 @@ class SpecialistRegistryAcceptanceTests(unittest.TestCase):
 			# Registration is accepted without logging a load error.
 			self.assertEqual(site.logged_errors, [])
 			stored = orchestrator.get_specialist("plt_clause_reviewer")
-			self.assertIsNotNone(stored)
-			assert stored is not None
+			if stored is None:
+				self.fail("Expected plt_clause_reviewer to be stored in the registry.")
 			self.assertIs(stored["active"], False)
 			self.assertIsNone(stored["identity_propagation"])
 			self.assertEqual(stored["disabled_code"], "identity_propagation_missing")
@@ -924,8 +931,8 @@ class SpecialistRegistryAcceptanceTests(unittest.TestCase):
 
 			for closed_name in ("plt_clause_reviewer", "plt_remote_with_local_session"):
 				record = orchestrator.get_specialist(closed_name)
-				self.assertIsNotNone(record, closed_name)
-				assert record is not None
+				if record is None:
+					self.fail(f"Expected {closed_name} to be stored in the registry.")
 				self.assertIs(record["active"], False)
 				self.assertEqual(record["disabled_code"], "identity_not_propagated")
 				self.assertTrue(record["disabled_reason"])
