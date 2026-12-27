@@ -55,9 +55,9 @@ class FakeHost:
 			self.entries.setdefault(parent, ("root", 0o755, None))
 		self.entries[path] = (owner, 0o700, None)
 
-	def write_private_file(self, path, owner, data):
+	def write_private_file(self, path, owner, content):
 		assert owner in self.users, owner
-		self.entries[path] = (owner, 0o600, data)
+		self.entries[path] = (owner, 0o600, content)
 
 	def _allowed(self, user, owner, mode, bit):
 		if user == "root":
@@ -69,15 +69,15 @@ class FakeHost:
 		for parent in self._parents(path):
 			if parent not in self.entries:
 				raise FileNotFoundError(path)
-			owner, mode, _data = self.entries[parent]
+			owner, mode, _content = self.entries[parent]
 			if not self._allowed(user, owner, mode, 0o1):
 				raise PermissionError(path)
 		if path not in self.entries:
 			raise FileNotFoundError(path)
-		owner, mode, data = self.entries[path]
+		owner, mode, content = self.entries[path]
 		if not self._allowed(user, owner, mode, 0o4):
 			raise PermissionError(path)
-		return data
+		return content
 
 
 class FakeMariaDB:

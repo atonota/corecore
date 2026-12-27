@@ -150,7 +150,7 @@ class Secrets:
 class Host(Protocol):
 	def ensure_user(self, name: str) -> None: ...
 	def make_private_dir(self, path: str, owner: str) -> None: ...
-	def write_private_file(self, path: str, owner: str, data: bytes) -> None: ...
+	def write_private_file(self, path: str, owner: str, content: bytes) -> None: ...
 	def read_as(self, user: str, path: str) -> bytes: ...
 
 
@@ -252,8 +252,8 @@ def verify(first: Tenant, second: Tenant) -> dict:
 	}
 
 
-def run(prefix: list[str], args: list[str], data: bytes | None = None) -> subprocess.CompletedProcess:
-	return subprocess.run([*prefix, *args], input=data, capture_output=True, check=False)  # nosec B603
+def run(prefix: list[str], args: list[str], content: bytes | None = None) -> subprocess.CompletedProcess:
+	return subprocess.run([*prefix, *args], input=content, capture_output=True, check=False)  # nosec B603
 
 
 class ShellHost:
@@ -262,9 +262,9 @@ class ShellHost:
 	def __init__(self, prefix: list[str] | None = None):
 		self.prefix = prefix or []
 
-	def _check(self, result):
-		if result.returncode:
-			raise RuntimeError(result.stderr.decode(errors="replace").strip() or "command failed")
+	def _check(self, completed):
+		if completed.returncode:
+			raise RuntimeError(completed.stderr.decode(errors="replace").strip() or "command failed")
 
 	def ensure_user(self, name):
 		if run(self.prefix, ["id", "-u", name]).returncode:
@@ -273,14 +273,14 @@ class ShellHost:
 	def make_private_dir(self, path, owner):
 		self._check(run(self.prefix, ["install", "-d", "-m", "0700", "-o", owner, "-g", owner, path]))
 
-	def write_private_file(self, path, owner, data):
-		self._check(run(self.prefix, ["install", "-m", "0600", "-o", owner, "-g", owner, "/dev/stdin", path], data))
+	def write_private_file(self, path, owner, content):
+		self._check(run(self.prefix, ["install", "-m", "0600", "-o", owner, "-g", owner, "/dev/stdin", path], content))
 
 	def read_as(self, user, path):
-		result = run(self.prefix, ["runuser", "-u", user, "--", "cat", "--", path])
-		if result.returncode == 0:
-			return result.stdout
-		error = result.stderr.decode(errors="replace")
+		completed = run(self.prefix, ["runuser", "-u", user, "--", "cat", "--", path])
+		if completed.returncode == 0:
+			return completed.stdout
+		error = completed.stderr.decode(errors="replace")
 		if "Permission denied" in error:
 			raise PermissionError(path)
 		if "No such file" in error:
@@ -305,15 +305,15 @@ class MariaDBClient:
 
 	def execute(self, sql):
 		password = os.environ.get(self.admin_password_env, "")
-		result = self._client(self.admin_user, password, ["-e", sql])
-		if result.returncode:
-			raise RuntimeError(result.stderr.decode(errors="replace").strip() or "SQL failed")
+		completed = self._client(self.admin_user, password, ["-e", sql])
+		if completed.returncode:
+			raise RuntimeError(completed.stderr.decode(errors="replace").strip() or "SQL failed")
 
 	def connect(self, user, password, database):
-		result = self._client(user, password, ["-D", database, "-e", "SELECT 1"])
-		if result.returncode == 0:
+		completed = self._client(user, password, ["-D", database, "-e", "SELECT 1"])
+		if completed.returncode == 0:
 			return
-		error = result.stderr.decode(errors="replace")
+		error = completed.stderr.decode(errors="replace")
 		if "Access denied" in error or "Unknown database" in error:
 			raise PermissionError(error.strip())
 		raise RuntimeError(error.strip() or "connect failed")
