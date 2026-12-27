@@ -27,8 +27,9 @@ paths:
       description: |
         Anonymizes every ended membership whose `ended_on` time is older than the retention period.
         Members under an active legal hold stay unchanged. A second call changes nothing more.
-        The caller needs the System Manager role and the write permission on
-        "PLT Organization Membership". Each user may call it 10 times in 600 seconds.
+        The caller needs the System Manager role and the read permission on
+        "PLT Organization Membership". No role has its write permission.
+        Each user may call it 10 times in 600 seconds.
       security:
         - frappeSession: []
       requestBody:

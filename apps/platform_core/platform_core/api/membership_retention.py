@@ -18,9 +18,10 @@ from platform_core.identity import membership_retention
 def anonymize_ended_memberships() -> dict:
 	"""Anonymize the ended memberships whose retention period is over. Members under legal hold stay.
 
-	The caller needs the System Manager role and the write permission on the membership record.
+	The caller needs the System Manager role and the read permission on the membership record. No role
+	has the write permission, because only identity-sync edits the record (CC-P346).
 	"""
 	frappe.only_for("System Manager")
-	if not frappe.has_permission(membership_retention.MEMBERSHIP_DOCTYPE, "write"):
+	if not frappe.has_permission(membership_retention.MEMBERSHIP_DOCTYPE, "read"):
 		frappe.throw(_("No permission to anonymize memberships."), frappe.PermissionError)
 	return membership_retention.anonymize_expired_memberships()

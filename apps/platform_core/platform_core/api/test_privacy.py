@@ -35,6 +35,12 @@ LEGAL_HOLD = "PLT Legal Hold"
 PLACE_HOLD = "/api/method/platform_core.api.privacy.place_legal_hold"
 RELEASE_HOLD = "/api/method/platform_core.api.privacy.release_legal_hold"
 ERASE_RECORD = "/api/method/platform_core.api.privacy.erase_record"
+# CC-P325: the age and guardian consent endpoints.
+AGE_STATUS = "PLT Age Consent Status"
+GUARDIAN_CONSENT = "PLT Parental Consent"
+SUBMIT_AGE = "/api/method/platform_core.api.privacy.submit_age_consent"
+CONSENT_STATUS = "/api/method/platform_core.api.privacy.get_parental_consent_status"
+CONFIRM_CONSENT = "/api/method/platform_core.api.privacy.confirm_parental_consent"
 
 
 class TestPersonalDataRequest(IntegrationTestCase):
@@ -306,6 +312,70 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		allowed_download = self.send(client, "POST", API, body={})
 		self.assertEqual(allowed_download.status_code, 200, allowed_download.get_data(as_text=True)[:500])
 		self.assertEqual(len(self.requests_of(OWNER)), 1)
+
+	def age_statuses(self, user: str) -> list[str]:
+		return frappe.get_all(AGE_STATUS, filters={"user": user}, pluck="consent_status")
+
+	def start_guardian_consent(self) -> None:
+		"""OWNER becomes a minor whose guardian has not answered yet."""
+		self._cleanup_consent_records()
+		self.addCleanup(self._cleanup_consent_records)
+		body = {"age": 15, "country": "DE", "guardian_email": "fake-guardian@example.test"}
+		with patch("frappe.sendmail"):
+			response = self.send(self.login(OWNER), "POST", SUBMIT_AGE, body=body)
+		self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:500])
+		self.assertEqual(self.age_statuses(OWNER), ["pending_parental_consent"])
+
+	def test_submit_age_consent_guest_denied(self):
+		self._cleanup_consent_records()
+		response = self.send(self.anonymous(), "POST", SUBMIT_AGE, body={"age": 20, "country": "DE"})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(frappe.db.count(AGE_STATUS, {"user": ("in", (*PEOPLE, "Guest"))}), 0)
+
+	def test_submit_age_consent_foreign_data_denied(self):
+		"""A body naming another user is refused. Neither person gets a new status."""
+		self.start_guardian_consent()
+		body = {"age": 20, "country": "DE", "user": OWNER}
+		response = self.send(self.login(OTHER), "POST", SUBMIT_AGE, body=body)
+
+		self.assertEqual(response.status_code, 400)
+		self.assertEqual(self.age_statuses(OWNER), ["pending_parental_consent"])
+		self.assertEqual(self.age_statuses(OTHER), [])
+
+	def test_get_parental_consent_status_guest_denied(self):
+		self.start_guardian_consent()
+		response = self.send(self.anonymous(), "GET", CONSENT_STATUS)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("pending_parental_consent", response.get_data(as_text=True))
+
+	def test_get_parental_consent_status_foreign_data_denied(self):
+		"""The status always belongs to the session user. A `user` value is refused."""
+		self.start_guardian_consent()
+		client = self.login(OTHER)
+		refused = self.send(client, "GET", f"{CONSENT_STATUS}?user={OWNER}")
+		own = self.send(client, "GET", CONSENT_STATUS)
+
+		self.assertEqual(refused.status_code, 400)
+		self.assertNotIn("pending_parental_consent", refused.get_data(as_text=True))
+		self.assertEqual(own.status_code, 200)
+		self.assertNotEqual(own.json["message"]["consent_status"], "pending_parental_consent")
+
+	def assert_wrong_token_refused(self, client) -> None:
+		"""Only the mailed token opens the consent. A made-up token changes nothing."""
+		self.start_guardian_consent()
+		response = self.send(client, "GET", f"{CONFIRM_CONSENT}?token={secrets.token_urlsafe(32)}")
+
+		self.assertEqual(response.status_code, 404)
+		self.assertEqual(self.age_statuses(OWNER), ["pending_parental_consent"])
+		self.assertEqual(frappe.db.count(GUARDIAN_CONSENT, {"user": ("in", PEOPLE)}), 0)
+
+	def test_confirm_parental_consent_guest_denied(self):
+		self.assert_wrong_token_refused(self.anonymous())
+
+	def test_confirm_parental_consent_foreign_data_denied(self):
+		self.assert_wrong_token_refused(self.login(OTHER))
 
 	@staticmethod
 	def _cleanup_consent_records():

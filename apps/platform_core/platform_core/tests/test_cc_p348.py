@@ -162,7 +162,9 @@ class Site:
 			conf=self.conf,
 			db=db,
 			get_all=self.get_all,
-			has_permission=lambda doctype, ptype="read", **_kw: "System Manager" in self.user_roles,
+			# CC-P346: the membership record gives System Manager the read right and no write right.
+			has_permission=lambda doctype, ptype="read", **_kw: ptype == "read"
+			and "System Manager" in self.user_roles,
 			init=lambda site=None: None,
 			connect=lambda: None,
 			destroy=lambda: None,
