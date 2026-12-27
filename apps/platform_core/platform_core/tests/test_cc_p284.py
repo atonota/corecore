@@ -10,7 +10,6 @@ import ast
 import builtins
 import json
 import os
-import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -119,7 +118,7 @@ class RejectedFormulaTest(unittest.TestCase):
 			patch.object(builtins, "compile", side_effect=AssertionError("compile ran")) as fake_compile,
 			patch.object(builtins, "__import__", side_effect=guarded_import),
 			patch.object(os, "system", side_effect=AssertionError("os.system ran")) as fake_system,
-			patch.object(subprocess, "Popen", side_effect=AssertionError("a process ran")) as fake_popen,
+			patch("subprocess.Popen", side_effect=AssertionError("a process ran")) as fake_popen,
 		):
 			for language, text in (
 				("tr", attack),
