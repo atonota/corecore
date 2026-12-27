@@ -311,3 +311,7 @@
   code: plt_parental_consent
   doctype: PLT Parental Consent
   definition_tr: Bu kayıt velinin e-posta bağlantısıyla doğruladığı değişmez onay kaydını saklar.
+- term_tr: Ülke incelemesi
+  code: plt_country_review
+  doctype: PLT Country Review
+  definition_tr: Bu kayıt fatura ülkesi kart ülkesine uymayan satın almayı incelemeye ayırır.

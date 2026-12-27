@@ -237,6 +237,8 @@ ai_write_closed_doctypes = [
 	# CC-P325: age classifications and verified guardian consents change only through parental_consent.
 	"PLT Age Consent Status",
 	"PLT Parental Consent",
+	# CC-P329: a country review is opened only by the purchase check in country_check.
+	"PLT Country Review",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).

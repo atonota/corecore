@@ -2088,3 +2088,13 @@ Rule Source,Kural Kaynağı,PLT Parental Consent
 Guardian E-mail,Veli E-postası,PLT Parental Consent
 Verified Via,Doğrulama Yolu,PLT Parental Consent
 Approved At (UTC),Onaylanma Zamanı (UTC),PLT Parental Consent
+PLT Country Review,Ülke İncelemesi,
+Purchase Type,Satın Alma Türü,PLT Country Review
+Purchase,Satın Alma,PLT Country Review
+Billing Country,Fatura Ülkesi,PLT Country Review
+Card Country,Kart Ülkesi,PLT Country Review
+Usage Country,Kullanım Ülkesi,PLT Country Review
+Mismatched,Uyuşmayan,PLT Country Review
+Status,Durum,PLT Country Review
+Open,Açık,PLT Country Review
+Closed,Kapalı,PLT Country Review
