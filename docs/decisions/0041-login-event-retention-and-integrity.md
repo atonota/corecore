@@ -1,4 +1,4 @@
-# Karar notu 0033. Giriş kayıtlarının 25 ay saklanması, IP adresinin korunması ve günlük bütünlük özeti
+# Karar notu 0041. Giriş kayıtlarının 25 ay saklanması, IP adresinin korunması ve günlük bütünlük özeti
 
 Karar tarihi 26 Aralık 2026 Cumartesi günüdür. Bu karar CC-P333 ve G-117 gereksinimi içindir.
 
