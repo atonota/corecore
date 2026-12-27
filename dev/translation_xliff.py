@@ -169,7 +169,9 @@ def _escape(text: str, attribute: bool = False) -> str:
 
 
 def _element(name: str, text: str, attributes: dict[str, str] | None = None) -> str:
-    rendered = "".join(f' {key}="{_escape(value, True)}"' for key, value in (attributes or {}).items())
+    rendered = "".join(
+        f' {key}="{_escape(attribute, True)}"' for key, attribute in (attributes or {}).items()
+    )
     return f"<{name}{rendered}>{_escape(text)}</{name}>"
 
 
@@ -225,12 +227,12 @@ def _refuse(*_args) -> None:
     raise TranslationExchangeError("The XLIFF file declares a DOCTYPE or an entity.")
 
 
-def parse_xliff(data: bytes) -> XliffDocument:
+def parse_xliff(content: bytes) -> XliffDocument:
     """Read an XLIFF 2.1 file with expat. Refuse DTDs and entities before any XML parsing."""
-    if len(data) > MAX_XLIFF_BYTES:
+    if len(content) > MAX_XLIFF_BYTES:
         raise TranslationExchangeError(f"The XLIFF file is larger than {MAX_XLIFF_BYTES} bytes.")
     try:
-        text = data.decode("utf-8-sig")
+        text = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
         raise TranslationExchangeError("The XLIFF file must be UTF-8.") from error
     match = DECLARATION.search(text)
@@ -263,14 +265,14 @@ def parse_xliff(data: bytes) -> XliffDocument:
         stack.pop()
         if name not in TEXT_ELEMENTS or not units:
             return
-        value = "".join(buffer)
+        element_text = "".join(buffer)
         if name == f"{XLIFF_NS} note" and stack[-2:] == [f"{XLIFF_NS} unit", f"{XLIFF_NS} notes"]:
-            units[-1].notes.append((note_category, value))
+            units[-1].notes.append((note_category, element_text))
         elif name != f"{XLIFF_NS} note" and stack[-1:] == [f"{XLIFF_NS} segment"] and units[-1].segments:
-            units[-1].segments[-1][name.split(" ", 1)[1]] = value
+            units[-1].segments[-1][name.split(" ", 1)[1]] = element_text
 
-    def characters(value: str) -> None:
-        buffer.append(value)
+    def characters(chunk: str) -> None:
+        buffer.append(chunk)
 
     parser = expat.ParserCreate(namespace_separator=" ")
     # A second guard in the parser itself: any declaration that slipped past the text scan stops here.
@@ -290,9 +292,9 @@ def parse_xliff(data: bytes) -> XliffDocument:
     return XliffDocument(root, units)
 
 
-def import_xliff(data: bytes, hints: dict[tuple[str, str], UnitHint] | None = None) -> list[Row]:
+def import_xliff(content: bytes, hints: dict[tuple[str, str], UnitHint] | None = None) -> list[Row]:
     """Return the catalog rows of an XLIFF 2.1 file. Refuse a translation over its limit."""
-    document = parse_xliff(data)
+    document = parse_xliff(content)
     if (
         document.attributes["tag"] != f"{XLIFF_NS} xliff"
         or document.attributes.get("version") != XLIFF_VERSION
@@ -308,7 +310,7 @@ def import_xliff(data: bytes, hints: dict[tuple[str, str], UnitHint] | None = No
         segment = unit.segments[0]
         if "source" not in segment or "target" not in segment:
             raise TranslationExchangeError(f"Unit {unit_id}: the segment needs a source and a target.")
-        context = next((value for category, value in unit.notes if category == CONTEXT_CATEGORY), "")
+        context = next((note for category, note in unit.notes if category == CONTEXT_CATEGORY), "")
         row = Row(segment["source"], segment["target"], context)
         limits = [hints.get(row.key, UnitHint()).max_length]
         restriction = unit.attributes.get(f"{SLR_NS} sizeRestriction")
@@ -316,7 +318,7 @@ def import_xliff(data: bytes, hints: dict[tuple[str, str], UnitHint] | None = No
             if not restriction.isdigit() or int(restriction) < 1:
                 raise TranslationExchangeError(f"Unit {unit_id}: sizeRestriction must be a positive number.")
             limits.append(int(restriction))
-        limit = min((value for value in limits if value is not None), default=None)
+        limit = min((known for known in limits if known is not None), default=None)
         if limit is not None and len(row.translation) > limit:
             problems.append(
                 f"Unit {unit_id} {row.label()}: the translation has {len(row.translation)} characters, "
@@ -342,9 +344,9 @@ def run_export(catalog: Path, output: Path) -> None:
 
 
 def run_import(source: Path, catalog: Path) -> None:
-    data = source.read_bytes()
+    content = source.read_bytes()
     side = sidecar_path(catalog)
-    rows = import_xliff(data, read_sidecar(side))
+    rows = import_xliff(content, read_sidecar(side))
     # The side file must still match the imported rows, so a renamed source does not lose its limit.
     read_sidecar(side, rows)
     write_catalog(catalog, rows)

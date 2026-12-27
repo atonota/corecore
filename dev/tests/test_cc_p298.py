@@ -87,7 +87,7 @@ class TestCcP298(unittest.TestCase):
                 expected = read_rows(catalog)
                 self.assertEqual(len(exported_units), len(expected))
                 for unit, (source, translation, context) in zip(exported_units, expected):
-                    notes = [value for category, value in unit.notes if category == "context"]
+                    notes = [note for category, note in unit.notes if category == "context"]
                     self.assertEqual(notes, [context] if context else [])
                     self.assertEqual(unit.segments, [{"source": source, "target": translation}])
 
@@ -126,12 +126,12 @@ class TestCcP298(unittest.TestCase):
         text = text.replace(' slr:sizeRestriction="10"', "")
         xliff.write_text(text, encoding="utf-8")
 
-        result = run_tool("import", xliff, catalog)
+        outcome = run_tool("import", xliff, catalog)
 
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('"Save" (Form)', result.stderr)
-        self.assertIn("22 characters, the limit is 10", result.stderr)
-        self.assertNotIn("Close", result.stderr)
+        self.assertEqual(outcome.returncode, 1)
+        self.assertIn('"Save" (Form)', outcome.stderr)
+        self.assertIn("22 characters, the limit is 10", outcome.stderr)
+        self.assertNotIn("Close", outcome.stderr)
         self.assertEqual(catalog.read_bytes(), before)
 
     def test_b_import_honours_size_restriction_in_xliff(self):
@@ -142,9 +142,9 @@ class TestCcP298(unittest.TestCase):
             'name="Close"', 'name="Close" slr:sizeRestriction="3"'
         )
         xliff.write_text(text, encoding="utf-8")
-        result = run_tool("import", xliff, catalog)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('"Close"', result.stderr)
+        outcome = run_tool("import", xliff, catalog)
+        self.assertEqual(outcome.returncode, 1)
+        self.assertIn('"Close"', outcome.stderr)
 
     def test_c_import_refuses_external_entity_without_reading_it(self):
         """CC-P298-C: an XLIFF file with an external entity is refused before the entity is read."""
@@ -162,34 +162,34 @@ class TestCcP298(unittest.TestCase):
             encoding="utf-8",
         )
 
-        result = run_tool("import", xliff, catalog)
+        outcome = run_tool("import", xliff, catalog)
 
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("DOCTYPE", result.stderr)
-        self.assertNotIn("SECRET-CONTENT-298", result.stderr + result.stdout)
+        self.assertEqual(outcome.returncode, 1)
+        self.assertIn("DOCTYPE", outcome.stderr)
+        self.assertNotIn("SECRET-CONTENT-298", outcome.stderr + outcome.stdout)
         self.assertEqual(catalog.read_bytes(), before)
 
     def test_c_import_refuses_entity_declaration_without_doctype_keyword_case(self):
         catalog = self.write_catalog([["Close", "Kapat", ""]])
         xliff = self.work / "evil.xlf"
         xliff.write_text('<?xml version="1.0"?><!doctype x [<!entity a "b">]><x/>', encoding="utf-8")
-        result = run_tool("import", xliff, catalog)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("DOCTYPE", result.stderr)
+        outcome = run_tool("import", xliff, catalog)
+        self.assertEqual(outcome.returncode, 1)
+        self.assertIn("DOCTYPE", outcome.stderr)
 
     def test_side_files_in_repository_are_valid(self):
         sidecars = [catalog for catalog in CATALOGS if catalog.with_name("tr.notes.json").exists()]
         self.assertTrue(sidecars)
         for catalog in sidecars:
             with self.subTest(catalog=catalog.relative_to(ROOT).as_posix()):
-                result = run_tool("check", catalog)
-                self.assertEqual(result.returncode, 0, result.stderr)
+                outcome = run_tool("check", catalog)
+                self.assertEqual(outcome.returncode, 0, outcome.stderr)
 
     def test_check_reports_stale_side_file_entry(self):
         catalog = self.write_catalog([["Close", "Kapat", ""]], [{"source": "Gone", "note": "Old row."}])
-        result = run_tool("check", catalog)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Gone", result.stderr)
+        outcome = run_tool("check", catalog)
+        self.assertEqual(outcome.returncode, 1)
+        self.assertIn("Gone", outcome.stderr)
 
 
 if __name__ == "__main__":
