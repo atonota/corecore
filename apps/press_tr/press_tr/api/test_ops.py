@@ -12,6 +12,11 @@ SUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.suspend_team?team=company-a&r
 UNSUSPEND_TEAM_ROUTE = "/api/method/press_tr.api.ops.unsuspend_team?team=company-a&reason=r"
 MARK_AS_UNCOLLECTIBLE_ROUTE = "/api/method/press_tr.api.ops.mark_as_uncollectible?invoice=inv-a&reason=r"
 REFUND_INVOICE_ROUTE = "/api/method/press_tr.api.ops.refund_invoice?invoice=INV-company-a"
+# CC-P328: closing a short-paid invoice with a withholding certificate is denied before any read.
+SETTLE_WITHHOLDING_ROUTE = (
+	"/api/method/press_tr.api.ops.settle_withholding?bank_transfer=bt-a&bank_description=INV-a"
+	"&certificate_number=c-1&certificate_amount=1&certificate_file=/private/files/c.pdf&reason=r"
+)
 
 
 SUPPORT_REQUEST_ROUTE = (
@@ -83,3 +88,10 @@ class OpsAccessTests:
 	def test_refund_invoice_foreign_data_denied(self):
 		headers = {**self._customer_csrf_headers_for_ops(), "Idempotency-Key": str(uuid4())}
 		self.assertEqual(self.exchange("POST", REFUND_INVOICE_ROUTE, headers)[0], 403)
+
+	def test_settle_withholding_guest_denied(self):
+		self.assertEqual(self.exchange("POST", SETTLE_WITHHOLDING_ROUTE)[0], 403)
+
+	def test_settle_withholding_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", SETTLE_WITHHOLDING_ROUTE, headers)[0], 403)

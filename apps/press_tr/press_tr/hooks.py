@@ -425,6 +425,7 @@ ai_write_closed_doctypes = [
 	"PTR MCP Call",
 	"PTR Site Setup Request",
 	"PTR Subscription Period",
+	"PTR Withholding Certificate",
 ]
 
 fixtures = [

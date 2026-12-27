@@ -86,6 +86,10 @@
   code: ptr_iyzico_refund
   doctype: PTR Iyzico Refund
   definition_tr: Bu kayıt bir faturanın iyzico ile yapılan tek bir iadesini tutar. İş anahtarı tekildir.
+- term_tr: stopaj belgesi kaydı
+  code: ptr_withholding_certificate
+  doctype: PTR Withholding Certificate
+  definition_tr: Bu kayıt eksik ödenen bir faturayı kapatan stopaj belgesini tutar. Belge numarası takım içinde tekildir.
 - term_tr: iyzico ödeme kaydı
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record

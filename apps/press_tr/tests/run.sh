@@ -63,6 +63,7 @@ frappe.reload_doc("press_identity", "doctype", "ptr_trial_signup", force=True)
 frappe.reload_doc("press_billing", "doctype", "ptr_bank_transfer", force=True)
 frappe.reload_doc("press_billing", "doctype", "ptr_iyzico_payment_record", force=True)
 frappe.reload_doc("press_billing", "doctype", "ptr_iyzico_refund", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_withholding_certificate", force=True)
 frappe.db.commit()
 PY
 
