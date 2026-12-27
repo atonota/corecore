@@ -108,7 +108,7 @@ class ModelResult:
 			raise adapters.GatewayError("invalid_response")
 
 	def as_dict(self):
-		result = {
+		answer = {
 			"api": self.api,
 			"model": self.model,
 			"text": self.text,
@@ -116,8 +116,8 @@ class ModelResult:
 			"usage": {"input": self.input_tokens, "output": self.output_tokens},
 		}
 		if self.audio is not None:
-			result["audio"] = dict(self.audio)
-		return result
+			answer["audio"] = dict(self.audio)
+		return answer
 
 
 def input_capabilities(request):

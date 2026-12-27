@@ -306,7 +306,7 @@ class SpeechLocaleRoutingTests(unittest.TestCase):
 		for bad in ('["de_CH"]', '["de-CH", "de-ch"]', '[""]', "{}"):
 			with (
 				self.subTest(bad=bad),
-				patch.object(validation, "_", side_effect=lambda text, **_: text),
+				patch.object(validation, "_", side_effect=lambda text, **context: text),
 				patch.object(validation.frappe, "throw", side_effect=ValueError),
 				self.assertRaises(ValueError),
 			):

@@ -107,11 +107,11 @@ def has_audio(messages):
 	return _has_part(messages, "audio")
 
 
-def canonical_locale(value):
+def canonical_locale(locale_text):
 	"""Return the canonical spelling of a speech locale, such as de-CH, or None if it is wrong."""
-	if not isinstance(value, str):
+	if not isinstance(locale_text, str):
 		return None
-	match = SPEECH_LOCALE.fullmatch(value)
+	match = SPEECH_LOCALE.fullmatch(locale_text)
 	if not match:
 		return None
 	return match.group(1).lower() + "-" + match.group(2).upper()

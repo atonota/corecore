@@ -32,18 +32,14 @@ class TokenUsage(TypedDict):
 	output: int | None
 
 
-class SpokenAnswer(TypedDict):
-	media_type: str
-	data: str
-
-
 class CompletionResult(TypedDict):
 	text: str
 	tool_calls: list[ToolCall]
 	usage: TokenUsage
 	model: str
 	api: str
-	audio: NotRequired[SpokenAnswer]
+	# Spoken answer with its media_type and base64 bytes (CC-P321).
+	audio: NotRequired[dict[str, str]]
 	template_id: NotRequired[str]
 	template_version: NotRequired[int]
 
