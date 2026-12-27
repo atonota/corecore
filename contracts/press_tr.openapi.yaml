@@ -1930,6 +1930,102 @@ paths:
                           type: string
         "403":
           description: The caller cannot run System Manager maintenance. No site changes.
+  /api/method/press_tr.revenue_schedule.export_revenue_schedule:
+    post:
+      operationId: exportRevenueSchedule
+      summary: Build and export the monthly revenue table.
+      description: A System Manager starts this export by hand (CC-P350). Press spreads each paid subscription invoice evenly over its service months (IFRS 15) and writes one line for each month that has no line yet. Each line keeps the invoice currency, the ECB rate frozen on the invoice and the Turkish lira amount. The lira rate comes from the same ECB day and never changes. An accepted refund cancels the lines of the months after it. Nothing is written to a general ledger. No scheduled job runs this export. The bench command export-revenue-schedule does the same work.
+      security:
+        - deskSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                invoice:
+                  type: string
+                  description: Export only the lines of this invoice.
+                team:
+                  type: string
+                  description: Export only the lines of this team.
+      responses:
+        "200":
+          description: Counts of written and cancelled lines, skipped invoices and the table rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [built, cancelled, skipped, lines]
+                    properties:
+                      built:
+                        type: integer
+                        minimum: 0
+                      cancelled:
+                        type: integer
+                        minimum: 0
+                      skipped:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invoice, reason]
+                          properties:
+                            invoice:
+                              type: string
+                            reason:
+                              type: string
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invoice, team, line_no, line_count, month_start, month_end, currency, amount, ecb_rate, ecb_rate_date, try_rate, try_amount, status, cancelled_by]
+                          properties:
+                            invoice:
+                              type: string
+                            team:
+                              type: [string, "null"]
+                            line_no:
+                              type: integer
+                              minimum: 1
+                            line_count:
+                              type: integer
+                              minimum: 1
+                            month_start:
+                              type: string
+                              format: date
+                            month_end:
+                              type: string
+                              format: date
+                            currency:
+                              type: string
+                              pattern: "^[A-Z]{3}$"
+                            amount:
+                              type: string
+                            ecb_rate:
+                              type: [string, "null"]
+                            ecb_rate_date:
+                              type: [string, "null"]
+                              format: date
+                            try_rate:
+                              type: string
+                            try_amount:
+                              type: string
+                            status:
+                              type: string
+                              enum: [Active, Cancelled]
+                            cancelled_by:
+                              type: [string, "null"]
+        "403":
+          description: The caller is not a System Manager. Press writes and exports nothing.
   /api/method/press_tr.ecb_rates.refresh_rates:
     post:
       operationId: refreshEcbRates

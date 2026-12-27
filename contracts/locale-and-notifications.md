@@ -19,14 +19,37 @@ Kullanıcı iletiyi kendi dilinde okur. Kullanıcı kabul ettiği koşulu sonra 
 
 ## 1. Açık diller
 
-Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Şimdilik iki dil açıktır: `en` ve `tr`.
+Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Ürün sahibi 26 Aralık 2026 Cumartesi günü hedef pazarların dillerini açtı (CC-P334). Açık diller şunlardır: `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es`.
 
 - Başka dosyalar listeyi kopyalamaz. Liste gerekirse bu dosyadan okunur.
 - Yeni bir dili A Takımı PO ilan eder. Sonra bu dosyaya eklenir.
 - Varsayılan dil `en-GB` olur (Karar 44).
 - Açık pazar şimdilik yalnız `TR` pazarıdır.
+- `translated_languages` listesi tam çevrilmiş dilleri yazar. Bugün bu diller `en` ve `tr` dilleridir.
+- Öteki açık dillerde eksik satır İngilizceye düşer. Sıra CC-P268 yedek dil zinciridir. Örneğin `de-CH` için sıra `de-CH`, `de` ve `en-GB` olur.
 
 Dil kodu iki küçük harftir. Örneğin `tr` bir dil kodudur. Bölge eki isteğe bağlıdır. Örneğin `en-GB` geçerli bir yazımdır.
+
+## Bölge biçimleri
+
+Her pazar dilinin varsayılan biçimleri tek bir tablodadır. Tablo `contracts/locales.json` dosyasındaki `locale_formats` alanıdır (CC-P334).
+
+Tabloda her bölge için yedi değer vardır:
+
+- tarih biçimi,
+- saat biçimi ve saat düzeni,
+- sayı biçimi,
+- para birimi,
+- haftanın ilk günü,
+- kağıt boyutu.
+
+ABD ve Kanada bölgeleri Letter kağıt kullanır. Öteki bölgeler A4 kullanır. Örneğin `en-US` için hafta pazar günü başlar.
+
+Tablonun para birimi yalnız gösterim varsayılanıdır. İşlem para birimini değiştirmez.
+
+Tabloda satırı olmayan bölge dilin varsayılan bölgesini kullanır. Örneğin `de-AT` için `de-DE` satırı kullanılır. Dil de tabloda yoksa `en-GB` satırı kullanılır.
+
+Uygulama tablonun kopyasını `platform_core/config/locale_formats.json` dosyasında tutar. Kopya farklıysa sözleşme testi düşer.
 
 ## 2. Kritik iletiler
 
@@ -50,7 +73,7 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 
 ### Kim denetler
 
-- Bu depodaki sözleşme testi `keycloak` ve `backend` yerlerini denetler. Test her açık dilde her anahtarı arar.
+- Bu depodaki sözleşme testi `keycloak` ve `backend` yerlerini denetler. Test `translated_languages` listesindeki her dilde her anahtarı arar.
 - `ui` yerlerini `atonota-web` deposunun testi denetler. O test aynı listeyi okur. Bu iş B Takımının AJA-1735 işindedir.
 - Bir dilde kritik anahtar eksikse test düşer. Eksik anahtar sürüme giremez.
 
@@ -76,7 +99,7 @@ Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `n
 4. Kiracının dili de boşsa sistemin dili seçilir. Alanın adı `system` olur. Sistemin dili site ayarındaki `default_language` anahtarındadır.
 5. Hepsi boşsa `en-GB` seçilir.
 
-Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `de` ise bu adım atlanır. Sonra kiracının dili denenir.
+Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `pl` ise bu adım atlanır. Sonra kiracının dili denenir.
 
 Gönderenin oturumundaki dil e-postanın dilini seçmez.
 

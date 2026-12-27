@@ -6,8 +6,13 @@ CC-P337: ``bench --site <site> update-ecb-rates`` fetches today's ECB rates by h
 
 ``settle-withholding`` closes a short-paid invoice with a certificate (CC-P328). It calls an HTTP
 endpoint with the same checks.
+
+CC-P350: ``bench --site <site> export-revenue-schedule`` builds the monthly revenue table and writes
+it as CSV. The ``press_tr.revenue_schedule.export_revenue_schedule`` HTTP endpoint does the same work.
 """
 
+import csv
+import io
 import json
 
 import click
@@ -96,4 +101,32 @@ def settle_withholding(
 	click.echo(json.dumps(settlement, ensure_ascii=False, sort_keys=True))
 
 
-commands = [update_ecb_rates_command, update_cbr_rate_command, settle_withholding]
+@click.command("export-revenue-schedule", help="Build the monthly revenue table and print it as CSV.")
+@pass_context
+def export_revenue_schedule_command(context):
+	import frappe
+
+	frappe.init(get_site(context))
+	frappe.connect()
+	try:
+		from press_tr.revenue_schedule import EXPORT_FIELDS, build_and_export
+
+		table = build_and_export()
+		frappe.db.commit()
+		output = io.StringIO()
+		writer = csv.DictWriter(
+			output, fieldnames=[field for field in EXPORT_FIELDS if field != "name"], lineterminator="\n"
+		)
+		writer.writeheader()
+		writer.writerows(table["lines"])
+		click.echo(output.getvalue().rstrip("\n"))
+	finally:
+		frappe.destroy()
+
+
+commands = [
+	update_ecb_rates_command,
+	update_cbr_rate_command,
+	settle_withholding,
+	export_revenue_schedule_command,
+]

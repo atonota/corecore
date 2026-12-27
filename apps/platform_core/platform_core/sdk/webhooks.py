@@ -35,8 +35,8 @@ def _record_for_review(delivery_id: str, status: int | None):
 	import frappe
 
 	frappe.log_error(
-		title="Bildirim teslimini inceleyin",
-		message=f"Teslim kimliği: {delivery_id}\n3 denemede teslim edilemedi. HTTP: {status or 'Cevap yok'}",
+		title=frappe._("Review the webhook delivery", context="platform_core.sdk"),
+		message=f"Delivery ID: {delivery_id}\nNot delivered after 3 attempts. HTTP: {status or 'no response'}",
 	)
 
 
