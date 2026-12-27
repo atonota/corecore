@@ -431,6 +431,7 @@ ai_write_closed_doctypes = [
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
 	"PTR ECB Rate",
+	"PTR Revenue Line",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Stored Card",
 	"PTR Iyzico Refund",

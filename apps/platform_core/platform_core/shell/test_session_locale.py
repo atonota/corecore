@@ -38,6 +38,7 @@ LOCALE_FIELDS = {
 	"selected_market",
 	"open_markets",
 	"fallback_chain",
+	"formats",
 }
 
 
@@ -139,6 +140,16 @@ class TestSessionLocale(IntegrationTestCase):
 				"selected_market": "TR",
 				"open_markets": ["TR"],
 				"fallback_chain": ["de-DE", "de", "en-GB"],
+				"formats": {
+					"locale": "de-DE",
+					"date_format": "dd.mm.yyyy",
+					"time_format": "HH:mm",
+					"hour_cycle": "h23",
+					"number_format": "#.###,##",
+					"currency": "EUR",
+					"first_day_of_the_week": "Monday",
+					"paper_size": "A4",
+				},
 			},
 		)
 		self.assertTrue(matches(locale, self.components["Locale"], self.components), locale)

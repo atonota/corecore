@@ -65,7 +65,6 @@ Maximum requests in a minute. Zero removes this limit.,Maximum requests in a min
 Maximum tokens in a minute. Zero removes this limit.,Maximum tokens in a minute. Zero removes this limit.,,needs_review
 Method used to authenticate the API request.,Method used to authenticate the API request.,,needs_review
 Model,Model,,needs_review
-Model Gecidi,Model Gecidi,,needs_review
 Model Price Currency,Model Price Currency,,needs_review
 Model selected for this attempt.,Model selected for this attempt.,,needs_review
 Monthly Budget,Monthly Budget,,needs_review
@@ -192,7 +191,6 @@ The UTC time when the installation last completed its delivery audit.,The UTC ti
 List mobile installations for a user.,List mobile installations for a user.,,needs_review
 Propose revoking one mobile installation.,Propose revoking one mobile installation.,,needs_review
 Propose revoking all mobile installations for a user.,Propose revoking all mobile installations for a user.,,needs_review
-Request approval to run mobile cleanup in dry-run mode.,Request approval to run mobile cleanup in dry-run mode.,,needs_review
 Only a System Manager can administer mobile installations.,Only a System Manager can administer mobile installations.,,needs_review
 The mobile account is unavailable.,The mobile account is unavailable.,,needs_review
 The mobile installation is unavailable.,The mobile installation is unavailable.,,needs_review
@@ -200,7 +198,6 @@ Revoke one installation and request Keycloak session closure.,Revoke one install
 Revoke all installations and request Keycloak session closure.,Revoke all installations and request Keycloak session closure.,,needs_review
 A prepared mobile revocation is required.,A prepared mobile revocation is required.,,needs_review
 Count expired mobile records without deleting them.,Count expired mobile records without deleting them.,,needs_review
-A prepared mobile cleanup preview is required.,A prepared mobile cleanup preview is required.,,needs_review
 PLT Mobile Revoked Session,PLT Mobile Revoked Session,,needs_review
 Prevents a revoked Keycloak session from accessing mobile sync.,Prevents a revoked Keycloak session from accessing mobile sync.,PLT Mobile Revoked Session,needs_review
 Session key,Session key,PLT Mobile Revoked Session,needs_review
@@ -317,7 +314,6 @@ After a change of sid, register the installation first. Until then, this endpoin
 ",OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
 The cursor is invalid or has expired. Request a full copy.,The cursor is invalid or has expired. Request a full copy.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.responses.410.description,needs_review
 Clean up expired sync records,Clean up expired sync records,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.summary,needs_review
-A site administrator manually removes expired events and operation records. A dry run leaves records intact.,A site administrator manually removes expired events and operation records. A dry run leaves records intact.,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.description,needs_review
 Revoke all mobile installations for a user,Revoke all mobile installations for a user,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.summary,needs_review
 "The identity service revokes all mobile installations for the user.
 The server removes notification bindings. Repeating the request returns the same status and count.
@@ -393,9 +389,7 @@ A page of installations for the authenticated account.,A page of installations f
 Unix time of the last reported interactive action for this installation.,Unix time of the last reported interactive action for this installation.,PLT Mobile Installation,needs_review
 Unix time when the server last scheduled remote session closure.,Unix time when the server last scheduled remote session closure.,PLT Mobile Revoked Session,needs_review
 Unix time used as the idle baseline for the current authenticated session.,Unix time used as the idle baseline for the current authenticated session.,PLT Mobile Installation,needs_review
-"Lists installations for the verified account, ordered by installation ID.","Lists installations for the verified account, ordered by installation ID.",Mobile sync API,needs_review
 "Lists installations for the signed-in account, ordered by installation ID.","Lists installations for the signed-in account, ordered by installation ID.",Mobile sync API,needs_review
-Revokes one owned installation and requests closure of its Keycloak session when present.,Revokes one owned installation and requests closure of its Keycloak session when present.,Mobile sync API,needs_review
 "Revokes one owned installation. The Frappe browser session stays open.
 A browser with a valid session can register a replacement installation.
 ","Revokes one owned installation. The Frappe browser session stays open.
@@ -480,7 +474,6 @@ The server could not be reached. Try again.,The server could not be reached. Try
 PLT Identity Link,PLT Identity Link,,needs_review
 Issuer,Issuer,PLT Identity Link,needs_review
 Subject,Subject,PLT Identity Link,needs_review
-User,User,PLT Identity Link,needs_review
 Links one identity at the identity provider (issuer and subject) to one Frappe user. The pair is the permanent key of the user. The e-mail address is only contact data and may change.,Links one identity at the identity provider (issuer and subject) to one Frappe user. The pair is the permanent key of the user. The e-mail address is only contact data and may change.,PLT Identity Link,needs_review
 "Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.","Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.",PLT Identity Link,needs_review
 Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,PLT Identity Link,needs_review
@@ -513,13 +506,8 @@ Is Active,Is Active,PLT Access Rule,needs_review
 Document Type,Document Type,PLT Access Rule,needs_review
 Role,Role,PLT Access Rule,needs_review
 Scope,Scope,PLT Access Rule,needs_review
-Match Field,Match Field,PLT Access Rule,needs_review
-Priority,Priority,PLT Access Rule,needs_review
-Operations,Operations,PLT Access Rule,needs_review
 Allow Read,Allow Read,PLT Access Rule,needs_review
 Allow Write,Allow Write,PLT Access Rule,needs_review
-Allow Create,Allow Create,PLT Access Rule,needs_review
-Allow Delete,Allow Delete,PLT Access Rule,needs_review
 Allow Submit,Allow Submit,PLT Access Rule,needs_review
 Allow Cancel,Allow Cancel,PLT Access Rule,needs_review
 Conditions,Conditions,PLT Access Rule,needs_review
@@ -528,7 +516,6 @@ Description,Description,PLT Access Rule,needs_review
 Short name of the rule. Shown when a permission is explained.,Short name of the rule. Shown when a permission is explained.,PLT Access Rule,needs_review
 Only active rules are applied. An inactive rule does not govern its document type.,Only active rules are applied. An inactive rule does not govern its document type.,PLT Access Rule,needs_review
 "Document type whose records this rule narrows. Child tables, single and virtual document types and the document types of the permission system are not accepted.","Document type whose records this rule narrows. Child tables, single and virtual document types and the document types of the permission system are not accepted.",PLT Access Rule,needs_review
-Role the rule applies to. A user is covered when they hold this role.,Role the rule applies to. A user is covered when they hold this role.,PLT Access Rule,needs_review
 "Which records the rule selects relative to the user: own (the user's records), team (the user and everyone reporting to them through Employee.reports_to), department (the user's department and its sub-departments), company (the user's company) or all (every record).","Which records the rule selects relative to the user: own (the user's records), team (the user and everyone reporting to them through Employee.reports_to), department (the user's department and its sub-departments), company (the user's company) or all (every record).",PLT Access Rule,needs_review
 "Field of the document type that ties a record to a user, employee, department or company, for example employee or owner. Required unless the scope is all. Use name when the record itself is the employee, department or company.","Field of the document type that ties a record to a user, employee, department or company, for example employee or owner. Required unless the scope is all. Use name when the record itself is the employee, department or company.",PLT Access Rule,needs_review
 Order in which rules are listed when a permission is explained. Lower numbers come first. It never changes the decision.,Order in which rules are listed when a permission is explained. Lower numbers come first. It never changes the decision.,PLT Access Rule,needs_review
@@ -560,7 +547,6 @@ No permission to change role permissions.,No permission to change role permissio
 No permission to create Access Rules.,No permission to create Access Rules.,,needs_review
 No permission to read Access Rules.,No permission to read Access Rules.,,needs_review
 No permission to read {0}.,No permission to read {0}.,,needs_review
-No permission to search {0}.,No permission to search {0}.,,needs_review
 Only a System Manager can explain another user's permission.,Only a System Manager can explain another user's permission.,,needs_review
 Operator {0} needs a non-empty list of values.,Operator {0} needs a non-empty list of values.,,needs_review
 Permission level must be between 0 and {0}.,Permission level must be between 0 and {0}.,,needs_review
@@ -593,45 +579,12 @@ Report {0} refers to a report that cannot be found.,Report {0} refers to a repor
 Roles listed in roles_without_access can no longer read this document type once the rule is active.,Roles listed in roles_without_access can no longer read this document type once the rule is active.,,needs_review
 Change Access Rule {0} ({1}) on {2}: {3}.,Change Access Rule {0} ({1}) on {2}: {3}.,,needs_review
 Roles listed in roles_without_access can no longer read this document type once the change is saved.,Roles listed in roles_without_access can no longer read this document type once the change is saved.,,needs_review
-"The phone sends pending operations and receives changes when connectivity returns.
-Request bodies may be at most 256 KiB. Larger requests return 413.
-The server accepts up to 60 requests per account per minute. Further requests return 429.
-This version starts with an empty allowlist. The server does not accept files.
-","The phone sends pending operations and receives changes when connectivity returns.
-Request bodies may be at most 256 KiB. Larger requests return 413.
-The server accepts up to 60 requests per account per minute. Further requests return 429.
-This version starts with an empty allowlist. The server does not accept files.
-",OpenAPI mobile.info.description,needs_review
-"Binds the installation to a verified Keycloak session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Binds the installation to a verified Keycloak session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description,needs_review
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description,needs_review
 "Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
 For an operation with the same ID and content, the server returns the original committed result.
 ","Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
 For an operation with the same ID and content, the server returns the original committed result.
 ",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
 Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
-"Registers the mobile installation using a same-origin Frappe session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Registers the mobile installation using a same-origin Frappe session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description,needs_review
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description,needs_review
 Stores the original operation result for retries.,Stores the original operation result for retries.,Mobile Operation.description,needs_review
 "The server derives the key from the site, account, and operation ID.","The server derives the key from the site, account, and operation ID.",Mobile Operation.fields.operation_key.description,needs_review
 The server uses this digest to compare the contents of a repeated request.,The server uses this digest to compare the contents of a repeated request.,Mobile Operation.fields.content_digest.description,needs_review
@@ -640,13 +593,11 @@ Tracks the sync sequence for the site.,Tracks the sync sequence for the site.,Mo
 The site's only counter record uses this key.,The site's only counter record uses this key.,Mobile Sequence.fields.sequence_key.description,needs_review
 The server assigns each new change a sequence number higher than this value.,The server assigns each new change a sequence number higher than this value.,Mobile Sequence.fields.sequence.description,needs_review
 The server rejects requests with a cursor below this sequence number.,The server rejects requests with a cursor below this sequence number.,Mobile Sequence.fields.retention_floor.description,needs_review
-Revokes one owned installation without signing out the current browser.,Revokes one owned installation without signing out the current browser.,Mobile sync API,needs_review
 This action needs a human session.,This action needs a human session.,platform_core.ai,needs_review
 This action cannot run inside a transaction with pending writes.,This action cannot run inside a transaction with pending writes.,platform_core.ai,needs_review
 "Send either a session cookie or an agent token, not both.","Send either a session cookie or an agent token, not both.",platform_core.ai,needs_review
 AI Action Log entries cannot be deleted.,AI Action Log entries cannot be deleted.,platform_core.ai,needs_review
 AI Action Log is append-only.,AI Action Log is append-only.,platform_core.ai,needs_review
-Unknown field: {0},Unknown field: {0},platform_core.ai,needs_review
 Field {0} is secret.,Field {0} is secret.,platform_core.ai,needs_review
 You may not read field {0}.,You may not read field {0}.,platform_core.ai,needs_review
 DocType {0} does not exist.,DocType {0} does not exist.,platform_core.ai,needs_review
@@ -721,7 +672,6 @@ User on whose behalf the action ran.,User on whose behalf the action ran.,PLT AI
 Principal,Principal,PLT AI Action Log,needs_review
 "How the caller proved its identity: a human session, an agent token or MCP OAuth.","How the caller proved its identity: a human session, an agent token or MCP OAuth.",PLT AI Action Log,needs_review
 Session ID,Session ID,PLT AI Action Log,needs_review
-SHA-256 of the conversation id the client sent. The id itself is not stored. Rows of one conversation share this value.,SHA-256 of the conversation id the client sent. The id itself is not stored. Rows of one conversation share this value.,PLT AI Action Log,needs_review
 Client Info,Client Info,PLT AI Action Log,needs_review
 "Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.",PLT AI Action Log,needs_review
 Stage,Stage,PLT AI Action Log,needs_review
@@ -758,7 +708,6 @@ User who asked for the write. Only this user gives the first approval.,User who 
 Principal,Principal,PLT AI Action Proposal,needs_review
 Identity type that opened the proposal.,Identity type that opened the proposal.,PLT AI Action Proposal,needs_review
 Session ID,Session ID,PLT AI Action Proposal,needs_review
-SHA-256 of the conversation id the client sent. The id itself is not stored.,SHA-256 of the conversation id the client sent. The id itself is not stored.,PLT AI Action Proposal,needs_review
 Tool,Tool,PLT AI Action Proposal,needs_review
 Name of the write tool that will run after approval.,Name of the write tool that will run after approval.,PLT AI Action Proposal,needs_review
 Tool Class,Tool Class,PLT AI Action Proposal,needs_review
@@ -814,7 +763,6 @@ The record was not found.,The record was not found.,platform_core.ai,needs_revie
 The tool refused the input.,The tool refused the input.,platform_core.ai,needs_review
 The digest is not valid.,The digest is not valid.,platform_core.ai,needs_review
 A proposal cannot change after it is opened or decided.,A proposal cannot change after it is opened or decided.,platform_core.ai,needs_review
-The tool failed. The error was recorded.,The tool failed. The error was recorded.,platform_core.ai,needs_review
 "Ask for a preview first, then send its confirmation token. Nothing was deleted.","Ask for a preview first, then send its confirmation token. Nothing was deleted.",platform_core.ai,needs_review
 The delete failed and was rolled back. Nothing was deleted.,The delete failed and was rolled back. Nothing was deleted.,platform_core.ai,needs_review
 Field {0} must be an integer from {1} to {2}.,Field {0} must be an integer from {1} to {2}.,platform_core.identity,needs_review
@@ -926,7 +874,6 @@ Result,Result,PLT AI File Chunk,needs_review
 File Job,File Job,PLT AI Usage Log,needs_review
 Chunk Index,Chunk Index,PLT AI Usage Log,needs_review
 Session ID,Session ID,PLT AI Usage Log,needs_review
-SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,PLT AI Usage Log,needs_review
 No permission to explain permissions.,No permission to explain permissions.,,needs_review
 Not permitted,Not permitted,,needs_review
 Not permitted,Not permitted,platform_core.identity,needs_review
@@ -976,8 +923,6 @@ Approved,Approved,PLT Reseller Customer Request,needs_review
 Requested By,Requested By,,needs_review
 Approved By,Approved By,,needs_review
 Approved On,Approved On,,needs_review
-You are not permitted to do this.,You are not permitted to do this.,,needs_review
-You are not permitted to see this customer.,You are not permitted to see this customer.,,needs_review
 Enter the customer name. It can have at most {0} characters.,Enter the customer name. It can have at most {0} characters.,,needs_review
 Enter a valid contact e-mail address.,Enter a valid contact e-mail address.,,needs_review
 The customer request does not exist.,The customer request does not exist.,,needs_review
@@ -1053,7 +998,6 @@ The requested item was not found.,The requested item was not found.,platform_cor
 Too many requests. Try again later.,Too many requests. Try again later.,platform_core.shell,needs_review
 The server could not complete the request.,The server could not complete the request.,platform_core.shell,needs_review
 The request could not be completed.,The request could not be completed.,platform_core.shell,needs_review
-PLT Idempotency Key,PLT Idempotency Key,,needs_review
 Something went wrong. Reload the page.,Something went wrong. Reload the page.,platform_core.idempotency,needs_review
 This action was sent with different details. Reload the page and try again.,This action was sent with different details. Reload the page and try again.,platform_core.idempotency,needs_review
 Processing,Processing,platform_core.idempotency,needs_review
@@ -1088,8 +1032,6 @@ PLT Bulk Job,PLT Bulk Job,,needs_review
 PLT Bulk Job Row,PLT Bulk Job Row,,needs_review
 Each row needs its own key.,Each row needs its own key.,platform_core.idempotency,needs_review
 Bulk job records are internal.,Bulk job records are internal.,platform_core.idempotency,needs_review
-Conversation Digest,Conversation Digest,,needs_review
-"SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.",,needs_review
 This record changed after you opened it.,This record changed after you opened it.,platform_core.version_check,needs_review
 New task: {title},New task: {title},platform_core.notification,needs_review
 You have a new task: {title}. Due date: {due_date}.,You have a new task: {title}. Due date: {due_date}.,platform_core.notification,needs_review
@@ -1165,7 +1107,6 @@ Primary Color,Primary Colour,PLT Tenant Branding,needs_review
 Accent Color,Accent Colour,PLT Tenant Branding,needs_review
 "Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Optional accent colour of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent colour.",PLT Tenant Branding,needs_review
 Use a public image file of this site as the logo.,Use a public image file of this site as the logo.,shell.branding,needs_review
-"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Enter the primary colour as six hexadecimal digits, for example #0a7d5a.",shell.branding,needs_review
 {0} must be a six-digit hex color such as #12ab34.,{0} must be a six-digit hex colour such as #12ab34.,shell.branding,needs_review
 Logo file does not exist on this site.,Logo file does not exist on this site.,shell.branding,needs_review
 "Logo must be a PNG, JPEG, WebP or GIF image.","Logo must be a PNG, JPEG, WebP or GIF image.",shell.branding,needs_review

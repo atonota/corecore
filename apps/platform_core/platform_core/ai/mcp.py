@@ -299,7 +299,7 @@ def call_tool(params: dict) -> dict:
 		raise
 	except Exception as error:
 		frappe.db.rollback()
-		frappe.log_error(title=f"AI tool {tool.name} failed", message=traceback_without_text(error))
+		frappe.log_error(title=_("AI tool {0} failed", context="platform_core.ai").format(tool.name), message=traceback_without_text(error))
 		frappe.clear_messages()
 		access.record("call", decision="error", deny_reason="internal_error", **context)
 		return _error("internal_error", _("The tool failed. The error was recorded.", context=CONTEXT))

@@ -23,6 +23,8 @@ class TestLocationMonitoring(IntegrationTestCase):
 			}
 		}
 		self.enterContext(patch.dict(frappe.conf, config))
+		# The tests of one class share a transaction. Each test counts from zero.
+		frappe.db.delete(COUNTER)
 
 	def record(self):
 		with patch.object(frappe.local, "request_ip", "192.0.2.1"):

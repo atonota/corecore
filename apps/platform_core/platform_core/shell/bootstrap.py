@@ -6,7 +6,7 @@ import frappe
 from frappe.desk.desktop import get_workspaces
 from frappe.desk.doctype.sidebar.sidebar import SidebarContext, get_navigable_modules, resolve_sidebar
 from frappe.desk.utils import is_item_allowed
-from frappe.locale import get_date_format, get_first_day_of_the_week, get_time_format
+from frappe.locale import get_date_format, get_first_day_of_the_week, get_locale_value, get_time_format
 from frappe.translate import get_all_languages
 from frappe.utils import cint, get_system_timezone
 
@@ -22,6 +22,7 @@ from platform_core.shell.cache import (
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
 from platform_core.time_values import default_tzdb
+from platform_core.shell.term_overrides import site_terms
 
 BOOTSTRAP_CACHE_SECONDS = 60
 
@@ -199,7 +200,10 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 		"formatting": {
 			"time_zone": get_system_timezone(),
 			"currency": frappe.get_system_settings("currency") or None,
-			"number_format": frappe.get_system_settings("number_format") or "#,###.##",
+			# CC-P334: the Language record of a market locale holds its number format, as for dates.
+			"number_format": get_locale_value("number_format", language)
+			or frappe.get_system_settings("number_format")
+			or "#,###.##",
 			"rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",
 			# Frappe 16 reads these from the Language record first, then System Settings (frappe/locale.py).
 			"date_format": get_date_format(language),
@@ -212,6 +216,9 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 		"languages": enabled_languages(),
 		# The brand of this site only. The record's save retires cached responses.
 		"branding": site_branding(),
+		# CC-P304: the tenant's own terms of this language and their version. A saved term retires
+		# cached responses, so the next bootstrap carries it without a build.
+		"terms": site_terms(language),
 		"workspaces": [
 			{
 				"name": page["name"],
@@ -252,13 +259,14 @@ def workspace_target_allowed(page: dict, context) -> bool:
 
 
 def compact_bootstrap(payload: dict) -> dict:
-	"""Keep identity, formatting, locale, languages and brand without returning a broken navigation tree."""
+	"""Keep identity, formatting, locale, languages, brand and terms without a broken navigation tree."""
 	summary = {
 		"user": {**payload["user"], "roles": []},
 		"formatting": payload["formatting"],
 		"locale": payload["locale"],
 		"languages": payload["languages"],
 		"branding": payload["branding"],
+		"terms": payload["terms"],
 		"installed_apps": [],
 		"workspaces": [],
 		"sidebars": [],

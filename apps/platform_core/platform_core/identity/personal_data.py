@@ -5,6 +5,8 @@ from contextvars import ContextVar
 
 import frappe
 
+from platform_core.identity import parental_consent
+
 DOCTYPE = "Personal Data Download Request"
 _pending = ContextVar("personal_download", default=None)
 
@@ -24,6 +26,7 @@ class OwnDownload:
 def request_download(user: str) -> dict:
 	if not user or user == "Guest" or user != frappe.session.user:
 		raise frappe.PermissionError
+	parental_consent.require_personal_data_consent(user)
 	doc = frappe.get_doc({"doctype": DOCTYPE, "user": user})
 	token = _pending.set(doc)
 	try:

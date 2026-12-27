@@ -118,7 +118,15 @@ class LabelSandbox(unittest.TestCase):
 	"""One sandbox per test: its own DocType, user, company language and catalogs."""
 
 	def call(
-		self, meta: FakeMeta, *, user: str, user_language, company_language, catalogs: dict, form=None
+		self,
+		meta: FakeMeta,
+		*,
+		user: str,
+		user_language,
+		company_language,
+		catalogs: dict,
+		form=None,
+		cache=None,
 	) -> dict:
 		def get_value(doctype, name, fieldname, *args, **kwargs):
 			if (doctype, name, fieldname) == ("User", user, "language"):
@@ -137,6 +145,7 @@ class LabelSandbox(unittest.TestCase):
 			return dict(catalogs.get(language, {}))
 
 		fake_frappe = SimpleNamespace(
+			cache=cache,
 			session=SimpleNamespace(user=user),
 			local=SimpleNamespace(response_headers={}, lang="en", form_dict=dict(form or {})),
 			db=SimpleNamespace(

@@ -1,9 +1,12 @@
 """Effective metadata for the current tenant user."""
 
+from collections import Counter
+
 import frappe
 from frappe.model import NO_VALUE_FIELDS
 from frappe.permissions import has_permission, is_system_user
 
+from platform_core.label_fallbacks import LabelFallbacks
 from platform_core.shell.cache import permission_version
 from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.field_purpose import (
@@ -233,7 +236,8 @@ def visible_schema(
 	writable &= readable
 	schema = project_meta(raw, readable, writable, parent_readable=parent_readable)
 	schema["sensitivity"] = "restricted" if restricted_doctype else "standard"
-	translate = label_translator(user)
+	misses = Counter()
+	translate = label_translator(user, misses=misses)
 	for field in schema["fields"]:
 		field["component"] = FIELD_COMPONENTS.get(field["fieldtype"])
 		field["sensitivity"] = "restricted" if field["fieldname"] in restricted else "standard"
@@ -242,7 +246,10 @@ def visible_schema(
 		for key in ("label", "description"):
 			if field.get(key):
 				field[key] = translate(
-					field[key], context=meta.name, fallback_title=source_title if key == "label" else ""
+					field[key],
+					context=meta.name,
+					is_label=key == "label",
+					fallback_title=source_title if key == "label" else "",
 				)
 		options = field.get("options")
 		if field["fieldtype"] == "Select" and isinstance(options, str):
@@ -253,6 +260,8 @@ def visible_schema(
 		if field["component"] is None:
 			field.pop("options", None)
 			field.pop("default", None)
+	for language, count in misses.items():
+		LabelFallbacks(getattr(frappe, "cache", None)).record(language, meta.name, count)
 	return schema
 
 

@@ -380,7 +380,7 @@ def _close_new_session() -> None:
 				keycloak_session.forget(sid)
 			except Exception:
 				# The cache keys expire on their own (O-73). The caller re-raises the recheck error.
-				frappe.log_error(title="Sign-in session cache cleanup failed")
+				frappe.log_error(title=_("Sign-in session cache cleanup failed", context="platform_core.identity"))
 	finally:
 		frappe.set_user("Guest")
 

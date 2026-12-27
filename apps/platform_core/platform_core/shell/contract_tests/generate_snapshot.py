@@ -22,6 +22,8 @@ PROJECTION_COMPONENTS = (
 	"Formatting",
 	"Language",
 	"Branding",
+	"Terms",
+	"TermOverride",
 	"Locale",
 	"CalendarDate",
 	"Instant",

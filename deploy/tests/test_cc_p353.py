@@ -130,7 +130,7 @@ def verify_custom_domain_in_sites(sites_dir: Path, site_name: str, custom_domain
             raise AssertionError("Fresh custom domain must not start bound")
         case.dns.txt[challenge["record_name"]] = [challenge["record_value"]]
         binding = case.endpoints.confirm_domain_verification(domain=custom_domain)
-        if binding != {"domain": custom_domain, "bound": True}:
+        if binding != {"domain": custom_domain, "display_domain": custom_domain, "bound": True}:
             raise AssertionError(f"Unexpected domain binding response: {binding!r}")
     finally:
         case.doCleanups()

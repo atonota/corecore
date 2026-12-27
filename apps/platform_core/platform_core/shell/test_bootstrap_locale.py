@@ -46,6 +46,22 @@ class TestBootstrapLocale(IntegrationTestCase):
 			self.assertEqual(formatting["first_day_of_the_week"], get_first_day_of_the_week("tr"))
 		self.assertTrue(matches(formatting, self.components["Formatting"], self.components), formatting)
 
+	def test_market_language_record_gives_its_regional_formats(self):
+		# CC-P334: migrate opens de-CH with Swiss formats. The number format comes from the record too.
+		from platform_core.config.market_languages import MarketLanguageSetup
+		from platform_core.shell.session_locale import regional_formats
+
+		MarketLanguageSetup().ensure()
+		_clear_language_caches()
+		swiss = regional_formats("de-CH")
+		with patch.object(frappe.local, "lang", "de-CH"):
+			formatting = get_bootstrap(frappe.session.user)["formatting"]
+		for field in ("date_format", "time_format", "number_format", "first_day_of_the_week"):
+			with self.subTest(field=field):
+				self.assertEqual(formatting[field], swiss[field])
+		self.assertEqual(formatting["number_format"], "#'###.##")
+		self.assertTrue(matches(formatting, self.components["Formatting"], self.components), formatting)
+
 	def test_site_formatting_is_used_without_a_language_date_override(self):
 		settings = "System Settings"
 		previous = {

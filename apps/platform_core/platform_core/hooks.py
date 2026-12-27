@@ -137,6 +137,8 @@ after_install = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	# CC-P340: seed the initial dated reseller commission rate when none exists yet.
 	"platform_core.reseller.commissions.ensure_commission_rates",
+	# CC-P334: the market languages and their regional formats, only missing values.
+	"platform_core.config.market_languages.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
@@ -151,6 +153,7 @@ after_migrate = [
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
 	"platform_core.ai.setup.disable_builtin_mcp",
 	"platform_core.config.turkey_setup.apply",
+	"platform_core.config.market_languages.ensure",
 	"platform_core.setup.panel_roles.ensure",
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
@@ -234,6 +237,11 @@ ai_write_closed_doctypes = [
 	"PLT Undelivered Event",
 	# CC-P362: browser web push subscriptions change only through the web_push endpoints and delivery pruning.
 	"PLT Web Push Subscription",
+	# CC-P325: age classifications and verified guardian consents change only through parental_consent.
+	"PLT Age Consent Status",
+	"PLT Parental Consent",
+	# CC-P329: a country review is opened only by the purchase check in country_check.
+	"PLT Country Review",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -267,6 +275,17 @@ user_data_fields = [
 	{"doctype": "PLT Consent Preference", "filter_by": "user"},
 	# CC-P312: the translation reports a user wrote.
 	{"doctype": "PLT Translation Report", "filter_by": "reported_by"},
+	{
+		"doctype": "PLT Age Consent Status",
+		"filter_by": "user",
+		"redact_fields": ["pending_guardian_email"],
+		"clear_fields": ["pending_guardian_email"],
+	},
+	{
+		"doctype": "PLT Parental Consent",
+		"filter_by": "user",
+		"redact_fields": ["guardian_email"],
+	},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -358,6 +377,10 @@ website_user_allowed_methods = [
 	"platform_core.api.tour.save_tour_progress",
 	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
 	"platform_core.api.privacy.request_personal_data",
+	# CC-P325: digital consent age classification and guardian e-mail confirmation.
+	"platform_core.api.privacy.submit_age_consent",
+	"platform_core.api.privacy.get_parental_consent_status",
+	"platform_core.api.privacy.confirm_parental_consent",
 	# CC-P245 (G-99): each user reads and changes only their own profile and notification settings.
 	"platform_core.api.profile.get_my_profile",
 	"platform_core.api.profile.update_my_profile",
@@ -453,10 +476,15 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.list_workspaces",
 	"platform_core.api.customization.set_workspace_layout",
 	"platform_core.api.customization.reset_workspace_layout",
+	# CC-P304: the tenant's own terms. Same two roles.
+	"platform_core.api.customization.list_term_overrides",
+	"platform_core.api.customization.set_term_override",
+	"platform_core.api.customization.remove_term_override",
 	# G-149: the web-vitals beacon. It names no person.
 	"platform_core.api.observability.collect_rum",
 	# CC-25: per-company response-time summary. Refuses everyone but the two manager roles.
 	"platform_core.api.observability.get_response_times",
+	"platform_core.api.observability.get_label_fallbacks",
 ]
 
 
@@ -719,6 +747,8 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 	},
 	"Translation": {
+		# CC-P304: a critical message keeps its text on every path.
+		"validate": ["platform_core.access.term_overrides.guard_translation"],
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},

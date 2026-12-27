@@ -4,7 +4,7 @@ Other modules of `platform_core` may import this module and nothing else from th
 (`dev/modul-sinirlari.json`). The AI layer calls `report_guard` before it runs a report.
 """
 
-from platform_core.access import customization, files, link_search, reports, workspace_layout
+from platform_core.access import customization, files, link_search, reports, term_overrides, workspace_layout
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
@@ -54,6 +54,23 @@ def set_workspace_layout(workspace: str, hidden: object = None, sequence_id: obj
 def reset_workspace_layout(workspace: str) -> dict:
 	"""The workspace shows the values of the application again. The engine checks the caller."""
 	return workspace_layout.reset_workspace_layout(workspace)
+
+
+def list_term_overrides(language: str | None = None) -> dict:
+	"""The tenant's own terms of one language (CC-P304). The engine checks the caller."""
+	return term_overrides.list_term_overrides(language)
+
+
+def set_term_override(
+	source_text: object, translated_text: object, language: object = None, context: object = None
+) -> dict:
+	"""Adds or changes the tenant's text of one source text. The engine checks the caller."""
+	return term_overrides.set_term_override(source_text, translated_text, language, context)
+
+
+def remove_term_override(source_text: object, language: object = None, context: object = None) -> dict:
+	"""Deletes the tenant's text of one source text. The engine checks the caller."""
+	return term_overrides.remove_term_override(source_text, language, context)
 
 
 def resumable_upload_service() -> files.ResumableUploadService:

@@ -184,6 +184,8 @@ jobs:
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: '3.14'
+      # The custom domain test runs the real domain check, which imports idna.
+      - run: python3.14 -m pip install --require-hashes -r dev/requirements-deploy-tests.txt
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
       - name: Tenant outbound network test
