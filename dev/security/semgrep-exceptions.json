@@ -488,7 +488,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
+      "sha256": "745220626bdbec9e01c757e160b09c46490d029afebf038a43bfedf9ed64f1be",
       "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
       "findings": [
         {
@@ -688,6 +688,18 @@
           "path": "apps/platform_core/platform_core/api/identity.py",
           "line": 190,
           "reason": "frappe.only_for refuses everyone but System Manager and Administrator before any other step (CC-69). Unknown body fields are refused next. The endpoint writes only one PLT Company Address record and creates no site."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/region_catalogue.py",
+          "line": 33,
+          "reason": "CC-P282 get_region_catalogue. Guests are refused by the whitelist. It reads only the bundled public ISO 3166 and UN M.49 code table, takes no user, company or record argument and touches no DocType, so there is no document permission to check."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/region_catalogue.py",
+          "line": 58,
+          "reason": "CC-P282 get_boundary_view. Guests are refused by the whitelist. It takes no argument, reads only the country setting of frappe.session.user and the site's hook listed boundary policy, and returns a view name. It touches no DocType, so there is no document permission to check."
         },
         {
           "rule": "frappe-missing-permission",
@@ -979,6 +991,7 @@
         "apps/platform_core/platform_core/api/domains.py",
         "apps/platform_core/platform_core/api/help.py",
         "apps/platform_core/platform_core/api/identity.py",
+        "apps/platform_core/platform_core/api/region_catalogue.py",
         "apps/platform_core/platform_core/api/reseller.py",
         "apps/platform_core/platform_core/api/test_reseller.py",
         "apps/platform_core/platform_core/api/test_tour.py",
