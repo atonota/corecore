@@ -296,7 +296,7 @@ def get_marketplace_app_plans(app: str = "", limit: int = 20) -> list[dict]:
 # CC-P360: without confirm=True this returns a preview and installs nothing. Target site is server-pinned.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=60, user_based=True, ip_based=False, methods=["POST"])
-def install_marketplace_app(app: str = "", plan: str | None = None, confirm: bool = False) -> dict:
+def install_marketplace_app(app: str = "", plan: str | None = None, confirm: object = False) -> dict:
 	"""Preview or run the installation of a Press Marketplace application on the current company site."""
 	session_user = require_session()
 	controller = _marketplace(session_user)

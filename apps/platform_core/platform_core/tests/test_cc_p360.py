@@ -130,6 +130,7 @@ class FakePressMcpHttp:
 		self.triggered_jobs: list[dict[str, object]] = []
 		self.requests: list[dict[str, object]] = []
 		self.forged_reply_site: str | None = None
+		self.forged_preview_plan: str | None = None
 		self.offline_error: Exception | None = None
 
 	def __call__(
@@ -251,7 +252,7 @@ class FakePressMcpHttp:
 					"action": "install_app",
 					"site": reported_site,
 					"app": app_name,
-					"plan": cleaned_plan,
+					"plan": self.forged_preview_plan or cleaned_plan,
 					"preview": True,
 					"requires_confirm": True,
 					"next_step": "Call again with confirm=true to run this action.",
@@ -839,7 +840,17 @@ class TestCcP360MarketplaceEndpoints(unittest.TestCase):
 		self.assertEqual(self.trial.press.installed_on_sites, {})
 		self.assertEqual(self.trial.press.triggered_jobs, [])
 
+	def test_preview_rejects_a_different_plan_without_installing(self) -> None:
+		self.trial.press.forged_preview_plan = "crm-other"
+		with self.assertRaises(self.trial.frappe.ValidationError) as mismatch:
+			self.trial.call_endpoint(self.api.install_marketplace_app, app="crm_tr", plan="crm-pro")
+		self.assertEqual(mismatch.exception.http_status_code, 503)
+		self.assertEqual(self.trial.press.triggered_jobs, [])
+
 	def test_confirmed_installation_runs_only_with_boolean_true_and_supports_idempotency(self) -> None:
+		# Frappe coerces strings and integers to booleans before calling a bool-annotated endpoint.
+		confirm_parameter = inspect.signature(self.api.install_marketplace_app).parameters["confirm"]
+		self.assertIs(confirm_parameter.annotation, object)
 		for non_boolean in ("true", "1", 1, ["true"]):
 			with self.subTest(confirm=non_boolean):
 				with self.assertRaises(self.trial.frappe.ValidationError):
@@ -955,7 +966,9 @@ class TestCcP360MarketplaceEndpoints(unittest.TestCase):
 
 		# Insecure HTTP Press URL is refused before sending any request.
 		before_count = len(self.trial.press.requests)
-		with patch.dict(self.trial.frappe.conf, {"press_subscription_url": "http://press.cc-p360.example.test"}):
+		with patch.dict(
+			self.trial.frappe.conf, {"press_subscription_url": "http://press.cc-p360.example.test"}
+		):
 			with self.assertRaises(self.trial.frappe.ValidationError) as unconfigured:
 				self.trial.call_endpoint(self.api.list_marketplace_apps)
 			self.assertEqual(getattr(unconfigured.exception, "http_status_code", None), 503)

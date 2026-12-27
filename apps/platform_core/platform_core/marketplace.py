@@ -522,8 +522,8 @@ class MarketplaceService:
 		if reply.get("site") != current_site or reply.get("app") != cleaned_app:
 			raise MarketplaceUnavailableError("Press reply did not match the requested tenant site or app.")
 		reported_plan = reply.get("plan")
-		if reported_plan is not None and not isinstance(reported_plan, str):
-			raise MarketplaceUnavailableError("Press reply carried a non-string plan identifier.")
+		if reported_plan != cleaned_plan:
+			raise MarketplaceUnavailableError("Press reply did not match the requested plan.")
 		if not confirm_flag:
 			if reply.get("preview") is not True:
 				raise MarketplaceUnavailableError("Press reply missed the required preview marker.")
