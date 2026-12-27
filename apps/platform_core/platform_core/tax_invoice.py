@@ -26,6 +26,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
 
+from platform_core.sanctions_screening import (
+	SanctionsScreeningGate,
+	SanctionsScreeningInput,
+	has_configured_screening_provider,
+)
 from platform_core.sdk.foreign_amount import (
 	CurrencyExchangeRates,
 	MissingExchangeRateError,
@@ -171,9 +176,7 @@ class DatabaseInvoiceStore:
 			try:
 				import frappe as active
 			except ModuleNotFoundError as exc:
-				raise RuntimeError(
-					"DatabaseInvoiceStore requires an active Frappe site database."
-				) from exc
+				raise RuntimeError("DatabaseInvoiceStore requires an active Frappe site database.") from exc
 		database = getattr(active, "db", None)
 		if (
 			database is None
@@ -619,10 +622,33 @@ def purchase(
 	reporting_currency: str | None = None,
 	rate_provider: RateProvider | None = None,
 	reporting_converter: InvoiceReportingConverter | None = None,
+	organization_name: str | None = None,
+	payment_country: str | None = None,
+	screening_gate: SanctionsScreeningGate | None = None,
 ) -> dict[str, Any]:
 	"""Price the lines, then issue the invoice. Raises PurchaseBlockedError when the tax is unknown."""
 	if reporting_converter is not None and rate_provider is not None:
 		raise ValueError("pass either reporting_converter or rate_provider, not both")
+	_check_purchase_request(idempotency_key, invoice_number, issued_on)
+	if (
+		screening_gate is not None
+		or organization_name is not None
+		or payment_country is not None
+		or has_configured_screening_provider()
+	):
+		active_screening = (
+			SanctionsScreeningGate.from_settings() if screening_gate is None else screening_gate
+		)
+		active_screening.require_clear(
+			SanctionsScreeningInput(
+				billing_country=billing_country,
+				organization_name=organization_name or "",
+				payment_country=billing_country if payment_country is None else payment_country,
+			),
+			reference_doctype=INVOICE_DOCTYPE,
+			reference_name=idempotency_key,
+		)
+
 	active_converter = (
 		reporting_converter
 		if reporting_converter is not None

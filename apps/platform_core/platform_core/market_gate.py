@@ -72,7 +72,16 @@ def require_open_market(market: str | None) -> str:
 	return code
 
 
-def create_in_open_market(doctype: str, values: dict[str, Any], market: str | None):
-	"""Create a purchase record only after the market check passes."""
+def create_in_open_market(
+	doctype: str,
+	values: dict[str, Any],
+	market: str | None,
+	*,
+	screening_gate: Any = None,
+	screening_input: Any = None,
+):
+	"""Create a purchase record only after the market and optional screening checks pass."""
 	require_open_market(market)
+	if screening_gate is not None:
+		screening_gate.require_clear(screening_input, reference_doctype=doctype)
 	return frappe.get_doc({**values, "doctype": doctype}).insert()

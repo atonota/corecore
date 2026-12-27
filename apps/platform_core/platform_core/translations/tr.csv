@@ -1753,3 +1753,6 @@ The virus scan is not available. The file was not saved.,Virüs taraması şu an
 "{count, plural, one {# new task} other {# new tasks}}","{count, plural, one {# yeni iş} other {# yeni iş}}",platform_core.notification
 "{assigner} gave you {count, plural, one {# task} other {# tasks}}: {titles}. {assigner_gender, select, female {She waits for your answer.} male {He waits for your answer.} other {They wait for your answer.}}","{assigner} size {count, plural, one {# iş} other {# iş}} verdi: {titles}. {assigner_gender, select, other {Yanıtınızı bekliyor.}}",platform_core.notification
 Enter at most {0} characters.,En çok {0} karakter girin.,platform_core.shell
+This purchase cannot continue due to sanctions and export control screening.,Bu satın alma yaptırım ve ihracat kontrolü taraması nedeniyle sürdürülemiyor.,platform_core.sanctions_screening
+The sanctions screening service did not answer. Try again later.,Yaptırım tarama servisi yanıt vermedi. Daha sonra yeniden deneyin.,platform_core.sanctions_screening
+Enter the billing country and organisation name and payment country before you buy.,Satın almadan önce fatura ülkesi ile kurum adını ve ödeme ülkesini girin.,platform_core.sanctions_screening
