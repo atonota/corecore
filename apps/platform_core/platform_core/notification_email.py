@@ -24,6 +24,8 @@ import frappe
 
 from platform_core.text_direction import with_root_direction
 
+from platform_core.sdk.message_format import format_message
+
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
 OPEN_LANGUAGES = ("en", "tr")
@@ -49,6 +51,18 @@ TASK_ASSIGNED = {
 	"subject": "New task: {title}",
 	"message": "You have a new task: {title}. Due date: {due_date}.",
 }
+# ICU MessageFormat texts (CC-P259). `count` picks the plural form. `titles` is a list.
+# `assigner_gender` may be empty: then, and on gender-neutral sites, the `other` form is used.
+TASKS_ASSIGNED = {
+	"subject": "{count, plural, one {# new task} other {# new tasks}}",
+	"message": (
+		"{assigner} gave you {count, plural, one {# task} other {# tasks}}: {titles}."
+		" {assigner_gender, select, female {She waits for your answer.} male {He waits for your answer.}"
+		" other {They wait for your answer.}}"
+	),
+}
+# Site config key. When it is true, every select message uses its `other` form.
+GENDER_NEUTRAL_KEY = "gender_neutral_language"
 
 IN_APP_CHANNEL = "in_app"
 EMAIL_CHANNEL = "email"
@@ -113,6 +127,11 @@ def format_date(day: date, locale: str) -> str:
 	if region.upper() in MONTH_FIRST_REGIONS:
 		return f"{month} {day.day}, {day.year}"
 	return f"{day.day} {month} {day.year}"
+
+
+def site_gender_neutral() -> bool:
+	"""True when this site's organisation asks for gender-neutral language."""
+	return (frappe.conf or {}).get(GENDER_NEUTRAL_KEY) in (True, 1, "1", "true")
 
 
 def recipient_locale(recipient: str) -> str:
@@ -382,6 +401,7 @@ class NotificationDispatcher:
 		escape_html=None,
 		id_builder=None,
 		consent=None,
+		gender_neutral=None,
 	):
 		self._consent = consent
 		self._preferences = preferences
@@ -394,6 +414,7 @@ class NotificationDispatcher:
 		self._translate = translate or frappe._
 		self._escape_html = escape_html or frappe.utils.escape_html
 		self._id_builder = id_builder or message_id
+		self._gender_neutral = gender_neutral or site_gender_neutral
 
 	def _blocked_reason(self, recipient, record, event_kind):
 		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
@@ -452,8 +473,11 @@ class NotificationDispatcher:
 		}
 		subject_template = self._translate(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 		message_template = self._translate(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)
-		rendered_subject = subject_template.format(**formatted_args)
-		rendered_message = self._escape_html(message_template.format(**formatted_args))
+		neutral = self._gender_neutral() is True
+		rendered_subject = format_message(subject_template, formatted_args, locale, gender_neutral=neutral)
+		rendered_message = self._escape_html(
+			format_message(message_template, formatted_args, locale, gender_neutral=neutral)
+		)
 		delivery_id = self._id_builder(clean_key, recipient)
 		delivered: list[str] = []
 		for channel in target_channels:
