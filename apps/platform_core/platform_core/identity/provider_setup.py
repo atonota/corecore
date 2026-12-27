@@ -20,19 +20,15 @@ from platform_core.identity import helpers, oidc_endpoints, site_settings
 AUTH_URL_DATA = {"response_type": "code", "scope": "openid"}
 
 
-def _addresses(settings) -> dict:
-	if settings.other_provider:
-		return {
-			"base_url": settings.issuer,
-			"authorize_url": oidc_endpoints.authorization_endpoint(settings),
-			"access_token_url": oidc_endpoints.token_url(settings),
-			"api_endpoint": settings.issuer,
-		}
+def _other_addresses(settings) -> dict:
+	"""Addresses of another provider. They replace the idpass addresses of the new record."""
+	if not settings.other_provider:
+		return {}
 	return {
-		"base_url": helpers.realm_url(settings.public_url, settings.realm),
-		"authorize_url": "/protocol/openid-connect/auth",
-		"access_token_url": "/protocol/openid-connect/token",
-		"api_endpoint": "/protocol/openid-connect/userinfo",
+		"base_url": settings.issuer,
+		"authorize_url": oidc_endpoints.authorization_endpoint(settings),
+		"access_token_url": oidc_endpoints.token_url(settings),
+		"api_endpoint": settings.issuer,
 	}
 
 
@@ -51,7 +47,10 @@ def ensure_social_login_key() -> dict:
 		{
 			"enable_social_login": 0,
 			"custom_base_url": 1,
-			**_addresses(settings),
+			"base_url": helpers.realm_url(settings.public_url, settings.realm),
+			"authorize_url": "/protocol/openid-connect/auth",
+			"access_token_url": "/protocol/openid-connect/token",
+			"api_endpoint": "/protocol/openid-connect/userinfo",
 			"api_endpoint_args": None,
 			"redirect_url": helpers.CALLBACK_PATH,
 			"client_id": settings.client_id,

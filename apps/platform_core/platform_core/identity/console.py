@@ -59,6 +59,9 @@ _MAX_VALUE_LENGTH = 2048
 _MAX_ROWS = 1000
 _TIMEOUT_SECONDS = 5
 _MAX_RESPONSE_BYTES = 512 * 1024
+# Named tuples keep the file readable for the security scan, which still runs on Python 3.12.
+_INVALID_JSON = (ValueError, RecursionError)
+_INVALID_REPLY = (KeyError, TypeError, ValueError)
 _TRANSPORT_ERRORS = (HTTPException, OSError, ValueError, RecursionError)
 
 
@@ -144,7 +147,7 @@ def _send(method: str, url: str, values: dict, token: str) -> tuple[int, object]
 			status, body = error.code, error.read(_MAX_RESPONSE_BYTES + 1)
 		try:
 			return status, json.loads(body)
-		except ValueError, RecursionError:
+		except _INVALID_JSON:
 			return status, None
 	if len(body) > _MAX_RESPONSE_BYTES:
 		raise ValueError("response is too large")
@@ -222,7 +225,7 @@ def call(operation: str, **values: object) -> dict:
 		raise refusal
 	try:
 		return _REPLIES[operation](body["message"], checked)
-	except KeyError, TypeError, ValueError:
+	except _INVALID_REPLY:
 		raise _unavailable(operation, "invalid_reply") from None
 
 

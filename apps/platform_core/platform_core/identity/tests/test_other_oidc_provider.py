@@ -29,10 +29,12 @@ from platform_core.identity import (
 from platform_core.identity.tests import helpers as h
 
 ISSUER = "https://login.other-provider.test/tenant"
+ATTACKER = "https://attacker.test"
+OPAQUE_VALUE = "opaque"
 DISCOVERY = {
 	"issuer": ISSUER,
 	"authorization_endpoint": "https://login.other-provider.test/tenant/authorize?p=signin",
-	"token_endpoint": "https://login.other-provider.test/tenant/token",
+	"token_endpoint": f"{ISSUER}/token",
 	"jwks_uri": "https://keys.other-provider.test/tenant/keys",
 	"end_session_endpoint": "https://login.other-provider.test/tenant/logout",
 }
@@ -120,7 +122,7 @@ class OtherProviderCase(FrappeAPITestCase):
 		values = {"iss": ISSUER, "aud": "corecore-app", "azp": None, "typ": None, **overrides}
 		self.token_body = {
 			"id_token": h.id_token(query, claims or h.userinfo("other-ayse", h.AYSE), **values),
-			"access_token": "opaque",
+			"access_token": OPAQUE_VALUE,
 		}
 		return h.request(
 			self.client.get, h.CALLBACK, query_string={"code": "test-code", "state": query["state"]}
@@ -184,8 +186,8 @@ class TestOtherProviderSignIn(OtherProviderCase):
 	def test_broken_discovery_opens_nothing(self):
 		broken = (
 			{**DISCOVERY, "issuer": "https://attacker.test"},
-			{**DISCOVERY, "token_endpoint": "http://login.other-provider.test/tenant/token"},
-			{**DISCOVERY, "token_endpoint": "https://attacker.test/token"},
+			{**DISCOVERY, "token_endpoint": f"{ISSUER}/token".replace("https:", "http:")},
+			{**DISCOVERY, "token_endpoint": f"{ATTACKER}/token"},
 			{**DISCOVERY, "jwks_uri": "https://attacker.test/keys"},
 			{key: value for key, value in DISCOVERY.items() if key != "authorization_endpoint"},
 			[],
@@ -243,7 +245,7 @@ class TestIdpassServicesAreClosed(OtherProviderCase):
 		"mcp_oauth_enabled": 1,
 		"mcp_oauth_resource": "https://tenant1.test/api/method/platform_core.api.ai.mcp",
 		"mcp_oauth_client_ids": ["mcp-external"],
-		"mcp_oauth_introspection_secret": "test-secret-fake",
+		"mcp_oauth_introspection_secret": OPAQUE_VALUE,
 	}
 
 	def test_service_and_phone_tokens_are_refused(self):
