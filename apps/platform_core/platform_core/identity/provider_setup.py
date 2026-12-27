@@ -21,7 +21,7 @@ AUTH_URL_DATA = {"response_type": "code", "scope": "openid"}
 
 
 def _other_addresses(settings) -> dict:
-	"""Addresses of another provider. They replace the idpass addresses of the new record."""
+	"""Addresses of another provider. They replace the idpass addresses of the record."""
 	if not settings.other_provider:
 		return {}
 	return {
@@ -60,6 +60,7 @@ def ensure_social_login_key() -> dict:
 			"auth_url_data": json.dumps(AUTH_URL_DATA),
 		}
 	)
+	doc.update(_other_addresses(settings))
 	if doc.is_new():
 		doc.insert()
 	else:

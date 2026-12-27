@@ -148,6 +148,17 @@ class TestOtherProviderSignIn(OtherProviderCase):
 		self.assertEqual(set(query["scope"].split()), {"openid", "email", "profile"})
 		self.assertEqual(query["code_challenge_method"], "S256")
 
+	def test_the_social_login_record_holds_the_addresses_of_the_provider(self):
+		from platform_core.identity import provider_setup
+
+		provider_setup.ensure_social_login_key()
+		record = frappe.get_doc("Social Login Key", "keycloak")
+		self.assertEqual(record.base_url, ISSUER)
+		self.assertEqual(record.authorize_url, DISCOVERY["authorization_endpoint"])
+		self.assertEqual(record.access_token_url, DISCOVERY["token_endpoint"])
+		self.assertEqual(record.api_endpoint, ISSUER)
+		self.assertEqual(record.enable_social_login, 0)
+
 	def test_a_person_of_the_site_signs_in(self):
 		response = self.sign_in()
 		self.assertEqual(response.status_code, 302, response.data[:300])
