@@ -96,7 +96,7 @@ def render_site_caddy(env_name: str, hosts: dict[str, str]) -> str:
         ("__ENV__", env_name),
         ("__BASE_HOST__", hosts["base"]),
         ("__ID_HOST__", hosts["id"]),
-        ("__ID_API_HOST__", hosts["id_api"]),
+        ("__ID_API_HOST__", hosts["identity_backend"]),
         ("__PRESS_HOST__", hosts["press"]),
         ("__FIRST_SITE__", hosts["first_site"]),
         ("__TENANT_SITES__", hosts["first_site"]),
@@ -531,7 +531,7 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
         all_aliases = [
             hosts["base"],
             hosts["id"],
-            hosts["id_api"],
+            hosts["identity_backend"],
             hosts["press"],
             hosts["first_site"],
             *extra_edge_aliases,
@@ -660,7 +660,7 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
         static_hosts = (
             hosts["base"],
             hosts["id"],
-            hosts["id_api"],
+            hosts["identity_backend"],
             hosts["press"],
             hosts["first_site"],
         )
@@ -735,7 +735,7 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
         hosts = {
             "base": "base-a.cc-p353.test",
             "id": "pass-a.id.cc-p353.test",
-            "id_api": "api-a.id.cc-p353.test",
+            "identity_backend": "api-a.id.cc-p353.test",
             "press": "press-a.cc-p353.test",
             "first_site": first_site,
         }
@@ -794,7 +794,7 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
         hosts = {
             "base": "base-b.cc-p353.test",
             "id": "pass-b.id.cc-p353.test",
-            "id_api": "api-b.id.cc-p353.test",
+            "identity_backend": "api-b.id.cc-p353.test",
             "press": "press-b.cc-p353.test",
             "first_site": first_site,
         }
