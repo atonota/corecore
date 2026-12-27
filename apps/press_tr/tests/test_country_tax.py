@@ -9,7 +9,9 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_country_
 
 import datetime
 import json
+import sys
 import unittest
+from types import SimpleNamespace
 
 from rate_stubs import APP_ROOT, Rejected
 from test_cc_p208 import InvoiceVatCase
@@ -55,10 +57,37 @@ class CountryTaxCase(InvoiceVatCase):
 		invoice.save()
 		self.assertEqual((invoice.status, invoice.amount_due_with_tax), ("Draft", 1000))
 
-	def test_invoice_without_tax_step_or_amount_is_not_stopped(self):
+	def test_zero_amount_top_up_and_paid_invoice_are_not_stopped(self):
 		self.invoice("team-Japan", "USD", amount="0").finalize_invoice()
-		self.invoice("team-Japan", "USD", payment_mode="Prepaid Credits").finalize_invoice()
 		self.invoice("team-Japan", "USD", type="Prepaid Credits").finalize_invoice()
+		self.invoice("team-Japan", "USD", status="Paid", docstatus=1).finalize_invoice()
+
+	def test_paying_from_the_credit_balance_does_not_avoid_the_stop(self):
+		self.stopped("team-Japan", "waits for approval", payment_mode="Prepaid Credits")
+		self.stopped("team-United States", "no tax rate", payment_mode="Prepaid Credits")
+
+	def test_covered_country_keeps_its_credit_balance_rule(self):
+		self.fake.records["Team"]["team-Germany"] = {"country": "Germany", "currency": "EUR"}
+		invoice = self.invoice("team-Germany", "EUR", payment_mode="Prepaid Credits")
+		invoice.finalize_invoice()
+		self.assertEqual((invoice.status, invoice.vat_amount), ("Unpaid", 0))
+
+	def test_zero_rate_of_a_vat_country_stops_the_invoice(self):
+		self.fake.records["Team"]["team-Germany"] = {"country": "Germany", "currency": "EUR"}
+		self.fake.records["PTR VAT Rate"] = {
+			"zero": {"country": "Germany", "rate": 0, "valid_from": datetime.date(2020, 1, 1)}
+		}
+		self.stopped("team-Germany", "no tax rate|waits for approval")
+
+	def test_provider_without_an_answer_stops_the_invoice(self):
+		class SilentProvider:
+			def calculate(self, request):
+				return []
+
+		frappe = sys.modules["frappe"]
+		frappe.conf = SimpleNamespace(press_us_sales_tax_provider="example.SilentProvider")
+		frappe.get_attr = lambda path: SilentProvider
+		self.stopped("team-United States", "no tax rate")
 
 	def test_press_still_taxes_indian_rupee_invoices(self):
 		invoice = self.invoice("team-India", "INR")

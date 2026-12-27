@@ -10,8 +10,13 @@ a lawyer or an accountant (``pending_legal_review``), so no code charges with it
 tells whether the rate is missing or waits for approval. To open a country, add its approved rate
 to one of the four rules.
 
-A draft is not stopped, so usage is still collected. Credit top-ups and invoices paid from the
-credit balance keep the early return of Press's own tax step.
+A draft is not stopped, so usage is still collected. The amount before credits decides: an invoice
+that the credit balance would pay is stopped too, because the top-up carries no tax either. In the
+countries that have a rule, invoices in "Prepaid Credits" mode keep the early return of Press's
+own tax step. Turkish teams never reach a stop here; their VAT is decided in ``invoice_tax`` alone.
+
+Press's hourly job finalizes only the drafts of the month that just ended. After a rate is
+approved, an operator finalizes the older stopped drafts by hand.
 """
 
 from __future__ import annotations
@@ -32,28 +37,44 @@ REGISTER_FILE = Path(__file__).with_name("country_tax_register.json")
 
 @cache
 def rates_waiting_for_approval() -> frozenset[str]:
-	"""Country codes with a researched rate that nobody approved yet."""
+	"""Country codes with a researched rate that waits for a lawyer or an accountant."""
 	rows = json.loads(REGISTER_FILE.read_text(encoding="utf-8"))["rates"]
-	return frozenset(row["country"] for row in rows if row["rate"] is not None)
+	return frozenset(
+		row["country"] for row in rows if row["rate"] is not None and row["review"] == "pending_legal_review"
+	)
 
 
 class InvoiceCountryTaxCheck:
 	def finalize_invoice(self):
-		if self.type == "Subscription" and self.payment_mode != "Prepaid Credits":
+		paid = self.status == "Paid" and self.docstatus == 1
+		if self.type == "Subscription" and not paid:
 			self.calculate_values()
 			if frappe.utils.flt(self.amount_due) > 0:
-				self._require_tax_rule()
+				self._require_tax()
 		return super().finalize_invoice()
 
-	def _require_tax_rule(self):
+	def _require_tax(self):
 		country = frappe.db.get_value("Team", self.team, "country")
-		# Press taxes Indian rupee invoices itself.
-		if country in TURKEY_COUNTRY_NAMES or CrossBorderVat.covers(country) or self.gst:
+		if country in TURKEY_COUNTRY_NAMES:
 			return
 		code = self._sales_tax_country()
 		calculator = SalesTaxCalculator(DatedRateTable.default(), us_provider=configured_us_provider())
-		if calculator.applies(code):
-			return
+		if CrossBorderVat.covers(country):
+			taxed = self.vat_amount or self.vat_reverse_charge
+		elif calculator.applies(code):
+			# An explicit zero line of the provider names its source, so it counts as an answer.
+			taxed = self.sales_tax_lines
+		else:
+			# Press taxes Indian rupee invoices itself.
+			taxed = self.gst
+			if self.payment_mode == "Prepaid Credits" and code == "IN" and self.currency == "INR":
+				return
+			if not taxed:
+				self._stop(country, code)
+		if not taxed and self.payment_mode != "Prepaid Credits":
+			self._stop(country, code)
+
+	def _stop(self, country: str | None, code: str):
 		if code in rates_waiting_for_approval():
 			frappe.throw(
 				_(

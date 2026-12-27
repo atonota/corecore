@@ -7,8 +7,10 @@
 			"rate": "21",
 			"valid_from": "2003-01-18",
 			"source_url": "https://servicios.infoleg.gob.ar/infolegInternet/anexos/40000-44999/42701/texact.htm",
+			"valid_from_source_url": "https://biblioteca.arca.gob.ar/dcp/DEC_C_002312_2002_11_14",
 			"checked_on": "2026-12-27",
-			"review": "pending_legal_review"
+			"review": "pending_legal_review",
+			"note": "A decree lowered the rate until 2003-01-17. The start date is the day after it ended."
 		},
 		{
 			"country": "BR",
@@ -36,6 +38,7 @@
 			"rate": "19",
 			"valid_from": "2014-01-13",
 			"source_url": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+			"valid_from_source_url": "https://taxation-customs.ec.europa.eu/system/files/2021-06/vat_rates_en.pdf",
 			"checked_on": "2026-12-27",
 			"review": "pending_legal_review",
 			"note": "Applies in the area under the control of the government of the Republic."
@@ -115,6 +118,7 @@
 			"rate": "10",
 			"valid_from": "1977-07-01",
 			"source_url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2275&cntntsId=7696",
+			"valid_from_source_url": "https://www.archives.go.kr/next/newsearch/listSubjectDescription.do?id=006172&sitePage=1-2-3",
 			"checked_on": "2026-12-27",
 			"review": "pending_legal_review"
 		},

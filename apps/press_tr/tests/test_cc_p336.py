@@ -145,8 +145,13 @@ class SalesTaxRulesTest(SalesTaxCase):
 			self.finalized("team-us-cc-p336")
 
 	def test_other_countries_and_credit_invoices_get_no_sales_tax(self):
-		invoice = self.invoice("team-de-cc-p208", "EUR")
-		invoice.save()
+		self.fake.records["Team"]["team-de-cc-p336"] = {"country": "Germany", "currency": "EUR"}
+		self.fake.records["PTR VAT Rate"] = {
+			"de": {"country": "Germany", "rate": 19, "valid_from": datetime.date(2021, 1, 1)}
+		}
+		invoice = self.invoice("team-de-cc-p336", "EUR")
+		invoice.finalize_invoice()
+		self.assertEqual(invoice.vat_amount, 190)
 		self.assertEqual((invoice.sales_tax_amount, invoice.sales_tax_lines), (0, None))
 		credit = self.invoice("team-on-cc-p336", "USD", "100.00", payment_mode="Prepaid Credits")
 		credit.finalize_invoice()
