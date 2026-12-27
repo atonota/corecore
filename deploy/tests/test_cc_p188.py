@@ -28,7 +28,7 @@ class BackupMetrics(unittest.TestCase):
         (self.release / "release.json").write_text('{"release_id":"trial"}')
         (self.release / "release.env").touch()
         (self.release / "host.env").write_text(
-            "ATONOTA_ENV=prod\nATONOTA_TENANTLESS=1\nATONOTA_TENANT_SITES=\n"
+            "ATONOTA_ENV=prod\nATONOTA_TENANTLESS=1\nATONOTA_TENANT_SITES=\nATONOTA_PRESS_ENABLED=0\n"
         )
         (self.release.parent / "offsite.env").write_text(
             "ATONOTA_OFFSITE_REMOTE=trial:bucket\n"

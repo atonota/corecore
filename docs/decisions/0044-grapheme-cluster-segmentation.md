@@ -1,4 +1,4 @@
-# Karar notu 0033. Sunucuda görsel karaktere göre metin ölçümü ve kısaltma (T-2)
+# Karar notu 0044. Sunucuda görsel karaktere göre metin ölçümü ve kısaltma (T-2)
 
 Karar tarihi 26 Aralık 2026 Cumartesi günüdür. Bu not bir T-2 karar notudur. T-2, yeni paket eklemeden önce yapılan değerlendirmedir. Kaynak iş CC-P257 kalemidir.
 

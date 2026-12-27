@@ -383,7 +383,7 @@ Arguments,Arguments,PTR MCP Call,needs_review
 Error,Erreur,PTR MCP Call,needs_review
 Error or refusal reason. Empty when the call succeeded.,Erreur ou motif du refus. Vide lorsque l'appel a réussi.,PTR MCP Call,needs_review
 Commercial MCP server of press_tr.,Serveur MCP commercial de press_tr.,press_tr.openapi,needs_review
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Serveur MCP HTTP en streaming avec huit outils pour les applications, les forfaits, les factures et les tâches d'agent. Seul le compte de service configuré peut l'appeler, et uniquement depuis un réseau autorisé. Un outil qui modifie un site ou la facturation ne renvoie qu'un aperçu sauf si confirm est true. Chaque appel et chaque requête refusée est écrit dans l'historique PTR MCP Call.",press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Serveur MCP HTTP en streaming avec onze outils pour les applications, les forfaits, les factures et les tâches d'agent. Seul le compte de service configuré peut l'appeler, et uniquement depuis un réseau autorisé. Un outil qui modifie un site ou la facturation ne renvoie qu'un aperçu sauf si confirm est true. Chaque appel et chaque requête refusée est écrit dans l'historique PTR MCP Call.",press_tr.openapi,needs_review
 A JSON-RPC 2.0 MCP request.,Une requête MCP JSON-RPC 2.0.,press_tr.openapi,needs_review
 The JSON-RPC result of the MCP request.,Le résultat JSON-RPC de la requête MCP.,press_tr.openapi,needs_review
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP est désactivé, l'appelant n'est pas le compte de service, ou le réseau n'est pas autorisé.",press_tr.openapi,needs_review
@@ -626,7 +626,6 @@ The company name is missing or blank.,Le nom de la société est manquant ou vid
 VAT,TVA,Invoice,needs_review
 VAT Rate,Taux de TVA,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,Pourcentage de TVA utilisé sur cette facture. Zéro lorsqu'aucune TVA ne s'applique.,Invoice,needs_review
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,TVA ajoutée au montant dû de la facture en livres turques d'une équipe turque.,Invoice,needs_review
 VAT Percentage,Pourcentage de TVA,Press Settings,needs_review
 VAT percentage for Turkish lira invoices of teams in Türkiye.,Pourcentage de TVA des factures en livres turques des équipes en Türkiye.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Définissez le pourcentage de TVA dans Press Settings.,press_tr,needs_review

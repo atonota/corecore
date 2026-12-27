@@ -35,6 +35,8 @@ REAL_FRAPPE = "frappe" in sys.modules or importlib.util.find_spec("frappe") is n
 
 FAMILY_EMOJI = "👩‍👩‍👧"
 DECOMPOSED_E_ACUTE = "e\u0301"
+# CC-P254 stores plain-text fields in the composed form (Unicode NFC).
+STORED_E_ACUTE = "\u00e9"
 PREFIXED_FAMILY = f"ab{FAMILY_EMOJI}"
 
 
@@ -70,6 +72,7 @@ def _stand_in_modules() -> dict[str, types.ModuleType]:
 		conf={},
 		whitelist=passthrough_decorator,
 		has_permission=lambda kind, action, doc=None, user=None: True,
+		get_hooks=lambda _name: [],
 		_=lambda text, lang=None, context=None: text,
 		PermissionError=PermissionError,
 		ValidationError=StandInValidationError,
@@ -350,6 +353,7 @@ class CC257NotificationArena:
 			has_permission=lambda *_a, **_k: True,
 			sendmail=lambda **mail_fields: self.email_queue.append(dict(mail_fields)),
 			enqueue=None,
+			get_hooks=lambda _name: [],
 			clear_last_message=lambda: None,
 		)
 		notif_log_module = _build_module(
@@ -422,7 +426,7 @@ class TestRecordSaveGraphemeLength(unittest.TestCase):
 		self.assertEqual(arena.stored["summary"], f"a{FAMILY_EMOJI}")
 
 		arena.save({"badge": DECOMPOSED_E_ACUTE})
-		self.assertEqual(arena.stored["badge"], DECOMPOSED_E_ACUTE)
+		self.assertEqual(arena.stored["badge"], STORED_E_ACUTE)
 
 	def test_save_record_rejects_text_exceeding_visual_grapheme_limit(self):
 		arena = CC257RecordArena()
@@ -456,7 +460,10 @@ class TestNotificationGraphemeTruncation(unittest.TestCase):
 		self.assertEqual(arena.in_app_logs[0]["description"], "p" * preview_limit)
 		self.assertNotIn("\u200d", str(arena.in_app_logs[0]["description"]))
 		# Full email body retains the untruncated text.
-		self.assertEqual(arena.email_queue[0]["message"], over_preview)
+		# CC-P275 wraps the email body with the reader's direction and language.
+		self.assertEqual(
+			arena.email_queue[0]["message"], f'<div dir="ltr" lang="tr">{over_preview}</div>'
+		)
 		self.assertEqual(arena.in_app_logs[0]["email_content"], over_preview)
 
 		fit_subject = ("s" * (subject_limit - 1)) + FAMILY_EMOJI
@@ -591,7 +598,7 @@ if REAL_FRAPPE:
 			)
 			second_save = unwrap(collection_api.save_record)()
 			self.assertEqual(
-				live_frappe.db.get_value("Note", note_doc.name, "title"), DECOMPOSED_E_ACUTE
+				live_frappe.db.get_value("Note", note_doc.name, "title"), STORED_E_ACUTE
 			)
 
 			live_frappe.local.form_dict = live_frappe._dict(
@@ -606,7 +613,7 @@ if REAL_FRAPPE:
 				unwrap(collection_api.save_record)()
 			self.assertEqual(rejected.exception.code, "max_length_exceeded")
 			self.assertEqual(
-				live_frappe.db.get_value("Note", note_doc.name, "title"), DECOMPOSED_E_ACUTE
+				live_frappe.db.get_value("Note", note_doc.name, "title"), STORED_E_ACUTE
 			)
 
 			live_frappe.set_user("Administrator")

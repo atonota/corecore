@@ -171,7 +171,7 @@ def pack_tenant_bundle(sites_dir: Path) -> str:
         init_info.size = 0
         archive.addfile(init_info, io.BytesIO(init_bytes))
 
-        for net_file in ("__init__.py", "site_routing.py", "tls_domain.py"):
+        for net_file in ("__init__.py", "site_changes.py", "site_routing.py", "tls_domain.py"):
             source_bytes = (net_root / net_file).read_bytes()
             tar_entry = tarfile.TarInfo(f"src/platform_core/net/{net_file}")
             tar_entry.size = len(source_bytes)

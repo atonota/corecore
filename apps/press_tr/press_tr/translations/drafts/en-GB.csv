@@ -383,7 +383,7 @@ Arguments,Arguments,PTR MCP Call,needs_review
 Error,Error,PTR MCP Call,needs_review
 Error or refusal reason. Empty when the call succeeded.,Error or refusal reason. Empty when the call succeeded.,PTR MCP Call,needs_review
 Commercial MCP server of press_tr.,Commercial MCP server of press_tr.,press_tr.openapi,needs_review
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.",press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.",press_tr.openapi,needs_review
 A JSON-RPC 2.0 MCP request.,A JSON-RPC 2.0 MCP request.,press_tr.openapi,needs_review
 The JSON-RPC result of the MCP request.,The JSON-RPC result of the MCP request.,press_tr.openapi,needs_review
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP is off, the caller is not the service account, or the network is not allowed.",press_tr.openapi,needs_review
@@ -626,7 +626,6 @@ The company name is missing or blank.,The company name is missing or blank.,pres
 VAT,VAT,Invoice,needs_review
 VAT Rate,VAT Rate,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,VAT percentage used on this invoice. Zero when no VAT applies.,Invoice,needs_review
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,VAT added to the amount due of a Turkish team's Turkish lira invoice.,Invoice,needs_review
 VAT Percentage,VAT Percentage,Press Settings,needs_review
 VAT percentage for Turkish lira invoices of teams in Türkiye.,VAT percentage for Turkish lira invoices of teams in Türkiye.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Set the VAT percentage in Press Settings.,press_tr,needs_review
