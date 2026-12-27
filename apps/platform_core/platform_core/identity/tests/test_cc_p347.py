@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Database and bench command coverage for active organisation memberships."""
 
 import json
@@ -23,7 +24,7 @@ class TestActiveMembership(IntegrationTestCase):
 		org = uuid4().hex
 		start = Barrier(2, timeout=10)
 		is_duplicate = frappe.db.is_unique_key_violation
-		connections = [frappe.db.get_connection() for _ in range(2)]
+		connections = [frappe.db.get_connection() for _writer in range(2)]
 
 		def insert(connection):
 			with connection.cursor() as cursor:
@@ -75,12 +76,12 @@ class TestActiveMembership(IntegrationTestCase):
 				patch.object(frappe, "connect"),
 				patch.object(frappe, "destroy"),
 			):
-				result = CliRunner().invoke(
+				command_result = CliRunner().invoke(
 					command, obj=frappe._dict(sites=[frappe.local.site]), catch_exceptions=False
 				)
-			self.assertEqual(result.exit_code, 0)
+			self.assertEqual(command_result.exit_code, 0)
 			self.assertEqual(
-				json.loads(result.output),
+				json.loads(command_result.output),
 				[{"organization": "org", "user": "Administrator", "active_count": 2}],
 			)
 			self.assertEqual(frappe.db.sql("SELECT COUNT(*) FROM `tabPLT Organization Membership`")[0][0], 4)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Keep one active membership per organisation and user on each MariaDB site."""
 
 import frappe
