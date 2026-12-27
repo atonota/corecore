@@ -5,9 +5,10 @@ import hashlib
 
 import frappe
 
+from platform_core.locale_chain import parse_language_tag, resolve_locale_chain
 from platform_core.shell.doctype.plt_content_translation.plt_content_translation import translation_key
 from platform_core.shell.metadata import get_doctype
-from platform_core.shell.session_locale import IdentityViewMasker, _language, parse_language_tag
+from platform_core.shell.session_locale import IdentityViewMasker
 
 TRANSLATION = "PLT Content Translation"
 TEXT_TYPES = {"Data", "Small Text", "Text", "Long Text", "Text Editor", "Markdown Editor"}
@@ -91,5 +92,11 @@ def source_hash(source_text):
 	return hashlib.sha256((source_text or "").encode()).hexdigest()
 
 
+def reader_languages(user: str) -> tuple[str, str]:
+	"""The reader's language tag and its root from the shared locale chain (CC-P268)."""
+	chain = resolve_locale_chain(user, site=frappe)
+	return chain.fallback_chain[0], chain.language
+
+
 def content_translations() -> ContentTranslations:
-	return ContentTranslations(frappe, get_doctype, _language)
+	return ContentTranslations(frappe, get_doctype, reader_languages)

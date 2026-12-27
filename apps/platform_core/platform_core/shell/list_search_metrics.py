@@ -18,7 +18,7 @@ from urllib.parse import unquote
 
 import frappe
 
-from platform_core.shell.session_locale import DEFAULT_LANGUAGE_TAG, parse_language_tag
+from platform_core.locale_chain import DEFAULT_LANGUAGE_TAG, parse_language_tag
 
 _IMPORTED_FRAPPE = frappe
 

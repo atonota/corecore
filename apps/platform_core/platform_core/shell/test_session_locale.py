@@ -37,6 +37,7 @@ LOCALE_FIELDS = {
 	"density_hint",
 	"selected_market",
 	"open_markets",
+	"fallback_chain",
 }
 
 
@@ -137,6 +138,7 @@ class TestSessionLocale(IntegrationTestCase):
 				"density_hint": "comfortable",
 				"selected_market": "TR",
 				"open_markets": ["TR"],
+				"fallback_chain": ["de-DE", "de", "en-GB"],
 			},
 		)
 		self.assertTrue(matches(locale, self.components["Locale"], self.components), locale)
