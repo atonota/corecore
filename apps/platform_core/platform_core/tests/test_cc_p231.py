@@ -90,6 +90,36 @@ class _HttpReply(io.BytesIO):
 		self.close()
 
 
+class _TrialTransaction:
+	"""Redis transaction stand-in: nothing is stored before ``execute``."""
+
+	def __init__(self, cache: "_TrialCache", transaction: bool) -> None:
+		assert transaction, "The two commands must be one transaction."
+		self._cache = cache
+		self._steps: list[tuple[str, str, object]] = []
+
+	def __enter__(self) -> "_TrialTransaction":
+		return self
+
+	def __exit__(self, *_unused: object) -> None:
+		self._steps.clear()
+
+	def sadd(self, scoped: str, member: str) -> None:
+		self._steps.append(("sadd", scoped, member))
+
+	def expire(self, scoped: str, lifetime: int) -> None:
+		self._steps.append(("expire", scoped, lifetime))
+
+	def execute(self) -> None:
+		for scoped in dict.fromkeys(step[1] for step in self._steps):
+			self._cache._announce_write(scoped)
+		for command, scoped, argument in self._steps:
+			if command == "sadd":
+				self._cache.sets.setdefault(scoped, set()).add(str(argument).encode())
+			else:
+				self._cache.lifetimes[scoped] = int(str(argument))
+
+
 class _TrialCache:
 	"""Site-scoped Redis stand-in supporting key values, hashes and TTL tracking."""
 
@@ -98,23 +128,41 @@ class _TrialCache:
 		self.entries: dict[str, object] = {}
 		self.lifetimes: dict[str, int | None] = {}
 		self.hashes: dict[str, dict[str, object]] = {}
+		self.sets: dict[str, set[bytes]] = {}
+		# The copies that one request keeps, like ``frappe.local.cache``.
+		self.request_copies: dict[str, object] = {}
+		# A write whose key has this marker is lost, like a write during a short connection failure.
+		self.lost_write: str | None = None
+		# Reading a set whose key has this marker fails.
+		self.failed_read: str | None = None
+		# Called with the raw key before each write. A test uses it to run another request in between.
+		self.before_write = None
+
+	def _announce_write(self, raw_key: str) -> None:
+		if self.before_write is not None:
+			self.before_write(raw_key)
 
 	def make_key(self, raw_key: str) -> str:
 		return f"{self._site_name}|{raw_key}"
 
 	def set_value(self, raw_key: str, stored_value: object, expires_in_sec: int | None = None) -> None:
+		self._announce_write(raw_key)
 		scoped = self.make_key(raw_key)
+		self.request_copies[scoped] = copy.deepcopy(stored_value)
+		if self.lost_write is not None and self.lost_write in raw_key:
+			return
 		self.entries[scoped] = copy.deepcopy(stored_value)
 		self.lifetimes[scoped] = expires_in_sec
 
-	def get_value(self, raw_key: str, **_unused: object):
+	def get_value(self, raw_key: str, *, use_local_cache: bool = True, **_unused: object):
 		scoped = self.make_key(raw_key)
-		if scoped not in self.entries:
-			return None
-		return copy.deepcopy(self.entries[scoped])
+		if not use_local_cache or scoped not in self.request_copies:
+			self.request_copies[scoped] = copy.deepcopy(self.entries.get(scoped))
+		return copy.deepcopy(self.request_copies[scoped])
 
 	def delete_value(self, raw_key: str) -> None:
 		scoped = self.make_key(raw_key)
+		self.request_copies.pop(scoped, None)
 		self.entries.pop(scoped, None)
 		self.lifetimes.pop(scoped, None)
 
@@ -125,6 +173,14 @@ class _TrialCache:
 				self.lifetimes.pop(scoped, None)
 				removed += 1
 		return removed
+
+	def pipeline(self, transaction: bool = True) -> "_TrialTransaction":
+		return _TrialTransaction(self, transaction)
+
+	def smembers(self, name: str) -> set[bytes]:
+		if self.failed_read is not None and self.failed_read in name:
+			raise ConnectionError(name)
+		return set(self.sets.get(self.make_key(name), ()))
 
 	def hset(self, name: str, key: str, val: object) -> None:
 		self.hashes.setdefault(self.make_key(name), {})[key] = copy.deepcopy(val)
@@ -584,6 +640,7 @@ class _TenantImpersonationTrialSite:
 		run_auth_hooks: bool = False,
 	):
 		site = self
+		site.cache.request_copies = {}
 		declared_hooks = self._declared_hooks()
 
 		class TenantPermissionError(PermissionError):
@@ -1876,24 +1933,184 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 			"cw-p42-k.example.test"
 		)
 
-		def list_key() -> str:
-			prefix = importlib.import_module("platform_core.identity.impersonation").CONSENT_USER_PREFIX
+		def index_key(name: str) -> str:
+			prefix = getattr(importlib.import_module("platform_core.identity.impersonation"), name)
 			return f"{prefix}{tenant.site_name}:{TARGET_MEMBER_USER}"
 
-		first_list = tenant.run(lambda frappe_mod, _s, _i: frappe_mod.cache.get_value(list_key()))
-		self.assertEqual(len(first_list), 1)
+		def first_entries(frappe_mod, _s, _i) -> list[str]:
+			return [member.decode() for member in frappe_mod.cache.smembers(index_key("CONSENT_USER_SET_PREFIX"))]
+
+		def as_the_older_release_stored_it(frappe_mod, _s, _i) -> None:
+			"""The older release kept a list, and that list lost the second grant."""
+			tenant.cache.sets.pop(tenant.cache.make_key(index_key("CONSENT_USER_SET_PREFIX")))
+			frappe_mod.cache.set_value(index_key("CONSENT_USER_PREFIX"), first)
+
+		first = tenant.run(first_entries)
+		self.assertEqual(len(first), 1)
 		second = tenant.call_rpc(
 			"platform_core.api.auth.grant_impersonation_consent",
 			sid=member_sid,
 			payload={"support_session": record_name, "expires_in": 60},
 		)
-		tenant.run(lambda frappe_mod, _s, _i: frappe_mod.cache.set_value(list_key(), first_list))
+		tenant.run(as_the_older_release_stored_it)
 		reply = tenant.call_rpc(
 			"platform_core.api.auth.revoke_impersonation_consent",
 			sid=member_sid,
 			payload={"support_session": record_name},
 		)
-		self.assertEqual(set(reply["revoked_consents"]), {*first_list, second["consent_id"]})
+		self.assertEqual(set(reply["revoked_consents"]), {*first, second["consent_id"]})
+
+	def _race(self, tenant, marker: str, other_request) -> list[object]:
+		"""Run ``other_request`` once, just before the first write whose key has ``marker``."""
+		replies: list[object] = []
+
+		def interleave(raw_key: str) -> None:
+			if marker in raw_key and not replies:
+				tenant.cache.before_write = None
+				replies.append(other_request())
+
+		tenant.cache.before_write = interleave
+		return replies
+
+	@staticmethod
+	def _service():
+		return importlib.import_module("platform_core.identity.impersonation").default_impersonation_service()
+
+	def _switch(self, tenant, support_sid: str, member: str) -> str:
+		request = {"user": member, "reason": "Fiktif eszamanli izin incelemesi"}
+		return tenant.run(
+			lambda frappe_mod, _s, _i: (
+				importlib.import_module("platform_core.api.auth").impersonate(**request),
+				frappe_mod.session.sid,
+			)[1],
+			sid=support_sid,
+			path="/api/method/frappe.core.doctype.user.user.impersonate",
+			method="POST",
+			form_dict=request,
+			run_auth_hooks=True,
+		)
+
+	def test_revoke_all_ends_the_session_of_either_of_two_grants_at_once(self) -> None:
+		for index, marker in enumerate((":user", ":pair", ":consent")):
+			with self.subTest(second_grant_before=marker):
+				tenant, consent_name, record_name, support_sid = self._opened_tenant(f"race-a{index}.example.test")
+				member_sid = tenant.open_user_session(TARGET_MEMBER_USER)
+				replies: list[dict[str, object]] = []
+
+				def two_grants(_f, _s, _i, record=record_name, trial=tenant, key=marker, out=replies) -> None:
+					grant = lambda: self._service().grant_consent(support_session=record, expires_in=600)  # noqa: E731
+					second = self._race(trial, key, grant)
+					out.append(grant())
+					out.extend(second)
+
+				tenant.run(two_grants, sid=member_sid, method="POST")
+				self.assertEqual(len(replies), 2)
+				impersonated_sid = self._switch(tenant, support_sid, TARGET_MEMBER_USER)
+				self.assertIn(impersonated_sid, tenant.active_sessions)
+				reply = tenant.call_rpc(
+					"platform_core.api.auth.revoke_impersonation_consent", sid=member_sid, payload={}
+				)
+				self.assertEqual(set(reply["revoked_consents"]), {row["consent_id"] for row in replies})
+				self.assertNotIn(impersonated_sid, tenant.active_sessions)
+				self._assert_write_refused(tenant, consent_name)
+
+	def test_a_grant_during_a_revoke_stays_usable_and_the_next_revoke_finds_it(self) -> None:
+		for index, marker in enumerate((":consent", ":user")):
+			with self.subTest(grant_before=marker):
+				tenant, _consent, record_name, support_sid = self._opened_tenant(f"race-b{index}.example.test")
+				member_sid = tenant.open_user_session(TARGET_MEMBER_USER)
+				late: list[dict[str, object]] = []
+
+				def revoke_with_a_late_grant(_f, _s, _i, record=record_name, trial=tenant, key=marker, out=late) -> None:
+					grant = lambda: self._service().grant_consent(support_session=record, expires_in=600)  # noqa: E731
+					grant()
+					second = self._race(trial, key, grant)
+					self._service().revoke_consent()
+					trial.cache.before_write = None
+					# A revoke that never writes the user list leaves nothing to interleave with.
+					out.extend(second or [grant()])
+
+				tenant.run(revoke_with_a_late_grant, sid=member_sid, method="POST")
+				impersonated_sid = self._switch(tenant, support_sid, TARGET_MEMBER_USER)
+				reply = tenant.call_rpc(
+					"platform_core.api.auth.revoke_impersonation_consent", sid=member_sid, payload={}
+				)
+				self.assertIn(late[0]["consent_id"], reply["revoked_consents"])
+				self.assertNotIn(impersonated_sid, tenant.active_sessions)
+
+	def test_a_revoke_during_the_switch_leaves_no_open_session(self) -> None:
+		tenant, _consent, record_name, support_sid = self._opened_tenant("race-c.example.test")
+		member_sid = tenant.open_user_session(TARGET_MEMBER_USER)
+		granted = tenant.call_rpc(
+			"platform_core.api.auth.grant_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name, "expires_in": 600},
+		)
+		consent_key = tenant.cache.make_key(f"plt_support_impersonation:consent:{granted['consent_id']}")
+
+		def revoked_by_the_customer() -> bool:
+			tenant.cache.entries[consent_key].update(status="Revoked", revoked_at=tenant.epoch)
+			return True
+
+		self._race(tenant, "plt_support_impersonation:sid:", revoked_by_the_customer)
+		before = set(tenant.active_sessions)
+		with self.assertRaises(PermissionError):
+			self._switch(tenant, support_sid, TARGET_MEMBER_USER)
+		self.assertEqual(set(tenant.active_sessions) - before, set())
+
+		closed = [
+			row for row in tenant.tables["Activity Log"].values() if "impersonation_closed_at_start" in str(row.content)
+		]
+		self.assertEqual(len(closed), 1)
+
+	def _revoke(self, tenant, member_sid: str) -> dict[str, object]:
+		return tenant.call_rpc("platform_core.api.auth.revoke_impersonation_consent", sid=member_sid, payload={})
+
+	def test_a_revoke_that_was_not_stored_is_not_reported_as_done(self) -> None:
+		tenant, _consent, _record, member_sid, impersonated_sid = self._switched_tenant("race-e.example.test")
+		tenant.cache.lost_write = ":consent:"
+		with self.assertRaises(PermissionError):
+			self._revoke(tenant, member_sid)
+		self.assertNotIn(impersonated_sid, tenant.active_sessions)
+		tenant.cache.lost_write = None
+		self.assertEqual(len(self._revoke(tenant, member_sid)["revoked_consents"]), 1)
+
+	def test_a_second_revoke_ends_the_session_that_the_first_one_left_open(self) -> None:
+		tenant, _consent, _record, member_sid, impersonated_sid = self._switched_tenant("race-f.example.test")
+		tenant.cache.failed_read = importlib.import_module(
+			"platform_core.identity.impersonation"
+		).CONSENT_SIDS_SET_PREFIX
+		with self.assertRaises(ConnectionError):
+			self._revoke(tenant, member_sid)
+		tenant.cache.failed_read = None
+		self.assertIn(impersonated_sid, tenant.active_sessions)
+		self.assertEqual(self._revoke(tenant, member_sid)["ended_sessions"], 1)
+		self.assertNotIn(impersonated_sid, tenant.active_sessions)
+		self.assertEqual(self._revoke(tenant, member_sid)["ended_sessions"], 0)
+
+	def test_the_index_of_a_consent_lives_as_long_as_the_longest_consent(self) -> None:
+		module = importlib.import_module("platform_core.identity.impersonation")
+		self.assertGreaterEqual(module.REVOKED_TOMBSTONE_SECONDS, module.MAX_CONSENT_SECONDS)
+
+	def test_revoke_all_does_not_touch_the_consent_of_another_customer(self) -> None:
+		tenant, _consent, record_name, support_sid = self._opened_tenant("race-d.example.test")
+		member_sids = {
+			member: tenant.open_user_session(member) for member in (TARGET_MEMBER_USER, SECOND_MEMBER_USER)
+		}
+		for member_sid in member_sids.values():
+			tenant.call_rpc(
+				"platform_core.api.auth.grant_impersonation_consent",
+				sid=member_sid,
+				payload={"support_session": record_name, "expires_in": 600},
+			)
+		tenant.call_rpc(
+			"platform_core.api.auth.revoke_impersonation_consent",
+			sid=member_sids[TARGET_MEMBER_USER],
+			payload={},
+		)
+		with self.assertRaises(PermissionError):
+			self._switch(tenant, support_sid, TARGET_MEMBER_USER)
+		self.assertIn(self._switch(tenant, support_sid, SECOND_MEMBER_USER), tenant.active_sessions)
 
 	def _opened_tenant(self, site_name: str):
 		start_clock = datetime(2026, 12, 26, 17, 0, 0)

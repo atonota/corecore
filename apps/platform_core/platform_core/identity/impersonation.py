@@ -43,6 +43,10 @@ CONSENT_KEY_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}consent:"
 CONSENT_PAIR_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}pair:"
 CONSENT_USER_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}user:"
 CONSENT_SIDS_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}sids:"
+# Redis sets. The two list keys above held a list that each request read and wrote back, so two
+# requests at once could lose an entry. They are only read now, for entries written before the change.
+CONSENT_USER_SET_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}user_set:"
+CONSENT_SIDS_SET_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}sids_set:"
 BINDING_SID_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}sid:"
 REVOKED_SID_PREFIX = f"{IMPERSONATION_CACHE_PREFIX}revoked:"
 
@@ -343,10 +347,35 @@ class ActiveImpersonationBinding:
 		)
 
 
+def _add_index_entry(cache: Any, set_key: str, entry: str, *, ttl_seconds: int) -> None:
+	"""Add one entry in one Redis transaction, so requests at the same moment keep each other's entry.
+
+	The lifetime is part of the transaction: the set cannot expire between the two commands.
+	A connection failure is raised, because an entry that is not indexed cannot be revoked.
+	"""
+	key = cache.make_key(set_key)
+	with cache.pipeline(transaction=True) as steps:
+		steps.sadd(key, entry)
+		steps.expire(key, ttl_seconds)
+		steps.execute()
+
+
+def _index_entries(cache: Any, set_key: str, list_key: str) -> tuple[str, ...]:
+	"""Return the entries of the set and of the older list."""
+	stored_list = cache.get_value(list_key)
+	entries = [entry for entry in stored_list if isinstance(entry, str)] if isinstance(stored_list, list) else []
+	entries += sorted(
+		member.decode() if isinstance(member, bytes) else str(member) for member in cache.smembers(set_key) or ()
+	)
+	return tuple(dict.fromkeys(entry for entry in entries if entry))
+
+
 class ImpersonationConsentStore(Protocol):
 	"""Persistence port for target-user impersonation consents."""
 
 	def save(self, consent: ImpersonationConsent, *, now: float) -> None: ...
+
+	def update(self, consent: ImpersonationConsent, *, now: float) -> None: ...
 
 	def get_for_pair(self, site: str, support_session_id: str, target_user: str) -> ImpersonationConsent | None: ...
 
@@ -430,6 +459,9 @@ class InMemoryImpersonationConsentStore:
 		if consent.consent_id not in user_bucket:
 			user_bucket.append(consent.consent_id)
 
+	def update(self, consent: ImpersonationConsent, *, now: float) -> None:
+		self._by_id[consent.consent_id] = consent
+
 	def get_for_pair(self, site: str, support_session_id: str, target_user: str) -> ImpersonationConsent | None:
 		consent_id = self._by_pair.get((site, support_session_id, target_user))
 		return self._by_id.get(consent_id) if consent_id else None
@@ -455,36 +487,44 @@ class FrappeImpersonationConsentStore:
 
 		return frappe.cache
 
+	@staticmethod
+	def _ttl_seconds(consent: ImpersonationConsent, now: float) -> int:
+		return max(60, math.ceil(max(consent.expires_at - now, 0.0)) + REVOKED_TOMBSTONE_SECONDS)
+
 	def save(self, consent: ImpersonationConsent, *, now: float) -> None:
+		"""Store a new consent. The user index comes before the pair, because impersonation reads the pair:
+		a consent that can open a session is always one that a revoke can find."""
+		ttl_seconds = self._ttl_seconds(consent, now)
+		self.update(consent, now=now)
 		cache = self._cache()
-		ttl_seconds = max(60, math.ceil(max(consent.expires_at - now, 0.0)) + REVOKED_TOMBSTONE_SECONDS)
-		cache.set_value(
-			f"{CONSENT_KEY_PREFIX}{consent.consent_id}",
-			consent.to_dict(),
-			expires_in_sec=ttl_seconds,
+		_add_index_entry(
+			cache,
+			f"{CONSENT_USER_SET_PREFIX}{consent.site}:{consent.target_user}",
+			consent.consent_id,
+			ttl_seconds=ttl_seconds,
 		)
 		pair_key = f"{CONSENT_PAIR_PREFIX}{consent.site}:{consent.support_session}:{consent.target_user}"
 		cache.set_value(pair_key, consent.consent_id, expires_in_sec=ttl_seconds)
 
-		user_key = f"{CONSENT_USER_PREFIX}{consent.site}:{consent.target_user}"
-		existing_ids = cache.get_value(user_key)
-		updated_ids: list[str] = []
-		if isinstance(existing_ids, list):
-			for existing_id in existing_ids:
-				if isinstance(existing_id, str) and existing_id and existing_id != consent.consent_id:
-					updated_ids.append(existing_id)
-		updated_ids.append(consent.consent_id)
-		cache.set_value(user_key, updated_ids, expires_in_sec=ttl_seconds)
+	def update(self, consent: ImpersonationConsent, *, now: float) -> None:
+		"""Write only the consent itself. A revoke must not replace what a grant at the same moment indexed."""
+		self._cache().set_value(
+			f"{CONSENT_KEY_PREFIX}{consent.consent_id}",
+			consent.to_dict(),
+			expires_in_sec=self._ttl_seconds(consent, now),
+		)
 
 	def get_by_id(self, consent_id: str) -> ImpersonationConsent | None:
 		cleaned_id = _clean_text(consent_id, max_length=MAX_IDENTIFIER_LENGTH)
 		if not cleaned_id:
 			return None
-		return ImpersonationConsent.from_dict(self._cache().get_value(f"{CONSENT_KEY_PREFIX}{cleaned_id}"))
+		# Not the copy of this request: another request can revoke the consent in the meantime.
+		stored = self._cache().get_value(f"{CONSENT_KEY_PREFIX}{cleaned_id}", use_local_cache=False)
+		return ImpersonationConsent.from_dict(stored)
 
 	def get_for_pair(self, site: str, support_session_id: str, target_user: str) -> ImpersonationConsent | None:
 		pair_key = f"{CONSENT_PAIR_PREFIX}{site}:{support_session_id}:{target_user}"
-		consent_id = self._cache().get_value(pair_key)
+		consent_id = self._cache().get_value(pair_key, use_local_cache=False)
 		if not isinstance(consent_id, str) or not consent_id:
 			return None
 		found = self.get_by_id(consent_id)
@@ -498,14 +538,11 @@ class FrappeImpersonationConsentStore:
 		return found
 
 	def list_for_user(self, site: str, target_user: str) -> tuple[ImpersonationConsent, ...]:
-		user_key = f"{CONSENT_USER_PREFIX}{site}:{target_user}"
-		stored_ids = self._cache().get_value(user_key)
-		if not isinstance(stored_ids, list):
-			return ()
+		owner = f"{site}:{target_user}"
 		consents: list[ImpersonationConsent] = []
-		for stored_id in stored_ids:
-			if not isinstance(stored_id, str):
-				continue
+		for stored_id in _index_entries(
+			self._cache(), f"{CONSENT_USER_SET_PREFIX}{owner}", f"{CONSENT_USER_PREFIX}{owner}"
+		):
 			loaded = self.get_by_id(stored_id)
 			if loaded is not None and loaded.site == site and loaded.target_user == target_user:
 				consents.append(loaded)
@@ -732,15 +769,12 @@ class FrappeImpersonationSessionGateway:
 			binding.to_dict(),
 			expires_in_sec=ttl_seconds,
 		)
-		sids_key = f"{CONSENT_SIDS_PREFIX}{binding.user_consent_id}"
-		existing_sids = active.cache.get_value(sids_key)
-		updated_sids: list[str] = []
-		if isinstance(existing_sids, list):
-			for existing_sid in existing_sids:
-				if isinstance(existing_sid, str) and existing_sid and existing_sid != binding.sid:
-					updated_sids.append(existing_sid)
-		updated_sids.append(binding.sid)
-		active.cache.set_value(sids_key, updated_sids, expires_in_sec=ttl_seconds)
+		_add_index_entry(
+			active.cache,
+			f"{CONSENT_SIDS_SET_PREFIX}{binding.user_consent_id}",
+			binding.sid,
+			ttl_seconds=ttl_seconds,
+		)
 
 	def get_impersonation_binding(self, sid: str) -> ActiveImpersonationBinding | None:
 		if not sid or sid == "Guest":
@@ -755,11 +789,11 @@ class FrappeImpersonationSessionGateway:
 		return bool(active.cache.get_value(f"{REVOKED_SID_PREFIX}{sid}"))
 
 	def list_impersonation_sids_for_consent(self, consent_id: str) -> tuple[str, ...]:
-		active = self._active_runtime()
-		stored_sids = active.cache.get_value(f"{CONSENT_SIDS_PREFIX}{consent_id}")
-		if not isinstance(stored_sids, list):
-			return ()
-		return tuple(entry for entry in stored_sids if isinstance(entry, str) and entry)
+		return _index_entries(
+			self._active_runtime().cache,
+			f"{CONSENT_SIDS_SET_PREFIX}{consent_id}",
+			f"{CONSENT_SIDS_PREFIX}{consent_id}",
+		)
 
 	def switch_to_impersonated_session(
 		self,
@@ -975,6 +1009,9 @@ class FrappeImpersonationAuditRecorder:
 			elif event_kind == "impersonation_consent_granted":
 				operation = "Impersonation Consent"
 				subject = f"Impersonation consent granted for support session {support_record}"
+			elif event_kind == "impersonation_closed_at_start":
+				operation = "Impersonate"
+				subject = f"Impersonation closed at start, consent revoked (session={support_record})"
 			else:
 				operation = "Impersonation Consent"
 				subject = f"Impersonation consent revoked for support session {support_record}"
@@ -1154,8 +1191,8 @@ class SupportImpersonationService:
 				for consent in self._consents.list_for_user(site_name, actor)
 				if consent.support_session == cleaned_session_id
 			)
-			# Two grants at the same moment can lose an entry of the user list. Impersonation reads the
-			# pair, so the consent of the pair must be revoked too.
+			# Before the user index was a Redis set, two grants at the same moment could lose an entry.
+			# Impersonation reads the pair, so the consent of the pair must be revoked too.
 			paired = self._consents.get_for_pair(site_name, cleaned_session_id, actor)
 			if paired is not None and all(paired.consent_id != consent.consent_id for consent in candidates):
 				candidates.append(paired)
@@ -1164,9 +1201,12 @@ class SupportImpersonationService:
 
 		revoked_ids: list[str] = []
 		terminated_sessions = 0
+		unconfirmed = False
 		for existing in candidates:
 			if existing.status == REVOKED_STATUS and existing.revoked_at is not None:
+				# An earlier revoke can have failed before it ended every session.
 				revoked_ids.append(existing.consent_id)
+				terminated_sessions += self._end_sessions_of(existing.consent_id)
 				continue
 			updated = replace(
 				existing,
@@ -1174,14 +1214,14 @@ class SupportImpersonationService:
 				revoked_at=now_epoch,
 				revoked_by=actor,
 			)
-			self._consents.save(updated, now=now_epoch)
+			self._consents.update(updated, now=now_epoch)
 			revoked_ids.append(updated.consent_id)
-			for active_sid in self._gateway.list_impersonation_sids_for_consent(updated.consent_id):
-				self._gateway.terminate_impersonated_session(
-					active_sid,
-					reason="Impersonation consent revoked",
-				)
-				terminated_sessions += 1
+			terminated_sessions += self._end_sessions_of(updated.consent_id)
+			# The cache client hides a failed write, so the stored consent is read back.
+			stored = self._consents.get_by_id(updated.consent_id)
+			if stored is None or stored.status != REVOKED_STATUS:
+				unconfirmed = True
+				continue
 			self._audit(
 				{
 					"event": "impersonation_consent_revoked",
@@ -1194,6 +1234,9 @@ class SupportImpersonationService:
 				}
 			)
 
+		if unconfirmed:
+			self._gateway.deny("The impersonation consent could not be revoked. Try again.")
+			return {}
 		if not revoked_ids:
 			self._gateway.deny("No active impersonation consent was found.")
 			return {}
@@ -1203,6 +1246,16 @@ class SupportImpersonationService:
 			"revoked_consents": revoked_ids,
 			"ended_sessions": terminated_sessions,
 		}
+
+	def _end_sessions_of(self, consent_id: str) -> int:
+		"""End every session of one consent that still has a binding and return their number."""
+		ended = 0
+		for active_sid in self._gateway.list_impersonation_sids_for_consent(consent_id):
+			if self._gateway.get_impersonation_binding(active_sid) is None:
+				continue
+			self._gateway.terminate_impersonated_session(active_sid, reason="Impersonation consent revoked")
+			ended += 1
+		return ended
 
 	def impersonate(self, *, user: object, reason: object) -> dict[str, object]:
 		"""Open a consent-bound impersonation session from an active scoped support session."""
@@ -1308,6 +1361,28 @@ class SupportImpersonationService:
 			ends_at=effective_end,
 		)
 		self._gateway.save_impersonation_binding(impersonation_binding)
+		# A revoke during the switch looks for sessions before this binding exists. The binding is written
+		# first and the consent is read again after it, so one of the two requests always sees the other.
+		current_consent = self._consents.get_by_id(user_consent.consent_id)
+		if current_consent is None or not current_consent.is_active_at(self._now()):
+			# Recorded first, because ending the session commits the transaction.
+			self._audit(
+				{
+					"event": "impersonation_closed_at_start",
+					"support_session": support_binding.record_name,
+					"consent": support_binding.press_consent,
+					"user_consent": user_consent.consent_id,
+					"operator_issuer": support_binding.operator_issuer,
+					"operator_subject": support_binding.operator_subject,
+					"impersonated_by": caller,
+					"acting_as": checked_target,
+					"reference_doctype": "User",
+					"reference_name": checked_target,
+				}
+			)
+			self._gateway.terminate_impersonated_session(new_sid, reason="Impersonation consent revoked")
+			self._gateway.deny("Target user consent is required for impersonation.")
+			return {}
 		self._audit(
 			{
 				"event": "impersonation_started",
