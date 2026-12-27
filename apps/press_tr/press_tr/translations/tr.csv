@@ -1045,3 +1045,24 @@ Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmad
 Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
 Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
 You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
+Status: Outage,Durum: Kesinti,press_tr.announcement
+Service outage: {service},Hizmet kesintisi: {service},press_tr.announcement
+We detected a service outage affecting {service}.,{service} hizmetinde bir kesinti tespit ettik.,press_tr.announcement
+Start time,Başlangıç zamanı,press_tr.announcement
+Time zone,Saat dilimi,press_tr.announcement
+Our technical team is fixing the problem.,Teknik ekibimiz sorunu gideriyor.,press_tr.announcement
+You do not need to take any action. We will send another message when the service works again.,Sizin bir işlem yapmanız gerekmiyor. Hizmet yeniden açılınca size bilgi vereceğiz.,press_tr.announcement
+Status: Scheduled maintenance,Durum: Planlı bakım,press_tr.announcement
+Scheduled maintenance: {service},Planlı bakım duyurusu: {service},press_tr.announcement
+We will carry out scheduled maintenance on {service}.,{service} hizmetinde planlı bakım çalışması yapacağız.,press_tr.announcement
+End time,Bitiş zamanı,press_tr.announcement
+The service may pause briefly during this window.,Bakım sırasında hizmet kısa bir süre durabilir.,press_tr.announcement
+Save your open work before the start time.,Başlangıç saatinden önce açık işlerinizi kaydedin.,press_tr.announcement
+You do not need to take any action after maintenance ends.,Bakım bitince sizin ek bir işlem yapmanız gerekmiyor.,press_tr.announcement
+Status: Restored,Durum: Düzeldi,press_tr.announcement
+Service restored: {service},Hizmet normale döndü: {service},press_tr.announcement
+The issue affecting {service} is resolved and the service is working again.,{service} hizmetindeki sorun giderildi ve hizmet yeniden çalışıyor.,press_tr.announcement
+Resolved time,Düzelme zamanı,press_tr.announcement
+You can sign in now and continue your work.,Oturum açabilirsiniz. İşlerinize kaldığınız yerden devam edebilirsiniz.,press_tr.announcement
+Contact support if a problem continues on your screen.,Ekranınızda bir sorun sürerse destek ekibine yazın.,press_tr.announcement
+You receive this service announcement because you hold an active account.,Bu hizmet duyurusunu etkin hesabınız olduğu için alıyorsunuz.,press_tr.announcement
