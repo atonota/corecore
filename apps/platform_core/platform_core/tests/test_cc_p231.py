@@ -869,6 +869,16 @@ class _TenantImpersonationTrialSite:
 			else:
 				row[str(fieldname)] = copy.deepcopy(assigned)
 
+		def filter_matches(stored, expected) -> bool:
+			if not isinstance(expected, list):
+				return stored == expected
+			operator, operand = expected
+			if operator == "is":
+				return (stored in (None, "")) == (operand == "not set")
+			if operator == ">":
+				return stored is not None and stored > operand
+			raise AssertionError(f"Unsupported filter operator: {operator}")
+
 		def db_get_all(
 			doctype_name: str,
 			filters=None,
@@ -883,7 +893,7 @@ class _TenantImpersonationTrialSite:
 			matched = []
 			for row in rows:
 				if isinstance(filters, dict):
-					if any(row.get(k) != v for k, v in filters.items()):
+					if not all(filter_matches(row.get(k), v) for k, v in filters.items()):
 						continue
 				elif isinstance(filters, list):
 					if not all(
@@ -1726,6 +1736,109 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 			second_tenant.tables[SUPPORT_SESSION_DOCTYPE][second_sup_record]["ended_at"],
 			expected_end_time,
 		)
+
+	def _customer_write(self, tenant, consent_name: str) -> str:
+		"""Send a customer write that names the support request. Return the linked session record."""
+
+		def write(frappe_mod, _support_mod, _impersonation_mod) -> str:
+			frappe_mod.local.request.headers["X-Support-Session"] = consent_name
+			importlib.import_module("platform_core.identity.support_link").check_request()
+			return frappe_mod.local.plt_support_link.record_name
+
+		customer_sid = tenant.open_user_session(SECOND_MEMBER_USER)
+		return tenant.run(write, sid=customer_sid, path="/api/resource/ToDo", method="POST")
+
+	def _switched_tenant(self, site_name: str, *, consent_seconds: int = 1800):
+		"""Open a support session and switch it to a consented impersonation, both for real."""
+		start_clock = datetime(2026, 12, 26, 17, 0, 0)
+		press_site, consent_name, ticket = self._open_press_ticket(site_name, start_clock)
+		tenant = _TenantImpersonationTrialSite(
+			site_name=site_name,
+			press_harness=press_site,
+			initial_epoch=start_clock.timestamp(),
+			scopes_by_consent={consent_name: ["user_impersonate"]},
+		)
+		support_sid = tenant.run(
+			lambda frappe_mod, _s, _i: (
+				importlib.import_module("platform_core.api.auth").start_support_session(ticket),
+				frappe_mod.session.sid,
+			)[1]
+		)
+		record_name = next(iter(tenant.tables[SUPPORT_SESSION_DOCTYPE]))
+		self.assertEqual(self._customer_write(tenant, consent_name), record_name)
+		member_sid = tenant.open_user_session(TARGET_MEMBER_USER)
+		tenant.call_rpc(
+			"platform_core.api.auth.grant_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name, "expires_in": consent_seconds},
+		)
+		request = {"user": TARGET_MEMBER_USER, "reason": "CW-P42 fiktif kayit incelemesi"}
+		impersonated_sid = tenant.run(
+			lambda frappe_mod, _s, _i: (
+				importlib.import_module("platform_core.api.auth").impersonate(**request),
+				frappe_mod.session.sid,
+			)[1],
+			sid=support_sid,
+			path="/api/method/frappe.core.doctype.user.user.impersonate",
+			method="POST",
+			form_dict=request,
+			run_auth_hooks=True,
+		)
+		self.assertNotEqual(impersonated_sid, support_sid)
+		return tenant, consent_name, record_name, member_sid, impersonated_sid
+
+	def _assert_write_refused(self, tenant, consent_name: str) -> None:
+		with self.assertRaises(PermissionError):
+			self._customer_write(tenant, consent_name)
+
+	def _open_keys(self, tenant) -> list[str]:
+		return [key for key in tenant.cache.entries if "plt_support_open:record:" in key]
+
+	def test_a_customer_write_stays_linked_after_the_switch_until_the_consent_is_revoked(self) -> None:
+		"""CW-P42: the switch to impersonation keeps the support session open for the customer."""
+		tenant, consent_name, record_name, member_sid, _sid = self._switched_tenant("cw-p42-a.example.test")
+		self.assertEqual(self._customer_write(tenant, consent_name), record_name)
+
+		tenant.call_rpc(
+			"platform_core.api.auth.revoke_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name},
+		)
+		self.assertEqual(self._open_keys(tenant), [])
+		self._assert_write_refused(tenant, consent_name)
+
+	def test_a_customer_write_is_refused_after_the_impersonation_expired(self) -> None:
+		tenant, consent_name, _record, _member, impersonated_sid = self._switched_tenant(
+			"cw-p42-b.example.test", consent_seconds=600
+		)
+		tenant.advance(601)
+		# No request has closed the session yet, so the key is still in the cache.
+		self._assert_write_refused(tenant, consent_name)
+		with self.assertRaises(PermissionError):
+			tenant.run(
+				lambda frappe_mod, _s, _i: frappe_mod.session.user,
+				sid=impersonated_sid,
+				path="/api/resource/ToDo",
+				run_auth_hooks=True,
+			)
+		self.assertEqual(self._open_keys(tenant), [])
+
+	def test_the_switch_takes_over_only_the_key_of_its_own_support_session(self) -> None:
+		"""A newer support session of another record keeps its own key, and ending one leaves the other."""
+		tenant, _consent, record_name, _member, impersonated_sid = self._switched_tenant(
+			"cw-p42-c.example.test"
+		)
+		open_key = tenant.cache.make_key("plt_support_open:record:" + record_name)
+		self.assertEqual(tenant.cache.entries[open_key], impersonated_sid)
+		tenant.cache.set_value("plt_support_open:record:" + record_name, "newer-sid")
+		tenant.run(
+			lambda _f, _s, impersonation_mod: (
+				impersonation_mod.FrappeImpersonationSessionGateway().terminate_impersonated_session(
+					impersonated_sid, reason="Closed"
+				)
+			)
+		)
+		self.assertEqual(tenant.cache.entries[open_key], "newer-sid")
 
 	def test_impersonation_requires_active_support_session_and_impersonation_scope(self) -> None:
 		"""Without an active support session AND the `user_impersonate` scope, impersonation is denied."""

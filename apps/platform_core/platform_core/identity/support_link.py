@@ -11,6 +11,7 @@ The value is only a claim. ``check_request`` accepts it when both checks pass:
 2. Press confirms the consent again with the session key that only the server holds. Press binds
    that key to one site and checks the expiry, the revocation and the owner team of the site.
 
+Only a signed-in customer session may send the header. A request with a token is refused.
 Any other value ends the request with 403, so an unverified id never reaches the audit history.
 After the check, every document that the request inserts, changes, renames or deletes gets one
 append-only ``Activity Log`` row that names the support session. The rows are in the same
@@ -31,6 +32,8 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 MAX_NAME_LENGTH = 140
 # One consent can open a new session after an old one. Only the newest open ones are tried.
 MAX_SESSIONS = 5
+# The authentication hooks set these on `frappe.local` when a token, not a cookie, names the user.
+TOKEN_MARKERS = ("yz_agent", "mcp_oauth", "identity_service_claims", "mobile_identity")
 AUDIT_SUBJECT = "Customer write linked to a support session"
 
 
@@ -68,7 +71,12 @@ def _is_customer_session() -> bool:
 	user = frappe.session.user
 	if not user or user == "Guest" or user == frappe.conf.get("support_session_user"):
 		return False
-	return impersonation.FrappeImpersonationSessionGateway().current_impersonator() is None
+	gateway = impersonation.FrappeImpersonationSessionGateway()
+	if gateway.has_authorization_header() or any(
+		getattr(frappe.local, marker, None) for marker in TOKEN_MARKERS
+	):
+		return False
+	return gateway.current_impersonator() is None
 
 
 def _verified_link(consent: str) -> SupportLink:

@@ -533,10 +533,27 @@ def open_session_key(record_name: str) -> str | None:
 	if not isinstance(sid, str) or not sid:
 		return None
 	binding = frappe.cache.get_value(CACHE_PREFIX + sid)
+	if binding is None:
+		return _impersonation_session_key(sid, record_name)
 	if not isinstance(binding, dict) or binding.get("record_name") != record_name:
 		return None
 	session_key = binding.get("session_key")
 	return session_key if isinstance(session_key, str) and session_key else None
+
+
+def _impersonation_session_key(sid: str, record_name: str) -> str | None:
+	"""Return the key after the operator switched this support session to a consented impersonation."""
+	from platform_core.identity import impersonation
+
+	binding = impersonation.FrappeImpersonationSessionGateway().get_impersonation_binding(sid)
+	if (
+		binding is None
+		or binding.support_session != record_name
+		or binding.site != frappe.local.site
+		or time.time() >= binding.ends_at
+	):
+		return None
+	return binding.session_key
 
 
 def _is_impersonate_request(request: Any) -> bool:

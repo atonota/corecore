@@ -199,6 +199,19 @@ class SupportLinkCase(unittest.TestCase):
 		self.assert_refused()
 		self.press.assert_not_called()
 
+	def test_a_request_with_a_token_is_refused(self):
+		for authorization in ("Bearer agent-token", "token key:secret", "ServiceKey sample"):
+			with self.subTest(authorization=authorization):
+				self.headers["Authorization"] = authorization
+				self.assert_refused()
+		del self.headers["Authorization"]
+		for marker in ("yz_agent", "mcp_oauth", "identity_service_claims", "mobile_identity"):
+			with self.subTest(marker=marker):
+				setattr(self.framework.local, marker, {"user": CUSTOMER})
+				self.assert_refused()
+				delattr(self.framework.local, marker)
+		self.press.assert_not_called()
+
 	def test_the_check_runs_after_every_credential_hook(self):
 		hooks = importlib.import_module("platform_core.hooks")
 		order = hooks.auth_hooks

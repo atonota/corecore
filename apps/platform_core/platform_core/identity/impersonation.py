@@ -798,6 +798,7 @@ class FrappeImpersonationSessionGateway:
 			session_record.update(force=True)
 
 		if previous_sid and previous_sid not in {"Guest", new_sid}:
+			self._move_open_support_key(support_session, previous_sid, new_sid)
 			active.cache.delete_value(f"plt_support_session:sid:{previous_sid}")
 			active.cache.delete_value(f"plt_support_deadline:sid:{previous_sid}")
 			active.cache.delete_value(f"plt_support_record:sid:{previous_sid}")
@@ -844,6 +845,38 @@ class FrappeImpersonationSessionGateway:
 			finally:
 				_recording_impersonation_audit.reset(token)
 
+	def _move_open_support_key(self, record_name: str, previous_sid: str, new_sid: str) -> None:
+		"""CW-P42: the open support session continues under the impersonation session id.
+
+		Only the session that holds the key and the binding of this record can pass it on.
+		"""
+		from platform_core.identity import support_session
+
+		cache = self._active_runtime().cache
+		open_key = support_session.OPEN_PREFIX + record_name
+		support_binding = cache.get_value(support_session.CACHE_PREFIX + previous_sid)
+		if (
+			not isinstance(support_binding, Mapping)
+			or support_binding.get("record_name") != record_name
+			or cache.get_value(open_key) != previous_sid
+		):
+			return
+		ends_at = _finite_timestamp(support_binding.get("ends_at"))
+		remaining = 0 if ends_at is None else math.ceil(ends_at - time.time())
+		if remaining > 0:
+			cache.set_value(open_key, new_sid, expires_in_sec=remaining)
+
+	def _forget_open_support_key(self, sid: str) -> None:
+		from platform_core.identity import support_session
+
+		binding = self.get_impersonation_binding(sid)
+		if binding is None:
+			return
+		cache = self._active_runtime().cache
+		open_key = support_session.OPEN_PREFIX + binding.support_session
+		if cache.get_value(open_key) == sid:
+			cache.delete_value(open_key)
+
 	def terminate_impersonated_session(
 		self,
 		sid: str,
@@ -864,6 +897,7 @@ class FrappeImpersonationSessionGateway:
 				stamp_support_session_end,
 				end_moment,
 			)
+		self._forget_open_support_key(sid)
 		active.cache.delete_value(f"{BINDING_SID_PREFIX}{sid}")
 		active.cache.set_value(
 			f"{REVOKED_SID_PREFIX}{sid}",
