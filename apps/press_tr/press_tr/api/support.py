@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from press_tr.support import service
+from press_tr.support import service, sla
 
 
 @frappe.whitelist(methods=["POST"])
@@ -68,3 +68,50 @@ def redeem_tenant_session(ticket: str, site: str) -> dict:
 def check_tenant_session(session_key: str, site: str) -> dict:
 	"""Recheck the consent behind one open tenant support session."""
 	return service.check_tenant_session(session_key, site)
+
+
+# CC-P330: contract-bound support response time and service credit.
+# Each team's contract lives in the Press site configuration under this key, keyed by team name.
+SUPPORT_CONTRACTS_KEY = "ptr_support_contracts"
+
+
+class SiteConfigContractSource:
+	"""Reads one team's support contract from the Press site configuration."""
+
+	def contract(self, team: str):
+		contracts = (frappe.conf or {}).get(SUPPORT_CONTRACTS_KEY) or {}
+		return contracts.get(team) if isinstance(contracts, dict) else None
+
+
+def _sla_call(calculate):
+	if frappe.session.user == "Guest":
+		frappe.throw(
+			frappe._("Sign in to read your support contract.", context="press_tr"), frappe.PermissionError
+		)
+	from press.utils import get_current_team
+
+	# Press checks that the caller belongs to this team. A team reads only its own contract.
+	team = get_current_team()
+	try:
+		return calculate(sla.SupportSlaService(SiteConfigContractSource()), team)
+	except sla.MissingSupportContract:
+		frappe.throw(
+			frappe._("This team has no support contract.", context="press_tr"), frappe.DoesNotExistError
+		)
+	except ValueError:
+		frappe.throw(
+			frappe._("The support contract or the request values are not valid.", context="press_tr"),
+			frappe.ValidationError,
+		)
+
+
+@frappe.whitelist(methods=["POST"])
+def support_response_time(language: str, opened_at: str, answered_at: str) -> dict:
+	"""Count only the minutes inside the contract's support window for this language."""
+	return _sla_call(lambda service_, team: service_.response_time(team, language, opened_at, answered_at))
+
+
+@frappe.whitelist(methods=["POST"])
+def service_credit(outage_minutes: int) -> dict:
+	"""Calculate the service credit of one outage under the team's contract, never above its cap."""
+	return _sla_call(lambda service_, team: service_.service_credit(team, outage_minutes))
