@@ -184,6 +184,44 @@
         }
       }
     },
+    "/api/method/platform_core.api.locale.suggest_locale": {
+      "get": {
+        "operationId": "suggestLocale",
+        "summary": "Suggest a language and region to a guest",
+        "description": "CC-P272. Builds an optional language and region suggestion from the Accept-Language header and the visitor region of a GeoRegionProvider. The endpoint never redirects, never sets a language and never changes a language path prefix. The page shows the suggestion and the visitor decides. A search engine bot, or a request without a User-Agent, always gets the same empty reply. The language is the first open language in quality order, then the closest open relative of a requested language, then the language of the default locale. The region is the provider region, then the region of the chosen Accept-Language tag, then the region of the default locale. The product provider reads the country header named in the site setting geo_region_header, only from the addresses in geo_region_peers. A module can replace it with the geo_region_provider hook. A site may list its open languages in the open_languages setting; otherwise contracts/locales.json applies. This endpoint accepts guest requests and returns no site record and no session data.",
+        "security": [],
+        "parameters": [
+          {"name": "Accept-Language", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Languages of the visitor in quality order (RFC 9110, section 12.5.4)."},
+          {"name": "User-Agent", "in": "header", "required": false, "schema": {"type": "string"}, "description": "A search engine bot gets an empty suggestion."}
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggestion and its reason, or an empty suggestion for a bot. Never a redirect.",
+            "headers": {
+              "Cache-Control": {"schema": {"type": "string", "const": "private, no-store"}},
+              "Vary": {"schema": {"type": "string", "const": "Accept-Language, User-Agent, Cookie"}}
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {"message": {"$ref": "#/components/schemas/LocaleSuggestionReply"}}
+                },
+                "examples": {
+                  "visitorInAustria": {"summary": "CC-P272-A: Accept-Language de-DE and region AT", "value": {"message": {"suggestion": {"locale": "de-AT", "language": "de", "region": "AT"}, "reason": {"language": "accept_language", "region": "geo_region"}}}},
+                  "searchBot": {"summary": "CC-P272-B: a search engine bot", "value": {"message": {"suggestion": null, "reason": null}}},
+                  "closedLanguage": {"summary": "CC-P272-C: Azerbaijani is not open, Turkish is closest", "value": {"message": {"suggestion": {"locale": "tr-AZ", "language": "tr", "region": "AZ"}, "reason": {"language": "closest_open_language", "region": "geo_region"}}}}
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the suggestion request limit."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.validate_mobile_policy": {
       "get": {
         "operationId": "validateMobilePolicy",
@@ -2480,6 +2518,33 @@
           "name": {
             "type": "string",
             "description": "Language name as stored in the Language record."
+          }
+        }
+      },
+      "LocaleSuggestionReply": {
+        "type": "object",
+        "description": "CC-P272 suggestion. Both fields are null for a search engine bot. The reply has no redirect target.",
+        "additionalProperties": false,
+        "required": ["suggestion", "reason"],
+        "properties": {
+          "suggestion": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["locale", "language", "region"],
+            "properties": {
+              "locale": {"type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$", "description": "BCP 47 tag of the suggested language and region, for example de-AT."},
+              "language": {"type": "string", "pattern": "^[a-z]{2,3}$", "description": "An open language of the site."},
+              "region": {"type": ["string", "null"], "pattern": "^[A-Z]{2}$", "description": "A country listed in contracts/locales.json."}
+            }
+          },
+          "reason": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["language", "region"],
+            "properties": {
+              "language": {"type": "string", "enum": ["accept_language", "closest_open_language", "default_language"], "description": "Why this language was chosen."},
+              "region": {"type": ["string", "null"], "enum": ["geo_region", "accept_language", "default_locale", null], "description": "Why this region was chosen."}
+            }
           }
         }
       },
