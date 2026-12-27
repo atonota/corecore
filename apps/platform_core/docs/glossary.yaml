@@ -91,6 +91,10 @@
   code: plt_ai_usage_log
   doctype: PLT AI Usage Log
   definition_tr: Bu kayıt model çağrısının sonucunu ve kullanımını saklar.
+- term_tr: Yapay zekâ çağrı sayacı
+  code: plt_ai_action_count
+  doctype: PLT AI Action Count
+  definition_tr: Bu sayaç konum kuralının izin verdiği çağrıları sayar.
 - term_tr: Yapay zekâ işlem kaydı
   code: plt_ai_action_log
   doctype: PLT AI Action Log
