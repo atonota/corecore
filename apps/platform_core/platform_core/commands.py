@@ -199,6 +199,38 @@ def retire_language(context, language, confirm):
 	COMMAND_OUTPUT.write_json(report)
 
 
+@click.command("recalculate-wall-clock-events")
+@click.option(
+	"--apply", is_flag=True, default=False, help="Write the new UTC instants. Without it, only list them."
+)
+@pass_context
+def recalculate_wall_clock_events(context, apply):
+	"""Calculate future wall-time events again under the server TZDB (CC-P260).
+
+	The HTTP form is `platform_core.api.wall_clock.recalculate_wall_clock_events`. Without `--apply` the
+	command lists the events whose UTC instant would change and writes nothing.
+	"""
+	from platform_core import wall_clock_events
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = wall_clock_events.recalculate_site_events(apply)
+		if apply:
+			frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(f"TZDB {report['tzdb_version'] or 'unknown'}, {report['mode']} mode.")
+	for change in report["changes"]:
+		click.echo(
+			f"{change['event']}: {change['wall_time']} {change['time_zone']}"
+			f" {change['previous_at']} -> {change['at']}"
+		)
+	for skipped in report["skipped"]:
+		click.echo(f"{skipped['event']}: skipped. {skipped['reason']}")
+	click.echo(f"{len(report['changes'])} events change. {report['written']} were written.")
+
+
 commands = [
 	export_organization_memberships,
 	report_duplicate_memberships,
@@ -208,4 +240,5 @@ commands = [
 	count_unnormalized_text,
 	import_work_calendar,
 	retire_language,
+	recalculate_wall_clock_events,
 ]
