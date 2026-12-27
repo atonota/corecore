@@ -5,7 +5,7 @@ requires-python = ">=3.14"
 license = "MIT"
 readme = "README.md"
 dynamic = ["version"]
-dependencies = ["requests~=2.33.0"]
+dependencies = ["requests>=2.33,<2.35"]
 
 [build-system]
 requires = ["flit_core>=3.11,<4"]
