@@ -21,6 +21,15 @@ class TestDevelopmentAccess(TestCase):
 	def test_hook_is_registered(self):
 		self.assertIn("platform_core.development_access.guard_development_endpoints", hooks.before_request)
 
+	def test_flow_and_studio_are_closed_even_with_development_tools(self):
+		for tool in ("flow", "studio"):
+			for path in (f"/{tool}", f"/{tool}.html", f"/{tool}/new", f"/api/method/frappe.{tool}.api.run"):
+				with self.subTest(path=path), self.assertRaises(frappe.PermissionError):
+					self.check_request(path, developer_mode=1, allow_tests=1)
+			with self.assertRaises(frappe.PermissionError):
+				self.check_request("/", command=f"frappe.{tool}.api.run")
+			self.check_request(f"/{tool}-guide")
+
 	def test_production_rejects_console_and_test_requests(self):
 		console = "frappe.desk.doctype.system_console.system_console"
 		fixture = "mobile_test_app.fixture.commit_probe"
