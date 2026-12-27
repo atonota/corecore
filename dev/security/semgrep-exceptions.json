@@ -520,8 +520,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "de0fdda8d7397d5fe2adecf3d108132d64ed897cf9599d469872ea4b94293d7f",
-      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi.",
+      "sha256": "7ec8db4a2d52a34b1a8713ec4d729459b1a6595179523fef43a1724643033e18",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -586,19 +586,19 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/term_overrides.py",
-          "line": 184,
+          "line": 185,
           "reason": "Saves one Translation record after require_manager, the critical message check and the text checks; Tenant Admin has no Translation permission, and guard_translation runs on save (CC-P304)."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/term_overrides.py",
-          "line": 188,
+          "line": 189,
           "reason": "Deletes a duplicate Translation record with the same language, source text and context as the record saved above, after require_manager (CC-P304)."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/term_overrides.py",
-          "line": 205,
+          "line": 206,
           "reason": "Deletes the Translation records of one language, source text and context after require_manager and the text checks (CC-P304)."
         },
         {
@@ -874,14 +874,14 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/config/market_languages.py",
-          "line": 87,
+          "line": 109,
           "reason": "Install and migrate step, not a request path (CC-P334). Inserts only a missing Frappe Language record of a market locale from the fixed table in config/locale_formats.json. The Language DocType grants write only to System Manager, so the setup skips the role check."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/config/market_languages.py",
-          "line": 100,
-          "reason": "Install and migrate step, not a request path (CC-P334). Saves an existing market Language record only to fill empty format fields from the fixed table, and to enable it on the first run of the site. A value an administrator set is never overwritten."
+          "line": 128,
+          "reason": "Install and migrate step, not a request path (CC-P334). Saves an existing market Language record only to fill empty format fields from the fixed table, and to enable it on the first run of the site. A value an administrator set is never overwritten. The same save turns off the Language record of a closed language, once per site (D-19)."
         },
         {
           "rule": "frappe-ignore-permissions",

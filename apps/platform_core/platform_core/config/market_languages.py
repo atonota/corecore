@@ -98,9 +98,7 @@ class MarketLanguageSetup:
 		for code in closed:
 			record = self._site.get_doc("Language", code)
 			record.enabled = 0
-			# A save runs Language.on_update, which clears the language caches.
-			# ignore-permissions: install and migrate step, not a request path; turns off a closed Language record.
-			record.save(ignore_permissions=True)
+			self._save(record)
 		self._site.db.set_default(CLOSED_KEY, "1")
 		return closed
 
@@ -119,10 +117,15 @@ class MarketLanguageSetup:
 		if not missing:
 			return False
 		record.update(missing)
-		# A save runs Language.on_update: it clears the language caches and updates user defaults.
-		# ignore-permissions: install and migrate step, not a request path; fills only empty format fields.
-		record.save(ignore_permissions=True)
+		self._save(record)
 		return True
+
+	@staticmethod
+	def _save(record) -> None:
+		# A save runs Language.on_update: it clears the language caches and updates user defaults.
+		# ignore-permissions: install and migrate step, not a request path; fills empty format fields or
+		# turns a Language record on or off once.
+		record.save(ignore_permissions=True)
 
 
 def ensure(*_args) -> None:
