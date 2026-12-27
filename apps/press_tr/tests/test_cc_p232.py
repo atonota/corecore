@@ -28,10 +28,10 @@ class OperatorSupportTests(unittest.TestCase):
 		limiter.rate_limit = self.framework.whitelist
 		sys.modules["frappe.rate_limiter"] = limiter
 		self.ops = importlib.import_module("press_tr.api.ops")
-		self.support = importlib.import_module("press_tr.api.support")
-		service = patch.object(self.support, "service", self.service)
+		service = patch("press_tr.support.service", self.service, create=True)
 		service.start()
 		self.addCleanup(service.stop)
+		self.support = importlib.import_module("press_tr.api.support")
 		self.framework.get_doc.side_effect = self.get_doc
 
 	def get_doc(self, values, name=None, **kwargs):
@@ -70,9 +70,9 @@ class OperatorSupportTests(unittest.TestCase):
 		self.assertFalse(audit["administrator"])
 
 	def test_cc_p232_b_pending_request_cannot_open_tenant_session(self):
-		result = self.create()
+		consent = self.create()
 		with self.assertRaises(PermissionError):
-			self.support.open_tenant_session(result["name"])
+			self.support.open_tenant_session(consent["name"])
 		self.assertFalse(self.framework.cache.values)
 
 	def test_blank_reason_denied(self):
