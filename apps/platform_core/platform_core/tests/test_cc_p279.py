@@ -103,7 +103,7 @@ class TestSite:
 
 
 def _get_attr(path: str):
-	module_name, _, attribute = path.rpartition(".")
+	module_name, _dot, attribute = path.rpartition(".")
 	__import__(module_name)
 	return getattr(sys.modules[module_name], attribute)
 
@@ -155,7 +155,7 @@ class CCP279Test(unittest.TestCase):
 		VAULT.requests.clear()
 		VAULT_REGION["value"] = "eu-west"
 		self.addCleanup(VAULT_REGION.__setitem__, "value", "tr")
-		_, key_provider = self.open_site(
+		_site, key_provider = self.open_site(
 			self.vault_config(), hooks={"backup_key_providers": {"company_vault": [VAULT_HOOK]}}
 		)
 		with self.assertRaises(key_provider.KeyProviderRefusedError):
@@ -166,7 +166,7 @@ class CCP279Test(unittest.TestCase):
 		VAULT.requests.clear()
 		config = self.vault_config()
 		del config["tenant_data_region"]
-		_, key_provider = self.open_site(
+		_site, key_provider = self.open_site(
 			config, hooks={"backup_key_providers": {"company_vault": [VAULT_HOOK]}}
 		)
 		with self.assertRaises(key_provider.KeyProviderRefusedError):
@@ -175,7 +175,7 @@ class CCP279Test(unittest.TestCase):
 
 	def test_cc_p279_a_given_vault_outside_tenant_region_is_refused(self):
 		VAULT.requests.clear()
-		_, key_provider = self.open_site({"backup_encryption_key": new_key(), "tenant_data_region": "tr"})
+		_site, key_provider = self.open_site({"backup_encryption_key": new_key(), "tenant_data_region": "tr"})
 		outside = key_provider.VaultKeyProvider(
 			name="company_vault", client=VAULT, key_ref="kms/backups/cc-p279", region="us-east"
 		)
@@ -189,7 +189,7 @@ class CCP279Test(unittest.TestCase):
 		VAULT.requests.clear()
 		config = self.vault_config()
 		del config["tenant_data_region"]
-		_, key_provider = self.open_site(
+		_site, key_provider = self.open_site(
 			config,
 			hooks={"backup_key_providers": {"company_vault": [VAULT_HOOK]}},
 			common={"tenant_data_region": "tr"},
@@ -200,7 +200,7 @@ class CCP279Test(unittest.TestCase):
 
 	def test_cc_p279_a_rotated_vault_key_gets_a_new_key_id(self):
 		VAULT_REGION["value"] = "tr"
-		_, key_provider = self.open_site(
+		_site, key_provider = self.open_site(
 			self.vault_config(), hooks={"backup_key_providers": {"company_vault": [VAULT_HOOK]}}
 		)
 		first = key_provider.seal_backup(BACKUP)
@@ -214,26 +214,26 @@ class CCP279Test(unittest.TestCase):
 			key_provider.open_backup(first)
 
 	def test_cc_p279_a_unregistered_provider_is_refused(self):
-		_, key_provider = self.open_site(self.vault_config())
+		_site, key_provider = self.open_site(self.vault_config())
 		with self.assertRaises(key_provider.KeyProviderRefusedError):
 			key_provider.seal_backup(BACKUP)
 
 	def test_cc_p279_b_algorithm_outside_allow_list_is_refused(self):
-		_, key_provider = self.open_site({"backup_encryption_key": new_key()})
+		_site, key_provider = self.open_site({"backup_encryption_key": new_key()})
 		self.assertEqual(key_provider.ALLOWED_ALGORITHMS[0], "aes-256-gcm")
 		for name in ("sm4-gcm", "gost-kuznyechik", "chacha20-poly1305", "AES-256-GCM ", "", None):
 			with self.subTest(algorithm=name), self.assertRaises(key_provider.AlgorithmNotAllowedError):
 				key_provider.seal_backup(BACKUP, algorithm=name)
 
 	def test_cc_p279_b_site_algorithm_setting_outside_allow_list_is_refused(self):
-		_, key_provider = self.open_site(
+		_site, key_provider = self.open_site(
 			{"backup_encryption_key": new_key(), "backup_encryption_algorithm": "des-ede3-cbc"}
 		)
 		with self.assertRaises(key_provider.AlgorithmNotAllowedError):
 			key_provider.seal_backup(BACKUP)
 
 	def test_cc_p279_b_sealed_backup_with_unlisted_algorithm_is_not_opened(self):
-		_, key_provider = self.open_site({"backup_encryption_key": new_key()})
+		_site, key_provider = self.open_site({"backup_encryption_key": new_key()})
 		sealed = key_provider.seal_backup(BACKUP)
 		sealed["algorithm"] = "sm4-gcm"
 		with self.assertRaises(key_provider.AlgorithmNotAllowedError):
@@ -263,9 +263,9 @@ class CCP279Test(unittest.TestCase):
 		self.assertEqual(reloaded.open_backup(json.loads(json.dumps(sealed))), BACKUP)
 
 	def test_cc_p279_c_backup_of_another_key_does_not_open(self):
-		_, key_provider = self.open_site({"backup_encryption_key": new_key()})
+		_site, key_provider = self.open_site({"backup_encryption_key": new_key()})
 		sealed = key_provider.seal_backup(BACKUP)
-		_, other = self.open_site({"backup_encryption_key": new_key()})
+		_site, other = self.open_site({"backup_encryption_key": new_key()})
 		with self.assertRaises(other.BackupKeyMismatchError):
 			other.open_backup(sealed)
 		sealed_key_id_swapped = dict(sealed, key_id=other.selected_provider().key_id())
@@ -274,7 +274,7 @@ class CCP279Test(unittest.TestCase):
 
 	def test_cc_p279_c_default_provider_refuses_a_shared_key(self):
 		shared = new_key()
-		_, key_provider = self.open_site(
+		_site, key_provider = self.open_site(
 			{"backup_encryption_key": shared}, common={"backup_encryption_key": shared}
 		)
 		with self.assertRaises(key_provider.KeyProviderRefusedError):
@@ -287,7 +287,7 @@ class CCP279Test(unittest.TestCase):
 			key_provider.seal_backup(BACKUP)
 
 	def test_cc_p279_c_default_provider_without_site_key_is_refused(self):
-		_, key_provider = self.open_site({})
+		_site, key_provider = self.open_site({})
 		with self.assertRaises(key_provider.KeyProviderRefusedError):
 			key_provider.seal_backup(BACKUP)
 
