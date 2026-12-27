@@ -95,7 +95,7 @@ class Sandbox:
 		targets = self.targets
 		patches = [
 			# Each case brings its own empty site settings. Other test files may clear them.
-			patch.object(gateway.frappe.local, "conf", gateway.frappe._dict(), create=True),
+			patch.object(gateway.frappe, "conf", gateway.frappe._dict()),
 			patch.object(gateway.policy, "require_user"),
 			patch.object(gateway, "require_enabled"),
 			patch.object(gateway, "_require_clean_transaction"),
