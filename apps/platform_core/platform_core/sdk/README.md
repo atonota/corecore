@@ -295,3 +295,22 @@ Test için `apps/platform_core` klasöründe `python3.14 -B -m unittest platform
 4. `NamePhoneticIndex` arama anahtarı ve `phonetic_key` fonetik iskeleti üzerinden alfabeler arası dizin araması sağlar.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p283` şeklindedir.
+
+
+## Barkod, ödeme karekodu ve etiket yazıcısı
+
+`platform_core.sdk.codes.CodeEncoders` bir kodlayıcı kaydıdır. Kodlayıcı, veriden tek bir kodun metnini üretir. `CodeEncoders.default()` üç hazır kodlayıcıyla gelir:
+
+- `gs1` numaraya GS1 denetim hanesini ekler. Örneğin `{"digits": "629104150021"}` için sonuç `6291041500213` olur.
+- `epc_qr` Avrupa ödeme karekodunun metnini üretir. Metin `BCD` satırıyla başlar. Tutar `Decimal` türünde avro olarak verilir.
+- `zatca_tlv` Suudi Arabistan e-fatura karekodunun verisini üretir. Beş alan sırayla yazılır ve Base64 ile kodlanır.
+
+`encode("gs1", veri)` bir `EncodedCode` döndürür. Sonuç kodun türünü, çizim biçimini ve metnini taşır. Hatalı veri `ValueError` alır. Örneğin denetim hanesi yanlış IBAN reddedilir. `float` tutar da reddedilir.
+
+Yeni sağlayıcıyı kurulu bir uygulama ekler. Örnekler TR Karekod ve Swiss QR-bill sağlayıcısıdır. Uygulama sınıfın yolunu `sdk_code_encoders` kancasına yazar. Sınıf `CodeEncoder` sınıfından türer. Sınıf yolu uygulamanın kendi adıyla başlamalıdır. `CodeEncoders.current()` yalnız sitede kurulu ve açık uygulamaların sağlayıcılarını yükler. Sağlayıcı hazır bir kodlayıcının yerine geçemez.
+
+`ZplLabelPrinter` etiketi ZPL diliyle çizer. ZPL, etiket yazıcılarının komut dilidir. Her etiket `^CI28` komutuyla başlar. Bu komut yazıcıya UTF-8 kod sayfasını seçtirir. Böylece "ş" ve "İ" gibi Türkçe harfler doğru basılır. Etiket metni onaltılı kaçış kodlarıyla yazılır. Bu yüzden metin yazıcıya yeni komut ekleyemez.
+
+Yazıcı cihazı `LabelPrinter` sınıfından türer. Gerçek cihazı kurulu uygulama sağlar. Testler `MemoryLabelPrinter` kullanır. Bu sahte yazıcı gönderilen veriyi ve kod sayfasını saklar. Bu modül yazıcıya, bankaya ya da ödeme sistemine bağlanmaz.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p285` şeklindedir.
