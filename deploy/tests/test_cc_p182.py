@@ -47,11 +47,20 @@ set -eu
 printf '%s\n' "$*" >>"$FAKE_RCLONE_LOG"
 command="$1"
 shift
+one_way=0
 [[ "${1:-}" != --immutable ]] || shift
+[[ "${1:-}" != --one-way ]] || { one_way=1; shift; }
 target="$FAKE_OFFSITE/${2#offsite:}"
 case "$command" in
 copy) mkdir -p "$target" && cp -R "$1/." "$target/" ;;
-check) diff -r "$1" "$target" ;;
+check)
+    if [[ "$one_way" == 1 ]]; then
+        # Every source file must exist in the store with the same content. Extra store files are allowed.
+        (cd "$1" && find . -type f -print0) | while IFS= read -r -d '' file; do cmp -- "$1/$file" "$target/$file"; done
+    else
+        diff -r "$1" "$target"
+    fi
+    ;;
 *) exit 2 ;;
 esac
 """
