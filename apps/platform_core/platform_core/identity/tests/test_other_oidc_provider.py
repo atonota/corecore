@@ -200,7 +200,7 @@ class TestOtherProviderSignIn(OtherProviderCase):
 			{**DISCOVERY, "token_endpoint": f"{ISSUER}/token".replace("https:", "http:")},
 			{**DISCOVERY, "token_endpoint": f"{ATTACKER}/token"},
 			{**DISCOVERY, "jwks_uri": "https://attacker.test/keys"},
-			{key: value for key, value in DISCOVERY.items() if key != "authorization_endpoint"},
+			{key: DISCOVERY[key] for key in DISCOVERY if key != "authorization_endpoint"},
 			[],
 		)
 		for body in broken:
@@ -234,17 +234,21 @@ class TestOtherProviderSession(OtherProviderCase):
 	def test_session_ends_one_hour_after_sign_in(self):
 		self.sign_in()
 		now = int(time.time())
-		data = {"keycloak_sub": "other-ayse", "keycloak_iss": ISSUER}
+		session_state = {"keycloak_sub": "other-ayse", "keycloak_iss": ISSUER}
 		limit = keycloak_session.OTHER_PROVIDER_SESSION_SECONDS
 		self.assertEqual(limit, 3600)
 		fresh, old = {"keycloak_checked_at": now - 60}, {"keycloak_checked_at": now - limit - 1}
-		self.assertTrue(keycloak_session.ensure_active("sid-1", {**data, **fresh}))
-		self.assertFalse(keycloak_session.ensure_active("sid-1", {**data, **old}))
-		self.assertFalse(keycloak_session.ensure_active("sid-1", data))
+		self.assertTrue(keycloak_session.ensure_active("sid-1", {**session_state, **fresh}))
+		self.assertFalse(keycloak_session.ensure_active("sid-1", {**session_state, **old}))
+		self.assertFalse(keycloak_session.ensure_active("sid-1", session_state))
 
 	def test_session_of_the_former_provider_closes(self):
-		data = {"keycloak_sub": "sub", "keycloak_iss": h.ISSUER, "keycloak_checked_at": int(time.time())}
-		self.assertFalse(keycloak_session.ensure_active("sid-2", data))
+		session_state = {
+			"keycloak_sub": "sub",
+			"keycloak_iss": h.ISSUER,
+			"keycloak_checked_at": int(time.time()),
+		}
+		self.assertFalse(keycloak_session.ensure_active("sid-2", session_state))
 
 
 class TestIdpassServicesAreClosed(OtherProviderCase):

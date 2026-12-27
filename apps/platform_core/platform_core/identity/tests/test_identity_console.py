@@ -47,11 +47,13 @@ class FakeKeycloak:
 		self.status = status
 		self.grants = 0
 
-	def __call__(self, url, data=None, **kwargs):
+	def __call__(self, url, **kwargs):
 		if url.endswith("/introspect"):
-			return FakeResponse(200, {"active": data["token"] == self.valid, "exp": int(time.time()) + 3000})
+			return FakeResponse(
+				200, {"active": kwargs["data"]["token"] == self.valid, "exp": int(time.time()) + 3000}
+			)
 		self.grants += 1
-		if self.status != 200 or data["refresh_token"] != self.valid:
+		if self.status != 200 or kwargs["data"]["refresh_token"] != self.valid:
 			return FakeResponse(self.status if self.status != 200 else 400, {"error": "invalid_grant"})
 		self.valid = f"refresh-token-{self.grants + 1}"
 		return FakeResponse(
@@ -177,11 +179,11 @@ class ConsoleCase(FrappeAPITestCase):
 		self.client = h.new_client()
 		self.keycloak = FakeKeycloak()
 		self.service = FakeService()
-		for target, name, value in (
+		for target, name, side_effect in (
 			(requests, "post", lambda *a, **k: self.keycloak(*a, **k)),
 			(console, "_send", lambda *a: self.service(*a)),
 		):
-			patcher = patch.object(target, name, side_effect=value)
+			patcher = patch.object(target, name, side_effect=side_effect)
 			patcher.start()
 			self.addCleanup(patcher.stop)
 
@@ -451,7 +453,7 @@ class TestIdentityConsoleClosed(ConsoleCase):
 		self.assertEqual((self.service.calls, self.keycloak.grants), ([], 0))
 
 	def test_a_broken_address_stays_closed(self):
-		for value in (
+		for console_url in (
 			"http://console.example.test",
 			"https://user@console.example.test",
 			"https://console.example.test/path",
@@ -460,7 +462,10 @@ class TestIdentityConsoleClosed(ConsoleCase):
 			" https://console.example.test",
 			1,
 		):
-			with self.subTest(value), patch.dict(frappe.local.conf, {"identity_console_url": value}):
+			with (
+				self.subTest(console_url),
+				patch.dict(frappe.local.conf, {"identity_console_url": console_url}),
+			):
 				self.assertIsNone(console.service_url())
 
 

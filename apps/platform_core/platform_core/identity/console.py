@@ -76,11 +76,11 @@ _OPENER = build_opener(_NoRedirect())
 
 def service_url() -> str | None:
 	"""The checked root address of the service, or None. A broken value closes the section."""
-	value = frappe.conf.get(URL_KEY)
-	if not isinstance(value, str) or any(ord(char) <= 32 or ord(char) == 127 for char in value):
+	root_url = frappe.conf.get(URL_KEY)
+	if not isinstance(root_url, str) or any(ord(char) <= 32 or ord(char) == 127 for char in root_url):
 		return None
 	try:
-		address = urlsplit(value)
+		address = urlsplit(root_url)
 		_port = address.port
 	except ValueError:
 		return None
@@ -93,7 +93,7 @@ def service_url() -> str | None:
 		or address.path not in ("", "/")
 	):
 		return None
-	return value.rstrip("/")
+	return root_url.rstrip("/")
 
 
 def sign_in_scopes() -> tuple[str, ...]:
@@ -132,13 +132,13 @@ def _has_audience(token: str) -> bool:
 
 def _send(method: str, url: str, values: dict, token: str) -> tuple[int, object]:
 	headers = {"Accept": "application/json", "Authorization": f"Bearer {token}", **outbound_headers()}
-	data = None
+	request_body = None
 	if method == "GET":
 		url = f"{url}?{urlencode(values)}" if values else url
 	else:
-		data = json.dumps(values).encode("utf-8")
+		request_body = json.dumps(values).encode("utf-8")
 		headers["Content-Type"] = "application/json"
-	request = Request(url, data=data, headers=headers, method=method)
+	request = Request(url, data=request_body, headers=headers, method=method)
 	try:
 		with _OPENER.open(request, timeout=_TIMEOUT_SECONDS) as response:
 			status, body = response.status, response.read(_MAX_RESPONSE_BYTES + 1)
@@ -177,12 +177,12 @@ def _refusal(operation: str, status: int, body: object) -> Exception:
 
 def _checked_values(names: tuple[str, ...], values: dict) -> dict:
 	for name in names:
-		value = values.get(name)
+		parameter = values.get(name)
 		if (
-			not isinstance(value, str)
-			or not value.strip()
-			or len(value) > _MAX_VALUE_LENGTH
-			or (name == "client_id" and not _CLIENT_ID.fullmatch(value))
+			not isinstance(parameter, str)
+			or not parameter.strip()
+			or len(parameter) > _MAX_VALUE_LENGTH
+			or (name == "client_id" and not _CLIENT_ID.fullmatch(parameter))
 		):
 			frappe.throw(_("Fill in every field.", context="platform_core.identity"), InvalidInput)
 	return {name: values[name] for name in names}
@@ -200,14 +200,14 @@ def call(operation: str, **values: object) -> dict:
 		)
 	checked = _checked_values(names, values)
 	# The session must be the person's own. A support or impersonation session has no such link.
-	data = frappe.session.data or {}
-	if data.get("impersonated_by"):
+	session_state = frappe.session.data or {}
+	if session_state.get("impersonated_by"):
 		raise IdentityConsoleForbidden(
 			_("You cannot see or change this record.", context="platform_core.identity")
 		)
 	login_accounts.session_subject()
 	try:
-		token = keycloak_session.access_token(frappe.session.sid, data)
+		token = keycloak_session.access_token(frappe.session.sid, session_state)
 	except keycloak_session.AccessTokenError:
 		raise _sign_in_again() from None
 	except keycloak_session.KeycloakUnreachableError:
@@ -230,30 +230,30 @@ def call(operation: str, **values: object) -> dict:
 
 
 def _text(row: dict, name: str) -> str:
-	value = row[name]
-	if not isinstance(value, str) or not value or len(value) > _MAX_VALUE_LENGTH:
+	text = row[name]
+	if not isinstance(text, str) or not text or len(text) > _MAX_VALUE_LENGTH:
 		raise ValueError(name)
-	return value
+	return text
 
 
 def _count(row: dict, name: str) -> int:
-	value = row[name]
-	if type(value) is not int or value < 0:
+	count = row[name]
+	if type(count) is not int or count < 0:
 		raise ValueError(name)
-	return value
+	return count
 
 
 def _choice(row: dict, name: str, allowed: tuple[str, ...]) -> str:
-	value = row[name]
-	if value not in allowed:
+	choice = row[name]
+	if choice not in allowed:
 		raise ValueError(name)
-	return value
+	return choice
 
 
-def _rows(value: object) -> list:
-	if not isinstance(value, list) or len(value) > _MAX_ROWS:
+def _rows(rows: object) -> list:
+	if not isinstance(rows, list) or len(rows) > _MAX_ROWS:
 		raise ValueError("rows")
-	return value
+	return rows
 
 
 def _same(row: dict, name: str, asked: dict) -> str:
@@ -304,7 +304,7 @@ def _applications(reply: dict, asked: dict) -> dict:
 def _one_application(reply: dict, asked: dict) -> dict:
 	_same(reply, "client_id", asked)
 	addresses = _rows(reply["redirect_uris"])
-	if not all(isinstance(value, str) for value in addresses):
+	if not all(isinstance(address, str) for address in addresses):
 		raise ValueError("redirect_uris")
 	return {
 		"organization": _text(reply, "organization"),

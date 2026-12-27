@@ -41,7 +41,7 @@ class IdentityConsoleContractTest(unittest.TestCase):
         self.assertEqual(
             {
                 path.removeprefix(PREFIX): {
-                    method: parameters(item) for method, item in methods.items()
+                    method: parameters(operation) for method, operation in methods.items()
                 }
                 for path, methods in self.paths.items()
             },
