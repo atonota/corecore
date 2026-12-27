@@ -75,6 +75,8 @@ Sunucu yetkiyi her istekte yeniden denetler. Bu kural tekrar istekleri için de 
 
 Sunucu anahtar kaydını 24 saat saklar. Süre iş bittiği andan başlar.
 
+Süresi dolan kaydı temizleme işi siler. Bu işi hiçbir zamanlanmış iş çalıştırmaz. “System Manager” rolündeki kişi işi elle başlatır (CC-P221). Kişi `platform_core.idempotency.api.purge_expired_keys` ucuna POST isteği gönderir. Uç silinen kayıt sayısını `removed` alanında döner. Bu rolü olmayan kişi 403 yanıtı alır. Ucun ayrıntısı `platform_core-idempotency.openapi.yaml` dosyasındadır.
+
 Süresi dolan anahtar bilinmeyen anahtar sayılır. Bu yüzden ödeme uçları yalnız bu kayda güvenmez. Ödeme kaydında `idempotency_key` adlı bir sütun vardır. Bu sütun kurumla birlikte tekildir ve kalıcıdır. Ayrıntı 8. ve 9. bölümdedir.
 
 Anahtar kaydında şu alanlar vardır:
@@ -216,7 +218,18 @@ Kullanıcının dönüş adresi ve iyzico bildirimi aynı anda gelebilir. İkisi
 
 Yanıt kaybolabilir ya da iş sonucu gelmeyebilir. Bu durumda mutabakat işi ödemeyi iyzico'dan sorar. Mutabakat, iki taraftaki kaydı karşılaştırıp eşitlemektir. Mutabakat da aynı geçiş kodunu kullanır.
 
-7. adımda iyzico ikinci bir form açabilir. Kullanıcı ilk formu hiç görmediği için iki ödeme beklenmez. Yine de aynı `conversationId` için ikinci başarılı ödeme gelebilir. Bu durumda sunucu ikinci ödemeyi geçişe almaz. G-125'teki telafi çalışır: iade ve destek kaydı.
+Mutabakatı Sistem Yöneticisi elle başlatır (CC-P205). Zamanlanmış iş mutabakatı çalıştırmaz. İşlemin HTTP ucu `press_tr.api.billing.reconcile_payments` olur. İşlem şu adımları izler:
+
+1. Sunucu "Pending" durumdaki ödeme kayıtlarını bulur. Kaydın formu olmalıdır. Kayıt verilen dakikadan eski olmalıdır. Varsayılan süre 30 dakikadır.
+2. Sunucu her kaydı `settle_payment` ile iyzico'ya sorar. Geçiş bildirimdeki gibi bir kez olur.
+3. Sunucu işlenmemiş bildirimleri okur. Bildirim bir ödemeyi anar ama başka bir form `token` değeri taşıyabilir. Sunucu bu formu iyzico'ya sorar.
+4. iyzico bu formun da ödendiğini söylerse sunucu ikinci ödemeyi ayrı bir kayıtta tutar. Kaydın durumu "Review" olur. Kaydın `duplicate_of` alanı ilk ödeme kaydını gösterir. İkinci ödeme kredi ya da plan dönemi vermez.
+5. Sunucu her Sistem Yöneticisine bir "Notification Log" uyarısı yazar. Sistem Yöneticisi ikinci ödemeyi iade eder.
+6. Sunucu bir rapor döner. Raporda eşlenen, başarısız, bekleyen ve incelenecek kayıtlar ayrı listelerde yer alır.
+
+Mutabakat ikinci kez çalışırsa hiçbir kaydı değiştirmez.
+
+7. adımda iyzico ikinci bir form açabilir. Kullanıcı ilk formu hiç görmediği için iki ödeme beklenmez. Yine de aynı `conversationId` için ikinci başarılı ödeme gelebilir. Bu durumda sunucu ikinci ödemeyi geçişe almaz. Mutabakat ikinci ödemeyi "Review" durumuna alır. Sonra G-125'teki telafi çalışır. Telafi, iade ve destek kaydıdır.
 
 Ödeme alınır ama kurulum başarısız olabilir. Bu durumda G-125'teki telafi adımları çalışır. Aynı uygulama için ikinci etkinleştirme reddedilir.
 
@@ -246,6 +259,10 @@ Takım sahibi ya da takım yöneticisi plan ödemesini `press_tr.api.billing.sta
 
 Takım sahibi ya da takım yöneticisi ödemenin son durumunu `press_tr.api.billing.get_checkout_status` ucuyla okur. Bu uç bir şey değiştirmez. Başka bir takımın ödemesi bilinmeyen ödeme gibi 404 kodu alır.
 
+Ödeme formu varsayılan olarak kart saklama seçeneğiyle açılır (CC-P206). Müşteri kartı saklamayı seçip ödemeyi tamamladığında sunucu `cardUserKey` ve `cardToken` değerlerini `PTR Iyzico Stored Card` kaydına yazar ve takımın `payment_mode` alanını `Card` yapar. Kart numarası ve güvenlik kodu hiçbir zaman alınmaz ve saklanmaz. Takım sahibi ya da takım yöneticisi saklı kartları `press_tr.api.billing.list_stored_cards` ile listeler ve `press_tr.api.billing.delete_stored_card` ile hem iyzico'dan hem yerel kayıttan kaldırır.
+
+Ödeme formu kartın taksit seçeneklerini gösterir (CC-P209). Takım sahibi ya da takım yöneticisi `press_tr.api.billing.get_installment_options` ucunu çağırır. İstek planı ve kartın ilk altı hanesini taşır. Sunucu kart numarasının tamamını reddeder. Sunucu tutarı istemciden almaz. Tutar `Site Plan` kaydından gelir. Yanıtta her taksit sayısı için toplam tutar ve aylık tutar vardır. iyzico hata verirse sunucu yalnız tek çekim seçeneğini döndürür. Sunucu hatayı “Error Log” kaydına yazar. Bu uç kayıt değiştirmez.
+
 SA-11 gereği fatura alanları geçişte bir kez yazılır. Bu alanlar `transaction_amount`, `transaction_net`, `transaction_fee`, `exchange_rate` ve `amount_paid` alanlarıdır. Tekrar bildirimi bu alanları yeniden yazmaz.
 
 ## 9. Banka havalesi
@@ -262,6 +279,46 @@ Operatör havaleyi `press_tr.api.ops.record_bank_transfer` ile kaydeder. Bu uçt
 - Operatör bu hatada dekontu yeniden inceler.
 
 Bu uçta `Idempotency-Key` başlığı ayrıca gerekmez. Banka referansı bu işi görür.
+
+### Fatura iadesi
+
+Bu bölüm CC-P204, G-19, G-20 ve SA-23 kalemlerine dayanır.
+
+Operatör ödenmiş faturayı `press_tr.api.ops.refund_invoice` ile iade eder. Operatör, “Press Ops Billing” rolü olan kayıtlı kişidir.
+
+1. Operatör isteği `Idempotency-Key` başlığıyla gönderir.
+2. Sunucu fatura için “SUCCESS” durumundaki iyzico ödemesini bulur.
+3. Sunucu iyzico'dan ödenen kalemin `paymentTransactionId` değerini alır.
+4. Sunucu bir “PTR Iyzico Refund” kaydı açar. Kaydın durumu “Pending” olur. Kayıt iyzico çağrısından önce kalıcı yapılır.
+5. Sunucu iyzico'ya bir iade isteği gönderir. İstekte `paymentTransactionId` ve tutar bulunur.
+6. iyzico iadeyi onaylarsa sunucu faturayı “Refunded” yapar. Sunucu eksi tutarlı bir bakiye hareketi de yazar. Bu iki yazma aynı veritabanı işlemindedir.
+7. iyzico iadeyi reddederse kayıt “Failed” olur. Fatura ve bakiye değişmez. Hata “Error Log” kaydına yazılır.
+
+İade tam ya da kısmi olabilir. Tutar boş gelirse sunucu ödenen tutarın kalanını iade eder. Onaylanan ve süren iadelerin toplamı ödenen tutarı aşamaz.
+
+Aynı anahtar ikinci kez gelirse sunucu iyzico'ya yeni istek göndermez. Sonuç şöyledir:
+
+- İlk iade onaylandıysa sunucu ilk sonucu döner.
+- İlk iade sürüyorsa sunucu 409 kodu ve `IdempotencyInProgressError` hatası döner.
+- İlk iade reddedildiyse sunucu `RefundDeclinedError` hatasını yeniden döner. Operatör yeni denemede yeni anahtar üretir.
+- Anahtar başka fatura ya da başka tutarla gelirse sunucu 422 kodu ve `IdempotencyKeyReusedError` hatası döner.
+
+iyzico yanıtı kaybolabilir. Bu durumda kayıt “Pending” kalır ve hata “Error Log” kaydına yazılır. Operatör iyzico panelinden sonucu denetler. Sunucu aynı iade için ikinci istek göndermez.
+
+### Stopaj belgesiyle fatura kapatma
+
+Bu bölüm CC-P328 kalemine dayanır.
+
+Bazı müşteriler faturadan vergi keser. Bu kesintiye stopaj denir. Müşteri eksik tutarı havaleyle öder. Kalan tutar için stopaj belgesi gönderir.
+
+1. Operatör önce havaleyi `press_tr.api.ops.record_bank_transfer` ile kaydeder.
+2. Operatör sonra `press_tr.api.ops.settle_withholding` ucunu çağırır. Aynı iş `bench settle-withholding` komutuyla da yapılır.
+3. Sunucu banka açıklamasından takımın ödenmemiş faturasını bulur. Büyük ve küçük harf, boşluk ve Türkçe harf farkı eşleşmeyi bozmaz.
+4. Havale tutarı ile belge tutarının toplamı fatura tutarına eşit olmalıdır. Toplam tutmazsa sunucu isteği reddeder. Yanıt farkı yazar.
+5. Sunucu belge numarasını, tutarını ve dosyasını “PTR Withholding Certificate” kaydına yazar.
+6. Sunucu havale kredisini eksi tutarlı bir bakiye hareketiyle faturaya kullanır. Sonra faturayı “Paid” yapar.
+
+İş anahtarı havale kaydıdır. Bir havale tek faturayı kapatır. Aynı istek ikinci kez gelirse sunucu ilk sonucu döner. Başka bilgiyle gelirse sunucu 422 kodu ve `WithholdingConflictError` hatası döner. Stopaj oranını mali müşavir belirler. Sunucu oranı denetlemez.
 
 ## 10. Uç listesi
 
@@ -280,24 +337,32 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: planları görme | `press.api.site.get_plans` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: ödemeyi başlatma | `press_tr.api.billing.start_plan_checkout` | yeni kayıt | evet | gerekir | gerekmez | var |
 | Plan satın alma: ödeme durumunu görme | `press_tr.api.billing.get_checkout_status` | okuma | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: saklı kartları görme | `press_tr.api.billing.list_stored_cards` | okuma | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: saklı kartı silme | `press_tr.api.billing.delete_stored_card` | hedef durum | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: taksit seçeneklerini görme | `press_tr.api.billing.get_installment_options` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
-| Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | planlanan |
+| Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | var |
+| Ödenmiş fatura: operasyon sitesinde belge açma | `press_tr_finance.api.invoice.create_fc_invoice` | yeni kayıt | hayır | gerekir | gerekmez | var |
+| Fatura iadesi: operatör iadesi | `press_tr.api.ops.refund_invoice` | yeni kayıt | evet | gerekir | gerekmez | var |
+| Stopaj: belgeyle fatura kapatma | `press_tr.api.ops.settle_withholding` | hedef durum | evet | gerekir | gerekmez | var |
 | Şirket sitesi: siteyi kurma | `press_tr.api.site_setup.request_company_site` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Şirket sitesi: kurulum adımlarını görme | `press_tr.api.site_setup.company_site_progress` | okuma | hayır | gerekmez | gerekmez | var |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Kullanıcı daveti: daveti geri alma | `press_tr.api.team.cancel_invitation` | hedef durum | hayır | gerekmez | gerekmez | planlanan |
 | Kullanıcı daveti: üyeyi çıkarma | `press_tr.api.identity.remove_team_member` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kurum kapanışı: erişimi durdurma | `press_tr.api.identity.close_organization` | hedef durum | hayır | gerekmez | gerekmez | var |
-| Destek kaydı: kayıt açma | `platform_core.api.support.create_ticket` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
-| Destek kaydı: yanıt yazma | `platform_core.api.support.add_reply` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
-| Destek kaydı: dosya parçası yükleme | `platform_core.api.support.upload_attachment_chunk` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
-| Destek kaydı: kaydı düzenleme | `platform_core.api.support.update_ticket` | sürümlü düzenleme | hayır | gerekmez | gerekir | planlanan |
+| Destek kaydı: kayıt açma | `platform_core.api.support.create_ticket` | yeni kayıt | hayır | gerekir | gerekmez | var |
+| Destek kaydı: yanıt yazma | `platform_core.api.support.add_reply` | yeni kayıt | hayır | gerekir | gerekmez | var |
+| Destek kaydı: dosya parçası yükleme | `platform_core.api.support.upload_attachment_chunk` | yeni kayıt | hayır | gerekir | gerekmez | var |
+| Destek kaydı: kaydı düzenleme | `platform_core.api.support.update_ticket` | sürümlü düzenleme | hayır | gerekmez | gerekir | var |
 | Destek kaydı: kayıtları görme | `platform_core.api.support.list_tickets` | okuma | hayır | gerekmez | gerekmez | planlanan |
-| Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
-| Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
+| Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | var |
+| Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | var |
+
+Press `create-fc-invoice` adını çağırır. Operasyon sitesi bu adı `press_tr_finance.api.invoice.create_fc_invoice` işlevine bağlar. Bu uçta iş anahtarı Press fatura adıdır. Ayrıntı `contracts/press_tr_finance-events.md` belgesindedir.
 
 İzin uçları hedef durum türündedir. Yine de sürüm koşulu alırlar. Kullanıcı eski bilgiyle karar vermemelidir.
 
@@ -343,6 +408,11 @@ Kullanıcıya görünen metnin kaynağı İngilizcedir. Türkçesi çeviri dosya
 | İlk istek sürüyor | 409 | `IdempotencyInProgressError` | `Processing` | "İşleniyor" |
 | Kayıt başkası tarafından değişti | 409 | `VersionConflictError` | `This record changed after you opened it.` | "Bu kayıt siz açtıktan sonra değişti." |
 | Banka referansı başka işte kullanıldı | 422 | `BankReferenceConflictError` | `This bank reference is already used.` | "Bu banka referansı zaten kullanılmış." |
+| iyzico iadeyi reddetti | 422 | `RefundDeclinedError` | `iyzico declined the refund.` | "iyzico iadeyi reddetti." |
+| İade ödenen tutarı aşıyor | 422 | `RefundExceedsPaidError` | `The refund cannot be larger than the paid amount that is left.` | "İade, ödenen tutarın kalanından büyük olamaz." |
+| Havale ve stopaj toplamı faturayı tutmuyor | 422 | `WithholdingTotalMismatchError` | `The transfer and the certificate do not add up to the invoice amount. Difference: {0} {1}.` | "Havale ve belge fatura tutarını tutmuyor. Fark: {0} {1}." |
+| Banka açıklaması tek faturayı göstermiyor | 422 | `InvoiceReferenceNotFoundError` | `The bank description does not name one unpaid invoice of this team.` | "Banka açıklaması bu takımın tek bir ödenmemiş faturasını göstermiyor." |
+| Havale ya da belge zaten kullanıldı | 422 | `WithholdingConflictError` | `This transfer, invoice or certificate number is already settled.` | "Bu havale, fatura ya da belge numarası zaten kullanıldı." |
 
 Bu uçlar `/api/method/` yoluyla çağrılır. İstemci hatayı yanıttaki `exc_type` alanından tanır. Frappe bu alanı bu yolun hata yanıtına koyar. `/api/v2/` yolunda alanın adı `errors[].type` olur. Bir uç `/api/v2/` yoluna geçerse istemci o alanı okur.
 

@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "autoname": "UUID",
+ "description": "Stores masked machine translation jobs, quality scores, and human review state.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "route",
+  "source_language",
+  "target_language",
+  "status",
+  "review_required",
+  "quality_score",
+  "quality_threshold",
+  "source_text",
+  "translated_text"
+ ],
+ "fields": [
+  {
+   "description": "Route used to dispatch the machine translation request.",
+   "fieldname": "route",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Route",
+   "options": "PLT AI Route",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Optional BCP 47 language tag of the source text.",
+   "fieldname": "source_language",
+   "fieldtype": "Data",
+   "label": "Source Language",
+   "read_only": 1
+  },
+  {
+   "description": "Target BCP 47 language tag requested for the translation.",
+   "fieldname": "target_language",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Target Language",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "Draft",
+   "description": "Review status of the translation job: Draft when awaiting review, or Approved.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Review Status",
+   "options": "Draft\nApproved",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "0",
+   "description": "Whether the translation fell below the quality threshold and awaits human review.",
+   "fieldname": "review_required",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Review Required",
+   "read_only": 1
+  },
+  {
+   "description": "Quality score between 0 and 1 reported for this machine translation.",
+   "fieldname": "quality_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Quality Score",
+   "non_negative": 1,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Minimum quality score required on this site to pass without human review.",
+   "fieldname": "quality_threshold",
+   "fieldtype": "Float",
+   "label": "Quality Threshold",
+   "non_negative": 1,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Original source text submitted for machine translation.",
+   "fieldname": "source_text",
+   "fieldtype": "Long Text",
+   "label": "Source Text",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Unmasked translation text produced by the model gateway.",
+   "fieldname": "translated_text",
+   "fieldtype": "Long Text",
+   "label": "Translated Text",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "module": "Model Gateway",
+ "name": "PLT AI Translation Job",
+ "permissions": [
+  {
+   "delete": 1,
+   "read": 1,
+   "role": "PLT AI Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -80,14 +80,17 @@ class SiteSettings:
 			if not frappe.db.exists(
 				MEMBERSHIP, {"user": user, "organization": TEST_ORGANIZATION, "status": "active"}
 			):
-				frappe.get_doc(
-					{
-						"doctype": MEMBERSHIP,
-						"organization": TEST_ORGANIZATION,
-						"user": user,
-						"status": "active",
-					}
-				).insert(ignore_permissions=True)
+				from platform_core.identity import enterprise_membership
+
+				with enterprise_membership.identity_sync_write():
+					frappe.get_doc(
+						{
+							"doctype": MEMBERSHIP,
+							"organization": TEST_ORGANIZATION,
+							"user": user,
+							"status": "active",
+						}
+					).insert()
 		if self.members:
 			refresh()
 		return self

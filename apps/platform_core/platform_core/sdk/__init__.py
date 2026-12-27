@@ -6,6 +6,9 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, grapheme_truncate
+
+from platform_core.sdk.person_name import PersonName as PersonName
 
 @dataclass(frozen=True, slots=True)
 class Extension:
@@ -297,7 +300,12 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		raise PermissionError("Field is closed to option suggestions")
 	if keys == {"field", "text"}:
 		text = reply["text"]
-		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
+		if (
+			not isinstance(text, str)
+			or not text.strip()
+			or len(text) > 32_768
+			or grapheme_length(text) > 4096
+		):
 			raise ValueError("Geçersiz metin")
 		fieldname = reply["field"]
 		_check_text_field(doc, fieldname)
@@ -576,7 +584,15 @@ def _file_suggestable(doc, fieldname: str) -> bool:
 	return any(node["field"] == fieldname and node["editable"] for node in schema(doc))
 
 
-def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> dict:
+def suggest_from_file(
+	doc,
+	fieldname: str,
+	file_name: str,
+	extractor=None,
+	*,
+	expected_language: str | None = None,
+	writing_direction: str | None = None,
+) -> dict:
 	"""Suggest one field value from a file the user may read. The record is not changed.
 
 	The field must be editable and open to AI suggestions. The user must be able to read the
@@ -597,7 +613,9 @@ def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> di
 	if extractor is None:
 		return empty
 	field = fields.get_meta(doc.doctype).get_field(fieldname)
-	suggestion = fields.FileValueExtractionService(extractor).suggest(field, attachment)
+	suggestion = fields.FileValueExtractionService(extractor).suggest(
+		field, attachment, expected_language=expected_language, writing_direction=writing_direction
+	)
 	# Check access again after extraction. Permissions and shares may change while it runs.
 	if (
 		suggestion is None
@@ -605,12 +623,13 @@ def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> di
 		or not fields.attachment_readable(file_name)
 	):
 		return empty
-	return dict(
-		empty,
-		suggestions=[
-			{"value": suggestion.suggested, "source": {"file": attachment.name, "page": suggestion.page}}
-		],
-	)
+	file_suggestion = {
+		"value": suggestion.suggested,
+		"source": {"file": attachment.name, "page": suggestion.page},
+	}
+	if suggestion.seal_detected is not None:
+		file_suggestion["seal_detected"] = suggestion.seal_detected
+	return dict(empty, suggestions=[file_suggestion])
 
 
 def _configured_ai_fields(doctype: str) -> frozenset[str]:
@@ -653,3 +672,22 @@ def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> d
 	if not _is_extractable_field(doc, fieldname):
 		raise PermissionError("Alan öneriye kapalı")
 	return outcome.to_dict()
+
+
+from platform_core.sdk.name_match import (  # noqa: E402,F401
+	IcaoNameMatchKey,
+	MissingTransliterationProviderError,
+	NameMatchError,
+	NameMatchKey,
+	NamePhoneticIndex,
+	NameVariationDictionary,
+	ScriptTransliterationProvider,
+	SiteNameVariationDictionary,
+	SiteScriptTransliterationProvider,
+	StaticNameVariationDictionary,
+	UnsupportedScriptError,
+	icao_mrz,
+	name_match_key,
+	site_name_match_key,
+)
+from platform_core.sdk.work_calendar import add_business_days, is_business_day  # noqa: E402,F401

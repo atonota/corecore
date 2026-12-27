@@ -6,6 +6,22 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from random import Random
 
+COMPLETION_TASK = "completion"
+TRANSLATION_TASK = "translation"
+SUPPORTED_TASKS = frozenset({COMPLETION_TASK, TRANSLATION_TASK})
+TASK_CAPABILITIES = {
+	COMPLETION_TASK: frozenset(),
+	TRANSLATION_TASK: frozenset({TRANSLATION_TASK}),
+}
+
+
+def task_capabilities(task: str | None = None) -> frozenset[str]:
+	"""Return the model capabilities required by a gateway task."""
+	selected_task = COMPLETION_TASK if task is None else task
+	if selected_task not in SUPPORTED_TASKS:
+		raise ValueError("Unsupported gateway task")
+	return TASK_CAPABILITIES[selected_task]
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -18,6 +34,8 @@ class Candidate:
 	enabled: bool = True
 	cooldown_until: float = 0
 	capabilities: frozenset[str] = frozenset()
+	# Speech locales the model supports, such as de-CH (CC-P321).
+	speech_locales: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -26,13 +44,16 @@ class Decision:
 	try_next: bool
 
 
-def candidates(entries, *, now, mode="priority", required=frozenset(), seed=0):
+def candidates(entries, *, now, mode="priority", required=frozenset(), seed=0, task=None, locale=None):
+	effective_required = required | task_capabilities(task)
 	eligible = [
 		entry
 		for entry in entries
 		if entry.enabled
 		and entry.cooldown_until <= now
-		and required <= entry.capabilities
+		and effective_required <= entry.capabilities
+		# A speech request goes only to a model of its exact language and region.
+		and (locale is None or locale in entry.speech_locales)
 		and (
 			entry.remaining_budget is None
 			or (

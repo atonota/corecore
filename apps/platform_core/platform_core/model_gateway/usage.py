@@ -7,13 +7,14 @@ import frappe
 from frappe.model import get_permitted_fields
 from frappe.utils import now_datetime
 
-from platform_core.model_gateway import ledger, policy
+from platform_core.model_gateway import ledger, policy, prompt_templates
 
 REQUIRED_FIELDS = frozenset(
 	{
 		"name",
 		"user",
 		"account",
+		"locale",
 		"currency",
 		"attempted_at",
 		"result",
@@ -39,6 +40,7 @@ class UsageTotal(TypedDict):
 	cost_unknown: int
 	user: NotRequired[str]
 	account: NotRequired[str]
+	locale: NotRequired[str]
 
 
 class UsageSummary(TypedDict):
@@ -47,6 +49,7 @@ class UsageSummary(TypedDict):
 	team: list[UsageTotal]
 	users: list[UsageTotal]
 	accounts: list[UsageTotal]
+	locales: list[UsageTotal]
 
 
 def _add(groups, key, row):
@@ -92,6 +95,13 @@ def _rows(groups, dimension=None):
 	return rows
 
 
+def _row_locale(row) -> str:
+	return (
+		prompt_templates.normalize_locale(getattr(row, "locale", None), allow_extensions=True)
+		or prompt_templates.DEFAULT_LOCALE
+	)
+
+
 def summary() -> UsageSummary:
 	"""Require a manager before reading the site's accounting records."""
 	policy.require_user(managers_only=True)
@@ -104,15 +114,18 @@ def summary() -> UsageSummary:
 		raise frappe.PermissionError
 	cutoff = now_datetime()
 	start = cutoff.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-	team, users, accounts = {}, {}, {}
+	team, users, accounts, locales = {}, {}, {}, {}
 	for row in ledger._usage({"attempted_at": ["between", [start, cutoff]]}, ignore_permissions=False):
+		row_locale = _row_locale(row)
 		_add(team, (row.currency,), row)
 		_add(users, (row.user, row.currency), row)
 		_add(accounts, (row.account, row.currency), row)
+		_add(locales, (row_locale, row.currency), row)
 	return {
 		"period_start": start.isoformat(),
 		"as_of": cutoff.isoformat(),
 		"team": _rows(team),
 		"users": _rows(users, "user"),
 		"accounts": _rows(accounts, "account"),
+		"locales": _rows(locales, "locale"),
 	}

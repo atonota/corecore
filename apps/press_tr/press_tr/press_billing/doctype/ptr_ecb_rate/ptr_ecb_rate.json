@@ -1,0 +1,55 @@
+{
+ "autoname": "Prompt",
+ "description": "Daily ECB reference rate of one currency against the euro.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rate_date",
+  "currency",
+  "rate"
+ ],
+ "fields": [
+  {
+   "description": "Date ECB published the rate.",
+   "fieldname": "rate_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Rate Date",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Three-letter currency code, for example SEK.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Currency",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Units of the currency for one euro.",
+   "fieldname": "rate",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Rate",
+   "precision": "6",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR ECB Rate",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "rate_date",
+ "sort_order": "DESC"
+}

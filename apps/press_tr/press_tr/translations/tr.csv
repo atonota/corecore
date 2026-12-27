@@ -66,6 +66,12 @@ Remove expired Keycloak session mappings.,Süresi dolan Keycloak oturum bağlar�
 A System Manager starts this maintenance operation. It deletes expired or orphaned session mappings and leaves active mappings in place.,Sistem Yöneticisi bu bakım işlemini başlatır. İşlem süresi dolan veya bağlı oturumu kalmayan kayıtları siler. Açık oturumların bağı korunur.,press_tr.openapi
 Number of removed session mappings in the message object.,"Yanıt, kaldırılan oturum bağı sayısını taşır.",press_tr.openapi
 The caller cannot run System Manager maintenance.,Bu işlemi yalnız Sistem Yöneticisi yapabilir.,press_tr.openapi
+Suspend the active sites whose trial ended.,Deneme süresi biten açık siteleri askıya alın.,press_tr.openapi
+An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.,"Sistem Yöneticisi rolündeki operatör bu bakım işlemini elle başlatır (CC-P221). Sunucu, son deneme günü geçen her açık deneme sitesini askıya alır. Son deneme gününde olan site açık kalır. Ücretli siteler ve önceden askıya alınan siteler değişmez. Bu işlemi hiçbir zamanlanmış iş çalıştırmaz. 14 günlük deneme süresi değişmez. İsteğin gövdesi yoktur.",press_tr.openapi
+Number and names of the suspended sites in the message object.,"Yanıt, askıya alınan sitelerin sayısını ve adlarını taşır.",press_tr.openapi
+Number of sites the call suspended.,Bu çağrının askıya aldığı site sayısı.,press_tr.openapi
+Names of the sites the call suspended.,Bu çağrının askıya aldığı sitelerin adları.,press_tr.openapi
+The caller cannot run System Manager maintenance. No site changes.,Bu işlemi yalnız Sistem Yöneticisi yapabilir. Hiçbir site değişmez.,press_tr.openapi
 An authenticated System Manager session with standard Frappe CSRF protection.,Açık Sistem Yöneticisi oturumu ve Frappe istek koruması gerekir.,press_tr.openapi
 A Keycloak access token with only press as audience and identity-sync as authorized party.,Keycloak erişim belirtecinin hedefi yalnız press olur. Yetkili istemci identity-sync olur.,press_tr.openapi
 Stripe signature verified before webhook insertion.,"Press, olay kaydını oluşturmadan önce Stripe imzasını doğrular.",press_tr.openapi
@@ -152,9 +158,9 @@ This trial product is not available.,Bu deneme ürünü kullanılamıyor.,press_
 The name is too long.,Ad çok uzun.,press_tr
 Enter a valid email address.,Geçerli bir e-posta adresi yazın.,press_tr
 Configure the invitation service.,Davet servisini yapılandırın.,press_tr
-"Configure the invitation service: set {0}.","Davet servisini yapılandırın: {0} ayarını girin.",press_tr
+Configure the invitation service: set {0}.,Davet servisini yapılandırın: {0} ayarını girin.,press_tr
 Start a trial site request for your own team.,Kendi takımınız için deneme sitesi isteği başlatın.,press_tr.openapi
-Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.,"Kendi kendine kayıt yalnız bu deneme akışıyla açılır. Keycloak kayıt sayfası kapalıdır (G-79). Takımın sahibi ya da bir takım yöneticisi bu ucu açık Press oturumundan çağırır. Geçici e-posta adresi reddedilir. İkinci çağrı aynı açık isteği döndürür. Başarılı çağrı, oturum adresinin bu ürün için açık deneme isteğini kapatır.",press_tr.openapi
+Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product. The call also copies the kept privacy notice and marketing consent of that trial request to the team record (CC-P214).,"Kendi kendine kayıt yalnız bu deneme akışıyla açılır. Keycloak kayıt sayfası kapalıdır (G-79). Takımın sahibi ya da bir takım yöneticisi bu ucu açık Press oturumundan çağırır. Geçici e-posta adresi reddedilir. İkinci çağrı aynı açık isteği döndürür. Başarılı çağrı, oturum adresinin bu ürün için açık deneme isteğini kapatır. Çağrı, o deneme isteğinde saklanan aydınlatma metni onayını ve pazarlama iznini de takım kaydına yazar (CC-P214).",press_tr.openapi
 The name of a published Product Trial.,Yayımlanmış bir Product Trial kaydının adı.,press_tr.openapi
 The trial site request of the team.,Takımın deneme sitesi isteği.,press_tr.openapi
 A human Press session of the team owner or a team admin is required.,Takım sahibinin ya da bir takım yöneticisinin kişisel Press oturumu gerekir.,press_tr.openapi
@@ -168,7 +174,7 @@ The email address is invalid or disposable.,E-posta adresi geçersiz ya da geçi
 Operator access is denied.,Personel erişimi reddedildi.,press_tr
 Financial changes require a billing operator.,Mali kayıtları yalnız fatura görevlisi değiştirebilir.,press_tr
 Send the title of a role of this team.,Bu takımın bir rolünün adını gönderin.,press_tr
-"Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.",Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
+Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.,Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
 The role is not a role of the organization's team. Press adds no user or member.,Bu rol kuruluşun takımına ait değil. Press kullanıcı ve üye eklemez.,press_tr.openapi
 "Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",İnceleyici karar verene kadar istek açık kalır. Reddedildi kesin karardır. Onaydan sonra anahtar silme adımı durumu Silme Başarısız ya da Tamamlandı yapar. Tamamlandı kesin durumdur.,PTR Recovery Review
 Removal Attempted At,Son silme denemesi,PTR Recovery Review
@@ -222,13 +228,13 @@ Email and product must be text.,E-posta adresi ve ürün metin olmalıdır.,pres
 Accept the privacy notice to continue.,Devam etmek için aydınlatma metnini onaylayın.,press_tr
 Configure a stable site key for trial requests.,Deneme istekleri için kalıcı bir site anahtarı ayarlayın.,press_tr
 Ask for a trial without a session.,Oturum açmadan deneme isteyin.,press_tr.openapi
-"A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site setting `press_trial_privacy_notice_url` names the privacy notice. Logs and records never carry the address.","Yeni kişi Press deneme sayfasında deneme ister (G-79, tasarım AJA-3547). Keycloak kayıt sayfası kapalı kalır. Press geçici adresi her işten önce reddeder. Sonra Press bekleyen bir deneme isteği tutar. İstek adresin anahtarlı özetini taşır. Press arka plan işinde Identity Sync'e sorar (`POST /v1/trial-signups`). Identity Sync parolasız bir Keycloak hesabı açar ya da bağlantıyı yeniden gönderir. Yanıt her adres için aynıdır. Bu yüzden yanıt bir hesabın var olup olmadığını göstermez. Bir IP adresi bir saatte 5 istek gönderebilir. Bir adres bir saatte en çok 3 bağlantı alır. Bütün deneme istekleri bir günde 200 istekte durur. Bu değeri `press_trial_signup_daily_limit` site ayarı değiştirir. Adres sınırı ya da günlük sınır aşılırsa yanıt aynı kalır. Bu durumda bağlantı gönderilmez. `press_trial_privacy_notice_url` site ayarı aydınlatma metnini gösterene kadar uç kapalıdır. Günlük ve kayıt adresi hiç taşımaz.",press_tr.openapi
+"A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site settings name the address and the version of the privacy notice (`press_privacy_notice_url` or `press_trial_privacy_notice_url`, and `press_privacy_notice_version`). Logs and records never carry the address.","Yeni kişi Press deneme sayfasında deneme ister (G-79, tasarım AJA-3547). Keycloak kayıt sayfası kapalı kalır. Press geçici adresi her işten önce reddeder. Sonra Press bekleyen bir deneme isteği tutar. İstek adresin anahtarlı özetini taşır. Press arka plan işinde Identity Sync'e sorar (`POST /v1/trial-signups`). Identity Sync parolasız bir Keycloak hesabı açar ya da bağlantıyı yeniden gönderir. Yanıt her adres için aynıdır. Bu yüzden yanıt bir hesabın var olup olmadığını göstermez. Bir IP adresi bir saatte 5 istek gönderebilir. Bir adres bir saatte en çok 3 bağlantı alır. Bütün deneme istekleri bir günde 200 istekte durur. Bu değeri `press_trial_signup_daily_limit` site ayarı değiştirir. Adres sınırı ya da günlük sınır aşılırsa yanıt aynı kalır. Bu durumda bağlantı gönderilmez. Site ayarları aydınlatma metninin adresini ve sürümünü gösterene kadar uç kapalıdır. Adres `press_privacy_notice_url` ya da `press_trial_privacy_notice_url` ayarındadır. Sürüm `press_privacy_notice_version` ayarındadır. Günlük ve kayıt adresi hiç taşımaz.",press_tr.openapi
 Email address of the new person.,Yeni kişinin e-posta adresi.,press_tr.openapi
-The person accepted the privacy notice shown on the trial page.,Kişi deneme sayfasındaki aydınlatma metnini onayladı.,press_tr.openapi
+"The person accepted the privacy notice shown on the trial page. Press keeps its version, the moment and the IP address with the trial request (CC-P214).","Kişi deneme sayfasındaki aydınlatma metnini onayladı. Press metnin sürümünü, onay zamanını ve IP adresini deneme isteğiyle saklar (CC-P214).",press_tr.openapi
 The request carries a field that is not in the schema.,İstek şemada olmayan bir alan taşıyor.,press_tr.openapi
-"The address is malformed or disposable, or the privacy notice was not accepted. The answer looks only at the text and the domain, never at accounts.",Adres bozuk ya da geçicidir. Ya da aydınlatma metni onaylanmadı. Yanıt yalnız metne ve alan adına bakar. Yanıt hesaplara hiç bakmaz.,press_tr.openapi
+"The address is malformed or disposable, the privacy notice was not accepted, or the marketing answer is not valid. The answer looks only at the text and the domain, never at accounts.",Adres bozuk ya da geçicidir. Ya da aydınlatma metni onaylanmadı. Ya da pazarlama yanıtı geçerli değildir. Yanıt yalnız metne ve alan adına bakar. Yanıt hesaplara hiç bakmaz.,press_tr.openapi
 The IP address sent more than 5 requests in one hour.,IP adresi bir saatte 5 istekten fazla gönderdi.,press_tr.openapi
-"The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.",Aydınlatma metni ya da deneme anahtarı ayarlanmadı. Ya da istek saklanamadı. Bu istek için deneme kaydı kapalıdır.,press_tr.openapi
+"The privacy notice address or version or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.",Aydınlatma metninin adresi ya da sürümü ayarlanmadı. Ya da deneme anahtarı ayarlanmadı. Ya da istek saklanamadı. Bu istek için deneme kaydı kapalıdır.,press_tr.openapi
 Check your email address and accept the privacy notice.,E-posta adresinizi denetleyin ve aydınlatma metnini onaylayın.,press_tr
 Email address,E-posta adresi,press_tr
 I read the privacy notice.,Aydınlatma metnini okudum.,press_tr
@@ -287,7 +293,7 @@ Amount requested at checkout.,Ödeme sırasında istenen tutar.,PTR Iyzico Payme
 Currency,Para Birimi,PTR Iyzico Payment Record
 Currency of the payment. Only TRY is used.,Ödemenin para birimi. Yalnız TRY kullanılır.,PTR Iyzico Payment Record
 Status,Durum,PTR Iyzico Payment Record
-Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match.,"iyzico'nun kendi yanıtı SUCCESS diyene kadar Pending kalır. Review, ödenen tutarın tutmadığını gösterir.",PTR Iyzico Payment Record
+"Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.","iyzico'nun kendi yanıtı SUCCESS diyene kadar Pending kalır. Review, ödenen tutarın tutmadığını gösterir. Review, bu ödemenin ikinci başarılı ödeme olduğunu da gösterebilir.",PTR Iyzico Payment Record
 Token,Token,PTR Iyzico Payment Record
 Checkout form token from iyzico. One payment record has one token.,iyzico ödeme formunun token değeri. Bir ödeme kaydının bir token değeri olur.,PTR Iyzico Payment Record
 Payment Page URL,Ödeme Sayfası Adresi,PTR Iyzico Payment Record
@@ -362,6 +368,7 @@ The MCP service account is disabled.,MCP servis hesabı devre dışı.,press_tr
 The MCP service account must be a System User.,MCP servis hesabının türü “System User” olmalıdır.,press_tr
 The MCP service account needs the System Manager role.,MCP servis hesabının “System Manager” rolü olmalıdır.,press_tr
 This network may not use the MCP server.,Bu ağ MCP sunucusunu kullanamaz.,press_tr
+The MCP service account may not see this team.,MCP servis hesabı bu takımı göremez.,press_tr
 Enter a valid record name.,Geçerli bir kayıt adı yazın.,press_tr
 {0} {1} was not found.,{0} {1} bulunamadı.,press_tr
 The plan does not belong to this app.,Bu plan bu uygulamaya ait değil.,press_tr
@@ -369,6 +376,11 @@ The subscription is not for a Marketplace app.,Bu abonelik bir Marketplace uygul
 The plan is disabled.,Bu plan kapalı.,press_tr
 The app is not published.,Bu uygulama yayında değil.,press_tr
 The subscription is disabled.,Bu abonelik kapalı.,press_tr
+Feedback must be text of at most {0} characters.,Geri bildirim en çok {0} karakterlik metin olmalıdır.,press_tr
+backup_offsite_first must be true or false.,backup_offsite_first değeri true ya da false olmalıdır.,press_tr
+The site is not active.,Site etkin değil.,press_tr
+This app cannot be uninstalled.,Bu uygulama kaldırılamaz.,press_tr
+The app is not installed on this site.,Bu uygulama bu sitede kurulu değil.,press_tr
 MCP call history rows cannot be edited.,MCP çağrı geçmişindeki satırlar düzenlenemez.,press_tr
 MCP call history rows cannot be deleted.,MCP çağrı geçmişindeki satırlar silinemez.,press_tr
 History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,press_tr MCP sunucusuna gelen çağrıların geçmişi. Her araç çağrısı bir satır ekler. Reddedilen her istek de bir satır ekler. Satırlar hiç düzenlenmez.,PTR MCP Call
@@ -385,7 +397,7 @@ Arguments,Bağımsız değişkenler,PTR MCP Call
 Error,Hata,PTR MCP Call
 Error or refusal reason. Empty when the call succeeded.,Hata ya da ret nedeni. Çağrı başarılıysa alan boştur.,PTR MCP Call
 Commercial MCP server of press_tr.,press_tr'nin ticari MCP sunucusu.,press_tr.openapi
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Akışlı HTTP ile çalışan bir MCP sunucusudur. Uygulamalar, planlar, faturalar ve agent işleri için sekiz araç sunar. Sunucuyu yalnız ayarlı servis hesabı çağırabilir. İstek yalnız izinli bir ağdan gelebilir. Siteyi ya da faturayı değiştiren araç “confirm” doğru değilse yalnız önizleme döndürür. Her çağrı ve reddedilen her istek PTR MCP Call geçmişine yazılır.",press_tr.openapi
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Akışlı HTTP ile çalışan bir MCP sunucusudur. Uygulamalar, planlar, faturalar ve agent işleri için on bir araç sunar. Sunucuyu yalnız ayarlı servis hesabı çağırabilir. İstek yalnız izinli bir ağdan gelebilir. Siteyi ya da faturayı değiştiren araç “confirm” doğru değilse yalnız önizleme döndürür. Her çağrı ve reddedilen her istek PTR MCP Call geçmişine yazılır.",press_tr.openapi
 A JSON-RPC 2.0 MCP request.,Bir JSON-RPC 2.0 MCP isteği.,press_tr.openapi
 The JSON-RPC result of the MCP request.,MCP isteğinin JSON-RPC sonucu.,press_tr.openapi
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP kapalı, çağıran servis hesabı değil ya da ağa izin yok.",press_tr.openapi
@@ -508,11 +520,13 @@ You do not have permission to write panel settings.,Panel ayarlarını değişti
 Row {0}: Hour must be between 0 and 23,Satır {0}: Saat 0 ile 23 arasında olmalı.,press_tr
 Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün seçin.,press_tr
 Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
-"The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
-"This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr
+The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.,{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.,press_tr
+This backup cannot be opened with the key of this site. Choose the site that made the backup.,Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.,press_tr
 Request Saved,Başvuru kaydedildi,press_tr
 Site Ordered,Site istendi,press_tr
 Setup Finished,Kurulum bitti,press_tr
+Settings Queued,Site ayarları sıraya alındı,press_tr
+The site settings could not be written. Contact support.,Site ayarları yazılamadı. Destek ekibine yazın.,press_tr
 This setup request was not found.,Bu kurulum başvurusu bulunamadı.,press_tr
 We received your payment of {0} TRY. Your plan is active for one month.,{0} TL ödemenizi aldık. Planınız bir ay boyunca açık.,press_tr
 This plan cannot be paid online.,Bu plan internetten ödenemez.,press_tr
@@ -532,9 +546,9 @@ First day of the period.,Dönemin ilk günü.,PTR Subscription Period
 Period End,Dönem Sonu,PTR Subscription Period
 Last day of the period.,Dönemin son günü.,PTR Subscription Period
 This share link is no longer valid.,Bu paylaşım bağlantısı artık geçerli değil.,press_tr
-"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler. Kurulumun iki adımı vardır: site ve ilk ayarlar (CC-71). Ayar adımı düştüyse tekrar gelen istek yalnız bu adımı çalıştırır.",press_tr.openapi
-Processing while the setup runs. Done after the site opened and its initial settings were written (CC-71).,Kurulum sürerken Processing olur. Site açılıp ilk ayarları yazılınca Done olur (CC-71).,PTR Site Setup Request
-"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Kurulum hizmetinin bu istek için açtığı site. Site adımı bitince yazılır. Bu yüzden yeniden deneme yalnız ayar adımını çalıştırır (CC-71).",PTR Site Setup Request
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler. Kurulumun iki adımı vardır: site ve ilk ayarlar (CC-71). Ayar adımı düştüyse tekrar gelen istek yalnız bu adımı çalıştırır. Press ayar işini yalnız sıraya alır (CC-P189). Site “Active” olana ve ayar işi başarıyla bitene kadar yanıtın durumu Processing kalır. Sonra durum Done olur. Ayar işi başarısız olursa durum Failed olur.",press_tr.openapi
+Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).,Kurulum sürerken Processing olur. Site “Active” olup ayar işi başarıyla bitince Done olur. Ayar işi başarısız olursa Failed olur (CC-P189).,PTR Site Setup Request
+"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).",Kurulum hizmetinin bu istek için açtığı site. Site adımı bitince yazılır. Bu yüzden yeniden deneme yalnız ayar adımını çalıştırır (CC-71).,PTR Site Setup Request
 Last Paid Day,Ücretli dönemin son günü,Subscription
 Stop an app subscription after the last day of the current invoice.,Geçerli faturanın dönemi bitince uygulama aboneliğini durdurun.,press_tr.openapi
 The team owner or administrator can stop renewal. Repeated requests keep the same end date.,Şirket sahibi veya yöneticisi yenilemeyi durdurabilir. İsteği tekrarlarsanız bitiş tarihi değişmez.,press_tr.openapi
@@ -559,13 +573,21 @@ Legal Hold,Yasal Koruma,PTR Retention Record
 A legal hold keeps the record even after approval and after the retention date.,Yasal koruma kaydı korur. Onay verilmiş ve saklama tarihi geçmiş olsa da kayıt silinmez.,PTR Retention Record
 Choose the company whose records you want to clean.,Kayıtlarını temizlemek istediğiniz şirketi seçin.,press_tr
 Remove a company's approved records whose retention period ended.,Saklama süresi dolan onaylı şirket kayıtlarını kaldırın.,press_tr.openapi
-A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.,Sistem Yöneticisi bu temizliği tek bir şirket için başlatır. İşlem yalnız şirketin silmeyi onayladığı ve saklama tarihi geçmiş kayıtları kaldırır. Bekleyen kayıtlar ve yasal korumadaki kayıtlar kalır. Başka şirketlerin kayıtları okunmaz ve değişmez. Saklama süresi değişmez.,press_tr.openapi
+"A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records stay. Removal is permanent, so no copy stays in Deleted Document. When a record is removed, the company's personal records (for example its team invitations) are removed permanently too. A legal hold on any record of the company keeps every record of that company. Records of other companies are not read or changed. The retention period does not change. A second run finds nothing and returns an empty list.",Sistem Yöneticisi bu temizliği tek bir şirket için başlatır. İşlem yalnız şirketin silmeyi onayladığı ve saklama tarihi geçmiş kayıtları kaldırır. Bekleyen kayıtlar kalır. Silme kalıcıdır. “Deleted Document” içinde kopya kalmaz. Bir kayıt silinince şirketin kişisel kayıtları da kalıcı olarak silinir. Örneğin takım davetleri silinir. Şirketin bir kaydında yasal koruma varsa şirketin hiçbir kaydı silinmez. Başka şirketlerin kayıtları okunmaz ve değişmez. Saklama süresi değişmez. İkinci çalışma hiçbir kayıt bulmaz ve boş liste döner.,press_tr.openapi
 Name of the company (Press Team) to clean.,Temizlenecek şirketin (Press Team) adıdır.,press_tr.openapi
 The company and the names of the removed records.,Şirket ve kaldırılan kayıtların adlarıdır.,press_tr.openapi
 The caller cannot run System Manager maintenance or has no write permission on the company.,Çağıran kişi Sistem Yöneticisi bakımını çalıştıramaz ya da şirkette yazma yetkisi yoktur.,press_tr.openapi
 The company name is missing.,Şirket adı eksiktir.,press_tr.openapi
 This organization is closed.,Bu kurum kapalı.,press_tr
-Records the result of an organization closure (CC-30). The team and its data stay. Only access stops.,Kurum kapanışının sonucunu kaydeder (CC-30). Takım ve verileri kalır. Yalnız erişim durur.,PTR Organization Closure
+Records the closure and retention of an organization.,Kurumun kapanışını ve saklama süresini kaydeder.,PTR Organization Closure
+Deletion Date,Silme Günü,PTR Organization Closure
+End of the retention period. Closure does not delete data.,Saklama süresi bu gün biter. Kapanışta veri silinmez.,PTR Organization Closure
+Legal Hold,Yasal Koruma,PTR Organization Closure
+Keep the data beyond the deletion date for legal reasons.,Yasal nedenlerle verileri silme gününden sonra da saklayın.,PTR Organization Closure
+Pending Backups,Bekleyen Yedekler,PTR Organization Closure
+Sites awaiting offsite backup verification.,Bu sitelerin dış depodaki yedekleri doğrulama bekliyor.,PTR Organization Closure
+Organization Closure Retention (Days),Kurum Kapandıktan Sonra Saklama Süresi (Gün),Press Settings
+Set a positive closure retention period.,Kapanış için sıfırdan büyük bir saklama süresi girin.,press_tr
 Team,Takım,PTR Organization Closure
 Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organization Closure
 Organization ID,Kurum Kimliği,PTR Organization Closure
@@ -577,7 +599,7 @@ Number of Press sessions the closure revoked. A repeated event adds the sessions
 Members With Another Open Organization,Başka Açık Kurumu Olan Üyeler,PTR Organization Closure
 Number of members who kept their sessions because they belong to another open organization.,Başka bir açık kuruma üye olduğu için oturumu açık kalan üye sayısı.,PTR Organization Closure
 Stop access for a closed Keycloak organization.,Kapanan Keycloak kurumunun erişimini durdurun.,press_tr.openapi
-"CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.","CC-30. Press eşlenen takımı kapatır. Bütün takımları kapalı olan kişinin yeni girişini reddeder. Bu kişinin açık Press oturumlarını kapatır. Başka açık takıma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz. Takım, üyeler ve kayıtlar silinmez. Sonuç bir kez “PTR Organization Closure” kaydına yazılır. Aynı olay yeniden gelirse aynı kayıt döner. Press yalnız o arada açılan oturumları kapatır. Kurum yeniden açılıp kapanırsa Press aynı kaydı günceller. Press'in başka bir nedenle kapattığı takım kapanmış kurum sayılmaz.",press_tr.openapi
+"CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after verifying its offsite backup. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.","CC-30. Press eşlenen takımı kapatır. Bütün takımları kapalı olan kişinin yeni girişini reddeder. Bu kişinin açık Press oturumlarını kapatır. Başka açık takıma da üye olan kişinin oturumu açık kalır. Bu oturum kapalı takımı açamaz. Takım, üyeler ve kayıtlar silinmez. Press her sitenin dış depodaki yedeğini doğruladıktan sonra siteyi arşivler. Press silme gününü ayarlardaki süreye göre kaydeder. Varsa yasal koruma sürer. Kapanışta veri silinmez. Sonuç bir kez “PTR Organization Closure” kaydına yazılır. Aynı olay yeniden gelirse aynı kayıt döner. Press yalnız o arada açılan oturumları kapatır. Kurum yeniden açılıp kapanırsa Press aynı kaydı günceller. Press'in başka bir nedenle kapattığı takım kapanmış kurum sayılmaz.",press_tr.openapi
 Keycloak organization identifier of the closed organization.,Kapanan kurumun Keycloak kurum kimliği.,press_tr.openapi
 "The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","Kurum kapanır. Aynı istek yeniden gelirse de sonuç aynıdır. Kuruma bağlı takım yoksa `team` boş, `closed` yanlış olur.",press_tr.openapi
 Press team of the closed organization.,Kapanan kurumun Press takımı.,press_tr.openapi
@@ -625,12 +647,25 @@ The company name is missing or blank.,Kurum adı eksik ya da boş.,press_tr.open
 VAT,KDV,Invoice
 VAT Rate,KDV Oranı,Invoice
 VAT percentage used on this invoice. Zero when no VAT applies.,Bu faturada kullanılan KDV oranıdır. KDV yoksa değer sıfırdır.,Invoice
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,Türkiye'deki takımın Türk lirası faturasına eklenen KDV tutarıdır.,Invoice
+VAT added to the amount due. Zero when no VAT applies or under reverse charge.,Ödenecek tutara eklenen KDV'dir. KDV yoksa ya da ters ibraz varsa değer sıfırdır.,Invoice
 VAT Percentage,KDV Oranı,Press Settings
 VAT percentage for Turkish lira invoices of teams in Türkiye.,Türkiye'deki takımların Türk lirası faturalarında kullanılan KDV oranıdır.,Press Settings
 Set the VAT percentage in Press Settings.,Press ayarlarında KDV oranını girin.,press_tr
+Settings Job,Ayar işi,PTR Site Setup Request
+Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Sitenin ilk ayarlarını yazan Agent işi. Bu iş bitince istek de biter (CC-P189).,PTR Site Setup Request
+Done only after the site is Active and its settings job succeeded.,Done yalnız site Active olup ayar işi başarıyla bitince gelir.,press_tr.openapi
+Only when status is Failed. A short message for the customer.,Yalnız status değeri Failed olunca gelir. Müşteri için kısa bir iletidir.,press_tr.openapi
+Duplicate Of,İlk Ödeme Kaydı,PTR Iyzico Payment Record
+"CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.",CC-P205: Bu conversationId değeri ilk ödeme kaydındadır. Alan yalnız ikinci başarılı ödemede dolar. İkinci ödeme hiçbir hak vermez.,PTR Iyzico Payment Record
+Enter the age of the payments in whole minutes.,Ödemelerin yaşını tam dakika olarak girin.,press_tr
+A second card payment came for payment {0}. Check payment {1} and refund it.,{0} ödemesi için ikinci bir kart ödemesi geldi. {1} ödemesini inceleyin ve parayı iade edin.,press_tr
+Compare the waiting card payments with iyzico.,Bekleyen kart ödemelerini iyzico kayıtlarıyla karşılaştırır.,press_tr.openapi
+"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","Bu işlemi Sistem Yöneticisi başlatır. İşlem zamanlanmış olarak çalışmaz. Press, verilen dakikadan eski her bekleyen ödemeyi iyzico'ya sorar. Press ödemeyi bildirimdeki gibi işler. Aynı ödemenin ikinci ödenmiş formu Review durumunda ayrı bir kayıt olur. Bu kayıt hiçbir hak vermez. Her Sistem Yöneticisine uyarı gider. İkinci çalışma hiçbir kaydı değiştirmez.",press_tr.openapi
+Only payments older than this many minutes are asked.,Press yalnız bu dakikadan eski ödemeleri sorar.,press_tr.openapi
+"Payment record names of this run, in the settled, failed, pending and review lists.","Bu çalışmadaki ödeme kayıtlarının adları. Adlar eşlenen, başarısız, bekleyen ve incelenecek listelerinde yer alır.",press_tr.openapi
+The age is not a whole number of minutes.,Ödemelerin yaşı tam dakika değil.,press_tr.openapi
 Start the card payment of one paid plan for your team.,Takımınız için ücretli bir planın kartla ödemesini başlatın.,press_tr.openapi
-"The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds.",Takım sahibi ya da takım yöneticisi internetten satılan ücretli bir plan seçer (CC-P173). Press takımı oturumdan alır. Press Türk lirası fiyatını planın Site Plan kaydından okur. İstekteki tutarı kullanmaz. Press ödeme formunu iyzico'dan istemeden önce bir PTR Iyzico Payment Record yazar (contracts/idempotency.md 8. bölüm). Idempotency-Key başlığı istek numarasını taşır. Aynı numarayla gelen ikinci istek aynı formu alır. Press ilk fiyatı korur ve ikinci ödeme kaydı açmaz. Kart bilgisini iyzico'nun kendi sayfası ister. Press kart bilgisini almaz ve saklamaz. Bir kullanıcı 3600 saniyede en çok 30 ödeme başlatabilir.,press_tr.openapi
+"The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Payment requires a saved billing address in the same country as the team. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds. The request must carry the accepted contract texts. The team record keeps the version, the moment and the IP address of each text (CC-P214).","Takım sahibi ya da takım yöneticisi internetten satılan ücretli bir plan seçer (CC-P173). Press takımı oturumdan alır. Ödeme için takımın kayıtlı bir fatura adresi olmalıdır. Adresteki ülke takımın ülkesiyle aynı olmalıdır. Press Türk lirası fiyatını planın Site Plan kaydından okur. İstekteki tutarı kullanmaz. Press ödeme formunu iyzico'dan istemeden önce bir PTR Iyzico Payment Record yazar (contracts/idempotency.md 8. bölüm). Idempotency-Key başlığı istek numarasını taşır. Aynı numarayla gelen ikinci istek aynı formu alır. Press ilk fiyatı korur ve ikinci ödeme kaydı açmaz. Kart bilgisini iyzico'nun kendi sayfası ister. Press kart bilgisini almaz ve saklamaz. Bir kullanıcı 3600 saniyede en çok 30 ödeme başlatabilir. İstek, onaylanmış sözleşme metinlerini taşımalıdır. Takım kaydı her metnin sürümünü, onay zamanını ve IP adresini saklar (CC-P214).",press_tr.openapi
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","Açık, ücretli ve internetten satılan bir Site Plan kaydının adı. Örneğin press-tr-starter.",press_tr.openapi
 "The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","iyzico'nun alıcı, adres ve dönüş alanları. Press yalnız bu dört alanı kullanır. Dönüş adresi paneldeki bir https adresi olmalıdır. Dönüş adresi yoksa Press panelin adresini kullanır.",press_tr.openapi
 Ignored. Press always uses the price of the Site Plan record.,Bu alan kullanılmaz. Press her zaman Site Plan kaydındaki fiyatı kullanır.,press_tr.openapi
@@ -641,7 +676,7 @@ The iyzico page that asks for the card.,Kart bilgisini isteyen iyzico sayfası.,
 Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Aynı numaralı başka bir istek formu şu an iyzico'dan istiyor. Aynı numarayı biraz sonra yeniden gönderin.,press_tr.openapi
 "The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Plan internetten ödenemiyor, dönüş adresi panelde değil ya da aynı numara başka bir planla gönderildi.",press_tr.openapi
 The user reached the payment start limit. Press opened no payment.,Kullanıcı ödeme başlatma sınırına ulaştı. Press ödeme açmadı.,press_tr.openapi
-"Card payment is not set up, or iyzico is not available. Send the same number again.",Kartla ödeme kurulmadı ya da iyzico şu an yanıt vermiyor. Aynı numarayı yeniden gönderin.,press_tr.openapi
+"Card payment is not set up, a contract text has no address or version in the site settings, or iyzico is not available. Send the same number again.",Kartla ödeme ayarlanmadı. Ya da bir sözleşme metninin site ayarlarında adresi veya sürümü yok. Ya da iyzico kullanılamıyor. Aynı numarayı yeniden gönderin.,press_tr.openapi
 Read the last state of one payment of your team.,Takımınızın bir ödemesinin son durumunu okuyun.,press_tr.openapi
 "The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Takım sahibi ya da takım yöneticisi bir ödemenin kayıtlı durumunu okur (CC-P173). Pending, iyzico'nun ödemeyi henüz onaylamadığını gösterir. SUCCESS, ödemenin tamamlandığını gösterir. Failed, iyzico'nun ödemeyi reddettiğini gösterir. Kullanıcı yeni bir Idempotency-Key ile yeniden başlar. Review, iyzico yanıtının ödemeyle uyuşmadığını gösterir. Takım bir şey almaz ve bir operatör ödemeyi inceler. Başka bir takımın ödemesi bilinmeyen ödeme gibi aynı 404 yanıtını alır. Bu işlem bir şey değiştirmez. Bir kullanıcı 3600 saniyede en çok 600 durum okuyabilir.",press_tr.openapi
 The conversation_id that start_plan_checkout returned.,start_plan_checkout işleminin döndürdüğü conversation_id değeri.,press_tr.openapi
@@ -651,3 +686,602 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).",Ayrı ve isteğe bağlı pazarlama kutusu (CC-P214). Kişi kutuyu işaretlediyse değer true olur. false değeri ya da eksik alan “hayır” olarak saklanır. true değeri için pazarlama metni site ayarlarında olmalıdır (`press_marketing_consent_url` ve `press_marketing_consent_version`).,press_tr.openapi
+Accept the contract texts to continue.,Devam etmek için sözleşme metinlerini onaylayın.,press_tr
+The marketing consent must be yes or no.,Pazarlama izni “evet” ya da “hayır” olmalıdır.,press_tr
+The marketing consent text is not set up.,Pazarlama izni metni ayarlanmadı.,press_tr
+The acceptance needs a web request.,Onay yalnız bir web isteğiyle verilebilir.,press_tr
+The contract texts are not set up.,Sözleşme metinleri ayarlanmadı.,press_tr
+Send me news and offers by email. This is optional.,Bana e-postayla haber ve kampanya gönderin. Bu kutu isteğe bağlıdır.,press_tr
+Read the marketing consent text,Pazarlama izni metnini okuyun,press_tr
+Consent,Onay,PTR Trial Signup
+"CC-P214: version, moment and IP address of the accepted privacy notice, and the marketing consent answer. The trial start copies them to the team.","CC-P214: Onaylanan aydınlatma metninin sürümü, onay zamanı ve IP adresi. Pazarlama izni yanıtı da burada durur. Deneme başlayınca bu bilgiler takıma yazılır.",PTR Trial Signup
+Distance Sales Contract Version,Mesafeli Satış Sözleşmesi Sürümü,Team
+Version of the distance sales contract that the team accepted last. The version comes from the site config.,Takımın en son onayladığı mesafeli satış sözleşmesi sürümü. Sürüm site ayarından gelir.,Team
+Distance Sales Contract Accepted At,Mesafeli Satış Sözleşmesi Onay Zamanı,Team
+Moment of the last acceptance of the distance sales contract.,Mesafeli satış sözleşmesi için son onayın zamanı.,Team
+Distance Sales Contract Accepted IP,Mesafeli Satış Sözleşmesi Onay IP Adresi,Team
+IP address of the request that accepted the distance sales contract.,Mesafeli satış sözleşmesi onayını gönderen isteğin IP adresi.,Team
+Preliminary Information Version,Ön Bilgilendirme Formu Sürümü,Team
+Version of the preliminary information form that the team accepted last. The version comes from the site config.,Takımın en son onayladığı ön bilgilendirme formu sürümü. Sürüm site ayarından gelir.,Team
+Preliminary Information Accepted At,Ön Bilgilendirme Formu Onay Zamanı,Team
+Moment of the last acceptance of the preliminary information form.,Ön bilgilendirme formu için son onayın zamanı.,Team
+Preliminary Information Accepted IP,Ön Bilgilendirme Formu Onay IP Adresi,Team
+IP address of the request that accepted the preliminary information form.,Ön bilgilendirme formu onayını gönderen isteğin IP adresi.,Team
+Privacy Notice Version,Aydınlatma Metni Sürümü,Team
+Version of the KVKK privacy notice that the team accepted last. The version comes from the site config.,Takımın en son onayladığı KVKK aydınlatma metni sürümü. Sürüm site ayarından gelir.,Team
+Privacy Notice Accepted At,Aydınlatma Metni Onay Zamanı,Team
+Moment of the last acceptance of the KVKK privacy notice.,KVKK aydınlatma metni için son onayın zamanı.,Team
+Privacy Notice Accepted IP,Aydınlatma Metni Onay IP Adresi,Team
+IP address of the request that accepted the KVKK privacy notice.,KVKK aydınlatma metni onayını gönderen isteğin IP adresi.,Team
+Marketing Consent,Pazarlama İzni,Team
+Yes when the separate marketing box was ticked at the last payment or trial request. An empty box is kept as No.,Son ödemede ya da deneme isteğinde ayrı pazarlama kutusu işaretlendiyse “evet” olur. Boş kutu “hayır” olarak saklanır.,Team
+Marketing Consent Version,Pazarlama İzni Sürümü,Team
+Version of the marketing consent text shown with the box. Empty when the site has no marketing text.,Kutunun yanında gösterilen pazarlama izni metninin sürümü. Sitede pazarlama metni yoksa boş kalır.,Team
+Marketing Consent At,Pazarlama İzni Zamanı,Team
+"Moment of the last marketing consent answer, yes or no.",Son pazarlama izni yanıtının zamanı. Yanıt “evet” ya da “hayır” olabilir.,Team
+Marketing Consent IP,Pazarlama İzni IP Adresi,Team
+IP address of the request that gave the last marketing consent answer.,Son pazarlama izni yanıtını gönderen isteğin IP adresi.,Team
+"True when the person ticked the box of the distance sales contract, the preliminary information form and the KVKK privacy notice (CC-P214). Without true Press opens no payment. The addresses and versions come from the site settings `press_distance_sales_contract_url`, `press_preliminary_information_url`, `press_privacy_notice_url` and their `_version` keys.","Kişi mesafeli satış sözleşmesi, ön bilgilendirme formu ve KVKK aydınlatma metni kutusunu işaretlediyse değer true olur (CC-P214). Değer true değilse Press ödeme açmaz. Adresler ve sürümler site ayarlarından gelir. Bu ayarlar `press_distance_sales_contract_url`, `press_preliminary_information_url`, `press_privacy_notice_url` ve bunların `_version` anahtarlarıdır.",press_tr.openapi
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings.",Ayrı ve isteğe bağlı pazarlama kutusu (CC-P214). Kişi kutuyu işaretlediyse değer true olur. false değeri ya da eksik alan “hayır” olarak saklanır. true değeri için pazarlama metni site ayarlarında olmalıdır.,press_tr.openapi
+"The contract texts were not accepted, or the marketing answer is not valid. Press opened no payment.",Sözleşme metinleri onaylanmadı. Ya da pazarlama yanıtı geçerli değildir. Press ödeme açmadı.,press_tr.openapi
+Write the signed e-invoice result of one Press invoice.,Bir Press faturasının imzalı e-belge sonucunu yazın.,press_tr.openapi
+"The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.","Operasyon sitesi, e-belge sağlayıcısı yanıt verince bu ucu özel ağdan çağırır (CC-P212). Uç müşteri kenarında açık değildir. İstek Press oturumu taşımaz. Press, gövdeyi ve kayıtları okumadan önce HMAC-SHA256 imzasını denetler. İmza şu üç parça üzerinden hesaplanır: X-PTR-Timestamp değeri, bir nokta ve ham gövde. Anahtar press_e_invoice_result_secret site ayarıdır. İmza küçük harfli onaltılık yazılır. Press saatinden 300 saniyeden fazla uzak bir zaman damgası reddedilir. İmza yoksa ya da yanlışsa yanıt 401 olur ve hiçbir şey değişmez. Onaylı sonuçta PDF ve UBL XML faturanın özel dosyaları olarak saklanır. Press faturasının invoice_pdf alanı bu PDF'i gösterir. Onaylı fatura ETTN değerini korur. Yalnız reddedilen ya da iptal edilen e-belge yeni ETTN alabilir. Aynı sonuç yeniden gelirse hiçbir şey değişmez. Press GİB'e hiç bağlanmaz.",press_tr.openapi
+Unix time of the request in seconds.,İsteğin saniye cinsinden Unix zamanı.,press_tr.openapi
+"Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.","Zaman damgası, nokta ve ham gövdenin küçük harfli onaltılık HMAC-SHA256 değeri.",press_tr.openapi
+The name of the Press Invoice record.,Press Invoice kaydının adı.,press_tr.openapi
+The unique e-invoice number (ETTN) of the document.,Belgenin benzersiz e-belge numarası (ETTN).,press_tr.openapi
+"The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Onaylı PDF, base64 ile kodlanmış. gib_status Approved ise zorunludur. En çok 10 MiB olur.",press_tr.openapi
+"The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Onaylı UBL XML, base64 ile kodlanmış. gib_status Approved ise zorunludur. En çok 10 MiB olur.",press_tr.openapi
+"The result is on the invoice, including a repeated result.",Sonuç faturaya yazıldı. Yinelenen sonuç da bu yanıtı alır.,press_tr.openapi
+False when the invoice already had this result.,Fatura bu sonucu zaten taşıyorsa değer false olur.,press_tr.openapi
+"The signature or the timestamp is missing, wrong or too old. The invoice does not change.","İmza ya da zaman damgası eksik, yanlış veya çok eski. Fatura değişmez.",press_tr.openapi
+The invoice does not exist.,Fatura bulunamadı.,press_tr.openapi
+"The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.",Fatura henüz taslak. Ya da faturanın başka ETTN veya daha ileri durumda onaylı bir e-belgesi var.,press_tr.openapi
+"The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.",Gövde geçerli değil. Örneğin ETTN bir UUID değil ya da onaylı sonuçta PDF yok.,press_tr.openapi
+E-invoice result request limit reached.,E-belge sonucu istek sınırına ulaşıldı.,press_tr.openapi
+The press_e_invoice_result_secret setting is missing or shorter than 32 characters.,press_e_invoice_result_secret ayarı yok ya da 32 karakterden kısa.,press_tr.openapi
+Download the approved e-invoice PDF of an invoice of your team.,Takımınızın bir faturasının onaylı e-belge PDF'ini indirin.,press_tr.openapi
+The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.,Takım sahibi ya da takım yöneticisi bir faturanın PDF'ini ister (CC-P212). GİB e-belgeyi onaylayınca operasyon sitesi PDF'i saklar. Press bu PDF'i gönderir. Başka takımın faturası ve onaylı e-belgesi olmayan fatura aynı 404 yanıtını alır. Bu işlem bir şey değiştirmez. Bir kullanıcı 3600 saniyede en çok 120 PDF indirebilir.,press_tr.openapi
+The approved e-invoice PDF. The file name is the invoice name.,Onaylı e-belge PDF'i. Dosya adı fatura adıdır.,press_tr.openapi
+The team has no invoice with an approved e-invoice under this name.,Takımın bu adla onaylı e-belgesi olan bir faturası yok.,press_tr.openapi
+The user reached the PDF download limit.,Kullanıcı PDF indirme sınırına ulaştı.,press_tr.openapi
+The e-invoice result is not signed.,E-belge sonucu imzalı değil.,press_tr
+The e-invoice result is not valid.,E-belge sonucu geçerli değil.,press_tr
+The approved e-invoice PDF was not found.,Onaylı e-belge PDF'i bulunamadı.,press_tr
+The e-invoice result is not set up.,E-belge sonucu kurulmadı.,press_tr
+The invoice is not issued yet.,Fatura henüz kesilmedi.,press_tr
+The invoice already has an approved e-invoice.,Faturanın onaylı bir e-belgesi zaten var.,press_tr
+E-Invoice Type,E-Belge Türü,press_tr
+"E-invoice or e-archive invoice, as the operations site issued it.",Operasyon sitesinin düzenlediği belge türü: e-fatura ya da e-arşiv fatura.,press_tr
+ETTN,ETTN,press_tr
+Unique e-invoice number (ETTN) that GIB knows the document by.,GİB'in belgeyi tanıdığı benzersiz e-belge numarası (ETTN).,press_tr
+GIB Status,GİB Durumu,press_tr
+Last e-invoice status that the operations site reported from GIB.,Operasyon sitesinin GİB'den bildirdiği son e-belge durumu.,press_tr
+Approved E-Invoice PDF,Onaylı E-Belge PDF'i,press_tr
+Private PDF of the approved e-invoice. The customer downloads this file.,Onaylı e-belgenin özel PDF dosyası. Müşteri bu dosyayı indirir.,press_tr
+Approved E-Invoice XML,Onaylı E-Belge XML'i,press_tr
+Private UBL XML of the approved e-invoice.,Onaylı e-belgenin özel UBL XML dosyası.,press_tr
+E-Invoice,E-Fatura,press_tr
+E-Archive,E-Arşiv Fatura,press_tr
+Pending,Bekliyor,press_tr
+Approved,Onaylandı,press_tr
+Rejected,Reddedildi,press_tr
+Cancelled,İptal edildi,press_tr
+Enter a valid Turkish tax or identity number.,Geçerli bir vergi numarası veya T.C. kimlik numarası girin.,press_tr
+Add a billing address before payment.,Ödeme öncesinde fatura adresi ekleyin.,press_tr
+The billing address country must match the team country.,Fatura adresindeki ülke takımın ülkesiyle aynı olmalıdır.,press_tr
+e-Invoice Taxpayer,e-Fatura mükellefi,Team
+KEP Address,Kayıtlı elektronik posta adresi,Team
+Tax or Identity Number,Vergi numarası veya T.C. kimlik numarası,Address
+Tax Office,Vergi dairesi,Address
+One recorded bank transfer that adds credit to a team.,Bir takıma kredi ekleyen kayıtlı tek bir banka havalesi.,PTR Bank Transfer
+Team,Takım,PTR Bank Transfer
+Team that receives the transferred credit.,Havale edilen krediyi alan takım.,PTR Bank Transfer
+Bank Account,Banka Hesabı,PTR Bank Transfer
+Receiving bank account identifier. Unique together with the bank reference.,Paranın geldiği banka hesabının kimliği. Banka referansıyla birlikte tekildir.,PTR Bank Transfer
+Bank Reference,Banka Referansı,PTR Bank Transfer
+Trimmed uppercase bank transfer reference. Unique together with the bank account.,Boşlukları kırpılmış ve büyük harfe çevrilmiş banka havalesi referansı. Banka hesabıyla birlikte tekildir.,PTR Bank Transfer
+Amount,Tutar,PTR Bank Transfer
+Transferred credit amount.,Havale edilen kredi tutarı.,PTR Bank Transfer
+Currency,Para Birimi,PTR Bank Transfer
+Currency of the bank transfer.,Banka havalesinin para birimi.,PTR Bank Transfer
+Balance Transaction,Bakiye Hareketi,PTR Bank Transfer
+Submitted Balance Transaction created for this bank transfer.,Bu banka havalesi için oluşturulan onaylı bakiye hareketi.,PTR Bank Transfer
+Reason,Neden,PTR Bank Transfer
+Reason recorded by the billing operator.,Fatura görevlisinin kaydettiği neden.,PTR Bank Transfer
+Choose the team that receives the credit.,Krediyi alacak takımı seçin.,press_tr
+Enter a valid bank account identifier.,Geçerli bir banka hesabı kimliği girin.,press_tr
+Enter a valid bank transfer reference.,Geçerli bir banka havalesi referansı girin.,press_tr
+Enter a reason for this financial action.,Bu mali işlem için bir neden girin.,press_tr
+Choose a valid credit source.,Geçerli bir kredi kaynağı seçin.,press_tr
+Enter a valid three-letter currency code.,Geçerli üç harfli bir para birimi kodu girin.,press_tr
+Enter a positive amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif bir tutar girin.,press_tr
+This bank reference is already used.,Bu banka referansı zaten kullanılmış.,press_tr
+The transfer currency does not match the team currency.,Havale para birimi takımın para birimiyle uyuşmuyor.,press_tr
+Record one bank transfer and add credit to a team once.,Bir banka havalesini kaydedin ve takıma bir kez kredi ekleyin.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi bir takım için gelen banka havalesini kaydeder (CC-P202). Sunucu banka referansının başındaki ve sonundaki boşlukları siler ve harfleri büyük harfe çevirir. Alıcı banka hesabı ile biçimlenmiş banka referansı PTR Bank Transfer tablosunda birlikte tekildir. Aynı banka hesabı ve referans aynı takım, tutar ve para birimiyle yeniden gönderilirse sunucu ikinci kez kredi eklemeden ilk kaydı döner. Aynı banka hesabı ve referans farklı takım, tutar veya para birimiyle gönderilirse sunucu HTTP 422 kodu ve BankReferenceConflictError hatası döner. Her çağrıda neden zorunludur; görevli ve neden kaydın yorumuna yazılır.",press_tr.openapi
+Name of the Press team that receives the transferred credit.,Havale edilen krediyi alan Press takımının adı.,press_tr.openapi
+Positive transfer amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif havale tutarı.,press_tr.openapi
+Identifier of the receiving bank account.,Paranın geldiği banka hesabının kimliği.,press_tr.openapi
+Bank transfer reference from the receipt.,Dekonttaki banka havalesi referansı.,press_tr.openapi
+Mandatory operator reason written to the record comment.,Kaydın yorumuna yazılan zorunlu görevli nedeni.,press_tr.openapi
+Three-letter ISO currency code of the bank transfer.,Banka havalesinin üç harfli ISO para birimi kodu.,press_tr.openapi
+"Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.",Tekrar isteği dahil kaydedilen banka havalesi kaydı ve bağlı Balance Transaction adı.,press_tr.openapi
+Name of the PTR Bank Transfer record.,PTR Bank Transfer kaydının adı.,press_tr.openapi
+Press team that received the credit.,Krediyi alan Press takımı.,press_tr.openapi
+Receiving bank account identifier.,Paranın geldiği banka hesabının kimliği.,press_tr.openapi
+Trimmed uppercase bank transfer reference.,Boşlukları kırpılmış ve büyük harfe çevrilmiş banka havalesi referansı.,press_tr.openapi
+Recorded transfer amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş kayıtlı havale tutarı.,press_tr.openapi
+Uppercase three-letter currency code of the transfer.,Havalenin büyük harfli üç harfli para birimi kodu.,press_tr.openapi
+Name of the submitted Balance Transaction record.,Onaylanan Balance Transaction kaydının adı.,press_tr.openapi
+The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.,Çağıran kişi Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi değil ya da kayıt izinleri eksik.,press_tr.openapi
+The Press team does not exist.,Press takımı bulunamadı.,press_tr.openapi
+"A required field is missing, blank or invalid, or the transfer currency does not match the team currency.","Zorunlu bir alan eksik, boş ya da geçersiz veya havale para birimi takımın para birimiyle uyuşmuyor.",press_tr.openapi
+"The bank account and reference are already recorded with a different team, amount or currency.","Banka hesabı ve referans başka bir takım, tutar veya para birimiyle zaten kaydedilmiş.",press_tr.openapi
+Allocate credit to a team with an explicit source and reason.,Bir takıma açık kaynak ve nedenle kredi tahsis edin.,press_tr.openapi
+A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.,Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi bir takıma pozitif kredi tahsis eder (CC-P202). Press istenen kredi kaynağıyla tek bir Balance Transaction oluşturup onaylar ve görevli ile zorunlu nedeni kaydın yorumuna yazar.,press_tr.openapi
+Name of the Press team that receives the allocated credit.,Tahsis edilen krediyi alan Press takımının adı.,press_tr.openapi
+Positive credit amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif kredi tutarı.,press_tr.openapi
+Credit source recorded on the Balance Transaction.,Balance Transaction kaydına yazılan kredi kaynağı.,press_tr.openapi
+Submitted Balance Transaction summary and updated ending balance.,Onaylanan Balance Transaction özeti ve güncel kapanış bakiyesi.,press_tr.openapi
+Allocated credit amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş tahsis edilen kredi tutarı.,press_tr.openapi
+Currency of the Balance Transaction.,Balance Transaction kaydının para birimi.,press_tr.openapi
+Team ending balance after this transaction formatted to two decimal places.,Bu işlemden sonraki iki ondalık basamaklı takım kapanış bakiyesi.,press_tr.openapi
+"The team, amount, source or reason is missing or invalid.","Takım, tutar, kaynak veya neden eksik ya da geçersiz.",press_tr.openapi
+An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,Press Ops Billing rolüne ve standart Frappe CSRF korumasına sahip doğrulanmış kayıtlı görevli oturumu.,press_tr.openapi
+The card deletion answer does not match this request.,Kart silme yanıtı bu istekle uyuşmuyor.,press_tr
+This stored card cannot be removed.,Bu saklı kart kaldırılamaz.,press_tr
+Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.,Bir Press takımı için iyzico'da saklanan kart kaydı. Kart numarası ve güvenlik kodu saklanmaz.,PTR Iyzico Stored Card
+Team,Takım,PTR Iyzico Stored Card
+Team that owns this stored card.,Bu saklı kartın sahibi olan takım.,PTR Iyzico Stored Card
+Card User Key,Kart Kullanıcı Anahtarı,PTR Iyzico Stored Card
+iyzico cardUserKey of the team.,Takımın iyzico cardUserKey değeri.,PTR Iyzico Stored Card
+Card Token,Kart Anahtarı,PTR Iyzico Stored Card
+iyzico cardToken of the stored card. Unique per stored card.,Saklı kartın iyzico cardToken değeri. Her saklı kart için tekildir.,PTR Iyzico Stored Card
+Store Card,Kartı Sakla,PTR Iyzico Payment Record
+Whether the checkout form offers card storage at iyzico.,Ödeme formunun iyzico'da kart saklama seçeneğiyle açılıp açılmadığı.,PTR Iyzico Payment Record
+Default Payment Provider,Varsayılan Ödeme Sağlayıcısı,Team
+Payment provider used for card charges of this Press team.,Bu Press takımının kart ödemelerinde kullanılan ödeme sağlayıcısı.,Team
+"Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.",iyzico ödeme formunda kart saklama seçeneğini sunar (CC-P206). Varsayılan değeri true olur. Müşteri kartı sakladığında Press cardUserKey ve cardToken değerlerini kaydeder ve takımın payment_mode alanını Card yapar.,press_tr.openapi
+List the stored card identifiers of your team.,Takımınızın saklı kart kayıtlarını listeleyin.,press_tr.openapi
+"The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi oturumdaki takımın saklı kart kayıtlarını listeler (CC-P206). Yanıt yalnız kayıt kimliğini döndürür; cardUserKey, cardToken, kart numarası ve güvenlik kodu sunucudan çıkmaz. Bir kullanıcı 3600 saniyede en çok 120 kez liste okuyabilir.",press_tr.openapi
+Stored card identifiers of the caller's team.,Çağıran kişinin takımına ait saklı kart kimlikleri.,press_tr.openapi
+Name of the PTR Iyzico Stored Card record.,PTR Iyzico Stored Card kaydının adı.,press_tr.openapi
+The user reached the stored card list limit.,Kullanıcı saklı kart listeleme sınırına ulaştı.,press_tr.openapi
+Delete one stored card of your team.,Takımınızın bir saklı kartını silin.,press_tr.openapi
+The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.,Takım sahibi ya da takım yöneticisi oturumdaki takımın bir saklı kartını siler (CC-P206). Press önce iyzico'ya imzalı bir DELETE /cardstorage/card isteği gönderir ve yalnız iyzico silmeyi onayladıktan sonra PTR Iyzico Stored Card kaydını kalıcı olarak kaldırır. Başka bir takımın kartı ya da bilinmeyen bir kart 403 yanıtı alır ve iyzico'ya istek gitmez. Bir kullanıcı 3600 saniyede en çok 30 saklı kart silebilir.,press_tr.openapi
+Name of the PTR Iyzico Stored Card record to remove.,Silinecek PTR Iyzico Stored Card kaydının adı.,press_tr.openapi
+The stored card was deleted at iyzico and removed from Press.,Saklı kart iyzico'da silindi ve Press'ten kaldırıldı.,press_tr.openapi
+"A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.",Takım sahibinin ya da takım yöneticisinin insan Press oturumu gereklidir veya kart oturumdaki takıma ait değildir.,press_tr.openapi
+The user reached the stored card deletion limit.,Kullanıcı saklı kart silme sınırına ulaştı.,press_tr.openapi
+"Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.",Kartla ödeme kurulmadı ya da iyzico kartı silemedi. Yöneticinin yeniden deneyebilmesi için saklı kart kaydı korundu.,press_tr.openapi
+Team Spending Limit (TRY),Takım Harcama Sınırı (TRY),Press Settings
+"Spending limit of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Türkiye'deki yeni takımın Türk lirası harcama sınırıdır. Takım bu tutarın günün kuruyla dolar karşılığını alır.,Press Settings
+Budget Alert Threshold (TRY),Bütçe Uyarısı Eşiği (TRY),Press Settings
+"Monthly budget alert amount of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Türkiye'deki yeni takımın aylık Türk lirası bütçe uyarısı tutarıdır. Takım bu tutarın günün kuruyla dolar karşılığını alır.,Press Settings
+Monthly Alert Limit (TRY),Aylık Uyarı Sınırı (TRY),Team
+Monthly budget alert amount in Turkish lira. Monthly Alert Limit gets its US dollar value at the rate of the day.,Aylık bütçe uyarısının Türk lirası tutarıdır. Aylık Uyarı Sınırı bu tutarın günün kuruyla dolar karşılığını alır.,Team
+The team spending limit in Turkish lira is not set in Press Settings.,Press ayarlarında Türk lirası takım harcama sınırı yok.,press_tr
+Enter a budget alert amount of zero or more.,Sıfır ya da daha büyük bir bütçe uyarısı tutarı girin.,press_tr
+New team limit needs a check,Yeni takımın sınırını kontrol edin,press_tr
+Team {0} was opened. Its limit may not be the Turkish lira amount. Check the team limit.,{0} takımı açıldı. Takımın sınırı Türk lirası tutarına uymayabilir. Takımın sınırını kontrol edin.,press_tr
+Move the due date of one unpaid invoice with a reason.,Ödenmemiş bir faturanın son ödeme gününü nedeniyle birlikte ileri alır.,press_tr.openapi
+Name of the unpaid Press Invoice.,Ödenmemiş Press faturasının adı.,press_tr.openapi
+New due date in YYYY-MM-DD form.,YYYY-AA-GG biçiminde yeni son ödeme günü.,press_tr.openapi
+Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.,Görevlinin yazması gereken neden. Boş neden reddedilir ve hiçbir kayıt değişmez. Görevli ve neden kaydın yorumuna yazılır.,press_tr.openapi
+Saved due date and the submitted Payment Due Extension.,Kaydedilen son ödeme günü ve onaylanan uzatma kaydı.,press_tr.openapi
+Name of the changed Invoice.,Değişen faturanın adı.,press_tr.openapi
+Press team of the invoice.,Faturanın Press takımı.,press_tr.openapi
+Saved due date.,Kaydedilen son ödeme günü.,press_tr.openapi
+Name of the submitted Payment Due Extension.,Onaylanan uzatma kaydının adı.,press_tr.openapi
+The team already has an active Payment Due Extension. No record changes.,Takımın zaten etkin bir uzatma kaydı var. Hiçbir kayıt değişmez.,press_tr.openapi
+"The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.","Neden boş, gün geçersiz ya da geçmişte olabilir. Gün mevcut son ödeme gününden sonra olmayabilir. Fatura ödenmemiş durumda olmayabilir. Bu durumlarda hiçbir kayıt değişmez.",press_tr.openapi
+Suspend the paid sites of one team with a reason.,Bir takımın ücretli sitelerini nedeniyle birlikte durdurur.,press_tr.openapi
+Name of the Press team.,Press takımının adı.,press_tr.openapi
+Sites that Press changed and sites that did not reach the Suspended status.,Press içinde değişen siteler ve durdurulamayan siteler.,press_tr.openapi
+Press team of the action.,İşlemin yapıldığı Press takımı.,press_tr.openapi
+Requested team state.,Takım için istenen durum.,press_tr.openapi
+Sites that Press selected for this action.,Press içinde bu işlem için seçilen siteler.,press_tr.openapi
+Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.,Çağrıdan sonra durmamış olan seçili siteler. Press hatayı kaydeder ve öteki sitelerle devam eder.,press_tr.openapi
+The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.,Çağıran kişi Press Ops Billing rolü olan kayıtlı fatura görevlisi değil. Ya da takımı okuma izni yok.,press_tr.openapi
+"The team or reason is missing, blank or too long.","Takım ya da neden eksik, boş veya çok uzun.",press_tr.openapi
+Start the suspended sites of one team again with a reason.,Bir takımın durmuş sitelerini nedeniyle birlikte yeniden açar.,press_tr.openapi
+Sites that Press changed and sites that did not reach the Active status.,Press içinde değişen siteler ve açılamayan siteler.,press_tr.openapi
+Mark one unpaid invoice as uncollectible with a reason.,Ödenmemiş bir faturayı nedeniyle birlikte tahsil edilemez yapar.,press_tr.openapi
+A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.,"Press Ops Billing rolü olan kayıtlı fatura görevlisi ödenmemiş bir faturayı tahsil edilemez yapar (CC-P203). Sunucu, Press mark_as_uncollectible yamasıyla aynı durum değişikliğini yapar ve faturayı kaydeder. Ödeme hizmeti çağrılmaz. Zamanlanmış iş kurulmaz. Görevli ve neden faturanın yorumuna yazılır.",press_tr.openapi
+The invoice is now Uncollectible.,Fatura artık tahsil edilemez durumda.,press_tr.openapi
+New invoice status.,Faturanın yeni durumu.,press_tr.openapi
+The reason is blank or the invoice is not unpaid. No record changes.,Neden boş ya da fatura ödenmemiş durumda değil. Hiçbir kayıt değişmez.,press_tr.openapi
+Enter the new due date as YYYY-MM-DD.,Yeni son ödeme gününü YYYY-AA-GG biçiminde yazın.,press_tr
+Only an unpaid invoice can be changed.,Yalnız ödenmemiş fatura değiştirilebilir.,press_tr
+The new due date must be today or later.,Yeni son ödeme günü bugün ya da daha sonra olmalıdır.,press_tr
+The new due date must be later than the current due date.,Yeni son ödeme günü mevcut son ödeme gününden sonra olmalıdır.,press_tr
+This team already has an active payment due extension.,Bu takımın zaten etkin bir ödeme süresi uzatması var.,press_tr
+Choose the invoice to change.,Değiştirilecek faturayı seçin.,press_tr
+"A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.","Press Ops Billing rolü olan kayıtlı fatura görevlisi, ödenmemiş bir faturanın son ödeme gününü ileri alır (CC-P203). Sunucu faturada yalnız due_date alanını yazar. Böylece Press faturayı yeniden hesaplamaz. Sonra sunucu aynı gün ve nedenle takım için bir Payment Due Extension kaydı açar ve onaylar. Press bu günün sonuna kadar takımın sitelerini borç yüzünden durdurmaz. Yeni gün bugün ya da daha sonra olmalıdır. Yeni gün mevcut son ödeme gününden de sonra olmalıdır. Bir takımın aynı anda tek bir etkin uzatması olur. İkinci istek HTTP 409 döndürür ve hiçbir kaydı değiştirmez. Görevli ve neden, faturanın ve uzatma kaydının yorumuna yazılır.",press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.",Press Ops Billing rolü olan kayıtlı fatura görevlisi bir takımı durdurur (CC-P203). Sunucu önce görevliyi denetler. Sonra Press içindeki Team.suspend_sites yöntemini Press durdurma işinin yetkisiyle çağırır. Press takımın arşivlenmemiş ve durmamış ücretli sitelerini seçer ve her birini durdurur. Görevli ve neden takımın yorumuna yazılır. Press nedeni site geçmişine de yazar.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.",Press Ops Billing rolü olan kayıtlı fatura görevlisi bir takımı yeniden açar (CC-P203). Sunucu önce görevliyi denetler. Sonra Press içindeki Team.unsuspend_sites yöntemini Press durdurma işinin yetkisiyle çağırır. Press takımın durmuş bütün sitelerini yeniden açar. Bir site açılamazsa Press durur ve isteğin tamamı geri alınır. Görevli ve neden takımın yorumuna yazılır. Press nedeni site geçmişine de yazar.,press_tr.openapi
+"suspended when every selected site stopped, partial when at least one site is in failed_sites.",Seçilen bütün siteler durduysa değer suspended olur. En az bir site failed_sites listesindeyse değer partial olur.,press_tr.openapi
+Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.,Çağrıdan sonra açık olmayan seçili siteler. Hata isteği geri aldığı için başarılı yanıtta bu liste boştur.,press_tr.openapi
+Press could not start one of the sites. No site and no comment changes.,Press sitelerden birini açamadı. Hiçbir site ve yorum değişmez.,press_tr.openapi
+The new due date was not saved.,Yeni son ödeme günü kaydedilemedi.,press_tr
+"Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).","Kapanan kiracının yedeklerinin, anahtarlarının ve Keycloak istemcilerinin silindiğini gösteren imzalı teyit (CC-P225).",PTR Tenant Erasure
+Organization Closure,Kurum Kapanışı,PTR Tenant Erasure
+Organization closure whose retention ended.,Saklama süresi biten kurum kapanışı.,PTR Tenant Erasure
+Team,Takım,PTR Tenant Erasure
+Press team of the erased tenant. Billing records of the team are kept.,Silinen kiracının Press takımı. Takımın fatura kayıtları silinmez.,PTR Tenant Erasure
+Organization ID,Kurum Kimliği,PTR Tenant Erasure
+Keycloak organization identifier of the erased tenant.,Silinen kiracının Keycloak kurum kimliği.,PTR Tenant Erasure
+Erased At,Silinme Zamanı,PTR Tenant Erasure
+Time when the erasure finished.,Silme işleminin bittiği zaman.,PTR Tenant Erasure
+Erased By,Silen Kişi,PTR Tenant Erasure
+Operator who started the erasure.,Silme işlemini başlatan operatör.,PTR Tenant Erasure
+Details,Ayrıntılar,PTR Tenant Erasure
+"What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.","Silinenlerin listesi. Site adları, yedek ve dosya sayıları, temizlenen sunucular, silinen gizli değerler ve Keycloak istemcileri burada durur. Gizli değerin kendisi saklanmaz.",PTR Tenant Erasure
+Signature,İmza,PTR Tenant Erasure
+HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.,Teyidin HMAC-SHA256 imzası. İmza anahtarı Press sitesinin şifreleme anahtarından türetilir.,PTR Tenant Erasure
+Choose the organization closure to erase.,Silinecek kurum kapanışını seçin.,press_tr
+The organization closure {0} was not found.,{0} kurum kapanışı bulunamadı.,press_tr
+Keycloak refused the request {0} {1}. HTTP {2}.,Keycloak {0} {1} isteğini reddetti. HTTP {2}.,press_tr
+Set the Keycloak admin service account for this Press site before erasing a tenant.,Kiracıyı silmeden önce bu Press sitesine Keycloak yönetici servis hesabını girin.,press_tr
+"Erase a closed tenant's backups, keys and Keycloak clients after retention.","Saklama süresi bitince kapanan kiracının yedeklerini, anahtarlarını ve Keycloak istemcilerini silin.",press_tr.openapi
+"CC-P225. A System Manager starts this erasure by hand for one organization closure. It runs only when the deletion date of the closure has passed, the closure has no legal hold, the team is still closed and every site of the team is archived. Otherwise nothing is deleted and the reason is returned. The erasure deletes the offsite backup files and the server-side backups of the team's sites, the Password rows and encryption keys in their site configuration, and the tenant's Keycloak clients and audience scope. Billing records are kept. A signed PTR Tenant Erasure record confirms the result. A repeated request returns that record and deletes nothing again.",CC-P225. Sistem Yöneticisi bu silme işlemini bir kurum kapanışı için elle başlatır. İşlem dört koşulda çalışır. Kapanışın silme günü geçmiş olmalıdır. Kapanışta yasal koruma olmamalıdır. Takım hâlâ kapalı olmalıdır. Takımın bütün siteleri arşivlenmiş olmalıdır. Koşullardan biri eksikse işlem hiçbir şey silmez ve nedenini döndürür. İşlem takım sitelerinin dış depodaki ve sunucudaki yedeklerini siler. Site ayarındaki parola satırlarını ve şifreleme anahtarlarını siler. Kiracının Keycloak istemcilerini ve hedef kapsamını siler. Fatura kayıtları silinmez. İmzalı bir “PTR Tenant Erasure” kaydı sonucu doğrular. Aynı istek yeniden gelirse aynı kayıt döner ve hiçbir şey yeniden silinmez.,press_tr.openapi
+Name of the PTR Organization Closure record to erase.,Silinecek “PTR Organization Closure” kaydının adı.,press_tr.openapi
+The erasure result. Erased is false and a reason is given when nothing was deleted.,Silme sonucu. Hiçbir şey silinmediyse `erased` yanlış olur ve neden yazılır.,press_tr.openapi
+Name of the signed PTR Tenant Erasure record.,İmzalı “PTR Tenant Erasure” kaydının adı.,press_tr.openapi
+Why nothing was deleted.,Hiçbir şeyin silinmeme nedeni.,press_tr.openapi
+The caller is not a System Manager.,Çağıran kişi Sistem Yöneticisi değildir.,press_tr.openapi
+"The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Kapanış adı eksiktir, kapanış yoktur, Keycloak yönetici servis hesabı girilmemiştir ya da Keycloak bir isteği reddetmiştir.",press_tr.openapi
+Your card payment did not go through,Kartınızdan ödeme alınamadı,press_tr
+We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,{1} numaralı fatura için kayıtlı kartınızdan {0} TL alamadık. Ödemeyi yeniden deneyeceğiz. Ödemeyi fatura sayfasından da yapabilirsiniz.,press_tr
+Invoice,Fatura,PTR Iyzico Payment Record
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,Bu ödeme kayıtlı karttan bu Press faturasını tahsil eder. Ödeme formuyla yapılan ödemede boş kalır.,PTR Iyzico Payment Record
+Operator Issuer,Operatör kimlik sunucusu,Support Access
+Verified Keycloak issuer URL of the support operator who opened this request.,Bu isteği açan destek operatörünün doğrulanmış Keycloak kimlik sunucusu adresi.,Support Access
+Operator Subject,Operatör kimliği,Support Access
+Verified permanent Keycloak subject identifier of the support operator who opened this request.,Bu isteği açan destek operatörünün doğrulanmış kalıcı Keycloak kullanıcı kimliği.,Support Access
+A site-local block on outgoing mail after verified feedback.,Site doğrulanmış bildirimden sonra adrese e-posta gönderimini engeller.,PTR Email Suppression
+Address Key,Adres anahtarı,PTR Email Suppression
+SHA-256 digest of the normalized recipient address.,Sistem alıcı adresini küçük harfe çevirir. Ardından SHA-256 ile adresin özetini çıkarır.,PTR Email Suppression
+Reason,Engel nedeni,PTR Email Suppression
+The permanent bounce or complaint that blocked delivery.,Kalıcı geri dönüş veya şikâyet gönderimi engelledi.,PTR Email Suppression
+Process signed bounce and complaint reports.,İmzalı geri dönüş ve şikâyet bildirimlerini işleyin.,press_tr.openapi
+Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.,İstek gövdesini değiştirmeden HMAC-SHA256 ile imzalayın. Sitenin outbound_email_feedback_secret anahtarını kullanın. İmzayı küçük harflerle onaltılık biçimde gönderin. İmzalı Unix zamanı ile sunucu saati arasındaki fark 300 saniyeyi aşmamalıdır.,press_tr.openapi
+Restore email delivery for one address.,Bir adrese e-posta gönderimini yeniden açın.,press_tr.openapi
+Requires System Manager and delete permission on the suppression record.,Sistem yöneticisi rolü gerekir. Yöneticinin engel kaydını silme izni de olmalıdır.,press_tr.openapi
+A period cannot be negative.,Süre eksi bir sayı olamaz.,press_tr
+The suspension day must be between 2 and 28.,Askıya alma günü 2 ile 28 arasında olmalıdır.,press_tr
+The archive warning must come before the archive day.,Arşiv uyarısı arşiv gününden önce gelmelidir.,press_tr
+Suspension and Archival,Askıya Alma ve Arşivleme,Press Settings
+Suspension Day,Askıya Alma Günü,Press Settings
+"Day of the month when the sites of a team with an unpaid invoice are suspended. Leave it blank for the Press value, day 16.",Ödenmemiş faturası olan takımın siteleri ayın bu gününde askıya alınır. Alan boş kalırsa Press değeri geçerlidir. Bu değer ayın 16. günüdür.,Press Settings
+Archive After Suspension (Days),Askıya Almadan Sonra Arşiv (Gün),Press Settings
+"Days after suspension when a suspended site is archived. Leave it blank for the Press value, 21 days.",Askıya alınan site bu kadar gün sonra arşivlenir. Alan boş kalırsa Press değeri geçerlidir. Bu değer 21 gündür.,Press Settings
+Archive Warning (Days Before),Arşiv Uyarısı (Kaç Gün Önce),Press Settings
+"Days before archival when the site owner gets the warning e-mail. Leave it blank for the Press value, 2 days.",Site sahibi uyarı e-postasını arşivden bu kadar gün önce alır. Alan boş kalırsa Press değeri geçerlidir. Bu değer 2 gündür.,Press Settings
+Backup Retention After Archival (Days),Arşivden Sonra Yedek Saklama (Gün),Press Settings
+"Days after archival when the backups of an archived site are deleted. Leave it blank for the Press value, 6 months.",Arşivlenen sitenin yedekleri arşivden bu kadar gün sonra silinir. Alan boş kalırsa Press değeri geçerlidir. Bu değer 6 aydır.,Press Settings
+Count the company site setup requests for Prometheus.,Prometheus için şirket sitesi kurulum isteklerini sayar.,press_tr.openapi
+"CC-P195. Prometheus reads this text with the press-metrics service token. The text counts the setup requests by status and gives the age of the oldest Processing request in seconds. The age is 0 when no request is open. The text names no team, company, site or e-mail address. The endpoint changes no record.","CC-P195. Prometheus bu metni press-metrics servis belirteciyle okur. Metin kurulum isteklerini duruma göre sayar. Metin en eski Processing isteğinin yaşını saniye olarak verir. Açık istek yoksa yaş 0 olur. Metin takım, şirket, site ve e-posta adı taşımaz. Uç hiçbir kaydı değiştirmez.",press_tr.openapi
+"Prometheus text format 0.0.4. Example lines are press_tr_site_setup_requests{status=""Failed""} 2 and press_tr_site_setup_oldest_open_age_seconds 0.","Prometheus metin biçimi 0.0.4. Örnek satırlar press_tr_site_setup_requests{status=""Failed""} 2 ve press_tr_site_setup_oldest_open_age_seconds 0 olur.",press_tr.openapi
+"A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.","press-metrics servis belirteci gerekir. Belirteçsiz istek reddedilir. Tarayıcı oturumu, başka istemcinin belirteci ve her sorgu alanı da reddedilir.",press_tr.openapi
+A Keycloak access token with only press as audience and press-metrics as authorized party (CC-P195).,Keycloak erişim belirtecinin hedefi yalnız press olur. Yetkili istemci press-metrics olur (CC-P195).,press_tr.openapi
+One operator refund of a paid invoice through iyzico.,Görevlinin iyzico ile yaptığı tek bir fatura iadesi.,PTR Iyzico Refund
+Idempotency Key,İş Anahtarı,PTR Iyzico Refund
+"Idempotency-Key of the operator request. Unique, so one key sends one refund request.",Görevli isteğinin Idempotency-Key değeri. Tekildir. Bu yüzden bir anahtar tek iade isteği gönderir.,PTR Iyzico Refund
+Team,Takım,PTR Iyzico Refund
+Team of the refunded invoice.,İade edilen faturanın takımı.,PTR Iyzico Refund
+Invoice,Fatura,PTR Iyzico Refund
+Paid Press invoice that this refund returns.,Bu iadenin geri ödediği ödenmiş Press faturası.,PTR Iyzico Refund
+Payment Record,Ödeme Kaydı,PTR Iyzico Refund
+iyzico payment that collected the invoice.,Faturayı tahsil eden iyzico ödemesi.,PTR Iyzico Refund
+Payment Transaction ID,Ödeme İşlem Kimliği,PTR Iyzico Refund
+iyzico paymentTransactionId of the paid basket item sent with the refund request.,İade isteğiyle gönderilen ödenmiş sepet kaleminin iyzico paymentTransactionId değeri.,PTR Iyzico Refund
+Amount,Tutar,PTR Iyzico Refund
+"Refunded amount. Full or partial, never more than the paid amount left.",İade edilen tutar. Tam ya da kısmi olabilir. Ödenen tutarın kalanından büyük olamaz.,PTR Iyzico Refund
+Currency,Para Birimi,PTR Iyzico Refund
+Currency of the refund.,İadenin para birimi.,PTR Iyzico Refund
+Status,Durum,PTR Iyzico Refund
+"Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.",iyzico yanıt vermeden önce Pending olur. iyzico onaylayınca SUCCESS olur. iyzico reddedince Failed olur.,PTR Iyzico Refund
+Refund Payment ID,İade Ödeme Kimliği,PTR Iyzico Refund
+Payment ID that iyzico returned with the accepted refund.,iyzico'nun onaylanan iadeyle döndürdüğü ödeme kimliği.,PTR Iyzico Refund
+Balance Transaction,Bakiye Hareketi,PTR Iyzico Refund
+Submitted Balance Transaction written for the accepted refund.,Onaylanan iade için yazılan onaylı bakiye hareketi.,PTR Iyzico Refund
+Remaining After,Sonra Kalan,PTR Iyzico Refund
+Paid amount left to refund after this refund was accepted.,Bu iade onaylandıktan sonra iade edilebilecek kalan ödeme tutarı.,PTR Iyzico Refund
+Error Message,Hata İletisi,PTR Iyzico Refund
+iyzico error code and message of a declined refund.,Reddedilen iadenin iyzico hata kodu ve iletisi.,PTR Iyzico Refund
+Reason,Neden,PTR Iyzico Refund
+Reason recorded by the billing operator.,Fatura görevlisinin kaydettiği neden.,PTR Iyzico Refund
+Choose the invoice to refund.,İade edilecek faturayı seçin.,press_tr
+Only a paid invoice can be refunded.,Yalnız ödenmiş fatura iade edilebilir.,press_tr
+This invoice has no card payment to refund.,Bu faturanın iade edilecek kart ödemesi yok.,press_tr
+The refund cannot be larger than the paid amount that is left.,"İade, ödenen tutarın kalanından büyük olamaz.",press_tr
+iyzico declined the refund.,iyzico iadeyi reddetti.,press_tr
+Refund all or part of one paid invoice through iyzico.,Ödenmiş bir faturanın tamamını ya da bir kısmını iyzico ile iade edin.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.",Press Ops Billing rolü olan kayıtlı bir fatura görevlisi ödenmiş bir faturayı iade eder (CC-P204). Press faturanın SUCCESS durumundaki PTR Iyzico Payment Record kaydını bulur. Press ödenen sepet kaleminin paymentTransactionId değerini iyzico'dan okur. Press bu paymentTransactionId ile iyzico'ya tek bir iade isteği gönderir. Press iyzico'yu çağırmadan önce bir PTR Iyzico Refund kaydını kalıcı yapar (contracts/idempotency.md 9. bölüm). Idempotency-Key başlığı istek numarasını taşır. Bu yüzden aynı numara ikinci iade isteği göndermez. Tutar yoksa Press ödenen tutarın kalanını iade eder. Onaylanan ve süren iadelerin toplamı ödenen tutarı aşmaz. iyzico onaylarsa fatura Refunded olur. Eksi tutarlı onaylı bir Adjustment Balance Transaction iadeyi kaydeder. Görevli ve neden fatura yorumuna yazılır. iyzico reddederse fatura ve bakiye değişmez. iyzico hatası Error Log kaydına yazılır.,press_tr.openapi
+Name of the paid Press invoice to refund.,İade edilecek ödenmiş Press faturasının adı.,press_tr.openapi
+Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.,En çok iki ondalık basamaklı pozitif iade tutarı. Ödenen tutarın kalanını iade etmek için boş bırakın.,press_tr.openapi
+Mandatory operator reason written to the invoice comment.,Fatura yorumuna yazılan zorunlu görevli nedeni.,press_tr.openapi
+"The accepted refund, including on a repeated request with the same Idempotency-Key.",Onaylanan iade. Aynı Idempotency-Key ile gelen tekrar isteğinde de bu yanıt döner.,press_tr.openapi
+Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.,PTR Iyzico Refund kaydının adı. iyzico bu adı conversationId olarak alır.,press_tr.openapi
+Name of the refunded invoice.,İade edilen faturanın adı.,press_tr.openapi
+Refunded amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş iade tutarı.,press_tr.openapi
+Currency of the refund.,İadenin para birimi.,press_tr.openapi
+SUCCESS means iyzico accepted the refund.,"SUCCESS, iyzico'nun iadeyi onayladığını gösterir.",press_tr.openapi
+Name of the submitted negative Adjustment Balance Transaction.,Onaylanan eksi tutarlı Adjustment Balance Transaction kaydının adı.,press_tr.openapi
+Paid amount left to refund after this refund.,Bu iadeden sonra iade edilebilecek kalan ödeme tutarı.,press_tr.openapi
+The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.,Aynı Idempotency-Key ile gelen ilk isteğin iyzico yanıtı henüz yok. Press ikinci iade isteği göndermez.,press_tr.openapi
+"The invoice, amount or reason is missing or invalid.","Fatura, tutar veya neden eksik ya da geçersiz.",press_tr.openapi
+"The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.","Fatura iyzico ile ödenmemiş, tutar ödenen tutarın kalanından büyük, iyzico iadeyi reddetmiş (RefundDeclinedError) ya da aynı Idempotency-Key başka fatura veya tutarla gelmiş.",press_tr.openapi
+iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.,iyzico'ya ulaşılamadı ya da yanıtı kayboldu. Yanıtı kaybolan iade Pending kalır ve Error Log kaydına yazılır.,press_tr.openapi
+Your site is over its disk quota,Siteniz disk kotasını aştı,press_tr.email
+Disk space used,Kullanılan disk alanı,press_tr.email
+Disk space in your plan,Planınızdaki disk alanı,press_tr.email
+Delete the files you do not need or choose a larger plan.,Gerekmeyen dosyaları silin ya da daha büyük bir plan seçin.,press_tr.email
+Disk quota warning was not sent,Disk kotası uyarısı gönderilemedi,press_tr
+"A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.",Planının izin verdiğinden fazla disk kullanan bir sitedir (CC-P252). Disk kotası denetimi bu kaydı açar. Denetim takımı bir kez uyarır. Site sınırın altına inince denetim kaydı kaldırır.,PTR Disk Quota Overage
+Site,Site,PTR Disk Quota Overage
+Site that is over its disk quota. One site has at most one open overage.,Disk kotasını aşan sitedir. Bir sitenin en çok bir açık aşım kaydı olur.,PTR Disk Quota Overage
+Team,Takım,PTR Disk Quota Overage
+Team that owns the site and gets the warning e-mail.,Sitenin sahibi olan takımdır. Uyarı e-postasını bu takım alır.,PTR Disk Quota Overage
+Started On,Başlangıç Günü,PTR Disk Quota Overage
+First day the check found the site over its disk quota.,Denetimin siteyi kota üstünde ilk bulduğu gündür.,PTR Disk Quota Overage
+Warned At,Uyarı Zamanı,PTR Disk Quota Overage
+Time the warning e-mail was queued. Empty when no warning went yet.,Uyarı e-postasının gönderim sırasına girdiği zamandır. Uyarı henüz gitmediyse alan boştur.,PTR Disk Quota Overage
+Storage Used (MiB),Kullanılan Alan (MiB),PTR Disk Quota Overage
+"Disk space the site used at the last check, in MiB (public and private files).",Sitenin son denetimde kullandığı disk alanıdır. Birim MiB'dir. Açık ve özel dosyalar sayılır.,PTR Disk Quota Overage
+Storage Limit (MiB),Alan Sınırı (MiB),PTR Disk Quota Overage
+"Disk space the site plan allowed at the last check, in MiB.",Site planının son denetimde izin verdiği disk alanıdır. Birim MiB'dir.,PTR Disk Quota Overage
+Find the sites that use more disk than their plan allows and warn their teams.,Planının izin verdiğinden fazla disk kullanan siteleri bulun ve takımlarını uyarın.,press_tr.openapi
+A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.,"Sistem Yöneticisi bu denetimi elle başlatır (CC-P252). Denetimi zamanlanmış bir iş çalıştırmaz. Denetim, Press'in son site kullanımını site planının disk sınırıyla karşılaştırır. Açık ve özel dosyalar sayılır. Arşivlenmiş siteler ve disk sınırı olmayan planlar atlanır. Kotayı yeni aşan sitenin takımı bir uyarı e-postası alır. İkinci çalıştırma ikinci uyarıyı göndermez. Her aşımın ilk günü saklanır. 14 günden uzun süren aşımlar ayrı listelenir. Sınırın altına inen sitenin aşımı kapanır ve raporda gösterilir. Denetim siteyi askıya almaz. Denetim plan sınırını değiştirmez.",press_tr.openapi
+The disk quota report.,Disk kotası raporudur.,press_tr.openapi
+Number of sites whose usage was compared with a plan limit.,Kullanımı plan sınırıyla karşılaştırılan site sayısıdır.,press_tr.openapi
+Sites over their disk quota for 14 days or less.,Disk kotasını 14 gün ya da daha kısa süredir aşan sitelerdir.,press_tr.openapi
+Name of the site that is over its disk quota.,Disk kotasını aşan sitenin adıdır.,press_tr.openapi
+Team that owns the site.,Sitenin sahibi olan takımdır.,press_tr.openapi
+"Disk space the site uses now, in MiB (public and private files).",Sitenin şu an kullandığı disk alanıdır. Birim MiB'dir. Açık ve özel dosyalar sayılır.,press_tr.openapi
+"Disk space the site plan allows, in MiB.",Site planının izin verdiği disk alanıdır. Birim MiB'dir.,press_tr.openapi
+First day the check found the site over its disk quota.,Denetimin siteyi kota üstünde ilk bulduğu gündür.,press_tr.openapi
+Days since the first day of the overage.,Aşımın ilk gününden bu yana geçen gün sayısıdır.,press_tr.openapi
+Sites over their disk quota for more than 14 days. An operator decides what happens to them.,Disk kotasını 14 günden uzun süredir aşan sitelerdir. Bu siteler için kararı operatör verir.,press_tr.openapi
+Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmada uyarı e-postası alan sitelerdir.,press_tr.openapi
+Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
+Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
+You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
+Status: Outage,Durum: Kesinti,press_tr.announcement
+Service outage: {service},Hizmet kesintisi: {service},press_tr.announcement
+We detected a service outage affecting {service}.,{service} hizmetinde bir kesinti tespit ettik.,press_tr.announcement
+Start time,Başlangıç zamanı,press_tr.announcement
+Time zone,Saat dilimi,press_tr.announcement
+Our technical team is fixing the problem.,Teknik ekibimiz sorunu gideriyor.,press_tr.announcement
+You do not need to take any action. We will send another message when the service works again.,Sizin bir işlem yapmanız gerekmiyor. Hizmet yeniden açılınca size bilgi vereceğiz.,press_tr.announcement
+Status: Scheduled maintenance,Durum: Planlı bakım,press_tr.announcement
+Scheduled maintenance: {service},Planlı bakım duyurusu: {service},press_tr.announcement
+We will carry out scheduled maintenance on {service}.,{service} hizmetinde planlı bakım çalışması yapacağız.,press_tr.announcement
+End time,Bitiş zamanı,press_tr.announcement
+The service may pause briefly during this window.,Bakım sırasında hizmet kısa bir süre durabilir.,press_tr.announcement
+Save your open work before the start time.,Başlangıç saatinden önce açık işlerinizi kaydedin.,press_tr.announcement
+You do not need to take any action after maintenance ends.,Bakım bitince sizin ek bir işlem yapmanız gerekmiyor.,press_tr.announcement
+Status: Restored,Durum: Düzeldi,press_tr.announcement
+Service restored: {service},Hizmet normale döndü: {service},press_tr.announcement
+The issue affecting {service} is resolved and the service is working again.,{service} hizmetindeki sorun giderildi ve hizmet yeniden çalışıyor.,press_tr.announcement
+Resolved time,Düzelme zamanı,press_tr.announcement
+You can sign in now and continue your work.,Oturum açabilirsiniz. İşlerinize kaldığınız yerden devam edebilirsiniz.,press_tr.announcement
+Contact support if a problem continues on your screen.,Ekranınızda bir sorun sürerse destek ekibine yazın.,press_tr.announcement
+You receive this service announcement because you hold an active account.,Bu hizmet duyurusunu etkin hesabınız olduğu için alıyorsunuz.,press_tr.announcement
+VAT Country,KDV Ülkesi,Invoice
+Country whose VAT rule was used on this invoice.,Bu faturada KDV kuralı kullanılan ülkedir.,Invoice
+Reverse Charge,Ters İbraz,Invoice
+Set when the business buyer accounts for the VAT itself.,KDV'yi alıcı işletme kendisi beyan ederse işaretlidir.,Invoice
+VAT Note,KDV Notu,Invoice
+"Legal VAT note printed on the invoice, such as the reverse charge note.","Faturaya basılan yasal KDV notudur. Örneğin ters ibraz notu böyledir.",Invoice
+VAT Number,KDV Numarası,Team
+"VAT number of a business team, with its country prefix.",İşletme takımının ülke koduyla başlayan KDV numarasıdır.,Team
+VAT Number Confirmed,KDV Numarası Doğrulandı,Team
+Set by an operator after the VAT number is checked. Only a confirmed number gives reverse charge.,Operatör KDV numarasını denetleyince bunu işaretler. Ters ibraz yalnız doğrulanmış numarada uygulanır.,Team
+VAT rate of one country from a start date. The newest row that started on or before the invoice day applies.,Bir ülkenin başlangıç tarihli KDV oranıdır. Fatura gününde ya da önce başlayan en yeni satır uygulanır.,PTR VAT Rate
+Country,Ülke,PTR VAT Rate
+Country of the team that receives the invoice.,Faturayı alan takımın ülkesidir.,PTR VAT Rate
+Valid From,Başlangıç Tarihi,PTR VAT Rate
+First invoice day on which this rate applies.,Bu oranın uygulandığı ilk fatura günüdür.,PTR VAT Rate
+Rate,Oran,PTR VAT Rate
+Standard VAT percentage of the country for a sale to a consumer.,Ülkenin tüketiciye satışta kullanılan genel KDV oranıdır.,PTR VAT Rate
+PTR VAT Rate,KDV Oranı,PTR VAT Rate
+"No VAT rate is set for {0} on {1}. Add the rate to the VAT rate table.",{1} günü için {0} KDV oranı yok. Oranı KDV oran tablosuna ekleyin.,press_tr
+The VAT rate must be from 0 to less than 100.,KDV oranı 0 ile 100 arasında olmalıdır. 100 olamaz.,press_tr
+"No ECB rate for {0} is recorded on or before {1}. The invoice was not issued. Update the ECB rates and issue the invoice again.","{1} ya da öncesine ait kayıtlı {0} ECB kuru yok. Fatura kesilmedi. ECB kurlarını güncelleyin ve faturayı yeniden kesin.",press_tr
+"The newest ECB rate for {0} is older than {1} days. The invoice was not issued. Update the ECB rates and issue the invoice again.","{0} için en yeni ECB kuru {1} günden eski. Fatura kesilmedi. ECB kurlarını güncelleyin ve faturayı yeniden kesin.",press_tr
+The first invoice {0} has no reference rate. The invoice was not issued.,İlk fatura {0} için kur yok. Fatura kesilmedi.,press_tr
+The first invoice {0} uses another currency. The invoice was not issued.,İlk fatura {0} başka bir para birimiyle kesilmiş. Fatura kesilmedi.,press_tr
+You cannot change the reference rate of the invoice.,Faturanın kurunu değiştiremezsiniz.,press_tr
+Invoice has no reference rate,Faturada kur yok,press_tr
+ECB rates could not be updated,ECB kurları güncellenemedi,press_tr
+ECB rates could not be updated. The old rates stay in use.,ECB kurları güncellenemedi. Eski kurlar kullanılmaya devam ediyor.,press_tr
+Daily ECB reference rate of one currency against the euro.,Bir para biriminin avroya karşı günlük ECB referans kuru.,PTR ECB Rate
+Rate Date,Kur Tarihi,PTR ECB Rate
+Date ECB published the rate.,ECB'nin kuru yayımladığı tarih.,PTR ECB Rate
+Currency,Para Birimi,PTR ECB Rate
+"Three-letter currency code, for example SEK.","Üç harfli para birimi kodu, örneğin SEK.",PTR ECB Rate
+Rate,Kur,PTR ECB Rate
+Units of the currency for one euro.,Bir avro karşılığı bu para biriminden miktar.,PTR ECB Rate
+The caller is not a System Manager. Press fetches nothing.,İsteği gönderen kişi sistem yöneticisi değil. Press hiçbir kur almaz.,press_tr.openapi
+No valid ruble rate was available from the Bank of Russia (CBR). The invoice was not issued.,Rusya Merkez Bankasından geçerli ruble kuru alınamadı. Fatura kesilmedi.,press_tr
+The Bank of Russia ruble rate could not be updated.,Rusya Merkez Bankasının ruble kuru güncellenemedi.,press_tr
+Only RUB can be requested separately.,Yalnızca ruble kurunu ayrı isteyebilirsiniz.,press_tr
+Fetch ECB reference rates or the Bank of Russia ruble rate.,Avrupa Merkez Bankasının kurlarını veya Rusya Merkez Bankasının ruble kurunu alın.,press_tr.openapi
+"A System Manager starts this update by hand (CC-P337). For RUB, update-cbr-rate and this endpoint read the Bank of Russia daily euro rate. Otherwise Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.",Sistem yöneticisi kurları elle günceller. Ruble için update-cbr-rate komutu ve bu uç Rusya Merkez Bankasının avro kurunu alır. Diğer kurları Avrupa Merkez Bankasından alır. Sistem bir günlük kuru yalnız bir kez kaydeder. Fatura taslaktan çıkınca kuru korur. Sistem güncellemeyi kendiliğinden başlatmaz. Diğer kurlar için update-ecb-rates komutunu kullanın.,press_tr.openapi
+The bulletin date and the recorded currency codes.,Bülten tarihi ve kaydedilen para birimi kodları.,press_tr.openapi
+The bank did not return a usable rate.,Banka geçerli bir kur göndermedi.,press_tr.openapi
+Sales Tax,Satış vergisi,Invoice
+"GST, HST, QST or US sales tax added to the amount due. Zero when none applies.","Ödenecek tutara eklenen GST, HST, QST ya da ABD satış vergisidir. Vergi yoksa değer sıfırdır.",Invoice
+Sales Tax Lines,Satış vergisi satırları,Invoice
+"One line per tax with its name, place, rate, amount and source.","Her vergi bir satırdır. Satırda verginin adı, yeri, oranı, tutarı ve kaynağı yazar.",Invoice
+Sales Tax Source,Satış vergisi kaynağı,Invoice
+"Where the sales tax came from: the dated rate table or the US tax provider.","Satış vergisinin kaynağıdır. Kaynak tarihli oran tablosu ya da ABD vergi sağlayıcısıdır.",Invoice
+The sales tax of this invoice cannot be worked out. Check the billing address.,Bu faturanın satış vergisi hesaplanamadı. Fatura adresini kontrol edin.,press_tr
+One withholding tax certificate that settles the rest of a short-paid invoice.,Eksik ödenen bir faturanın kalanını kapatan tek bir stopaj belgesi.,PTR Withholding Certificate
+Team,Takım,PTR Withholding Certificate
+Team of the bank transfer and the settled invoice.,Havalenin ve kapatılan faturanın takımı.,PTR Withholding Certificate
+Invoice,Fatura,PTR Withholding Certificate
+"Unpaid Press invoice that this certificate and transfer settle. Unique, so an invoice is settled once.",Bu belgenin ve havalenin kapattığı ödenmemiş Press faturası. Tekildir. Bu yüzden bir fatura bir kez kapanır.,PTR Withholding Certificate
+Bank Transfer,Banka Havalesi,PTR Withholding Certificate
+"Recorded bank transfer that paid part of the invoice. Unique, so a transfer settles one invoice.",Faturanın bir kısmını ödeyen kayıtlı banka havalesi. Tekildir. Bu yüzden bir havale tek faturayı kapatır.,PTR Withholding Certificate
+Bank Description,Banka Açıklaması,PTR Withholding Certificate
+Bank description of the transfer that names the invoice number.,Havalenin fatura numarasını yazan banka açıklaması.,PTR Withholding Certificate
+Certificate Number,Belge Numarası,PTR Withholding Certificate
+Number of the withholding tax certificate. Unique together with the team.,Stopaj belgesinin numarası. Takımla birlikte tekildir.,PTR Withholding Certificate
+Certificate Amount,Belge Tutarı,PTR Withholding Certificate
+Tax amount on the withholding tax certificate.,Stopaj belgesindeki vergi tutarı.,PTR Withholding Certificate
+Certificate File,Belge Dosyası,PTR Withholding Certificate
+Private uploaded file of the withholding tax certificate.,Stopaj belgesinin yüklenmiş gizli dosyası.,PTR Withholding Certificate
+Paid Amount,Ödenen Tutar,PTR Withholding Certificate
+Amount of the bank transfer used for the invoice.,Fatura için kullanılan havale tutarı.,PTR Withholding Certificate
+Invoice Amount,Fatura Tutarı,PTR Withholding Certificate
+Invoice amount with tax. It equals the paid amount plus the certificate amount.,Vergi dahil fatura tutarı. Ödenen tutar ile belge tutarının toplamına eşittir.,PTR Withholding Certificate
+Currency,Para Birimi,PTR Withholding Certificate
+"Currency of the invoice, the transfer and the certificate.","Faturanın, havalenin ve belgenin para birimi.",PTR Withholding Certificate
+Balance Transaction,Bakiye Hareketi,PTR Withholding Certificate
+Submitted negative Balance Transaction that used the transfer credit for the invoice.,Havale kredisini faturaya kullanan onaylı eksi bakiye hareketi.,PTR Withholding Certificate
+Reason,Neden,PTR Withholding Certificate
+Reason recorded by the billing operator.,Fatura görevlisinin kaydettiği neden.,PTR Withholding Certificate
+Enter the number of the withholding tax certificate.,Stopaj belgesinin numarasını girin.,press_tr
+Upload the withholding tax certificate as a private file.,Stopaj belgesini gizli dosya olarak yükleyin.,press_tr
+Choose the recorded bank transfer.,Kayıtlı banka havalesini seçin.,press_tr
+Enter the bank description of the transfer.,Havalenin banka açıklamasını girin.,press_tr
+The bank description does not name one unpaid invoice of this team.,Banka açıklaması bu takımın tek bir ödenmemiş faturasını göstermiyor.,press_tr
+Only an unpaid invoice of this team can be settled.,Yalnız bu takımın ödenmemiş faturası kapatılabilir.,press_tr
+The transfer currency does not match the invoice currency.,Havalenin para birimi faturanın para birimiyle aynı değil.,press_tr
+The credit of this transfer is already used.,Bu havalenin kredisi zaten kullanıldı.,press_tr
+"This transfer, invoice or certificate number is already settled.","Bu havale, fatura ya da belge numarası zaten kullanıldı.",press_tr
+The transfer and the certificate do not add up to the invoice amount. Difference: {0} {1}.,Havale ve belge fatura tutarını tutmuyor. Fark: {0} {1}.,press_tr
+Mark one short-paid invoice paid with a bank transfer and a withholding tax certificate.,Eksik ödenen bir faturayı havale ve stopaj belgesiyle ödenmiş yapar.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role closes an invoice that the customer paid short because it withheld tax (CC-P328). The bank transfer is first recorded with record_bank_transfer. Press finds the unpaid invoice of the transfer's team from the bank description. The match ignores case, spaces, punctuation and Turkish letters, so S matches Ş. The transfer amount and the certificate amount must add up to amount_due_with_tax of the invoice. Otherwise Press refuses the request and the error gives the difference. Press stores the certificate number, amount and private file in PTR Withholding Certificate, uses the transfer credit with one submitted negative Adjustment Balance Transaction and marks the invoice Paid. The operator and reason are written to the invoice comment. The bench command settle-withholding calls the same endpoint. Press does not check the withholding rate.","Press Ops Billing rolü olan kayıtlı fatura görevlisi bu ucu kullanır (CC-P328). Müşteri vergi kestiği için faturayı eksik öder. Görevli bu faturayı kapatır. Havale önce record_bank_transfer ile kaydedilir. Press, havalenin takımındaki ödenmemiş faturayı banka açıklamasından bulur. Eşleşme büyük ve küçük harfi, boşluğu, noktalamayı ve Türkçe harfleri dikkate almaz. Örneğin S ile Ş eşleşir. Havale tutarı ile belge tutarının toplamı faturanın amount_due_with_tax değerine eşit olmalıdır. Toplam tutmazsa Press isteği reddeder ve hata farkı yazar. Press belge numarasını, tutarını ve gizli dosyasını PTR Withholding Certificate kaydına yazar. Press havale kredisini onaylı tek bir eksi Adjustment bakiye hareketiyle kullanır ve faturayı Paid yapar. Görevli ve neden fatura yorumuna yazılır. settle-withholding bench komutu aynı ucu çağırır. Press stopaj oranını denetlemez.",press_tr.openapi
+Name of the PTR Bank Transfer record. One transfer settles one invoice.,PTR Bank Transfer kaydının adı. Bir havale tek faturayı kapatır.,press_tr.openapi
+Description of the transfer from the bank statement. It must name the invoice number.,Banka dökümündeki havale açıklaması. Açıklama fatura numarasını yazmalıdır.,press_tr.openapi
+Name of the unpaid invoice. Leave it out to find the invoice from the bank description.,Ödenmemiş faturanın adı. Boş bırakırsanız fatura banka açıklamasından bulunur.,press_tr.openapi
+Number of the withholding tax certificate. One team uses one number once.,Stopaj belgesinin numarası. Bir takım bir numarayı bir kez kullanır.,press_tr.openapi
+Positive certificate amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif belge tutarı.,press_tr.openapi
+URL of the private File that the same operator uploaded and that has no other attachment.,Aynı görevlinin yüklediği gizli dosyanın adresi. Dosya başka bir kayda bağlı olmamalıdır.,press_tr.openapi
+"The settled invoice, including on a repeated request with the same transfer and certificate.",Kapatılan fatura. Aynı havale ve belgeyle gelen tekrar istek de bu yanıtı alır.,press_tr.openapi
+Name of the PTR Withholding Certificate record.,PTR Withholding Certificate kaydının adı.,press_tr.openapi
+Name of the settled invoice.,Kapatılan faturanın adı.,press_tr.openapi
+Stored certificate number in upper case.,Büyük harfle kaydedilen belge numarası.,press_tr.openapi
+Certificate amount formatted to two decimal places.,İki ondalık basamakla yazılan belge tutarı.,press_tr.openapi
+Bank transfer amount used for the invoice.,Fatura için kullanılan havale tutarı.,press_tr.openapi
+Invoice amount with tax. It equals the paid amount plus the certificate amount.,Vergi dahil fatura tutarı. Ödenen tutar ile belge tutarının toplamına eşittir.,press_tr.openapi
+Currency of the invoice and the transfer.,Faturanın ve havalenin para birimi.,press_tr.openapi
+The bank transfer or the invoice does not exist.,Banka havalesi ya da fatura yok.,press_tr.openapi
+"A field is missing or invalid, or the certificate file is not a private file of this operator.",Bir alan eksik ya da geçersiz. Belge dosyası bu görevlinin gizli dosyası da olmayabilir.,press_tr.openapi
+"The total does not match the invoice (WithholdingTotalMismatchError with the difference), the description names no single unpaid invoice of the team (InvoiceReferenceNotFoundError), the invoice is not open (InvoiceNotOpenError), or the transfer, invoice or certificate number is already settled (WithholdingConflictError).","Toplam faturayı tutmuyor (WithholdingTotalMismatchError, fark yazılır). Açıklama takımın tek bir ödenmemiş faturasını göstermiyor (InvoiceReferenceNotFoundError). Fatura açık değil (InvoiceNotOpenError). Havale, fatura ya da belge numarası zaten kullanıldı (WithholdingConflictError).",press_tr.openapi
+Enter the first six digits of the card.,Kartın ilk altı hanesini girin.,press_tr
+The installment answer does not match this request.,Taksit yanıtı bu istekle eşleşmiyor.,press_tr
+Read the installment options of a plan for a card.,Bir kart için planın taksit seçeneklerini okuyun.,press_tr.openapi
+"The team owner or a team admin reads the installment options of one paid plan for the first six digits of a card (CC-P209). The price comes from the Site Plan record; an amount in the request is refused. Press sends only the six digits and the plan price to iyzico's POST /payment/iyzipos/installment request. A full card number is refused and never leaves the browser. When iyzico fails or its answer cannot be read, the answer holds only the single installment of the whole price, fallback is true, and the error goes to the Error Log. This operation changes nothing. One user may read installment options 120 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi bir ücretli planın taksit seçeneklerini okur (CC-P209). İstek kartın yalnız ilk altı hanesini taşır. Fiyat Site Plan kaydından gelir. İstekteki tutar alanı reddedilir. Press, iyzico'nun POST /payment/iyzipos/installment ucuna yalnız altı haneyi ve plan fiyatını gönderir. Kart numarasının tamamı reddedilir ve tarayıcıdan çıkmaz. iyzico hata verirse ya da yanıtı okunamazsa yanıtta yalnız tek çekim seçeneği olur. Bu durumda fallback alanı true olur ve hata Error Log kaydına yazılır. Bu işlem hiçbir şeyi değiştirmez. Bir kullanıcı 3600 saniyede en çok 120 kez taksit seçeneği okuyabilir.",press_tr.openapi
+"Name of an open, paid self service Site Plan.","Açık, ücretli ve self servis bir Site Plan kaydının adı.",press_tr.openapi
+The first six digits of the card. Do not send the full card number.,Kartın ilk altı hanesi. Kart numarasının tamamını göndermeyin.,press_tr.openapi
+The installment options of the plan price for this card.,Bu kart için plan fiyatının taksit seçenekleri.,press_tr.openapi
+The plan of the request.,İstekteki plan.,press_tr.openapi
+The Site Plan price in Turkish lira.,Türk lirası olarak Site Plan fiyatı.,press_tr.openapi
+"True when iyzico did not answer, so only the single installment is offered.",iyzico yanıt vermezse true olur. O zaman yalnız tek çekim sunulur.,press_tr.openapi
+"One option per installment count, in rising order.",Her taksit sayısı için bir seçenek vardır. Seçenekler küçükten büyüğe sıralanır.,press_tr.openapi
+The number of monthly installments.,Aylık taksit sayısı.,press_tr.openapi
+The total the card pays with this installment count.,Bu taksit sayısıyla karttan çekilecek toplam tutar.,press_tr.openapi
+The amount of each monthly installment.,Her aylık taksitin tutarı.,press_tr.openapi
+"A human Press session of the team owner or a team admin is required, or the request has an unknown field such as amount.",Takım sahibinin ya da takım yöneticisinin Press oturumu gerekir. İstekte amount gibi bilinmeyen bir alan varsa da bu yanıt döner.,press_tr.openapi
+"The plan cannot be paid online, or card_prefix is not exactly six digits.",Plan çevrim içi ödenemez ya da card_prefix tam altı hane değildir.,press_tr.openapi
+The user reached the installment options limit.,Kullanıcı taksit seçeneği okuma sınırına ulaştı.,press_tr.openapi
+Count the payments that wait too long for Prometheus.,Prometheus için çok uzun bekleyen ödemeleri sayar.,press_tr.openapi
+"CC-P352. Prometheus reads this text with the press-metrics service token. The text counts the Pending iyzico payment records that are older than the press_pending_payment_alert_minutes site setting. The default age is 60 minutes. The text also gives the age in seconds and the press_pending_payment_alert_count alert threshold. The default threshold is 0. The text names no team, payment, token or amount. The endpoint asks iyzico nothing and changes no record.","CC-P352. Prometheus bu metni press-metrics servis belirteciyle okur. Metin Pending durumundaki iyzico ödeme kayıtlarını sayar. Kayıt press_pending_payment_alert_minutes site ayarından eskiyse sayılır. Varsayılan süre 60 dakikadır. Metin bu süreyi saniye olarak da verir. Metin press_pending_payment_alert_count uyarı eşiğini de verir. Varsayılan eşik 0'dır. Metin takım, ödeme, belirteç ve tutar taşımaz. Uç iyzico'ya hiçbir şey sormaz ve hiçbir kaydı değiştirmez.",press_tr.openapi
+Prometheus text format 0.0.4. Example lines are press_tr_pending_payments 1 and press_tr_pending_payments_alert_threshold 0.,Prometheus metin biçimi 0.0.4. Örnek satırlar press_tr_pending_payments 1 ve press_tr_pending_payments_alert_threshold 0 olur.,press_tr.openapi
+Enter export filter dates as YYYY-MM-DD.,Dışa aktarım tarih filtrelerini YYYY-AA-GG biçiminde girin.,press_tr
+Enter a valid accounting class name without control characters.,Denetim karakteri içermeyen geçerli bir muhasebe sınıfı adı girin.,press_tr
+Enter an export row limit between 1 and 1000.,1 ile 1000 arasında bir dışa aktarım satır sınırı girin.,press_tr
+Choose a supported accounting export format.,Desteklenen bir muhasebe dışa aktarım biçimi seçin.,press_tr
+The refund cannot be larger than the unallocated credit balance.,İade tutarı tahsis edilmemiş kredi bakiyesinden büyük olamaz.,press_tr
+The start date cannot be later than the end date.,Başlangıç tarihi bitiş tarihinden sonra olamaz.,press_tr
+Credit Accounting,Kredi Muhasebesi,Press Settings
+Advance Receipt Accounting Class,Avans Girişi Muhasebe Sınıfı,Press Settings
+Accounting class or account code written when customer credit is received as an advance.,Müşteri kredisi avans olarak alındığında yazılan muhasebe sınıfı veya hesap kodu.,Press Settings
+Revenue Transfer Accounting Class,Gelire Aktarım Muhasebe Sınıfı,Press Settings
+Accounting class or account code written when customer credit is applied to an invoice.,Müşteri kredisi bir faturaya uygulandığında yazılan muhasebe sınıfı veya hesap kodu.,Press Settings
+Credit Refund Accounting Class,Kredi İadesi Muhasebe Sınıfı,Press Settings
+Accounting class or account code written when customer credit is refunded from the advance.,Müşteri kredisi avanstan iade edildiğinde yazılan muhasebe sınıfı veya hesap kodu.,Press Settings
+Accounting Movement Kind,Muhasebe Hareket Türü,Balance Transaction
+"Credit movement category: advance_receipt, revenue_transfer or credit_refund.","Kredi hareketi sınıfı: advance_receipt, revenue_transfer veya credit_refund.",Balance Transaction
+Accounting Class,Muhasebe Sınıfı,Balance Transaction
+Accounting class or account code read from Press Settings for this credit movement.,Bu kredi hareketi için Press Settings kaydından okunan muhasebe sınıfı veya hesap kodu.,Balance Transaction
+Advance Receipt,Avans Girişi,press_tr
+Revenue Transfer,Gelire Aktarım,press_tr
+Credit Refund,Kredi İadesi,press_tr
+Refund unused customer credit from the advance balance.,Kullanılmamış müşteri kredisini avans bakiyesinden iade edin.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role refunds positive unused credit from one team (CC-P349). Press locks the team, verifies that the requested amount does not exceed the team's unallocated credit balance, creates and submits one negative Adjustment Balance Transaction classified with the credit refund accounting class from Press Settings, deducts the refunded amount from unallocated advances, and records the operator and mandatory reason on the transaction comment.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi bir takımın kullanılmamış pozitif kredisini iade eder (CC-P349). Press takımı kilitler, istenen tutarın takımın tahsis edilmemiş kredi bakiyesini aşmadığını doğrular, Press Settings içindeki kredi iadesi muhasebe sınıfıyla sınıflandırılmış eksi tutarlı bir Adjustment Balance Transaction kaydı oluşturup onaylar, iade tutarını tahsis edilmemiş avanslardan düşer ve görevli ile zorunlu nedeni işlem yorumuna yazar.",press_tr.openapi
+Name of the Press team whose unused credit is refunded.,Kullanılmamış kredisi iade edilen Press takımının adı.,press_tr.openapi
+Positive credit refund amount with at most two decimal places.,En çok iki ondalık basamaklı pozitif kredi iade tutarı.,press_tr.openapi
+Submitted credit refund Balance Transaction summary and accounting class.,Onaylanan kredi iadesi Balance Transaction özeti ve muhasebe sınıfı.,press_tr.openapi
+Press team whose credit was refunded.,Kredisi iade edilen Press takımı.,press_tr.openapi
+Refunded credit amount formatted to two decimal places.,İki ondalık basamakla biçimlenmiş iade edilen kredi tutarı.,press_tr.openapi
+Negative balance delta recorded on the Balance Transaction.,Balance Transaction kaydına yazılan eksi bakiye değişimi.,press_tr.openapi
+Credit movement category of the refund row.,İade satırının kredi hareketi türü.,press_tr.openapi
+Credit refund accounting class read from Press Settings.,Press Settings kaydından okunan kredi iadesi muhasebe sınıfı.,press_tr.openapi
+The requested credit refund exceeds the team's unallocated credit balance.,İstenen kredi iadesi takımın tahsis edilmemiş kredi bakiyesini aşıyor.,press_tr.openapi
+Export customer credit movements with accounting classes on separate rows.,Müşteri kredi hareketlerini muhasebe sınıflarıyla ayrı satırlarda dışa aktarın.,press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi onaylanmış müşteri kredi hareketlerini dışa aktarır (CC-P349). Her avans girişi, faturaya gelire aktarım ve kredi iadesi Press Settings kaydından okunan etkin muhasebe sınıfıyla hem yapılandırılmış satırlar hem de formül korumalı CSV metni olarak ayrı satırda verilir. Gerçek muhasebe yazılımına bağlantı kurulmaz.",press_tr.openapi
+Optional Press team name filter.,İsteğe bağlı Press takım adı filtresi.,press_tr.openapi
+Optional inclusive start date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde isteğe bağlı kapsayıcı başlangıç tarihi.,press_tr.openapi
+Optional inclusive end date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde isteğe bağlı kapsayıcı bitiş tarihi.,press_tr.openapi
+CSV delimiter and decimal separator layout.,CSV sütun ayırıcısı ve ondalık ayırıcı düzeni.,press_tr.openapi
+Maximum number of submitted Balance Transaction rows to inspect.,İncelenecek en yüksek onaylı Balance Transaction satır sayısı.,press_tr.openapi
+"Configured credit accounting classes, separate movement rows and CSV text.","Yapılandırılmış kredi muhasebe sınıfları, ayrı hareket satırları ve CSV metni.",press_tr.openapi
+Active accounting class names read from Press Settings.,Press Settings kaydından okunan etkin muhasebe sınıfı adları.,press_tr.openapi
+Accounting class configured for advance receipt rows.,Avans girişi satırları için ayarlanan muhasebe sınıfı.,press_tr.openapi
+Accounting class configured for revenue transfer rows.,Gelire aktarım satırları için ayarlanan muhasebe sınıfı.,press_tr.openapi
+Accounting class configured for credit refund rows.,Kredi iadesi satırları için ayarlanan muhasebe sınıfı.,press_tr.openapi
+Ordered column names of the CSV credit accounting export.,CSV kredi muhasebesi dışa aktarımının sıralı sütun adları.,press_tr.openapi
+Separate accounting rows for each credit movement.,Her kredi hareketi için ayrı muhasebe satırları.,press_tr.openapi
+Creation date of the credit movement in YYYY-MM-DD format.,Kredi hareketinin YYYY-AA-GG biçiminde oluşturulma tarihi.,press_tr.openapi
+Press team of the credit movement.,Kredi hareketinin Press takımı.,press_tr.openapi
+Credit movement category of the exported row.,Dışa aktarılan satırın kredi hareketi türü.,press_tr.openapi
+Accounting class or account code read from Press Settings for this row.,Bu satır için Press Settings kaydından okunan muhasebe sınıfı veya hesap kodu.,press_tr.openapi
+Positive magnitude of the credit movement formatted to two decimal places.,İki ondalık basamakla biçimlenmiş pozitif kredi hareketi tutarı.,press_tr.openapi
+Signed credit ledger delta formatted to two decimal places.,İki ondalık basamakla biçimlenmiş işaretli kredi defteri değişimi.,press_tr.openapi
+"Linked Press invoice name on revenue transfer rows, or empty text.",Gelire aktarım satırlarında bağlı Press fatura adı veya boş metin.,press_tr.openapi
+"Credit source recorded on the Balance Transaction, or empty text.",Balance Transaction kaydına yazılan kredi kaynağı veya boş metin.,press_tr.openapi
+Description recorded on the Balance Transaction.,Balance Transaction kaydına yazılan açıklama.,press_tr.openapi
+Formula-safe CSV export containing the header and one row per credit movement.,Başlık satırını ve her kredi hareketi için ayrı bir satırı içeren formül korumalı CSV dışa aktarımı.,press_tr.openapi
+"A filter date, export format or row limit is invalid.","Tarih filtresi, dışa aktarım biçimi veya satır sınırı geçersiz.",press_tr.openapi
+This team has no support contract.,Bu ekibin destek sözleşmesi yok.,press_tr
+The support contract or the request values are not valid.,Destek sözleşmesi ya da istek değerleri geçerli değil.,press_tr
+Country and currency price for one Site Plan version.,"Bu fiyat bir plan sürümü, ülke ve para birimi için geçerlidir.",PTR Plan Price
+Country Code,Ülke kodu,PTR Plan Price
+"Two uppercase letters identifying the country, for example DE.",Ülke kodunu iki büyük harfle yazın. Örneğin Almanya için DE yazın.,PTR Plan Price
+Currency Code,Para birimi kodu,PTR Plan Price
+"Three uppercase letters identifying the currency, for example EUR.",Para birimini üç büyük harfle yazın. Örneğin avro için EUR yazın.,PTR Plan Price
+Fixed Price,Sabit fiyat,PTR Plan Price
+Exact local amount with up to two decimal places. Leave empty for conversion.,Fiyatı 19.99 örneğindeki gibi noktayla yazın. Noktadan sonra en fazla iki basamak kullanın. Kur hesabı için boş bırakın.,PTR Plan Price
+USD Rate,Dolar kuru,PTR Plan Price
+Local units per US dollar at plan creation. Leave empty for a fixed price.,Planı açarken bir doların yerel para karşılığını yazın. Sabit fiyat için boş bırakın.,PTR Plan Price
+Exchange Buffer (%),Kur tamponu (%),PTR Plan Price
+Percentage added after conversion and before rounding. Leave empty for zero.,"Sistem bu yüzdeyi kur hesabından sonra, yuvarlamadan önce ekler. Sıfır için boş bırakın.",PTR Plan Price
+Rounding Rule,Yuvarlama kuralı,PTR Plan Price
+"Round converted prices to cents, the nearest whole unit or up to the next .99.",Sistem tutarı iki basamağa veya en yakın tam sayıya yuvarlar. Sistem tutarı sonu 19.99 örneğindeki gibi bitecek şekilde de yukarı yuvarlayabilir.,PTR Plan Price
+Cents,İki basamak,PTR Plan Price
+Whole,Tam sayı,PTR Plan Price
+End in .99,"Sonu ,99 olsun",PTR Plan Price
+Regional Prices,Ülkeye göre fiyatlar,Site Plan
+Plan replaced by this revision.,Bu sürümün yerini aldığı plandır.,Site Plan
+Country and currency prices fixed when this plan is created.,Planı açarken ülkeye ve para birimine göre fiyatları belirleyin.,Site Plan
+Enter a two-letter country and a three-letter currency.,"Ülke kodunu iki, para birimi kodunu üç harfle yazın.",press_tr
+Enter a fixed price without a rate or buffer.,Sabit fiyat için kuru ve tamponu boş bırakın.,press_tr
+"Check the rate, buffer and rounding rule.","Kuru, tamponu ve yuvarlama kuralını kontrol edin.",press_tr
+Enter only one price per country and currency.,Aynı ülke ve para birimi için tek fiyat yazın.,press_tr
+Two-letter country code. Supply together with currency.,İki harfli ülke kodunu para birimiyle birlikte gönderin.,press_tr.openapi
+Three-letter currency code. Supply together with country.,Üç harfli para birimi kodunu ülkeyle birlikte gönderin.,press_tr.openapi
+List prices for the plans Press makes available to the caller.,"Press, kullanıcının görebildiği planların fiyatlarını listeler.",press_tr.openapi
+"Without parameters the panel keeps TRY and price_try. With both codes the price is the fixed local amount or the USD amount converted at the plan rate plus its percentage buffer, then rounded to cents, nearest integer or up to .99. A missing entry returns the original USD price. This query does not change billing.","Kod göndermezseniz panel TRY ve price_try değerlerini korur. İki kodu da gönderirseniz sistem varsa sabit fiyatı kullanır. Kur hesabında sistem dolar tutarını planın kuruyla çarpar. Ardından yüzde tamponunu ekler. Sonucu iki basamağa, en yakın tam sayıya veya yukarı doğru ,99 sonuna yuvarlar. Kayıt yoksa dolar fiyatını döndürür. Sorgu faturayı değiştirmez.",press_tr.openapi
+The Press plan list with the selected prices.,Press planları seçilen fiyatlarla listeler.,press_tr.openapi
+List panel plan prices by POST.,Paneldeki plan fiyatlarını POST isteğiyle listeleyin.,press_tr.openapi
+The Press plan list with the selected prices. The shape is the same as the GET response.,Press planları seçilen fiyatlarla listeler. Yanıtın biçimi GET yanıtıyla aynıdır.,press_tr.openapi
+Currency of the returned price.,Bu alan fiyatın para birimini gösterir.,press_tr.openapi
+Amount when both codes were supplied.,Bu alan iki kod da gönderildiğinde tutarı gösterir.,press_tr.openapi

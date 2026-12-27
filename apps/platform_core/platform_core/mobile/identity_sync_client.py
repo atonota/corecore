@@ -10,6 +10,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 import frappe
 
 from platform_core.identity.service_client import identity_sync_bearer, invalidate_identity_sync_bearer
+from platform_core.observability.request_id import outbound_headers
 
 _TIMEOUT_SECONDS = 3
 _DELIVERY_ERRORS = (HTTPException, OSError, ValueError, RecursionError)
@@ -79,7 +80,11 @@ def send_session_revocations(sessions):
 			req = Request(
 				endpoint,
 				data=json.dumps({"sid": sid, "subject": subject}).encode("utf-8"),
-				headers={"Content-Type": "application/json", "Authorization": f"Bearer {bearer}"},
+				headers={
+					"Content-Type": "application/json",
+					"Authorization": f"Bearer {bearer}",
+					**outbound_headers(),
+				},
 				method="POST",
 			)
 			try:

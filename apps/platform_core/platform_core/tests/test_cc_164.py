@@ -262,6 +262,7 @@ def _load_modules():
 		"platform_core.version_check",
 		"platform_core.subscription",
 		"platform_core.api.collection",
+		"platform_core.company_rate_limit",
 	)
 	if REAL_FRAPPE:
 		return [importlib.import_module(name) for name in target_names]
@@ -291,6 +292,7 @@ def _load_modules():
 	version_check_mod,
 	subscription_mod,
 	collection_api,
+	company_limit,
 ) = _load_modules()
 
 
@@ -513,6 +515,7 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(collection_mod, "frappe", fake_frappe),
 			patch.object(collection_mod, "get_permitted_fields", self._permitted_fields),
 			patch.object(session_locale, "frappe", fake_frappe),
@@ -525,6 +528,7 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(collection_mod, "frappe", fake_frappe),
 			patch.object(collection_mod, "get_permitted_fields", self._permitted_fields),
 			patch.object(session_locale, "frappe", fake_frappe),
@@ -539,11 +543,12 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(subscription_mod, "frappe", fake_frappe),
 			patch.object(list_export_mod, "frappe", fake_frappe),
 			patch.object(list_export_mod, "send_csv_file", self._capture_csv),
 			# The region of the file layout has its own test (CC-P276).
-			patch.object(list_export_mod, "user_region", lambda account: None),
+			patch.object(list_export_mod, "user_language_region", lambda account: None),
 			patch.object(metadata_mod, "frappe", fake_frappe),
 			patch.object(metadata_mod, "has_permission", fake_frappe.has_permission),
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
@@ -604,6 +609,7 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(record_edit_mod, "frappe", fake_frappe),
 			patch.object(record_edit_mod, "get_permitted_fields", self._permitted_fields),
 			patch.object(version_check_mod, "frappe", fake_frappe),

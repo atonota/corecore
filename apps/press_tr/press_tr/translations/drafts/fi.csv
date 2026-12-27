@@ -1,0 +1,1013 @@
+Issuer,Myöntäjä,PTR Identity Link,needs_review
+Issuer URL from the verified Keycloak token.,Myöntäjän URL vahvistetusta Keycloak-tokenista.,PTR Identity Link,needs_review
+Subject,Subjekti,PTR Identity Link,needs_review
+Permanent user identifier assigned by the issuer.,Myöntäjän antama pysyvä käyttäjätunniste.,PTR Identity Link,needs_review
+User,Käyttäjä,PTR Identity Link,needs_review
+Press user associated with this Keycloak identity.,"Press-käyttäjä, joka liittyy tähän Keycloak-identiteettiin.",PTR Identity Link,needs_review
+Last Token Issued At,Viimeksi myönnetyn tokenin aika,PTR Identity Link,needs_review
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Tähän linkkiin sovelletun uusimman vahvistetun ID-tokenin myöntöaika (iat, Unix-sekunteina). Kirjautuminen vanhemmalla tokenilla evätään, joten se ei voi palauttaa roolia, jonka uudempi token poisti.",PTR Identity Link,needs_review
+Identity Link,Identiteettilinkki,PTR Keycloak Session,needs_review
+Verified identity associated with the session.,Istuntoon liittyvä vahvistettu identiteetti.,PTR Keycloak Session,needs_review
+Keycloak Session ID,Keycloak-istunnon ID,PTR Keycloak Session,needs_review
+Keycloak session identifier used to match logout requests.,"Keycloak-istunnon tunniste, jota käytetään uloskirjautumispyyntöjen täsmäyttämiseen.",PTR Keycloak Session,needs_review
+Press Session ID,Pressin istunnon ID,PTR Keycloak Session,needs_review
+Secret Press session identifier used only to revoke the session.,"Salainen Pressin istuntotunniste, jota käytetään vain istunnon peruuttamiseen.",PTR Keycloak Session,needs_review
+Keycloak Organization ID,Keycloak-organisaation ID,Team,needs_review
+Unique identifier of the Keycloak organization mapped to this Press team.,Tähän Press-tiimiin yhdistetyn Keycloak-organisaation yksilöllinen tunniste.,Team,needs_review
+Send exactly one valid organization selector.,Lähetä täsmälleen yksi kelvollinen organisaatiovalitsin.,press_tr,needs_review
+Change team ownership before removing the owner.,Vaihda tiimin omistajuus ennen omistajan poistamista.,press_tr,needs_review
+Keycloak identity was rejected.,Keycloak-identiteetti hylättiin.,press_tr,needs_review
+Set the Keycloak client ID for this site.,Aseta Keycloakin asiakastunnus tälle sivustolle.,press_tr,needs_review
+Set the Keycloak URL and realm for this site.,Aseta Keycloakin URL ja realm tälle sivustolle.,press_tr,needs_review
+Set the Press site address before enabling Keycloak.,Aseta Press-sivuston osoite ennen Keycloakin käyttöönottoa.,press_tr,needs_review
+Keycloak keys are temporarily unavailable.,Keycloakin avaimet eivät ole tilapäisesti käytettävissä.,press_tr,needs_review
+Concurrent account update. Start sign-in again.,Tilin samanaikainen päivitys. Aloita kirjautuminen uudelleen.,press_tr,needs_review
+Guest access is denied.,Vierailijan pääsy evätty.,press_tr,needs_review
+Another request is updating this organization. Try again.,Toinen pyyntö päivittää tätä organisaatiota. Yritä uudelleen.,press_tr,needs_review
+Press team invitations are disabled.,Press-tiimin kutsut on poistettu käytöstä.,press_tr,needs_review
+Links a verified Keycloak issuer and subject to a Press user account.,Liittää vahvistetun Keycloak-myöntäjän ja subjektin Press-käyttäjätiliin.,PTR Identity Link,needs_review
+Maps a Keycloak session to a Press session so that Press can revoke it on logout.,"Yhdistää Keycloak-istunnon Press-istuntoon, jotta Press voi peruuttaa sen uloskirjautumisessa.",PTR Keycloak Session,needs_review
+Get a single-use Keycloak login URL.,Hae kertakäyttöinen Keycloak-kirjautumisen URL.,press_tr.openapi,needs_review
+Starts a rate-limited browser login. A separate random value in an HttpOnly SameSite=Lax cookie binds the state record to the initiating browser for 600 seconds. HTTPS uses a Secure cookie with the __Host- prefix.,"Aloittaa nopeusrajoitetun selainkirjautumisen. Erillinen satunnaisarvo HttpOnly SameSite=Lax -evästeessä sitoo tilatietueen aloittavaan selaimeen 600 sekunnin ajaksi. HTTPS käyttää Secure-evästettä, jossa on __Host- -etuliite.",press_tr.openapi,needs_review
+"The URL contains state, nonce and a PKCE S256 challenge.","URL sisältää staten, noncen ja PKCE S256 -haasteen.",press_tr.openapi,needs_review
+Login URL request limit reached.,Kirjautumis-URL-pyyntöjen raja saavutettu.,press_tr.openapi,needs_review
+The Keycloak client or issuer is not configured.,Keycloakin asiakasta tai myöntäjää ei ole määritetty.,press_tr.openapi,needs_review
+Exchange the authorization code and open a Press session.,Vaihda valtuutuskoodi ja avaa Press-istunto.,press_tr.openapi,needs_review
+Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.,Vaatii aloittavan selaimen evästeen ja kuluttaa vastaavan tilatietueen atomisesti ennen Keycloak-identiteetin vahvistamista. Voi luoda paikallisen käyttäjän ja tiimin. Ei aloita laskutusta.,press_tr.openapi,needs_review
+"Redirected to the Press dashboard after sign-in, to the trial start page `/trial/baslat/` when the address has an open trial request (G-79), or to account deletion after reauthentication.","Ohjataan kirjautumisen jälkeen Press-kojelautaan, kokeilun aloitussivulle `/trial/baslat/`, kun osoitteella on avoin kokeilupyyntö (G-79), tai tilin poistoon uudelleentodennuksen jälkeen.",press_tr.openapi,needs_review
+"State, token or identity binding was rejected.","State, token tai identiteettisidonta hylättiin.",press_tr.openapi,needs_review
+A concurrent account update interrupted sign-in. Start a new login.,Tilin samanaikainen päivitys keskeytti kirjautumisen. Aloita uusi kirjautuminen.,press_tr.openapi,needs_review
+Keycloak configuration or verification keys are unavailable.,Keycloakin määritys tai vahvistusavaimet eivät ole käytettävissä.,press_tr.openapi,needs_review
+Close sessions associated with a verified Keycloak logout token.,"Sulje istunnot, jotka liittyvät vahvistettuun Keycloakin uloskirjautumistokeniin.",press_tr.openapi,needs_review
+Revokes matching Press sessions and deletes their session mappings. This is destructive and does not incur charges.,Peruuttaa vastaavat Press-istunnot ja poistaa niiden istuntoyhdistykset. Tämä on tuhoavaa eikä aiheuta veloituksia.,press_tr.openapi,needs_review
+"Logout processed, including a repeated logout.","Uloskirjautuminen käsitelty, myös toistettu uloskirjautuminen.",press_tr.openapi,needs_review
+Logout token was rejected.,Uloskirjautumistoken hylättiin.,press_tr.openapi,needs_review
+Rejected logout token limit reached. Valid logout notifications do not count.,Hylättyjen uloskirjautumistokenien raja saavutettu. Kelvolliset uloskirjautumisilmoitukset eivät lasketa.,press_tr.openapi,needs_review
+Ensure a Press team and membership.,Varmista Press-tiimi ja jäsenyys.,press_tr.openapi,needs_review
+Identity Sync sends an email it verified in Keycloak. Press creates a team for the organization or adds the user to its existing team. This operation does not start billing.,"Identity Sync lähettää sähköpostin, jonka se vahvisti Keycloakissa. Press luo organisaatiolle tiimin tai lisää käyttäjän sen olemassa olevaan tiimiin. Tämä toiminto ei aloita laskutusta.",press_tr.openapi,needs_review
+Required for the first identity binding.,Vaaditaan ensimmäistä identiteettisidontaa varten.,press_tr.openapi,needs_review
+Must be true for the first identity binding.,Ensimmäisessä identiteettisidonnassa arvon on oltava tosi.,press_tr.openapi,needs_review
+Keycloak organization identifier.,Keycloak-organisaation tunniste.,press_tr.openapi,needs_review
+Display name used only when Press creates the team. The organization identifier is used if omitted.,"Näyttönimi, jota käytetään vain, kun Press luo tiimin. Jos se jätetään pois, käytetään organisaation tunnistetta.",press_tr.openapi,needs_review
+Press team name and whether this request created the team.,"Press-tiimin nimi ja tieto siitä, loiko tämä pyyntö tiimin.",press_tr.openapi,needs_review
+True when the recorded team owner is disabled.,"Tosi, kun tallennettu tiimin omistaja on poistettu käytöstä.",press_tr.openapi,needs_review
+Service identity or user binding was rejected.,Palvelun identiteetti tai käyttäjäsidonta hylättiin.,press_tr.openapi,needs_review
+Another request is updating this organization.,Toinen pyyntö päivittää tätä organisaatiota.,press_tr.openapi,needs_review
+Revoke memberships in one or all Keycloak organizations.,Peruuta jäsenyydet yhdessä tai kaikissa Keycloak-organisaatioissa.,press_tr.openapi,needs_review
+Removes the member and their team role assignments. Bulk removal affects only mapped teams and disables the linked user and API credentials. This destructive operation preserves the user and teams. Bulk removal preserves the recorded team owner while removing their membership and access. A single-team request requires ownership transfer before removing the owner.,Poistaa jäsenen ja hänen tiimiroolinsa. Massapoisto koskee vain yhdistettyjä tiimejä ja poistaa käytöstä linkitetyn käyttäjän ja API-tunnistetiedot. Tämä tuhoava toiminto säilyttää käyttäjän ja tiimit. Massapoisto säilyttää tallennetun tiimin omistajan poistaessaan hänen jäsenyytensä ja pääsynsä. Yhden tiimin pyyntö vaatii omistajuuden siirron ennen omistajan poistamista.,press_tr.openapi,needs_review
+Remove memberships in all teams mapped to Keycloak.,Poista jäsenyydet kaikissa Keycloakiin yhdistetyissä tiimeissä.,press_tr.openapi,needs_review
+"The user has no membership in the mapped team, including on retry. The team is null for bulk removal or when no mapping exists.","Käyttäjällä ei ole jäsenyyttä yhdistetyssä tiimissä, myös uudelleenyrityksessä. Tiimi on null massapoistossa tai kun yhdistystä ei ole.",press_tr.openapi,needs_review
+The request must contain exactly one valid organization selector.,Pyynnön on sisällettävä täsmälleen yksi kelvollinen organisaatiovalitsin.,press_tr.openapi,needs_review
+Service identity or owner removal was rejected.,Palvelun identiteetti tai omistajan poisto hylättiin.,press_tr.openapi,needs_review
+Anonymize a linked Press user and revoke access.,Anonymisoi linkitetty Press-käyttäjä ja peruuta pääsy.,press_tr.openapi,needs_review
+The operation completed.,Toiminto suoritettiin.,press_tr.openapi,needs_review
+Service identity or issuer was rejected.,Palvelun identiteetti tai myöntäjä hylättiin.,press_tr.openapi,needs_review
+Remove expired Keycloak session mappings.,Poista vanhentuneet Keycloak-istuntoyhdistykset.,press_tr.openapi,needs_review
+A System Manager starts this maintenance operation. It deletes expired or orphaned session mappings and leaves active mappings in place.,System Manager käynnistää tämän huoltotoiminnon. Se poistaa vanhentuneet tai orvot istuntoyhdistykset ja jättää aktiiviset yhdistykset paikoilleen.,press_tr.openapi,needs_review
+Number of removed session mappings in the message object.,Poistettujen istuntoyhdistysten määrä message-objektissa.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance.,Kutsuja ei voi ajaa System Managerin huoltoa.,press_tr.openapi,needs_review
+Suspend the active sites whose trial ended.,"Keskeytä aktiiviset sivustot, joiden kokeilu päättyi.",press_tr.openapi,needs_review
+An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.,"Operaattori, jolla on System Manager -rooli, käynnistää tämän huoltotoiminnon käsin (CC-P221). Palvelin keskeyttää jokaisen aktiivisen kokeilupaketilla olevan sivuston, jonka viimeinen kokeilupäivä on ohi. Sivusto, jonka viimeinen kokeilupäivä on käynnissä, pysyy aktiivisena. Maksulliset ja jo keskeytetyt sivustot eivät muutu. Mikään aikataulu ei aja tätä toimintoa, eikä 14 päivän kokeilu muutu. Pyynnössä ei ole sisältöä.",press_tr.openapi,needs_review
+Number and names of the suspended sites in the message object.,Keskeytettyjen sivustojen määrä ja nimet message-objektissa.,press_tr.openapi,needs_review
+Number of sites the call suspended.,Kutsun keskeyttämien sivustojen määrä.,press_tr.openapi,needs_review
+Names of the sites the call suspended.,Kutsun keskeyttämien sivustojen nimet.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance. No site changes.,Kutsuja ei voi ajaa System Managerin huoltoa. Sivustot eivät muutu.,press_tr.openapi,needs_review
+An authenticated System Manager session with standard Frappe CSRF protection.,Todennettu System Manager -istunto Frappen vakio-CSRF-suojauksella.,press_tr.openapi,needs_review
+A Keycloak access token with only press as audience and identity-sync as authorized party.,"Keycloakin pääsytoken, jonka ainoa audience on press ja authorized party on identity-sync.",press_tr.openapi,needs_review
+Stripe signature verified before webhook insertion.,Stripen allekirjoitus vahvistettu ennen webhookin lisäystä.,press_tr.openapi,needs_review
+GitHub signature verified by the webhook document controller before insertion.,Webhook-asiakirjan ohjain vahvisti GitHubin allekirjoituksen ennen lisäystä.,press_tr.openapi,needs_review
+Configured monitor token required before loading target inventory.,Määritetty monitorin token vaaditaan ennen kohdeluettelon latausta.,press_tr.openapi,needs_review
+Nonempty callback token required and compared to the configured monitor server token.,"Ei-tyhjä callback-token vaaditaan, ja se verrataan määritettyyn monitorin palvelintokeniin.",press_tr.openapi,needs_review
+Active mail subscription key required before message delivery.,Aktiivinen postitilauksen avain vaaditaan ennen viestin toimitusta.,press_tr.openapi,needs_review
+Snapshot request key must match the named backup.,Tilannekuvapyynnön avaimen on vastattava nimettyä varmuuskopiota.,press_tr.openapi,needs_review
+Compares the supplied access token against its stored credential and returns a boolean.,Vertaa annettua pääsytokenia sen tallennettuun tunnistetietoon ja palauttaa totuusarvon.,press_tr.openapi,needs_review
+Press SaaS wrapper validates a site secret or site access token before dispatch.,Press SaaS -kääre vahvistaa sivuston salaisuuden tai pääsytokenin ennen välitystä.,press_tr.openapi,needs_review
+Login callback request limit reached.,Kirjautumisen callback-pyyntöjen raja saavutettu.,press_tr.openapi,needs_review
+Irreversibly anonymizes a linked account after revoking access. Invoices remain unchanged. An unknown identity returns found false. A repeat of a completed request returns the same result.,Anonymisoi linkitetyn tilin peruuttamattomasti pääsyn peruutuksen jälkeen. Laskut pysyvät ennallaan. Tuntematon identiteetti palauttaa found false. Valmistuneen pyynnön toisto palauttaa saman tuloksen.,press_tr.openapi,needs_review
+An account update is in progress or a database lock timed out. Retry the request.,Tilin päivitys on käynnissä tai tietokannan lukitus aikakatkaistiin. Yritä pyyntöä uudelleen.,press_tr.openapi,needs_review
+This account is being updated. Try again.,Tätä tiliä päivitetään. Yritä uudelleen.,press_tr,needs_review
+Anonymize account data without changing invoices or unrelated accounts.,Anonymisoi tilin tiedot muuttamatta laskuja tai aiheeseen kuulumattomia tilejä.,press_tr.docstring,needs_review
+Configure the account deletion service.,Määritä tilin poistopalvelu.,press_tr,needs_review
+Verify your identity again before deleting your account.,Vahvista henkilöllisyytesi uudelleen ennen tilisi poistamista.,press_tr,needs_review
+Delete your account,Poista tilisi,press_tr,needs_review
+Deleting your account cannot be undone. Your access will end. Invoices and other business records will be kept.,Tilisi poistoa ei voi perua. Pääsysi päättyy. Laskut ja muut liiketoimintatietueet säilytetään.,press_tr,needs_review
+Your deletion request was submitted.,Poistopyyntösi lähetettiin.,press_tr,needs_review
+Account deletion is in progress.,Tilin poisto on käynnissä.,press_tr,needs_review
+Last status known to Press.,Pressin tuntema viimeisin tila.,press_tr,needs_review
+Reload this page to check the status.,Lataa tämä sivu uudelleen tarkistaaksesi tilan.,press_tr,needs_review
+The request could not be submitted.,Pyyntöä ei voitu lähettää.,press_tr,needs_review
+Reload this page to try again.,Lataa tämä sivu uudelleen yrittääksesi uudelleen.,press_tr,needs_review
+Confirm account deletion,Vahvista tilin poisto,press_tr,needs_review
+Verify your identity to continue.,Vahvista henkilöllisyytesi jatkaaksesi.,press_tr,needs_review
+Verify your identity,Vahvista henkilöllisyytesi,press_tr,needs_review
+Request deletion of your own Press account.,Pyydä oman Press-tilisi poistoa.,press_tr.openapi,needs_review
+Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.,Käynnistää Keycloakin uudelleentodennuksen tai lähettää peruuttamattoman poistopyynnön nimenomaisen vahvistuksen jälkeen. Saman selainistunnon on täytynyt todentua uudelleen 300 sekunnin sisällä. Keycloakin todennusaika voi edeltää uudelleentodennuksen alkua enintään viidellä sekunnilla. Laskut pysyvät ennallaan.,press_tr.openapi,needs_review
+Send false to start reauthentication and true to confirm deletion.,Lähetä false aloittaaksesi uudelleentodennuksen ja true vahvistaaksesi poiston.,press_tr.openapi,needs_review
+Session CSRF token sent with the neutral header.,"Istunnon CSRF-token, joka lähetetään neutraalissa otsikossa.",press_tr.openapi,needs_review
+Returns a Keycloak login URL or the latest known deletion request state.,Palauttaa Keycloak-kirjautumisen URL:n tai viimeisimmän tunnetun poistopyynnön tilan.,press_tr.openapi,needs_review
+Press timed out reading the Identity Sync response or Identity Sync reported an unknown outcome. The same account can be retried safely.,Press aikakatkaisi Identity Sync -vastauksen luvun tai Identity Sync ilmoitti tuntemattoman tuloksen. Samaa tiliä voi yrittää turvallisesti uudelleen.,press_tr.openapi,needs_review
+Frappe rejected the browser request or its CSRF token.,Frappe hylkäsi selainpyynnön tai sen CSRF-tokenin.,press_tr.openapi,needs_review
+A human Press session and fresh Keycloak reauthentication are required.,Ihmisen Press-istunto ja tuore Keycloak-uudelleentodennus vaaditaan.,press_tr.openapi,needs_review
+Keycloak or Identity Sync did not accept the service request.,Keycloak tai Identity Sync ei hyväksynyt palvelupyyntöä.,press_tr.openapi,needs_review
+The account deletion service or Keycloak verification keys are unavailable.,Tilin poistopalvelu tai Keycloakin vahvistusavaimet eivät ole käytettävissä.,press_tr.openapi,needs_review
+A human Press browser session with a Frappe CSRF token.,Ihmisen Press-selainistunto ja Frappen CSRF-token.,press_tr.openapi,needs_review
+Configure a stable site key for Press anonymization.,Määritä vakaa sivuston avain Pressin anonymisointia varten.,press_tr,needs_review
+Message cleared after account anonymization.,Viesti tyhjennetty tilin anonymisoinnin jälkeen.,press_tr,needs_review
+This Press request is not allowed.,Tämä Press-pyyntö ei ole sallittu.,press_tr,needs_review
+Send a valid identity page start and length.,Lähetä kelvollinen identiteettisivun alku ja pituus.,press_tr,needs_review
+List Press identities for reconciliation.,Luettele Press-identiteetit täsmäytystä varten.,press_tr.openapi,needs_review
+Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.,Luettelee määritetyn myöntäjän identiteetit subjektin mukaan järjestettynä. Jokaisella rivillä on käyttäjän sähköposti ja käyttäjän tiimien Keycloak-organisaatioiden ID:t. Anonyymit poistotietueet jätetään pois.,press_tr.openapi,needs_review
+E-mail of the linked Press user. Empty when the link names no user.,"Linkitetyn Press-käyttäjän sähköposti. Tyhjä, kun linkki ei nimeä käyttäjää.",press_tr.openapi,needs_review
+"Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.","Käyttäjän avointen tiimien Keycloak-organisaatioiden ID:t lajiteltuna. Tiimit, joilla ei ole organisaation ID:tä, ja suljetut tiimit jätetään pois.",press_tr.openapi,needs_review
+Number of matching records to skip.,Ohitettavien vastaavien tietueiden määrä.,press_tr.openapi,needs_review
+An identity page and a flag that indicates whether another page exists.,"Identiteettisivu ja lippu, joka kertoo, onko toinen sivu olemassa.",press_tr.openapi,needs_review
+The page start or length is invalid.,Sivun alku tai pituus ei kelpaa.,press_tr.openapi,needs_review
+The service token or request parameters were rejected.,Palvelutoken tai pyynnön parametrit hylättiin.,press_tr.openapi,needs_review
+Valid customer consent is required for support access.,Tukipääsyyn vaaditaan voimassa oleva asiakkaan suostumus.,press_tr,needs_review
+The {0} value is not a valid key. A valid key is 44 characters of URL-safe base64 and ends with one = sign. Copy the key again exactly.,Arvo {0} ei ole kelvollinen avain. Kelvollinen avain on 44 merkkiä URL-turvallista base64:ää ja päättyy yhteen =-merkkiin. Kopioi avain uudelleen täsmälleen.,press_tr,needs_review
+Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.,Tallentaa tilin palautuspyynnön. Pelkkä sähköpostin käyttö ei koskaan palauta tiliä. Tarkastaja päättää jokaisesta pyynnöstä.,PTR Recovery Review,needs_review
+Identity Link,Identiteettilinkki,PTR Recovery Review,needs_review
+Verified identity whose account recovery was requested.,"Vahvistettu identiteetti, jonka tilin palautusta pyydettiin.",PTR Recovery Review,needs_review
+Status,Tila,PTR Recovery Review,needs_review
+Requested At,Pyydetty,PTR Recovery Review,needs_review
+Time the recovery request was received.,"Aika, jolloin palautuspyyntö vastaanotettiin.",PTR Recovery Review,needs_review
+Review Note,Tarkastuksen huomautus,PTR Recovery Review,needs_review
+Required for a decision. Write how the reviewer confirmed or refused the identity.,"Vaaditaan päätöstä varten. Kirjoita, miten tarkastaja vahvisti tai hylkäsi identiteetin.",PTR Recovery Review,needs_review
+Reviewed By,Tarkastaja,PTR Recovery Review,needs_review
+Reviewer who made the decision. The account owner cannot review their own request.,"Tarkastaja, joka teki päätöksen. Tilin omistaja ei voi tarkastaa omaa pyyntöään.",PTR Recovery Review,needs_review
+Reviewed At,Tarkastettu,PTR Recovery Review,needs_review
+Time of the decision.,Päätöksen aika.,PTR Recovery Review,needs_review
+A recovery review starts open.,Palautustarkastus alkaa avoimena.,press_tr,needs_review
+A recovery review decision is final.,Palautustarkastuksen päätös on lopullinen.,press_tr,needs_review
+Only the decision step fills the review fields.,Vain päätösvaihe täyttää tarkastuskentät.,press_tr,needs_review
+Choose Approved or Rejected.,Valitse Hyväksytty tai Hylätty.,press_tr,needs_review
+The account owner cannot review their own recovery request.,Tilin omistaja ei voi tarkastaa omaa palautuspyyntöään.,press_tr,needs_review
+Write a review note before you decide.,Kirjoita tarkastuksen huomautus ennen päätöstä.,press_tr,needs_review
+A named recovery reviewer must make this decision.,Nimetyn palautustarkastajan on tehtävä tämä päätös.,press_tr,needs_review
+Only a Recovery Reviewer can decide a recovery request.,Vain Recovery Reviewer voi päättää palautuspyynnöstä.,press_tr,needs_review
+Only Administrator can give or take the Recovery Reviewer role.,Vain Administrator voi antaa tai poistaa Recovery Reviewer -roolin.,press_tr,needs_review
+Ask for account recovery after losing a strong key.,Pyydä tilin palautusta vahvan avaimen menettämisen jälkeen.,press_tr.openapi,needs_review
+"Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.","Avaa palautustarkastustietueen, kun osoite kuuluu linkitetylle tilille. Pelkkä sähköpostin käyttö ei koskaan palauta tiliä. Pyyntö ei muuta tunnistetietoja, lähetä kirjautumislinkkiä eikä avaa istuntoa. Tarkastaja, joka ei ole tilin omistaja, hyväksyy tai hylkää tietueen. Vastaus on sama jokaiselle osoitteelle. Taustatyö hakee tilin vastauksen jälkeen, joten vastausaika ei paljasta, onko tiliä olemassa.",press_tr.openapi,needs_review
+Email address of the account to recover.,Palautettavan tilin sähköpostiosoite.,press_tr.openapi,needs_review
+The request was received. The answer does not show whether an account exists.,"Pyyntö vastaanotettiin. Vastaus ei paljasta, onko tiliä olemassa.",press_tr.openapi,needs_review
+The request had extra fields.,Pyynnössä oli ylimääräisiä kenttiä.,press_tr.openapi,needs_review
+Recovery request limit reached.,Palautuspyyntöjen raja saavutettu.,press_tr.openapi,needs_review
+Use a permanent email address. Temporary email addresses are not accepted.,Käytä pysyvää sähköpostiosoitetta. Väliaikaisia sähköpostiosoitteita ei hyväksytä.,press_tr,needs_review
+Only the team owner or an admin can do this.,Vain tiimin omistaja tai ylläpitäjä voi tehdä tämän.,press_tr,needs_review
+This trial product is not available.,Tämä kokeilutuote ei ole saatavilla.,press_tr,needs_review
+The name is too long.,Nimi on liian pitkä.,press_tr,needs_review
+Enter a valid email address.,Anna kelvollinen sähköpostiosoite.,press_tr,needs_review
+Configure the invitation service.,Määritä kutsupalvelu.,press_tr,needs_review
+Configure the invitation service: set {0}.,Määritä kutsupalvelu: aseta {0}.,press_tr,needs_review
+Start a trial site request for your own team.,Aloita oman tiimisi kokeilusivuston pyyntö.,press_tr.openapi,needs_review
+The name of a published Product Trial.,Julkaistun Product Trialin nimi.,press_tr.openapi,needs_review
+The trial site request of the team.,Tiimin kokeilusivuston pyyntö.,press_tr.openapi,needs_review
+A human Press session of the team owner or a team admin is required.,Tiimin omistajan tai tiimin ylläpitäjän ihmisen Press-istunto vaaditaan.,press_tr.openapi,needs_review
+The trial product does not exist or is not published.,Kokeilutuotetta ei ole tai sitä ei ole julkaistu.,press_tr.openapi,needs_review
+The email address of the session is a disposable address.,Istunnon sähköpostiosoite on kertakäyttöosoite.,press_tr.openapi,needs_review
+Preview an invitation to your own team and e-mail the invited address.,Esikatsele kutsu omaan tiimiisi ja lähetä sähköpostia kutsutulle osoitteelle.,press_tr.openapi,needs_review
+"Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds. After a valid preview, Press queues one e-mail to the invited address only (CC-48). The e-mail carries the company name and a temporary platform_panel_url link with a random token. The token expires after 259200 seconds. Sending the e-mail opens no membership. A refused request queues no e-mail.","Press pyytää Identity Synciltä kutsun esikatselun tiimin organisaatiolle (G-16, G-79). Press ei koskaan suorita kutsua. Vain hyväksyntäkerros suorittaa sen esikatselun tiivisteellä. Kertakäyttöinen sähköpostiosoite hylätään ennen Identity Syncin kutsumista. Yksi käyttäjä voi pyytää 20 esikatselua 3600 sekunnissa. Kelvollisen esikatselun jälkeen Press jonottaa yhden sähköpostin vain kutsutulle osoitteelle (CC-48). Sähköposti sisältää yhtiön nimen ja väliaikaisen platform_panel_url-linkin, jossa on satunnainen token. Token vanhenee 259200 sekunnin kuluttua. Sähköpostin lähetys ei avaa jäsenyyttä. Hylätty pyyntö ei jonota sähköpostia.",press_tr.openapi,needs_review
+The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,"Identity Syncin kutsun esikatselun tiiviste. Vastaus on samanmuotoinen riippumatta siitä, onko osoitteella tili.",press_tr.openapi,needs_review
+The email address is invalid or disposable.,Sähköpostiosoite on virheellinen tai kertakäyttöinen.,press_tr.openapi,needs_review
+"The invitation service, the https platform_panel_url or the Keycloak organization of the team is not configured. Press sends no e-mail.","Kutsupalvelua, https-osoitetta platform_panel_url tai tiimin Keycloak-organisaatiota ei ole määritetty. Press ei lähetä sähköpostia.",press_tr.openapi,needs_review
+Operator access is denied.,Operaattorin pääsy evätty.,press_tr,needs_review
+Financial changes require a billing operator.,Taloudelliset muutokset vaativat laskutusoperaattorin.,press_tr,needs_review
+Send the title of a role of this team.,Lähetä tämän tiimin roolin otsikko.,press_tr,needs_review
+Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.,Organisaation tiimin Press Role -roolin otsikko. Press antaa tämän roolin jäsenelle vain lisätessään jäsenen. Ilman sitä jäsen ei saa roolia.,press_tr.openapi,needs_review
+The role is not a role of the organization's team. Press adds no user or member.,Rooli ei ole organisaation tiimin rooli. Press ei lisää käyttäjää tai jäsentä.,press_tr.openapi,needs_review
+"Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.","Avoin, kunnes tarkastaja hyväksyy tai hylkää pyynnön. Hylätty on lopullinen. Hyväksynnän jälkeen avaimen poistovaihe asettaa tilaksi Removal Failed tai Completed. Completed on lopullinen.",PTR Recovery Review,needs_review
+Removal Attempted At,Poistoyritys,PTR Recovery Review,needs_review
+Time of the last attempt to remove the old keys.,Vanhojen avainten viimeisimmän poistoyrityksen aika.,PTR Recovery Review,needs_review
+Removal Error,Poistovirhe,PTR Recovery Review,needs_review
+"Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.","Viimeisimmän poistovirheen lyhyt koodi: not_configured, upstream_failed tai unknown. Se ei koskaan sisällä henkilötietoja.",PTR Recovery Review,needs_review
+Completed At,Valmistui,PTR Recovery Review,needs_review
+Time when the old keys were removed and the sessions ended.,"Aika, jolloin vanhat avaimet poistettiin ja istunnot päättyivät.",PTR Recovery Review,needs_review
+Remove Old Keys,Poista vanhat avaimet,PTR Recovery Review,needs_review
+Remove every passkey and security key that was set up before the approval? The user's sessions end too.,"Poistetaanko kaikki pääsyavaimet ja suojausavaimet, jotka otettiin käyttöön ennen hyväksyntää? Käyttäjän istunnot päättyvät myös.",PTR Recovery Review,needs_review
+Choose a recovery review.,Valitse palautustarkastus.,press_tr,needs_review
+You cannot remove keys for this recovery review.,Et voi poistaa avaimia tälle palautustarkastukselle.,press_tr,needs_review
+The account owner cannot remove keys for their own recovery request.,Tilin omistaja ei voi poistaa avaimia omalle palautuspyynnölleen.,press_tr,needs_review
+Keys are removed only after a recovery review is approved.,"Avaimet poistetaan vasta, kun palautustarkastus on hyväksytty.",press_tr,needs_review
+The approval time is missing.,Hyväksyntäaika puuttuu.,press_tr,needs_review
+The identity link is missing.,Identiteettilinkki puuttuu.,press_tr,needs_review
+Remove the old keys after an approved recovery.,Poista vanhat avaimet hyväksytyn palautuksen jälkeen.,press_tr.openapi,needs_review
+"A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.","Nimetty henkilö, jolla on Recovery Reviewer -rooli ja kirjoitusoikeus palautustarkastukseen ja joka ei ole tilin omistaja, käynnistää tämän työpöytälomakkeelta. Administrator-tili ja henkilö ilman roolia hylätään. Press pyytää identity-synciä poistamaan ennen hyväksyntää otetut pääsyavaimet ja suojausavaimet sekä päättämään käyttäjän istunnot. Completed-tietue ei kutsu palvelua uudelleen. Epäonnistunut kutsu asettaa tilaksi Removal Failed ja lyhyen virhekoodin.",press_tr.openapi,needs_review
+Name of the approved recovery review record.,Hyväksytyn palautustarkastustietueen nimi.,press_tr.openapi,needs_review
+The state after the call. A failed call also returns the short error code.,Tila kutsun jälkeen. Epäonnistunut kutsu palauttaa myös lyhyen virhekoodin.,press_tr.openapi,needs_review
+"The caller has no write permission, owns the account, uses a token or the review is not approved.","Kutsujalla ei ole kirjoitusoikeutta, hän omistaa tilin, käyttää tokenia tai tarkastusta ei ole hyväksytty.",press_tr.openapi,needs_review
+Turkish lira rate could not be updated,Turkin liiran kurssia ei voitu päivittää,press_tr,needs_review
+TCMB and ECB did not answer. The last known rate stays in use.,TCMB ja ECB eivät vastanneet. Viimeisin tunnettu kurssi pysyy käytössä.,press_tr,needs_review
+Turkish lira rate deviation,Turkin liiran kurssin poikkeama,press_tr,needs_review
+A source gave a rate that moved more than 15 percent. The rate was not recorded.,"Lähde antoi kurssin, joka liikkui yli 15 prosenttia. Kurssia ei tallennettu.",press_tr,needs_review
+The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.,Kurssi {0} hylättiin. Se liikkui yli 15 prosenttia. Kurssi {1} tallennettiin.,press_tr,needs_review
+Turkish lira rate recorded without the deviation check,Turkin liiran kurssi tallennettu ilman poikkeamatarkistusta,press_tr,needs_review
+The newest rate record is older than {0} days. The new rate moved more than 15 percent. The new rate was recorded.,Uusin kurssitietue on yli {0} päivää vanha. Uusi kurssi liikkui yli 15 prosenttia. Uusi kurssi tallennettiin.,press_tr,needs_review
+No Turkish lira rate is recorded yet.,Turkin liiran kurssia ei ole vielä tallennettu.,press_tr,needs_review
+The Turkish lira rate is older than 3 days. Rate date: {0}.,Turkin liiran kurssi on yli 3 päivää vanha. Kurssin päivämäärä: {0}.,press_tr,needs_review
+Daily US dollar to Turkish lira rate.,Päivittäinen Yhdysvaltain dollarin ja Turkin liiran kurssi.,PTR Exchange Rate,needs_review
+Rate Date,Kurssin päivämäärä,PTR Exchange Rate,needs_review
+Date the source published the rate.,"Päivämäärä, jona lähde julkaisi kurssin.",PTR Exchange Rate,needs_review
+Source,Lähde,PTR Exchange Rate,needs_review
+TCMB is the main source. ECB is used when TCMB fails.,"TCMB on pääasiallinen lähde. ECB:tä käytetään, kun TCMB epäonnistuu.",PTR Exchange Rate,needs_review
+Rate,Kurssi,PTR Exchange Rate,needs_review
+Turkish lira for one US dollar.,Turkin liiraa yhtä Yhdysvaltain dollaria kohden.,PTR Exchange Rate,needs_review
+"Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.","Tallentaa istunnottoman henkilön kokeilupyynnön (G-79). Se säilyttää sähköpostin avaimellisen tiivisteen, ei koskaan osoitetta.",PTR Trial Signup,needs_review
+Email Digest,Sähköpostin tiiviste,PTR Trial Signup,needs_review
+Keyed digest of the email address. Only the site key turns an address into this value.,Sähköpostiosoitteen avaimellinen tiiviste. Vain sivuston avain muuttaa osoitteen tähän arvoon.,PTR Trial Signup,needs_review
+Product,Tuote,PTR Trial Signup,needs_review
+Trial product the person chose on the trial page.,"Kokeilutuote, jonka henkilö valitsi kokeilusivulla.",PTR Trial Signup,needs_review
+Status,Tila,PTR Trial Signup,needs_review
+Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.,"Pending, kunnes kokeilu alkaa. Started onnistuneen kokeilun aloituksen jälkeen. Expired vanhenemisajan jälkeen.",PTR Trial Signup,needs_review
+Link Status,Linkin tila,PTR Trial Signup,needs_review
+Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.,"Queued, kunnes taustatyö kysyy identity-synciltä. Sent, kun identity-sync hyväksyi pyynnön. Muuten Failed.",PTR Trial Signup,needs_review
+Expires At,Vanhenee,PTR Trial Signup,needs_review
+After this time the request no longer leads the person to the trial start page.,Tämän ajan jälkeen pyyntö ei enää ohjaa henkilöä kokeilun aloitussivulle.,PTR Trial Signup,needs_review
+Trial sign-up is not open yet.,Kokeiluun rekisteröityminen ei ole vielä avoinna.,press_tr,needs_review
+Email and product must be text.,Sähköpostin ja tuotteen on oltava tekstiä.,press_tr,needs_review
+Configure a stable site key for trial requests.,Määritä vakaa sivuston avain kokeilupyyntöjä varten.,press_tr,needs_review
+Ask for a trial without a session.,Pyydä kokeilua ilman istuntoa.,press_tr.openapi,needs_review
+Email address of the new person.,Uuden henkilön sähköpostiosoite.,press_tr.openapi,needs_review
+The request carries a field that is not in the schema.,"Pyynnössä on kenttä, jota ei ole skeemassa.",press_tr.openapi,needs_review
+The IP address sent more than 5 requests in one hour.,IP-osoite lähetti yli 5 pyyntöä tunnissa.,press_tr.openapi,needs_review
+Email address,Sähköpostiosoite,press_tr,needs_review
+Product,Tuote,press_tr,needs_review
+Send the link,Lähetä linkki,press_tr,needs_review
+Sign in,Kirjaudu sisään,press_tr,needs_review
+Sign in to start your trial,Kirjaudu sisään aloittaaksesi kokeilun,press_tr,needs_review
+Sign in with your email address and your new password.,Kirjaudu sisään sähköpostiosoitteellasi ja uudella salasanallasi.,press_tr,needs_review
+Start a free trial,Aloita ilmainen kokeilu,press_tr,needs_review
+Start the trial,Aloita kokeilu,press_tr,needs_review
+Start your trial,Aloita kokeilusi,press_tr,needs_review
+The request could not be sent. Try again.,Pyyntöä ei voitu lähettää. Yritä uudelleen.,press_tr,needs_review
+The sign-in could not start. Try again.,Kirjautumista ei voitu aloittaa. Yritä uudelleen.,press_tr,needs_review
+The trial could not start. Try again.,Kokeilua ei voitu aloittaa. Yritä uudelleen.,press_tr,needs_review
+Too many requests. Try again in one hour.,Liian monta pyyntöä. Yritä uudelleen tunnin kuluttua.,press_tr,needs_review
+We sent a link to your email address.,Lähetimme linkin sähköpostiosoitteeseesi.,press_tr,needs_review
+Write your email address and choose a product. We send you a link to set your password.,Kirjoita sähköpostiosoitteesi ja valitse tuote. Lähetämme sinulle linkin salasanan asettamista varten.,press_tr,needs_review
+You have no open trial request.,Sinulla ei ole avointa kokeilupyyntöä.,press_tr,needs_review
+Your email address is verified.,Sähköpostiosoitteesi on vahvistettu.,press_tr,needs_review
+Your trial product:,Kokeilutuotteesi:,press_tr,needs_review
+Your trial is being prepared.,Kokeiluasi valmistellaan.,press_tr,needs_review
+Ask for a new trial,Pyydä uutta kokeilua,press_tr,needs_review
+You cannot change the invoice exchange rate.,Et voi muuttaa laskun valuuttakurssia.,press_tr,needs_review
+Invoice has no Turkish lira rate,Laskulla ei ole Turkin liiran kurssia,press_tr,needs_review
+Invoice e-mail was not sent,Laskun sähköpostia ei lähetetty,press_tr,needs_review
+Turkish Lira Rate,Turkin liiran kurssi,press_tr,needs_review
+US dollar selling rate on the invoice day.,Yhdysvaltain dollarin myyntikurssi laskupäivänä.,press_tr,needs_review
+Turkish Lira Rate Date,Turkin liiran kurssin päivämäärä,press_tr,needs_review
+Turkish Lira Rate Source,Turkin liiran kurssin lähde,press_tr,needs_review
+Total in Turkish Lira,Yhteensä Turkin liiroina,press_tr,needs_review
+The {0} plan has missing limits: {1}.,Paketin {0} rajat puuttuvat: {1}.,press_tr,needs_review
+Contact us to open an Enterprise plan.,Ota yhteyttä avataksesi Enterprise-paketin.,press_tr,needs_review
+Too many requests. Try again later.,Liian monta pyyntöä. Yritä myöhemmin uudelleen.,press_tr,needs_review
+The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.,Käyttäjä saavutti kutsun esikatselurajan. Press ei kutsunut Keycloakia tai Identity Synciä.,press_tr.openapi,needs_review
+Card payment is not available. Try again.,Korttimaksu ei ole käytettävissä. Yritä uudelleen.,press_tr,needs_review
+Card payment is not set up.,Korttimaksua ei ole määritetty.,press_tr,needs_review
+The payment form is opening. Try again in a moment.,Maksulomaketta avataan. Yritä hetken kuluttua uudelleen.,press_tr,needs_review
+Payment received,Maksu vastaanotettu,press_tr,needs_review
+Your plan is active,Pakettisi on aktiivinen,press_tr,needs_review
+The plan could not be opened. Try again in a moment.,Pakettia ei voitu avata. Yritä hetken kuluttua uudelleen.,press_tr,needs_review
+Something went wrong. Reload the page.,Jokin meni pieleen. Lataa sivu uudelleen.,press_tr,needs_review
+The notification does not match a payment.,Ilmoitus ei vastaa maksua.,press_tr,needs_review
+The notification is not valid.,Ilmoitus ei kelpaa.,press_tr,needs_review
+The payment amount is not valid.,Maksun määrä ei kelpaa.,press_tr,needs_review
+The payment answer does not match this payment.,Maksuvastaus ei vastaa tätä maksua.,press_tr,needs_review
+This action was sent with different details. Reload the page and try again.,Tämä toiminto lähetettiin eri tiedoilla. Lataa sivu uudelleen ja yritä uudelleen.,press_tr,needs_review
+We received your payment of {0} TRY. The credit is in your account.,Vastaanotimme maksusi {0} TRY. Hyvitys on tililläsi.,press_tr,needs_review
+One card payment through iyzico. The name is the iyzico conversationId.,Yksi korttimaksu iyzicon kautta. Nimi on iyzicon conversationId.,PTR Iyzico Payment Record,needs_review
+Team,Tiimi,PTR Iyzico Payment Record,needs_review
+Team that pays.,"Tiimi, joka maksaa.",PTR Iyzico Payment Record,needs_review
+Idempotency Key,Idempotenssiavain,PTR Iyzico Payment Record,needs_review
+Idempotency-Key of the checkout request. Unique together with the team.,Kassapyynnön Idempotency-Key. Yksilöllinen yhdessä tiimin kanssa.,PTR Iyzico Payment Record,needs_review
+Amount,Määrä,PTR Iyzico Payment Record,needs_review
+Amount requested at checkout.,Kassalla pyydetty määrä.,PTR Iyzico Payment Record,needs_review
+Currency,Valuutta,PTR Iyzico Payment Record,needs_review
+Currency of the payment. Only TRY is used.,Maksun valuutta. Käytetään vain TRY:tä.,PTR Iyzico Payment Record,needs_review
+Status,Tila,PTR Iyzico Payment Record,needs_review
+"Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.","Pending, kunnes iyzicon oma vastaus sanoo SUCCESS. Review tarkoittaa, että maksettu määrä ei täsmännyt tai tämä on toinen onnistunut maksu.",PTR Iyzico Payment Record,needs_review
+Token,Token,PTR Iyzico Payment Record,needs_review
+Checkout form token from iyzico. One payment record has one token.,Iyzicon kassalomakkeen token. Yhdellä maksutietueella on yksi token.,PTR Iyzico Payment Record,needs_review
+Payment Page URL,Maksusivun URL,PTR Iyzico Payment Record,needs_review
+Form Claim,Lomakkeen varaus,PTR Iyzico Payment Record,needs_review
+Random value of the one request that may ask iyzico for the checkout form now.,"Sen yhden pyynnön satunnaisarvo, joka saa nyt pyytää iyzicolta kassalomaketta.",PTR Iyzico Payment Record,needs_review
+Form Claim Until,Lomakkeen varaus asti,PTR Iyzico Payment Record,needs_review
+The form claim ends at this time. A request that died does not block the form longer.,Lomakkeen varaus päättyy tähän aikaan. Kuollut pyyntö ei estä lomaketta kauempaa.,PTR Iyzico Payment Record,needs_review
+iyzico payment page of this checkout form.,Tämän kassalomakkeen iyzicon maksusivu.,PTR Iyzico Payment Record,needs_review
+Payment ID,Maksun ID,PTR Iyzico Payment Record,needs_review
+iyzico payment identifier after a successful payment.,Iyzicon maksutunniste onnistuneen maksun jälkeen.,PTR Iyzico Payment Record,needs_review
+Transaction Amount,Tapahtuman määrä,PTR Iyzico Payment Record,needs_review
+"SA-11: amount of the charge, written once.","SA-11: veloituksen määrä, kirjoitetaan kerran.",PTR Iyzico Payment Record,needs_review
+Transaction Fee,Tapahtumamaksu,PTR Iyzico Payment Record,needs_review
+"SA-11: iyzico commission of the charge, written once.","SA-11: veloituksen iyzico-provisio, kirjoitetaan kerran.",PTR Iyzico Payment Record,needs_review
+Transaction Net,Tapahtuman netto,PTR Iyzico Payment Record,needs_review
+"SA-11: amount after the iyzico commission, written once.","SA-11: määrä iyzico-provision jälkeen, kirjoitetaan kerran.",PTR Iyzico Payment Record,needs_review
+Exchange Rate,Valuuttakurssi,PTR Iyzico Payment Record,needs_review
+"SA-11: rate to TRY, written once. It is 1 for TRY.","SA-11: kurssi TRY:ksi, kirjoitetaan kerran. TRY:lle se on 1.",PTR Iyzico Payment Record,needs_review
+Amount Paid,Maksettu määrä,PTR Iyzico Payment Record,needs_review
+"SA-11: amount iyzico reports as paid, written once.","SA-11: määrä, jonka iyzico ilmoittaa maksetuksi, kirjoitetaan kerran.",PTR Iyzico Payment Record,needs_review
+One signed iyzico notification. A repeated notification finds this record.,Yksi allekirjoitettu iyzico-ilmoitus. Toistettu ilmoitus löytää tämän tietueen.,PTR Iyzico Webhook Log,needs_review
+iyzi Reference Code,iyzin viitekoodi,PTR Iyzico Webhook Log,needs_review
+Identifier of the notification. The same notification comes with the same code.,Ilmoituksen tunniste. Sama ilmoitus tulee samalla koodilla.,PTR Iyzico Webhook Log,needs_review
+Event Type,Tapahtuman tyyppi,PTR Iyzico Webhook Log,needs_review
+iyziEventType of the notification.,Ilmoituksen iyziEventType.,PTR Iyzico Webhook Log,needs_review
+Token,Token,PTR Iyzico Webhook Log,needs_review
+Checkout form token in the notification.,Ilmoituksen kassalomakkeen token.,PTR Iyzico Webhook Log,needs_review
+Conversation ID,Keskustelun ID,PTR Iyzico Webhook Log,needs_review
+paymentConversationId in the notification. It is the payment record name.,Ilmoituksen paymentConversationId. Se on maksutietueen nimi.,PTR Iyzico Webhook Log,needs_review
+Status,Tila,PTR Iyzico Webhook Log,needs_review
+Status in the notification. The charge never trusts it alone.,Ilmoituksen tila. Veloitus ei koskaan luota siihen yksin.,PTR Iyzico Webhook Log,needs_review
+Processed,Käsitelty,PTR Iyzico Webhook Log,needs_review
+Set in the same transaction as the payment transition. A processed notification is not run again.,Asetetaan samassa tapahtumassa kuin maksun siirtymä. Käsiteltyä ilmoitusta ei ajeta uudelleen.,PTR Iyzico Webhook Log,needs_review
+Receive one signed iyzico payment notification.,Vastaanota yksi allekirjoitettu iyzico-maksuilmoitus.,press_tr.openapi,needs_review
+iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.,"Iyzico kutsuu tätä päätepistettä ilman istuntoa. Väärä tai puuttuva allekirjoitus ei muuta mitään. Sama ilmoitus käsitellään kerran. Veloitus tehdään vasta, kun iyzicon oma kysely sanoo SUCCESS odotetulla määrällä.",press_tr.openapi,needs_review
+"Notification processed, including a repeated notification.","Ilmoitus käsitelty, myös toistettu ilmoitus.",press_tr.openapi,needs_review
+The signature or the body is not valid.,Allekirjoitus tai sisältö ei kelpaa.,press_tr.openapi,needs_review
+The notification does not match a payment.,Ilmoitus ei vastaa maksua.,press_tr.openapi,needs_review
+Notification request limit reached.,Ilmoituspyyntöjen raja saavutettu.,press_tr.openapi,needs_review
+"Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",Korttimaksua ei ole määritetty tai iyzicon maksukysely ei ole käytettävissä. Iyzico lähettää ilmoituksen uudelleen.,press_tr.openapi,needs_review
+Your invoice is ready,Laskusi on valmis,press_tr.email,needs_review
+We could not take your payment,Emme voineet veloittaa maksuasi,press_tr.email,needs_review
+Your sites have been stopped,Sivustosi on pysäytetty,press_tr.email,needs_review
+Your site will be archived,Sivustosi arkistoidaan,press_tr.email,needs_review
+Your trial has ended,Kokeilusi on päättynyt,press_tr.email,needs_review
+Update your card details,Päivitä korttitietosi,press_tr.email,needs_review
+You have been invited to a team,Sinut on kutsuttu tiimiin,press_tr.email,needs_review
+You get this e-mail because you have a corecore account.,"Saat tämän sähköpostin, koska sinulla on corecore-tili.",press_tr.email,needs_review
+Invoice number,Laskun numero,press_tr.email,needs_review
+Amount,Määrä,press_tr.email,needs_review
+Open billing,Avaa laskutus,press_tr.email,needs_review
+Card ending in,Kortin loppuosa,press_tr.email,needs_review
+These sites may be stopped if the payment is not made:,"Nämä sivustot voidaan pysäyttää, jos maksua ei suoriteta:",press_tr.email,needs_review
+Pay now,Maksa nyt,press_tr.email,needs_review
+Update payment details,Päivitä maksutiedot,press_tr.email,needs_review
+We stopped these sites because a payment is overdue:,"Pysäytimme nämä sivustot, koska maksu on myöhässä:",press_tr.email,needs_review
+Pay the open invoice to start the sites again.,Maksa avoin lasku käynnistääksesi sivustot uudelleen.,press_tr.email,needs_review
+Site,Sivusto,press_tr.email,needs_review
+Days left before archiving,Päiviä jäljellä ennen arkistointia,press_tr.email,needs_review
+Start the site again before this date to keep it.,Käynnistä sivusto uudelleen ennen tätä päivämäärää säilyttääksesi sen.,press_tr.email,needs_review
+We could not charge your card.,Emme voineet veloittaa korttiasi.,press_tr.email,needs_review
+Invited by,Kutsuja,press_tr.email,needs_review
+Accept the invitation,Hyväksy kutsu,press_tr.email,needs_review
+Turkey already has a different localization app.,Turkilla on jo toinen lokalisointisovellus.,press_tr,needs_review
+Apply the managed panel settings.,Ota hallitut paneeliasetukset käyttöön.,press_tr.openapi,needs_review
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,System Manager ottaa käyttöön paketoidut oletukset ja valinnaiset yksityiset asetukset. Palvelin lukee yksityisen tiedoston vain sivuston määrityksen panel_settings_path kautta. Toiminto ei ota pyyntöparametreja.,press_tr.openapi,needs_review
+Whether any managed settings changed.,Muuttuivatko hallitut asetukset.,press_tr.openapi,needs_review
+The caller does not have permission to apply panel settings.,Kutsujalla ei ole oikeutta ottaa paneeliasetuksia käyttöön.,press_tr.openapi,needs_review
+Press MCP is not enabled.,Press MCP ei ole käytössä.,press_tr,needs_review
+Only the MCP service account may use this server.,Vain MCP-palvelutili saa käyttää tätä palvelinta.,press_tr,needs_review
+The MCP service account is disabled.,MCP-palvelutili on poistettu käytöstä.,press_tr,needs_review
+The MCP service account must be a System User.,MCP-palvelutilin on oltava System User.,press_tr,needs_review
+The MCP service account needs the System Manager role.,MCP-palvelutili tarvitsee System Manager -roolin.,press_tr,needs_review
+This network may not use the MCP server.,Tämä verkko ei saa käyttää MCP-palvelinta.,press_tr,needs_review
+The MCP service account may not see this team.,MCP-palvelutili ei saa nähdä tätä tiimiä.,press_tr,needs_review
+Enter a valid record name.,Anna kelvollinen tietueen nimi.,press_tr,needs_review
+{0} {1} was not found.,{0} {1} ei löytynyt.,press_tr,needs_review
+The plan does not belong to this app.,Paketti ei kuulu tälle sovellukselle.,press_tr,needs_review
+The subscription is not for a Marketplace app.,Tilaus ei koske Marketplace-sovellusta.,press_tr,needs_review
+The plan is disabled.,Paketti on poistettu käytöstä.,press_tr,needs_review
+The app is not published.,Sovellusta ei ole julkaistu.,press_tr,needs_review
+The subscription is disabled.,Tilaus on poistettu käytöstä.,press_tr,needs_review
+MCP call history rows cannot be edited.,MCP-kutsuhistorian rivejä ei voi muokata.,press_tr,needs_review
+MCP call history rows cannot be deleted.,MCP-kutsuhistorian rivejä ei voi poistaa.,press_tr,needs_review
+History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,press_tr MCP -palvelimen kutsujen historia. Jokainen työkalukutsu ja jokainen hylätty pyyntö lisää yhden rivin. Rivejä ei koskaan muokata.,PTR MCP Call,needs_review
+Tool,Työkalu,PTR MCP Call,needs_review
+Name of the MCP tool. A refused request is written as handler.,MCP-työkalun nimi. Hylätty pyyntö kirjoitetaan nimellä handler.,PTR MCP Call,needs_review
+Status,Tila,PTR MCP Call,needs_review
+Preview: nothing changed. Done: the tool ran. Failed: the tool raised an error. Refused: the request was not allowed.,Preview: mitään ei muuttunut. Done: työkalu suoritettiin. Failed: työkalu aiheutti virheen. Refused: pyyntöä ei sallittu.,PTR MCP Call,needs_review
+User,Käyttäjä,PTR MCP Call,needs_review
+Account that sent the request. Empty when a customer account was refused.,"Tili, joka lähetti pyynnön. Tyhjä, kun asiakastili hylättiin.",PTR MCP Call,needs_review
+Request IP,Pyynnön IP,PTR MCP Call,needs_review
+Address the request came from. Empty when a customer account was refused.,"Osoite, josta pyyntö tuli. Tyhjä, kun asiakastili hylättiin.",PTR MCP Call,needs_review
+Arguments,Argumentit,PTR MCP Call,needs_review
+"Tool arguments as JSON, cut at 2000 characters.","Työkalun argumentit JSONina, katkaistu 2000 merkkiin.",PTR MCP Call,needs_review
+Error,Virhe,PTR MCP Call,needs_review
+Error or refusal reason. Empty when the call succeeded.,"Virhe tai hylkäyksen syy. Tyhjä, kun kutsu onnistui.",PTR MCP Call,needs_review
+Commercial MCP server of press_tr.,press_tr:n kaupallinen MCP-palvelin.,press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP -palvelin, jossa on yksitoista työkalua sovelluksille, paketeille, laskuille ja agenttitöille. Vain määritetty palvelutili saa kutsua sitä, ja vain sallitusta verkosta. Työkalu, joka muuttaa sivustoa tai laskutusta, palauttaa vain esikatselun, ellei confirm ole true. Jokainen kutsu ja jokainen hylätty pyyntö kirjoitetaan PTR MCP Call -historiaan.",press_tr.openapi,needs_review
+A JSON-RPC 2.0 MCP request.,JSON-RPC 2.0 MCP -pyyntö.,press_tr.openapi,needs_review
+The JSON-RPC result of the MCP request.,MCP-pyynnön JSON-RPC-tulos.,press_tr.openapi,needs_review
+"Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP on pois päältä, kutsuja ei ole palvelutili tai verkko ei ole sallittu.",press_tr.openapi,needs_review
+Guest access is denied.,Vierailijan pääsy evätty.,press_tr.openapi,needs_review
+"The API key and secret of the separate MCP service account, sent as a Frappe token.","Erillisen MCP-palvelutilin API-avain ja salaisuus, lähetetään Frappe-tokenina.",press_tr.openapi,needs_review
+Enter a price with at most two decimal places.,"Anna hinta, jossa on enintään kaksi desimaalia.",press_tr,needs_review
+Create a new plan to change its price.,Luo uusi paketti muuttaaksesi sen hintaa.,press_tr,needs_review
+You cannot change the price start date.,Et voi muuttaa hinnan alkamispäivää.,press_tr,needs_review
+You can enable the plan when its price starts.,"Voit ottaa paketin käyttöön, kun sen hinta alkaa.",press_tr,needs_review
+Set a Turkish lira price for this paid plan.,Aseta tälle maksulliselle paketille hinta Turkin liiroina.,press_tr,needs_review
+Enter valid plan names.,Anna kelvolliset pakettien nimet.,press_tr,needs_review
+Enter a valid price start date.,Anna kelvollinen hinnan alkamispäivä.,press_tr,needs_review
+Choose a start date at least 30 days from today.,"Valitse alkamispäivä, joka on vähintään 30 päivää tästä päivästä.",press_tr,needs_review
+Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.,Anna maksulliselle paketille USD-vastine. Käytä nollaa molemmille hinnoille ilmaisessa paketissa.,press_tr,needs_review
+Enter a price that differs from the current price.,"Anna hinta, joka eroaa nykyisestä hinnasta.",press_tr,needs_review
+Site plan price change,Sivustopaketin hinnanmuutos,press_tr,needs_review
+Site Plan Price Change,Sivustopaketin hinnanmuutos,Press Notification,needs_review
+The new plan price is {0} TRY from {1}.,Paketin uusi hinta on {0} TRY alkaen {1}.,press_tr,needs_review
+Price (TRY),Hinta (TRY),Site Plan,needs_review
+Price Start Date,Hinnan alkamispäivä,Site Plan,needs_review
+Plan price in Turkish lira.,Paketin hinta Turkin liiroina.,Site Plan,needs_review
+First date when the revised price can be enabled.,"Ensimmäinen päivämäärä, jona tarkistetun hinnan voi ottaa käyttöön.",Site Plan,needs_review
+You can assign the plan when its price starts.,"Voit määrittää paketin, kun sen hinta alkaa.",press_tr,needs_review
+Add an email address for each subscriber team before changing the price.,Lisää jokaiselle tilaajatiimille sähköpostiosoite ennen hinnan muuttamista.,press_tr,needs_review
+Previous Plan,Edellinen paketti,Site Plan,needs_review
+You cannot change the previous plan.,Et voi muuttaa edellistä pakettia.,press_tr,needs_review
+Site plans only support Turkish lira. The team has no currency.,Sivustopaketit tukevat vain Turkin liiraa. Tiimillä ei ole valuuttaa.,press_tr,needs_review
+Site plans only support Turkish lira. The team currency is {0}.,Sivustopaketit tukevat vain Turkin liiraa. Tiimin valuutta on {0}.,press_tr,needs_review
+Copy a Site Plan with a new Turkish lira price.,Kopioi Site Plan uudella hinnalla Turkin liiroina.,press_tr.openapi,needs_review
+Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.,Vaatii System Managerin ja Site Plan -luontioikeuden. Luo käytöstä poistetun seuraajan ja tallentaa ilmoituksen jokaiselle aktiiviselle tilaajatiimille samassa tapahtumassa. Jokaisella tiimillä on oltava sähköpostiosoite. Sähköposti jonotetaan tapahtumassa ja lähetetään commitin jälkeen. Voimaantulopäivän on oltava vähintään 30 kalenteripäivää sivuston päivästä.,press_tr.openapi,needs_review
+The new Site Plan name.,Uuden Site Planin nimi.,press_tr.openapi,needs_review
+The caller cannot create a price revision.,Kutsuja ei voi luoda hintatarkistusta.,press_tr.openapi,needs_review
+"Invalid plan name, price, or effective date, or a subscriber team has no email address.","Virheellinen paketin nimi, hinta tai voimaantulopäivä tai tilaajatiimillä ei ole sähköpostiosoitetta.",press_tr.openapi,needs_review
+List the panel site plans with Turkish lira prices.,Luettele paneelin sivustopaketit Turkin liiran hinnoilla.,press_tr.openapi,needs_review
+Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,"Kääree Press-funktion press.api.site.get_site_plans. override_whitelisted_methods-koukku ohjaa x-frappe-original-otsikon Press-osoitteen tähän funktioon. Jokainen paketti saa valuutan TRY ja Site Planin price_try-arvon. Press päättää, kuka saa kutsua alkuperäistä funktiota. Tämä päätepiste ei lisää pääsysääntöä eikä muuta tietueita.",press_tr.openapi,needs_review
+The Press plan list with Turkish lira prices.,Pressin pakettiluettelo Turkin liiran hinnoilla.,press_tr.openapi,needs_review
+List the panel site plans with Turkish lira prices by POST.,Luettele paneelin sivustopaketit Turkin liiran hinnoilla POSTilla.,press_tr.openapi,needs_review
+Same response as the GET operation. Press clients may call the original address by POST.,Sama vastaus kuin GET-toiminnossa. Press-asiakkaat voivat kutsua alkuperäistä osoitetta POSTilla.,press_tr.openapi,needs_review
+The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Pressin pakettiluettelo Turkin liiran hinnoilla. Muoto on sama kuin GET-vastauksessa.,press_tr.openapi,needs_review
+The caller is not signed in to Press.,Kutsuja ei ole kirjautunut Pressiin.,press_tr.openapi,needs_review
+The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,Arvo {0} alkaa merkillä -. Varmuuskopiotyökalu lukee tällaisen arvon valitsimena. Luo uusi avain.,press_tr,needs_review
+You cannot open this page,Et voi avata tätä sivua,press_tr,needs_review
+You do not have permission to see this page. Sign in with the right account and try again.,Sinulla ei ole lupaa nähdä tätä sivua. Kirjaudu sisään oikealla tilillä ja yritä uudelleen.,press_tr,needs_review
+Page not found,Sivua ei löytynyt,press_tr,needs_review
+This address has no page. Check the address and try again.,Tällä osoitteella ei ole sivua. Tarkista osoite ja yritä uudelleen.,press_tr,needs_review
+Something went wrong,Jokin meni pieleen,press_tr,needs_review
+The page could not be shown. Try again later.,Sivua ei voitu näyttää. Yritä myöhemmin uudelleen.,press_tr,needs_review
+Message,Viesti,press_tr,needs_review
+This invitation link cannot be used.,Tätä kutsulinkkiä ei voi käyttää.,press_tr,needs_review
+"A single-use invitation link to one team for one email address (CC-08). It keeps the SHA-256 digest of the link key, never the key.","Kertakäyttöinen kutsulinkki yhteen tiimiin yhdelle sähköpostiosoitteelle (CC-08). Se säilyttää linkin avaimen SHA-256-tiivisteen, ei koskaan avainta.",PTR Team Invitation,needs_review
+Team,Tiimi,PTR Team Invitation,needs_review
+Team that the invited person joins.,"Tiimi, johon kutsuttu henkilö liittyy.",PTR Team Invitation,needs_review
+Email,Sähköposti,PTR Team Invitation,needs_review
+Invited email address in lower case. Only a signed-in user with this verified address can use the link.,"Kutsuttu sähköpostiosoite pienillä kirjaimilla. Vain sisäänkirjautunut käyttäjä, jolla on tämä vahvistettu osoite, voi käyttää linkkiä.",PTR Team Invitation,needs_review
+Key Digest,Avaimen tiiviste,PTR Team Invitation,needs_review
+SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.,Linkin avaimen SHA-256-tiiviste. Avain näytetään vain kerran kutsun tehneelle henkilölle.,PTR Team Invitation,needs_review
+Status,Tila,PTR Team Invitation,needs_review
+Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.,"Pending, kunnes kutsuttu henkilö liittyy tiimiin. Used jäsenyyden luomisen jälkeen. Cancelled, kun tiimin ylläpitäjä peruuttaa sen. Käytetty tai peruutettu kutsu ei lisää jäsentä.",PTR Team Invitation,needs_review
+Cancelled By,Peruuttaja,PTR Team Invitation,needs_review
+Team owner or team admin who cancelled this invitation.,"Tiimin omistaja tai tiimin ylläpitäjä, joka peruutti tämän kutsun.",PTR Team Invitation,needs_review
+Cancelled At,Peruutettu,PTR Team Invitation,needs_review
+Time when the invitation was cancelled.,"Aika, jolloin kutsu peruutettiin.",PTR Team Invitation,needs_review
+This invitation cannot be cancelled.,Tätä kutsua ei voi peruuttaa.,press_tr,needs_review
+Show the invitations of your own team.,Näytä oman tiimisi kutsut.,press_tr.openapi,needs_review
+"The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.","Tiimin omistaja tai tiimin ylläpitäjä lukee istuntotiimin kutsut (CC-32). Jokaisella rivillä on kutsun ID, osoite, tila ja luontiaika. Vastaus ei sisällä linkin avainta eikä avaimen tiivistettä. Press palauttaa uusimmat 100 riviä. Yksi käyttäjä voi lukea luettelon 120 kertaa 3600 sekunnissa.",press_tr.openapi,needs_review
+"The invitations of the session team, newest first.","Istuntotiimin kutsut, uusin ensin.",press_tr.openapi,needs_review
+The user reached the invitation list limit.,Käyttäjä saavutti kutsuluettelon rajan.,press_tr.openapi,needs_review
+Cancel a pending invitation of your own team.,Peruuta oman tiimisi odottava kutsu.,press_tr.openapi,needs_review
+"The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.","Tiimin omistaja tai tiimin ylläpitäjä valitsee yhden istuntotiimin kutsun ja peruuttaa sen (CC-32). Press lukitsee rivin ja merkitsee sen peruutetuksi. Press tallentaa myös, kuka sen peruutti ja milloin. Peruutettu linkki ei lisää jäsentä. Muut kutsut ja nykyiset jäsenet eivät muutu. Tuntematon, käytetty, peruutettu tai vieraan tiimin kutsu saa saman 403-vastauksen. Yksi käyttäjä voi peruuttaa 20 kertaa 3600 sekunnissa.",press_tr.openapi,needs_review
+The invitation is cancelled. Its link no longer opens a membership.,Kutsu on peruutettu. Sen linkki ei enää avaa jäsenyyttä.,press_tr.openapi,needs_review
+"The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.","Kutsua ei voi peruuttaa. Se on tuntematon, käytetty, jo peruutettu tai kuuluu toiselle tiimille.",press_tr.openapi,needs_review
+The user reached the invitation limit. Press cancelled nothing.,Käyttäjä saavutti kutsurajan. Press ei peruuttanut mitään.,press_tr.openapi,needs_review
+Used By,Käyttäjä,PTR Team Invitation,needs_review
+User who joined the team with this invitation.,"Käyttäjä, joka liittyi tiimiin tällä kutsulla.",PTR Team Invitation,needs_review
+Used At,Käytetty,PTR Team Invitation,needs_review
+Time when the invited person joined the team.,"Aika, jolloin kutsuttu henkilö liittyi tiimiin.",PTR Team Invitation,needs_review
+Make a single-use invitation link to your own team.,Tee kertakäyttöinen kutsulinkki omaan tiimiisi.,press_tr.openapi,needs_review
+"The team owner or a team admin invites one email address (CC-08). Press stores the team, the address and the SHA-256 digest of the link key. The answer shows the key once. Press cannot show it again. A disposable email address is rejected. One user may make 20 invitations in 3600 seconds.","Tiimin omistaja tai tiimin ylläpitäjä kutsuu yhden sähköpostiosoitteen (CC-08). Press tallentaa tiimin, osoitteen ja linkin avaimen SHA-256-tiivisteen. Vastaus näyttää avaimen kerran. Press ei voi näyttää sitä uudelleen. Kertakäyttöinen sähköpostiosoite hylätään. Yksi käyttäjä voi tehdä 20 kutsua 3600 sekunnissa.",press_tr.openapi,needs_review
+"The key of the invitation link. Only the invited address can use it, and only once.","Kutsulinkin avain. Vain kutsuttu osoite voi käyttää sitä, ja vain kerran.",press_tr.openapi,needs_review
+The user reached the invitation limit. Press made no invitation.,Käyttäjä saavutti kutsurajan. Press ei tehnyt kutsua.,press_tr.openapi,needs_review
+Join a team with a single-use invitation link.,Liity tiimiin kertakäyttöisellä kutsulinkillä.,press_tr.openapi,needs_review
+"The signed-in person opens the invitation link (CC-08). Press checks that the invitation is unused and that the verified email of the session user is the invited address. Press adds the person to the invited team and marks the invitation as used in the same transaction. A wrong address, an unknown key or a second use adds no member and gets the same 403 answer. One user may try 20 keys in 3600 seconds.","Sisäänkirjautunut henkilö avaa kutsulinkin (CC-08). Press tarkistaa, että kutsu on käyttämätön ja että istuntokäyttäjän vahvistettu sähköposti on kutsuttu osoite. Press lisää henkilön kutsuttuun tiimiin ja merkitsee kutsun käytetyksi samassa tapahtumassa. Väärä osoite, tuntematon avain tai toinen käyttökerta ei lisää jäsentä ja saa saman 403-vastauksen. Yksi käyttäjä voi yrittää 20 avainta 3600 sekunnissa.",press_tr.openapi,needs_review
+The person is a member of the invited team. The invitation is used.,Henkilö on kutsutun tiimin jäsen. Kutsu on käytetty.,press_tr.openapi,needs_review
+"The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.","Kutsua ei voi käyttää. Se on tuntematon tai käytetty, tai istuntokäyttäjällä ei ole vahvistettua kutsuttua osoitetta.",press_tr.openapi,needs_review
+The user reached the invitation key limit. Press added no member.,Käyttäjä saavutti kutsuavainten rajan. Press ei lisännyt jäsentä.,press_tr.openapi,needs_review
+Open one company site for one setup request of your team.,Avaa yksi yhtiön sivusto tiimisi yhtä asetuspyyntöä varten.,press_tr.openapi,needs_review
+The site of this request number. replayed is true when an earlier request opened the site.,"Tämän pyyntönumeron sivusto. replayed on true, kun aiempi pyyntö avasi sivuston.",press_tr.openapi,needs_review
+The Idempotency-Key header is missing or is not a lowercase UUID 4.,Idempotency-Key-otsikko puuttuu tai ei ole pienaakkosinen UUID 4.,press_tr.openapi,needs_review
+The first request with this number still runs. Ask again with the same number after 2 seconds.,Ensimmäinen tällä numerolla tehty pyyntö on vielä käynnissä. Kysy uudelleen samalla numerolla 2 sekunnin kuluttua.,press_tr.openapi,needs_review
+The company name is empty or longer than 140 characters.,Yhtiön nimi on tyhjä tai pidempi kuin 140 merkkiä.,press_tr.openapi,needs_review
+The same request number came with another company name. Press opened no site.,Sama pyyntönumero tuli eri yhtiön nimellä. Press ei avannut sivustoa.,press_tr.openapi,needs_review
+The company site setup is not configured.,Yhtiön sivuston asetusta ei ole määritetty.,press_tr.openapi,needs_review
+Show the setup steps of one setup request of your team.,Näytä tiimisi yhden asetuspyynnön asetusvaiheet.,press_tr.openapi,needs_review
+"CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.","CC-70. Tiimin omistaja tai tiimin ylläpitäjä lähettää aiemman asetuspyynnön pyyntönumeron. Press palauttaa viimeisen onnistuneen vaiheen ja nykyisen vaiheen. Sivuston nimi tulee vasta asetuksen valmistuttua. Toisen tiimin numero saa saman 404-vastauksen kuin tuntematon numero, joten asetuksen tietoja ei paljasteta. Päätepiste ei muuta tietueita.",press_tr.openapi,needs_review
+"The steps of this request. step is the number of current_step, from 1 to step_count.","Tämän pyynnön vaiheet. step on current_step-arvon numero, 1:stä step_count-arvoon.",press_tr.openapi,needs_review
+Only when status is Done.,Vain kun tila on Done.,press_tr.openapi,needs_review
+A human Press session of the team owner or a team admin is required. Other query fields are refused too.,Tiimin omistajan tai tiimin ylläpitäjän ihmisen Press-istunto vaaditaan. Myös muut kyselykentät hylätään.,press_tr.openapi,needs_review
+The team has no setup request with this number. A number of another team gets the same answer.,Tiimillä ei ole asetuspyyntöä tällä numerolla. Toisen tiimin numero saa saman vastauksen.,press_tr.openapi,needs_review
+Processing,Käsitellään,press_tr,needs_review
+Company site setup is not configured.,Yhtiön sivuston asetusta ei ole määritetty.,press_tr,needs_review
+Enter the company name.,Anna yhtiön nimi.,press_tr,needs_review
+One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.,Yhden tiimin yksi yhtiön sivuston asetuspyyntö (CC-04). Toistettu pyyntö löytää tämän tietueen ja saa saman sivuston.,PTR Site Setup Request,needs_review
+Team,Tiimi,PTR Site Setup Request,needs_review
+Team that sent the setup request. The request number is valid only together with this team.,"Tiimi, joka lähetti asetuspyynnön. Pyyntönumero on voimassa vain yhdessä tämän tiimin kanssa.",PTR Site Setup Request,needs_review
+Request ID,Pyynnön ID,PTR Site Setup Request,needs_review
+Request number from the Idempotency-Key header. A lowercase UUID 4.,Pyyntönumero Idempotency-Key-otsikosta. Pienaakkosinen UUID 4.,PTR Site Setup Request,needs_review
+Company Name,Yhtiön nimi,PTR Site Setup Request,needs_review
+Company name of the first request. The same number with another name is refused.,Ensimmäisen pyynnön yhtiön nimi. Sama numero eri nimellä hylätään.,PTR Site Setup Request,needs_review
+Status,Tila,PTR Site Setup Request,needs_review
+Last Step,Viimeinen vaihe,PTR Site Setup Request,needs_review
+Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,Viimeisin onnistunut asetusvaihe (CC-70). Tiimin omistaja näkee sen edistymispäätepisteen kautta.,PTR Site Setup Request,needs_review
+Attempt ID,Yrityksen ID,PTR Site Setup Request,needs_review
+Token of the request that holds the setup now. Only this request may finish it.,"Sen pyynnön token, jolla asetus on nyt. Vain tämä pyyntö saa viimeistellä sen.",PTR Site Setup Request,needs_review
+Lock Expires At,Lukitus vanhenee,PTR Site Setup Request,needs_review
+After this time another request may take over a setup that stopped midway.,"Tämän ajan jälkeen toinen pyyntö voi ottaa haltuunsa asetuksen, joka pysähtyi kesken.",PTR Site Setup Request,needs_review
+Site,Sivusto,PTR Site Setup Request,needs_review
+Another request is opening this site. Try again.,Toinen pyyntö avaa tätä sivustoa. Yritä uudelleen.,press_tr,needs_review
+Only the owner of this site's company can become its first admin.,Vain tämän sivuston yhtiön omistaja voi tulla sen ensimmäiseksi ylläpitäjäksi.,press_tr,needs_review
+You do not have permission to write panel settings.,Sinulla ei ole oikeutta kirjoittaa paneeliasetuksia.,press_tr,needs_review
+Row {0}: Hour must be between 0 and 23,Rivi {0}: Tunnin on oltava välillä 0 ja 23,press_tr,needs_review
+Row {0}: Select at least one day for {1},Rivi {0}: Valitse vähintään yksi päivä kohteelle {1},press_tr,needs_review
+Row {0}: {1} already has a schedule at hour {2},Rivi {0}: Kohteella {1} on jo aikataulu tunnille {2},press_tr,needs_review
+The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.,Sivustolla {0} ei ole kelvollista backup_encryption_key-avainta. Lisää avain ensin sivuston määritykseen.,press_tr,needs_review
+This backup cannot be opened with the key of this site. Choose the site that made the backup.,"Tätä varmuuskopiota ei voi avata tämän sivuston avaimella. Valitse sivusto, joka teki varmuuskopion.",press_tr,needs_review
+Request Saved,Pyyntö tallennettu,press_tr,needs_review
+Site Ordered,Sivusto tilattu,press_tr,needs_review
+Setup Finished,Asetus valmis,press_tr,needs_review
+Settings Queued,Asetukset jonossa,press_tr,needs_review
+The site settings could not be written. Contact support.,Sivuston asetuksia ei voitu kirjoittaa. Ota yhteyttä tukeen.,press_tr,needs_review
+This setup request was not found.,Tätä asetuspyyntöä ei löytynyt.,press_tr,needs_review
+We received your payment of {0} TRY. Your plan is active for one month.,Vastaanotimme maksusi {0} TRY. Pakettisi on aktiivinen yhden kuukauden ajan.,press_tr,needs_review
+This plan cannot be paid online.,Tätä pakettia ei voi maksaa verkossa.,press_tr,needs_review
+Plan,Paketti,PTR Iyzico Payment Record,needs_review
+Plan this payment buys. Empty for a credit payment.,"Paketti, jonka tämä maksu ostaa. Tyhjä hyvitysmaksussa.",PTR Iyzico Payment Record,needs_review
+One paid plan period of a team. One payment gives one period.,Tiimin yksi maksullinen pakettijakso. Yksi maksu antaa yhden jakson.,PTR Subscription Period,needs_review
+Team,Tiimi,PTR Subscription Period,needs_review
+Team whose plan is active in this period.,"Tiimi, jonka paketti on aktiivinen tässä jaksossa.",PTR Subscription Period,needs_review
+Plan,Paketti,PTR Subscription Period,needs_review
+Plan that is active in this period.,"Paketti, joka on aktiivinen tässä jaksossa.",PTR Subscription Period,needs_review
+Payment Record,Maksutietue,PTR Subscription Period,needs_review
+Payment that bought this period. One payment gives one period.,"Maksu, joka osti tämän jakson. Yksi maksu antaa yhden jakson.",PTR Subscription Period,needs_review
+Payment ID,Maksun ID,PTR Subscription Period,needs_review
+iyzico transaction identifier of the payment. It is unique.,Maksun iyzico-tapahtumatunniste. Se on yksilöllinen.,PTR Subscription Period,needs_review
+Period Start,Jakson alku,PTR Subscription Period,needs_review
+First day of the period.,Jakson ensimmäinen päivä.,PTR Subscription Period,needs_review
+Period End,Jakson loppu,PTR Subscription Period,needs_review
+Last day of the period.,Jakson viimeinen päivä.,PTR Subscription Period,needs_review
+This share link is no longer valid.,Tämä jakolinkki ei ole enää voimassa.,press_tr,needs_review
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.","Idempotency-Key-otsikko kantaa pyyntönumeroa (CC-04, contracts/idempotency.md). Press kirjoittaa numeron tiimin ja yhtiön nimen kanssa ennen sivuston avaamista. Toistettu pyyntö palauttaa ensimmäisen sivuston eikä avaa toista sivustoa. Pyyntö, joka tulee ensimmäisen ollessa käynnissä, odottaa ensimmäistä sivustoa. Asetuksessa on kaksi vaihetta: sivusto ja alkuasetukset (CC-71). Kun asetusvaihe epäonnistui, toistettu pyyntö ajaa vain sen vaiheen. Press vain jonottaa asetustyön (CC-P189). Vastauksen tila pysyy Processing, kunnes sivusto on Active ja asetustyö onnistui. Sitten tila muuttuu Done. Epäonnistunut asetustyö tekee tilaksi Failed.",press_tr.openapi,needs_review
+Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).,"Processing, kun asetus on käynnissä. Done, kun sivusto on Active ja sen asetustyö onnistui. Failed, kun asetustyö epäonnistui (CC-P189).",PTR Site Setup Request,needs_review
+"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Sivusto, jonka asetuspalvelu avasi tälle pyynnölle. Asetetaan, kun sivustovaihe päättyy, joten uudelleenyritys ajaa vain asetusvaiheen (CC-71).",PTR Site Setup Request,needs_review
+Last Paid Day,Viimeinen maksettu päivä,Subscription,needs_review
+Stop an app subscription after the last day of the current invoice.,Pysäytä sovellustilaus nykyisen laskun viimeisen päivän jälkeen.,press_tr.openapi,needs_review
+The team owner or administrator can stop renewal. Repeated requests keep the same end date.,Tiimin omistaja tai ylläpitäjä voi pysäyttää uusiutumisen. Toistetut pyynnöt säilyttävät saman päättymispäivän.,press_tr.openapi,needs_review
+The team keeps paid access through the returned date in Türkiye.,Tiimi säilyttää maksullisen pääsyn palautettuun päivämäärään asti Turkin ajassa.,press_tr.openapi,needs_review
+The caller cannot manage this subscription or there is no active billing period.,Kutsuja ei voi hallita tätä tilausta tai aktiivista laskutusjaksoa ei ole.,press_tr.openapi,needs_review
+Read the app plan over the private tenant connection.,Lue sovelluspaketti yksityisen vuokraajayhteyden yli.,press_tr.openapi,needs_review
+Press checks the app subscription key before returning the paid access deadline.,Press tarkistaa sovellustilauksen avaimen ennen maksullisen pääsyn määräajan palauttamista.,press_tr.openapi,needs_review
+"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.","Press palauttaa sivuston, sovelluksen, paketin ja käyttöönottolipun. Pysäytetyn uusiutumisen osalta access_ends_at on poissulkeva Unix-aikaleima sekunteina. Kun tiimin maksullinen PTR Subscription Period kattaa tämän päivän, uusin tällainen jakso ratkaisee vastauksen (CC-P174). Silloin plan on maksullinen paketti, enabled on 1, period_end on viimeinen maksettu päivä ISO-päivämääränä ja access_ends_at on seuraavan päivän alku ajassa Europe/Istanbul.",press_tr.openapi,needs_review
+Press did not accept the subscription key.,Press ei hyväksynyt tilauksen avainta.,press_tr.openapi,needs_review
+Team,Tiimi,PTR Retention Record,needs_review
+Company that owns this record. The cleanup of one company never touches another company's records.,"Yhtiö, joka omistaa tämän tietueen. Yhden yhtiön siivous ei koskaan koske toisen yhtiön tietueita.",PTR Retention Record,needs_review
+Deletion Status,Poiston tila,PTR Retention Record,needs_review
+Pending until the company approves the deletion. Approved after the company approved it.,"Pending, kunnes yhtiö hyväksyy poiston. Approved, kun yhtiö on hyväksynyt sen.",PTR Retention Record,needs_review
+Approved By,Hyväksyjä,PTR Retention Record,needs_review
+Person who approved the deletion for the company.,"Henkilö, joka hyväksyi poiston yhtiön puolesta.",PTR Retention Record,needs_review
+Approved At,Hyväksytty,PTR Retention Record,needs_review
+Time of the company approval.,Yhtiön hyväksynnän aika.,PTR Retention Record,needs_review
+Retain Until,Säilytä asti,PTR Retention Record,needs_review
+End of the retention period. The cleanup keeps the record until this time.,Säilytysajan loppu. Siivous säilyttää tietueen tähän aikaan asti.,PTR Retention Record,needs_review
+Choose the company whose records you want to clean.,"Valitse yhtiö, jonka tietueet haluat siivota.",press_tr,needs_review
+Remove a company's approved records whose retention period ended.,"Poista yhtiön hyväksytyt tietueet, joiden säilytysaika on päättynyt.",press_tr.openapi,needs_review
+Name of the company (Press Team) to clean.,Siivottavan yhtiön (Press Team) nimi.,press_tr.openapi,needs_review
+The company and the names of the removed records.,Yhtiö ja poistettujen tietueiden nimet.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance or has no write permission on the company.,Kutsuja ei voi ajaa System Managerin huoltoa tai hänellä ei ole kirjoitusoikeutta yhtiöön.,press_tr.openapi,needs_review
+The company name is missing.,Yhtiön nimi puuttuu.,press_tr.openapi,needs_review
+This organization is closed.,Tämä organisaatio on suljettu.,press_tr,needs_review
+Records the closure and retention of an organization.,Tallentaa organisaation sulkemisen ja säilytyksen.,PTR Organization Closure,needs_review
+Deletion Date,Poistopäivä,PTR Organization Closure,needs_review
+End of the retention period. Closure does not delete data.,Säilytysajan loppu. Sulkeminen ei poista tietoja.,PTR Organization Closure,needs_review
+Pending Backups,Odottavat varmuuskopiot,PTR Organization Closure,needs_review
+Sites awaiting offsite backup verification.,"Sivustot, jotka odottavat ulkoisen varmuuskopion vahvistusta.",PTR Organization Closure,needs_review
+Organization Closure Retention (Days),Organisaation sulkemisen säilytys (päivää),Press Settings,needs_review
+Set a positive closure retention period.,Aseta positiivinen sulkemisen säilytysaika.,press_tr,needs_review
+Team,Tiimi,PTR Organization Closure,needs_review
+Press team of the closed organization.,Suljetun organisaation Press-tiimi.,PTR Organization Closure,needs_review
+Organization ID,Organisaatiotunnus,PTR Organization Closure,needs_review
+Keycloak organization identifier sent with the closure event.,Sulkemistapahtuman mukana lähetetty Keycloak-organisaation tunniste.,PTR Organization Closure,needs_review
+Closed At,Suljettu,PTR Organization Closure,needs_review
+Time of the latest closure of the team.,Tiimin viimeisimmän sulkemisen aika.,PTR Organization Closure,needs_review
+Revoked Sessions,Peruutetut istunnot,PTR Organization Closure,needs_review
+Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,Sulkemisen peruuttamien Press-istuntojen määrä. Toistettu tapahtuma lisää peruuttamiensa istuntojen määrän.,PTR Organization Closure,needs_review
+Members With Another Open Organization,"Jäsenet, joilla on toinen avoin organisaatio",PTR Organization Closure,needs_review
+Number of members who kept their sessions because they belong to another open organization.,"Niiden jäsenten määrä, jotka säilyttivät istuntonsa, koska kuuluvat toiseen avoimeen organisaatioon.",PTR Organization Closure,needs_review
+Stop access for a closed Keycloak organization.,Pysäytä pääsy suljettuun Keycloak-organisaatioon.,press_tr.openapi,needs_review
+Keycloak organization identifier of the closed organization.,Suljetun organisaation Keycloak-organisaation tunniste.,press_tr.openapi,needs_review
+"The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","Organisaatio on suljettu, myös uudelleenyrityksessä. Tiimi on null ja closed on false, kun mikään tiimi ei vastaa organisaatiota.",press_tr.openapi,needs_review
+Press team of the closed organization.,Suljetun organisaation Press-tiimi.,press_tr.openapi,needs_review
+Name of the PTR Organization Closure record.,PTR Organization Closure -tietueen nimi.,press_tr.openapi,needs_review
+Press sessions revoked by this call.,Tämän kutsun peruuttamat Press-istunnot.,press_tr.openapi,needs_review
+Members who keep their session for another open team.,"Jäsenet, jotka säilyttävät istuntonsa toista avointa tiimiä varten.",press_tr.openapi,needs_review
+True when an earlier event already recorded this closure.,"Tosi, kun aiempi tapahtuma on jo tallentanut tämän sulkemisen.",press_tr.openapi,needs_review
+Service identity or organization identifier was rejected.,Palvelun identiteetti tai organisaation tunniste hylättiin.,press_tr.openapi,needs_review
+Another request is updating this organization. Retry the same request.,Toinen pyyntö päivittää tätä organisaatiota. Yritä samaa pyyntöä uudelleen.,press_tr.openapi,needs_review
+"One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.","Yksi poiston tulosmerkintä yhtiön historiassa (CC-47). Tallennetaan vain toiminnon numero, yhtiö, aika ja poistettujen tietueiden määrä.",PTR Deletion History,needs_review
+Team,Tiimi,PTR Deletion History,needs_review
+Company whose deletion history holds this entry. One company's history never shows another company's operations.,"Yhtiö, jonka poistohistoria sisältää tämän merkinnän. Yhden yhtiön historia ei koskaan näytä toisen yhtiön toimintoja.",PTR Deletion History,needs_review
+Operation ID,Toiminnon ID,PTR Deletion History,needs_review
+Identifier of the deletion operation. The same operation number is recorded once for one company.,Poistotoiminnon tunniste. Sama toiminnon numero tallennetaan kerran yhtä yhtiötä kohden.,PTR Deletion History,needs_review
+Deleted At,Poistettu,PTR Deletion History,needs_review
+Time when the deletion operation finished.,"Aika, jolloin poistotoiminto päättyi.",PTR Deletion History,needs_review
+Deleted Count,Poistettujen määrä,PTR Deletion History,needs_review
+Number of deleted records in this operation. Record contents are never stored.,Tässä toiminnossa poistettujen tietueiden määrä. Tietueiden sisältöä ei koskaan tallenneta.,PTR Deletion History,needs_review
+"Send a valid deletion outcome with operation ID, company, time and count.","Lähetä kelvollinen poiston tulos, jossa on toiminnon ID, yhtiö, aika ja määrä.",press_tr,needs_review
+The deletion outcome does not belong to the requested company.,Poiston tulos ei kuulu pyydetylle yhtiölle.,press_tr,needs_review
+Configure a deletion event source before syncing company history.,Määritä poistotapahtumien lähde ennen yhtiön historian synkronointia.,press_tr,needs_review
+This deletion operation number is already recorded with different details.,Tämä poistotoiminnon numero on jo tallennettu eri tiedoilla.,press_tr,needs_review
+Choose the company whose deletion history you want to access.,"Valitse yhtiö, jonka poistohistoriaan haluat päästä.",press_tr,needs_review
+You do not have permission to write company deletion history.,Sinulla ei ole oikeutta kirjoittaa yhtiön poistohistoriaa.,press_tr,needs_review
+You do not have permission to read company deletion history.,Sinulla ei ole oikeutta lukea yhtiön poistohistoriaa.,press_tr,needs_review
+Record one completed deletion outcome in a company's history.,Tallenna yksi valmistunut poiston tulos yhtiön historiaan.,press_tr.openapi,needs_review
+"A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.","System Manager tallentaa yhden yhtiön valmistuneen poiston tuloksen (CC-47). Palvelin lukee vain toiminnon numeron, yhtiön, valmistumisajan ja poistettujen tietueiden määrän. Ylimääräiset kentät ja tietueiden sisältö hylätään. Saman toiminnon numeron lähettäminen samoilla tiedoilla jättää yhden historiarivin ennalleen.",press_tr.openapi,needs_review
+Name of the company (Press Team) whose deletion history receives the entry.,"Sen yhtiön (Press Team) nimi, jonka poistohistoria vastaanottaa merkinnän.",press_tr.openapi,needs_review
+Raw deletion outcome event from the deletion source. Extra fields are ignored.,Raaka poiston tulostapahtuma poistolähteestä. Ylimääräiset kentät ohitetaan.,press_tr.openapi,needs_review
+"Sanitized history entry, creation flag and company total deleted count.","Puhdistettu historiamerkintä, luontilippu ja yhtiön poistettujen kokonaismäärä.",press_tr.openapi,needs_review
+"The caller lacks System Manager role, company write permission or history write permission.","Kutsujalla ei ole System Manager -roolia, yhtiön kirjoitusoikeutta tai historian kirjoitusoikeutta.",press_tr.openapi,needs_review
+The company name or the deletion outcome fields are missing or invalid.,Yhtiön nimi tai poiston tuloksen kentät puuttuvat tai ovat virheellisiä.,press_tr.openapi,needs_review
+The operation number is already recorded for this company with different details.,Toiminnon numero on jo tallennettu tälle yhtiölle eri tiedoilla.,press_tr.openapi,needs_review
+Sync completed deletion outcomes of one company from the event source.,Synkronoi yhden yhtiön valmistuneet poistojen tulokset tapahtumalähteestä.,press_tr.openapi,needs_review
+A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.,System Manager hakee yhden yhtiön valmistuneet poistojen tulokset Identity Synciltä ja tallentaa kunkin toiminnon numeron kerran tallentamatta tietueiden sisältöä.,press_tr.openapi,needs_review
+Recorded company deletion history entries and total deleted record count.,Tallennetut yhtiön poistohistorian merkinnät ja poistettujen tietueiden kokonaismäärä.,press_tr.openapi,needs_review
+The company name or an upstream deletion outcome is invalid.,Yhtiön nimi tai ylävirran poiston tulos on virheellinen.,press_tr.openapi,needs_review
+Identity Sync or Keycloak rejected the upstream outcome request.,Identity Sync tai Keycloak hylkäsi ylävirran tulospyynnön.,press_tr.openapi,needs_review
+The deletion service configuration is missing.,Poistopalvelun määritys puuttuu.,press_tr.openapi,needs_review
+Read the deletion count history of one company.,Lue yhden yhtiön poistomäärien historia.,press_tr.openapi,needs_review
+A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.,"System Manager, jolla on lukuoikeus yhtiöön ja PTR Deletion Historyyn, lukee yhtiön tallennetut poistomäärät ja poistettujen kokonaismäärän. Tietueiden sisältö ei koskaan näy.",press_tr.openapi,needs_review
+Name of the company (Press Team) whose deletion history is requested.,"Sen yhtiön (Press Team) nimi, jonka poistohistoriaa pyydetään.",press_tr.openapi,needs_review
+"The caller lacks System Manager role, company read permission or history read permission.","Kutsujalla ei ole System Manager -roolia, yhtiön lukuoikeutta tai historian lukuoikeutta.",press_tr.openapi,needs_review
+The company name is missing or blank.,Yhtiön nimi puuttuu tai on tyhjä.,press_tr.openapi,needs_review
+VAT,ALV,Invoice,needs_review
+VAT Rate,ALV-kanta,Invoice,needs_review
+VAT percentage used on this invoice. Zero when no VAT applies.,"Tässä laskussa käytetty ALV-prosentti. Nolla, kun ALV:tä ei sovelleta.",Invoice,needs_review
+VAT Percentage,ALV-prosentti,Press Settings,needs_review
+VAT percentage for Turkish lira invoices of teams in Türkiye.,ALV-prosentti Turkissa sijaitsevien tiimien Turkin liiran laskuille.,Press Settings,needs_review
+Set the VAT percentage in Press Settings.,Aseta ALV-prosentti Press Settingsissä.,press_tr,needs_review
+Settings Job,Asetustyö,PTR Site Setup Request,needs_review
+Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,"Agent Job, joka kirjoittaa sivuston alkuasetukset. Pyyntö päättyy, kun tämä työ päättyy (CC-P189).",PTR Site Setup Request,needs_review
+Done only after the site is Active and its settings job succeeded.,"Done vasta, kun sivusto on Active ja sen asetustyö onnistui.",press_tr.openapi,needs_review
+Only when status is Failed. A short message for the customer.,Vain kun tila on Failed. Lyhyt viesti asiakkaalle.,press_tr.openapi,needs_review
+Duplicate Of,Kaksoiskappale,PTR Iyzico Payment Record,needs_review
+"CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.","CC-P205: maksutietue, jolla on jo tämä conversationId. Asetetaan vain toiselle onnistuneelle maksulle, joka ei anna mitään.",PTR Iyzico Payment Record,needs_review
+Enter the age of the payments in whole minutes.,Anna maksujen ikä kokonaisina minuutteina.,press_tr,needs_review
+A second card payment came for payment {0}. Check payment {1} and refund it.,Maksulle {0} tuli toinen korttimaksu. Tarkista maksu {1} ja hyvitä se.,press_tr,needs_review
+Compare the waiting card payments with iyzico.,Vertaa odottavia korttimaksuja iyzicoon.,press_tr.openapi,needs_review
+"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","System Manager käynnistää tämän. Mikään aikataulu ei aja sitä. Press kysyy iyzicolta jokaisesta odottavasta maksusta, joka on annettua minuuttimäärää vanhempi, ja ratkaisee sen samalla tavalla kuin ilmoituksen. Saman maksun toinen maksettu lomake saa oman Review-tietueen, ei anna mitään, ja jokainen System Manager saa hälytyksen. Toinen ajo ei muuta tietueita.",press_tr.openapi,needs_review
+Only payments older than this many minutes are asked.,"Kysytään vain maksuista, jotka ovat tätä minuuttimäärää vanhempia.",press_tr.openapi,needs_review
+"Payment record names of this run, in the settled, failed, pending and review lists.","Tämän ajon maksutietueiden nimet settled-, failed-, pending- ja review-luetteloissa.",press_tr.openapi,needs_review
+The age is not a whole number of minutes.,Ikä ei ole kokonaisluku minuutteja.,press_tr.openapi,needs_review
+Start the card payment of one paid plan for your team.,Aloita tiimisi yhden maksullisen paketin korttimaksu.,press_tr.openapi,needs_review
+"The name of an open, paid self service Site Plan, for example press-tr-starter.","Avoimen, maksullisen itsepalvelu-Site Planin nimi, esimerkiksi press-tr-starter.",press_tr.openapi,needs_review
+"The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","Iyzicon ostaja-, osoite- ja paluukentät. Press säilyttää vain nämä neljä kenttää. Paluuosoitteen on oltava https-osoite paneelin isännällä. Ilman sitä Press käyttää paneelin osoitetta.",press_tr.openapi,needs_review
+Ignored. Press always uses the price of the Site Plan record.,Ohitetaan. Press käyttää aina Site Plan -tietueen hintaa.,press_tr.openapi,needs_review
+The iyzico payment form of this request number.,Tämän pyyntönumeron iyzico-maksulomake.,press_tr.openapi,needs_review
+The name of the payment record. get_checkout_status reads it.,Maksutietueen nimi. get_checkout_status lukee sen.,press_tr.openapi,needs_review
+The iyzico form token.,Iyzicon lomakkeen token.,press_tr.openapi,needs_review
+The iyzico page that asks for the card.,"Iyzicon sivu, joka pyytää korttia.",press_tr.openapi,needs_review
+Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Toinen samalla numerolla tehty pyyntö pyytää parhaillaan iyzicolta lomaketta. Lähetä sama numero uudelleen hieman myöhemmin.,press_tr.openapi,needs_review
+"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Pakettia ei voi maksaa verkossa, paluuosoite ei ole paneelissa tai sama numero lähetettiin eri paketilla.",press_tr.openapi,needs_review
+The user reached the payment start limit. Press opened no payment.,Käyttäjä saavutti maksun aloitusrajan. Press ei avannut maksua.,press_tr.openapi,needs_review
+Read the last state of one payment of your team.,Lue tiimisi yhden maksun viimeisin tila.,press_tr.openapi,needs_review
+"The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Tiimin omistaja tai tiimin ylläpitäjä lukee yhden maksun tallennetun tilan (CC-P173). Pending tarkoittaa, ettei iyzico ole vielä vahvistanut maksua. SUCCESS tarkoittaa, että maksu on suoritettu. Failed tarkoittaa, että iyzico hylkäsi maksun, joten käyttäjä aloittaa uudelleen uudella Idempotency-Keyllä. Review tarkoittaa, ettei iyzicon vastaus vastannut maksua, joten tiimi ei saanut mitään ja operaattori tarkistaa sen. Toisen tiimin maksu saa saman 404-vastauksen kuin tuntematon maksu. Tämä toiminto ei muuta mitään. Yksi käyttäjä voi lukea 600 tilaa 3600 sekunnissa.",press_tr.openapi,needs_review
+The conversation_id that start_plan_checkout returned.,"conversation_id, jonka start_plan_checkout palautti.",press_tr.openapi,needs_review
+The stored state of the payment.,Maksun tallennettu tila.,press_tr.openapi,needs_review
+The team has no payment with this conversation_id.,Tiimillä ei ole maksua tällä conversation_id-arvolla.,press_tr.openapi,needs_review
+The user reached the status read limit.,Käyttäjä saavutti tilan lukurajan.,press_tr.openapi,needs_review
+The payment was not found.,Maksua ei löytynyt.,press_tr,needs_review
+The payment details are not valid.,Maksun tiedot eivät kelpaa.,press_tr,needs_review
+The return address must be on the panel.,Paluuosoitteen on oltava paneelissa.,press_tr,needs_review
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).","Erillinen, valinnainen markkinointiruutu (CC-P214). True, kun henkilö rastitti sen. False tai puuttuva kenttä tallennetaan arvona no. True vaatii markkinointitekstin sivuston asetuksissa (`press_marketing_consent_url` ja `press_marketing_consent_version`).",press_tr.openapi,needs_review
+The marketing consent must be yes or no.,Markkinointisuostumuksen on oltava kyllä tai ei.,press_tr,needs_review
+The acceptance needs a web request.,Hyväksyntä tarvitsee verkkopyynnön.,press_tr,needs_review
+Send me news and offers by email. This is optional.,Lähetä minulle uutisia ja tarjouksia sähköpostilla. Tämä on valinnaista.,press_tr,needs_review
+Consent,Suostumus,PTR Trial Signup,needs_review
+Distance Sales Contract Version,Etämyyntisopimuksen versio,Team,needs_review
+Version of the distance sales contract that the team accepted last. The version comes from the site config.,"Etämyyntisopimuksen versio, jonka tiimi hyväksyi viimeksi. Versio tulee sivuston määrityksestä.",Team,needs_review
+Distance Sales Contract Accepted At,Etämyyntisopimus hyväksytty,Team,needs_review
+Moment of the last acceptance of the distance sales contract.,Etämyyntisopimuksen viimeisimmän hyväksynnän hetki.,Team,needs_review
+Distance Sales Contract Accepted IP,Etämyyntisopimuksen hyväksynnän IP,Team,needs_review
+IP address of the request that accepted the distance sales contract.,Etämyyntisopimuksen hyväksyneen pyynnön IP-osoite.,Team,needs_review
+Preliminary Information Version,Ennakkotietojen versio,Team,needs_review
+Version of the preliminary information form that the team accepted last. The version comes from the site config.,"Ennakkotietolomakkeen versio, jonka tiimi hyväksyi viimeksi. Versio tulee sivuston määrityksestä.",Team,needs_review
+Preliminary Information Accepted At,Ennakkotiedot hyväksytty,Team,needs_review
+Moment of the last acceptance of the preliminary information form.,Ennakkotietolomakkeen viimeisimmän hyväksynnän hetki.,Team,needs_review
+Preliminary Information Accepted IP,Ennakkotietojen hyväksynnän IP,Team,needs_review
+IP address of the request that accepted the preliminary information form.,Ennakkotietolomakkeen hyväksyneen pyynnön IP-osoite.,Team,needs_review
+Marketing Consent,Markkinointisuostumus,Team,needs_review
+Yes when the separate marketing box was ticked at the last payment or trial request. An empty box is kept as No.,"Kyllä, kun erillinen markkinointiruutu rastitettiin viimeisimmässä maksussa tai kokeilupyynnössä. Tyhjä ruutu tallennetaan arvona Ei.",Team,needs_review
+Marketing Consent Version,Markkinointisuostumuksen versio,Team,needs_review
+Marketing Consent At,Markkinointisuostumus annettu,Team,needs_review
+"Moment of the last marketing consent answer, yes or no.","Viimeisimmän markkinointisuostumusvastauksen, kyllä tai ei, hetki.",Team,needs_review
+Marketing Consent IP,Markkinointisuostumuksen IP,Team,needs_review
+IP address of the request that gave the last marketing consent answer.,Viimeisimmän markkinointisuostumusvastauksen antaneen pyynnön IP-osoite.,Team,needs_review
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings.","Erillinen, valinnainen markkinointiruutu (CC-P214). True, kun henkilö rastitti sen. False tai puuttuva kenttä tallennetaan arvona no. True vaatii markkinointitekstin sivuston asetuksissa.",press_tr.openapi,needs_review
+Write the signed e-invoice result of one Press invoice.,Kirjoita yhden Press-laskun allekirjoitettu e-laskun tulos.,press_tr.openapi,needs_review
+"The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.","Operaatiosivusto kutsuu tätä päätepistettä yksityisen verkon yli, kun sen e-laskun palveluntarjoaja on vastannut (CC-P212). Päätepiste ei ole asiakasreunalla eikä sisällä Press-istuntoa. Press tarkistaa HMAC-SHA256-allekirjoituksen ennen kuin se lukee sisällön tai mitään tietuetta. Allekirjoitus on X-PTR-Timestamp-arvon, pisteen ja raakasisällön pienaakkosinen heksa-HMAC, avaimena press_e_invoice_result_secret-sivuston asetus. Aikaleima, joka on yli 300 sekunnin päässä Pressin kellosta, hylätään. Puuttuva tai väärä allekirjoitus saa 401:n eikä muuta mitään. Hyväksytty tulos tallentaa PDF:n ja UBL XML:n laskun yksityisinä tiedostoina ja osoittaa Press-laskun invoice_pdf-kentän PDF:ään. Hyväksytty lasku säilyttää ETTN:nsä. Vain hylätty tai peruutettu e-lasku voi saada uuden ETTN:n. Sama uudelleen lähetetty tulos ei muuta mitään. Press ei koskaan yhdistä GIB:iin.",press_tr.openapi,needs_review
+Unix time of the request in seconds.,Pyynnön Unix-aika sekunteina.,press_tr.openapi,needs_review
+"Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.","Aikaleiman, pisteen ja raakasisällön pienaakkosinen heksa-HMAC-SHA256.",press_tr.openapi,needs_review
+The name of the Press Invoice record.,Press Invoice -tietueen nimi.,press_tr.openapi,needs_review
+The unique e-invoice number (ETTN) of the document.,Asiakirjan yksilöllinen e-laskun numero (ETTN).,press_tr.openapi,needs_review
+"The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Hyväksytty PDF base64-koodattuna. Vaaditaan, kun gib_status on Approved. Enintään 10 MiB.",press_tr.openapi,needs_review
+"The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","Hyväksytty UBL XML base64-koodattuna. Vaaditaan, kun gib_status on Approved. Enintään 10 MiB.",press_tr.openapi,needs_review
+"The result is on the invoice, including a repeated result.","Tulos on laskulla, myös toistettu tulos.",press_tr.openapi,needs_review
+False when the invoice already had this result.,"False, kun laskulla oli jo tämä tulos.",press_tr.openapi,needs_review
+"The signature or the timestamp is missing, wrong or too old. The invoice does not change.","Allekirjoitus tai aikaleima puuttuu, on väärä tai liian vanha. Lasku ei muutu.",press_tr.openapi,needs_review
+The invoice does not exist.,Laskua ei ole.,press_tr.openapi,needs_review
+"The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.","Lasku on vielä luonnos tai sillä on jo hyväksytty e-lasku, jolla on eri ETTN tai myöhempi tila.",press_tr.openapi,needs_review
+"The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.",Sisältö ei kelpaa. Esimerkiksi ETTN ei ole UUID tai hyväksytyllä tuloksella ei ole PDF:ää.,press_tr.openapi,needs_review
+E-invoice result request limit reached.,E-laskun tulospyyntöjen raja saavutettu.,press_tr.openapi,needs_review
+The press_e_invoice_result_secret setting is missing or shorter than 32 characters.,press_e_invoice_result_secret-asetus puuttuu tai on lyhyempi kuin 32 merkkiä.,press_tr.openapi,needs_review
+Download the approved e-invoice PDF of an invoice of your team.,Lataa tiimisi laskun hyväksytty e-laskun PDF.,press_tr.openapi,needs_review
+The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.,"Tiimin omistaja tai tiimin ylläpitäjä pyytää yhden laskun PDF:ää (CC-P212). Press lähettää PDF:n, jonka operaatiosivusto tallensi GIB:n hyväksyttyä e-laskun. Toisen tiimin lasku ja lasku ilman hyväksyttyä e-laskua saavat saman 404-vastauksen. Tämä toiminto ei muuta mitään. Yksi käyttäjä voi ladata 120 PDF:ää 3600 sekunnissa.",press_tr.openapi,needs_review
+The approved e-invoice PDF. The file name is the invoice name.,Hyväksytty e-laskun PDF. Tiedoston nimi on laskun nimi.,press_tr.openapi,needs_review
+The team has no invoice with an approved e-invoice under this name.,"Tiimillä ei ole laskua, jolla on hyväksytty e-lasku tällä nimellä.",press_tr.openapi,needs_review
+The user reached the PDF download limit.,Käyttäjä saavutti PDF-latauksen rajan.,press_tr.openapi,needs_review
+The e-invoice result is not signed.,E-laskun tulosta ei ole allekirjoitettu.,press_tr,needs_review
+The e-invoice result is not valid.,E-laskun tulos ei kelpaa.,press_tr,needs_review
+The approved e-invoice PDF was not found.,Hyväksyttyä e-laskun PDF:ää ei löytynyt.,press_tr,needs_review
+The e-invoice result is not set up.,E-laskun tulosta ei ole määritetty.,press_tr,needs_review
+The invoice is not issued yet.,Laskua ei ole vielä myönnetty.,press_tr,needs_review
+The invoice already has an approved e-invoice.,Laskulla on jo hyväksytty e-lasku.,press_tr,needs_review
+E-Invoice Type,E-laskun tyyppi,press_tr,needs_review
+"E-invoice or e-archive invoice, as the operations site issued it.",E-lasku tai e-arkistolasku sellaisena kuin operaatiosivusto sen myönsi.,press_tr,needs_review
+ETTN,ETTN,press_tr,needs_review
+Unique e-invoice number (ETTN) that GIB knows the document by.,"Yksilöllinen e-laskun numero (ETTN), jolla GIB tuntee asiakirjan.",press_tr,needs_review
+GIB Status,GIB-tila,press_tr,needs_review
+Last e-invoice status that the operations site reported from GIB.,"Viimeisin e-laskun tila, jonka operaatiosivusto ilmoitti GIB:stä.",press_tr,needs_review
+Approved E-Invoice PDF,Hyväksytty e-laskun PDF,press_tr,needs_review
+Private PDF of the approved e-invoice. The customer downloads this file.,Hyväksytyn e-laskun yksityinen PDF. Asiakas lataa tämän tiedoston.,press_tr,needs_review
+Approved E-Invoice XML,Hyväksytty e-laskun XML,press_tr,needs_review
+Private UBL XML of the approved e-invoice.,Hyväksytyn e-laskun yksityinen UBL XML.,press_tr,needs_review
+E-Invoice,E-lasku,press_tr,needs_review
+E-Archive,E-arkisto,press_tr,needs_review
+Pending,Odottaa,press_tr,needs_review
+Approved,Hyväksytty,press_tr,needs_review
+Rejected,Hylätty,press_tr,needs_review
+Cancelled,Peruutettu,press_tr,needs_review
+Enter a valid Turkish tax or identity number.,Anna kelvollinen turkkilainen vero- tai henkilötunnus.,press_tr,needs_review
+Add a billing address before payment.,Lisää laskutusosoite ennen maksua.,press_tr,needs_review
+The billing address country must match the team country.,Laskutusosoitteen maan on vastattava tiimin maata.,press_tr,needs_review
+e-Invoice Taxpayer,e-Laskun veronmaksaja,Team,needs_review
+KEP Address,KEP-osoite,Team,needs_review
+Tax or Identity Number,Vero- tai henkilötunnus,Address,needs_review
+Tax Office,Verotoimisto,Address,needs_review
+One recorded bank transfer that adds credit to a team.,"Yksi tallennettu pankkisiirto, joka lisää tiimille hyvitystä.",PTR Bank Transfer,needs_review
+Team,Tiimi,PTR Bank Transfer,needs_review
+Team that receives the transferred credit.,"Tiimi, joka saa siirretyn hyvityksen.",PTR Bank Transfer,needs_review
+Bank Account,Pankkitili,PTR Bank Transfer,needs_review
+Receiving bank account identifier. Unique together with the bank reference.,Vastaanottavan pankkitilin tunniste. Yksilöllinen yhdessä pankin viitteen kanssa.,PTR Bank Transfer,needs_review
+Bank Reference,Pankin viite,PTR Bank Transfer,needs_review
+Trimmed uppercase bank transfer reference. Unique together with the bank account.,Trimmattu isoilla kirjaimilla kirjoitettu pankkisiirron viite. Yksilöllinen yhdessä pankkitilin kanssa.,PTR Bank Transfer,needs_review
+Amount,Määrä,PTR Bank Transfer,needs_review
+Transferred credit amount.,Siirretty hyvityksen määrä.,PTR Bank Transfer,needs_review
+Currency,Valuutta,PTR Bank Transfer,needs_review
+Currency of the bank transfer.,Pankkisiirron valuutta.,PTR Bank Transfer,needs_review
+Balance Transaction,Saldotapahtuma,PTR Bank Transfer,needs_review
+Submitted Balance Transaction created for this bank transfer.,Tälle pankkisiirrolle luotu vahvistettu saldotapahtuma.,PTR Bank Transfer,needs_review
+Reason,Syy,PTR Bank Transfer,needs_review
+Reason recorded by the billing operator.,Laskutusoperaattorin tallentama syy.,PTR Bank Transfer,needs_review
+Choose the team that receives the credit.,"Valitse tiimi, joka saa hyvityksen.",press_tr,needs_review
+Enter a valid bank account identifier.,Anna kelvollinen pankkitilin tunniste.,press_tr,needs_review
+Enter a valid bank transfer reference.,Anna kelvollinen pankkisiirron viite.,press_tr,needs_review
+Enter a reason for this financial action.,Anna syy tälle taloudelliselle toiminnolle.,press_tr,needs_review
+Choose a valid credit source.,Valitse kelvollinen hyvityksen lähde.,press_tr,needs_review
+Enter a valid three-letter currency code.,Anna kelvollinen kolmikirjaiminen valuuttakoodi.,press_tr,needs_review
+Enter a positive amount with at most two decimal places.,"Anna positiivinen määrä, jossa on enintään kaksi desimaalia.",press_tr,needs_review
+This bank reference is already used.,Tämä pankin viite on jo käytössä.,press_tr,needs_review
+The transfer currency does not match the team currency.,Siirron valuutta ei vastaa tiimin valuuttaa.,press_tr,needs_review
+Record one bank transfer and add credit to a team once.,Tallenna yksi pankkisiirto ja lisää tiimille hyvitys kerran.,press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.","Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, tallentaa vastaanotetun pankkisiirron yhdelle tiimille (CC-P202). Palvelin poistaa pankin viitteen ympäröivät välilyönnit ja muuttaa sen kirjaimet isoiksi. Vastaanottava pankkitili ja normalisoitu pankin viite ovat yhdessä yksilöllisiä PTR Bank Transferissa. Saman pankkitilin ja viitteen lähettäminen uudelleen samalle tiimille, samalla määrällä ja valuutalla palauttaa ensimmäisen tietueen lisäämättä hyvitystä uudelleen. Saman pankkitilin ja viitteen lähettäminen eri tiimille, määrällä tai valuutalla palauttaa HTTP 422 -vastauksen BankReferenceConflictError. Syy vaaditaan jokaisella kutsulla, ja operaattori ja syy kirjoitetaan tietueen kommenttiin.",press_tr.openapi,needs_review
+Name of the Press team that receives the transferred credit.,Siirretyn hyvityksen saavan Press-tiimin nimi.,press_tr.openapi,needs_review
+Positive transfer amount with at most two decimal places.,"Positiivinen siirron määrä, jossa on enintään kaksi desimaalia.",press_tr.openapi,needs_review
+Identifier of the receiving bank account.,Vastaanottavan pankkitilin tunniste.,press_tr.openapi,needs_review
+Bank transfer reference from the receipt.,Pankkisiirron viite kuitista.,press_tr.openapi,needs_review
+Mandatory operator reason written to the record comment.,"Pakollinen operaattorin syy, joka kirjoitetaan tietueen kommenttiin.",press_tr.openapi,needs_review
+Three-letter ISO currency code of the bank transfer.,Pankkisiirron kolmikirjaiminen ISO-valuuttakoodi.,press_tr.openapi,needs_review
+"Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.","Tallennettu pankkisiirron merkintä ja linkitetyn Balance Transactionin nimi, myös idempotentissa toistossa.",press_tr.openapi,needs_review
+Name of the PTR Bank Transfer record.,PTR Bank Transfer -tietueen nimi.,press_tr.openapi,needs_review
+Press team that received the credit.,"Press-tiimi, joka sai hyvityksen.",press_tr.openapi,needs_review
+Receiving bank account identifier.,Vastaanottavan pankkitilin tunniste.,press_tr.openapi,needs_review
+Trimmed uppercase bank transfer reference.,Trimmattu isoilla kirjaimilla kirjoitettu pankkisiirron viite.,press_tr.openapi,needs_review
+Recorded transfer amount formatted to two decimal places.,Tallennettu siirron määrä muotoiltuna kahteen desimaaliin.,press_tr.openapi,needs_review
+Uppercase three-letter currency code of the transfer.,Siirron kolmikirjaiminen valuuttakoodi isoilla kirjaimilla.,press_tr.openapi,needs_review
+Name of the submitted Balance Transaction record.,Vahvistetun Balance Transaction -tietueen nimi.,press_tr.openapi,needs_review
+The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.,"Kutsuja ei ole rekisteröity laskutusoperaattori, jolla on Press Ops Billing -rooli, tai häneltä puuttuvat tietueoikeudet.",press_tr.openapi,needs_review
+The Press team does not exist.,Press-tiimiä ei ole.,press_tr.openapi,needs_review
+"A required field is missing, blank or invalid, or the transfer currency does not match the team currency.","Vaadittu kenttä puuttuu, on tyhjä tai virheellinen, tai siirron valuutta ei vastaa tiimin valuuttaa.",press_tr.openapi,needs_review
+"The bank account and reference are already recorded with a different team, amount or currency.","Pankkitili ja viite on jo tallennettu eri tiimille, määrälle tai valuutalle.",press_tr.openapi,needs_review
+Allocate credit to a team with an explicit source and reason.,Kohdista hyvitys tiimille nimenomaisella lähteellä ja syyllä.,press_tr.openapi,needs_review
+A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.,"Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, kohdistaa positiivisen hyvityksen yhdelle tiimille (CC-P202). Press luo ja vahvistaa yhden Balance Transactionin pyydetyllä hyvityksen lähteellä ja kirjoittaa operaattorin ja pakollisen syyn tietueen kommenttiin.",press_tr.openapi,needs_review
+Name of the Press team that receives the allocated credit.,Kohdistetun hyvityksen saavan Press-tiimin nimi.,press_tr.openapi,needs_review
+Positive credit amount with at most two decimal places.,"Positiivinen hyvityksen määrä, jossa on enintään kaksi desimaalia.",press_tr.openapi,needs_review
+Credit source recorded on the Balance Transaction.,Balance Transactioniin tallennettu hyvityksen lähde.,press_tr.openapi,needs_review
+Submitted Balance Transaction summary and updated ending balance.,Vahvistetun Balance Transactionin yhteenveto ja päivitetty loppusaldo.,press_tr.openapi,needs_review
+Allocated credit amount formatted to two decimal places.,Kohdistetun hyvityksen määrä muotoiltuna kahteen desimaaliin.,press_tr.openapi,needs_review
+Currency of the Balance Transaction.,Balance Transactionin valuutta.,press_tr.openapi,needs_review
+Team ending balance after this transaction formatted to two decimal places.,Tiimin loppusaldo tämän tapahtuman jälkeen muotoiltuna kahteen desimaaliin.,press_tr.openapi,needs_review
+"The team, amount, source or reason is missing or invalid.","Tiimi, määrä, lähde tai syy puuttuu tai on virheellinen.",press_tr.openapi,needs_review
+An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,"Todennettu rekisteröity ihmisistunto, jolla on Press Ops Billing -rooli ja Frappen vakio-CSRF-suojaus.",press_tr.openapi,needs_review
+The card deletion answer does not match this request.,Kortin poiston vastaus ei vastaa tätä pyyntöä.,press_tr,needs_review
+This stored card cannot be removed.,Tätä tallennettua korttia ei voi poistaa.,press_tr,needs_review
+Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.,Iyzicolla Press-tiimille tallennettu korttiviite. Korttinumeroita ja turvakoodeja ei koskaan tallenneta.,PTR Iyzico Stored Card,needs_review
+Team,Tiimi,PTR Iyzico Stored Card,needs_review
+Team that owns this stored card.,"Tiimi, joka omistaa tämän tallennetun kortin.",PTR Iyzico Stored Card,needs_review
+Card User Key,Kortin käyttäjäavain,PTR Iyzico Stored Card,needs_review
+iyzico cardUserKey of the team.,Tiimin iyzico cardUserKey.,PTR Iyzico Stored Card,needs_review
+Card Token,Korttitoken,PTR Iyzico Stored Card,needs_review
+iyzico cardToken of the stored card. Unique per stored card.,Tallennetun kortin iyzico cardToken. Yksilöllinen tallennettua korttia kohden.,PTR Iyzico Stored Card,needs_review
+Store Card,Tallenna kortti,PTR Iyzico Payment Record,needs_review
+Whether the checkout form offers card storage at iyzico.,Tarjoaako kassalomake kortin tallennusta iyzicolla.,PTR Iyzico Payment Record,needs_review
+Default Payment Provider,Oletusmaksupalveluntarjoaja,Team,needs_review
+Payment provider used for card charges of this Press team.,Tämän Press-tiimin korttiveloituksiin käytettävä maksupalveluntarjoaja.,Team,needs_review
+"Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.","Tarjoa kortin tallennusta iyzicon kassalomakkeella (CC-P206). Oletuksena true. Kun asiakas tallentaa kortin, Press tallentaa cardUserKeyn ja cardTokenin ja asettaa Teamin payment_mode-arvoksi Card.",press_tr.openapi,needs_review
+List the stored card identifiers of your team.,Luettele tiimisi tallennettujen korttien tunnisteet.,press_tr.openapi,needs_review
+"The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.","Tiimin omistaja tai tiimin ylläpitäjä luettelee istuntotiimin tallennetut korttitietueet (CC-P206). Vain tietueen tunniste palautetaan. cardUserKey, cardToken, korttinumerot ja turvakoodit eivät koskaan poistu palvelimelta. Yksi käyttäjä voi luetella tallennetut kortit 120 kertaa 3600 sekunnissa.",press_tr.openapi,needs_review
+Stored card identifiers of the caller's team.,Kutsujan tiimin tallennettujen korttien tunnisteet.,press_tr.openapi,needs_review
+Name of the PTR Iyzico Stored Card record.,PTR Iyzico Stored Card -tietueen nimi.,press_tr.openapi,needs_review
+The user reached the stored card list limit.,Käyttäjä saavutti tallennettujen korttien luettelon rajan.,press_tr.openapi,needs_review
+Delete one stored card of your team.,Poista yksi tiimisi tallennettu kortti.,press_tr.openapi,needs_review
+The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.,"Tiimin omistaja tai tiimin ylläpitäjä poistaa yhden istuntotiimin tallennetun kortin (CC-P206). Press lähettää ensin iyzicolle allekirjoitetun DELETE /cardstorage/card -pyynnön ja poistaa PTR Iyzico Stored Card -tietueen pysyvästi vasta, kun iyzico vahvistaa poiston. Toisen tiimin kortti tai tuntematon kortti saa 403:n eikä lähetä mitään iyzicolle. Yksi käyttäjä voi poistaa 30 tallennettua korttia 3600 sekunnissa.",press_tr.openapi,needs_review
+Name of the PTR Iyzico Stored Card record to remove.,Poistettavan PTR Iyzico Stored Card -tietueen nimi.,press_tr.openapi,needs_review
+The stored card was deleted at iyzico and removed from Press.,Tallennettu kortti poistettiin iyzicolla ja Pressistä.,press_tr.openapi,needs_review
+"A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.","Tiimin omistajan tai tiimin ylläpitäjän ihmisen Press-istunto vaaditaan, tai kortti ei kuulu istuntotiimille.",press_tr.openapi,needs_review
+The user reached the stored card deletion limit.,Käyttäjä saavutti tallennetun kortin poiston rajan.,press_tr.openapi,needs_review
+"Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.","Korttimaksua ei ole määritetty tai iyzico ei voinut poistaa korttia. Tallennetun kortin tietue säilytettiin, jotta ylläpitäjä voi yrittää uudelleen.",press_tr.openapi,needs_review
+Team Spending Limit (TRY),Tiimin kulutusraja (TRY),Press Settings,needs_review
+"Spending limit of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Turkissa sijaitsevan uuden tiimin kulutusraja Turkin liiroina. Tiimi saa sen Yhdysvaltain dollarin arvon päivän kurssilla.,Press Settings,needs_review
+Budget Alert Threshold (TRY),Budjettihälytyksen kynnys (TRY),Press Settings,needs_review
+"Monthly budget alert amount of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Turkissa sijaitsevan uuden tiimin kuukausibudjetin hälytysmäärä Turkin liiroina. Tiimi saa sen Yhdysvaltain dollarin arvon päivän kurssilla.,Press Settings,needs_review
+Monthly Alert Limit (TRY),Kuukauden hälytysraja (TRY),Team,needs_review
+Monthly budget alert amount in Turkish lira. Monthly Alert Limit gets its US dollar value at the rate of the day.,Kuukausibudjetin hälytysmäärä Turkin liiroina. Kuukauden hälytysraja saa Yhdysvaltain dollarin arvonsa päivän kurssilla.,Team,needs_review
+The team spending limit in Turkish lira is not set in Press Settings.,Tiimin kulutusrajaa Turkin liiroina ei ole asetettu Press Settingsissä.,press_tr,needs_review
+Enter a budget alert amount of zero or more.,"Anna budjettihälytyksen määrä, joka on nolla tai suurempi.",press_tr,needs_review
+New team limit needs a check,Uuden tiimin raja vaatii tarkistuksen,press_tr,needs_review
+Team {0} was opened. Its limit may not be the Turkish lira amount. Check the team limit.,Tiimi {0} avattiin. Sen raja ei välttämättä ole Turkin liiran määrä. Tarkista tiimin raja.,press_tr,needs_review
+Move the due date of one unpaid invoice with a reason.,Siirrä yhden maksamattoman laskun eräpäivää syyn kanssa.,press_tr.openapi,needs_review
+Name of the unpaid Press Invoice.,Maksamattoman Press Invoicen nimi.,press_tr.openapi,needs_review
+New due date in YYYY-MM-DD form.,Uusi eräpäivä muodossa VVVV-KK-PP.,press_tr.openapi,needs_review
+Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.,"Pakollinen operaattorin syy. Tyhjä syy hylätään, eikä mikään tietue muutu. Operaattori ja syy kirjoitetaan tietueen kommenttiin.",press_tr.openapi,needs_review
+Saved due date and the submitted Payment Due Extension.,Tallennettu eräpäivä ja vahvistettu Payment Due Extension.,press_tr.openapi,needs_review
+Name of the changed Invoice.,Muutetun Invoicen nimi.,press_tr.openapi,needs_review
+Press team of the invoice.,Laskun Press-tiimi.,press_tr.openapi,needs_review
+Saved due date.,Tallennettu eräpäivä.,press_tr.openapi,needs_review
+Name of the submitted Payment Due Extension.,Vahvistetun Payment Due Extensionin nimi.,press_tr.openapi,needs_review
+The team already has an active Payment Due Extension. No record changes.,Tiimillä on jo aktiivinen Payment Due Extension. Mikään tietue ei muutu.,press_tr.openapi,needs_review
+"The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.","Syy on tyhjä, päivämäärä on virheellinen, menneisyydessä tai ei myöhempi kuin nykyinen eräpäivä, tai lasku ei ole maksamaton. Mikään tietue ei muutu.",press_tr.openapi,needs_review
+Suspend the paid sites of one team with a reason.,Keskeytä yhden tiimin maksulliset sivustot syyn kanssa.,press_tr.openapi,needs_review
+Name of the Press team.,Press-tiimin nimi.,press_tr.openapi,needs_review
+Sites that Press changed and sites that did not reach the Suspended status.,"Sivustot, jotka Press muutti, ja sivustot, jotka eivät saavuttaneet tilaa Suspended.",press_tr.openapi,needs_review
+Press team of the action.,Toiminnon Press-tiimi.,press_tr.openapi,needs_review
+Requested team state.,Pyydetty tiimin tila.,press_tr.openapi,needs_review
+Sites that Press selected for this action.,"Sivustot, jotka Press valitsi tähän toimintoon.",press_tr.openapi,needs_review
+Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.,"Valitut sivustot, joiden tila ei ole Suspended kutsun jälkeen. Press kirjaa virheen ja jatkaa muilla sivustoilla.",press_tr.openapi,needs_review
+The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.,"Kutsuja ei ole rekisteröity laskutusoperaattori, jolla on Press Ops Billing -rooli, tai hän ei voi lukea tiimiä.",press_tr.openapi,needs_review
+"The team or reason is missing, blank or too long.","Tiimi tai syy puuttuu, on tyhjä tai liian pitkä.",press_tr.openapi,needs_review
+Start the suspended sites of one team again with a reason.,Käynnistä yhden tiimin keskeytetyt sivustot uudelleen syyn kanssa.,press_tr.openapi,needs_review
+Sites that Press changed and sites that did not reach the Active status.,"Sivustot, jotka Press muutti, ja sivustot, jotka eivät saavuttaneet tilaa Active.",press_tr.openapi,needs_review
+Mark one unpaid invoice as uncollectible with a reason.,Merkitse yksi maksamaton lasku perimiskelvottomaksi syyn kanssa.,press_tr.openapi,needs_review
+A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.,"Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, merkitsee yhden maksamattoman laskun tilaan Uncollectible (CC-P203). Palvelin tekee saman tilamuutoksen kuin Pressin mark_as_uncollectible-patch ja tallentaa Invoicen. Maksupalveluntarjoajaa ei kutsuta eikä ajastettua työtä luoda. Operaattori ja syy kirjoitetaan Invoicen kommenttiin.",press_tr.openapi,needs_review
+The invoice is now Uncollectible.,Lasku on nyt Uncollectible.,press_tr.openapi,needs_review
+New invoice status.,Laskun uusi tila.,press_tr.openapi,needs_review
+The reason is blank or the invoice is not unpaid. No record changes.,Syy on tyhjä tai lasku ei ole maksamaton. Mikään tietue ei muutu.,press_tr.openapi,needs_review
+Enter the new due date as YYYY-MM-DD.,Anna uusi eräpäivä muodossa VVVV-KK-PP.,press_tr,needs_review
+Only an unpaid invoice can be changed.,Vain maksamattoman laskun voi muuttaa.,press_tr,needs_review
+The new due date must be today or later.,Uuden eräpäivän on oltava tänään tai myöhemmin.,press_tr,needs_review
+The new due date must be later than the current due date.,Uuden eräpäivän on oltava nykyistä eräpäivää myöhempi.,press_tr,needs_review
+This team already has an active payment due extension.,Tällä tiimillä on jo aktiivinen maksun eräpäivän pidennys.,press_tr,needs_review
+Choose the invoice to change.,Valitse muutettava lasku.,press_tr,needs_review
+"A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.","Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, siirtää yhden maksamattoman laskun eräpäivää (CC-P203). Palvelin kirjoittaa vain Invoicen due_date-kentän, joten Press ei laske laskua uudelleen. Sitten se luo ja vahvistaa laskun tiimille Payment Due Extensionin samalla päivämäärällä ja syyllä. Press asettaa sen jälkeen tiimin lipun, joka estää myöhästymiskeskeytyksen kyseiseen päivään asti. Uuden päivämäärän on oltava tänään tai myöhemmin ja nykyistä eräpäivää myöhempi. Tiimillä voi olla vain yksi aktiivinen Payment Due Extension. Toinen pyyntö palauttaa HTTP 409 eikä muuta tietueita. Operaattori ja syy kirjoitetaan Invoicen ja Payment Due Extensionin kommenttiin.",press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.","Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, keskeyttää yhden tiimin (CC-P203). Operaattoritarkistuksen jälkeen palvelin kutsuu Press Team.suspend_sites -menetelmää Pressin keskeytystyön oikeuksilla. Press valitsee tiimin maksulliset sivustot, jotka eivät ole arkistoituja tai jo keskeytettyjä, ja keskeyttää jokaisen. Operaattori ja syy kirjoitetaan Team-kommenttiin, ja Press kirjoittaa syyn sivuston toimintoihin.",press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.","Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, avaa yhden tiimin uudelleen (CC-P203). Operaattoritarkistuksen jälkeen palvelin kutsuu Press Team.unsuspend_sites -menetelmää Pressin keskeytystyön oikeuksilla. Press käynnistää tiimin jokaisen keskeytetyn sivuston uudelleen. Jos yksi sivusto epäonnistuu, Press pysähtyy ja koko pyyntö peruutetaan. Operaattori ja syy kirjoitetaan Team-kommenttiin, ja Press kirjoittaa syyn sivuston toimintoihin.",press_tr.openapi,needs_review
+"suspended when every selected site stopped, partial when at least one site is in failed_sites.","suspended, kun jokainen valittu sivusto pysähtyi, partial, kun vähintään yksi sivusto on failed_sites-luettelossa.",press_tr.openapi,needs_review
+Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.,"Valitut sivustot, joiden tila ei ole Active kutsun jälkeen. Tämä luettelo on tyhjä onnistumisen yhteydessä, koska virhe peruuttaa pyynnön.",press_tr.openapi,needs_review
+Press could not start one of the sites. No site and no comment changes.,Press ei voinut käynnistää yhtä sivustoista. Mikään sivusto tai kommentti ei muutu.,press_tr.openapi,needs_review
+The new due date was not saved.,Uutta eräpäivää ei tallennettu.,press_tr,needs_review
+"Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).","Allekirjoitettu vahvistus siitä, että suljetun vuokraajan varmuuskopiot, avaimet ja Keycloak-asiakkaat poistettiin (CC-P225).",PTR Tenant Erasure,needs_review
+Organization Closure,Organisaation sulkeminen,PTR Tenant Erasure,needs_review
+Organization closure whose retention ended.,"Organisaation sulkeminen, jonka säilytysaika päättyi.",PTR Tenant Erasure,needs_review
+Team,Tiimi,PTR Tenant Erasure,needs_review
+Press team of the erased tenant. Billing records of the team are kept.,Poistetun vuokraajan Press-tiimi. Tiimin laskutustietueet säilytetään.,PTR Tenant Erasure,needs_review
+Organization ID,Organisaatiotunnus,PTR Tenant Erasure,needs_review
+Keycloak organization identifier of the erased tenant.,Poistetun vuokraajan Keycloak-organisaation tunniste.,PTR Tenant Erasure,needs_review
+Erased At,Poistettu,PTR Tenant Erasure,needs_review
+Time when the erasure finished.,"Aika, jolloin poisto päättyi.",PTR Tenant Erasure,needs_review
+Erased By,Poistaja,PTR Tenant Erasure,needs_review
+Operator who started the erasure.,"Operaattori, joka käynnisti poiston.",PTR Tenant Erasure,needs_review
+Details,Tiedot,PTR Tenant Erasure,needs_review
+"What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.","Mitä poistettiin: sivustojen nimet, varmuuskopioiden ja tiedostojen määrät, siivotut palvelimet, poistetut salaisuudet ja Keycloak-asiakkaat. Mitään salaista arvoa ei tallenneta.",PTR Tenant Erasure,needs_review
+Signature,Allekirjoitus,PTR Tenant Erasure,needs_review
+HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.,Vahvistuksen HMAC-SHA256-allekirjoitus. Press-sivuston salausavaimesta johdettu avain allekirjoittaa sen.,PTR Tenant Erasure,needs_review
+Choose the organization closure to erase.,Valitse poistettava organisaation sulkeminen.,press_tr,needs_review
+The organization closure {0} was not found.,Organisaation sulkemista {0} ei löytynyt.,press_tr,needs_review
+Keycloak refused the request {0} {1}. HTTP {2}.,Keycloak hylkäsi pyynnön {0} {1}. HTTP {2}.,press_tr,needs_review
+Set the Keycloak admin service account for this Press site before erasing a tenant.,Aseta Keycloakin ylläpitäjän palvelutili tälle Press-sivustolle ennen vuokraajan poistamista.,press_tr,needs_review
+"Erase a closed tenant's backups, keys and Keycloak clients after retention.","Poista suljetun vuokraajan varmuuskopiot, avaimet ja Keycloak-asiakkaat säilytysajan jälkeen.",press_tr.openapi,needs_review
+Name of the PTR Organization Closure record to erase.,Poistettavan PTR Organization Closure -tietueen nimi.,press_tr.openapi,needs_review
+The erasure result. Erased is false and a reason is given when nothing was deleted.,"Poiston tulos. Erased on false ja syy annetaan, kun mitään ei poistettu.",press_tr.openapi,needs_review
+Name of the signed PTR Tenant Erasure record.,Allekirjoitetun PTR Tenant Erasure -tietueen nimi.,press_tr.openapi,needs_review
+Why nothing was deleted.,Miksi mitään ei poistettu.,press_tr.openapi,needs_review
+The caller is not a System Manager.,Kutsuja ei ole System Manager.,press_tr.openapi,needs_review
+"The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Sulkemisen nimi puuttuu, sulkemista ei ole, Keycloakin ylläpitäjän palvelutiliä ei ole asetettu tai Keycloak hylkäsi pyynnön.",press_tr.openapi,needs_review
+Your card payment did not go through,Korttimaksusi ei mennyt läpi,press_tr,needs_review
+We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Emme voineet veloittaa {0} TRY tallennetulta kortiltasi laskusta {1}. Yritämme uudelleen. Voit myös maksaa laskutussivulta.,press_tr,needs_review
+Invoice,Lasku,PTR Iyzico Payment Record,needs_review
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,"Press-lasku, jonka tämä veloitus perii tallennetulta kortilta. Tyhjä kassamaksussa.",PTR Iyzico Payment Record,needs_review
+Operator Issuer,Operaattorin myöntäjä,Support Access,needs_review
+Verified Keycloak issuer URL of the support operator who opened this request.,Tämän pyynnön avanneen tukioperaattorin vahvistettu Keycloak-myöntäjän URL.,Support Access,needs_review
+Operator Subject,Operaattorin subjekti,Support Access,needs_review
+Verified permanent Keycloak subject identifier of the support operator who opened this request.,Tämän pyynnön avanneen tukioperaattorin vahvistettu pysyvä Keycloak-subjektitunniste.,Support Access,needs_review
+A site-local block on outgoing mail after verified feedback.,Sivustokohtainen lähtevän sähköpostin esto vahvistetun palautteen jälkeen.,PTR Email Suppression,needs_review
+Address Key,Osoitteen avain,PTR Email Suppression,needs_review
+SHA-256 digest of the normalized recipient address.,Normalisoidun vastaanottajan osoitteen SHA-256-tiiviste.,PTR Email Suppression,needs_review
+Reason,Syy,PTR Email Suppression,needs_review
+The permanent bounce or complaint that blocked delivery.,"Pysyvä palautuminen tai valitus, joka esti toimituksen.",PTR Email Suppression,needs_review
+Process signed bounce and complaint reports.,Käsittele allekirjoitetut palautumis- ja valitusraportit.,press_tr.openapi,needs_review
+Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.,Allekirjoita täsmälleen pyynnön tavut sivuston outbound_email_feedback_secret-arvolla käyttäen HMAC-SHA256:ta. Lähetä pienaakkosinen heksa. Allekirjoitetun Unix-aikaleiman on oltava 300 sekunnin sisällä.,press_tr.openapi,needs_review
+Restore email delivery for one address.,Palauta sähköpostin toimitus yhdelle osoitteelle.,press_tr.openapi,needs_review
+Requires System Manager and delete permission on the suppression record.,Vaatii System Managerin ja poisto-oikeuden esto-tietueeseen.,press_tr.openapi,needs_review
+A period cannot be negative.,Jakso ei voi olla negatiivinen.,press_tr,needs_review
+The suspension day must be between 2 and 28.,Keskeytyspäivän on oltava välillä 2 ja 28.,press_tr,needs_review
+The archive warning must come before the archive day.,Arkistointivaroituksen on tultava ennen arkistointipäivää.,press_tr,needs_review
+Suspension and Archival,Keskeytys ja arkistointi,Press Settings,needs_review
+Suspension Day,Keskeytyspäivä,Press Settings,needs_review
+"Day of the month when the sites of a team with an unpaid invoice are suspended. Leave it blank for the Press value, day 16.","Kuukauden päivä, jona maksamattoman laskun tiimin sivustot keskeytetään. Jätä tyhjäksi käyttääksesi Pressin arvoa, päivä 16.",Press Settings,needs_review
+Archive After Suspension (Days),Arkistointi keskeytyksen jälkeen (päivää),Press Settings,needs_review
+"Days after suspension when a suspended site is archived. Leave it blank for the Press value, 21 days.","Päivää keskeytyksen jälkeen, kun keskeytetty sivusto arkistoidaan. Jätä tyhjäksi käyttääksesi Pressin arvoa, 21 päivää.",Press Settings,needs_review
+Archive Warning (Days Before),Arkistointivaroitus (päivää ennen),Press Settings,needs_review
+"Days before archival when the site owner gets the warning e-mail. Leave it blank for the Press value, 2 days.","Päivää ennen arkistointia, kun sivuston omistaja saa varoitussähköpostin. Jätä tyhjäksi käyttääksesi Pressin arvoa, 2 päivää.",Press Settings,needs_review
+Backup Retention After Archival (Days),Varmuuskopioiden säilytys arkistoinnin jälkeen (päivää),Press Settings,needs_review
+"Days after archival when the backups of an archived site are deleted. Leave it blank for the Press value, 6 months.","Päivää arkistoinnin jälkeen, kun arkistoidun sivuston varmuuskopiot poistetaan. Jätä tyhjäksi käyttääksesi Pressin arvoa, 6 kuukautta.",Press Settings,needs_review
+Count the company site setup requests for Prometheus.,Laske yhtiön sivuston asetuspyynnöt Prometheusta varten.,press_tr.openapi,needs_review
+"CC-P195. Prometheus reads this text with the press-metrics service token. The text counts the setup requests by status and gives the age of the oldest Processing request in seconds. The age is 0 when no request is open. The text names no team, company, site or e-mail address. The endpoint changes no record.","CC-P195. Prometheus lukee tämän tekstin press-metrics-palvelutokenilla. Teksti laskee asetuspyynnöt tilan mukaan ja ilmoittaa vanhimman Processing-pyynnön iän sekunteina. Ikä on 0, kun yhtään pyyntöä ei ole auki. Teksti ei nimeä tiimiä, yhtiötä, sivustoa eikä sähköpostiosoitetta. Päätepiste ei muuta tietueita.",press_tr.openapi,needs_review
+"Prometheus text format 0.0.4. Example lines are press_tr_site_setup_requests{status=""Failed""} 2 and press_tr_site_setup_oldest_open_age_seconds 0.","Prometheusin tekstimuoto 0.0.4. Esimerkkirivit ovat press_tr_site_setup_requests{status=""Failed""} 2 ja press_tr_site_setup_oldest_open_age_seconds 0.",press_tr.openapi,needs_review
+"A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.","press-metrics-palvelutoken vaaditaan. Pyyntö ilman tokenia, selainistunto, toisen asiakkaan token ja mikä tahansa kyselykenttä hylätään.",press_tr.openapi,needs_review
+A Keycloak access token with only press as audience and press-metrics as authorized party (CC-P195).,"Keycloakin pääsytoken, jonka ainoa audience on press ja authorized party on press-metrics (CC-P195).",press_tr.openapi,needs_review
+One operator refund of a paid invoice through iyzico.,Yksi operaattorin hyvitys maksetusta laskusta iyzicon kautta.,PTR Iyzico Refund,needs_review
+Idempotency Key,Idempotenssiavain,PTR Iyzico Refund,needs_review
+"Idempotency-Key of the operator request. Unique, so one key sends one refund request.","Operaattorin pyynnön Idempotency-Key. Yksilöllinen, joten yksi avain lähettää yhden hyvityspyynnön.",PTR Iyzico Refund,needs_review
+Team,Tiimi,PTR Iyzico Refund,needs_review
+Team of the refunded invoice.,Hyvitetyn laskun tiimi.,PTR Iyzico Refund,needs_review
+Invoice,Lasku,PTR Iyzico Refund,needs_review
+Paid Press invoice that this refund returns.,"Maksettu Press-lasku, jonka tämä hyvitys palauttaa.",PTR Iyzico Refund,needs_review
+Payment Record,Maksutietue,PTR Iyzico Refund,needs_review
+iyzico payment that collected the invoice.,"Iyzico-maksu, joka perii laskun.",PTR Iyzico Refund,needs_review
+Payment Transaction ID,Maksutapahtuman ID,PTR Iyzico Refund,needs_review
+iyzico paymentTransactionId of the paid basket item sent with the refund request.,Hyvityspyynnön mukana lähetetyn maksetun ostoskorin rivin iyzico paymentTransactionId.,PTR Iyzico Refund,needs_review
+Amount,Määrä,PTR Iyzico Refund,needs_review
+"Refunded amount. Full or partial, never more than the paid amount left.","Hyvitetty määrä. Täysi tai osittainen, ei koskaan enemmän kuin jäljellä oleva maksettu määrä.",PTR Iyzico Refund,needs_review
+Currency,Valuutta,PTR Iyzico Refund,needs_review
+Currency of the refund.,Hyvityksen valuutta.,PTR Iyzico Refund,needs_review
+Status,Tila,PTR Iyzico Refund,needs_review
+"Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.","Pending ennen iyzicon vastausta, SUCCESS iyzicon hyväksyttyä, Failed iyzicon hylättyä.",PTR Iyzico Refund,needs_review
+Refund Payment ID,Hyvityksen maksun ID,PTR Iyzico Refund,needs_review
+Payment ID that iyzico returned with the accepted refund.,"Maksun ID, jonka iyzico palautti hyväksytyn hyvityksen mukana.",PTR Iyzico Refund,needs_review
+Balance Transaction,Saldotapahtuma,PTR Iyzico Refund,needs_review
+Submitted Balance Transaction written for the accepted refund.,Hyväksytylle hyvitykselle kirjoitettu vahvistettu Balance Transaction.,PTR Iyzico Refund,needs_review
+Remaining After,Jäljellä jälkeen,PTR Iyzico Refund,needs_review
+Paid amount left to refund after this refund was accepted.,"Maksettu määrä, joka on jäljellä hyvitettäväksi tämän hyvityksen hyväksymisen jälkeen.",PTR Iyzico Refund,needs_review
+Error Message,Virheilmoitus,PTR Iyzico Refund,needs_review
+iyzico error code and message of a declined refund.,Hylätyn hyvityksen iyzico-virhekoodi ja -viesti.,PTR Iyzico Refund,needs_review
+Reason,Syy,PTR Iyzico Refund,needs_review
+Reason recorded by the billing operator.,Laskutusoperaattorin tallentama syy.,PTR Iyzico Refund,needs_review
+Choose the invoice to refund.,Valitse hyvitettävä lasku.,press_tr,needs_review
+Only a paid invoice can be refunded.,Vain maksetun laskun voi hyvittää.,press_tr,needs_review
+This invoice has no card payment to refund.,Tällä laskulla ei ole hyvitettävää korttimaksua.,press_tr,needs_review
+The refund cannot be larger than the paid amount that is left.,Hyvitys ei voi olla suurempi kuin jäljellä oleva maksettu määrä.,press_tr,needs_review
+iyzico declined the refund.,Iyzico hylkäsi hyvityksen.,press_tr,needs_review
+Refund all or part of one paid invoice through iyzico.,Hyvitä koko tai osa yhdestä maksetusta laskusta iyzicon kautta.,press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.","Rekisteröity ihmislaskutusoperaattori, jolla on Press Ops Billing -rooli, hyvittää maksetun laskun (CC-P204). Press löytää laskun SUCCESS-tilaisen PTR Iyzico Payment Recordin, lukee iyzicolta sen maksetun ostoskorin rivin paymentTransactionId-arvon ja lähettää yhden iyzico-hyvityspyynnön kyseisellä paymentTransactionId:llä. Press tallentaa yhden PTR Iyzico Refund -tietueen ennen iyzicon kutsumista (contracts/idempotency.md, osa 9). Idempotency-Key-otsikko kantaa pyyntönumeroa, joten sama numero ei koskaan lähetä toista hyvityspyyntöä. Ilman määrää Press hyvittää maksetun määrän jäljellä olevan osan. Hyväksytyt ja odottavat hyvitykset yhdessä eivät koskaan ylitä maksettua määrää. Kun iyzico hyväksyy, lasku muuttuu tilaan Refunded, yksi vahvistettu negatiivinen Adjustment Balance Transaction tallentaa hyvityksen, ja operaattori ja syy kirjoitetaan laskun kommenttiin. Kun iyzico hylkää, lasku ja saldo eivät muutu, ja iyzico-virhe kirjoitetaan Error Logiin.",press_tr.openapi,needs_review
+Name of the paid Press invoice to refund.,Hyvitettävän maksetun Press-laskun nimi.,press_tr.openapi,needs_review
+Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.,"Positiivinen hyvityksen määrä, jossa on enintään kaksi desimaalia. Jätä pois hyvittääksesi maksetun määrän jäljellä olevan osan.",press_tr.openapi,needs_review
+Mandatory operator reason written to the invoice comment.,"Pakollinen operaattorin syy, joka kirjoitetaan laskun kommenttiin.",press_tr.openapi,needs_review
+"The accepted refund, including on a repeated request with the same Idempotency-Key.","Hyväksytty hyvitys, myös toistetussa pyynnössä samalla Idempotency-Keyllä.",press_tr.openapi,needs_review
+Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.,PTR Iyzico Refund -tietueen nimi. Iyzico saa sen conversationId-arvona.,press_tr.openapi,needs_review
+Name of the refunded invoice.,Hyvitetyn laskun nimi.,press_tr.openapi,needs_review
+Refunded amount formatted to two decimal places.,Hyvitetty määrä muotoiltuna kahteen desimaaliin.,press_tr.openapi,needs_review
+Currency of the refund.,Hyvityksen valuutta.,press_tr.openapi,needs_review
+SUCCESS means iyzico accepted the refund.,"SUCCESS tarkoittaa, että iyzico hyväksyi hyvityksen.",press_tr.openapi,needs_review
+Name of the submitted negative Adjustment Balance Transaction.,Vahvistetun negatiivisen Adjustment Balance Transactionin nimi.,press_tr.openapi,needs_review
+Paid amount left to refund after this refund.,"Maksettu määrä, joka on jäljellä hyvitettäväksi tämän hyvityksen jälkeen.",press_tr.openapi,needs_review
+The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.,Ensimmäisellä samalla Idempotency-Keyllä tehdyllä pyynnöllä ei ole vielä iyzicon vastausta. Press ei lähetä toista hyvityspyyntöä.,press_tr.openapi,needs_review
+"The invoice, amount or reason is missing or invalid.","Lasku, määrä tai syy puuttuu tai on virheellinen.",press_tr.openapi,needs_review
+"The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.","Laskua ei ole maksettu iyzicolla, määrä on suurempi kuin jäljellä oleva maksettu määrä, iyzico hylkäsi hyvityksen (RefundDeclinedError) tai sama Idempotency-Key tuli eri laskulla tai määrällä.",press_tr.openapi,needs_review
+iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.,Iyzicoon ei saatu yhteyttä tai sen vastaus katosi. Kadonnut hyvityksen vastaus pysyy tilassa Pending ja kirjoitetaan Error Logiin.,press_tr.openapi,needs_review
+Your site is over its disk quota,Sivustosi ylittää levykiintiönsä,press_tr.email,needs_review
+Disk space used,Käytetty levytila,press_tr.email,needs_review
+Disk space in your plan,Pakettisi levytila,press_tr.email,needs_review
+Delete the files you do not need or choose a larger plan.,"Poista tiedostot, joita et tarvitse, tai valitse suurempi paketti.",press_tr.email,needs_review
+Disk quota warning was not sent,Levykiintiön varoitusta ei lähetetty,press_tr,needs_review
+"A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.","Sivusto, joka käyttää enemmän levyä kuin sen paketti sallii (CC-P252). Levykiintiön tarkistus avaa tämän, varoittaa tiimiä kerran ja poistaa sen, kun sivusto on taas rajansa alla.",PTR Disk Quota Overage,needs_review
+Site,Sivusto,PTR Disk Quota Overage,needs_review
+Site that is over its disk quota. One site has at most one open overage.,"Sivusto, joka ylittää levykiintiönsä. Yhdellä sivustolla on enintään yksi avoin ylitys.",PTR Disk Quota Overage,needs_review
+Team,Tiimi,PTR Disk Quota Overage,needs_review
+Team that owns the site and gets the warning e-mail.,"Tiimi, joka omistaa sivuston ja saa varoitussähköpostin.",PTR Disk Quota Overage,needs_review
+Started On,Alkoi,PTR Disk Quota Overage,needs_review
+First day the check found the site over its disk quota.,"Ensimmäinen päivä, jona tarkistus havaitsi sivuston ylittävän levykiintiönsä.",PTR Disk Quota Overage,needs_review
+Warned At,Varoitettu,PTR Disk Quota Overage,needs_review
+Time the warning e-mail was queued. Empty when no warning went yet.,"Aika, jolloin varoitussähköposti jonotettiin. Tyhjä, kun varoitusta ei ole vielä lähetetty.",PTR Disk Quota Overage,needs_review
+Storage Used (MiB),Käytetty tallennustila (MiB),PTR Disk Quota Overage,needs_review
+"Disk space the site used at the last check, in MiB (public and private files).","Levytila, jonka sivusto käytti viimeisimmässä tarkistuksessa, MiB (julkiset ja yksityiset tiedostot).",PTR Disk Quota Overage,needs_review
+Storage Limit (MiB),Tallennustilan raja (MiB),PTR Disk Quota Overage,needs_review
+"Disk space the site plan allowed at the last check, in MiB.","Levytila, jonka sivustopaketti salli viimeisimmässä tarkistuksessa, MiB.",PTR Disk Quota Overage,needs_review
+Find the sites that use more disk than their plan allows and warn their teams.,"Etsi sivustot, jotka käyttävät enemmän levyä kuin niiden paketti sallii, ja varoita niiden tiimejä.",press_tr.openapi,needs_review
+A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.,"System Manager käynnistää tämän tarkistuksen käsin (CC-P252). Mikään ajastettu työ ei aja sitä. Tarkistus vertaa Press-sivuston viimeisintä käyttöä (julkiset ja yksityiset tiedostot) sivustopaketin levyrajaan. Arkistoidut sivustot ja paketit ilman levyrajaa ohitetaan. Äskettäin kiintiönsä ylittäneen sivuston tiimi saa yhden varoitussähköpostin. Toinen ajo ei lähetä toista varoitusta. Jokaisen ylityksen ensimmäinen päivä tallennetaan. Yli 14 päivää sitten alkaneet ylitykset luetellaan erikseen. Sivusto, joka on taas rajansa alla, suljetaan raportissa. Tarkistus ei koskaan keskeytä sivustoa eikä muuta paketin rajaa.",press_tr.openapi,needs_review
+The disk quota report.,Levykiintiöraportti.,press_tr.openapi,needs_review
+Number of sites whose usage was compared with a plan limit.,"Sivustojen määrä, joiden käyttöä verrattiin paketin rajaan.",press_tr.openapi,needs_review
+Sites over their disk quota for 14 days or less.,"Sivustot, jotka ylittävät levykiintiönsä enintään 14 päivää.",press_tr.openapi,needs_review
+Name of the site that is over its disk quota.,Levykiintiönsä ylittävän sivuston nimi.,press_tr.openapi,needs_review
+Team that owns the site.,"Tiimi, joka omistaa sivuston.",press_tr.openapi,needs_review
+"Disk space the site uses now, in MiB (public and private files).","Levytila, jota sivusto käyttää nyt, MiB (julkiset ja yksityiset tiedostot).",press_tr.openapi,needs_review
+"Disk space the site plan allows, in MiB.","Levytila, jonka sivustopaketti sallii, MiB.",press_tr.openapi,needs_review
+First day the check found the site over its disk quota.,"Ensimmäinen päivä, jona tarkistus havaitsi sivuston ylittävän levykiintiönsä.",press_tr.openapi,needs_review
+Days since the first day of the overage.,Päiviä ylityksen ensimmäisestä päivästä.,press_tr.openapi,needs_review
+Sites over their disk quota for more than 14 days. An operator decides what happens to them.,"Sivustot, jotka ylittävät levykiintiönsä yli 14 päivää. Operaattori päättää, mitä niille tapahtuu.",press_tr.openapi,needs_review
+Sites whose team got the warning e-mail in this run.,"Sivustot, joiden tiimi sai varoitussähköpostin tässä ajossa.",press_tr.openapi,needs_review
+Sites whose warning could not be sent. The next run tries again.,"Sivustot, joiden varoitusta ei voitu lähettää. Seuraava ajo yrittää uudelleen.",press_tr.openapi,needs_review
+Sites that are back under their disk quota. Their overage is closed.,"Sivustot, jotka ovat taas levykiintiönsä alla. Niiden ylitys suljetaan.",press_tr.openapi,needs_review
+You cannot run the disk quota check.,Et voi ajaa levykiintiön tarkistusta.,press_tr,needs_review

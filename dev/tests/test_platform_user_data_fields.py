@@ -22,15 +22,23 @@ DATA_USER_FIELDS = {"PLT Terms Acceptance": "user"}
 
 # Records bound to a person that stay out of the hook, with the reason.
 LEFT_OUT = {
+    "PLT Service Key": "Site credentials link to a service account. Never export a credential digest.",
     "PLT AI Action Proposal": (
         "args, preview and revert JSON copy other records; the AI Action Log row of each step is in the file"
     ),
     "PLT Enterprise IdP Exception": "organization approval record; the person is only requester or approver",
     "PLT Help Topic": "help content record; content_owner names the editor, not personal data",
+    "PLT Legal Hold": (
+        "legal hold record (CC-P323); it must outlive the deletion it stops, the person is only its scope"
+    ),
     "PLT Mobile Installation": (
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
+    "PLT Web Push Subscription": (
+        "browser push endpoint and keys; delete_web_push_subscription and User on_trash delete the rows"
+    ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
+    "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
 }
 
 # Fields that must never reach a download file.
@@ -57,6 +65,8 @@ EXPECTED = [
     {"doctype": "PLT Identity Link", "filter_by": "user"},
     {"doctype": "PLT Mobile Account State", "filter_by": "account"},
     {"doctype": "PLT AI Usage Log", "filter_by": "user"},
+    {"doctype": "PLT Consent Preference", "filter_by": "user"},
+    {"doctype": "PLT Translation Report", "filter_by": "reported_by"},
 ]
 
 

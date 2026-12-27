@@ -378,7 +378,7 @@ class TestCC162TurkishPhoneStandardization(unittest.TestCase):
 
 	def test_local_number_requires_matching_region_setting(self):
 		parser = shell_api.PhoneNumberParser()
-		for non_turkish_region in (None, "GB", "en-GB", "DE"):
+		for non_turkish_region in (None, "GB", "en-GB", "FR"):
 			with self.subTest(region=non_turkish_region), self.assertRaises(ValueError):
 				parser.parse("0532 000 00 01", non_turkish_region)
 

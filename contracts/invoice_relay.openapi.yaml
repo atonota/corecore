@@ -1,0 +1,61 @@
+openapi: 3.1.0
+info:
+  title: Single issuer invoice relay
+  version: 1.0.0
+security:
+  - clientCertificate: []
+paths:
+  /invoices:
+    post:
+      operationId: submitInvoice
+      description: Submit one UTF-8 UBL invoice (maximum 5242880 bytes) for the configured supplier.
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Delivered'}
+        '202': {$ref: '#/components/responses/Pending'}
+        '400': {description: Invalid invoice or supplier}
+        '409': {description: Invoice UUID already used for different content}
+        '503': {description: Storage unavailable. Retain the original.}
+  /retry/{id}:
+    post:
+      operationId: retryInvoice
+      description: Main host only. Send the stored invoice manually with an empty body.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {$ref: '#/components/responses/Delivered'}
+        '202': {$ref: '#/components/responses/Pending'}
+        '400': {description: Invalid request or invoice}
+        '404': {description: Unknown invoice or unsupported host}
+        '409': {description: Conflicting invoice}
+        '503': {description: Storage unavailable}
+components:
+  securitySchemes:
+    clientCertificate:
+      type: mutualTLS
+  responses:
+    Delivered:
+      description: Signing service receipt
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [receipt]
+            properties:
+              receipt: {type: string, maxLength: 512}
+    Pending:
+      description: Stored for manual retry
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [pending]
+            properties:
+              pending: {type: string, format: uuid}

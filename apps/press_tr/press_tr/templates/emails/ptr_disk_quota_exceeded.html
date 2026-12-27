@@ -1,0 +1,9 @@
+{% extends "templates/emails/ptr_base.html" %}
+{% block title %}{{ _("Your site is over its disk quota", context="press_tr.email") }}{% endblock %}
+{% block content %}
+{% set checked = ptr_email_args("ptr_disk_quota_exceeded") %}
+<p style="margin:0 0 12px;">{{ _("Site", context="press_tr.email") }}: <strong>{{ site_name|e }}</strong></p>
+<p style="margin:0 0 12px;">{{ _("Disk space used", context="press_tr.email") }}: <strong>{{ used|e }}</strong></p>
+<p style="margin:0 0 12px;">{{ _("Disk space in your plan", context="press_tr.email") }}: <strong>{{ limit|e }}</strong></p>
+<p style="margin:0;">{{ _("Delete the files you do not need or choose a larger plan.", context="press_tr.email") }}</p>
+{% endblock %}

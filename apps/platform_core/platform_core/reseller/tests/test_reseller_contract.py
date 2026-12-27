@@ -20,14 +20,33 @@ CONTRACT_FILE = BACKEND_DIR / "contracts" / "platform_core-reseller.openapi.yaml
 
 LINK = "PLT Reseller Customer Link"
 REQUEST = "PLT Reseller Customer Request"
+COMMISSION_RATE = "PLT Reseller Commission Rate"
+COMMISSION_ENTRY = "PLT Reseller Commission Entry"
+ALL_DOCTYPES = (LINK, REQUEST, COMMISSION_RATE, COMMISSION_ENTRY)
 OPERATOR = "Platform Operator"
 RESELLER_ROLES = ("Reseller Admin", "Reseller Assistant")
 PANEL_ROLES = ("Tenant Admin", "Tenant Admin Assistant", *RESELLER_ROLES)
-ENDPOINTS = ("list_customers", "customer_status", "request_customer", "approve_customer_request")
+ENDPOINTS = (
+	"list_customers",
+	"customer_status",
+	"request_customer",
+	"approve_customer_request",
+	"list_commissions",
+	"set_commission_rate",
+	"record_paid_invoice",
+	"record_invoice_refund",
+)
 # The endpoints a reseller calls. A reseller is a Website User, so they must be allow-listed.
-RESELLER_ENDPOINTS = ("list_customers", "customer_status", "request_customer")
-# Money terms stay with the project owner (G-169). No record holds them.
+RESELLER_ENDPOINTS = ("list_customers", "customer_status", "request_customer", "list_commissions")
+OPERATOR_ENDPOINTS = (
+	"approve_customer_request",
+	"set_commission_rate",
+	"record_paid_invoice",
+	"record_invoice_refund",
+)
+# Customer link and customer request records hold no price, discount or commission fields.
 MONEY_WORDS = ("price", "discount", "commission", "rate", "amount", "fee")
+SEED_RATE_FILE = APP_DIR / "reseller" / "commission_rates.json"
 
 
 def doctype(name: str) -> dict:
@@ -81,7 +100,7 @@ class TestResellerDoctypes(unittest.TestCase):
 		self.assertEqual(fields["status"].get("default"), "Pending")
 
 	def test_only_the_platform_operator_writes_the_records(self):
-		for name in (LINK, REQUEST):
+		for name in ALL_DOCTYPES:
 			permissions = doctype(name)["permissions"]
 			roles = {row["role"] for row in permissions}
 			self.assertIn(OPERATOR, roles, name)
@@ -91,12 +110,38 @@ class TestResellerDoctypes(unittest.TestCase):
 				self.assertIn(row["role"], (OPERATOR, "System Manager"), name)
 
 	def test_every_field_has_a_description(self):
-		for name in (LINK, REQUEST):
+		for name in ALL_DOCTYPES:
 			data = doctype(name)
 			self.assertTrue(data.get("description"), name)
 			self.assertEqual(data.get("module"), "Reseller")
 			for field in data["fields"]:
 				self.assertTrue(field.get("description"), (name, field["fieldname"]))
+
+	def test_commission_rate_and_entry_doctypes_and_initial_seed_exist(self):
+		rate_fields = {row["fieldname"]: row for row in doctype(COMMISSION_RATE)["fields"]}
+		for name in ("effective_from", "commission_rate"):
+			self.assertIn(name, rate_fields)
+			self.assertEqual(rate_fields[name].get("reqd"), 1, name)
+		entry_fields = {row["fieldname"]: row for row in doctype(COMMISSION_ENTRY)["fields"]}
+		for name in (
+			"entry_key",
+			"reseller_tenant",
+			"customer_tenant",
+			"invoice_number",
+			"entry_type",
+			"currency",
+			"net_amount",
+			"commission_rate",
+			"commission_amount",
+			"occurred_on",
+		):
+			self.assertIn(name, entry_fields)
+			self.assertEqual(entry_fields[name].get("read_only"), 1, name)
+		self.assertTrue(SEED_RATE_FILE.is_file(), "reseller/commission_rates.json does not exist yet")
+		seeds = json.loads(SEED_RATE_FILE.read_text(encoding="utf-8"))
+		self.assertEqual(len(seeds), 1)
+		self.assertEqual(seeds[0].get("effective_from"), "2026-12-26")
+		self.assertEqual(seeds[0].get("commission_rate"), "20.00")
 
 	def test_no_money_field(self):
 		for name in (LINK, REQUEST):
@@ -117,13 +162,18 @@ class TestResellerEndpoints(unittest.TestCase):
 		self.assertEqual(functions["customer_status"], ["GET"])
 		self.assertEqual(functions["request_customer"], ["POST"])
 		self.assertEqual(functions["approve_customer_request"], ["POST"])
+		self.assertEqual(functions["list_commissions"], ["GET"])
+		self.assertEqual(functions["set_commission_rate"], ["POST"])
+		self.assertEqual(functions["record_paid_invoice"], ["POST"])
+		self.assertEqual(functions["record_invoice_refund"], ["POST"])
 
 	def test_reseller_endpoints_are_on_the_website_user_list(self):
 		allowed = hook_value("website_user_allowed_methods")
 		for name in RESELLER_ENDPOINTS:
 			self.assertIn(f"platform_core.api.reseller.{name}", allowed)
-		# The operator works in Desk. Its endpoint stays off the Website User list.
-		self.assertNotIn("platform_core.api.reseller.approve_customer_request", allowed)
+		# The operator works in Desk. Operator endpoints stay off the Website User list.
+		for name in OPERATOR_ENDPOINTS:
+			self.assertNotIn(f"platform_core.api.reseller.{name}", allowed)
 
 	def test_platform_operator_is_a_desk_role_of_the_setup_step(self):
 		# AJA-899: the role is not a fixture. The setup step opens it only when it is missing.

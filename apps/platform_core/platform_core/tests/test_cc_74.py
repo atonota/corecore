@@ -182,6 +182,8 @@ class DomainSiteCase(unittest.TestCase):
 		"""Import the endpoint file as Frappe does, with the real service and router behind it."""
 		names = ("platform_core.net.site_routing", "platform_core.net.domain_ownership")
 		with patch.dict(sys.modules, self.stand_ins):
+			# A previous hook import can leave stale service attributes on the package.
+			sys.modules.pop("platform_core.net", None)
 			for name in names:
 				sys.modules.pop(name, None)
 			spec = importlib.util.spec_from_file_location("cc74_domains", ENDPOINTS)

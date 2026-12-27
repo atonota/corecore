@@ -3,6 +3,9 @@
 {
 	admin localhost:2019
 	email {$ATONOTA_ACME_EMAIL}
+	on_demand_tls {
+		ask http://127.0.0.1:2020/_internal/tls-domain
+	}
 	servers {
 		protocols h1 h2 h3
 	}
@@ -36,6 +39,16 @@
 	}
 	header ?X-Frame-Options SAMEORIGIN
 	header ?Content-Security-Policy "frame-ancestors 'self'"
+}
+
+# Responsible disclosure file (G-115, CC-P236). remote/apply renders security.txt per environment.
+(security_txt) {
+	@security_txt path /.well-known/security.txt
+	handle @security_txt {
+		root * /srv/web/{args[0]}
+		header Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
 }
 
 import /etc/caddy/sites/*.caddy

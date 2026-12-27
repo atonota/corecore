@@ -48,6 +48,7 @@ PRESS_ALIASES = {
     "account.recover": "press_tr.api.account.request_recovery",
     # B4b (AJA-5545): server-to-server notices. The identity server and the payment provider call them.
     "account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+    "email.feedback": "press_tr.outbound_email.feedback.receive",
     "billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
     # G-79 (AJA-5545): the trial pages post here. A new person asks for a trial as a guest, and a
     # signed-in person starts the trial or invites a team member.
@@ -67,6 +68,13 @@ PRESS_ALIASES = {
     # CC-P173: a team admin starts a plan payment and reads its status.
     "billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
     "billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+    # CC-P212: a team admin downloads the approved e-invoice PDF.
+    "billing.invoice_pdf": "press_tr.api.billing.download_e_invoice_pdf",
+    # CC-P206: a team admin lists and removes the team's stored cards.
+    "billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+    "billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
+    # CC-P209: a team admin reads the installment terms of a plan.
+    "billing.installment_options": "press_tr.api.billing.get_installment_options",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

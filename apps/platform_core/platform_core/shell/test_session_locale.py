@@ -19,6 +19,9 @@ from platform_core.shell.cache import bump_permission_version
 from platform_core.tests.test_shell_contract import SCHEMA_FILE, matches
 
 LOCALE_FIELDS = {
+	"formatting_preferences",
+	"content_language",
+	"jurisdiction",
 	"language_tag",
 	"language",
 	"region",
@@ -34,6 +37,7 @@ LOCALE_FIELDS = {
 	"density_hint",
 	"selected_market",
 	"open_markets",
+	"fallback_chain",
 }
 
 
@@ -45,7 +49,15 @@ class TestSessionLocale(IntegrationTestCase):
 		self.keep_user_value("language")
 		self.keep_user_value("time_zone")
 		self.keep_tenant_language()
-		for key in ("market", "country", "measurement_system", "density_hint"):
+		for key in (
+			"market",
+			"country",
+			"measurement_system",
+			"density_hint",
+			"formatting_preferences",
+			"content_language",
+			"jurisdiction",
+		):
 			self.keep_default(key, self.user)
 		for key in (
 			"market",
@@ -110,6 +122,9 @@ class TestSessionLocale(IntegrationTestCase):
 			{
 				"language_tag": "de-DE",
 				"language": "de",
+				"formatting_preferences": {},
+				"content_language": "de",
+				"jurisdiction": None,
 				"region": "DE",
 				"time_zone": "Europe/Istanbul",
 				"transaction_currency": "EUR",
@@ -123,6 +138,7 @@ class TestSessionLocale(IntegrationTestCase):
 				"density_hint": "comfortable",
 				"selected_market": "TR",
 				"open_markets": ["TR"],
+				"fallback_chain": ["de-DE", "de", "en-GB"],
 			},
 		)
 		self.assertTrue(matches(locale, self.components["Locale"], self.components), locale)
