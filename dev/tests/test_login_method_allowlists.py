@@ -275,6 +275,12 @@ EXPECTED = {
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
+    # CC-P312 translation reports. A signed-in panel account reports a wrong translation.
+    # The review and the score check the write and read right on the report DocType, so
+    # only a reviewer at the desk calls them. They stay off the Website User list.
+    "platform_core.api.help.report_translation": PANEL,
+    "platform_core.api.help.review_translation_report": ADMIN,
+    "platform_core.api.help.get_translation_quality": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
     # CC-P360 panel application store catalog, plan listing and preview-first installation.

@@ -255,6 +255,8 @@ user_data_fields = [
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 	# CC-P216: the consent record of a signed-in user. A visitor's record has no user.
 	{"doctype": "PLT Consent Preference", "filter_by": "user"},
+	# CC-P312: the translation reports a user wrote.
+	{"doctype": "PLT Translation Report", "filter_by": "reported_by"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -337,6 +339,8 @@ website_user_allowed_methods = [
 	"platform_core.api.help.get_route_help",
 	# CC-P314: release notes are the same for every signed-in user and change no record.
 	"platform_core.api.help.get_release_notes",
+	# CC-P312: each signed-in user writes only the own translation report. Scoring is for reviewers.
+	"platform_core.api.help.report_translation",
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",

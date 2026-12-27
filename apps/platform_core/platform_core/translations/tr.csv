@@ -1887,3 +1887,36 @@ Content,İçerik,PLT Release Note
 Version {0} already has a note in {1}. Edit that note instead.,{0} sürümünün {1} dilinde notu zaten var. Bunun yerine o notu düzenleyin.,
 The note count must be a whole number from 1 to 50.,Not sayısı 1 ile 50 arasında bir tam sayı olmalı.,shell.help
 A valid language code is required.,Geçerli bir dil kodu gerekir.,shell.help
+PLT Translation Report,Çeviri Hatası Bildirimi,
+PLT Translation Error,Çeviri Hatası,
+Source Text,Kaynak Metin,PLT Translation Report
+Language,Dil,PLT Translation Report
+Context,Bağlam,PLT Translation Report
+Suggestion,Öneri,PLT Translation Report
+Status,Durum,PLT Translation Report
+Reported By,Bildiren,PLT Translation Report
+Report Key,Bildirim Anahtarı,PLT Translation Report
+MQM Errors,MQM Hataları,PLT Translation Report
+Open,Açık,PLT Translation Report
+Reviewed,Gözden Geçirildi,PLT Translation Report
+Error Type,Hata Türü,PLT Translation Error
+Severity,Ağırlık Düzeyi,PLT Translation Error
+Weight,Ağırlık,PLT Translation Error
+Accuracy,Doğruluk,PLT Translation Error
+Fluency,Akıcılık,PLT Translation Error
+Terminology,Terim,PLT Translation Error
+Style,Üslup,PLT Translation Error
+Design,Tasarım,PLT Translation Error
+Minor,Küçük,PLT Translation Error
+Major,Büyük,PLT Translation Error
+Critical,Kritik,PLT Translation Error
+Enter the text as plain text.,Metni düz metin olarak yazın.,shell.translation_report
+"Enter the source text, the language and your suggestion.","Kaynak metni, dili ve önerinizi yazın.",shell.translation_report
+The text is too long.,Metin çok uzun.,shell.translation_report
+Enter a valid language code. For example: tr.,Geçerli bir dil kodu yazın. Örneğin: tr.,shell.translation_report
+Send the errors as a list.,Hataları liste olarak gönderin.,shell.translation_report
+Send the errors as a list of at most 50 items.,Hataları en çok 50 öğelik bir liste olarak gönderin.,shell.translation_report
+Select a valid MQM error type.,Geçerli bir MQM hata türü seçin.,shell.translation_report
+Select a valid MQM severity.,Geçerli bir MQM ağırlık düzeyi seçin.,shell.translation_report
+Select a translation report.,Bir çeviri hatası bildirimi seçin.,shell.translation_report
+Select a valid MQM error type and severity.,Geçerli bir MQM hata türü ve ağırlık düzeyi seçin.,shell.translation_report

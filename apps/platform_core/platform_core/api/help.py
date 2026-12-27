@@ -1,5 +1,7 @@
 """HTTP entry points for field, component and page help (G-138). The rules are in `platform_core.shell.help`.
 
+Translation reports and their MQM scores (CC-P312) are in `platform_core.shell.translation_quality`.
+
 Contract: `contracts/platform_core-help.openapi.yaml`.
 """
 
@@ -13,6 +15,8 @@ from platform_core.shell.help import get_release_notes as read_release_notes
 from platform_core.shell.help import get_route_help as read_route_help
 from platform_core.shell.http import require_session
 from platform_core.shell.request_policy import BootstrapQuery, validate_query
+from platform_core.shell.translation_quality import DOCTYPE as TRANSLATION_REPORT
+from platform_core.shell.translation_quality import FrappeTranslationReportStore, TranslationQuality
 
 
 class FieldHelpQuery(BootstrapQuery):
@@ -33,6 +37,22 @@ class RouteHelpQuery(BootstrapQuery):
 class ReleaseNotesQuery(BootstrapQuery):
 	language: str | None = None
 	limit: int | str | None = None
+
+
+class TranslationReportQuery(BootstrapQuery):
+	source_text: str
+	language: str
+	suggestion: str
+	context: str | None = None
+
+
+class TranslationReviewQuery(BootstrapQuery):
+	report: str
+	errors: list | str
+
+
+class TranslationQualityQuery(BootstrapQuery):
+	language: str | None = None
 
 
 class ComponentHelpQuery(BootstrapQuery):
@@ -91,3 +111,39 @@ def get_release_notes(language: str | None = None, limit: int | str | None = Non
 	user = require_session()
 	validate_query(ReleaseNotesQuery)
 	return read_release_notes(user, language, limit)
+
+
+def _translation_quality() -> TranslationQuality:
+	return TranslationQuality(FrappeTranslationReportStore())
+
+
+# Any signed-in user may report a wrong translation. The service writes only the caller's own report.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=30, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def report_translation(
+	source_text: str = "", language: str = "", suggestion: str = "", context: str | None = None
+) -> dict:
+	"""Report a wrong translation with a suggestion. The same user and text open one report only."""
+	user = require_session()
+	validate_query(TranslationReportQuery)
+	return _translation_quality().report(user, source_text, language, context, suggestion)
+
+
+# The write right on the report DocType is checked before the service runs.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def review_translation_report(report: str = "", errors: list | str | None = None) -> dict:
+	"""Mark the MQM errors of one report. The reviewer needs the write right on the report DocType."""
+	require_session()
+	validate_query(TranslationReviewQuery)
+	frappe.has_permission(TRANSLATION_REPORT, "write", throw=True)
+	return _translation_quality().review(report, errors if errors is not None else [])
+
+
+# The read right on the report DocType is checked before the service runs.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+def get_translation_quality(language: str | None = None) -> dict:
+	"""Return the weighted MQM error total per language. The answer names no reporter."""
+	require_session()
+	validate_query(TranslationQualityQuery)
+	frappe.has_permission(TRANSLATION_REPORT, "read", throw=True)
+	return _translation_quality().scores(language or None)
