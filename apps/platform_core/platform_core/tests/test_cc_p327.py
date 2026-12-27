@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Invoice terms from a fictional site's settings."""
 
 import sys
@@ -26,20 +27,20 @@ class InvoiceTermsTest(unittest.TestCase):
 	def test_country_without_rule_keeps_purchase(self):
 		self.rules["XX"] = self.rules.pop("ZZ")
 		due = ISSUED + timedelta(days=90)
-		result = buy(self.book, RULES, due_on=due)
-		self.assertEqual(result["invoice"]["due_on"], due.isoformat())
-		validate(result, SCHEMA)
+		purchase_response = buy(self.book, RULES, due_on=due)
+		self.assertEqual(purchase_response["invoice"]["due_on"], due.isoformat())
+		validate(purchase_response, SCHEMA)
 
 	def test_public_code_frozen_at_limit(self):
-		result = buy(
+		purchase_response = buy(
 			self.book,
 			RULES,
 			due_on=ISSUED + timedelta(days=60),
 			public_buyer=True,
 			procurement_code="AB1234",
 		)
-		validate(result, SCHEMA)
-		invoice = result["invoice"]
+		validate(purchase_response, SCHEMA)
+		invoice = purchase_response["invoice"]
 		invoice["procurement_code"] = "CD5678"
 		self.rules.clear()
 		saved = self.book.open(invoice["invoice_number"])
