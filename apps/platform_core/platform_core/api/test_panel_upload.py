@@ -50,7 +50,7 @@ class TestPanelUploadEndpoint(AccessRuleTestCase):
 		return set(self.quarantine.iterdir()) if self.quarantine.is_dir() else set()
 
 	def _upload(self, client, file_name: str, form: dict):
-		data = {"file": (io.BytesIO(b"panel report"), file_name), "is_private": "1", **form}
+		form_fields = {"file": (io.BytesIO(b"panel report"), file_name), "is_private": "1", **form}
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		try:
@@ -63,7 +63,7 @@ class TestPanelUploadEndpoint(AccessRuleTestCase):
 						"method": "POST",
 						"headers": {"Accept": "application/json"},
 						"base_url": f"http://{self.site}",
-						"data": data,
+						"data": form_fields,
 						"content_type": "multipart/form-data",
 					},
 					site=self.site,
