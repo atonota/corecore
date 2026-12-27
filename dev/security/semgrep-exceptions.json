@@ -521,7 +521,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "7ec8db4a2d52a34b1a8713ec4d729459b1a6595179523fef43a1724643033e18",
-      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı.",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı. market_languages.py kaydetme satırının gerekçesine kapatma işi de yazıldı.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -881,7 +881,7 @@
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/config/market_languages.py",
           "line": 128,
-          "reason": "Install and migrate step, not a request path (CC-P334). Saves an existing market Language record only to fill empty format fields from the fixed table, and to enable it on the first run of the site. A value an administrator set is never overwritten. The same save turns off the Language record of a closed language, once per site (D-19)."
+          "reason": "Install and migrate step, not a request path (CC-P334). Saves an existing market Language record only to fill empty format fields from the fixed table, and to enable it on the first run of the site. A format value an administrator set is never overwritten. Once per site, the same save also turns off every enabled Language record whose language is closed, including one an administrator enabled (D-19). An administrator's later choice stays."
         },
         {
           "rule": "frappe-ignore-permissions",

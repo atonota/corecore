@@ -10,8 +10,8 @@ falls back to. A closed language gets no record. `locale_chain.OPEN_LANGUAGES` i
 A missing record is created and enabled. The first run on a site also enables the existing
 records, then writes the site default `plt_market_languages_opened`. Later runs never enable a
 record again, so a language an administrator turned off stays off. A format field is written
-only while it is empty, so a format an administrator changed stays. A record is never deleted or
-disabled, so other languages keep their current state.
+only while it is empty, so a format an administrator changed stays. A record is never deleted.
+A closed language is disabled once per site, later choices of an administrator stay.
 """
 
 from collections.abc import Mapping
@@ -62,7 +62,7 @@ CLOSED_KEY = "plt_closed_languages_disabled"
 
 
 class MarketLanguageSetup:
-	"""Create or enable the Language records of the market locales. Writes only missing values."""
+	"""Create or enable the Language records of the market locales. Closes the others once."""
 
 	def __init__(self, site=None, locales: Mapping[str, Mapping[str, str]] | None = None) -> None:
 		self._site = site or frappe

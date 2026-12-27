@@ -144,7 +144,7 @@ after_install = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	# CC-P340: seed the initial dated reseller commission rate when none exists yet.
 	"platform_core.reseller.commissions.ensure_commission_rates",
-	# CC-P334: the market languages and their regional formats, only missing values.
+	# CC-P334: the market languages and their regional formats. Closes the other languages once.
 	"platform_core.config.market_languages.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
