@@ -88,6 +88,7 @@ class FakeFrappe:
 		frappe.get_doc = self.get_doc
 		frappe.get_roles = lambda user=None: list(self.roles)
 		frappe.only_for = self.only_for
+		frappe.whitelist = lambda *args, **kwargs: lambda function: function
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
 			get_value=self.get_value,

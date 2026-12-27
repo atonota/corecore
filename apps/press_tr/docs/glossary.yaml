@@ -54,6 +54,10 @@
   code: ptr_vat_rate
   doctype: PTR VAT Rate
   definition_tr: Bu kayıt bir ülkenin KDV oranını başlangıç tarihiyle saklar.
+- term_tr: Press ECB kuru
+  code: ptr_ecb_rate
+  doctype: PTR ECB Rate
+  definition_tr: Bu kayıt bir para biriminin avroya karşı günlük ECB kurunu saklar.
 - term_tr: Press MCP
   code: press_tr_mcp
   scope: press_tr module

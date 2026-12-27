@@ -12,6 +12,7 @@
     "apps/press_tr/press_tr/api/team.py",
     "apps/press_tr/press_tr/api/trial.py",
     "apps/press_tr/press_tr/e_invoice.py",
+    "apps/press_tr/press_tr/ecb_rates.py",
     "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/hooks.py",
     "apps/press_tr/press_tr/invoice_charge.py",
@@ -279,6 +280,18 @@
       "path": "apps/press_tr/press_tr/e_invoice.py",
       "line": 143,
       "reason": "CC-P212. _attach inserts the private PDF or XML File of one invoice only inside record_result, after verify() checked the operations site HMAC signature and the timestamp and after read_result checked the body. The caller has no session, so no user permission applies. The file is private (is_private 1) and attached to that Invoice only."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 146,
+      "reason": "No role may create PTR ECB Rate records. Only the System Manager rate update and the Administrator bench command write them."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 270,
+      "reason": "Requires the System Manager role before fetching and recording ECB or CBR rates."
     },
     {
       "rule": "frappe-ignore-permissions",

@@ -1091,3 +1091,26 @@ Standard VAT percentage of the country for a sale to a consumer.,Ülkenin tüket
 PTR VAT Rate,KDV Oranı,PTR VAT Rate
 "No VAT rate is set for {0} on {1}. Add the rate to the VAT rate table.",{1} günü için {0} KDV oranı yok. Oranı KDV oran tablosuna ekleyin.,press_tr
 The VAT rate must be from 0 to less than 100.,KDV oranı 0 ile 100 arasında olmalıdır. 100 olamaz.,press_tr
+"No ECB rate for {0} is recorded on or before {1}. The invoice was not issued. Update the ECB rates and issue the invoice again.","{1} ya da öncesine ait kayıtlı {0} ECB kuru yok. Fatura kesilmedi. ECB kurlarını güncelleyin ve faturayı yeniden kesin.",press_tr
+"The newest ECB rate for {0} is older than {1} days. The invoice was not issued. Update the ECB rates and issue the invoice again.","{0} için en yeni ECB kuru {1} günden eski. Fatura kesilmedi. ECB kurlarını güncelleyin ve faturayı yeniden kesin.",press_tr
+The first invoice {0} has no reference rate. The invoice was not issued.,İlk fatura {0} için kur yok. Fatura kesilmedi.,press_tr
+The first invoice {0} uses another currency. The invoice was not issued.,İlk fatura {0} başka bir para birimiyle kesilmiş. Fatura kesilmedi.,press_tr
+You cannot change the reference rate of the invoice.,Faturanın kurunu değiştiremezsiniz.,press_tr
+Invoice has no reference rate,Faturada kur yok,press_tr
+ECB rates could not be updated,ECB kurları güncellenemedi,press_tr
+ECB rates could not be updated. The old rates stay in use.,ECB kurları güncellenemedi. Eski kurlar kullanılmaya devam ediyor.,press_tr
+Daily ECB reference rate of one currency against the euro.,Bir para biriminin avroya karşı günlük ECB referans kuru.,PTR ECB Rate
+Rate Date,Kur Tarihi,PTR ECB Rate
+Date ECB published the rate.,ECB'nin kuru yayımladığı tarih.,PTR ECB Rate
+Currency,Para Birimi,PTR ECB Rate
+"Three-letter currency code, for example SEK.","Üç harfli para birimi kodu, örneğin SEK.",PTR ECB Rate
+Rate,Kur,PTR ECB Rate
+Units of the currency for one euro.,Bir avro karşılığı bu para biriminden miktar.,PTR ECB Rate
+The caller is not a System Manager. Press fetches nothing.,İsteği gönderen kişi sistem yöneticisi değil. Press hiçbir kur almaz.,press_tr.openapi
+No valid ruble rate was available from the Bank of Russia (CBR). The invoice was not issued.,Rusya Merkez Bankasından geçerli ruble kuru alınamadı. Fatura kesilmedi.,press_tr
+The Bank of Russia ruble rate could not be updated.,Rusya Merkez Bankasının ruble kuru güncellenemedi.,press_tr
+Only RUB can be requested separately.,Yalnızca ruble kurunu ayrı isteyebilirsiniz.,press_tr
+Fetch ECB reference rates or the Bank of Russia ruble rate.,Avrupa Merkez Bankasının kurlarını veya Rusya Merkez Bankasının ruble kurunu alın.,press_tr.openapi
+"A System Manager starts this update by hand (CC-P337). For RUB, update-cbr-rate and this endpoint read the Bank of Russia daily euro rate. Otherwise Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.",Sistem yöneticisi kurları elle günceller. Ruble için update-cbr-rate komutu ve bu uç Rusya Merkez Bankasının avro kurunu alır. Diğer kurları Avrupa Merkez Bankasından alır. Sistem bir günlük kuru yalnız bir kez kaydeder. Fatura taslaktan çıkınca kuru korur. Sistem güncellemeyi kendiliğinden başlatmaz. Diğer kurlar için update-ecb-rates komutunu kullanın.,press_tr.openapi
+The bulletin date and the recorded currency codes.,Bülten tarihi ve kaydedilen para birimi kodları.,press_tr.openapi
+The bank did not return a usable rate.,Banka geçerli bir kur göndermedi.,press_tr.openapi
