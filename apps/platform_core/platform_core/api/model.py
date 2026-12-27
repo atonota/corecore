@@ -33,6 +33,9 @@ class TokenUsage(TypedDict):
 
 
 class CompletionResult(TypedDict):
+	ai_generated: Literal[True]
+	disclosure_key: Literal["ai_generated"]
+	disclosure_text: NotRequired[str]
 	text: str
 	tool_calls: list[ToolCall]
 	usage: TokenUsage
