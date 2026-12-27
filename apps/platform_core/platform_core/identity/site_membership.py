@@ -26,6 +26,8 @@ ending the A membership leaves the B site and its data open. Administrator is ne
 
 from __future__ import annotations
 
+import contextlib
+from contextvars import ContextVar
 from uuid import uuid4
 
 import frappe
@@ -40,6 +42,20 @@ SESSION_FIELD = "platform_membership"
 EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
 # CC-200: Redis key of a member's membership version. The value is an opaque random text.
 VERSION_KEY = "platform_core:identity:membership_version"
+_deferred_session_clears: ContextVar[list[str] | None] = ContextVar(
+	"deferred_membership_session_clears", default=None
+)
+
+
+@contextlib.contextmanager
+def defer_session_clears():
+	"""Defer `clear_sessions` (which commits midway in Frappe) until all transaction writes succeed."""
+	queued_users: list[str] = []
+	context_token = _deferred_session_clears.set(queued_users)
+	try:
+		yield queued_users
+	finally:
+		_deferred_session_clears.reset(context_token)
 
 
 def _version_key(user: str) -> str:
@@ -184,9 +200,14 @@ def close_membership(doc) -> None:
 	organization = doc.get("organization")
 	if organization and organization == site_organization():
 		if not active_membership(user, organization, exclude=doc.get("name")):
-			from frappe.sessions import clear_sessions
+			deferred = _deferred_session_clears.get()
+			if deferred is not None:
+				if user not in deferred:
+					deferred.append(user)
+			else:
+				from frappe.sessions import clear_sessions
 
-			clear_sessions(user=user, keep_current=False, force=True)
+				clear_sessions(user=user, keep_current=False, force=True)
 
 
 def membership_deleted(doc) -> None:

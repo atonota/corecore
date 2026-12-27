@@ -16,7 +16,13 @@ from frappe import _
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import validate_email_address
 
-from platform_core.identity import company_status, person_name, sign_in, site_settings
+from platform_core.identity import (
+	company_status,
+	enterprise_membership,
+	person_name,
+	sign_in,
+	site_settings,
+)
 from platform_core.identity.exceptions import (
 	DeskRoleNotAllowed,
 	EmailInUse,
@@ -89,14 +95,22 @@ def _provision(data: dict) -> dict:
 		doc.first_name = first_name or email.split("@")[0]
 	doc.last_name = last_name or None
 	doc.enabled = int(enabled)
-	if role_profiles is not None:
+	if enabled and role_profiles is not None:
 		doc.set("role_profiles", [{"role_profile": name} for name in role_profiles])
+	elif not enabled:
+		doc.set("role_profiles", [])
+		doc.set("roles", [])
 	doc.save()
 	if not user:
 		try:
 			sign_in.create_link(issuer, subject, doc.name)
 		except sign_in.SignInRefusedError as error:
 			frappe.throw(error.message, IdentityConflict)
+	sync_service = enterprise_membership.membership_sync_service()
+	if enabled:
+		sync_service.ensure_active(doc.name)
+	else:
+		sync_service.close_membership_and_roles(doc.name, user_doc=doc, disable_user=True)
 	warnings = person_name.similar_name_warnings(
 		person_name.full_name(doc.first_name, doc.last_name), doc.name
 	)
@@ -118,9 +132,14 @@ def _set_enabled(data: dict) -> dict:
 	subject = _text(data, "subject", MAX_SUBJECT)
 	enabled = _bool(data, "enabled")
 	doc = frappe.get_doc("User", _locked_user_or_404(issuer, subject))
-	if bool(doc.enabled) != enabled:
-		doc.enabled = int(enabled)
-		doc.save()
+	sync_service = enterprise_membership.membership_sync_service()
+	if enabled:
+		if not doc.enabled:
+			doc.enabled = 1
+			doc.save()
+		sync_service.ensure_active(doc.name)
+	else:
+		sync_service.close_membership_and_roles(doc.name, user_doc=doc, disable_user=True)
 	return {"user": doc.name, "enabled": bool(doc.enabled)}
 
 

@@ -2642,9 +2642,9 @@ paths:
       operationId: listActiveOrganizationMemberships
       summary: Lists the active organisation memberships for the membership comparison (CC-P183).
       description: |
-        Keycloak organisation membership and the `PLT Organization Membership` record are kept apart.
-        No source is the master yet. That decision waits in AJA-392.
-        The `atonota-login compare-memberships` command compares the two sources. It reads this list.
+        idpass (whose underlying service is Keycloak) is the single source of truth for organisation membership (CC-P346, AJA-392).
+        Frappe's `PLT Organization Membership` record is derived from idpass solely by `identity-sync`, and manual changes are refused.
+        The `atonota-login compare-memberships` command compares this list against idpass and produces an approval-gated remediation proposal.
 
         The endpoint gives every active membership of the site. Each member names the Keycloak organisation id,
         the Keycloak user id (`subject`) and the membership record name. The `subject` is null when the member
