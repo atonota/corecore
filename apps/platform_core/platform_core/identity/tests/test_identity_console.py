@@ -187,7 +187,7 @@ class ConsoleCase(FrappeAPITestCase):
 
 	def sign_in(self):
 		# A “Tenant Admin” signs in at the admin level (G-163).
-		_, query = h.start_login(self.client)
+		_response, query = h.start_login(self.client)
 		self.scope = query["scope"]
 		userinfo = h.userinfo("sub-ayse", h.AYSE)
 		token = h.id_token(query, userinfo, acr="admin")
