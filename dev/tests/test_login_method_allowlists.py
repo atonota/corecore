@@ -122,12 +122,16 @@ EXPECTED = {
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
-    # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
+    # Reseller endpoints (G-169, G-170, CC-P340). The reseller panel lists, reads, requests customers and lists own commissions.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
     "platform_core.api.reseller.request_customer": PANEL,
-    # Only the Platform Operator approves a request, in Desk. It is not on the panel list.
+    "platform_core.api.reseller.list_commissions": PANEL,
+    # Only the Platform Operator approves a request or records commission rate/billing events, in Desk.
     "platform_core.api.reseller.approve_customer_request": ADMIN,
+    "platform_core.api.reseller.set_commission_rate": ADMIN,
+    "platform_core.api.reseller.record_paid_invoice": ADMIN,
+    "platform_core.api.reseller.record_invoice_refund": ADMIN,
     # Corporate provider exceptions. System Manager only.
     "platform_core.identity.enterprise_membership.approve_exception": ADMIN,
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,

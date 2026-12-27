@@ -135,6 +135,8 @@ after_install = [
 	"platform_core.subscription.assign_free_plan",
 	# CC-P338: version 1 of the sub-processor list, only when no list is published.
 	"platform_core.privacy.data_protection.ensure_first_list",
+	# CC-P340: seed the initial dated reseller commission rate when none exists yet.
+	"platform_core.reseller.commissions.ensure_commission_rates",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
@@ -158,6 +160,7 @@ after_migrate = [
 	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
 	"platform_core.config.pdf_settings.apply",
 	"platform_core.privacy.data_protection.ensure_first_list",
+	"platform_core.reseller.commissions.ensure_commission_rates",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -193,6 +196,8 @@ ai_write_closed_doctypes = [
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
 	"PLT Reseller Customer Link",
 	"PLT Reseller Customer Request",
+	"PLT Reseller Commission Rate",
+	"PLT Reseller Commission Entry",
 	# G-131: record links and access requests change only through the access service.
 	"PLT Record Link",
 	"PLT Record Access Request",
@@ -430,6 +435,7 @@ website_user_allowed_methods = [
 	"platform_core.api.reseller.list_customers",
 	"platform_core.api.reseller.customer_status",
 	"platform_core.api.reseller.request_customer",
+	"platform_core.api.reseller.list_commissions",
 	# G-97: field labels and hidden flags. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.customization.list_field_properties",
 	"platform_core.api.customization.set_field_property",

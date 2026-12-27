@@ -1631,6 +1631,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.reseller.list_commissions",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/reseller.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.reseller.list_customers",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/reseller.py",
@@ -1639,6 +1651,30 @@
       "version": "0.1.0",
       "methods": [
         "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.reseller.record_invoice_refund",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/reseller.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.reseller.record_paid_invoice",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/reseller.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
       ],
       "access": "authenticated"
     },
@@ -1675,6 +1711,18 @@
       "version": "0.1.0",
       "methods": [
         "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.reseller.set_commission_rate",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/reseller.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
       ],
       "access": "authenticated"
     },
