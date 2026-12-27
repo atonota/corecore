@@ -223,7 +223,15 @@ class TestCCP314ATurkishUserReadsTurkishNotes(unittest.TestCase):
 		self.assertEqual(guest.reads, [])
 
 	def test_unknown_parameter_and_bad_limit_are_refused(self):
-		for query in ({"user": "someone@example.test"}, {"limit": "0"}, {"limit": "51"}, {"limit": "x"}):
+		for query in (
+			{"user": "someone@example.test"},
+			{"language": ""},
+			{"language": "   "},
+			{"language": "x" * 21},
+			{"limit": "0"},
+			{"limit": "51"},
+			{"limit": "x"},
+		):
 			with self.subTest(query=query), self.assertRaises(_ValidationError):
 				self.arena.call(**query)
 
@@ -250,6 +258,34 @@ class TestCCP314BMissingTurkishNoteFallsBackToBritishEnglish(unittest.TestCase):
 		reply = self.arena.call()
 
 		self.assertNotIn("1.2.0", [note["version"] for note in reply["notes"]])
+
+	def test_note_without_language_falls_back_to_en_gb(self):
+		self.arena.add("RN-7", "1.2.0", "", "Unlabelled note.")
+
+		reply = self.arena.call()
+
+		note = next(note for note in reply["notes"] if note["version"] == "1.2.0")
+		self.assertEqual((note["language"], note["fallback"]), ("en-GB", True))
+
+	def test_service_receives_its_store_through_the_constructor(self):
+		stand_ins = {
+			"frappe": self.arena.frappe,
+			"frappe.model": _module("frappe.model", NO_VALUE_FIELDS=()),
+			"platform_core.shell.metadata": _module("platform_core.shell.metadata", get_doctype=None),
+		}
+		with patch.dict(sys.modules, stand_ins):
+			sys.modules.pop("platform_core.shell.help", None)
+			help_module = importlib.import_module("platform_core.shell.help")
+			service_class = help_module.ReleaseNoteService
+			sys.modules.pop("platform_core.shell.help", None)
+
+		with self.assertRaises(TypeError):
+			service_class(None)
+
+		injected_store = SimpleNamespace(list_notes=lambda: list(self.arena.notes))
+		service = service_class(injected_store)
+		reply = service.read(user=TURKISH_USER, language="tr", limit=2)
+		self.assertEqual([note["version"] for note in reply["notes"]], ["1.10.0", "1.2.0"])
 
 
 if __name__ == "__main__":

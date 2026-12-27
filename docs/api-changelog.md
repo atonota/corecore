@@ -37,7 +37,7 @@ Yeni işaret bu listeye şu biçimde girer:
 
 Bugün kararlı uç yoktur. Bütün uçlar deneyseldir.
 
-### Yardım sözleşmesi 0.4.0
+### Yayımlanmamış
 
 `platform_core.api.help.get_release_notes` ucu eklendi. Uç deneyseldir.
 

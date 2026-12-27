@@ -3,6 +3,9 @@
 Contract: `contracts/platform_core-help.openapi.yaml`.
 """
 
+from collections.abc import Iterable, Mapping
+from typing import Protocol
+
 import frappe
 from frappe.model import NO_VALUE_FIELDS
 
@@ -212,6 +215,55 @@ def _note_count(limit) -> int:
 	return int(text)
 
 
+class ReleaseNoteStore(Protocol):
+	"""Persistence port for product release notes on the current site."""
+
+	def list_notes(self) -> Iterable[Mapping]: ...
+
+
+class FrappeReleaseNoteStore:
+	"""Site database store for "PLT Release Note" rows."""
+
+	def list_notes(self) -> list[dict]:
+		# list-limit: one row per version and language, a small settings table edited by the platform.
+		return frappe.get_all(RELEASE_NOTE, fields=RELEASE_NOTE_FIELDS, order_by="modified desc")
+
+
+class ReleaseNoteService:
+	"""Read the latest release notes in the reader's language. The store comes via constructor."""
+
+	def __init__(self, store: ReleaseNoteStore) -> None:
+		if store is None or not callable(getattr(store, "list_notes", None)):
+			raise TypeError("ReleaseNoteService needs a store with a list_notes() method.")
+		self._store = store
+
+	def read(
+		self,
+		*,
+		user: str,
+		language: str | None = None,
+		limit=None,
+		default_language: str | None = None,
+	) -> dict:
+		if not isinstance(user, str) or not user.strip() or user == "Guest":
+			raise frappe.PermissionError
+		if language is not None and (not isinstance(language, str) or not language.strip() or len(language) > 20):
+			frappe.throw(
+				frappe._("A valid language code is required.", context="shell.help"),
+				frappe.ValidationError,
+			)
+		count = DEFAULT_RELEASE_NOTES if limit in (None, "") else _note_count(limit)
+		reader_language = (language or "").strip() or (default_language or "").strip() or "en"
+		return {
+			"language": reader_language,
+			"notes": resolve_release_notes(
+				notes=self._store.list_notes(),
+				language=reader_language,
+				limit=count,
+			),
+		}
+
+
 def get_release_notes(user: str, language: str | None = None, limit=None) -> dict:
 	"""Return the latest release notes in the reader's language (CC-P314).
 
@@ -219,13 +271,10 @@ def get_release_notes(user: str, language: str | None = None, limit=None) -> dic
 	Without a `language` the session language is used. A version without a note in that
 	language shows its `en-GB` note.
 	"""
-	if language is not None and (not isinstance(language, str) or not language.strip() or len(language) > 20):
-		_invalid()
-	count = DEFAULT_RELEASE_NOTES if limit in (None, "") else _note_count(limit)
-	reader_language = (language or "").strip() or frappe.local.lang or "en"
-	# list-limit: one row per version and language, a small settings table edited by the platform.
-	notes = frappe.get_all(RELEASE_NOTE, fields=RELEASE_NOTE_FIELDS, order_by="modified desc")
-	return {
-		"language": reader_language,
-		"notes": resolve_release_notes(notes=notes, language=reader_language, limit=count),
-	}
+	service = ReleaseNoteService(FrappeReleaseNoteStore())
+	return service.read(
+		user=user,
+		language=language,
+		limit=limit,
+		default_language=getattr(frappe.local, "lang", None),
+	)

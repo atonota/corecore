@@ -251,6 +251,8 @@ EXPECTED = {
     "platform_core.api.record_identity.resolve_record": PUBLIC,
     # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
     "platform_core.api.help.get_route_help": PANEL,
+    # CC-P314 release notes. A signed-in panel account reads the latest release notes in its language.
+    "platform_core.api.help.get_release_notes": PANEL,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,

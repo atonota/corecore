@@ -1733,3 +1733,4 @@ Content,İçerik,PLT Release Note
 "Release note in plain text. Do not write record data, personal data or secrets here.","Sürüm notunu düz metin olarak yazın. Buraya kayıt verisi, kişisel veri ya da gizli bilgi yazmayın.",PLT Release Note
 Version {0} already has a note in {1}. Edit that note instead.,{0} sürümünün {1} dilinde notu zaten var. Bunun yerine o notu düzenleyin.,
 The note count must be a whole number from 1 to 50.,Not sayısı 1 ile 50 arasında bir tam sayı olmalı.,shell.help
+A valid language code is required.,Geçerli bir dil kodu gerekir.,shell.help

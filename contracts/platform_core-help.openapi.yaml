@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Platform Core help API
-  version: 0.4.0
+  version: 0.3.0
   description: |
     Field, component and page help for the signed-in tenant user (G-138). The G-137 help panel
     reads this contract.
@@ -566,7 +566,7 @@ components:
           type: string
           description: Name of the "PLT Release Note" record.
         language:
-          type: [string, 'null']
+          type: string
           description: Language of the returned note, for example tr or en-GB.
         content:
           type: string

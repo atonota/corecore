@@ -11,6 +11,7 @@ DUPLICATE = "Version {0} already has a note in {1}. Edit that note instead."
 class PLTReleaseNote(Document):
 	def validate(self):
 		self.version = (self.version or "").strip()
+		self.content = (self.content or "").strip()
 		duplicate = frappe.db.exists(
 			"PLT Release Note",
 			{"version": self.version, "language": self.language, "name": ["!=", self.name]},

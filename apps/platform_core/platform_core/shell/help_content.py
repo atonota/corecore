@@ -73,13 +73,13 @@ def _matches_field(topic: Mapping, doctype: str, fieldname: str) -> bool:
 	)
 
 
-def _language_rank(item_language: str, language: str) -> int | None:
+def _language_rank(entry_language: str, language: str) -> int | None:
 	"""Help language order: exact language 2, base language 1, language-neutral 0, otherwise None."""
-	if not item_language:
+	if not entry_language:
 		return 0
-	if item_language == language:
+	if entry_language == language:
 		return 2
-	if item_language == _base_language(language):
+	if entry_language == _base_language(language):
 		return 1
 	return None
 
@@ -269,9 +269,9 @@ def resolve_release_notes(*, notes: Iterable[Mapping], language: str, limit: int
 	best: dict[str, tuple] = {}
 	for note in notes:
 		version, content = _text(note.get("version")), _text(note.get("content"))
-		if not version or not content:
-			continue
 		note_language = _text(note.get("language"))
+		if not version or not content or not note_language:
+			continue
 		rank = _language_rank(note_language, language or "")
 		if rank is None:
 			if note_language != RELEASE_NOTE_FALLBACK_LANGUAGE:
@@ -285,7 +285,7 @@ def resolve_release_notes(*, notes: Iterable[Mapping], language: str, limit: int
 		{
 			"version": version,
 			"note": best[version][1].get("name"),
-			"language": _text(best[version][1].get("language")) or None,
+			"language": _text(best[version][1].get("language")),
 			"content": _text(best[version][1].get("content")),
 			"fallback": best[version][0][0] < 0,
 		}

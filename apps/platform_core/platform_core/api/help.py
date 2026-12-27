@@ -90,4 +90,4 @@ def get_release_notes(language: str | None = None, limit: int | str | None = Non
 	"""Read the latest release notes in the user's language. Missing notes fall back to en-GB."""
 	user = require_session()
 	validate_query(ReleaseNotesQuery)
-	return read_release_notes(user, language or None, limit)
+	return read_release_notes(user, language, limit)
