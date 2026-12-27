@@ -299,6 +299,8 @@ website_user_allowed_methods = [
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
 	"platform_core.api.help.get_route_help",
+	# CC-P312: each signed-in user writes only the own translation report. Scoring is for reviewers.
+	"platform_core.api.help.report_translation",
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
