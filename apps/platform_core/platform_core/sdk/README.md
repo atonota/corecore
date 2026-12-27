@@ -254,3 +254,32 @@ Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yede�
 `platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p274` çalıştırın.
+
+
+## Yedek şifreleme anahtarı ve algoritması
+
+`platform_core.sdk.key_provider` yedeği şifreler ve açar. `encrypt_backup_bytes(veri)` yedeği şifreler. `decrypt_backup_bytes(şifreli_yedek)` yedeği açar. İki işlev de anahtarı bir anahtar sağlayıcısından alır. Anahtar sağlayıcısı, anahtarı veren koddur. Sağlayıcı `KeyProvider` sınıfından türer.
+
+Site yöneticisi seçimi sitenin kendi `site_config.json` dosyasına yazar. `common_site_config.json` dosyasındaki bu ayarlar okunmaz:
+
+- `backup_key_provider` sağlayıcının adıdır. Ayar yoksa `site` sağlayıcısı kullanılır.
+- `backup_encryption_algorithm` algoritmanın adıdır. Ayar yoksa `aes-256-gcm` kullanılır.
+- `tenant_data_region` şirketin veri bölgesidir. Örneğin `"tr"` yazılır.
+
+Varsayılan `site` sağlayıcısı bugünkü anahtarı kullanır. Bu anahtar sitenin kendi dosyasındaki `backup_encryption_key` değeridir. Bu yüzden eski yedekler aynı anahtarla açılır. Anahtar `common_site_config.json` dosyasında da varsa sağlayıcı reddedilir.
+
+Algoritma bir izin listesinden seçilir. Liste FIPS onaylı `aes-256-gcm` ile başlar. Listede olmayan algoritma istenirse işlev `AlgorithmNotAllowedError` verir.
+
+Şirket kendi anahtar kasasını bir eklenti uygulamasıyla bağlar. Uygulama `hooks.py` dosyasına şu satırı yazar:
+
+```python
+backup_key_providers = {"company_vault": "company_app.backup_keys.vault_provider"}
+```
+
+Site ayarı `{"name": "company_vault", "key_ref": "kms/backups"}` biçiminde olur. Fabrika işlevi bu ayarı alır ve bir `VaultKeyProvider` döndürür. Anahtar her işlemde kasadan istenir. Anahtar hiçbir dosyaya yazılmaz.
+
+Kasanın bölgesi `tenant_data_region` ile aynı olmalıdır. Bölge farklıysa sağlayıcı reddedilir. Site bölgesi yazılı değilse de kasa reddedilir.
+
+Her şifreli çıktı dört bilgi taşır: biçim, algoritma, sağlayıcı ve anahtar kimliği. Anahtar kimliği anahtarı göstermez. Kasa anahtarı yenilerse yeni yedek yeni bir kimlik alır. Yedek başka bir anahtarla açılmak istenirse işlev `BackupKeyMismatchError` verir.
+
+Test için `apps/platform_core` klasöründe `python3.14 -B -m unittest platform_core.tests.test_cc_p279` çalıştırın. Test `cryptography` paketini ister. Frappe bu paketi kurar.
