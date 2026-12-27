@@ -372,7 +372,7 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
 - Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
-- Frappe kapalı bir dil bulabilir. Bu durumda sunucu isteğin dilini yedek dil zincirinden seçer. Bu kural `platform_core/request_language.py` dosyasındadır. Böylece yanıtın bütün metinleri ve biçimleri tek dilde olur.
+- Frappe kapalı bir dil bulabilir. Bu durumda sunucu isteğin dilini yedek dil zincirinden seçer. Bu kural `platform_core/request_language.py` dosyasındadır. Böylece yanıtın bütün metinleri tek dilde olur. Kullanıcıya gösterilen biçimler `locale.formats` alanındadır.
 - Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
 - Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.
@@ -468,7 +468,7 @@ Bir dil yalnız açıksa sayılır. Bu kural her katmanda geçerlidir. Açık di
 - `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
 - Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
 - `formats` alanı kullanıcının ülkesinin biçimlerini taşır (D-20). Sunucu ülkeyi bilmiyorsa biçimi seçilen dilden alır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `country_formats` ve `locale_formats` tablolarından gelir. Örneğin ABD için tarih `mm/dd/yyyy`, kağıt boyutu `Letter` olur. Kullanıcı kapalı bir dil seçmişse biçimler o dilin bölgesinden gelir. Örneğin Almanca seçmiş kullanıcı metni İngilizce, sayıyı `1.234,56` görür.
-- `formatting` alanı Frappe'nin kendi ekranı içindir. Değerleri dilin “Language” kaydından gelir. Panel kullanıcıya gösterdiği tarih ve sayı için `locale.formats` alanını okur.
+- `formatting` alanı Frappe'nin kendi ekranı içindir. Değerleri açık dilin “Language” kaydından gelir. Panel kullanıcıya gösterdiği tarih ve sayı için `locale.formats` alanını okur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 

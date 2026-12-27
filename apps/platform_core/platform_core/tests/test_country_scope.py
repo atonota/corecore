@@ -9,7 +9,13 @@ from platform_core.config import pdf_locale
 from platform_core.identity import parental_consent
 from platform_core.privacy import data_protection
 from platform_core.sdk.region_catalogue import site_catalogue
-from platform_core.shell.session_locale import SessionRegionReader, country_format_table, get_locale
+from platform_core.shell.session_locale import (
+	SessionRegionReader,
+	country_format_table,
+	decimal_separator_for_region,
+	get_locale,
+	user_language_region,
+)
 
 SCOPE = "AR AU BR CA CN CY DE FR GB ID IN IT JP KR MX QN RU SA TR US ZA".split()
 
@@ -48,6 +54,13 @@ class TestCountryScope(IntegrationTestCase):
 		self.assertEqual(locale["formats"]["date_format"], "mm/dd/yyyy")
 		self.assertEqual(locale["formats"]["paper_size"], "Letter")
 		self.assertEqual(self.formats("en-US", "TR")["formats"]["number_format"], "#.###,##")
+
+	def test_exported_file_uses_the_decimal_mark_of_the_country(self):
+		for country, row in country_format_table().items():
+			with self.subTest(country):
+				self.formats("tr-TR", country)
+				mark = decimal_separator_for_region(user_language_region(self.user))
+				self.assertIn(f"{mark}##", row["number_format"][-3:])
 
 	def test_country_name_of_frappe_works_too(self):
 		self.assertEqual(self.formats("en", "Japan")["formats"]["currency"], "JPY")
