@@ -136,7 +136,11 @@ class SetupWizardTest(unittest.TestCase):
 		site_events = self.hooks.doc_events["Site"]
 		# CC-P189 adds the company site setup hook after the setup wizard hook.
 		self.assertEqual(site_events["on_update"], [HOOK, "press_tr.site_setup.settle_site_setup"])
-		self.assertEqual(site_events["validate"], "press_tr.backup_keys.validate_site_keys")
+		# CC-P358 adds the isolation tier check after the backup key check.
+		self.assertEqual(
+			site_events["validate"],
+			["press_tr.backup_keys.validate_site_keys", "press_tr.isolation_tier.validate_site_tier"],
+		)
 
 	def test_new_active_site_starts_the_job_once(self):
 		site = self.site()
