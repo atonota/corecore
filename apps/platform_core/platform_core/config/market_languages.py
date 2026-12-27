@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""Offer the market languages on the site with their regional formats (CC-P334).
+"""Offer the open languages on the site with their regional formats (CC-P334).
 
 Frappe lists a language for a user only when its Language record exists and is enabled. A
 Language record also holds the date, time and number format and the first day of the week that
-`frappe/locale.py` reads for its users. This setup opens a record for each market locale of
-`config/locale_formats.json`, and for the base language that the locale falls back to.
+`frappe/locale.py` reads for its users. This setup opens a record for each locale of
+`config/locale_formats.json` whose language is open, and for the base language that the locale
+falls back to. A closed language gets no record. `locale_chain.OPEN_LANGUAGES` is the list.
 
 A missing record is created and enabled. The first run on a site also enables the existing
 records, then writes the site default `plt_market_languages_opened`. Later runs never enable a
@@ -17,6 +18,7 @@ from collections.abc import Mapping
 
 import frappe
 
+from platform_core.locale_chain import is_open_language
 from platform_core.shell.session_locale import locale_format_table
 
 # Name of each locale in its own language, as a language menu shows it. The table test checks
@@ -62,7 +64,8 @@ class MarketLanguageSetup:
 
 	def __init__(self, site=None, locales: Mapping[str, Mapping[str, str]] | None = None) -> None:
 		self._site = site or frappe
-		self._locales = locale_format_table()[1] if locales is None else locales
+		table = locale_format_table()[1] if locales is None else locales
+		self._locales = {tag: row for tag, row in table.items() if is_open_language(tag)}
 
 	def ensure(self) -> list[str]:
 		"""Return the Language records that were created or changed."""

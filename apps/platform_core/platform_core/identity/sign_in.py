@@ -36,6 +36,7 @@ from platform_core.identity.exceptions import (
 	KeycloakSettingsMissing,
 	PayloadTooLarge,
 )
+from platform_core.locale_chain import is_open_language
 
 LINK_DOCTYPE = "PLT Identity Link"
 STATE_PREFIX = "identity_login_state"
@@ -330,10 +331,11 @@ def is_admin(user: str) -> bool:
 def adopt_token_locale(user: str, claims: dict) -> None:
 	"""GILT step 5d: an empty Frappe language takes the verified ID token `locale` claim.
 
-	Only an enabled Language record code is written. A language the user already has never changes.
+	Only an enabled Language record code of an open language is written. A language the user
+	already has never changes.
 	"""
 	locale = claims.get("locale")
-	if not isinstance(locale, str) or locale not in get_all_languages():
+	if not is_open_language(locale) or locale not in get_all_languages():
 		return
 	if frappe.db.get_value("User", user, "language"):
 		return

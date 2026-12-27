@@ -11,6 +11,7 @@ from frappe.translate import get_all_languages
 from frappe.utils import cint, get_system_timezone
 
 from platform_core import subscription
+from platform_core.locale_chain import is_open_language
 from platform_core.shell.app_modules import closed_modules
 from platform_core.shell.branding import site_branding
 from platform_core.shell.cache import (
@@ -239,10 +240,14 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 
 
 def enabled_languages() -> list[dict]:
-	"""Enabled Language records as code and display name, in a stable order."""
+	"""Enabled Language records of the open languages as code and display name, in a stable order."""
 	rows = get_all_languages(with_language_name=True) or []
 	return sorted(
-		({"code": row["language_code"], "name": row["language_name"]} for row in rows),
+		(
+			{"code": row["language_code"], "name": row["language_name"]}
+			for row in rows
+			if is_open_language(row["language_code"])
+		),
 		key=lambda row: row["code"],
 	)
 

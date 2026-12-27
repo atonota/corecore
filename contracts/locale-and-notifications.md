@@ -19,14 +19,16 @@ Kullanıcı iletiyi kendi dilinde okur. Kullanıcı kabul ettiği koşulu sonra 
 
 ## 1. Açık diller
 
-Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Ürün sahibi 26 Aralık 2026 Cumartesi günü hedef pazarların dillerini açtı (CC-P334). Açık diller şunlardır: `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es`.
+Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Açık diller yalnız `en` ve `tr` dilleridir. Ürün sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Bu karar, 26 Aralık 2026 Cumartesi günkü dil açılışının yerine geçer (CC-P334).
 
 - Başka dosyalar listeyi kopyalamaz. Liste gerekirse bu dosyadan okunur.
 - Yeni bir dili A Takımı PO ilan eder. Sonra bu dosyaya eklenir.
 - Varsayılan dil `en-GB` olur (Karar 44).
 - Açık pazar şimdilik yalnız `TR` pazarıdır.
 - `translated_languages` listesi tam çevrilmiş dilleri yazar. Bugün bu diller `en` ve `tr` dilleridir.
-- Öteki açık dillerde eksik satır İngilizceye düşer. Sıra CC-P268 yedek dil zinciridir. Örneğin `de-CH` için sıra `de-CH`, `de` ve `en-GB` olur.
+- Kullanıcı daha önce kapalı bir dil seçmiş olabilir. Bu kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür. Kullanıcı hata almaz.
+- Kapalı dillerin çeviri taslakları ve bölge biçimleri silinmez. Kullanıcı bu taslakları görmez.
+- Kullanıcının kayıtlı dili kendiliğinden değişmez. Yönetici `retire_language` komutuyla kayıtları şirketin diline taşıyabilir.
 
 Dil kodu iki küçük harftir. Örneğin `tr` bir dil kodudur. Bölge eki isteğe bağlıdır. Örneğin `en-GB` geçerli bir yazımdır.
 

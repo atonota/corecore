@@ -1,8 +1,8 @@
 {
   "info": {"title": "Open languages and default locale", "version": "0.1.0"},
   "paths": {},
-  "$comment": "The only list of open languages (AJA-1776). Other files read this file. They do not copy the list. The product owner announces a new language. Decision 44 keeps en-GB as the default locale. The product owner opened the market languages on 26 December 2026 (CC-P334). A line missing in an open language falls back along the CC-P268 chain to English. Critical messages must exist in every language of translated_languages.",
-  "open_languages": ["en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es"],
+  "$comment": "The only list of open languages (AJA-1776). Other files read this file. They do not copy the list. The product owner announces a new language. Decision 44 keeps en-GB as the default locale. The product owner keeps only English and Turkish open. This decision of 27 December 2026 replaces the opening of 26 December 2026 (CC-P334). A user whose language is closed sees the next open language of the CC-P268 chain, in the end English. The draft catalogues and the formats of the closed languages stay. Critical messages must exist in every language of translated_languages.",
+  "open_languages": ["en", "tr"],
   "translated_languages": ["en", "tr"],
   "default_locale": "en-GB",
   "open_markets": ["TR"],

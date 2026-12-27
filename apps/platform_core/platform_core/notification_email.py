@@ -56,7 +56,7 @@ from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_truncate
 
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
-OPEN_LANGUAGES = ("en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es")
+OPEN_LANGUAGES = ("en", "tr")
 DEFAULT_LOCALE = "en-GB"
 LOCALE_ORDER = ("recipient", "department", "tenant", "system", "default")
 
@@ -175,7 +175,7 @@ def recipient_locale(recipient: str) -> str:
 	session is not a layer here. A closed language in any layer is skipped.
 	The -u- part only sets screen formats, so the email uses the tag without it.
 	"""
-	chain = resolve_locale_chain(recipient, site=frappe, with_session=False, check_all=True)
+	chain = resolve_locale_chain(recipient, site=frappe, with_session=False)
 	return chain.fallback_chain[0]
 
 

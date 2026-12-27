@@ -11,7 +11,8 @@ from platform_core.shell.bootstrap import compact_bootstrap, get_bootstrap
 from platform_core.shell.cache import bump_permission_version
 from platform_core.tests.test_shell_contract import SCHEMA_FILE, matches
 
-DISABLED_SAMPLE = "de"
+DISABLED_SAMPLE = "en-AU"
+CLOSED_SAMPLE = "de"
 
 
 def save_site_formats(values):
@@ -47,19 +48,19 @@ class TestBootstrapLocale(IntegrationTestCase):
 		self.assertTrue(matches(formatting, self.components["Formatting"], self.components), formatting)
 
 	def test_market_language_record_gives_its_regional_formats(self):
-		# CC-P334: migrate opens de-CH with Swiss formats. The number format comes from the record too.
+		# CC-P334: migrate opens en-US with its own formats. The number format comes from the record too.
 		from platform_core.config.market_languages import MarketLanguageSetup
 		from platform_core.shell.session_locale import regional_formats
 
 		MarketLanguageSetup().ensure()
 		_clear_language_caches()
-		swiss = regional_formats("de-CH")
-		with patch.object(frappe.local, "lang", "de-CH"):
+		american = regional_formats("en-US")
+		with patch.object(frappe.local, "lang", "en-US"):
 			formatting = get_bootstrap(frappe.session.user)["formatting"]
 		for field in ("date_format", "time_format", "number_format", "first_day_of_the_week"):
 			with self.subTest(field=field):
-				self.assertEqual(formatting[field], swiss[field])
-		self.assertEqual(formatting["number_format"], "#'###.##")
+				self.assertEqual(formatting[field], american[field])
+		self.assertEqual(formatting["date_format"], "mm/dd/yyyy")
 		self.assertTrue(matches(formatting, self.components["Formatting"], self.components), formatting)
 
 	def test_site_formatting_is_used_without_a_language_date_override(self):
@@ -83,7 +84,10 @@ class TestBootstrapLocale(IntegrationTestCase):
 					self.assertEqual(formatting["date_format"], date_format)
 					self.assertEqual(formatting["number_format"], number_format)
 
-	def test_languages_list_only_enabled_records(self):
+	def test_languages_list_only_enabled_records_of_open_languages(self):
+		from platform_core.config.market_languages import MarketLanguageSetup
+
+		MarketLanguageSetup().ensure()
 		self.assertTrue(
 			frappe.db.exists("Language", DISABLED_SAMPLE), "The sample language record must exist."
 		)
@@ -96,10 +100,15 @@ class TestBootstrapLocale(IntegrationTestCase):
 		enabled = frappe.get_all("Language", fields=["name", "language_name"], filters={"enabled": 1})
 		self.assertEqual(
 			sorted((row["code"], row["name"]) for row in languages),
-			sorted((row.name, row.language_name) for row in enabled),
+			sorted(
+				(row.name, row.language_name) for row in enabled if row.name.partition("-")[0] in {"en", "tr"}
+			),
 		)
 		codes = [row["code"] for row in languages]
 		self.assertNotIn(DISABLED_SAMPLE, codes)
+		# Frappe ships an enabled German record. The panel must not offer it.
+		self.assertTrue(frappe.db.get_value("Language", CLOSED_SAMPLE, "enabled"))
+		self.assertNotIn(CLOSED_SAMPLE, codes)
 		self.assertIn("tr", codes)
 		self.assertIn("en", codes)
 		for row in languages:

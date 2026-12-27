@@ -366,6 +366,11 @@ class TestKeycloakSignIn(FrappeAPITestCase):
 		self.addCleanup(restore)
 		self.assertIsNone(self._language_after_sign_in(disabled))
 
+	def test_token_locale_of_a_closed_language_is_not_written(self):
+		# Frappe ships an enabled French record. Only English and Turkish are open.
+		self.assertTrue(frappe.db.get_value("Language", "fr", "enabled"))
+		self.assertIsNone(self._language_after_sign_in("fr"))
+
 	def test_sign_in_without_locale_keeps_the_language_empty(self):
 		self.assertIsNone(self._language_after_sign_in(None))
 
