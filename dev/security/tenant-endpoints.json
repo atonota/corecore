@@ -328,6 +328,33 @@
       "evidence": "In website_user_allowed_methods; only the frontend contract lists it (contracts/openapi/platform_core-app-modules.openapi.yaml). No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.get_marketplace_app_plans",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P360). Verifies session cookie, active company membership and System Manager or Tenant Admin role before reading enabled Press Marketplace plans. Contract: contracts/platform_core-app-modules.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.install_marketplace_app",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P360). Verifies session cookie, CSRF token, active company membership and System Manager or Tenant Admin role; pins target site to frappe.local.site and returns a read-only preview unless confirm is boolean true. Contract: contracts/platform_core-app-modules.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.list_marketplace_apps",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P360). Verifies session cookie, active company membership and System Manager or Tenant Admin role before reading the published Press Marketplace catalog. Contract: contracts/platform_core-app-modules.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.call",
       "methods": [
         "POST"

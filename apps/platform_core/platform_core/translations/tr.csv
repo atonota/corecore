@@ -1868,3 +1868,11 @@ Upload incident records cannot be changed or deleted.,Yükleme güvenlik kayıtl
 The file contains a virus. It was deleted and a security record was opened.,Dosyada virüs var. Dosya silindi ve bir güvenlik kaydı açıldı.,platform_core.access
 "The virus scanner did not answer, so the file was not saved. Try again later.","Virüs tarayıcısı yanıt vermedi. Bu yüzden dosya kaydedilmedi. Daha sonra yeniden deneyin.",platform_core.access
 Attach one file in the file field.,Dosya alanına bir dosya ekleyin.,platform_core.access
+Only a company administrator may manage marketplace applications.,Uygulama mağazasını yalnız şirket yöneticisi yönetebilir.,platform_core.marketplace
+The marketplace service is temporarily unavailable.,Uygulama mağazası hizmeti geçici olarak kullanılamıyor.,platform_core.marketplace
+Enter a valid application name.,Geçerli bir uygulama adı girin.,platform_core.marketplace
+Enter a valid plan name.,Geçerli bir plan adı girin.,platform_core.marketplace
+The limit must be a whole number between 1 and 100.,Sınır 1 ile 100 arasında bir tam sayı olmalıdır.,platform_core.marketplace
+The confirm flag must be true or false.,Onay alanı doğru ya da yanlış olmalıdır.,platform_core.marketplace
+The requested application is not available in the marketplace.,İstenen uygulama mağazada kullanılamıyor.,platform_core.marketplace
+The selected plan is not available for this application.,Seçilen plan bu uygulama için kullanılamıyor.,platform_core.marketplace
