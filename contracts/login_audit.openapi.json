@@ -4,7 +4,7 @@
     "title": "login_audit",
     "version": "0.1.0",
     "summary": "Login event reader and daily integrity digest API",
-    "description": "Decision note 0033 (CC-P333, requirement G-117, Law No. 5651). Realm sign-in events (LOGIN, LOGOUT, LOGIN_ERROR) are retained for 25 months (65,836,800 seconds, 762 days) with client IP address and event timestamp. Passwords, verification codes and session identifiers are never stored or returned. Only callers holding the login-audit-reader realm role or the realm-management view-events permission may read sign-in records or compute daily integrity digests. Every operation is started manually; no scheduled job exists. Every reply carries Cache-Control: no-store.",
+    "description": "Decision note 0041 (CC-P333, requirement G-117, Law No. 5651). Realm sign-in events (LOGIN, LOGOUT, LOGIN_ERROR) are retained for 25 months (65,836,800 seconds, 762 days) with client IP address and event timestamp. Passwords, verification codes and session identifiers are never stored or returned. Only callers holding the login-audit-reader realm role or the realm-management view-events permission may read sign-in records or compute daily integrity digests. Every operation is started manually; no scheduled job exists. Every reply carries Cache-Control: no-store.",
     "x-status": "uygulandi"
   },
   "paths": {
