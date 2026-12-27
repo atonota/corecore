@@ -1733,3 +1733,17 @@ Template Locale,Şablon Dil Etiketi,PLT AI Usage Log
 "BCP 47 locale tag of the published prompt template pinned for this attempt, if any.",Varsa bu deneme için sabitlenen yayınlanmış istem şablonunun BCP 47 dil etiketi.,PLT AI Usage Log
 The RUM locale is not open.,Ölçüm kaydındaki dil açık değil.,
 The RUM market is not open.,Ölçüm kaydındaki pazar açık değil.,
+PLT Content Translation,İçerik çevirisi,PLT Content Translation
+"One translation per record, field and language. Access follows the source record.","Her kayıt, alan ve dil için tek çeviri saklanır. Kaynak kaydın izinleri çeviride de geçerlidir.",PLT Content Translation
+Source DocType,Kaynak kayıt türü,PLT Content Translation
+Document type containing the original text.,Özgün metnin bulunduğu kayıt türünü belirtir.,PLT Content Translation
+Source Name,Kaynak kayıt adı,PLT Content Translation
+Name of the record containing the original text.,Özgün metnin bulunduğu kaydın adını belirtir.,PLT Content Translation
+Source Field,Kaynak alan,PLT Content Translation
+Field name on the source record.,Kaynak kayıttaki alanın adını belirtir.,PLT Content Translation
+Language,Dil,PLT Content Translation
+"Language tag of the translation, such as de or de-DE.",Çevirinin dil kodunu belirtir. Örneğin Almanca için de kullanılır.,PLT Content Translation
+Translated Value,Çeviri,PLT Content Translation
+Text to return for this field in the selected language.,Sistem seçilen dilde bu metni gösterir.,PLT Content Translation
+Source Hash,Kaynak özeti,PLT Content Translation
+Digest of the original text when the translation was saved.,Sistem çeviriyi kaydederken özgün metnin özetini hesaplar.,PLT Content Translation
