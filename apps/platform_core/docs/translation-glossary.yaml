@@ -1,0 +1,70 @@
+# Translation glossary (CC-P356). CI checks every translation file against this list.
+# The file holds the approved terms for translations.
+# There is no separate translation management system. The glossary stays in the repository.
+#
+# Checker: dev/check_terminology.py. Test: dev/tests/test_cc_p356.py.
+# Translation files: apps/*/*/translations/<lang>.csv and apps/*/*/locale/<lang>.po.
+#
+# terms:
+#   source      English words in the source text. A trailing plural "s" also matches.
+#   approved    Approved translations for each language.
+#               The translation must contain one approved form at the start of a word.
+#               Suffixes after the form are allowed, so a longer inflected word also matches.
+#   rejected    Optional wrong forms. The translation must not contain them.
+#
+# do_not_translate:
+#   Brand, product and command names. The translation must keep the name exactly as written.
+#   Matching is case-sensitive. "corecore" does not match "Corecore".
+#   The checker also adds PRODUCT_NAME from brand.env, so the product name is not written here.
+
+terms:
+  - source: [Email, E-mail]
+    approved:
+      tr: [e-posta]
+    rejected:
+      tr: [eposta, e-mail, elektronik posta]
+  - source: [Reseller]
+    approved:
+      tr: [bayi]
+  - source: [Quota]
+    approved:
+      tr: [kota]
+  - source: [Template]
+    approved:
+      tr: [şablon]
+  - source: [Customer]
+    approved:
+      tr: [müşteri]
+  - source: [Currency, Currencies]
+    approved:
+      tr: [para birim, kur]
+  - source: [District]
+    approved:
+      tr: [ilçe]
+  - source: [Tax]
+    approved:
+      tr: [vergi]
+
+do_not_translate:
+  - name: corecore
+    kind: brand
+  - name: Frappe
+    kind: product
+  - name: ERPNext
+    kind: product
+  - name: Keycloak
+    kind: product
+  - name: Press
+    kind: product
+  - name: iyzico
+    kind: product
+  - name: GitHub
+    kind: product
+  - name: Stripe
+    kind: product
+  - name: OAuth
+    kind: standard
+  - name: JSON
+    kind: standard
+  - name: bench
+    kind: command
