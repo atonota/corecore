@@ -327,6 +327,10 @@ EXPECTED = {
     # CC-P261 work calendar import. A desk user with write permission on "PLT Work Calendar" calls it.
     # It stays off the Website User list.
     "platform_core.api.work_calendar.import_work_calendar": ADMIN,
+    # CC-P282 Country / Region catalogue and boundary view. Signed-in desk users only read them.
+    # They stay off the Website User list.
+    "platform_core.api.region_catalogue.get_region_catalogue": ADMIN,
+    "platform_core.api.region_catalogue.get_boundary_view": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

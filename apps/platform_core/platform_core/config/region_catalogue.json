@@ -1,0 +1,566 @@
+{
+	"$comment": "Copy of contracts/region_catalogue.json. The app is installed without that folder. platform_core/tests/test_cc_p282.py fails when the copy differs.",
+	"label": "Country / Region",
+	"standards": {
+		"country": "ISO 3166-1 alpha-2, alpha-3 and numeric",
+		"subdivision": "ISO 3166-2",
+		"region": "UN M.49"
+	},
+	"regions": {
+		"001": {
+			"name": "World",
+			"parent": null
+		},
+		"002": {
+			"name": "Africa",
+			"parent": "001"
+		},
+		"019": {
+			"name": "Americas",
+			"parent": "001"
+		},
+		"142": {
+			"name": "Asia",
+			"parent": "001"
+		},
+		"150": {
+			"name": "Europe",
+			"parent": "001"
+		},
+		"009": {
+			"name": "Oceania",
+			"parent": "001"
+		},
+		"015": {
+			"name": "Northern Africa",
+			"parent": "002"
+		},
+		"021": {
+			"name": "Northern America",
+			"parent": "019"
+		},
+		"143": {
+			"name": "Central Asia",
+			"parent": "142"
+		},
+		"145": {
+			"name": "Western Asia",
+			"parent": "142"
+		},
+		"151": {
+			"name": "Eastern Europe",
+			"parent": "150"
+		},
+		"154": {
+			"name": "Northern Europe",
+			"parent": "150"
+		},
+		"039": {
+			"name": "Southern Europe",
+			"parent": "150"
+		},
+		"155": {
+			"name": "Western Europe",
+			"parent": "150"
+		}
+	},
+	"countries": {
+		"AZ": {
+			"name": "Azerbaijan",
+			"alpha3": "AZE",
+			"numeric": "031",
+			"region": "145"
+		},
+		"BG": {
+			"name": "Bulgaria",
+			"alpha3": "BGR",
+			"numeric": "100",
+			"region": "151"
+		},
+		"CY": {
+			"name": "Cyprus",
+			"alpha3": "CYP",
+			"numeric": "196",
+			"region": "145"
+		},
+		"DE": {
+			"name": "Germany",
+			"alpha3": "DEU",
+			"numeric": "276",
+			"region": "155"
+		},
+		"EG": {
+			"name": "Egypt",
+			"alpha3": "EGY",
+			"numeric": "818",
+			"region": "015"
+		},
+		"FR": {
+			"name": "France",
+			"alpha3": "FRA",
+			"numeric": "250",
+			"region": "155"
+		},
+		"GB": {
+			"name": "United Kingdom of Great Britain and Northern Ireland",
+			"alpha3": "GBR",
+			"numeric": "826",
+			"region": "154"
+		},
+		"GE": {
+			"name": "Georgia",
+			"alpha3": "GEO",
+			"numeric": "268",
+			"region": "145"
+		},
+		"GR": {
+			"name": "Greece",
+			"alpha3": "GRC",
+			"numeric": "300",
+			"region": "039"
+		},
+		"IQ": {
+			"name": "Iraq",
+			"alpha3": "IRQ",
+			"numeric": "368",
+			"region": "145"
+		},
+		"KZ": {
+			"name": "Kazakhstan",
+			"alpha3": "KAZ",
+			"numeric": "398",
+			"region": "143"
+		},
+		"NL": {
+			"name": "Netherlands",
+			"alpha3": "NLD",
+			"numeric": "528",
+			"region": "155"
+		},
+		"SY": {
+			"name": "Syrian Arab Republic",
+			"alpha3": "SYR",
+			"numeric": "760",
+			"region": "145"
+		},
+		"TR": {
+			"name": "Türkiye",
+			"alpha3": "TUR",
+			"numeric": "792",
+			"region": "145"
+		},
+		"US": {
+			"name": "United States of America",
+			"alpha3": "USA",
+			"numeric": "840",
+			"region": "021"
+		}
+	},
+	"subdivisions": {
+		"TR-01": {
+			"name": "Adana",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-02": {
+			"name": "Adıyaman",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-03": {
+			"name": "Afyonkarahisar",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-04": {
+			"name": "Ağrı",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-05": {
+			"name": "Amasya",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-06": {
+			"name": "Ankara",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-07": {
+			"name": "Antalya",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-08": {
+			"name": "Artvin",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-09": {
+			"name": "Aydın",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-10": {
+			"name": "Balıkesir",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-11": {
+			"name": "Bilecik",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-12": {
+			"name": "Bingöl",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-13": {
+			"name": "Bitlis",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-14": {
+			"name": "Bolu",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-15": {
+			"name": "Burdur",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-16": {
+			"name": "Bursa",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-17": {
+			"name": "Çanakkale",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-18": {
+			"name": "Çankırı",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-19": {
+			"name": "Çorum",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-20": {
+			"name": "Denizli",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-21": {
+			"name": "Diyarbakır",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-22": {
+			"name": "Edirne",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-23": {
+			"name": "Elazığ",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-24": {
+			"name": "Erzincan",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-25": {
+			"name": "Erzurum",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-26": {
+			"name": "Eskişehir",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-27": {
+			"name": "Gaziantep",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-28": {
+			"name": "Giresun",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-29": {
+			"name": "Gümüşhane",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-30": {
+			"name": "Hakkâri",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-31": {
+			"name": "Hatay",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-32": {
+			"name": "Isparta",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-33": {
+			"name": "Mersin",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-34": {
+			"name": "İstanbul",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-35": {
+			"name": "İzmir",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-36": {
+			"name": "Kars",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-37": {
+			"name": "Kastamonu",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-38": {
+			"name": "Kayseri",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-39": {
+			"name": "Kırklareli",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-40": {
+			"name": "Kırşehir",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-41": {
+			"name": "Kocaeli",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-42": {
+			"name": "Konya",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-43": {
+			"name": "Kütahya",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-44": {
+			"name": "Malatya",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-45": {
+			"name": "Manisa",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-46": {
+			"name": "Kahramanmaraş",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-47": {
+			"name": "Mardin",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-48": {
+			"name": "Muğla",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-49": {
+			"name": "Muş",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-50": {
+			"name": "Nevşehir",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-51": {
+			"name": "Niğde",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-52": {
+			"name": "Ordu",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-53": {
+			"name": "Rize",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-54": {
+			"name": "Sakarya",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-55": {
+			"name": "Samsun",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-56": {
+			"name": "Siirt",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-57": {
+			"name": "Sinop",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-58": {
+			"name": "Sivas",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-59": {
+			"name": "Tekirdağ",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-60": {
+			"name": "Tokat",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-61": {
+			"name": "Trabzon",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-62": {
+			"name": "Tunceli",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-63": {
+			"name": "Şanlıurfa",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-64": {
+			"name": "Uşak",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-65": {
+			"name": "Van",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-66": {
+			"name": "Yozgat",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-67": {
+			"name": "Zonguldak",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-68": {
+			"name": "Aksaray",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-69": {
+			"name": "Bayburt",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-70": {
+			"name": "Karaman",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-71": {
+			"name": "Kırıkkale",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-72": {
+			"name": "Batman",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-73": {
+			"name": "Şırnak",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-74": {
+			"name": "Bartın",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-75": {
+			"name": "Ardahan",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-76": {
+			"name": "Iğdır",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-77": {
+			"name": "Yalova",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-78": {
+			"name": "Karabük",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-79": {
+			"name": "Kilis",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-80": {
+			"name": "Osmaniye",
+			"country": "TR",
+			"type": "province"
+		},
+		"TR-81": {
+			"name": "Düzce",
+			"country": "TR",
+			"type": "province"
+		}
+	}
+}

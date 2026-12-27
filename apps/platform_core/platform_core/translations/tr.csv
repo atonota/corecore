@@ -1723,3 +1723,21 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Country / Region,Ülke / Bölge,
+"Enter an ISO 3166-1, ISO 3166-2 or UN M.49 code.","ISO 3166-1, ISO 3166-2 ya da UN M.49 kodu girin.",
+The Country / Region catalogue has no such code.,Ülke / Bölge kataloğunda bu kod yok.,
+The site's boundary policy is not set up correctly.,Sitenin sınır politikası doğru kurulmamış.,
+World,Dünya,
+Africa,Afrika,
+Americas,Amerika,
+Asia,Asya,
+Europe,Avrupa,
+Oceania,Okyanusya,
+Northern Africa,Kuzey Afrika,
+Northern America,Kuzey Amerika,
+Central Asia,Orta Asya,
+Western Asia,Batı Asya,
+Eastern Europe,Doğu Avrupa,
+Northern Europe,Kuzey Avrupa,
+Southern Europe,Güney Avrupa,
+Western Europe,Batı Avrupa,
