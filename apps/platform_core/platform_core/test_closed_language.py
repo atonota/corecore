@@ -56,11 +56,18 @@ class ClosedLanguageTests(unittest.TestCase):
 		self.site.get_all.assert_not_called()
 
 	def test_retire_language_foreign_data_denied(self):
-		self.site.has_permission.return_value = False
+		self.site.has_permission.side_effect = [True, False]
 		with self.assertRaises(PermissionError):
 			self.run_operation("de", confirm=True)
 		self.site.db.set_value.assert_not_called()
 		self.audit.assert_not_called()
+
+	def test_report_requires_user_read_permission(self):
+		self.site.has_permission.return_value = False
+		self.site.throw.side_effect = PermissionError
+		with self.assertRaises(PermissionError):
+			self.run_operation("de")
+		self.site.get_all.assert_not_called()
 
 	def test_concurrent_change_is_preserved(self):
 		self.site.db.get_value.side_effect = lambda dt, key, field, **kw: "tr"

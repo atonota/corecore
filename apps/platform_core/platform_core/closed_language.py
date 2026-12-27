@@ -16,7 +16,6 @@ class LanguageRetirement:
 		self.audit = audit
 
 	def run(self, language: str, *, confirm: bool) -> dict:
-		self.runtime.only_for("System Manager")
 		if not isinstance(language, str) or not re.fullmatch("[a-z]{2,3}", language):
 			self.runtime.throw(self.runtime._("Enter a lowercase language code."))
 		db = self.runtime.db
@@ -60,4 +59,7 @@ class LanguageRetirement:
 @frappe.whitelist(methods=["POST"])
 def retire_language(language: str, confirm: object = False) -> dict:
 	"""Report by default. Only an explicit JSON true approves writes."""
+	frappe.only_for("System Manager")
+	if not frappe.has_permission("User", "read"):
+		frappe.throw(frappe._("No permission to read user records."), frappe.PermissionError)
 	return LanguageRetirement(frappe, append_audit_event).run(language, confirm=confirm is True)

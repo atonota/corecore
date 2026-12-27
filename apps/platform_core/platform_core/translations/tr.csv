@@ -1724,3 +1724,4 @@ Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakt
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
 Enter a lowercase language code.,Dil kodunu küçük harflerle girin.,
+No permission to read user records.,Kullanıcı kayıtlarını okuma izniniz yok.,
