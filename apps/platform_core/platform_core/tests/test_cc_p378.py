@@ -305,9 +305,6 @@ class _ChildRowDoc:
 		for field_key, field_val in (fields or {}).items():
 			setattr(self, field_key, field_val)
 
-	def is_new(self) -> bool:
-		return bool(self.__islocal) or not bool(self.name)
-
 	def get(self, key: str, default=None):
 		if key == "__islocal":
 			return self.__islocal
@@ -396,9 +393,6 @@ class _QuotationDoc:
 				)
 				for line in stored.lines
 			]
-
-	def is_new(self) -> bool:
-		return self._is_local
 
 	def check_permission(self, permission_type: str) -> None:
 		if not self._site.has_doctype_permission(QUOTATION_DOCTYPE, permission_type, self._active_user):
