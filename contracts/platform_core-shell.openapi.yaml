@@ -100,6 +100,7 @@
       "post": {
         "operationId": "writeTranslation",
         "summary": "Save a translation for a writable source field",
+        "description": "Requires read and write access to the source record and field. Saves the translated text and a digest of the current source text for the selected language.",
         "requestBody": {
           "required": true,
           "content": {
