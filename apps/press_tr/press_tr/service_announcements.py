@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CW-P47: keep the sent service announcements, so the panel can show them as a band.
 
-``press_tr.status_pages.send_status_announcement`` stores an outage, maintenance or recovery notice
-here when the operator passes ``show_in_panel=True``. Every signed-in customer reads the active and
-upcoming ones through ``press_tr.api.announcements.list_service_announcements``.
+``press_tr.status_pages.send_status_announcement`` queues the emails first. When the operator
+passes ``show_in_panel=True``, a background job stores the notice here after the commit. Every
+signed-in customer reads the active and upcoming ones through
+``press_tr.api.announcements.list_service_announcements``.
 
 - An outage stays active until a recovery with the same service name is stored, in any order.
 - A maintenance is shown until its planned end.
@@ -24,10 +25,46 @@ RECOVERY_SHOWN_HOURS = 24
 MAX_SHOWN = 20
 
 
+def publish_after_commit(announcement, event_key: str) -> None:
+	"""Queue the panel record. The job starts after the commit, so it cannot undo the queued emails."""
+	try:
+		frappe.enqueue(
+			"press_tr.service_announcements.publish",
+			queue="short",
+			enqueue_after_commit=True,
+			announcement=announcement,
+			event_key=event_key,
+		)
+	except Exception as error:
+		_log_failure(error)
+
+
+def publish(announcement, event_key: str) -> None:
+	"""Background job: store the announcement in its own transaction."""
+	try:
+		record(announcement, event_key)
+	except Exception as error:
+		_log_failure(error, rollback=True)
+
+
+def _log_failure(error: Exception, *, rollback: bool = False) -> None:
+	# The error text can hold the stored values, so only its type is logged.
+	reason = type(error).__name__
+	try:
+		if rollback:
+			frappe.db.rollback()
+		frappe.log_error(title="Panel announcement was not stored", message=reason)
+	except Exception:
+		frappe.logger("press_tr").error("Panel announcement was not stored: %s", reason)
+
+
 def record(announcement, event_key: str) -> bool:
 	"""Store one announcement once. Return ``False`` when this event is already stored."""
 	announcement_key = hashlib.sha256(event_key.encode("utf-8")).hexdigest()
 	if frappe.db.exists(ANNOUNCEMENT_DOCTYPE, announcement_key):
+		if announcement.kind == "recovery":
+			# A resent recovery repairs an outage that was stored at the same moment.
+			_close_outages(announcement.service, to_site_time(announcement.resolved_at))
 		return False
 	ends_at = shown_until = None
 	if announcement.kind == "outage":

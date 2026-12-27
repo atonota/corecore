@@ -117,6 +117,17 @@ class ServiceAnnouncementCase(ServiceAnnouncementAccessTests, unittest.TestCase)
 			],
 		)
 
+	def test_a_resent_recovery_closes_an_outage_that_is_still_open(self):
+		self.announce(recovery(resolved_at=NOW_UTC - timedelta(minutes=5)), "recovery-1")
+		self.announce(outage(), "outage-1")
+		# The two notices can be stored at the same moment, so neither sees the other.
+		for row in self.site.records[DOCTYPE].values():
+			if row["kind"] == "outage":
+				row["shown_until"] = None
+		self.assertIn(("outage", "Panel"), self.shown())
+		self.assertFalse(self.announce(recovery(resolved_at=NOW_UTC - timedelta(minutes=5)), "recovery-1"))
+		self.assertEqual(self.shown(), [("recovery", "Panel")])
+
 	def test_an_old_recovery_leaves_the_band(self):
 		self.announce(recovery(resolved_at=NOW_UTC - timedelta(hours=24)), "recovery-1")
 		self.assertEqual(self.shown(), [])
