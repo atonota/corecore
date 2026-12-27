@@ -34,8 +34,7 @@ from platform_core.shell.metadata import TABLE_FIELD_TYPES, get_doctype
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
 from platform_core.shell.session_locale import (
 	IdentityViewMasker,
-	decimal_separator_for_region,
-	user_language_region,
+	user_decimal_mark,
 )
 
 MAX_ROWS = 5000
@@ -171,13 +170,13 @@ def cell(stored):
 	return safe_text(cstr(stored))
 
 
-def csv_layout(query: ExportQuery, region: str | None) -> CsvLayout:
+def csv_layout(query: ExportQuery, decimal_mark: str) -> CsvLayout:
 	"""Delimiter, decimal mark and byte order mark of the file (CC-P276).
 
-	The request wins. Otherwise the decimal mark is the region's, and a comma decimal mark gets a
+	The request wins. Otherwise the decimal mark is the one of the user's screen, and a comma decimal mark gets a
 	semicolon delimiter, so a spreadsheet of that region splits the columns.
 	"""
-	decimal_separator = query.decimal_separator or decimal_separator_for_region(region)
+	decimal_separator = query.decimal_separator or decimal_mark
 	delimiter = query.delimiter or (";" if decimal_separator == "," else ",")
 	try:
 		return CsvLayout(
@@ -202,10 +201,9 @@ def export_list(
 	view_masker: IdentityViewMasker | None = None,
 	*,
 	purpose_guard: FieldPurposeGuard | None = None,
-	region_reader: Callable[[str], str | None] | None = None,
 ) -> None:
 	"""Put the CSV file of the readable rows into the Frappe response."""
-	layout = csv_layout(query, (user_language_region if region_reader is None else region_reader)(user))
+	layout = csv_layout(query, user_decimal_mark(user))
 	schema = get_doctype(
 		query.doctype,
 		user,

@@ -91,14 +91,6 @@ TENANT = "__default"
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
-# Regions whose numbers put a comma before the decimals, as in CLDR (CC-P276). Others use a dot.
-COMMA_DECIMAL_REGIONS = frozenset(
-	(
-		"AD AL AM AO AR AT AZ BA BE BG BO BR BY CL CM CO CR CV CY CZ DE DK DZ EC EE ES "
-		"FI FO FR GE GL GR HR HU ID IS IT KZ LT LU LV MA MD ME MK MZ NL NO PL PT PY RO "
-		"RS RU SE SI SK SM SN TN TR UA UY UZ VE VN XK ZA"
-	).split()
-)
 # Country names that a site may store instead of the two-letter code (CC-162).
 COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
 MAX_CURRENCY_MINOR_UNITS = 4
@@ -1369,7 +1361,7 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 		"fallback_chain": list(chain.fallback_chain),
-		"formats": regional_formats(formats_tag(user, language_tag)),
+		"formats": get_locale_formats(user, language_tag),
 	}
 
 
@@ -1402,6 +1394,11 @@ def formats_tag(user: str, language_tag: str) -> str:
 			keeps_formats = not is_open_language(parsed[0]) and parsed[1] in language_defaults
 			return parsed[0] if keeps_formats else language_tag
 	return language_tag
+
+
+def get_locale_formats(user: str, language_tag: str) -> dict[str, str]:
+	"""Formats of the user's screen and files."""
+	return regional_formats(formats_tag(user, language_tag))
 
 
 def regional_formats(language_tag) -> dict[str, str]:
@@ -2181,21 +2178,10 @@ def _formatting_preferences(tag: str, user: str) -> dict[str, str]:
 	return preferences
 
 
-def user_language_region(user: str) -> str | None:
-	"""Region that gives the decimal mark of an exported file.
-
-	A closed stored language keeps its own mark, so the file shows numbers like the screen (D-19).
-	"""
-	chain = resolve_locale_chain(user, site=frappe)
-	tag = formats_tag(user, chain.language_tag)
-	if tag == chain.language_tag:
-		return chain.region
-	return regional_formats(tag)["locale"].rpartition("-")[2]
-
-
-def decimal_separator_for_region(region: str | None) -> str:
-	"""Decimal mark of a region's numbers: a comma for TR, a dot for GB or an unknown region."""
-	return "," if isinstance(region, str) and region.upper() in COMMA_DECIMAL_REGIONS else "."
+def user_decimal_mark(user: str) -> str:
+	"""Decimal mark of an exported file. It is the mark of `locale.formats`, which the screen uses."""
+	formats = get_locale_formats(user, resolve_locale_chain(user, site=frappe).language_tag)
+	return "," if formats["number_format"].rstrip("#").endswith(",") else "."
 
 
 def _key_title(key: str) -> str:
