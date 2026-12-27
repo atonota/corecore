@@ -17,6 +17,36 @@ info:
 security:
   - cookieSession: []
 paths:
+  /api/method/press_tr.api.ops.create_support_access_on_behalf:
+    post:
+      operationId: createSupportAccessOnBehalf
+      summary: Request customer consent for one site and purpose.
+      description: >-
+        Requires Press Support Agent. The server binds the requester, team and verified
+        Keycloak operator issuer (iss) and subject (sub) on the Support Access record.
+        Creates a Pending native Support Access record and its audit comment.
+        Only the customer owner can approve this ordinary request.
+        SSH and release-group access are excluded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [site, reason]
+              properties:
+                site: {type: string, minLength: 1, maxLength: 140}
+                reason: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '200':
+          description: Pending request saved. No access or tenant session is issued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConsentResponse'}
+        '403': {description: Guest, missing support role or invalid consent scope.}
+        '404': {description: The site does not exist.}
+        '417': {description: Native document validation rejected the request.}
   /api/method/press_tr.api.support.request_access:
     post:
       operationId: requestSupportAccess

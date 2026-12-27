@@ -40,6 +40,7 @@ __all__ = [
 	"BankReferenceConflictError",
 	"PaymentDueExtensionConflictError",
 	"allocate_credit",
+	"create_support_access_on_behalf",
 	"extend_payment_due",
 	"mark_as_uncollectible",
 	"record_bank_transfer",
@@ -47,6 +48,14 @@ __all__ = [
 	"suspend_team",
 	"unsuspend_team",
 ]
+
+
+@frappe.whitelist(methods=["POST"])
+def create_support_access_on_behalf(site: str, reason: str) -> dict:
+	"""Ask the site owner for ordinary support access without issuing a session."""
+	from press_tr.api.support import request_access
+
+	return request_access(site=site, reason=reason)
 
 
 @frappe.whitelist(methods=["POST"])
