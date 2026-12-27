@@ -391,6 +391,7 @@ class CriticalMessagesTest(unittest.TestCase):
 
     def test_press_status_announcement_locales_match_contract(self):
         locales = load(LOCALES)
+        # Announcements are critical messages. They are sent only in translated languages (CC-P334).
         constants = {}
         for node in ast.parse(PRESS_STATUS_PAGES.read_text(encoding="utf-8")).body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -398,11 +399,11 @@ class CriticalMessagesTest(unittest.TestCase):
                     constants[node.targets[0].id] = ast.literal_eval(node.value)
                 except ValueError:
                     continue
-        self.assertEqual(list(constants["OPEN_LANGUAGES"]), locales["open_languages"])
+        self.assertEqual(list(constants["OPEN_LANGUAGES"]), locales["translated_languages"])
         self.assertEqual(constants["DEFAULT_LOCALE"], locales["default_locale"])
         self.assertEqual(list(constants["LOCALE_ORDER"]), locales["notification_locale_order"])
         months_table = constants["MONTHS"]
-        for language in locales["open_languages"]:
+        for language in locales["translated_languages"]:
             with self.subTest(language=language):
                 self.assertIn(language, months_table)
                 self.assertEqual(len(months_table[language]), 12)

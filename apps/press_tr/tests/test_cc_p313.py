@@ -187,7 +187,8 @@ class PublicPagesTest(unittest.TestCase):
 	def test_product_copy_matches_the_locale_contract(self):
 		contract = json.loads((REPO / "contracts" / "locales.json").read_text(encoding="utf-8"))
 		copy = json.loads((APP / "config" / "public_locales.json").read_text(encoding="utf-8"))
-		self.assertEqual(copy["open_languages"], contract["open_languages"])
+		# A public page links only the languages that have a full translation (CC-P334).
+		self.assertEqual(copy["open_languages"], contract["translated_languages"])
 		self.assertEqual(copy["default_locale"], contract["default_locale"])
 
 
