@@ -360,7 +360,7 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 			service=SERVICE_NAME,
 			starts_at=datetime(2026, 11, 26, 22, 30, tzinfo=UTC),
 			ends_at=datetime(2026, 11, 27, 0, 30, tzinfo=UTC),
-			event_key="cc-p316-maint-2026-11-27",
+			event_key="maint-1",
 		)
 
 		deliveries = status_pages.send_status_announcement([TURKISH_USER, BRITISH_USER], announcement)
@@ -400,12 +400,12 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 		outage = status_pages.OutageAnnouncement(
 			service=SERVICE_NAME,
 			started_at="2026-11-27T09:15:00Z",
-			event_key="cc-p316-outage-1",
+			event_key="outage-1",
 		)
 		recovery = status_pages.RecoveryAnnouncement(
 			service=SERVICE_NAME,
 			resolved_at=datetime(2026, 11, 27, 11, 45, tzinfo=UTC),
-			event_key="cc-p316-recovery-1",
+			event_key="recovery-1",
 		)
 
 		status_pages.send_status_announcement([TURKISH_USER, BRITISH_USER, NEW_YORK_USER], outage)
@@ -445,7 +445,7 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 			service=unsafe_service,
 			starts_at="2026-11-27T09:00:00+00:00",
 			ends_at="2026-11-27T10:00:00+00:00",
-			event_key="cc-p316-dedupe",
+			event_key="dedupe-1",
 		)
 
 		first_batch = status_pages.send_status_announcement(
@@ -485,7 +485,7 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 				restricted_module.OutageAnnouncement(
 					service=SERVICE_NAME,
 					started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC),
-					event_key="cc-p316-denied",
+					event_key="denied-1",
 				),
 			)
 		self.assertEqual(non_operator_site.queued_messages, [])
