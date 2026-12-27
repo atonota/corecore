@@ -23,6 +23,7 @@ from platform_core.shell.list_search_metrics import (
 )
 from platform_core.shell.session_locale import (
 	AddressCatalogueProvider,
+	DefaultSearchAnalyzer,
 	FieldSensitivityPolicy,
 	FieldSensitivityRule,
 	IdentityTailFormatter,
@@ -70,6 +71,7 @@ __all__ = [
 	"NFC_TEXT_FIELDTYPES",
 	"AddressCatalogueProvider",
 	"DocumentTextNormalizer",
+	"DefaultSearchAnalyzer",
 	"ErrorReporter",
 	"ErrorResponseService",
 	"FieldIssue",
