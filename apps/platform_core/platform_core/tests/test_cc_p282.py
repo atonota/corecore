@@ -55,8 +55,19 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 	def throw(message, exc=ValidationError):
 		raise exc(message)
 
-	def whitelist(**_kwargs):
-		return lambda function: function
+	whitelisted = []
+	guest_methods = []
+
+	def whitelist(allow_guest=False, **_kwargs):
+		"""Record the endpoint like Frappe does: guests may call only the functions in guest_methods."""
+
+		def register(function):
+			whitelisted.append(function)
+			if allow_guest:
+				guest_methods.append(function)
+			return function
+
+		return register
 
 	def rate_limit(**_kwargs):
 		return lambda function: function
@@ -70,6 +81,8 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		DoesNotExistError=DoesNotExistError,
 		throw=throw,
 		whitelist=whitelist,
+		whitelisted=whitelisted,
+		guest_methods=guest_methods,
 		conf={},
 		hooks={},
 		session=types.SimpleNamespace(user="reader@example.com"),
