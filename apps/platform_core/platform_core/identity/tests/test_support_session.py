@@ -112,7 +112,13 @@ class TenantSupportSessionTest(unittest.TestCase):
 		framework.db = SimpleNamespace(
 			get_value=Mock(side_effect=db_get_value),
 			set_value=Mock(side_effect=db_set_value),
-			exists=Mock(side_effect=lambda doctype, target: target in self.session_records),
+			exists=Mock(
+				side_effect=lambda doctype, target: (
+					target["sid"] == framework.session.sid
+					if doctype == "Sessions"
+					else target in self.session_records
+				)
+			),
 			commit=Mock(),
 		)
 

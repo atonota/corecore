@@ -43,6 +43,7 @@ persistent_cache_keys = [
 	"kimlik_kc_refresh:",
 	"plt_support_approval:",
 	"plt_support_impersonation:",
+	"plt_support_open:record:",
 ]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [

@@ -532,6 +532,9 @@ def open_session_key(record_name: str) -> str | None:
 	sid = frappe.cache.get_value(OPEN_PREFIX + record_name)
 	if not isinstance(sid, str) or not sid:
 		return None
+	# Every close path deletes the session row, also one that leaves the cache keys until they expire.
+	if not frappe.db.exists("Sessions", {"sid": sid}):
+		return None
 	binding = frappe.cache.get_value(CACHE_PREFIX + sid)
 	if binding is None:
 		return _impersonation_session_key(sid, record_name)
@@ -551,6 +554,15 @@ def _impersonation_session_key(sid: str, record_name: str) -> str | None:
 		or binding.support_session != record_name
 		or binding.site != frappe.local.site
 		or time.time() >= binding.ends_at
+	):
+		return None
+	consent = impersonation.FrappeImpersonationConsentStore().get_by_id(binding.user_consent_id)
+	if (
+		consent is None
+		or consent.site != binding.site
+		or consent.support_session != record_name
+		or consent.target_user != binding.target_user
+		or not consent.is_active_at(time.time())
 	):
 		return None
 	return binding.session_key

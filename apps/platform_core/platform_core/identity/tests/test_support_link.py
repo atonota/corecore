@@ -59,6 +59,10 @@ class SupportLinkCase(unittest.TestCase):
 		framework.utils = ModuleType("frappe.utils")
 		framework.utils.now_datetime = lambda: NOW
 		framework.get_all = Mock(side_effect=self.find_sessions)
+		self.session_rows = {"support-sid"}
+		framework.db = SimpleNamespace(
+			exists=lambda doctype, filters: doctype == "Sessions" and filters["sid"] in self.session_rows
+		)
 
 		def throw(message, exception):
 			raise exception(message)
@@ -172,6 +176,11 @@ class SupportLinkCase(unittest.TestCase):
 		self.assert_refused()
 		self.press.assert_not_called()
 
+	def test_a_session_whose_row_is_gone_is_refused(self):
+		self.session_rows.clear()
+		self.assert_refused()
+		self.press.assert_not_called()
+
 	def test_a_session_that_is_closed_in_the_cache_is_refused(self):
 		self.cache.pop(self.support_session.CACHE_PREFIX + "support-sid")
 		self.assert_refused()
@@ -220,6 +229,8 @@ class SupportLinkCase(unittest.TestCase):
 		self.assertGreater(
 			order.index(check), order.index("platform_core.identity.support_session.check_request")
 		)
+		# A site cache clear keeps the impersonation binding, so it keeps the open key too.
+		self.assertIn(self.support_session.OPEN_PREFIX, hooks.persistent_cache_keys)
 		everything = hooks.doc_events["*"]
 		self.assertIn("platform_core.identity.support_link.audit_write", everything["on_change"])
 		self.assertIn("platform_core.identity.support_link.audit_rename", everything["after_rename"])

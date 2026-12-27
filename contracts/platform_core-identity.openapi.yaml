@@ -721,6 +721,7 @@ paths:
         A request with an `Authorization` header, an agent token or a service token gets 403 too.
         The link stays valid when the operator switches the session to a consented impersonation.
         It ends when that impersonation closes, expires or loses its consent.
+        It also ends when the operator signs out or the operator session is closed for another reason.
         After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
         row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
         the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.

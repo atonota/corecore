@@ -182,7 +182,8 @@ def mark_activity(sid: str | None, user: str) -> None:
 def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool = True) -> None:
 	"""Deletes the server-side data a closed session leaves behind (O-73).
 
-	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
+	Removes the activity key of the session, the keys of a support or impersonation session (CW-P42) and
+	the shell bootstrap cache of the user. The user activity
 	key stays: other sessions of the same user read it. Every sign-out path calls this function.
 
 	A caller that closes several sessions of one user passes `forget_bootstrap=False` and calls
@@ -198,6 +199,12 @@ def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool 
 			frappe.cache.delete_value(_session_key(sid))
 		except Exception:
 			frappe.log_error(title="Session activity key cleanup failed")
+		try:
+			from platform_core.identity import impersonation
+
+			impersonation.FrappeImpersonationSessionGateway().forget_closed_session(sid)
+		except Exception:
+			frappe.log_error(title="Support session key cleanup failed")
 	if forget_bootstrap:
 		forget_user_cache(user)
 
