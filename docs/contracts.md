@@ -36,6 +36,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/consent_preference.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/data_protection.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/parental_consent.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |

@@ -303,3 +303,11 @@
   code: plt_web_push_subscription
   doctype: PLT Web Push Subscription
   definition_tr: Bu kayıt oturum açmış kullanıcının tarayıcı bildirim adresini ve şifreleme anahtarlarını saklar.
+- term_tr: Yaş rıza durumu
+  code: plt_age_consent_status
+  doctype: PLT Age Consent Status
+  definition_tr: Bu kayıt kullanıcının yaş sınıfını ve veli onayı durumunu doğum tarihi tutmadan saklar.
+- term_tr: Veli onayı
+  code: plt_parental_consent
+  doctype: PLT Parental Consent
+  definition_tr: Bu kayıt velinin e-posta bağlantısıyla doğruladığı değişmez onay kaydını saklar.

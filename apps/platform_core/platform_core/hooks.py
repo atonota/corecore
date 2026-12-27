@@ -234,6 +234,9 @@ ai_write_closed_doctypes = [
 	"PLT Undelivered Event",
 	# CC-P362: browser web push subscriptions change only through the web_push endpoints and delivery pruning.
 	"PLT Web Push Subscription",
+	# CC-P325: age classifications and verified guardian consents change only through parental_consent.
+	"PLT Age Consent Status",
+	"PLT Parental Consent",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -267,6 +270,17 @@ user_data_fields = [
 	{"doctype": "PLT Consent Preference", "filter_by": "user"},
 	# CC-P312: the translation reports a user wrote.
 	{"doctype": "PLT Translation Report", "filter_by": "reported_by"},
+	{
+		"doctype": "PLT Age Consent Status",
+		"filter_by": "user",
+		"redact_fields": ["pending_guardian_email"],
+		"clear_fields": ["pending_guardian_email"],
+	},
+	{
+		"doctype": "PLT Parental Consent",
+		"filter_by": "user",
+		"redact_fields": ["guardian_email"],
+	},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -358,6 +372,10 @@ website_user_allowed_methods = [
 	"platform_core.api.tour.save_tour_progress",
 	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
 	"platform_core.api.privacy.request_personal_data",
+	# CC-P325: digital consent age classification and guardian e-mail confirmation.
+	"platform_core.api.privacy.submit_age_consent",
+	"platform_core.api.privacy.get_parental_consent_status",
+	"platform_core.api.privacy.confirm_parental_consent",
 	# CC-P245 (G-99): each user reads and changes only their own profile and notification settings.
 	"platform_core.api.profile.get_my_profile",
 	"platform_core.api.profile.update_my_profile",
