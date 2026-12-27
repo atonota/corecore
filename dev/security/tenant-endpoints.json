@@ -760,6 +760,24 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/views/record/adapter.ts"
     },
     {
+      "route": "/api/method/platform_core.api.meta.read_translation",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P267 field translations (contracts/platform_core-shell.openapi.yaml). No panel caller in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.meta.write_translation",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P267 field translations (contracts/platform_core-shell.openapi.yaml). No panel caller in this repository."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.get_schema",
       "methods": [
         "GET"

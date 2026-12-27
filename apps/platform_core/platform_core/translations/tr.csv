@@ -1723,3 +1723,17 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+PLT Content Translation,İçerik çevirisi,PLT Content Translation
+"One translation per record, field and language. Access follows the source record.","Her kayıt, alan ve dil için tek çeviri saklanır. Kaynak kaydın izinleri çeviride de geçerlidir.",PLT Content Translation
+Source DocType,Kaynak kayıt türü,PLT Content Translation
+Document type containing the original text.,Özgün metnin bulunduğu kayıt türünü belirtir.,PLT Content Translation
+Source Name,Kaynak kayıt adı,PLT Content Translation
+Name of the record containing the original text.,Özgün metnin bulunduğu kaydın adını belirtir.,PLT Content Translation
+Source Field,Kaynak alan,PLT Content Translation
+Field name on the source record.,Kaynak kayıttaki alanın adını belirtir.,PLT Content Translation
+Language,Dil,PLT Content Translation
+"Language tag of the translation, such as de or de-DE.",Çevirinin dil kodunu belirtir. Örneğin Almanca için de kullanılır.,PLT Content Translation
+Translated Value,Çeviri,PLT Content Translation
+Text to return for this field in the selected language.,Sistem seçilen dilde bu metni gösterir.,PLT Content Translation
+Source Hash,Kaynak özeti,PLT Content Translation
+Digest of the original text when the translation was saved.,Sistem çeviriyi kaydederken özgün metnin özetini hesaplar.,PLT Content Translation
