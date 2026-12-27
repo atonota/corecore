@@ -2,7 +2,7 @@
 
 Not 27 Aralık 2026 Pazar günü yazıldı. Bu bir T-2 notudur. T-2, yeni araç için karar notu isteyen kuraldır.
 
-Not bir öneridir. Kararı ürün sahibi verir.
+Proje sahibi 27 Aralık 2026 Pazar günü Weblate'i onayladı. Karar, proje kaydında D-18 maddesidir. Weblate henüz kurulmadı.
 
 ## İhtiyaç
 
@@ -39,9 +39,9 @@ Bilgiler 27 Aralık 2026 Pazar günü resmî depolardan ve belgelerden okundu.
 | En az kaynak | 3 GB bellek, 2 çekirdek, 1 GB disk [13] | Belgede sayı bulunamadı |
 | Zamanlanmış iş | Celery beat kullanır [14] | Saatte en az bir eşitleme önerir [6] |
 
-## Öneri
+## Karar
 
-Weblate'i seçin. Üç neden vardır:
+Weblate seçildi. Üç neden vardır:
 
 1. Weblate çeviriyi PR olarak gönderir. Bu, deponun inceleme kuralına uyar.
 2. Weblate üç dosya türünü de destekler.
@@ -55,7 +55,7 @@ Weblate ayrı bir sunucuda ayrı bir program olarak çalışır. Kodu ürüne gi
 
 Weblate'in kodunu değiştirip dağıtırsak GPL-3.0 koşulları uygulanır. Bu yüzden Weblate'in kodunu değiştirmeyin. Bu bölüm hukuk görüşü değildir.
 
-## Kurulumdan önce çözülecek iki konu
+## Kurulumdan önceki iki konu
 
 ### CSV biçimi
 
@@ -67,9 +67,9 @@ Weblate'in basit CSV türü iki alan ister. Başlıksız öteki türde alan sır
 
 ### Zamanlanmış iş
 
-Weblate kendi bakım işlerini Celery beat ile yürütür. D-16 kararı yalnız Frappe zamanlayıcısına ve düzenli yedeğe izin verir. Weblate için proje sahibinin ek izni gerekir.
+Weblate kendi bakım işlerini Celery beat ile yürütür. D-16 kararı yalnız Frappe zamanlayıcısına ve düzenli yedeğe izin verir. Proje sahibi Weblate için ek izin verdi (D-18).
 
-İzin yalnız Weblate'in iç bakımını kapsamalıdır. Depoya gönderim elle başlatılır. Bunun için "Push on commit" ayarını kapatın.
+İzin yalnız Weblate'in iç bakımını kapsar. Depoya gönderim elle başlatılır. Bunun için "Push on commit" ayarını kapatın.
 
 ## Kurulum koşulları
 
