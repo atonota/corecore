@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: Platform Core closed language migration
+  version: 0.1.0
+servers:
+  - url: /api/method
+paths:
+  /platform_core.closed_language.retire_language:
+    post:
+      operationId: retireLanguage
+      summary: Report or migrate users of a closed language on the active site.
+      description: |
+        Only a System Manager can run this operation. The default report writes nothing.
+        An open language returns zero matches. Regional variants of a closed language count.
+        With explicit confirmation, each unchanged preference moves to the open tenant locale
+        or en-GB and gets an audit entry. The equivalent bench command is
+        `retire-language --language de` with optional `--confirm`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language]
+              properties:
+                language: {type: string, pattern: '^[a-z]{2,3}$', example: de}
+                confirm: {type: boolean, default: false}
+      responses:
+        "200":
+          description: Counts without user identifiers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [language, target, count, moved]
+                    properties:
+                      language: {type: string}
+                      target: {type: string}
+                      count: {type: integer, minimum: 0, description: Matching users before migration.}
+                      moved: {type: integer, minimum: 0, description: Users actually migrated.}
+        "401":
+          description: The session expired.
+        "403":
+          description: The caller lacks the required role or write permission.
+        "417":
+          description: The language code is invalid.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: A session request also requires the X-Frappe-CSRF-Token header.

@@ -18,10 +18,10 @@ class ClosedLanguageTests(unittest.TestCase):
 		self.site.whitelist.side_effect = lambda **kwargs: lambda fn: fn
 		self.site.db.get_single_value.return_value = "tr"
 		self.site.get_all.side_effect = lambda *a, **kw: [
-			{"name": key, "language": value} for key, value in self.users.items()
+			{"name": key, "language": locale} for key, locale in self.users.items()
 		]
 		self.site.db.get_value.side_effect = lambda dt, key, field, **kw: self.users[key]
-		self.site.db.set_value.side_effect = lambda dt, key, field, value: self.users.update({key: value})
+		self.site.db.set_value.side_effect = lambda dt, key, field, locale: self.users.update({key: locale})
 		self.enterContext(patch.dict(sys.modules, {"frappe": self.site}))
 		spec = importlib.util.spec_from_file_location(
 			"platform_core.closed_language", Path(__file__).parent / "closed_language.py"
@@ -72,7 +72,7 @@ class ClosedLanguageTests(unittest.TestCase):
 		commands = _command_module()
 		commands.frappe = self.site
 		self.site.db.get_single_value.return_value = "de"
-		command = next(item for item in commands.commands if item.name == "retire-language")
+		command = next(entry for entry in commands.commands if entry.name == "retire-language")
 		with patch.object(commands.COMMAND_OUTPUT, "write_json"):
 			command.callback(SimpleNamespace(sites=["cc-p332"]), "de", False)
 			self.site.db.commit.assert_not_called()
