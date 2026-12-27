@@ -6,12 +6,14 @@ from press_tr.press_identity.oidc import issuer as configured_issuer
 IDENTITY_INVENTORY_METHOD = "press_tr.api.identity.list_identities"
 # CC-P195: Prometheus reads the site setup counts with its own service token.
 SITE_SETUP_METRICS_METHOD = "press_tr.api.site_setup.site_setup_metrics"
-GET_METHODS = frozenset({IDENTITY_INVENTORY_METHOD, SITE_SETUP_METRICS_METHOD})
+# CC-P352: Prometheus reads the waiting payment count with the same service token.
+PENDING_PAYMENT_METRICS_METHOD = "press_tr.api.billing.pending_payment_metrics"
+GET_METHODS = frozenset({IDENTITY_INVENTORY_METHOD, SITE_SETUP_METRICS_METHOD, PENDING_PAYMENT_METRICS_METHOD})
 IDENTITY_SYNC_CLIENT = "identity-sync"
 METRICS_CLIENT = "press-metrics"
 # Each service method accepts the token of one Keycloak client and runs as that client's user.
 # Example: a token of identity-sync cannot read the metrics, and the metrics token cannot write.
-SERVICE_CLIENTS = {SITE_SETUP_METRICS_METHOD: METRICS_CLIENT}
+SERVICE_CLIENTS = {SITE_SETUP_METRICS_METHOD: METRICS_CLIENT, PENDING_PAYMENT_METRICS_METHOD: METRICS_CLIENT}
 SERVICE_PARAMETERS = {
 	IDENTITY_INVENTORY_METHOD: {"start", "page_length"},
 	"press_tr.api.identity.anonymize_user": {"issuer", "subject"},
@@ -28,6 +30,7 @@ SERVICE_PARAMETERS = {
 	# CC-30: a closed organization stops sign-in and its open sessions.
 	"press_tr.api.identity.close_organization": {"issuer", "organization_id"},
 	SITE_SETUP_METRICS_METHOD: set(),
+	PENDING_PAYMENT_METRICS_METHOD: set(),
 }
 
 

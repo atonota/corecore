@@ -28,10 +28,17 @@ LEFT_OUT = {
     ),
     "PLT Enterprise IdP Exception": "organization approval record; the person is only requester or approver",
     "PLT Help Topic": "help content record; content_owner names the editor, not personal data",
+    "PLT Legal Hold": (
+        "legal hold record (CC-P323); it must outlive the deletion it stops, the person is only its scope"
+    ),
     "PLT Mobile Installation": (
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
+    "PLT Web Push Subscription": (
+        "browser push endpoint and keys; delete_web_push_subscription and User on_trash delete the rows"
+    ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
+    "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
 }
 
 # Fields that must never reach a download file.
@@ -59,6 +66,7 @@ EXPECTED = [
     {"doctype": "PLT Mobile Account State", "filter_by": "account"},
     {"doctype": "PLT AI Usage Log", "filter_by": "user"},
     {"doctype": "PLT Consent Preference", "filter_by": "user"},
+    {"doctype": "PLT Translation Report", "filter_by": "reported_by"},
 ]
 
 

@@ -3,18 +3,24 @@
 Contract: `contracts/platform_core-help.openapi.yaml`.
 """
 
+from collections.abc import Iterable, Mapping
+from typing import Protocol
+
 import frappe
 from frappe.model import NO_VALUE_FIELDS
 
 from platform_core.shell.help_content import (
 	COMPONENT,
+	DEFAULT_RELEASE_NOTES,
 	FIELD,
 	HELP_URL_FIELDS,
+	MAX_RELEASE_NOTES,
 	PUBLISHED,
 	ROUTE,
 	coverage_report,
 	resolve_component_help,
 	resolve_field_help,
+	resolve_release_notes,
 	resolve_route_help,
 )
 from platform_core.shell.metadata import get_doctype
@@ -38,6 +44,8 @@ TOPIC_FIELDS = [
 	"modified",
 	*HELP_URL_FIELDS,
 ]
+RELEASE_NOTE = "PLT Release Note"
+RELEASE_NOTE_FIELDS = ["name", "version", "language", "content", "modified"]
 MAX_NAME = 140
 MAX_ROUTE = 500
 # Site config key of the tenant's general support link (F8). Each tenant site sets its own value.
@@ -194,3 +202,79 @@ def get_help_coverage(app: str) -> dict:
 	]
 	topics = _published_topics(doctypes) if doctypes else []
 	return {"app": app, **coverage_report(fields, topics)}
+
+
+def _note_count(limit) -> int:
+	"""The requested number of versions, a whole number from 1 to MAX_RELEASE_NOTES."""
+	text = str(limit).strip() if isinstance(limit, (int, str)) and not isinstance(limit, bool) else ""
+	if not text.isdigit() or not 1 <= int(text) <= MAX_RELEASE_NOTES:
+		frappe.throw(
+			frappe._("The note count must be a whole number from 1 to 50.", context="shell.help"),
+			frappe.ValidationError,
+		)
+	return int(text)
+
+
+class ReleaseNoteStore(Protocol):
+	"""Persistence port for product release notes on the current site."""
+
+	def list_notes(self) -> Iterable[Mapping]: ...
+
+
+class FrappeReleaseNoteStore:
+	"""Site database store for "PLT Release Note" rows."""
+
+	def list_notes(self) -> list[dict]:
+		# list-limit: one row per version and language, a small settings table edited by the platform.
+		return frappe.get_all(RELEASE_NOTE, fields=RELEASE_NOTE_FIELDS, order_by="modified desc")
+
+
+class ReleaseNoteService:
+	"""Read the latest release notes in the reader's language. The store comes via constructor."""
+
+	def __init__(self, store: ReleaseNoteStore) -> None:
+		if store is None or not callable(getattr(store, "list_notes", None)):
+			raise TypeError("ReleaseNoteService needs a store with a list_notes() method.")
+		self._store = store
+
+	def read(
+		self,
+		*,
+		user: str,
+		language: str | None = None,
+		limit=None,
+		default_language: str | None = None,
+	) -> dict:
+		if not isinstance(user, str) or not user.strip() or user == "Guest":
+			raise frappe.PermissionError
+		if language is not None and (not isinstance(language, str) or not language.strip() or len(language) > 20):
+			frappe.throw(
+				frappe._("A valid language code is required.", context="shell.help"),
+				frappe.ValidationError,
+			)
+		count = DEFAULT_RELEASE_NOTES if limit in (None, "") else _note_count(limit)
+		reader_language = (language or "").strip() or (default_language or "").strip() or "en"
+		return {
+			"language": reader_language,
+			"notes": resolve_release_notes(
+				notes=self._store.list_notes(),
+				language=reader_language,
+				limit=count,
+			),
+		}
+
+
+def get_release_notes(user: str, language: str | None = None, limit=None) -> dict:
+	"""Return the latest release notes in the reader's language (CC-P314).
+
+	`user` is the signed-in session user; the notes are the same for every user of the site.
+	Without a `language` the session language is used. A version without a note in that
+	language shows its `en-GB` note.
+	"""
+	service = ReleaseNoteService(FrappeReleaseNoteStore())
+	return service.read(
+		user=user,
+		language=language,
+		limit=limit,
+		default_language=getattr(frappe.local, "lang", None),
+	)

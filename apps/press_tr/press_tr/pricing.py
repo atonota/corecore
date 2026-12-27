@@ -10,6 +10,8 @@ from babel.numbers import format_decimal
 from frappe import _
 from press.press.doctype.communication_info.communication_info import get_communication_info
 
+from press_tr.price_book import PriceBook, validate_prices
+
 CURRENCY = "TRY"
 PRICE_FIELDS = ("price_try", "price_usd", "price_inr")
 PRICE_PATTERN = re.compile(r"[0-9]{1,12}(?:\.[0-9]{1,2})?")
@@ -31,6 +33,7 @@ def reject_price_edit(doc, method=None):
 	if before and doc.get("price_previous_plan") != before.get("price_previous_plan"):
 		frappe.throw(_("You cannot change the previous plan.", context="press_tr"))
 
+	validate_prices(doc, before)
 	effective_date = doc.get("price_effective_date")
 	if before and str(effective_date or "") != str(before.get("price_effective_date") or ""):
 		frappe.throw(_("You cannot change the price start date.", context="press_tr"))
@@ -114,12 +117,14 @@ def move_subscriptions_on_activation(doc, method=None):
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def get_panel_plans() -> list[dict]:
+def get_panel_plans(country: str | None = None, currency: str | None = None) -> list[dict]:
 	from press.api import site
 
 	plans = site.get_site_plans()
 	if not plans:
 		return plans
+	if country is not None or currency is not None:
+		return PriceBook(frappe.get_all).apply(plans, country, currency)
 	# Press already chose these plans for the caller. This query reads only their lira price.
 	# list-limit: the names come from the plans Press already chose for the caller.
 	prices = frappe.get_all(

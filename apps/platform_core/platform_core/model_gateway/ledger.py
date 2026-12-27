@@ -35,6 +35,7 @@ def _usage(filters, *, ignore_permissions=True):
 		"name",
 		"user",
 		"account",
+		"locale",
 		"input_tokens",
 		"output_tokens",
 		"usage_known",
@@ -124,11 +125,20 @@ def begin(
 	file_job=None,
 	chunk_index=None,
 	session_id=None,
+	locale=None,
 	template_id=None,
 	template_version=None,
+	template_locale=None,
 ):
 	# This internal audit writer only inserts fields assembled from authorized records.
 	# No caller can supply values directly or grant creation rights to their REST identity.
+	from platform_core.model_gateway import prompt_templates
+
+	resolved_locale = (
+		prompt_templates.normalize_locale(locale, allow_extensions=True)
+		if locale is not None
+		else prompt_templates.SiteUserLocaleReader.for_current_site().current_locale()
+	) or prompt_templates.DEFAULT_LOCALE
 	reference = store_reference(session_id)
 	log = frappe.get_doc(
 		{
@@ -150,8 +160,10 @@ def begin(
 			"reserved_tokens": tokens,
 			"file_job": file_job,
 			"chunk_index": chunk_index,
+			"locale": resolved_locale,
 			"template_id": template_id,
 			"template_version": template_version,
+			"template_locale": template_locale,
 		}
 	)
 	log.db_insert()

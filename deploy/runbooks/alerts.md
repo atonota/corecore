@@ -84,6 +84,32 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. Yedek betiğinin `rclone` çıktısını okuyun.
 2. Object Storage erişimini denetleyin. Erişim bilgisini hiçbir yere yazmayın.
 
+### `BackupMetricAbsent`
+
+İzleme sistemi yerel yedeğin başarı zamanını alamıyor.
+
+1. Uyarıdaki ortamın son yedek kaydını inceleyin.
+2. `ATONOTA_TEXTFILE_COLLECTOR_DIR` ayarının gösterdiği klasörü açın.
+3. Ortama ait `backup_<env>.prom` dosyasını bulun.
+4. Ölçümleri toplayan `node_exporter` hizmetinin dosyayı okuyabildiğini doğrulayın.
+
+### `OffsiteBackupMetricAbsent`
+
+İzleme sistemi dış kopyanın doğrulama zamanını alamıyor.
+
+1. Uyarıdaki ortamın `rclone copy` çıktısını inceleyin.
+2. `rclone check` komutunun başarılı olduğunu doğrulayın.
+3. Ölçüm klasöründe `offsite_backup_<env>.prom` dosyasını arayın.
+4. Dosya yoksa `ATONOTA_TEXTFILE_COLLECTOR_DIR` ayarını kontrol edin.
+
+### `IdentityBackupMissing`
+
+Kimlik yedeğinin başarı zamanı yok veya 26 saatten eski.
+
+1. `identity-backup` betiğinin son çalışma kaydını inceleyin.
+2. Şifreleme ve dış kopya doğrulama sonuçlarını kontrol edin.
+3. Ölçüm klasöründe `identity_backup_<env>.prom` dosyasının içeriğini kontrol edin.
+
 ### `BinlogBackupStalled`
 
 1. `deploy/remote/binlog-backup` çıktısını okuyun.
@@ -147,6 +173,33 @@ Bu uyarı bir şirket sitesinin yavaş yanıt verdiğini söyler. p95, istekleri
 ### `SiteSetupMetricsMissing`
 
 1. Prometheus hedef sayfasında Press ölçüm hedefinin hatasını okuyun.
+2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
+3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
+
+### `IdentitySyncDeadLetterBacklog`
+
+1. Operatör istemcisiyle `GET /v1/dead-letters` ucundan bekleyen olayların durumunu (`failed` ya da `unknown`) ve hata adımlarını okuyun.
+2. Hata veren Press ya da kiracı hedefinin ayakta olduğunu denetleyin.
+3. Hedef düzeldikten sonra `replay-dead-letters` önizlemesini alın ve onaylı yeniden işletmeyi çalıştırın.
+
+### `IdentitySyncDeadLetterStale`
+
+1. `IdentitySyncDeadLetterBacklog` adımlarıyla en eski açık olayı ve durumunu inceleyin.
+2. Kayıt `unknown` durumundaysa önce hedef sitede yazmanın tamamlanıp tamamlanmadığını doğrulayın.
+3. Hedefi doğruladıktan sonra onaylı `replay-dead-letters --include-unknown` ya da `reconcile` akışıyla kuyruğu temizleyin.
+
+### `PendingPaymentsTooMany`
+
+1. Ölçüm hiçbir takım ya da ödeme adı taşımaz. Bu yüzden önce Press masaüstünü açın.
+2. "PTR Iyzico Payment Record" listesini açın.
+3. Durumu "Pending" olan en eski kayıtları bulun.
+4. Sistem yöneticisi `press_tr.api.billing.reconcile_payments` ucunu çalıştırsın. Uç bekleyen ödemeleri iyzico ile karşılaştırır (CC-P205).
+5. Ödeme sonra da "Pending" kalırsa müşteri formu bırakmış olabilir. Bu ödeme yeni bir istekle yeniden başlar.
+6. Uyarı sık ve yanlış geliyorsa Press site ayarını değiştirin. `press_pending_payment_alert_minutes` bekleme süresidir. Varsayılan değer 60 dakikadır. `press_pending_payment_alert_count` eşiktir. Varsayılan değer 0 ödemedir.
+
+### `PendingPaymentMetricsMissing`
+
+1. Prometheus hedef sayfasında Press ödeme ölçümü hedefinin hatasını okuyun.
 2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
 3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
 

@@ -10,3 +10,4 @@ platform_core.patches.ensure_route_target_unique
 platform_core.ai.patches.set_proposal_risk_level
 platform_core.patches.backfill_record_identity
 platform_core.patches.add_reseller_link_list_index
+platform_core.patches.ensure_active_membership_unique

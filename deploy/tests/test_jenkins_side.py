@@ -326,7 +326,7 @@ class EdgeHeaders(unittest.TestCase):
         self.assertIn("header ?X-Frame-Options SAMEORIGIN", lines)
         self.assertIn("header ?Content-Security-Policy \"frame-ancestors 'self'\"", lines)
         template = (DEPLOY / "compose" / "site.caddy.template").read_text()
-        hosts = [line for line in template.splitlines() if line.endswith("{") and line.startswith("__")]
+        hosts = [line for line in template.splitlines() if line.endswith("{") and line.startswith(("__", "https://"))]
         self.assertEqual(template.count("import security_headers"), len(hosts))
 
 

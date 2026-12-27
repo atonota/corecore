@@ -19,8 +19,13 @@ from platform_core.tests.shell_http_fixture import (
 )
 from platform_core.tests.test_shell_contract import SCHEMA_FILE, matches
 
+# A desk user passes the website method guard but cannot read protected records.
+LIMITED_DESK = "shell-limited-desk@example.test"
+
 
 class TestMetadataHTTP(ShellHTTPFixture):
+	additional_users = ((LIMITED_DESK, ["Shell Test Desk", "Kabuk Test Reader", "Platform Operator"]),)
+
 	def test_get_doctype_guest_denied(self):
 		status, headers, _unused_body = self.metadata(self.privileged_sid)
 		self.assertEqual(status, 200)
@@ -190,6 +195,96 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		self.assertEqual(status, 403)
 		self.assertNotIn(b"values", body)
 		self.assertEqual(frappe.db.count(DOCTYPE), records)
+
+	def translation_record(self, doctype=DOCTYPE, **values):
+		"""Create a source record that the HTTP process can see (CC-P267)."""
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc({"doctype": doctype, "title": "Desk", **values}).insert()
+		self.addCleanup(self.delete_fixture, doc)
+		self.addCleanup(self.delete_translations, doc.name)
+		frappe.db.commit()
+		return doc
+
+	def delete_translations(self, name):
+		frappe.db.delete("PLT Content Translation", {"source_name": name})
+		frappe.db.commit()
+
+	def saved_translations(self, name):
+		frappe.db.rollback()
+		return frappe.get_all(
+			"PLT Content Translation", filters={"source_name": name}, pluck="translated_value"
+		)
+
+	def read_translation(self, sid, doc, fieldname="title"):
+		query = urlencode({"doctype": doc.doctype, "name": doc.name, "fieldname": fieldname})
+		return self.request("/api/method/platform_core.api.meta.read_translation?" + query, sid)
+
+	def write_translation(self, sid, doc, translated_value, fieldname="title"):
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		return self.request(
+			"/api/method/platform_core.api.meta.write_translation",
+			sid,
+			method="POST",
+			data={
+				"doctype": doc.doctype,
+				"name": doc.name,
+				"fieldname": fieldname,
+				"language": "en-GB",
+				"translated_value": translated_value,
+			},
+			headers=headers,
+		)
+
+	def test_read_translation_guest_denied(self):
+		doc = self.translation_record()
+		status, _unused_headers, body = self.read_translation(self.desk_sid, doc)
+		self.assertEqual(status, 200)
+		self.assertEqual(json.loads(body)["message"], {"value": "Desk", "stale": False})
+		status, _unused_headers, body = self.read_translation(None, doc)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"stale", body)
+
+	def test_read_translation_foreign_data_denied(self):
+		limited_sid = self.login(LIMITED_DESK)
+		doc = self.translation_record(private_note="Secret plan")
+		protected = self.translation_record(PROTECTED_DOCTYPE, title="Protected title")
+		self.assertEqual(self.read_translation(limited_sid, doc)[0], 200)
+		status, _unused_headers, body = self.read_translation(self.desk_sid, protected)
+		self.assertEqual(status, 200)
+		self.assertEqual(json.loads(body)["message"]["value"], "Protected title")
+		status, _unused_headers, body = self.read_translation(limited_sid, protected)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"Protected title", body)
+		# A restricted field has no translation, not even for a user who can read the field.
+		for sid in (limited_sid, self.desk_sid):
+			status, _unused_headers, body = self.read_translation(sid, doc, "private_note")
+			self.assertEqual(status, 403)
+			self.assertNotIn(b"Secret plan", body)
+
+	def test_write_translation_guest_denied(self):
+		doc = self.translation_record()
+		self.assertEqual(self.write_translation(self.desk_sid, doc, "Table")[0], 200)
+		self.assertEqual(self.saved_translations(doc.name), ["Table"])
+		self.assertEqual(self.write_translation(None, doc, "Guest value")[0], 403)
+		self.assertEqual(self.saved_translations(doc.name), ["Table"])
+
+	def test_write_translation_foreign_data_denied(self):
+		limited_sid = self.login(LIMITED_DESK)
+		doc = self.translation_record(private_note="Secret plan")
+		protected = self.translation_record(PROTECTED_DOCTYPE, title="Protected title")
+		# The limited user can write an allowed field, so the CSRF check is not the reason for a 403.
+		self.assertEqual(self.write_translation(limited_sid, doc, "Table")[0], 200)
+		self.assertEqual(self.write_translation(self.desk_sid, protected, "Allowed value")[0], 200)
+		self.assertEqual(self.write_translation(limited_sid, protected, "Foreign value")[0], 403)
+		self.assertEqual(self.saved_translations(protected.name), ["Allowed value"])
+		# A restricted field has no translation, not even for a user who can write the field.
+		for sid in (limited_sid, self.desk_sid):
+			self.assertEqual(self.write_translation(sid, doc, "Foreign value", "private_note")[0], 403)
+		self.assertEqual(self.saved_translations(doc.name), ["Table"])
 
 	def test_website_and_desk_users_get_different_fields_and_etags(self):
 		low_status, low_headers, low_body = self.metadata(self.reader_sid)

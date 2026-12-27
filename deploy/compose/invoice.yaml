@@ -1,0 +1,17 @@
+services:
+  relay:
+    image: ${INVOICE_IMAGE:?}
+    user: "1000:1000"
+    entrypoint: ["python3", "-IB", "/app/invoice_relay.py"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ROLE: ${INVOICE_ROLE:?}
+      ISSUER: ${INVOICE_ISSUER:?}
+      TARGET: ${INVOICE_TARGET:-}
+    volumes:
+      - ${INVOICE_KEYS:?}:/keys:ro
+      - ${INVOICE_DATA:?}:/data
+    ports:
+      - "${INVOICE_BIND:-127.0.0.1}:${INVOICE_PORT:-8443}:8443"

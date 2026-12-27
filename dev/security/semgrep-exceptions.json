@@ -12,6 +12,7 @@
     "apps/press_tr/press_tr/api/team.py",
     "apps/press_tr/press_tr/api/trial.py",
     "apps/press_tr/press_tr/e_invoice.py",
+    "apps/press_tr/press_tr/ecb_rates.py",
     "apps/press_tr/press_tr/entitlement.py",
     "apps/press_tr/press_tr/hooks.py",
     "apps/press_tr/press_tr/invoice_charge.py",
@@ -61,7 +62,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
+  "sha256": "bf8c8b8591fb8434f53545752468d8aa9452c125188182fbb55d7af4f02e9b8c",
   "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
   "findings": [
     {
@@ -115,49 +116,55 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 52,
+      "line": 60,
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 67,
+      "line": 75,
       "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details and amount fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 110,
+      "line": 118,
       "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the conversation_id field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The payment is looked up by name and the session team together, so a payment of another team is not found. The call only reads."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 131,
+      "line": 139,
       "reason": "CC-P206. team_admin() requires a signed-in human identity, a matching CSRF token and no form field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. StoredCards.list_for_team() reads only the rows of that session team and returns only the record name, never cardUserKey or cardToken."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 141,
+      "line": 149,
       "reason": "CC-P206. team_admin() requires a signed-in human identity, a matching CSRF token and only the card field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. StoredCards.delete() looks up the card by name and session team together; an unknown or foreign card gets 403 before iyzico is called."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 203,
+      "line": 159,
+      "reason": "CC-P209. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan and card_prefix fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. card_prefix must be exactly six digits, so a full card number is refused before iyzico is called. The price comes from the Site Plan record, never from the request. The call only reads and writes no record."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 233,
       "reason": "CC-P205: reconcile_payments starts with frappe.only_for(\"System Manager\"). A guest or a panel user without the role is refused before iyzico is asked or a record is read. The request policy lists it in ADMIN_METHOD, so it answers only on Tailscale. No schedule calls it."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 221,
+      "line": 251,
       "reason": "CC-P212. The operations site calls this endpoint over the private network without a Press session; it is a tenant method in GUEST_METHODS and stays off the customer edge. e_invoice.record_result first requires the press_e_invoice_result_secret setting (at least 32 characters) and then the X-PTR-Signature HMAC-SHA256 over the X-PTR-Timestamp value, a dot and the raw body, compared with hmac.compare_digest. A timestamp more than 300 seconds away is refused. A missing or wrong signature gets 401 before the body or any record is read. The body is checked field by field and the invoice row is locked before the write. A per-IP rate_limit of 120 requests in 60 seconds sits below the decorator."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 232,
+      "line": 262,
       "reason": "CC-P212. team_admin() requires a signed-in human identity, a matching CSRF token and only the invoice field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. e_invoice.approved_pdf looks the invoice up by name, the session team and the Approved GIB status together, so an invoice of another team is not found. The call only reads."
     },
     {
@@ -282,6 +289,18 @@
     },
     {
       "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 146,
+      "reason": "No role may create PTR ECB Rate records. Only the System Manager rate update and the Administrator bench command write them."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 270,
+      "reason": "Requires the System Manager role before fetching and recording ECB or CBR rates."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/invoice_charge.py",
       "line": 90,
       "reason": "CC-P207. StoredCardCharge.open_record inserts one PTR Iyzico Payment Record for the invoice's own team and its amount due with tax, inside Press's Invoice.finalize_invoice that runs as a background job or as a System Manager. No user picks the team, the amount or the card. The record key is unique per team and attempt, and the DocType is closed to AI writes in hooks.py."
@@ -295,61 +314,61 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 251,
+      "line": 254,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 297,
+      "line": 300,
       "reason": "CC-P206. StoredCards.delete permanently deletes one PTR Iyzico Stored Card row only after delete_stored_card verified the team owner or admin with team_admin(), confirmed row.team matches the session team, and received a successful DELETE /cardstorage/card answer from iyzico."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 363,
+      "line": 438,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 472,
+      "line": 547,
       "reason": "activate_period writes the one plan period of a payment inside settle_payment, under the payment lock, only after iyzico's own server side answer said SUCCESS with the expected team record, amount, currency and plan basket. The caller is iyzico without a session. The period is unique per payment record and per iyzico paymentId, and the DocType is closed to AI writes in hooks.py (CC-17)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 550,
+      "line": 625,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 616,
+      "line": 691,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 630,
+      "line": 705,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 649,
+      "line": 724,
       "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 768,
+      "line": 843,
       "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 806,
+      "line": 881,
       "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
     },
     {
@@ -457,7 +476,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
-      "line": 116,
+      "line": 119,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
     },
     {
@@ -488,8 +507,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+      "sha256": "30e13548632a745a84fdd15bab229f1e8eb462c397fa98f34455648c34f5b042",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -530,26 +549,32 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 561,
+          "line": 568,
           "reason": "Saves the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on save and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 564,
+          "line": 571,
           "reason": "Inserts the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs before insert and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 582,
+          "line": 589,
           "reason": "Deletes the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on trash."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 614,
+          "line": 621,
           "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/upload_scan.py",
+          "line": 218,
+          "reason": "CC-P354 FrappeIncidentLog.record_infected. Only the scanned panel upload calls it after the access and content checks and an infected scan answer. It is never an endpoint. The DocType grants no create right, and its controller allows create only with the scan flag."
         },
         {
           "rule": "frappe-missing-permission",
@@ -686,8 +711,20 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 190,
+          "line": 218,
           "reason": "frappe.only_for refuses everyone but System Manager and Administrator before any other step (CC-69). Unknown body fields are refused next. The endpoint writes only one PLT Company Address record and creates no site."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/region_catalogue.py",
+          "line": 33,
+          "reason": "CC-P282 get_region_catalogue. Guests are refused by the whitelist. It reads only the bundled public ISO 3166 and UN M.49 code table, takes no user, company or record argument and touches no DocType, so there is no document permission to check."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/region_catalogue.py",
+          "line": 58,
+          "reason": "CC-P282 get_boundary_view. Guests are refused by the whitelist. It takes no argument, reads only the country setting of frappe.session.user and the site's hook listed boundary policy, and returns a view name. It touches no DocType, so there is no document permission to check."
         },
         {
           "rule": "frappe-missing-permission",
@@ -710,7 +747,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 32,
+          "line": 35,
           "reason": "Calls customers.require, which allows only Platform Operator; the endpoint is not on the Website User method list."
         },
         {
@@ -848,7 +885,7 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 262,
+          "line": 263,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {
@@ -895,26 +932,32 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/privacy/data_protection.py",
+          "line": 185,
+          "reason": "CC-P338: server-side helper with no write endpoint publishes a new PLT Subprocessor List version. The DocType grants only read to System Manager and refuses changes and deletes, so an old version stays as it was."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 57,
+          "line": 61,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 106,
+          "line": 122,
           "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/sdk/webhooks.py",
-          "line": 239,
+          "line": 393,
           "reason": "CC-P241 FrappeEventStore.add_subscription. Only the create_event_subscription endpoint calls it, after its admin role check and the request forgery guard. The DocType grants no create right."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/sdk/webhooks.py",
-          "line": 274,
+          "line": 428,
           "reason": "CC-P241 FrappeEventStore.add_undelivered. Only the server-side delivery job calls it after the third failed try. It is never an endpoint. The DocType grants no create right."
         },
         {
@@ -972,6 +1015,7 @@
         "apps/platform_core/platform_core/access/service_keys.py",
         "apps/platform_core/platform_core/access/subject.py",
         "apps/platform_core/platform_core/access/tenant_admin.py",
+        "apps/platform_core/platform_core/access/upload_scan.py",
         "apps/platform_core/platform_core/access/workspace_layout.py",
         "apps/platform_core/platform_core/api/access.py",
         "apps/platform_core/platform_core/api/atonota_login.py",
@@ -979,6 +1023,7 @@
         "apps/platform_core/platform_core/api/domains.py",
         "apps/platform_core/platform_core/api/help.py",
         "apps/platform_core/platform_core/api/identity.py",
+        "apps/platform_core/platform_core/api/region_catalogue.py",
         "apps/platform_core/platform_core/api/reseller.py",
         "apps/platform_core/platform_core/api/test_reseller.py",
         "apps/platform_core/platform_core/api/test_tour.py",
@@ -993,6 +1038,7 @@
         "apps/platform_core/platform_core/identity/user_admin.py",
         "apps/platform_core/platform_core/model_gateway/large_file.py",
         "apps/platform_core/platform_core/notification_inbox.py",
+        "apps/platform_core/platform_core/privacy/data_protection.py",
         "apps/platform_core/platform_core/reseller/customers.py",
         "apps/platform_core/platform_core/sdk/webhooks.py",
         "apps/platform_core/platform_core/setup/audited_doctypes.py",

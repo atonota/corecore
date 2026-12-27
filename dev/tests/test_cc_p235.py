@@ -34,7 +34,7 @@ BENCH = "Frappe bench tests. Jenkins runs them (see the header of .github/workfl
 # Folder -> why GitHub CI does not run every test in it. Each entry must be an existing test folder.
 NOT_IN_GITHUB_CI = {
     "apps/platform_core/platform_core/access/tests": BENCH,
-    "apps/platform_core/platform_core/ai/tests": BENCH,
+    "apps/platform_core/platform_core/ai/tests": BENCH + " dev-tests runs only test_cc_p248.py (CC-P248).",
     "apps/platform_core/platform_core/idempotency/tests": BENCH,
     "apps/platform_core/platform_core/identity/tests": BENCH,
     "apps/platform_core/platform_core/mobile/tests": BENCH,

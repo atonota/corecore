@@ -106,6 +106,24 @@ class TestSharedDictionary(unittest.TestCase):
 		self.assertEqual(masked, f"{prefix_block} 99{REDACTED} {suffix_block}")
 		self.assertLess(elapsed, 1.0)
 
+	def test_reversible_masking_hides_code_names_and_personal_data_and_unmasks(self):
+		source_line = (
+			"Project Anka and ANKA'nin plani Ankara ya da Banka degil; "
+			"iletisim ayse.yilmaz@example.com ve TCKN 10000000146."
+		)
+		payload = masking.mask_for_translation(source_line, ["Anka", "Project Anka"])
+		self.assertNotIn("Project Anka", payload.masked_text)
+		self.assertNotIn("ANKA", payload.masked_text)
+		self.assertNotIn("ayse.yilmaz@example.com", payload.masked_text)
+		self.assertNotIn("10000000146", payload.masked_text)
+		self.assertIn("Ankara", payload.masked_text)
+		self.assertIn("Banka", payload.masked_text)
+		self.assertEqual(payload.unmask(payload.masked_text), source_line)
+		self.assertEqual(
+			masking.mask_code_names("Launch Project Anka in Ankara.", ["Project Anka", "Anka"]),
+			f"Launch {REDACTED} in Ankara.",
+		)
+
 
 if __name__ == "__main__":
 	unittest.main()

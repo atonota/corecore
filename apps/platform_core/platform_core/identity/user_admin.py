@@ -46,6 +46,7 @@ from platform_core.identity.exceptions import (
 )
 from platform_core.identity.login_accounts import _TRANSPORT_ERRORS, _identity_sync_origin, _send
 from platform_core.identity.service_client import identity_sync_bearer, invalidate_identity_sync_bearer
+from platform_core.sdk import PersonName
 
 LINK = "PLT Identity Link"
 WEBSITE_USER = "Website User"
@@ -396,6 +397,12 @@ def invite_user(
 	last_name: object = None,
 	dry_run: object = None,
 	preview_digest: object = None,
+	*,
+	second_last_name: object = None,
+	title: object = None,
+	pronunciation: object = None,
+	language: object = None,
+	name_order: object = None,
 ) -> dict:
 	"""Previews or runs the invitation of one person into the tenant's organization."""
 	require_manager()
@@ -411,9 +418,29 @@ def invite_user(
 			InvalidInput,
 		)
 	person_name.check_email(email)
-	first, last = _name(first_name, "first_name"), _name(last_name, "last_name")
-	person_name.check_name(first, "first_name")
-	person_name.check_name(last, "last_name")
+	locale = _name(language, "language")
+	try:
+		name = PersonName(
+			first_name=_name(first_name, "first_name"),
+			last_name=_name(last_name, "last_name"),
+			second_last_name=_name(second_last_name, "second_last_name"),
+			title=_name(title, "title"),
+			pronunciation=_name(pronunciation, "pronunciation"),
+			name_order="auto" if name_order is None else _name(name_order, "name_order"),
+		)
+	except ValueError:
+		frappe.throw(_("Invalid name order.", context="platform_core.identity"), InvalidInput)
+	if (
+		not locale
+		and name.name_order == "auto"
+		and name.first_name
+		and (name.last_name or name.second_last_name)
+	):
+		locale = frappe.local.lang or ""
+	# CC-P256: every name part gets the look-alike check, the new parts too.
+	for field in ("first_name", "last_name", "second_last_name", "title", "pronunciation"):
+		person_name.check_name(getattr(name, field), field)
+	display_name = name.display_name(locale)
 	# G-16: a desk account is never made a panel user (exception to G-3: a system check).
 	user_type = frappe.db.get_value("User", {"name": email}, "user_type")
 	if user_type and user_type != WEBSITE_USER:
@@ -422,10 +449,13 @@ def invite_user(
 			IdentityConflict,
 		)
 	payload = {"email": email}
-	if first:
-		payload["first_name"] = first
-	if last:
-		payload["last_name"] = last
+	for field in ("first_name", "last_name", "second_last_name", "title", "pronunciation"):
+		if name_part := getattr(name, field):
+			payload[field] = name_part
+	if locale:
+		payload["language"] = locale
+	if name.name_order != "auto":
+		payload["name_order"] = name.name_order
 	payload.update({"organization_id": _organization(), "dry_run": not run})
 	if run:
 		# The person's second call is the approval. Each run has a new, single-use approval id.
@@ -438,10 +468,13 @@ def invite_user(
 	if subject is not None and (not isinstance(subject, str) or len(subject) > 128):
 		raise _unavailable("invalid_reply")
 	result = {
+		"display_name": display_name,
 		"dry_run": not run,
 		"subject": subject,
 		"previews": _previews(reply.get("previews")),
-		"warnings": person_name.similar_name_warnings(person_name.full_name(first, last), email),
+		"warnings": person_name.similar_name_warnings(
+			person_name.full_name(name.first_name, name.last_name, name.second_last_name), email
+		),
 	}
 	if run:
 		frappe.logger("platform_core.identity").info("invitation executed: approval=%s", approval)

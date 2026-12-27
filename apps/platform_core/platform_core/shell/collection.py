@@ -19,6 +19,11 @@ from platform_core.shell.field_purpose import (
 	FieldPurposeGuard,
 	field_purpose_guard,
 )
+from platform_core.shell.list_search_metrics import (
+	COUNTED_FLAG,
+	default_list_search_tracker,
+	has_list_search_filter,
+)
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
 from platform_core.shell.session_locale import IdentityViewMasker
 
@@ -70,6 +75,7 @@ class ListQuery(BaseModel):
 	)
 	fields: Annotated[str, StringConstraints(max_length=8192)] | None = None
 	filters: Annotated[str, StringConstraints(max_length=8192)] | None = None
+	search: Annotated[str, StringConstraints(max_length=200)] | None = None
 	order_by: Annotated[str, StringConstraints(max_length=1000)] | None = None
 	limit_start: int = Field(default=0, ge=0, le=MAX_LIST_START)
 	limit_page_length: int = Field(default=MAX_PAGE_LENGTH, ge=1)
@@ -376,12 +382,22 @@ def read_list(
 	purpose_guard: FieldPurposeGuard | None = None,
 ) -> list[dict]:
 	"""Read one page of permitted rows; a child table is read only within one parent record."""
+	local_ctx = getattr(frappe, "local", None)
+	if local_ctx is not None:
+		setattr(local_ctx, COUNTED_FLAG, True)
 	if not frappe.db.exists("DocType", query.doctype):
 		raise frappe.DoesNotExistError
 	meta = frappe.get_meta(query.doctype)
 	if meta.issingle or meta.is_virtual:
 		invalid_list()
 	conditions = filter_rows(query.filters, query.doctype, invalid_list)
+	trimmed_search = query.search.strip() if isinstance(query.search, str) else ""
+	if trimmed_search:
+		title_getter = getattr(meta, "get_title_field", None)
+		resolved_title = title_getter() if callable(title_getter) else None
+		search_column = resolved_title or getattr(meta, "title_field", None) or "name"
+		escaped_search = re.sub(r"[\\%_]", r"\\\g<0>", trimmed_search)
+		conditions.append((search_column, "like", f"%{escaped_search}%"))
 	if meta.istable:
 		parent = child_scope(query, conditions, user)
 		default_order = "idx asc"
@@ -444,8 +460,10 @@ def read_list(
 		parent_doctype=parent,
 		user=user,
 	)
+	if query.limit_start == 0 and not rows and (bool(trimmed_search) or has_list_search_filter(conditions)):
+		default_list_search_tracker().record_zero_result(user=user)
 	if text_fields and rows:
-		language = session_locale._language(user)[0]
+		language = session_locale.resolve_locale_chain(user, site=frappe).language_tag
 		for field, direction in reversed(explicit):
 
 			def sort_key(row, field=field):

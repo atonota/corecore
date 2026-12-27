@@ -1,0 +1,198 @@
+openapi: 3.1.0
+info:
+  title: platform_core electronic signature verification
+  version: 0.1.0
+  summary: Verify the electronic signature of a stored file the caller may read (CC-P320).
+  description: |
+    Provider interface and HTTP endpoint for electronic signature and timestamp verification of
+    uploaded files (`platform_core.signature_verification`, `platform_core.api.signature_verification`).
+
+    The `SignatureVerifier` interface recognizes three signature formats: `PAdES` (PDF Advanced
+    Electronic Signatures), `XAdES` (XML Advanced Electronic Signatures) and `CAdES` (CMS Advanced
+    Electronic Signatures). Each answer reports `status` (`valid`, `invalid` or `unknown`),
+    `signature_format`, `signer`, `signed_at` in UTC, `timestamp_at` in UTC and `trust_chain_status`
+    (`trusted`, `untrusted`, `unavailable` or `unknown`).
+
+    An installed application registers its verifiers in the `signature_verifiers` hook. Each site
+    selects its verifier in its own configuration under `signature_verifier` (for example `"fake"`
+    on a trial site). When the verifier cannot reach the trust list, the answer is `unknown` with
+    `trust_chain_status: unavailable`, never `invalid`.
+security:
+  - frappeSession: []
+paths:
+  /api/method/platform_core.api.signature_verification.verify_file_signature:
+    post:
+      operationId: verifyFileSignature
+      summary: Verify the electronic signature of a stored file the caller may read (CC-P320).
+      description: |
+        CC-P320. Checks the signed-in caller's read permission on the `File` document and, when the
+        file is private and attached to a record, on that target record as well. A guest caller, a
+        missing file, a folder record or a file the caller may not read is refused with HTTP 403
+        (`PermissionError`) before any file bytes or verifier are touched.
+
+        Only files stored on the active site are read; remote file addresses are refused with HTTP
+        417 (`ValidationError`) without any outbound network call. Signing and timestamp instants
+        are normalized to UTC (`Z` suffix). When the selected verifier cannot reach the trust list,
+        `status` is `unknown` and `trust_chain_status` is `unavailable`.
+        Limited to 30 requests per 60 seconds per signed-in user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the stored File document to verify.
+            example:
+              file: FILE-0001
+      responses:
+        "200":
+          description: Electronic signature verification report for the requested file.
+          headers:
+            Cache-Control:
+              description: Private response that must never be stored.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    $ref: "#/components/schemas/SignatureVerificationAnswer"
+              examples:
+                validPades:
+                  summary: Valid PAdES signature with UTC signing and timestamp instants
+                  value:
+                    message:
+                      file: FILE-0001
+                      file_name: signed-contract.pdf
+                      status: valid
+                      signature_format: PAdES
+                      signer: Sample Qualified Signer
+                      signed_at: "2026-12-26T11:30:00Z"
+                      timestamp_at: "2026-12-26T11:30:05Z"
+                      trust_chain_status: trusted
+                trustListUnavailable:
+                  summary: Trust list unreachable yields unknown status
+                  value:
+                    message:
+                      file: FILE-0001
+                      file_name: signed-contract.pdf
+                      status: unknown
+                      signature_format: PAdES
+                      signer: Sample Qualified Signer
+                      signed_at: "2026-12-26T11:30:00Z"
+                      timestamp_at: "2026-12-26T11:30:05Z"
+                      trust_chain_status: unavailable
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            The caller is a guest, the file does not exist, the record is a folder, or the caller
+            may not read the file or its attached record (`PermissionError`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "417":
+          description: |
+            The file parameter is missing or invalid, the file is a remote address not stored on
+            this site, or the site has no configured signature verifier (`ValidationError`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "429":
+          description: The signed-in user exceeded 30 requests within 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Signed-in tenant site session cookie. A POST request also needs `X-Frappe-CSRF-Token`.
+  schemas:
+    SignatureVerificationAnswer:
+      type: object
+      required:
+        - file
+        - file_name
+        - status
+        - signature_format
+        - signer
+        - signed_at
+        - timestamp_at
+        - trust_chain_status
+      properties:
+        file:
+          type: string
+          description: Name of the verified File record.
+        file_name:
+          type: string
+          description: File name recorded on the File document.
+        status:
+          type: string
+          enum:
+            - valid
+            - invalid
+            - unknown
+          description: Overall verification outcome. `unknown` when the trust list cannot be reached.
+        signature_format:
+          type:
+            - string
+            - "null"
+          enum:
+            - PAdES
+            - XAdES
+            - CAdES
+            - null
+          description: Recognized electronic signature format, or null when no supported format is present.
+        signer:
+          type:
+            - string
+            - "null"
+          description: Distinguished or common name of the signer, or null when absent.
+        signed_at:
+          type:
+            - string
+            - "null"
+          description: Claimed or verified signing instant normalized to UTC (`YYYY-MM-DDTHH:MM:SSZ`).
+        timestamp_at:
+          type:
+            - string
+            - "null"
+          description: Signature time-stamp token instant normalized to UTC (`YYYY-MM-DDTHH:MM:SSZ`).
+        trust_chain_status:
+          type: string
+          enum:
+            - trusted
+            - untrusted
+            - unavailable
+            - unknown
+          description: State of the certificate trust chain evaluation.
+    FrappeError:
+      type: object
+      required:
+        - exc_type
+      properties:
+        exc_type:
+          type: string
+          description: Frappe exception class name.

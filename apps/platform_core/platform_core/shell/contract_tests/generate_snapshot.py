@@ -25,6 +25,11 @@ PROJECTION_COMPONENTS = (
 	"Locale",
 	"CalendarDate",
 	"Instant",
+	"TzdbVersion",
+	"WallTime",
+	"WallClockEvent",
+	"WallClockChange",
+	"WallClockRecalculation",
 )
 
 

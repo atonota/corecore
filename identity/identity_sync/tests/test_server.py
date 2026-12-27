@@ -697,6 +697,7 @@ class ApprovalLayerTest(ServerCase):
         kc.on("PUT", f"{kc.admin}/users/yeni-kullanici/execute-actions-email", (204, None))
         invitation = {"email": "davetli@example.test", "first_name": "Deniz", "organization_id": ORG_ID}
 
+        invitation.update(last_name="García", second_last_name="Márquez", pronunciation="Deniz")
         status, preview = self.post_json("/v1/invitations", {**invitation, "dry_run": True}, PREVIEW_TOKEN)
         self.assertEqual(status, 200)
         self.assertIsNone(preview["subject"])
@@ -713,6 +714,9 @@ class ApprovalLayerTest(ServerCase):
         status, body = self.post_json("/v1/invitations", execute)
         self.assertEqual((status, body["subject"]), (200, "yeni-kullanici"))
         self.assertEqual(len(self.keycloak_writes()), 3)
+        created = self.keycloak_writes()[0].json()
+        self.assertEqual(created["lastName"], "García Márquez")
+        self.assertNotIn("pronunciation", created)
 
     def test_invitation_preview_of_an_existing_user_hides_the_keycloak_id(self) -> None:
         # AJA-6408: previews name no Keycloak id. The digest stays the value the approval layer sends.
@@ -737,6 +741,16 @@ class ApprovalLayerTest(ServerCase):
             self.assertNotIn(SUBJECT, step["summary"])
             self.assertNotIn(SUBJECT, step["target"])
         self.assertEqual(len(self.keycloak_writes()), 2)
+
+    def test_changed_reading_invalidates_invitation(self) -> None:
+        kc = self.stack.keycloak
+        kc.on("GET", f"{kc.admin}/users", (200, []))
+        invitation = {"email": "person@example.test", "organization_id": ORG_ID, "pronunciation": "Taro"}
+        _, preview = self.post_json("/v1/invitations", {**invitation, "dry_run": True})
+        execute = {**invitation, "dry_run": False, "pronunciation": "Jiro", "approval_id": "cc-p264"}
+        execute["preview_digest"] = preview["preview_digest"]
+        self.assertEqual(self.post_json("/v1/invitations", execute), (409, {"error": "preview_changed"}))
+        self.assertEqual(self.keycloak_writes(), [])
 
     def test_invitation_digest_is_bound_to_the_request(self) -> None:
         # The approval of one invitation cannot be used for another person.

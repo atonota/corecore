@@ -1,0 +1,33 @@
+{
+	"status": "example",
+	"default_queue": "en",
+	"fallback_languages": ["en"],
+	"queues": [
+		{
+			"queue": "tr",
+			"description": "Turkish business-hours customer support queue.",
+			"languages": ["tr"],
+			"time_zone": "Europe/Istanbul",
+			"working_days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+			"start_time": "09:00",
+			"end_time": "18:00"
+		},
+		{
+			"queue": "en",
+			"description": "Global English follow-the-sun customer support queue.",
+			"languages": ["en"],
+			"time_zone": "UTC",
+			"working_days": [
+				"monday",
+				"tuesday",
+				"wednesday",
+				"thursday",
+				"friday",
+				"saturday",
+				"sunday"
+			],
+			"start_time": "00:00",
+			"end_time": "24:00"
+		}
+	]
+}
