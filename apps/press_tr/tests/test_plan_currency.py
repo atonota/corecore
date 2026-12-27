@@ -126,6 +126,10 @@ class InvoiceSchemaTest(unittest.TestCase):
 				"vat_country",
 				"vat_reverse_charge",
 				"vat_note",
+				# CC-P336: the sales tax lines and their source.
+				"sales_tax_amount",
+				"sales_tax_lines",
+				"sales_tax_source",
 			],
 		)
 		for field in fields["Invoice"]:

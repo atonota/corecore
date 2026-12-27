@@ -3,6 +3,8 @@
 CC-P208 (G-20): the VAT fields of the invoice and the VAT rate of "Press Settings" are installed here
 too. ``press_tr.invoice_tax.InvoiceVat`` fills the invoice fields.
 
+CC-P336: the read-only sales tax fields. ``press_tr.sales_tax.InvoiceSalesTax`` fills them.
+
 CC-P217 (G-25): the Turkish lira team limit fields of "Press Settings" and the Turkish lira budget
 alert field of "Team" are installed here too. ``press_tr.team_limits`` reads them.
 
@@ -229,6 +231,34 @@ def sync_invoice_fields():
 					"read_only": 1,
 					"insert_after": "ptr_vat_number",
 					"description": "Set by an operator after the VAT number is checked. Only a confirmed number gives reverse charge.",
+				},
+				{
+					"fieldname": "sales_tax_amount",
+					"fieldtype": "Currency",
+					"label": "Sales Tax",
+					"options": "currency",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "vat_amount",
+					"description": "GST, HST, QST or US sales tax added to the amount due. Zero when none applies.",
+				},
+				{
+					"fieldname": "sales_tax_lines",
+					"fieldtype": "JSON",
+					"label": "Sales Tax Lines",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "sales_tax_amount",
+					"description": "One line per tax with its name, place, rate, amount and source.",
+				},
+				{
+					"fieldname": "sales_tax_source",
+					"fieldtype": "Data",
+					"label": "Sales Tax Source",
+					"read_only": 1,
+					"no_copy": 1,
+					"insert_after": "sales_tax_lines",
+					"description": "Where the sales tax came from: the dated rate table or the US tax provider.",
 				},
 			],
 			"Press Settings": [

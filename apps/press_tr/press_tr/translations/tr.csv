@@ -1114,3 +1114,10 @@ Fetch ECB reference rates or the Bank of Russia ruble rate.,Avrupa Merkez Bankas
 "A System Manager starts this update by hand (CC-P337). For RUB, update-cbr-rate and this endpoint read the Bank of Russia daily euro rate. Otherwise Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.",Sistem yöneticisi kurları elle günceller. Ruble için update-cbr-rate komutu ve bu uç Rusya Merkez Bankasının avro kurunu alır. Diğer kurları Avrupa Merkez Bankasından alır. Sistem bir günlük kuru yalnız bir kez kaydeder. Fatura taslaktan çıkınca kuru korur. Sistem güncellemeyi kendiliğinden başlatmaz. Diğer kurlar için update-ecb-rates komutunu kullanın.,press_tr.openapi
 The bulletin date and the recorded currency codes.,Bülten tarihi ve kaydedilen para birimi kodları.,press_tr.openapi
 The bank did not return a usable rate.,Banka geçerli bir kur göndermedi.,press_tr.openapi
+Sales Tax,Satış vergisi,Invoice
+"GST, HST, QST or US sales tax added to the amount due. Zero when none applies.","Ödenecek tutara eklenen GST, HST, QST ya da ABD satış vergisidir. Vergi yoksa değer sıfırdır.",Invoice
+Sales Tax Lines,Satış vergisi satırları,Invoice
+"One line per tax with its name, place, rate, amount and source.","Her vergi bir satırdır. Satırda verginin adı, yeri, oranı, tutarı ve kaynağı yazar.",Invoice
+Sales Tax Source,Satış vergisi kaynağı,Invoice
+"Where the sales tax came from: the dated rate table or the US tax provider.","Satış vergisinin kaynağıdır. Kaynak tarihli oran tablosu ya da ABD vergi sağlayıcısıdır.",Invoice
+The sales tax of this invoice cannot be worked out. Check the billing address.,Bu faturanın satış vergisi hesaplanamadı. Fatura adresini kontrol edin.,press_tr
