@@ -38,6 +38,8 @@ class CompletionResult(TypedDict):
 	usage: TokenUsage
 	model: str
 	api: str
+	# Spoken answer with its media_type and base64 bytes (CC-P321).
+	audio: NotRequired[dict[str, str]]
 	template_id: NotRequired[str]
 	template_version: NotRequired[int]
 	template_locale: NotRequired[str]
@@ -218,8 +220,14 @@ def complete(
 	task: Literal["completion", "translation"] = "completion",
 	target_language: str | None = None,
 	source_language: str | None = None,
+	speech_locale: str | None = None,
+	audio_output: bool = False,
 ) -> CompletionResult | ErrorResponse:
-	"""Generate a response through one tenant route. Provider use may incur a charge."""
+	"""Generate a response through one tenant route. Provider use may incur a charge.
+
+	speech_locale is the language and region of the speech, such as de-CH or ar-SA.
+	The route picks only a model that supports it, or stops with unsupported_capability.
+	"""
 	if (
 		template_id is None
 		and template_version is None
@@ -227,6 +235,8 @@ def complete(
 		and task == "completion"
 		and target_language is None
 		and source_language is None
+		and speech_locale is None
+		and audio_output is False
 	):
 		return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
 	return _respond(
@@ -242,6 +252,8 @@ def complete(
 			task=task,
 			target_language=target_language,
 			source_language=source_language,
+			speech_locale=speech_locale,
+			audio_output=audio_output,
 		),
 		allow_api_key=True,
 	)

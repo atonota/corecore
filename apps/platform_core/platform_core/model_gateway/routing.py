@@ -34,6 +34,8 @@ class Candidate:
 	enabled: bool = True
 	cooldown_until: float = 0
 	capabilities: frozenset[str] = frozenset()
+	# Speech locales the model supports, such as de-CH (CC-P321).
+	speech_locales: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -42,7 +44,7 @@ class Decision:
 	try_next: bool
 
 
-def candidates(entries, *, now, mode="priority", required=frozenset(), seed=0, task=None):
+def candidates(entries, *, now, mode="priority", required=frozenset(), seed=0, task=None, locale=None):
 	effective_required = required | task_capabilities(task)
 	eligible = [
 		entry
@@ -50,6 +52,8 @@ def candidates(entries, *, now, mode="priority", required=frozenset(), seed=0, t
 		if entry.enabled
 		and entry.cooldown_until <= now
 		and effective_required <= entry.capabilities
+		# A speech request goes only to a model of its exact language and region.
+		and (locale is None or locale in entry.speech_locales)
 		and (
 			entry.remaining_budget is None
 			or (

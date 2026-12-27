@@ -73,9 +73,18 @@ def complete(
 	target_language=None,
 	source_language=None,
 	translation_service=None,
+	speech_locale=None,
+	audio_output=False,
 ):
-	"""Complete a request on a configured route under the current user's permissions."""
+	"""Complete a request on a configured route under the current user's permissions.
+
+	speech_locale names the language and region of the speech, such as de-CH or ar-SA.
+	The route then picks only a model that supports that locale (CC-P321).
+	"""
 	if task == routing.TRANSLATION_TASK:
+		# Translation masks text first. Speech cannot be masked, so the two are not combined.
+		if speech_locale is not None or audio_output is not False:
+			raise policy.Denied(400, "invalid_request")
 		return translation.complete_translation(
 			route,
 			messages,
@@ -93,6 +102,10 @@ def complete(
 	if task != routing.COMPLETION_TASK or target_language is not None or source_language is not None:
 		raise policy.Denied(400, "invalid_request")
 	template_options = {}
+	if speech_locale is not None:
+		template_options["speech_locale"] = speech_locale
+	if audio_output is not False:
+		template_options["audio_output"] = audio_output
 	if template_id is not None:
 		template_options["template_id"] = template_id
 	if template_version is not None:

@@ -218,6 +218,10 @@ paths:
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
         Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started.
         A request with an image goes only to a model whose capabilities include vision.
+        A request with an audio part goes only to a model whose capabilities include audio_input.
+        A request with audio_output true goes only to a model whose capabilities include audio_output.
+        A request with speech_locale goes only to a model whose speech_locales list that exact language and region, such as de-CH.
+        Returns 400 unsupported_capability when no model of the route supports the audio or the speech locale. No provider is started.
         When template_id is provided, the gateway selects a published prompt template for the user's locale in exact-tag, language-root, and en-GB order, pins that version for the entire operation, returns template_id, template_version, and template_locale in the response, and rejects unpublished drafts with 400 template_not_published before dispatch.
         When task is translation, target_language is required, personal data and site-configured secret code names (model_gateway_secret_code_names) are masked before dispatch, only route models declaring translation are eligible, returned translations containing scripts, template expressions, or instructions are rejected with 400 unsafe_translation without writing a record, masks are reopened on clean translations, and a PLT AI Translation Job record is stored as Approved or left in Draft when quality_score falls below model_gateway_translation_quality_threshold.
         When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint
@@ -1193,9 +1197,10 @@ components:
                 enum: [system, user, assistant]
               content:
                 description: >
-                  Text, or a list of text and image parts. Only a user message may carry an image.
+                  Text, or a list of text, image and audio parts. Only a user message may carry an image or audio.
                   An image request goes only to a model whose capabilities include vision.
-                  An image cannot be masked, so a masked route never sends it to an external provider.
+                  An audio request goes only to a model whose capabilities include audio_input.
+                  An image or audio cannot be masked, so a masked route never sends it to an external provider.
                 oneOf:
                   - type: string
                   - type: array
@@ -1219,6 +1224,16 @@ components:
                               type: string
                               contentEncoding: base64
                               description: Base64 image bytes
+                        - type: object
+                          additionalProperties: false
+                          required: [type, media_type, data]
+                          properties:
+                            type: {enum: [audio]}
+                            media_type: {enum: [audio/wav, audio/mpeg, audio/ogg, audio/webm, audio/flac, audio/mp4]}
+                            data:
+                              type: string
+                              contentEncoding: base64
+                              description: Base64 recorded speech bytes
         tools:
           type: array
           maxItems: 12
@@ -1279,6 +1294,16 @@ components:
           maxLength: 35
           pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
           description: Target BCP 47 language tag required when task is translation.
+        speech_locale:
+          type: string
+          pattern: '^[A-Za-z]{2,3}-([A-Za-z]{2}|[0-9]{3})$'
+          description: >
+            Language and region of the speech, such as de-CH or ar-SA. The gateway stores it as lower-case language and upper-case region.
+            It needs an audio part or audio_output true. Otherwise the request is rejected with 400 invalid_request.
+        audio_output:
+          type: boolean
+          default: false
+          description: Ask for a spoken answer. Only a model with the audio_output capability is used.
     Result:
       type: object
       required: [text, tool_calls, usage, model, api]
@@ -1351,6 +1376,16 @@ components:
         target_language:
           type: string
           description: Target BCP 47 language tag of a translation task.
+        audio:
+          type: object
+          additionalProperties: false
+          required: [media_type, data]
+          description: Spoken answer of the model. Present only when the model returned speech.
+          properties:
+            media_type: {enum: [audio/wav, audio/mpeg, audio/ogg, audio/webm, audio/flac, audio/mp4]}
+            data:
+              type: string
+              contentEncoding: base64
     FieldDefinition:
       type: object
       additionalProperties: false

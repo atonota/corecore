@@ -17,6 +17,10 @@ ROLES = {"user", "assistant", "system"}
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 # Message content is text, or a list of text and image parts (CC-145).
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
+# A user may send recorded speech as inline audio (CC-P321).
+AUDIO_TYPES = frozenset({"audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/flac", "audio/mp4"})
+# A speech locale is a language and a region, such as de-CH or ar-SA (BCP 47).
+SPEECH_LOCALE = re.compile(r"([A-Za-z]{2,3})-([A-Za-z]{2}|[0-9]{3})\Z")
 MAX_PARTS = 16
 BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
 TASKS = frozenset({"completion", "translation"})
@@ -61,6 +65,14 @@ def _valid_part(part, role):
 			and part["media_type"] in IMAGE_TYPES
 			and _base64(part["data"])
 		)
+	if part.get("type") == "audio":
+		# Only the user sends audio. Audio is inline data, never a URL to fetch.
+		return (
+			role == "user"
+			and set(part) == {"type", "media_type", "data"}
+			and part["media_type"] in AUDIO_TYPES
+			and _base64(part["data"])
+		)
 	return False
 
 
@@ -75,16 +87,35 @@ def _valid_content(content, role):
 	)
 
 
-def has_image(messages):
-	"""Return True when a message carries an image part."""
+def _has_part(messages, kind):
 	if not isinstance(messages, list):
 		return False
 	return any(
 		isinstance(message, dict)
 		and isinstance(message.get("content"), list)
-		and any(isinstance(part, dict) and part.get("type") == "image" for part in message["content"])
+		and any(isinstance(part, dict) and part.get("type") == kind for part in message["content"])
 		for message in messages
 	)
+
+
+def has_image(messages):
+	"""Return True when a message carries an image part."""
+	return _has_part(messages, "image")
+
+
+def has_audio(messages):
+	"""Return True when a message carries an audio part (CC-P321)."""
+	return _has_part(messages, "audio")
+
+
+def canonical_locale(locale_text):
+	"""Return the canonical spelling of a speech locale, such as de-CH, or None if it is wrong."""
+	if not isinstance(locale_text, str):
+		return None
+	match = SPEECH_LOCALE.fullmatch(locale_text)
+	if not match:
+		return None
+	return match.group(1).lower() + "-" + match.group(2).upper()
 
 
 def _masked_content(content):
@@ -109,10 +140,14 @@ class Request:
 	schema: dict | None
 	limit: int
 	task: str = "completion"
+	# The language and region of the speech, such as de-CH (CC-P321).
+	speech_locale: str | None = None
+	# True when the caller wants the answer as speech too.
+	audio_output: bool = False
 
 	def masked(self):
-		# Masking works on text only. An image cannot be masked, so it never leaves masked.
-		if has_image(self.messages):
+		# Masking works on text only. An image or a sound cannot be masked, so it never leaves masked.
+		if has_image(self.messages) or has_audio(self.messages):
 			raise Denied(403, "data_policy_denied")
 		return Request(
 			[{**message, "content": _masked_content(message["content"])} for message in self.messages],
@@ -120,14 +155,19 @@ class Request:
 			_mask_metadata(self.schema),
 			self.limit,
 			task=self.task,
+			speech_locale=self.speech_locale,
+			audio_output=self.audio_output,
 		)
 
 
-def parse(messages, tools, schema, limit, *, task="completion"):
+def parse(messages, tools, schema, limit, *, task="completion", speech_locale=None, audio_output=False):
 	tools = [] if tools is None else tools
+	locale = None if speech_locale is None else canonical_locale(speech_locale)
 	if not (
 		isinstance(task, str)
 		and task in TASKS
+		and type(audio_output) is bool
+		and (speech_locale is None or locale is not None)
 		and type(limit) is int
 		and 1 <= limit <= MAX_OUTPUT
 		and isinstance(messages, list)
@@ -162,7 +202,10 @@ def parse(messages, tools, schema, limit, *, task="completion"):
 		raise Denied(400, "invalid_request") from None
 	if len(body) > MAX_BYTES:
 		raise Denied(400, "invalid_request")
-	return Request(messages, tools, schema, limit, task=task)
+	# A speech locale describes audio. Without any audio it has nothing to describe.
+	if locale is not None and not (audio_output or has_audio(messages)):
+		raise Denied(400, "invalid_request")
+	return Request(messages, tools, schema, limit, task=task, speech_locale=locale, audio_output=audio_output)
 
 
 def require_user(*, managers_only=False):

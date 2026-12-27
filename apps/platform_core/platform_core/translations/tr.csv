@@ -1792,3 +1792,7 @@ Quality score must be between 0 and 1.,Kalite puanı 0 ile 1 arasında olmalıd�
 Quality threshold must be between 0 and 1.,Kalite eşiği 0 ile 1 arasında olmalıdır.,PLT AI Translation Job
 Enter source text.,Kaynak metni girin.,PLT AI Translation Job
 Enter translated text.,Çevrilmiş metni girin.,PLT AI Translation Job
+Speech Locales,Konuşma bölgeleri,PLT AI Model
+"JSON array of speech locales the model hears and speaks, each a language and a region such as de-CH or ar-SA. A speech request with a locale goes only to a model that lists it.","Modelin anladığı ve konuştuğu dil ve bölgeleri JSON listesi olarak yazın. Örneğin de-CH ya da ar-SA yazın. Bölgesi belli bir ses isteği yalnız bu bölgeyi yazan modele gider.",
+"{0} must contain only a language and a region, such as de-CH.","{0} listesinde her öğe bir dil ve bir bölge olmalı. Örneğin de-CH yazın.",
+{0} contains duplicate locales.,{0} listesinde her bölge bir kez yer alabilir.,
