@@ -44,7 +44,7 @@ def settle_withholding(
 	try:
 		frappe.set_user(operator)
 		try:
-			result = ops.settle_withholding(
+			settlement = ops.settle_withholding(
 				bank_transfer=bank_transfer,
 				bank_description=bank_description,
 				certificate_number=certificate_number,
@@ -59,7 +59,7 @@ def settle_withholding(
 		frappe.db.commit()
 	finally:
 		frappe.destroy()
-	click.echo(json.dumps(result, ensure_ascii=False, sort_keys=True))
+	click.echo(json.dumps(settlement, ensure_ascii=False, sort_keys=True))
 
 
 commands = [settle_withholding]
