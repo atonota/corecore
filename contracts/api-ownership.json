@@ -2313,6 +2313,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.pending_payment_metrics",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.billing.reconcile_payments",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",

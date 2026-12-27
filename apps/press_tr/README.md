@@ -19,7 +19,9 @@ Configure these site settings before starting the web process:
 - `press_identity_sync_user` identifies a dedicated, enabled Website User without administrative roles.
 - `press_metrics_user` identifies a second dedicated, enabled Website User without administrative roles.
   Prometheus reads `press_tr.api.site_setup.site_setup_metrics` as this user. Its Keycloak token must come from the
-  `press-metrics` client (CC-P195).
+  `press-metrics` client (CC-P195). The same user reads `press_tr.api.billing.pending_payment_metrics` (CC-P352).
+- `press_pending_payment_alert_minutes` (default 60) is the age from which a Pending iyzico payment is counted.
+  `press_pending_payment_alert_count` (default 0) is the alert threshold: the alert fires above it (CC-P352).
 
 Register the exact callback and logout notification addresses in the
 [OpenAPI contract](../../contracts/press_tr.openapi.yaml).

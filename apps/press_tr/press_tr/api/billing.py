@@ -270,3 +270,17 @@ def download_e_invoice_pdf(invoice: str) -> None:
 	frappe.local.response["filename"] = f"{invoice}.pdf"
 	frappe.local.response["filecontent"] = content
 	frappe.local.response["type"] = "download"
+
+
+# CC-P352: the verified `press-metrics` service token authorizes the scrape. A browser session has no such token.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+def pending_payment_metrics():
+	"""Return the number of payments that wait longer than the set age as Prometheus text."""
+	from werkzeug.wrappers import Response
+
+	from press_tr.payment_metrics import CONTENT_TYPE, PendingPaymentMetrics
+	from press_tr.press_identity.service import require_metrics_client
+
+	require_metrics_client()
+	headers = {"Content-Type": CONTENT_TYPE, "Cache-Control": "no-store"}
+	return Response(PendingPaymentMetrics().render(), status=200, headers=headers)
