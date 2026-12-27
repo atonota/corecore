@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """File suggestions on an isolated site with a local extractor."""
 
 import unittest
