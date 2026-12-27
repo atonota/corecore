@@ -237,6 +237,8 @@ user_data_fields = [
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 	# CC-P216: the consent record of a signed-in user. A visitor's record has no user.
 	{"doctype": "PLT Consent Preference", "filter_by": "user"},
+	# CC-P312: the translation reports a user wrote.
+	{"doctype": "PLT Translation Report", "filter_by": "reported_by"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [

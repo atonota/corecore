@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Translation reports and MQM scoring (CC-P312).
 
 A signed-in user reports a wrong translation. A reviewer marks its errors with an MQM type
@@ -90,9 +91,9 @@ class FrappeTranslationReportStore:
 		return {"name": row.name, "status": row.status} if row else None
 
 	def insert(self, values: dict) -> str:
-		# The endpoint has checked the session. Reporters do not get the DocType's create right,
-		# so they cannot read or change other people's reports at the desk.
 		document = frappe.get_doc({"doctype": DOCTYPE, **values})
+		# ignore-permissions: the endpoint has checked the session and writes only the caller's report.
+		# Reporters get no create right, so they cannot read other people's reports at the desk.
 		document.insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
 		return document.name
 

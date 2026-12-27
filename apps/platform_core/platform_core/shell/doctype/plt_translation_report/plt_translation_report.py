@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """A wrong translation reported by a signed-in user, with its MQM errors (CC-P312)."""
 
 import frappe
