@@ -944,7 +944,8 @@ class RemoteScripts(unittest.TestCase):
         offsite_log = self.folder / "rclone.log"
         result = self.apply("prod", self.backend(2, "prod"), FAKE_RCLONE_LOG=str(offsite_log))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(offsite_log.read_text().splitlines(), ["copy", "check"])
+        # One pair for the backup and one pair for the deletion ledger (CC-P187).
+        self.assertEqual(offsite_log.read_text().splitlines(), ["copy", "check", "copy", "check"])
         backup = self.index("backup --with-files")
         brand = self.index("set-config -- identity_brand_name")
         migrate = self.index(" migrate", start=brand)
