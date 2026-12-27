@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Quiet hours for commercial messages, in the recipient's local time (CC-P308).
 
 One settings file holds one rule for each country: `config/quiet_hours.json`. A rule keeps its
