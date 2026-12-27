@@ -24,9 +24,12 @@ def customer_status(customer_tenant: str = "") -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def request_customer(customer_name: str = "", contact_email: str = "") -> dict:
-	"""Opens a request for a new customer tenant. “Reseller Admin” only."""
-	return customers.request_customer(customer_name, contact_email)
+def request_customer(customer_name: str = "", contact_email: str = "", market: str = "") -> dict:
+	"""Opens a request for a new customer tenant. “Reseller Admin” only.
+
+	With `market`, the tenant is placed in a data region that may serve it (CC-P339).
+	"""
+	return customers.request_customer(customer_name, contact_email, market)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -11,6 +11,8 @@ from frappe.utils import now_datetime, validate_email_address
 
 from platform_core.audit_history import AuditEvent, append_audit_event
 
+from platform_core.data_region import TenantPlacement
+
 LINK = "PLT Reseller Customer Link"
 REQUEST = "PLT Reseller Customer Request"
 RESELLER_ADMIN = "Reseller Admin"
@@ -96,7 +98,16 @@ def customer_status(customer_tenant: str) -> dict:
 	}
 
 
-def request_customer(customer_name: str, contact_email: str) -> dict:
+def request_customer(
+	customer_name: str,
+	contact_email: str,
+	market: str | None = None,
+	placement: TenantPlacement | None = None,
+) -> dict:
+	"""Open a pending request. With a market, the tenant gets a data region first (CC-P339).
+
+	A market that no Hetzner or AWS region may serve stops the request before it is stored.
+	"""
 	require((RESELLER_ADMIN,))
 	name = (customer_name or "").strip() if isinstance(customer_name, str) else ""
 	email = (contact_email or "").strip() if isinstance(contact_email, str) else ""
@@ -104,6 +115,9 @@ def request_customer(customer_name: str, contact_email: str) -> dict:
 		frappe.throw(_("Enter the customer name. It can have at most {0} characters.").format(MAX_NAME))
 	if not email or not validate_email_address(email):
 		frappe.throw(_("Enter a valid contact e-mail address."))
+	region = None
+	if isinstance(market, str) and market.strip():
+		region = (placement or TenantPlacement()).place(market)
 	# ignore-permissions: Reseller Admin has no direct DocType create permission on Reseller Customer Request; server sets reseller_tenant, status, and requested_by.
 	doc = frappe.get_doc(
 		doctype=REQUEST,
@@ -112,8 +126,14 @@ def request_customer(customer_name: str, contact_email: str) -> dict:
 		contact_email=email,
 		status="Pending",
 		requested_by=frappe.session.user,
+		market=region["market"] if region else None,
+		data_region=region["data_region"] if region else None,
+		data_provider=region["provider"] if region else None,
 	).insert(ignore_permissions=True)
-	return {"name": doc.name, "status": doc.status}
+	answer = {"name": doc.name, "status": doc.status}
+	if region:
+		answer.update(market=region["market"], data_region=region["data_region"], data_zone=region["zone"])
+	return answer
 
 
 def approve_customer_request(request: str) -> dict:
