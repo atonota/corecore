@@ -75,7 +75,7 @@ class TestLabelFallbacks(unittest.TestCase):
 
 	def test_missing_label_counts_once_after_all_catalogs(self):
 		self.assertEqual(self.schema(), {"delivery_note": "Delivery Note"})
-		self.schema(catalogs={"de": {"private.delivery_note": "Lieferschein"}})
+		self.schema(catalogs={"tr": {"private.delivery_note": "İrsaliye"}})
 		self.schema(language="en")
 		response = self.api.get_label_fallbacks()
 		self.assertEqual(response.content_type, "text/plain; version=0.0.4; charset=utf-8")

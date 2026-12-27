@@ -154,9 +154,15 @@ def _frappe_stand_in(site: FakeSite) -> types.ModuleType:
 		new_doc=lambda doctype: FakeUser(site),
 		get_doc=lambda doctype, name: site.users[name],
 		db=SimpleNamespace(exists=lambda doctype, filters=None: False),
+		get_all=lambda *args, **kwargs: [],
 	)
 	frappe.utils = _module(
-		"frappe.utils", validate_email_address=_frappe_validate_email_address, escape_html=lambda text: text
+		"frappe.utils",
+		validate_email_address=_frappe_validate_email_address,
+		escape_html=lambda text: text,
+		get_datetime=lambda moment: moment,
+		get_system_timezone=lambda: "UTC",
+		now_datetime=lambda: None,
 	)
 	return frappe
 

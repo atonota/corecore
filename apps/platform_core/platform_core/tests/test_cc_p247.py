@@ -104,6 +104,9 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			permission_version=None,
 		),
 		"platform_core.shell.branding": _module("platform_core.shell.branding", site_branding=None),
+		"platform_core.shell.term_overrides": _module(
+			"platform_core.shell.term_overrides", site_terms=lambda language: {}
+		),
 	}
 
 
@@ -216,6 +219,7 @@ class CCP247Sandbox:
 				"conditional_response": lambda payload, _user, _compact: payload,
 			}.items():
 				stack.enter_context(patch.object(shell_api, name, stand_in))
+			stack.enter_context(patch.object(bootstrap, "site_terms", lambda language: {}))
 			for name, stand_in in {
 				"bootstrap_generation": lambda _user: "generation-1",
 				"initialize_bootstrap_generation": lambda _user: "generation-1",

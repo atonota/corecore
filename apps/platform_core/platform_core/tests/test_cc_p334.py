@@ -325,13 +325,15 @@ class TestMarketLanguageSetup(unittest.TestCase):
 class TestAppCatalogues(unittest.TestCase):
 	"""The installed platform_core app carries a catalogue for each new language."""
 
-	def test_platform_core_has_an_empty_catalogue_for_each_new_language(self):
+	def test_platform_core_has_a_catalogue_for_each_new_language(self):
 		for language in NEW_LANGUAGES:
 			path = PACKAGE / "translations" / f"{language}.csv"
 			with self.subTest(language=language):
 				self.assertTrue(path.is_file(), f"{path} is missing")
-				# Empty on purpose: a missing line shows the English source text.
-				self.assertEqual(list(csv.reader(path.read_text(encoding="utf-8").splitlines())), [])
+				# A missing line shows the English source text. A present line must be a whole translation.
+				for row in csv.reader(path.read_text(encoding="utf-8").splitlines()):
+					self.assertEqual(len(row), 3, row)
+					self.assertTrue(row[0].strip() and row[1].strip(), row)
 
 
 # A bench installs the apps without the contracts folder and without press_tr.
@@ -365,8 +367,10 @@ class TestContractAndFiles(unittest.TestCase):
 					self.assertTrue(path.is_file(), f"{path} is missing")
 					text = path.read_text(encoding="utf-8")
 					if path.suffix == ".csv":
-						# Empty on purpose: a missing line shows the English source text.
-						self.assertEqual(list(csv.reader(text.splitlines())), [])
+						# A missing line shows the English source text. A present line must be whole.
+						for row in csv.reader(text.splitlines()):
+							self.assertEqual(len(row), 3, row)
+							self.assertTrue(row[0].strip() and row[1].strip(), row)
 					else:
 						self.assertIn(f'"Language: {language}\\n"', text)
 						self.assertNotIn('\nmsgid "', text.split("\n\n", 1)[-1])
