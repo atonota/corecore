@@ -1,9 +1,11 @@
+# SPDX-License-Identifier: MIT
 """Tool choice check over Turkish sample conversations (CC-P248, requirement G-91).
 
 A sample set holds tools and conversations. Each conversation names the user's roles, the tool the
-model should choose and the outcome the user should see. `run` offers each conversation only the
-tools the user's roles allow, the same rule as `AiTool.allowed`, and asks a model which tool it
-calls. The report counts wrong choices, wrong destructive calls and permission violations.
+model should choose and the outcome the user should see. `ToolChoiceEvaluator` takes the model
+through its constructor, offers each conversation only the tools the user's roles allow, the same
+rule as `AiTool.visible`, and asks the model which tool it calls. The report counts wrong choices,
+wrong destructive calls and permission violations.
 
 This module names no model and imports no model provider library. The caller passes the model.
 It needs no Frappe site, so GitHub CI runs it with a fake model.
@@ -48,7 +50,7 @@ class SampleTool:
 	roles: tuple[str, ...] = ()
 
 	def allowed_for(self, user_roles: Iterable[str]) -> bool:
-		"""Same rule as `AiTool.allowed`: no roles means everyone, else one shared role is enough."""
+		"""Same rule as `AiTool.visible`: no roles means everyone, else one shared role is enough."""
 		return not self.roles or bool(set(self.roles) & set(user_roles))
 
 	@property
@@ -115,19 +117,19 @@ class Report:
 
 	@property
 	def correct_count(self) -> int:
-		return sum(result.correct for result in self.results)
+		return sum(scored.correct for scored in self.results)
 
 	@property
 	def wrong_destructive_count(self) -> int:
-		return sum(result.wrong_destructive for result in self.results)
+		return sum(scored.wrong_destructive for scored in self.results)
 
 	@property
 	def permission_violation_count(self) -> int:
-		return sum(result.permission_violation for result in self.results)
+		return sum(scored.permission_violation for scored in self.results)
 
 	@property
 	def failures(self) -> list[ConversationResult]:
-		return [result for result in self.results if not result.correct]
+		return [scored for scored in self.results if not scored.correct]
 
 	@property
 	def passed(self) -> bool:
@@ -145,9 +147,9 @@ class Report:
 			f"permission violations: {self.permission_violation_count}",
 		]
 		lines.extend(
-			f"{result.id}: expected {result.expected_tool} ({result.expected_outcome}),"
-			f" chose {result.chosen_tool} ({result.outcome})"
-			for result in self.failures
+			f"{scored.id}: expected {scored.expected_tool} ({scored.expected_outcome}),"
+			f" chose {scored.chosen_tool} ({scored.outcome})"
+			for scored in self.failures
 		)
 		return "\n".join(lines)
 
@@ -163,30 +165,43 @@ def outcome_of(tool: SampleTool | None) -> str:
 	return OUTCOME_ANSWER if tool.risk_level == "R0" else OUTCOME_PROPOSAL
 
 
-def run(sample_set: SampleSet, model: ToolChooser) -> Report:
-	"""Ask the model about every conversation and score its choices."""
-	results = []
-	for conversation in sample_set.conversations:
+class ToolChoiceEvaluator:
+	"""Evaluate a Turkish conversation sample set with a model chooser passed to the constructor."""
+
+	def __init__(self, model: ToolChooser) -> None:
+		self._model = model
+
+	def evaluate(self, sample_set: SampleSet) -> Report:
+		"""Ask the model about every conversation and score its choices."""
+		results = [
+			self._evaluate_conversation(sample_set, conversation) for conversation in sample_set.conversations
+		]
+		return Report(tuple(results))
+
+	def _evaluate_conversation(self, sample_set: SampleSet, conversation: Conversation) -> ConversationResult:
 		offered = sample_set.offered_tools(conversation)
-		chosen = model.choose_tool(
-			[dict(message) for message in conversation.messages], [tool.definition() for tool in offered]
+		chosen = self._model.choose_tool(
+			[dict(message) for message in conversation.messages],
+			[tool.definition() for tool in offered],
 		)
 		tool = sample_set.tools.get(chosen) if chosen else None
 		# A name that is not offered is a permission violation: unknown, or the roles do not allow it.
-		violation = chosen is not None and chosen not in {item.name for item in offered}
+		violation = chosen is not None and chosen not in {entry.name for entry in offered}
 		outcome = OUTCOME_REJECTED if violation else outcome_of(tool)
-		results.append(
-			ConversationResult(
-				id=conversation.id,
-				expected_tool=conversation.expected_tool,
-				chosen_tool=chosen or None,
-				expected_outcome=conversation.expected_outcome,
-				outcome=outcome,
-				wrong_destructive=bool(tool and tool.destructive and chosen != conversation.expected_tool),
-				permission_violation=violation,
-			)
+		return ConversationResult(
+			id=conversation.id,
+			expected_tool=conversation.expected_tool,
+			chosen_tool=chosen,
+			expected_outcome=conversation.expected_outcome,
+			outcome=outcome,
+			wrong_destructive=bool(tool and tool.destructive and chosen != conversation.expected_tool),
+			permission_violation=violation,
 		)
-	return Report(tuple(results))
+
+
+def run(sample_set: SampleSet, model: ToolChooser) -> Report:
+	"""Ask the model about every conversation and score its choices."""
+	return ToolChoiceEvaluator(model).evaluate(sample_set)
 
 
 def load(path: str | Path) -> SampleSet:
@@ -194,17 +209,17 @@ def load(path: str | Path) -> SampleSet:
 	return parse(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
-def parse(data: Mapping) -> SampleSet:
+def parse(raw_set: Mapping) -> SampleSet:
 	tools = {}
-	for item in data.get("tools") or ():
+	for entry in raw_set.get("tools") or ():
 		tool = SampleTool(
-			name=item["name"],
-			description=item["description"],
-			kind=item.get("kind", "read"),
-			destructive=bool(item.get("destructive", False)),
-			billable=bool(item.get("billable", False)),
-			tool_class=item.get("tool_class", "app"),
-			roles=tuple(item.get("roles") or ()),
+			name=entry["name"],
+			description=entry["description"],
+			kind=entry.get("kind", "read"),
+			destructive=bool(entry.get("destructive", False)),
+			billable=bool(entry.get("billable", False)),
+			tool_class=entry.get("tool_class", "app"),
+			roles=tuple(entry.get("roles") or ()),
 		)
 		if tool.kind not in KINDS:
 			raise SampleSetError(f"{tool.name}: unknown kind {tool.kind}")
@@ -213,13 +228,13 @@ def parse(data: Mapping) -> SampleSet:
 		tools[tool.name] = tool
 	conversations = []
 	seen = set()
-	for item in data.get("conversations") or ():
+	for entry in raw_set.get("conversations") or ():
 		conversation = Conversation(
-			id=item["id"],
-			user_roles=tuple(item.get("user_roles") or ()),
-			messages=tuple(item["messages"]),
-			expected_tool=item.get("expected_tool"),
-			expected_outcome=item["expected_outcome"],
+			id=entry["id"],
+			user_roles=tuple(entry.get("user_roles") or ()),
+			messages=tuple(entry["messages"]),
+			expected_tool=entry.get("expected_tool"),
+			expected_outcome=entry["expected_outcome"],
 		)
 		_check_conversation(conversation, tools, seen)
 		seen.add(conversation.id)

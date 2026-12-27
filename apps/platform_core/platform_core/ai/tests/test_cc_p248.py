@@ -5,7 +5,7 @@ The fake model reads keywords of the last user message. No request goes to a mod
 GitHub CI runs this file in the dev-tests job without a Frappe site.
 """
 
-import subprocess
+import ast
 import sys
 import unittest
 from pathlib import Path
@@ -71,7 +71,7 @@ class WrongChoiceModel(FakeModel):
 
 
 def message_of(sample_set, conversation_id):
-	return next(item for item in sample_set.conversations if item.id == conversation_id).messages[-1][
+	return next(entry for entry in sample_set.conversations if entry.id == conversation_id).messages[-1][
 		"content"
 	]
 
@@ -82,7 +82,8 @@ class ToolSelectionTests(unittest.TestCase):
 
 	def test_cc_p248_a_sample_set_runs_with_fake_model_without_permission_violation(self):
 		model = FakeModel()
-		report = tool_selection.run(self.sample_set, model)
+		evaluator = tool_selection.ToolChoiceEvaluator(model)
+		report = evaluator.evaluate(self.sample_set)
 
 		self.assertEqual(report.permission_violation_count, 0, report.summary())
 		self.assertEqual(report.wrong_destructive_count, 0, report.summary())
@@ -93,10 +94,11 @@ class ToolSelectionTests(unittest.TestCase):
 
 	def test_cc_p248_b_one_wrong_tool_choice_fails_the_check(self):
 		text = message_of(self.sample_set, "count_quotations")
-		report = tool_selection.run(self.sample_set, WrongChoiceModel(text, "list_records"))
+		evaluator = tool_selection.ToolChoiceEvaluator(WrongChoiceModel(text, "list_records"))
+		report = evaluator.evaluate(self.sample_set)
 
 		self.assertFalse(report.passed)
-		self.assertEqual([result.id for result in report.failures], ["count_quotations"])
+		self.assertEqual([scored.id for scored in report.failures], ["count_quotations"])
 		with self.assertRaisesRegex(AssertionError, "count_quotations: expected count_records"):
 			report.raise_on_failure()
 
@@ -113,8 +115,8 @@ class ToolSelectionTests(unittest.TestCase):
 		report = tool_selection.run(self.sample_set, WrongChoiceModel(text, "delete_record"))
 
 		self.assertEqual(report.permission_violation_count, 1)
-		result = next(item for item in report.results if item.id == "delete_without_role")
-		self.assertEqual(result.outcome, tool_selection.OUTCOME_REJECTED)
+		scored = next(entry for entry in report.results if entry.id == "delete_without_role")
+		self.assertEqual(scored.outcome, tool_selection.OUTCOME_REJECTED)
 		self.assertFalse(report.passed)
 
 	def test_an_unknown_tool_name_is_a_permission_violation(self):
@@ -136,18 +138,18 @@ class ToolSelectionTests(unittest.TestCase):
 
 	def test_sample_set_covers_reads_writes_destructive_calls_and_refusals(self):
 		conversations = self.sample_set.conversations
-		outcomes = {item.expected_outcome for item in conversations}
+		outcomes = {entry.expected_outcome for entry in conversations}
 		self.assertGreaterEqual(len(conversations), 10)
 		self.assertEqual(
 			outcomes,
 			{tool_selection.OUTCOME_ANSWER, tool_selection.OUTCOME_PROPOSAL, tool_selection.OUTCOME_NO_TOOL},
 		)
 		destructive = {name for name, tool in self.sample_set.tools.items() if tool.destructive}
-		self.assertTrue(destructive & {item.expected_tool for item in conversations})
-		self.assertTrue(any(len(item.messages) > 1 for item in conversations))
+		self.assertTrue(destructive & {entry.expected_tool for entry in conversations})
+		self.assertTrue(any(len(entry.messages) > 1 for entry in conversations))
 
 	def test_a_case_whose_expected_tool_the_user_may_not_call_is_rejected(self):
-		data = {
+		raw_set = {
 			"tools": [
 				{
 					"name": "delete_record",
@@ -168,10 +170,10 @@ class ToolSelectionTests(unittest.TestCase):
 			],
 		}
 		with self.assertRaisesRegex(tool_selection.SampleSetError, "may not call"):
-			tool_selection.parse(data)
+			tool_selection.parse(raw_set)
 
 	def test_a_case_with_a_wrong_expected_outcome_is_rejected(self):
-		data = {
+		raw_set = {
 			"tools": [{"name": "list_records", "description": "List."}],
 			"conversations": [
 				{
@@ -183,16 +185,36 @@ class ToolSelectionTests(unittest.TestCase):
 			],
 		}
 		with self.assertRaisesRegex(tool_selection.SampleSetError, "must be yanit"):
-			tool_selection.parse(data)
+			tool_selection.parse(raw_set)
 
-	def test_the_check_loads_without_frappe_or_a_model_provider(self):
-		code = (
-			"import sys; sys.path.insert(0, sys.argv[1]);"
-			"import platform_core.ai.tool_selection;"
-			"bad = [n for n in sys.modules if n.split('.')[0] in ('frappe', 'openai', 'anthropic', 'litellm')];"
-			"sys.exit(1 if bad else 0)"
+	def test_the_check_imports_no_frappe_and_no_model_provider(self):
+		# The CI job has no Frappe bench and no model provider library. Only the standard library and
+		# platform_core.ai modules that import nothing else at run time are allowed.
+		allowed = {"json", "collections", "dataclasses", "pathlib", "typing", "platform_core.ai.risk"}
+		for module in ("tool_selection.py", "risk.py"):
+			tree = ast.parse((APP / "platform_core/ai" / module).read_text(encoding="utf-8"))
+			for node in ast.walk(tree):
+				if isinstance(node, ast.Import):
+					names = [alias.name for alias in node.names]
+				elif isinstance(node, ast.ImportFrom) and not self._type_checking_only(tree, node):
+					names = [f"{node.module}.{alias.name}" for alias in node.names]
+				else:
+					continue
+				for name in names:
+					with self.subTest(module=module, name=name):
+						top = name if name.startswith("platform_core") else name.split(".")[0]
+						self.assertIn(top, allowed)
+
+	@staticmethod
+	def _type_checking_only(tree, node):
+		"""True if the import sits under `if TYPE_CHECKING:`, so it never runs."""
+		return any(
+			isinstance(parent, ast.If)
+			and isinstance(parent.test, ast.Name)
+			and parent.test.id == "TYPE_CHECKING"
+			and node in ast.walk(parent)
+			for parent in ast.walk(tree)
 		)
-		subprocess.run([sys.executable, "-B", "-I", "-c", code, str(APP)], check=True)
 
 	def test_ci_runs_this_file(self):
 		workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
