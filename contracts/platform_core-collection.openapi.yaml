@@ -313,6 +313,10 @@ paths:
         When `shell_field_sensitivity` marks a field as sensitive, restricted roles receive
         only the permitted trailing digits in the returned rows and cannot filter or sort by
         that field (CC-164).
+        When a first-page list search (`search` or a non-empty `like` filter with `limit_start`
+        equal to 0) returns zero rows, the active company site's zero-result list search counter
+        for the user's open language increments by one without recording the user or search text
+        (CC-P318).
         The request accepts the current browser session cookie.
       parameters:
         - name: doctype
@@ -345,6 +349,12 @@ paths:
             type: string
             maxLength: 8192
           example: '{"title":["like","A%"]}'
+        - name: search
+          in: query
+          description: Optional text searched in the title field (or `name` when there is no title field).
+          schema:
+            type: string
+            maxLength: 200
         - name: order_by
           in: query
           description: |
