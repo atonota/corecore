@@ -89,7 +89,33 @@ class ServiceAnnouncementCase(ServiceAnnouncementAccessTests, unittest.TestCase)
 		self.announce(outage(), "outage-1")
 		self.announce(outage("Email"), "outage-2")
 		self.announce(recovery(resolved_at=NOW_UTC - timedelta(minutes=5)), "recovery-1")
-		self.assertEqual(self.shown(), [("recovery", "Panel"), ("outage", "Email")])
+		self.assertEqual(self.shown(), [("outage", "Email"), ("recovery", "Panel")])
+
+	def test_a_recovery_that_was_stored_first_still_closes_its_outage(self):
+		self.announce(recovery(resolved_at=NOW_UTC - timedelta(minutes=5)), "recovery-1")
+		self.announce(outage(), "outage-1")
+		self.announce(outage("Email"), "outage-2")
+		self.announce(outage(started_at=NOW_UTC - timedelta(minutes=1)), "outage-3")
+		self.assertEqual(self.shown(), [("outage", "Panel"), ("outage", "Email"), ("recovery", "Panel")])
+
+	def test_planned_maintenance_never_pushes_a_running_event_out(self):
+		hour = timedelta(hours=1)
+		self.announce(outage(started_at=NOW_UTC - 72 * hour), "outage-1")
+		self.announce(maintenance(NOW_UTC - hour, NOW_UTC + hour, "Email"), "running")
+		for day in range(25, 0, -1):
+			start = NOW_UTC + 24 * day * hour
+			self.announce(maintenance(start, start + hour, f"Day {day}"), f"day-{day}")
+		shown = self.shown()
+		self.assertEqual(len(shown), 20)
+		self.assertEqual(
+			shown[:4],
+			[
+				("outage", "Panel"),
+				("maintenance", "Email"),
+				("maintenance", "Day 1"),
+				("maintenance", "Day 2"),
+			],
+		)
 
 	def test_an_old_recovery_leaves_the_band(self):
 		self.announce(recovery(resolved_at=NOW_UTC - timedelta(hours=24)), "recovery-1")
@@ -100,8 +126,8 @@ class ServiceAnnouncementCase(ServiceAnnouncementAccessTests, unittest.TestCase)
 		self.announce(maintenance(NOW_UTC + 24 * hour, NOW_UTC + 26 * hour), "upcoming")
 		self.announce(maintenance(NOW_UTC - hour, NOW_UTC + hour, "Email"), "running")
 		self.announce(maintenance(NOW_UTC - 2 * hour, NOW_UTC, "Backup"), "finished")
-		self.assertEqual(self.shown(), [("maintenance", "Panel"), ("maintenance", "Email")])
-		self.assertEqual(self.list_shown()["announcements"][0]["ends_at"], "2026-12-28T11:00:00Z")
+		self.assertEqual(self.shown(), [("maintenance", "Email"), ("maintenance", "Panel")])
+		self.assertEqual(self.list_shown()["announcements"][1]["ends_at"], "2026-12-28T11:00:00Z")
 
 	def test_only_a_plain_https_status_page_is_returned(self):
 		self.site.conf["press_status_page_url"] = "https://status.example.test/tr"

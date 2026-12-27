@@ -89,6 +89,9 @@ class CCP316TrialSite:
 		self.blocked_addresses: set[str] = set()
 		self.queued_messages: list[dict[str, object]] = []
 		self.stored_announcements: dict[str, dict[str, object]] = {}
+		self.store_error: Exception | None = None
+		self.transaction: list[tuple[str, str]] = []
+		self.logged_errors: list[dict[str, str]] = []
 		self.translations = self._read_catalog(APP_DIR / "translations" / "tr.csv")
 
 	@staticmethod
@@ -167,6 +170,8 @@ class CCP316TrialSite:
 
 		def get_doc(payload: dict[str, object]):
 			def insert() -> None:
+				if self.store_error:
+					raise self.store_error
 				self.stored_announcements[str(payload["announcement_key"])] = payload
 
 			return SimpleNamespace(insert=insert)
@@ -182,7 +187,10 @@ class CCP316TrialSite:
 			get_value=get_value,
 			get_single_value=get_single_value,
 			exists=exists,
+			savepoint=lambda name: self.transaction.append(("savepoint", name)),
+			rollback=lambda *, save_point: self.transaction.append(("rollback", save_point)),
 		)
+		framework.log_error = lambda **fields: self.logged_errors.append(fields)
 
 		framework_utils = ModuleType("frappe.utils")
 		framework_utils.strip_html_tags = lambda raw: re.sub(r"<[^>]+>", "", raw or "")
@@ -462,10 +470,12 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 		first_batch = status_pages.send_status_announcement(
 			[TENANT_FALLBACK_USER, CLOSED_LOCALE_USER, SUPPRESSED_USER],
 			maintenance,
+			show_in_panel=True,
 		)
 		second_batch = status_pages.send_status_announcement(
 			[TENANT_FALLBACK_USER],
 			maintenance,
+			show_in_panel=True,
 		)
 
 		self.assertEqual([row.delivered for row in first_batch], [True, True, False])
@@ -504,6 +514,36 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 			)
 		self.assertEqual(non_operator_site.queued_messages, [])
 		self.assertEqual(non_operator_site.stored_announcements, {})
+
+	def test_an_announcement_reaches_the_panel_only_when_the_operator_asks(self):
+		site = CCP316TrialSite()
+		site.add_user(BRITISH_USER, language="en-GB", time_zone="Europe/London")
+		status_pages = self._load_status_pages(site)
+		outage = status_pages.OutageAnnouncement(
+			service=SERVICE_NAME, started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+		)
+		status_pages.send_status_announcement([BRITISH_USER], outage)
+		self.assertEqual(len(site.queued_messages), 1)
+		self.assertEqual(site.stored_announcements, {})
+		status_pages.send_status_announcement([BRITISH_USER], outage, show_in_panel=True)
+		self.assertEqual(len(site.stored_announcements), 1)
+
+	def test_a_failed_panel_record_does_not_stop_the_mails(self):
+		site = CCP316TrialSite()
+		site.add_user(BRITISH_USER, language="en-GB", time_zone="Europe/London")
+		site.store_error = RuntimeError(f"Data too long for {BRITISH_USER}")
+		status_pages = self._load_status_pages(site)
+		outage = status_pages.OutageAnnouncement(
+			service="x" * 141, started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+		)
+		sent = status_pages.send_status_announcement([BRITISH_USER], outage, show_in_panel=True)
+		self.assertEqual([row.delivered for row in sent], [True])
+		self.assertEqual(len(site.queued_messages), 1)
+		self.assertEqual([step for step, _name in site.transaction], ["savepoint", "rollback"])
+		self.assertEqual(len({name for _step, name in site.transaction}), 1)
+		self.assertEqual(len(site.logged_errors), 1)
+		self.assertIn("RuntimeError", site.logged_errors[0]["message"])
+		self.assertNotIn(BRITISH_USER, str(site.logged_errors))
 
 	def test_rendered_announcements_contain_no_banned_white_label_words(self):
 		status_page_tests = _load_module("cc_p316_status_scan", TESTS_DIR / "test_status_pages.py")

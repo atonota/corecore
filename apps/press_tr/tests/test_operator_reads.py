@@ -211,6 +211,15 @@ class CustomerOverviewTest(OperatorReadCase):
 		for hidden in ("team-beta", "sample-secret", "Private text", "@"):
 			self.assertNotIn(hidden, text)
 
+	def test_the_overview_says_when_subscriptions_are_cut(self):
+		for index in range(200):
+			self.site.add("Subscription", f"extra-{index:03}", team="team-alpha", enabled=1)
+		overview = self.ops.customer_overview(team="team-alpha")
+		self.assertEqual((len(overview["subscriptions"]), overview["has_more_subscriptions"]), (200, False))
+		self.site.add("Subscription", "extra-200", team="team-alpha", enabled=1)
+		overview = self.ops.customer_overview(team="team-alpha")
+		self.assertEqual((len(overview["subscriptions"]), overview["has_more_subscriptions"]), (200, True))
+
 	def test_collection_stage_follows_the_stored_invoices_and_sites(self):
 		stage = lambda: self.ops.customer_billing(team="team-alpha")["collection_stage"]  # noqa: E731
 		self.site.add("Site", "a.example.test", team="team-alpha", status="Suspended")

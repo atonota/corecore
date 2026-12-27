@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CW-P47: keep the sent service announcements, so the panel can show them as a band.
 
-``press_tr.status_pages.send_status_announcement`` stores each outage, maintenance and recovery
-notice here before it queues the emails. A signed-in customer reads the active and upcoming ones
-through ``press_tr.api.announcements.list_service_announcements``.
+``press_tr.status_pages.send_status_announcement`` stores an outage, maintenance or recovery notice
+here when the operator passes ``show_in_panel=True``. Every signed-in customer reads the active and
+upcoming ones through ``press_tr.api.announcements.list_service_announcements``.
 
-- An outage stays active until a recovery of the same service is announced.
+- An outage stays active until a recovery with the same service name is stored, in any order.
 - A maintenance is shown until its planned end.
 - A recovery is shown for ``RECOVERY_SHOWN_HOURS``.
 """
@@ -32,6 +32,8 @@ def record(announcement, event_key: str) -> bool:
 	ends_at = shown_until = None
 	if announcement.kind == "outage":
 		starts_at = to_site_time(announcement.started_at)
+		# The recovery can be stored first, for example when operations send both notices late.
+		shown_until = _first_recovery(announcement.service, starts_at)
 	elif announcement.kind == "maintenance":
 		starts_at = to_site_time(announcement.starts_at)
 		ends_at = shown_until = to_site_time(announcement.ends_at)
@@ -52,6 +54,17 @@ def record(announcement, event_key: str) -> bool:
 	if announcement.kind == "recovery":
 		_close_outages(announcement.service, starts_at)
 	return True
+
+
+def _first_recovery(service: str, started_at: datetime) -> datetime | None:
+	recovered = frappe.get_all(
+		ANNOUNCEMENT_DOCTYPE,
+		filters={"kind": "recovery", "service": service, "starts_at": [">=", started_at]},
+		pluck="starts_at",
+		order_by="starts_at asc",
+		limit=1,
+	)
+	return recovered[0] if recovered else None
 
 
 def _close_outages(service: str, resolved_at: datetime) -> None:
@@ -84,17 +97,24 @@ def status_page_url() -> str | None:
 
 
 def list_shown() -> dict:
-	"""Return the active and upcoming announcements, the latest start first."""
-	rows = frappe.get_all(
-		ANNOUNCEMENT_DOCTYPE,
-		or_filters=[
-			["shown_until", "is", "not set"],
-			["shown_until", ">", frappe.utils.now_datetime()],
-		],
-		fields=["name", "kind", "service", "starts_at", "ends_at"],
-		order_by="starts_at desc, name asc",
-		limit=MAX_SHOWN,
-	)
+	"""Return the open outages, then other active announcements, then the next planned maintenance."""
+	now = frappe.utils.now_datetime()
+	rows: list[dict] = []
+	# Each group only fills the rows that the earlier groups left, so a plan never hides an outage.
+	for filters, order_by in (
+		({"shown_until": ["is", "not set"]}, "starts_at desc, name asc"),
+		({"shown_until": [">", now], "starts_at": ["<=", now]}, "starts_at desc, name asc"),
+		({"shown_until": [">", now], "starts_at": [">", now]}, "starts_at asc, name asc"),
+	):
+		if len(rows) == MAX_SHOWN:
+			break
+		rows += frappe.get_all(
+			ANNOUNCEMENT_DOCTYPE,
+			filters=filters,
+			fields=["name", "kind", "service", "starts_at", "ends_at"],
+			order_by=order_by,
+			limit=MAX_SHOWN - len(rows),
+		)
 	return {
 		"announcements": [
 			{

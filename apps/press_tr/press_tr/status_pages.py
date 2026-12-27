@@ -34,6 +34,7 @@ LOCALE_ORDER = ("recipient", "tenant", "default")
 DEFAULT_TIME_ZONE = "UTC"
 OPERATOR_ROLE = "System Manager"
 EMAIL_SUPPRESSION_DOCTYPE = "PTR Email Suppression"
+PANEL_SAVEPOINT = "ptr_panel_announcement"
 ANNOUNCEMENT_CONTEXT = "press_tr.announcement"
 ANNOUNCEMENT_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates" / "announcements"
 
@@ -768,21 +769,39 @@ def default_announcement_service(frappe_module=None) -> StatusAnnouncementServic
 	)
 
 
+def _publish_in_panel(announcement: StatusAnnouncement, event_key: str) -> None:
+	"""Store the announcement for the panel. A failure is logged and never stops the emails."""
+	from press_tr import service_announcements
+
+	frappe.db.savepoint(PANEL_SAVEPOINT)
+	try:
+		service_announcements.record(announcement, event_key)
+	except Exception as error:
+		frappe.db.rollback(save_point=PANEL_SAVEPOINT)
+		# The error text can hold the stored values, so only its type is logged.
+		frappe.log_error(title="Panel announcement was not stored", message=type(error).__name__)
+
+
 def send_status_announcement(
 	recipients: Iterable[str],
 	announcement: StatusAnnouncement,
 	*,
 	event_key: str | None = None,
+	show_in_panel: bool = False,
 ) -> tuple[AnnouncementDelivery, ...]:
-	"""Operational entry point: require System Manager before queueing announcements."""
-	frappe.only_for(OPERATOR_ROLE)
-	# CW-P47: the panel shows the same announcement as a band, so it is stored before the emails.
-	from press_tr import service_announcements
+	"""Operational entry point: require System Manager before queueing announcements.
 
-	service_announcements.record(
-		announcement,
-		event_key or announcement.event_key or StatusAnnouncementService._default_event_key(announcement),
-	)
+	With ``show_in_panel`` every signed-in customer also sees the announcement in the panel (CW-P47).
+	Leave it off when the announcement or its service name is only for the listed recipients.
+	"""
+	frappe.only_for(OPERATOR_ROLE)
+	if show_in_panel:
+		_publish_in_panel(
+			announcement,
+			event_key
+			or announcement.event_key
+			or StatusAnnouncementService._default_event_key(announcement),
+		)
 	return default_announcement_service(frappe).send_announcement(
 		recipients,
 		announcement,

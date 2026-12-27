@@ -3345,7 +3345,7 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [team, sites, has_more_sites, paid_plan, subscriptions, collection_stage, support_records]
+                    required: [team, sites, has_more_sites, paid_plan, subscriptions, has_more_subscriptions, collection_stage, support_records]
                     properties:
                       team:
                         type: object
@@ -3435,6 +3435,9 @@ paths:
                             interval:
                               type: [string, "null"]
                               description: Billing interval, or null.
+                      has_more_subscriptions:
+                        type: boolean
+                        description: True when the team has more than 200 enabled subscriptions.
                       collection_stage:
                         type: string
                         description: Stage computed from stored invoices and sites. Press stores no stage. clear has no open invoice. open has an unpaid invoice that is not late. overdue has a late invoice. suspended has a late invoice and a suspended site. uncollectible has only invoices that were closed as uncollectible.
@@ -3684,7 +3687,7 @@ paths:
       x-frappe-original: [service.announcements]
       operationId: listServiceAnnouncements
       summary: List active and upcoming service announcements.
-      description: A signed-in customer reads the outage, maintenance and recovery announcements that operations sent (CW-P47). An outage stays until its recovery is announced. A maintenance stays until its end. A recovery stays for 24 hours. The list has no team data and at most 20 rows. One user may read it 120 times in 3600 seconds.
+      description: A signed-in customer reads the outage, maintenance and recovery announcements that operations published in the panel (CW-P47). An announcement that operations only e-mailed is not in the list. An outage stays until its recovery is published. The recovery must have exactly the same service name as the outage. A maintenance stays until its end. A recovery stays for 24 hours. The list has at most 20 rows. Open outages come first, then other active announcements, then the next planned maintenance. One user may read it 120 times in 3600 seconds.
       security:
         - pressSession: []
       parameters:
@@ -3695,7 +3698,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Announcements, the latest start first.
+          description: Announcements, open outages first and planned maintenance last.
           content:
             application/json:
               schema:

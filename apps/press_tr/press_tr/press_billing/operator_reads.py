@@ -116,6 +116,7 @@ def customer_overview(team_document) -> dict:
 	shown = sites[:SITE_LIMIT]
 	modules = _site_modules([site["name"] for site in shown])
 	right = entitlement.current(team)
+	subscriptions = _subscriptions(team)
 	return {
 		"team": {
 			"name": team,
@@ -143,7 +144,8 @@ def customer_overview(team_document) -> dict:
 		"paid_plan": {"plan": right["plan"], "period_end": stored_date(right["period_end"])}
 		if right
 		else None,
-		"subscriptions": _subscriptions(team),
+		"subscriptions": subscriptions[:SUBSCRIPTION_LIMIT],
+		"has_more_subscriptions": len(subscriptions) > SUBSCRIPTION_LIMIT,
 		"collection_stage": collection_stage(team),
 		"support_records": _support_records(team),
 	}
@@ -165,12 +167,13 @@ def _site_modules(sites: list[str]) -> dict[str, list[str]]:
 
 
 def _subscriptions(team: str) -> list[dict]:
+	"""Return one row more than the limit when the team has more enabled subscriptions."""
 	rows = frappe.get_all(
 		"Subscription",
 		filters={"team": team, "enabled": 1},
 		fields=["name", "document_type", "document_name", "site", "plan", "interval"],
 		order_by="creation desc, name asc",
-		limit=SUBSCRIPTION_LIMIT,
+		limit=SUBSCRIPTION_LIMIT + 1,
 	)
 	return [
 		{
