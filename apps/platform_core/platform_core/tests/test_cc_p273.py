@@ -164,7 +164,7 @@ class WindowedGroupTest(unittest.TestCase):
 	def test_malformed_window_counts_as_no_window(self):
 		broken = "cc-p273-d-broken.test"
 		settings = {broken: {"start": "25:00", "end": "04:00"}}
-		rollout, _ = self.rollout("cc-p273-d", [broken], settings, GROUP_TIME)
+		rollout, _provider = self.rollout("cc-p273-d", [broken], settings, GROUP_TIME)
 
 		entry = rollout.preview_next_group()["candidates"][0]
 		self.assertEqual(entry["status"], SITE_EXCLUDED)
