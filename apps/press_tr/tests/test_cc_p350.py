@@ -97,7 +97,8 @@ class RevenueScheduleCase(unittest.TestCase):
 		)
 
 	def run_command(self):
-		self.commands.commands[1].callback(SimpleNamespace(sites=["cc-p350.localhost"]))
+		command = next(entry for entry in self.commands.commands if entry.name == "export-revenue-schedule")
+		command.callback(SimpleNamespace(sites=["cc-p350.localhost"]))
 		return list(csv.DictReader(io.StringIO("\n".join(self.echoes))))
 
 
