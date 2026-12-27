@@ -5,6 +5,7 @@ then the generic "no help" answer with a request-help action. A field the user
 cannot read gets no help from any step.
 """
 
+import re
 from collections.abc import Iterable, Mapping
 from urllib.parse import urlsplit
 
@@ -20,6 +21,10 @@ NO_HELP_MESSAGE = "No help is available for this field."
 NO_PAGE_HELP_MESSAGE = "No help is available for this page."
 REQUEST_HELP = "request_help"
 HELP_URL_FIELDS = ("tour_url", "doc_url", "support_url")
+# CC-P314: a version without a note in the reader's language shows its British English note.
+RELEASE_NOTE_FALLBACK_LANGUAGE = "en-GB"
+DEFAULT_RELEASE_NOTES = 10
+MAX_RELEASE_NOTES = 50
 
 
 def _text(value) -> str:
@@ -68,16 +73,21 @@ def _matches_field(topic: Mapping, doctype: str, fieldname: str) -> bool:
 	)
 
 
+def _language_rank(item_language: str, language: str) -> int | None:
+	"""Help language order: exact language 2, base language 1, language-neutral 0, otherwise None."""
+	if not item_language:
+		return 0
+	if item_language == language:
+		return 2
+	if item_language == _base_language(language):
+		return 1
+	return None
+
+
 def _rank(topic: Mapping, language: str, version: str | None, roles: set[str]) -> tuple | None:
 	"""Return the sort key of a topic that applies, or None when it does not apply."""
-	topic_language = _text(topic.get("language"))
-	if not topic_language:
-		language_rank = 0
-	elif topic_language == language:
-		language_rank = 2
-	elif topic_language == _base_language(language):
-		language_rank = 1
-	else:
+	language_rank = _language_rank(_text(topic.get("language")), language)
+	if language_rank is None:
 		return None
 	topic_version = _text(topic.get("version"))
 	if topic_version and topic_version != (version or ""):
@@ -240,6 +250,47 @@ def resolve_route_help(
 			answer = _answer(source, topic=best, content=best.get("content"))
 			return {"route": route, "route_pattern": best.get("route_pattern"), **answer}
 	return {"route": route, "route_pattern": None, **_no_help(NO_PAGE_HELP_MESSAGE, support_url)}
+
+
+def _version_key(version: str) -> tuple:
+	"""Sort key of a version: numeric segments compare as numbers, so 1.10.0 is after 1.9.0."""
+	return tuple(
+		(1, int(part), "") if part.isdigit() else (0, 0, part) for part in re.split(r"[.+-]", version)
+	)
+
+
+def resolve_release_notes(*, notes: Iterable[Mapping], language: str, limit: int) -> list[dict]:
+	"""Pick one release note per version for a reader (CC-P314), newest version first.
+
+	A note is chosen with the help language order: exact language, then base language. A
+	version without such a note shows its `en-GB` note, marked with `fallback`. A version
+	without either note is left out. Among equal notes the most recently modified one wins.
+	"""
+	best: dict[str, tuple] = {}
+	for note in notes:
+		version, content = _text(note.get("version")), _text(note.get("content"))
+		if not version or not content:
+			continue
+		note_language = _text(note.get("language"))
+		rank = _language_rank(note_language, language or "")
+		if rank is None:
+			if note_language != RELEASE_NOTE_FALLBACK_LANGUAGE:
+				continue
+			rank = -1
+		key = (rank, str(note.get("modified") or ""))
+		if version not in best or key > best[version][0]:
+			best[version] = (key, note)
+	newest = sorted(best, key=_version_key, reverse=True)[: max(limit, 0)]
+	return [
+		{
+			"version": version,
+			"note": best[version][1].get("name"),
+			"language": _text(best[version][1].get("language")) or None,
+			"content": _text(best[version][1].get("content")),
+			"fallback": best[version][0][0] < 0,
+		}
+		for version in newest
+	]
 
 
 def target_errors(topic: Mapping, *, field_exists: bool = False, field_is_custom: bool = False) -> list[str]:

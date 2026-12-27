@@ -8,13 +8,16 @@ from frappe.model import NO_VALUE_FIELDS
 
 from platform_core.shell.help_content import (
 	COMPONENT,
+	DEFAULT_RELEASE_NOTES,
 	FIELD,
 	HELP_URL_FIELDS,
+	MAX_RELEASE_NOTES,
 	PUBLISHED,
 	ROUTE,
 	coverage_report,
 	resolve_component_help,
 	resolve_field_help,
+	resolve_release_notes,
 	resolve_route_help,
 )
 from platform_core.shell.metadata import get_doctype
@@ -38,6 +41,8 @@ TOPIC_FIELDS = [
 	"modified",
 	*HELP_URL_FIELDS,
 ]
+RELEASE_NOTE = "PLT Release Note"
+RELEASE_NOTE_FIELDS = ["name", "version", "language", "content", "modified"]
 MAX_NAME = 140
 MAX_ROUTE = 500
 # Site config key of the tenant's general support link (F8). Each tenant site sets its own value.
@@ -194,3 +199,33 @@ def get_help_coverage(app: str) -> dict:
 	]
 	topics = _published_topics(doctypes) if doctypes else []
 	return {"app": app, **coverage_report(fields, topics)}
+
+
+def _note_count(limit) -> int:
+	"""The requested number of versions, a whole number from 1 to MAX_RELEASE_NOTES."""
+	text = str(limit).strip() if isinstance(limit, (int, str)) and not isinstance(limit, bool) else ""
+	if not text.isdigit() or not 1 <= int(text) <= MAX_RELEASE_NOTES:
+		frappe.throw(
+			frappe._("The note count must be a whole number from 1 to 50.", context="shell.help"),
+			frappe.ValidationError,
+		)
+	return int(text)
+
+
+def get_release_notes(user: str, language: str | None = None, limit=None) -> dict:
+	"""Return the latest release notes in the reader's language (CC-P314).
+
+	`user` is the signed-in session user; the notes are the same for every user of the site.
+	Without a `language` the session language is used. A version without a note in that
+	language shows its `en-GB` note.
+	"""
+	if language is not None and (not isinstance(language, str) or not language.strip() or len(language) > 20):
+		_invalid()
+	count = DEFAULT_RELEASE_NOTES if limit in (None, "") else _note_count(limit)
+	reader_language = (language or "").strip() or frappe.local.lang or "en"
+	# list-limit: one row per version and language, a small settings table edited by the platform.
+	notes = frappe.get_all(RELEASE_NOTE, fields=RELEASE_NOTE_FIELDS, order_by="modified desc")
+	return {
+		"language": reader_language,
+		"notes": resolve_release_notes(notes=notes, language=reader_language, limit=count),
+	}

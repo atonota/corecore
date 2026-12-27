@@ -9,6 +9,7 @@ from frappe.rate_limiter import rate_limit
 from platform_core.shell.help import get_component_help as read_component_help
 from platform_core.shell.help import get_field_help as read_field_help
 from platform_core.shell.help import get_help_coverage as read_help_coverage
+from platform_core.shell.help import get_release_notes as read_release_notes
 from platform_core.shell.help import get_route_help as read_route_help
 from platform_core.shell.http import require_session
 from platform_core.shell.request_policy import BootstrapQuery, validate_query
@@ -27,6 +28,11 @@ class HelpCoverageQuery(BootstrapQuery):
 class RouteHelpQuery(BootstrapQuery):
 	route: str
 	language: str | None = None
+
+
+class ReleaseNotesQuery(BootstrapQuery):
+	language: str | None = None
+	limit: int | str | None = None
 
 
 class ComponentHelpQuery(BootstrapQuery):
@@ -75,3 +81,13 @@ def get_help_coverage(app: str = "") -> dict:
 	require_session()
 	validate_query(HelpCoverageQuery)
 	return read_help_coverage(app)
+
+
+# CC-P314: release notes are product notes, the same for every signed-in user of the site.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=240, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_release_notes(language: str | None = None, limit: int | str | None = None) -> dict:
+	"""Read the latest release notes in the user's language. Missing notes fall back to en-GB."""
+	user = require_session()
+	validate_query(ReleaseNotesQuery)
+	return read_release_notes(user, language or None, limit)

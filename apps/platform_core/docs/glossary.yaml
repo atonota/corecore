@@ -243,3 +243,7 @@
   code: plt_work_calendar_exception
   doctype: PLT Work Calendar Exception
   definition_tr: Bu kayıt iş takviminin bir resmi tatilini ya da telafi iş gününü saklar.
+- term_tr: Sürüm notu
+  code: plt_release_note
+  doctype: PLT Release Note
+  definition_tr: Bu kayıt bir ürün sürümünün tek dildeki notunu saklar.

@@ -36,3 +36,17 @@ Yeni işaret bu listeye şu biçimde girer:
 ## Sürüm geçmişi
 
 Bugün kararlı uç yoktur. Bütün uçlar deneyseldir.
+
+### Yardım sözleşmesi 0.4.0
+
+`platform_core.api.help.get_release_notes` ucu eklendi. Uç deneyseldir.
+
+Bu uç sürüm notlarını okurun dilinde verir. Sürüm notu, bir sürümde nelerin değiştiğini anlatan kısa metindir. Notlar “PLT Release Note” kaydında durur. Her kayıt bir sürümü, bir dili ve bir metni tutar.
+
+Uç notları şu sırayla seçer:
+
+1. Sunucu önce okurun dilindeki notu arar. Örneğin `tr` dilini arar.
+2. Not yoksa sunucu ana dili arar. Örneğin `tr-TR` için `tr` notunu arar.
+3. Bu not da yoksa sunucu `en-GB` notunu verir. Yanıtta `fallback` alanı `true` olur.
+
+Yalnız oturum açmış kullanıcı bu ucu çağırabilir. Bu not dosyası Türkçe kalır. Kullanıcıya görünen sürüm notları ise bu uçtan her dilde okunur.

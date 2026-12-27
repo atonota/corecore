@@ -1723,3 +1723,13 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+PLT Release Note,Sürüm Notu,PLT Release Note
+Release note of one product version in one language. Signed-in users read the latest notes in their language. A version without a note in that language shows its en-GB note.,Bir ürün sürümünün tek dildeki notu. Oturum açan kullanıcı son notları kendi dilinde okur. Sürümün o dilde notu yoksa en-GB notu görünür.,PLT Release Note
+Version,Sürüm,PLT Release Note
+"Product version the note describes, for example 1.10.0. Newer versions are shown first.","Notun anlattığı ürün sürümü. Örneğin 1.10.0 yazın. Yeni sürümler önce görünür.",PLT Release Note
+Language,Dil,PLT Release Note
+"Language of the note. Each version has at most one note per language. Write an en-GB note for every version: it is shown when the reader's language has no note.",Notun dili. Bir sürümün her dilde en çok bir notu olur. Her sürüm için en-GB notu yazın. Okurun dilinde not yoksa bu not görünür.,PLT Release Note
+Content,İçerik,PLT Release Note
+"Release note in plain text. Do not write record data, personal data or secrets here.","Sürüm notunu düz metin olarak yazın. Buraya kayıt verisi, kişisel veri ya da gizli bilgi yazmayın.",PLT Release Note
+Version {0} already has a note in {1}. Edit that note instead.,{0} sürümünün {1} dilinde notu zaten var. Bunun yerine o notu düzenleyin.,
+The note count must be a whole number from 1 to 50.,Not sayısı 1 ile 50 arasında bir tam sayı olmalı.,shell.help
