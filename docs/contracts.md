@@ -29,6 +29,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/locales.json` | platform-core-kabuk | Etkin |
+| `contracts/currencies.json` | platform-core-kabuk | Etkin |
 | `contracts/critical_messages.json` | platform-core-kabuk | Etkin |
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/consent_preference.schema.json` | platform-core-kimlik | Etkin |
@@ -55,7 +56,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 
 Bazı sözleşmeler ayrı bir hizmette çalışır. Bu sözleşme ancak hizmeti compose dosyasında varsa “Etkin” olur. Örneğin `identity_sync` sözleşmesi `identity-sync` hizmetine bağlıdır. Eşleme `deploy/contract_deployment.py` dosyasındadır. `deploy/tests/test_cc_p200.py` testi bu kuralı denetler. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
-Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
+Dil, para birimi ve bildirim sözleşmesinin JSON veri dosyaları uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
 
 ## 1. Marka
 
