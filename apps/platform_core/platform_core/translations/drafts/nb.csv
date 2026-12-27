@@ -65,7 +65,6 @@ Maximum requests in a minute. Zero removes this limit.,Maksimalt antall forespø
 Maximum tokens in a minute. Zero removes this limit.,Maksimalt antall tokens per minutt. Null fjerner denne grensen.,,needs_review
 Method used to authenticate the API request.,Metode som brukes til å autentisere API-forespørselen.,,needs_review
 Model,Modell,,needs_review
-Model Gecidi,Modellgateway,,needs_review
 Model Price Currency,Valuta for modellpris,,needs_review
 Model selected for this attempt.,Modellen som er valgt for dette forsøket.,,needs_review
 Monthly Budget,Månedlig budsjett,,needs_review
@@ -192,7 +191,6 @@ The UTC time when the installation last completed its delivery audit.,UTC-tidspu
 List mobile installations for a user.,List mobilinstallasjoner for en bruker.,,needs_review
 Propose revoking one mobile installation.,Foreslå tilbakekalling av én mobilinstallasjon.,,needs_review
 Propose revoking all mobile installations for a user.,Foreslå tilbakekalling av alle mobilinstallasjoner for en bruker.,,needs_review
-Request approval to run mobile cleanup in dry-run mode.,Be om godkjenning for å kjøre mobilopprydding i prøvemodus.,,needs_review
 Only a System Manager can administer mobile installations.,Bare en System Manager kan administrere mobilinstallasjoner.,,needs_review
 The mobile account is unavailable.,Mobilkontoen er utilgjengelig.,,needs_review
 The mobile installation is unavailable.,Mobilinstallasjonen er utilgjengelig.,,needs_review
@@ -200,7 +198,6 @@ Revoke one installation and request Keycloak session closure.,Tilbakekall én in
 Revoke all installations and request Keycloak session closure.,Tilbakekall alle installasjoner og be om at Keycloak-økten avsluttes.,,needs_review
 A prepared mobile revocation is required.,En forberedt mobiltilbakekalling er påkrevd.,,needs_review
 Count expired mobile records without deleting them.,Tell utløpte mobilposter uten å slette dem.,,needs_review
-A prepared mobile cleanup preview is required.,En forberedt forhåndsvisning av mobilopprydding er påkrevd.,,needs_review
 PLT Mobile Revoked Session,PLT Mobile Revoked Session,,needs_review
 Prevents a revoked Keycloak session from accessing mobile sync.,Hindrer en tilbakekalt Keycloak-økt i å få tilgang til mobilsynkronisering.,PLT Mobile Revoked Session,needs_review
 Session key,Øktnøkkel,PLT Mobile Revoked Session,needs_review
@@ -317,7 +314,6 @@ Etter en endring av sid må du registrere installasjonen først. Inntil da svare
 ",OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
 The cursor is invalid or has expired. Request a full copy.,Markøren er ugyldig eller utløpt. Be om en full kopi.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.responses.410.description,needs_review
 Clean up expired sync records,Rydd opp utløpte synkroniseringsposter,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.summary,needs_review
-A site administrator manually removes expired events and operation records. A dry run leaves records intact.,En nettstedsadministrator fjerner utløpte hendelser og operasjonsposter manuelt. Et prøvekjør lar postene ligge.,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.description,needs_review
 Revoke all mobile installations for a user,Tilbakekall alle mobilinstallasjoner for en bruker,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.summary,needs_review
 "The identity service revokes all mobile installations for the user.
 The server removes notification bindings. Repeating the request returns the same status and count.
@@ -393,9 +389,7 @@ A page of installations for the authenticated account.,En side med installasjone
 Unix time of the last reported interactive action for this installation.,Unix-tid for siste rapporterte interaktive handling for denne installasjonen.,PLT Mobile Installation,needs_review
 Unix time when the server last scheduled remote session closure.,Unix-tid da serveren sist planla ekstern avslutning av økten.,PLT Mobile Revoked Session,needs_review
 Unix time used as the idle baseline for the current authenticated session.,Unix-tid brukt som inaktivitetsgrunnlag for den gjeldende autentiserte økten.,PLT Mobile Installation,needs_review
-"Lists installations for the verified account, ordered by installation ID.","Lister installasjoner for den verifiserte kontoen, sortert etter installasjons-ID.",Mobile sync API,needs_review
 "Lists installations for the signed-in account, ordered by installation ID.","Lister installasjoner for den innloggede kontoen, sortert etter installasjons-ID.",Mobile sync API,needs_review
-Revokes one owned installation and requests closure of its Keycloak session when present.,"Tilbakekaller én installasjon du eier, og ber om at Keycloak-økten avsluttes når den finnes.",Mobile sync API,needs_review
 "Revokes one owned installation. The Frappe browser session stays open.
 A browser with a valid session can register a replacement installation.
 ","Tilbakekaller én installasjon du eier. Frappe-nettleserøkten forblir åpen.
@@ -480,7 +474,6 @@ The server could not be reached. Try again.,Fikk ikke kontakt med serveren. Prø
 PLT Identity Link,PLT Identity Link,,needs_review
 Issuer,Utsteder,PLT Identity Link,needs_review
 Subject,Subjekt,PLT Identity Link,needs_review
-User,Bruker,PLT Identity Link,needs_review
 Links one identity at the identity provider (issuer and subject) to one Frappe user. The pair is the permanent key of the user. The e-mail address is only contact data and may change.,Kobler én identitet hos identitetsleverandøren (utsteder og subjekt) til én Frappe-bruker. Paret er brukerens permanente nøkkel. E-postadressen er bare kontaktdata og kan endres.,PLT Identity Link,needs_review
 "Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.","Identitetsleverandørens adresse slik den står i tokenets iss-krav, for eksempel https://idp.example.test/realms/platform. Sammen med Subjekt er den unik.",PLT Identity Link,needs_review
 Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,Stabil brukeridentifikator hos identitetsleverandøren (sub-kravet). Sammen med Utsteder er den unik. Den endres aldri når e-postadressen endres.,PLT Identity Link,needs_review
@@ -513,13 +506,8 @@ Is Active,Er aktiv,PLT Access Rule,needs_review
 Document Type,Dokumenttype,PLT Access Rule,needs_review
 Role,Rolle,PLT Access Rule,needs_review
 Scope,Omfang,PLT Access Rule,needs_review
-Match Field,Samsvarsfelt,PLT Access Rule,needs_review
-Priority,Prioritet,PLT Access Rule,needs_review
-Operations,Operasjoner,PLT Access Rule,needs_review
 Allow Read,Tillat lesing,PLT Access Rule,needs_review
 Allow Write,Tillat skriving,PLT Access Rule,needs_review
-Allow Create,Tillat oppretting,PLT Access Rule,needs_review
-Allow Delete,Tillat sletting,PLT Access Rule,needs_review
 Allow Submit,Tillat innsending,PLT Access Rule,needs_review
 Allow Cancel,Tillat avbrytelse,PLT Access Rule,needs_review
 Conditions,Betingelser,PLT Access Rule,needs_review
@@ -528,7 +516,6 @@ Description,Beskrivelse,PLT Access Rule,needs_review
 Short name of the rule. Shown when a permission is explained.,Kort navn på regelen. Vises når en tillatelse forklares.,PLT Access Rule,needs_review
 Only active rules are applied. An inactive rule does not govern its document type.,Bare aktive regler brukes. En inaktiv regel styrer ikke dokumenttypen sin.,PLT Access Rule,needs_review
 "Document type whose records this rule narrows. Child tables, single and virtual document types and the document types of the permission system are not accepted.","Dokumenttypen hvis poster denne regelen begrenser. Underordnede tabeller, enkle og virtuelle dokumenttyper og dokumenttypene i tillatelsessystemet godtas ikke.",PLT Access Rule,needs_review
-Role the rule applies to. A user is covered when they hold this role.,Rollen regelen gjelder for. En bruker omfattes når vedkommende har denne rollen.,PLT Access Rule,needs_review
 "Which records the rule selects relative to the user: own (the user's records), team (the user and everyone reporting to them through Employee.reports_to), department (the user's department and its sub-departments), company (the user's company) or all (every record).","Hvilke poster regelen velger i forhold til brukeren: own (brukerens poster), team (brukeren og alle som rapporterer til vedkommende via Employee.reports_to), department (brukerens avdeling og underavdelinger), company (brukerens selskap) eller all (alle poster).",PLT Access Rule,needs_review
 "Field of the document type that ties a record to a user, employee, department or company, for example employee or owner. Required unless the scope is all. Use name when the record itself is the employee, department or company.","Feltet i dokumenttypen som knytter en post til en bruker, ansatt, avdeling eller selskap, for eksempel employee eller owner. Påkrevd med mindre omfanget er all. Bruk name når posten selv er den ansatte, avdelingen eller selskapet.",PLT Access Rule,needs_review
 Order in which rules are listed when a permission is explained. Lower numbers come first. It never changes the decision.,Rekkefølgen reglene listes i når en tillatelse forklares. Lavere tall kommer først. Den endrer aldri avgjørelsen.,PLT Access Rule,needs_review
@@ -560,7 +547,6 @@ No permission to change role permissions.,Ingen tillatelse til å endre rolletil
 No permission to create Access Rules.,Ingen tillatelse til å opprette tilgangsregler.,,needs_review
 No permission to read Access Rules.,Ingen tillatelse til å lese tilgangsregler.,,needs_review
 No permission to read {0}.,Ingen tillatelse til å lese {0}.,,needs_review
-No permission to search {0}.,Ingen tillatelse til å søke i {0}.,,needs_review
 Only a System Manager can explain another user's permission.,Bare en System Manager kan forklare en annen brukers tillatelse.,,needs_review
 Operator {0} needs a non-empty list of values.,Operatoren {0} trenger en ikke-tom liste med verdier.,,needs_review
 Permission level must be between 0 and {0}.,Tillatelsesnivået må være mellom 0 og {0}.,,needs_review
@@ -593,45 +579,12 @@ Report {0} refers to a report that cannot be found.,Rapporten {0} refererer til 
 Roles listed in roles_without_access can no longer read this document type once the rule is active.,Roller oppført i roles_without_access kan ikke lenger lese denne dokumenttypen når regelen er aktiv.,,needs_review
 Change Access Rule {0} ({1}) on {2}: {3}.,Endre tilgangsregelen {0} ({1}) på {2}: {3}.,,needs_review
 Roles listed in roles_without_access can no longer read this document type once the change is saved.,Roller oppført i roles_without_access kan ikke lenger lese denne dokumenttypen når endringen er lagret.,,needs_review
-"The phone sends pending operations and receives changes when connectivity returns.
-Request bodies may be at most 256 KiB. Larger requests return 413.
-The server accepts up to 60 requests per account per minute. Further requests return 429.
-This version starts with an empty allowlist. The server does not accept files.
-","Telefonen sender ventende operasjoner og mottar endringer når tilkoblingen er tilbake.
-Forespørselsinnhold kan være på maksimalt 256 KiB. Større forespørsler gir 413.
-Serveren godtar opptil 60 forespørsler per konto per minutt. Flere forespørsler gir 429.
-Denne versjonen starter med en tom tillatelsesliste. Serveren godtar ikke filer.
-",OpenAPI mobile.info.description,needs_review
-"Binds the installation to a verified Keycloak session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Binder installasjonen til en verifisert Keycloak-økt.
-En tilbakekalt installasjon kan ikke reaktiveres. En ny økt krever en ny installasjons-ID.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description,needs_review
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Tilbakekaller én installasjon eller alle aktive installasjoner for kontoen.
-Antallet som returneres gjenspeiler lokale tilbakekallinger. Serveren ber deretter om at økten avsluttes.
-Tilbakekalling av én installasjon kan prøves på nytt fra en annen gyldig økt.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description,needs_review
 "Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
 For an operation with the same ID and content, the server returns the original committed result.
 ","Behandler opptil 20 operasjoner i rekkefølge. Hvis en operasjon feiler, ruller serveren tilbake hele batchen.
 For en operasjon med samme ID og innhold returnerer serveren det opprinnelige bekreftede resultatet.
 ",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
 Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,Starter den første kopieringen når ingen markør er oppgitt. Senere kall bruker markøren serveren returnerte.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
-"Registers the mobile installation using a same-origin Frappe session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Registrerer mobilinstallasjonen med en Frappe-økt fra samme opprinnelse.
-En tilbakekalt installasjon kan ikke reaktiveres. En ny økt krever en ny installasjons-ID.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description,needs_review
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Tilbakekaller én installasjon eller alle aktive installasjoner for kontoen.
-Antallet som returneres gjenspeiler lokale tilbakekallinger. Serveren ber deretter om at økten avsluttes.
-Tilbakekalling av én installasjon kan prøves på nytt fra en annen gyldig økt.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description,needs_review
 Stores the original operation result for retries.,Lagrer det opprinnelige operasjonsresultatet for nye forsøk.,Mobile Operation.description,needs_review
 "The server derives the key from the site, account, and operation ID.","Serveren utleder nøkkelen fra nettstedet, kontoen og operasjons-ID-en.",Mobile Operation.fields.operation_key.description,needs_review
 The server uses this digest to compare the contents of a repeated request.,Serveren bruker dette sammendraget til å sammenligne innholdet i en gjentatt forespørsel.,Mobile Operation.fields.content_digest.description,needs_review
@@ -640,13 +593,11 @@ Tracks the sync sequence for the site.,Sporer synkroniseringssekvensen for netts
 The site's only counter record uses this key.,Nettstedets eneste tellerpost bruker denne nøkkelen.,Mobile Sequence.fields.sequence_key.description,needs_review
 The server assigns each new change a sequence number higher than this value.,Serveren gir hver nye endring et sekvensnummer høyere enn denne verdien.,Mobile Sequence.fields.sequence.description,needs_review
 The server rejects requests with a cursor below this sequence number.,Serveren avviser forespørsler med en markør under dette sekvensnummeret.,Mobile Sequence.fields.retention_floor.description,needs_review
-Revokes one owned installation without signing out the current browser.,"Tilbakekaller én installasjon du eier, uten å logge ut den gjeldende nettleseren.",Mobile sync API,needs_review
 This action needs a human session.,Denne handlingen krever en menneskelig økt.,platform_core.ai,needs_review
 This action cannot run inside a transaction with pending writes.,Denne handlingen kan ikke kjøres i en transaksjon med ventende skrivinger.,platform_core.ai,needs_review
 "Send either a session cookie or an agent token, not both.","Send enten en øktinformasjonskapsel eller et agent-token, ikke begge.",platform_core.ai,needs_review
 AI Action Log entries cannot be deleted.,Oppføringer i AI Action Log kan ikke slettes.,platform_core.ai,needs_review
 AI Action Log is append-only.,AI Action Log er kun for tillegg.,platform_core.ai,needs_review
-Unknown field: {0},Ukjent felt: {0},platform_core.ai,needs_review
 Field {0} is secret.,Feltet {0} er hemmelig.,platform_core.ai,needs_review
 You may not read field {0}.,Du har ikke lov til å lese feltet {0}.,platform_core.ai,needs_review
 DocType {0} does not exist.,DocType-en {0} finnes ikke.,platform_core.ai,needs_review
@@ -721,7 +672,6 @@ User on whose behalf the action ran.,Brukeren som handlingen ble utført på veg
 Principal,Prinsipal,PLT AI Action Log,needs_review
 "How the caller proved its identity: a human session, an agent token or MCP OAuth.","Hvordan den som kalte, beviste identiteten sin: en menneskelig økt, et agent-token eller MCP OAuth.",PLT AI Action Log,needs_review
 Session ID,Økt-ID,PLT AI Action Log,needs_review
-SHA-256 of the conversation id the client sent. The id itself is not stored. Rows of one conversation share this value.,SHA-256 av samtale-ID-en klienten sendte. Selve ID-en lagres ikke. Rader i samme samtale har samme verdi.,PLT AI Action Log,needs_review
 Client Info,Klientinfo,PLT AI Action Log,needs_review
 "Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","Fast navn på MCP-klienten hvis laget kjenner den, ellers ""other"". Klientens egen tekst lagres ikke.",PLT AI Action Log,needs_review
 Stage,Trinn,PLT AI Action Log,needs_review
@@ -758,7 +708,6 @@ User who asked for the write. Only this user gives the first approval.,Brukeren 
 Principal,Prinsipal,PLT AI Action Proposal,needs_review
 Identity type that opened the proposal.,Identitetstypen som åpnet forslaget.,PLT AI Action Proposal,needs_review
 Session ID,Økt-ID,PLT AI Action Proposal,needs_review
-SHA-256 of the conversation id the client sent. The id itself is not stored.,SHA-256 av samtale-ID-en klienten sendte. Selve ID-en lagres ikke.,PLT AI Action Proposal,needs_review
 Tool,Verktøy,PLT AI Action Proposal,needs_review
 Name of the write tool that will run after approval.,Navnet på skriveverktøyet som kjøres etter godkjenning.,PLT AI Action Proposal,needs_review
 Tool Class,Verktøyklasse,PLT AI Action Proposal,needs_review
@@ -814,7 +763,6 @@ The record was not found.,Posten ble ikke funnet.,platform_core.ai,needs_review
 The tool refused the input.,Verktøyet avviste inndataene.,platform_core.ai,needs_review
 The digest is not valid.,Sammendraget er ikke gyldig.,platform_core.ai,needs_review
 A proposal cannot change after it is opened or decided.,Et forslag kan ikke endres etter at det er åpnet eller avgjort.,platform_core.ai,needs_review
-The tool failed. The error was recorded.,Verktøyet feilet. Feilen ble registrert.,platform_core.ai,needs_review
 "Ask for a preview first, then send its confirmation token. Nothing was deleted.","Be om en forhåndsvisning først, og send deretter bekreftelsestokenet. Ingenting ble slettet.",platform_core.ai,needs_review
 The delete failed and was rolled back. Nothing was deleted.,Slettingen feilet og ble rullet tilbake. Ingenting ble slettet.,platform_core.ai,needs_review
 Field {0} must be an integer from {1} to {2}.,Feltet {0} må være et heltall fra {1} til {2}.,platform_core.identity,needs_review
@@ -926,7 +874,6 @@ Result,Resultat,PLT AI File Chunk,needs_review
 File Job,Filjobb,PLT AI Usage Log,needs_review
 Chunk Index,Delindeks,PLT AI Usage Log,needs_review
 Session ID,Økt-ID,PLT AI Usage Log,needs_review
-SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,SHA-256 av samtale-ID-en klienten sendte med fullføringen. Selve ID-en lagres ikke. Rader i handlingsloggen fra samme samtale har samme verdi. Tomt når klienten ikke sendte noen ID.,PLT AI Usage Log,needs_review
 No permission to explain permissions.,Ingen tillatelse til å forklare tillatelser.,,needs_review
 Not permitted,Ikke tillatt,,needs_review
 Not permitted,Ikke tillatt,platform_core.identity,needs_review
@@ -976,8 +923,6 @@ Approved,Godkjent,PLT Reseller Customer Request,needs_review
 Requested By,Forespurt av,,needs_review
 Approved By,Godkjent av,,needs_review
 Approved On,Godkjent,,needs_review
-You are not permitted to do this.,Du har ikke tillatelse til å gjøre dette.,,needs_review
-You are not permitted to see this customer.,Du har ikke tillatelse til å se denne kunden.,,needs_review
 Enter the customer name. It can have at most {0} characters.,Skriv inn kundenavnet. Det kan ha maksimalt {0} tegn.,,needs_review
 Enter a valid contact e-mail address.,Skriv inn en gyldig kontakt-e-postadresse.,,needs_review
 The customer request does not exist.,Kundeforespørselen finnes ikke.,,needs_review
@@ -1053,7 +998,6 @@ The requested item was not found.,Elementet du ba om ble ikke funnet.,platform_c
 Too many requests. Try again later.,For mange forespørsler. Prøv igjen senere.,platform_core.shell,needs_review
 The server could not complete the request.,Serveren kunne ikke fullføre forespørselen.,platform_core.shell,needs_review
 The request could not be completed.,Forespørselen kunne ikke fullføres.,platform_core.shell,needs_review
-PLT Idempotency Key,PLT Idempotency Key,,needs_review
 Something went wrong. Reload the page.,Noe gikk galt. Last siden på nytt.,platform_core.idempotency,needs_review
 This action was sent with different details. Reload the page and try again.,Denne handlingen ble sendt med andre detaljer. Last siden på nytt og prøv igjen.,platform_core.idempotency,needs_review
 Processing,Behandler,platform_core.idempotency,needs_review
@@ -1088,8 +1032,6 @@ PLT Bulk Job,PLT Bulk Job,,needs_review
 PLT Bulk Job Row,PLT Bulk Job Row,,needs_review
 Each row needs its own key.,Hver rad trenger sin egen nøkkel.,platform_core.idempotency,needs_review
 Bulk job records are internal.,Massejobbposter er interne.,platform_core.idempotency,needs_review
-Conversation Digest,Samtalesammendrag,,needs_review
-"SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256 av den valgfrie samtaleheaderen fra klienten, delt med AI Action Log. Ikke en Keycloak-økt eller en autorisasjonsidentitet. Selve headeren lagres aldri.",,needs_review
 This record changed after you opened it.,Denne posten ble endret etter at du åpnet den.,platform_core.version_check,needs_review
 New task: {title},Ny oppgave: {title},platform_core.notification,needs_review
 You have a new task: {title}. Due date: {due_date}.,Du har en ny oppgave: {title}. Frist: {due_date}.,platform_core.notification,needs_review
@@ -1165,7 +1107,6 @@ Primary Color,Primærfarge,PLT Tenant Branding,needs_review
 Accent Color,Aksentfarge,PLT Tenant Branding,needs_review
 "Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Valgfri aksentfarge for tenanten som seks heksadesimale sifre, for eksempel #b35c1e. Tom betyr produktets aksentfarge.",PLT Tenant Branding,needs_review
 Use a public image file of this site as the logo.,Bruk en offentlig bildefil på dette nettstedet som logo.,shell.branding,needs_review
-"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Skriv inn primærfargen som seks heksadesimale sifre, for eksempel #0a7d5a.",shell.branding,needs_review
 {0} must be a six-digit hex color such as #12ab34.,"{0} må være en heksadesimal farge med seks sifre, for eksempel #12ab34.",shell.branding,needs_review
 Logo file does not exist on this site.,Logofilen finnes ikke på dette nettstedet.,shell.branding,needs_review
 "Logo must be a PNG, JPEG, WebP or GIF image.","Logoen må være et PNG-, JPEG-, WebP- eller GIF-bilde.",shell.branding,needs_review

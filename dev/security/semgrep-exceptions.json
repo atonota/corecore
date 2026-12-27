@@ -63,7 +63,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "bf8c8b8591fb8434f53545752468d8aa9452c125188182fbb55d7af4f02e9b8c",
+  "sha256": "e4d5637d0db86dfcdb0532367ebbed7548beda8cf64fcd8697f6b87d1c2f9a6b",
   "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
   "findings": [
     {
@@ -297,12 +297,6 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/ecb_rates.py",
-      "line": 228,
-      "reason": "Requires the System Manager role before fetching and recording ECB rates."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/ecb_rates.py",
       "line": 270,
       "reason": "Requires the System Manager role before fetching and recording ECB or CBR rates."
     },
@@ -526,7 +520,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "30e13548632a745a84fdd15bab229f1e8eb462c397fa98f34455648c34f5b042",
+      "sha256": "98698cda180aea8c30735bd24fd910cc4d1ce940d0b60d72fdb3582dfee9b773",
       "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal.",
       "findings": [
         {
@@ -946,19 +940,19 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 113,
+          "line": 118,
           "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a PLT Terms Version from two trimmed text values, and returns the old record when the version exists. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 139,
+          "line": 144,
           "reason": "accept is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a new PLT Terms Acceptance after it checks the subject, the shown language and that the version is a published PLT Terms Version. The DocType grants only read to System Manager and the record is append-only, so the insert must skip the role check. An endpoint that calls it later must take the user from the session."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 263,
+          "line": 264,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {
