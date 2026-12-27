@@ -98,6 +98,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"frappe.utils": _module("frappe.utils"),
 		"frappe.utils.synchronization": _module("frappe.utils.synchronization", filelock=None),
+		"frappe.utils.password": _module("frappe.utils.password", get_encryption_key=None),
 		"platform_core.access": access_pkg,
 		"platform_core.api": _package("platform_core.api", "api"),
 		"platform_core.identity": identity_pkg,
@@ -208,7 +209,6 @@ class OperatorSite:
 			conf={
 				"keycloak_organization_id": ORGANIZATION,
 				"support_session_user": OPERATOR,
-				"encryption_key": "cc-p361-test-only-key",
 			},
 			local=SimpleNamespace(
 				site=site, conf={}, response={}, response_headers={}, flags=SimpleNamespace(commit=False)
@@ -287,6 +287,10 @@ class OperatorTest(unittest.TestCase):
 			patcher = patch.object(target, "frappe", site.frappe)
 			patcher.start()
 			self.addCleanup(patcher.stop)
+		# Frappe keeps one encryption key for each site. The pseudonyms are made with it.
+		patcher = patch.object(access, "get_encryption_key", lambda: f"{name}-test-only-key")
+		patcher.start()
+		self.addCleanup(patcher.stop)
 		return site
 
 	@staticmethod

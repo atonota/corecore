@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.permissions import is_system_user
 from frappe.rate_limiter import rate_limit
+from frappe.utils.password import get_encryption_key
 from frappe.utils.synchronization import filelock
 
 from platform_core.access import (
@@ -364,8 +365,8 @@ class AccessLogReadLog:
 
 
 def _site_secret() -> bytes:
-	conf = getattr(frappe, "conf", None) or {}
-	secret = conf.get("encryption_key") if isinstance(conf, dict) else getattr(conf, "encryption_key", None)
+	"""The site's own encryption key. Frappe makes it once for each site."""
+	secret = get_encryption_key()
 	return secret.encode("utf-8") if isinstance(secret, str) else b""
 
 
