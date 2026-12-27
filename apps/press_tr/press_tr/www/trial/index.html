@@ -1,5 +1,8 @@
 {% extends "templates/web.html" %}
 
+{#- CC-P313: press_tr/public_seo.py builds the language links. -#}
+{% block head_include %}{{ super() }}{{ public_seo_head | default("") }}{% endblock %}
+
 {% block page_content %}
 <section class="trial-content">
 <h1>{{ _("Start a free trial", context="press_tr") | e }}</h1>
