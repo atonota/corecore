@@ -31,7 +31,7 @@ class UserLanguages:
 
 
 def policy():
-	threshold = frappe.conf.get("translation_quality_threshold", rules.DEFAULT_QUALITY_THRESHOLD)
+	threshold = frappe.conf.get("translation_quality_threshold") or rules.DEFAULT_QUALITY_THRESHOLD
 	return rules.TranslationJobPolicy(UserLanguages(), threshold)
 
 
