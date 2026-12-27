@@ -1846,6 +1846,7 @@ A System Manager account cannot be impersonated.,Sistem yöneticisi hesabı tems
 Impersonation consent requires a direct user session.,Temsil rızası için doğrudan kullanıcı oturumu gerekir.,platform_core.identity
 An active support session with impersonation scope is required.,Temsil kapsamı taşıyan etkin bir destek oturumu gerekir.,platform_core.identity
 Impersonation consent duration is not valid.,Temsil rızası süresi geçerli değil.,platform_core.identity
+The impersonation consent could not be revoked. Try again.,Temsil rızası geri alınamadı. Yeniden deneyin.,platform_core.identity
 No active impersonation consent was found.,Etkin bir temsil rızası bulunamadı.,platform_core.identity
 Enter a valid reason for impersonation.,Temsil için geçerli bir gerekçe girin.,platform_core.identity
 Target user consent is required for impersonation.,Temsil işlemi için hedef kullanıcının rızası gerekir.,platform_core.identity
