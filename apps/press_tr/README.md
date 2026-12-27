@@ -138,6 +138,14 @@ request is refused and the answer gives the difference. The certificate number, 
 private file are kept in `PTR Withholding Certificate`. The transfer credit pays the invoice
 through a negative "Adjustment" Balance Transaction, and the invoice turns "Paid".
 
+CC-P349: every submitted `Balance Transaction` credit movement receives an accounting movement kind
+(`advance_receipt`, `revenue_transfer`, `credit_refund`) and an accounting class read from
+`Press Settings` (`ptr_advance_receipt_class`, `ptr_revenue_transfer_class`,
+`ptr_credit_refund_class`), allowing the certified public accountant to configure account codes.
+A billing operator can refund unused customer credit from the advance balance
+(`press_tr.api.ops.refund_credit`) and export credit movements on separate rows
+(`press_tr.api.ops.export_credit_accounting`) without connecting to external accounting software.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.

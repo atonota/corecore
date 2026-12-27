@@ -104,6 +104,9 @@ ADMIN_METHOD = (
 	"press_tr.api.ops.refund_invoice",
 	# CC-P328: the same operator closes a short-paid invoice with a withholding certificate.
 	"press_tr.api.ops.settle_withholding",
+	# CC-P349: a registered Press Ops Billing operator refunds unused credit and exports credit accounting rows.
+	"press_tr.api.ops.refund_credit",
+	"press_tr.api.ops.export_credit_accounting",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",

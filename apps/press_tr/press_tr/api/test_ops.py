@@ -22,6 +22,8 @@ SETTLE_WITHHOLDING_ROUTE = (
 SUPPORT_REQUEST_ROUTE = (
 	"/api/method/press_tr.api.ops.create_support_access_on_behalf?site=foreign.example.test&reason=backup"
 )
+REFUND_CREDIT_ROUTE = "/api/method/press_tr.api.ops.refund_credit?team=company-a&amount=10.00&reason=r"
+EXPORT_CREDIT_ACCOUNTING_ROUTE = "/api/method/press_tr.api.ops.export_credit_accounting?team=company-a"
 
 
 class OpsAccessTests:
@@ -95,3 +97,17 @@ class OpsAccessTests:
 	def test_settle_withholding_foreign_data_denied(self):
 		headers = self._customer_csrf_headers_for_ops()
 		self.assertEqual(self.exchange("POST", SETTLE_WITHHOLDING_ROUTE, headers)[0], 403)
+
+	def test_refund_credit_guest_denied(self):
+		self.assertEqual(self.exchange("POST", REFUND_CREDIT_ROUTE)[0], 403)
+
+	def test_refund_credit_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", REFUND_CREDIT_ROUTE, headers)[0], 403)
+
+	def test_export_credit_accounting_guest_denied(self):
+		self.assertEqual(self.exchange("POST", EXPORT_CREDIT_ACCOUNTING_ROUTE)[0], 403)
+
+	def test_export_credit_accounting_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", EXPORT_CREDIT_ACCOUNTING_ROUTE, headers)[0], 403)

@@ -94,6 +94,8 @@ after_install = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 	# CC-P218: the suspension and archival periods in "Press Settings".
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	# CC-P349: the customer credit accounting classes in "Press Settings" and "Balance Transaction".
+	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 # G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
@@ -105,6 +107,7 @@ after_migrate = [
 	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
@@ -299,7 +302,17 @@ on_logout = "press_tr.press_identity.sessions.remove_mapping"
 doc_events = {
 	"Remote File": {"after_insert": "press_tr.press_identity.organization_closure.on_remote_file"},
 	"Site Backup": {"on_update": "press_tr.press_identity.organization_closure.on_backup_update"},
-	"Press Settings": {"validate": "press_tr.lifecycle_periods.validate_settings"},
+	"Press Settings": {
+		"validate": [
+			"press_tr.lifecycle_periods.validate_settings",
+			"press_tr.press_billing.credit_accounting.validate_credit_accounting_settings",
+		]
+	},
+	# CC-P349: every credit movement carries its accounting class from "Press Settings".
+	"Balance Transaction": {
+		"validate": "press_tr.press_billing.credit_accounting.classify_balance_transaction",
+		"before_submit": "press_tr.press_billing.credit_accounting.classify_balance_transaction",
+	},
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
