@@ -519,6 +519,8 @@ doc_events = {
 			"platform_core.maintenance_window.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
+			# CC-P323: a record under legal hold is never deleted.
+			"platform_core.privacy.legal_hold.guard_trash",
 			"platform_core.identity.impersonation.audit_impersonated_delete",
 		],
 	},

@@ -3,17 +3,21 @@
 
 CC-P337: ``bench --site <site> update-ecb-rates`` fetches today's ECB rates by hand. The
 ``press_tr.ecb_rates.refresh_rates`` HTTP endpoint does the same work. No scheduled job runs it.
+
+``settle-withholding`` closes a short-paid invoice with a certificate (CC-P328). It calls an HTTP
+endpoint with the same checks.
 """
 
+import json
+
 import click
+import frappe
 from frappe.commands import get_site, pass_context
 
 
 @click.command("update-ecb-rates", help="Fetch and record today's ECB reference rates.")
 @pass_context
 def update_ecb_rates_command(context):
-	import frappe
-
 	frappe.init(get_site(context))
 	frappe.connect()
 	try:
@@ -29,8 +33,6 @@ def update_ecb_rates_command(context):
 @click.command("update-cbr-rate", help="Record the Bank of Russia daily ruble rate.")
 @pass_context
 def update_cbr_rate_command(context):
-	import frappe
-
 	frappe.init(get_site(context))
 	frappe.connect()
 	try:
@@ -41,20 +43,6 @@ def update_cbr_rate_command(context):
 		click.echo(f"CBR {update_summary['rate_date']}: RUB")
 	finally:
 		frappe.destroy()
-
-
-commands = [update_ecb_rates_command, update_cbr_rate_command]
-# SPDX-License-Identifier: AGPL-3.0
-"""Hand-started bench commands of press_tr. Frappe loads the `commands` list.
-
-No scheduled job runs these commands. Each one calls an HTTP endpoint with the same checks.
-"""
-
-import json
-
-import click
-import frappe
-from frappe.commands import get_site, pass_context
 
 
 @click.command("settle-withholding")
@@ -108,4 +96,4 @@ def settle_withholding(
 	click.echo(json.dumps(settlement, ensure_ascii=False, sort_keys=True))
 
 
-commands = [settle_withholding]
+commands = [update_ecb_rates_command, update_cbr_rate_command, settle_withholding]

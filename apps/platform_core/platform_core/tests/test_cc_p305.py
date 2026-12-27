@@ -164,6 +164,9 @@ class TrialFrappeSite:
 			get_single_value=self._db_get_single_value,
 		)
 
+	def get_hooks(self, _hook_name: str) -> list[str]:
+		return []
+
 	def _db_exists(self, doctype: str, filters: dict[str, object]) -> bool:
 		if doctype == "Email Queue":
 			return any(mail.get("message_id") == filters.get("message_id") for mail in self.sent_emails)

@@ -40,6 +40,7 @@ class EcbInvoiceCase(unittest.TestCase):
 		self.echoes, self.errors, self.events = [], [], []
 		click = ModuleType("click")
 		click.command = lambda name, **_kw: lambda function: SimpleNamespace(name=name, callback=function)
+		click.option = lambda *_args, **_kw: lambda function: function
 		click.echo = self.echoes.append
 		commands_module = ModuleType("frappe.commands")
 		commands_module.get_site = lambda context: context.sites[0]
