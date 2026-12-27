@@ -1799,3 +1799,8 @@ Speech Locales,Konuşma bölgeleri,PLT AI Model
 Enter a valid postal code for the selected billing country.,Seçilen fatura ülkesi için geçerli bir posta kodu yazın.,platform_core.billing_identity
 Select a province and district from the installed district catalogue.,Yüklü listeden bir il ve ilçe seçin.,platform_core.billing_identity
 Unsupported request parameters.,Desteklenmeyen istek alanları gönderildi.,platform_core.billing_identity
+Record {0} was approved.,{0} kaydı onaylandı.,platform_core.activity
+Link {0} was created.,{0} bağlantısı oluşturuldu.,platform_core.activity
+Link {0} was revoked.,{0} bağlantısı iptal edildi.,platform_core.activity
+Access request {0} was submitted.,{0} erişim isteği gönderildi.,platform_core.activity
+Approval step {1} for record {0} was completed.,{0} kaydının {1}. onay adımı tamamlandı.,platform_core.activity

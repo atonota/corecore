@@ -143,6 +143,10 @@
   code: plt_service_key
   doctype: PLT Service Key
   definition_tr: Bu kayıt servis hesabının izinlerini ve anahtarın özetini saklar.
+- term_tr: Etkinlik kaydı
+  code: plt_activity_event
+  doctype: PLT Activity Event
+  definition_tr: Bu kayıt olay kodunu ve metinde kullanılacak değerleri saklar.
 - term_tr: Kayıt erişim isteği
   code: plt_record_access_request
   doctype: PLT Record Access Request

@@ -67,6 +67,15 @@
       "evidence": "CC-P242 service key management for tenant administrators (contracts/platform_core-access.openapi.yaml). No panel in this repository."
     },
     {
+      "route": "/api/method/platform_core.activity_feed.list_events",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P280 record activity (contracts/platform_core-access.openapi.yaml). No frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_record_link",
       "methods": [
         "POST"
