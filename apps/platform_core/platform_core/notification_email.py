@@ -21,11 +21,15 @@ recipient give a fixed Message-Id. When the Email Queue already holds that Messa
 
 import hashlib
 import inspect
+import html
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
-import frappe
+try:
+	import frappe
+except ModuleNotFoundError:  # Stand-in unit tests may import choose_locale without a bench.
+	frappe = None  # type: ignore[assignment]
 
 from platform_core.locale_chain import resolve_locale_chain
 from platform_core.text_direction import with_root_direction
@@ -487,8 +491,12 @@ class NotificationDispatcher:
 		self._access_policy = access_policy
 		self._job_queue = job_queue
 		self._locale_resolver = locale_resolver or recipient_locale
-		self._translate = translate or frappe._
-		self._escape_html = escape_html or frappe.utils.escape_html
+		self._translate = translate or (
+			frappe._ if frappe is not None else (lambda message, **_kwargs: message)
+		)
+		self._escape_html = escape_html or (
+			frappe.utils.escape_html if frappe is not None else html.escape
+		)
 		self._id_builder = id_builder or message_id
 		self._gender_neutral = gender_neutral or site_gender_neutral
 		self._text_formatter = NotificationTextFormatter() if text_formatter is None else text_formatter

@@ -111,13 +111,25 @@ Güven puanı eşiğe eşit veya yüksekse çıkarım `ready_for_review` durumun
 
 ## Arka plan işinde site bağlamı
 
-Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method` ve `job_kwargs` adları reddedilir.
+Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method`, `job_kwargs` ve `job_language` adları reddedilir.
 
 İşçi süreç `platform_core.sdk.jobs.run_site_job` yöntemini çağırır. Bu yöntem işi yalnız kendi sitesinde çalıştırır. İşçide site açık değilse yöntem siteyi açar. İş bitince ya da hata verince siteyi kapatır. Böylece aynı süreçteki sonraki iş önceki sitenin bağlamını görmez.
 
 Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185` çalıştırın.
+
+## Arka plan işinde ve olay bildiriminde dil bilgisi
+
+`platform_core.sdk.jobs.enqueue` açık isteğin dilini (`frappe.local.lang`) işe ekler. `run_site_job` işi bu dille çalıştırır. İş içindeki `frappe._()` çağrıları oturumun dilinde metin üretir.
+
+İş bitince ya da hata verince dil eski değerine döner. Aynı işçideki sonraki iş önceki işin dilini görmez.
+
+Alıcıya giden bildirim iletisi kuyruğa koyanın dilini kullanmaz. İleti `platform_core.notification_email.choose_locale` ile alıcının dilini seçer. Alıcının dili yoksa kiracı dili, sonra `en-GB` seçilir.
+
+`WebhookSender` ve `EventPublisher` her HTTP isteğine `Content-Language` başlığını ekler. Başlık değeri `choose_locale` kuralıyla seçilir. Olay gövdesindeki `type`, `code`, `status` ve `data` kodları çevrilmez. Bu makine kodları İngilizce kalır. `EventPayload` yalnız `message` alanındaki insan metnini hedef dile çevirir.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p305` şeklindedir.
 
 ## Zamanlanmış işi tek çalıştırıcıya verme
 
