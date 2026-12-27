@@ -695,6 +695,89 @@ paths:
           description: The user reached the stored card deletion limit.
         "503":
           description: Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.
+  /api/method/press_tr.api.billing.get_installment_options:
+    post:
+      x-frappe-original: [billing.installment_options]
+      operationId: getInstallmentOptions
+      summary: Read the installment options of a plan for a card.
+      description: The team owner or a team admin reads the installment options of one paid plan for the first six digits of a card (CC-P209). The price comes from the Site Plan record; an amount in the request is refused. Press sends only the six digits and the plan price to iyzico's POST /payment/iyzipos/installment request. A full card number is refused and never leaves the browser. When iyzico fails or its answer cannot be read, the answer holds only the single installment of the whole price, fallback is true, and the error goes to the Error Log. This operation changes nothing. One user may read installment options 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [plan, card_prefix]
+              properties:
+                plan:
+                  type: string
+                  description: Name of an open, paid self service Site Plan.
+                card_prefix:
+                  type: string
+                  pattern: "^[0-9]{6}$"
+                  description: The first six digits of the card. Do not send the full card number.
+      responses:
+        "200":
+          description: The installment options of the plan price for this card.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [plan, price, currency, installments, fallback]
+                    properties:
+                      plan:
+                        type: string
+                        description: The plan of the request.
+                      price:
+                        type: string
+                        pattern: "^[0-9]+\\.[0-9]{2}$"
+                        description: The Site Plan price in Turkish lira.
+                      currency:
+                        const: TRY
+                      fallback:
+                        type: boolean
+                        description: True when iyzico did not answer, so only the single installment is offered.
+                      installments:
+                        type: array
+                        minItems: 1
+                        description: One option per installment count, in rising order.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [installment_count, total_amount, monthly_amount]
+                          properties:
+                            installment_count:
+                              type: integer
+                              minimum: 1
+                              description: The number of monthly installments.
+                            total_amount:
+                              type: string
+                              pattern: "^[0-9]+\\.[0-9]{2}$"
+                              description: The total the card pays with this installment count.
+                            monthly_amount:
+                              type: string
+                              pattern: "^[0-9]+\\.[0-9]{2}$"
+                              description: The amount of each monthly installment.
+        "403":
+          description: A human Press session of the team owner or a team admin is required, or the request has an unknown field such as amount.
+        "422":
+          description: The plan cannot be paid online, or card_prefix is not exactly six digits.
+        "429":
+          description: The user reached the installment options limit.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam

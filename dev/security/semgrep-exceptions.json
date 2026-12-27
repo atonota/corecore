@@ -146,6 +146,12 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 159,
+      "reason": "CC-P209. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan and card_prefix fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. card_prefix must be exactly six digits, so a full card number is refused before iyzico is called. The price comes from the Site Plan record, never from the request. The call only reads and writes no record."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
       "line": 203,
       "reason": "CC-P205: reconcile_payments starts with frappe.only_for(\"System Manager\"). A guest or a panel user without the role is refused before iyzico is asked or a record is read. The request policy lists it in ADMIN_METHOD, so it answers only on Tailscale. No schedule calls it."
     },

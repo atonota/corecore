@@ -2241,6 +2241,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.billing.get_installment_options",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.outbound_email.feedback.receive",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/outbound_email/feedback.py",
@@ -3690,6 +3702,14 @@
     {
       "endpoint": "billing.delete_stored_card",
       "target": "press_tr.api.billing.delete_stored_card",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.installment_options",
+      "target": "press_tr.api.billing.get_installment_options",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
