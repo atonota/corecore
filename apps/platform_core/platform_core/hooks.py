@@ -253,6 +253,8 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
+	# CC-P272: the reply holds only a language and region suggestion built from request headers.
+	"platform_core.api.locale.suggest_locale",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
 	"platform_core.api.access.create_record_link",

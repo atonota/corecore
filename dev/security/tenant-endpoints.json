@@ -1165,6 +1165,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.locale.suggest_locale",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P272 guest language and region suggestion. No page calls it yet. It never redirects (apps/platform_core/platform_core/api/locale.py)."
+    },
+    {
       "route": "/api/method/platform_core.api.shell.record_preview_image",
       "methods": [
         "GET"

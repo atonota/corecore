@@ -230,6 +230,8 @@ EXPECTED = {
     "platform_core.api.ai.mcp_resource_metadata": PUBLIC,
     # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
     "platform_core.api.observability.collect_rum": PUBLIC,
+    # CC-P272: the language and region suggestion. A guest page and a panel account may both ask.
+    "platform_core.api.locale.suggest_locale": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
     "platform_core.api.observability.get_response_times": PANEL,
     # CC-P193: Prometheus scrapes the company metrics with the platform-metrics service token.
