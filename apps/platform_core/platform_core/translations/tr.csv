@@ -2045,3 +2045,33 @@ PLT AI Action Count,Yapay zekâ çağrı sayacı,
 Calls,Çağrı sayısı,PLT AI Action Count
 Number of human AI calls allowed for monitoring by the location rule.,Konum kuralının izlemeye izin verdiği kullanıcı çağrılarının sayısı.,PLT AI Action Count
 Site-local count of human AI calls. The name is a keyed digest. No event details are retained.,Site kullanıcıların yapay zekâ çağrılarını sayar. Sayaç adı gizli anahtarla üretilir. Sayaç işlem ayrıntılarını saklamaz.,PLT AI Action Count
+PLT Translation Job,Çeviri İşi,
+Machine translation is closed for tier 1 text.,1. katman metinde makine çevirisi kapalıdır.,PLT Translation Job
+"Legal, price and brand text must be tier 1.","Hukuk, fiyat ve marka metni 1. katmanda olmalıdır.",PLT Translation Job
+This status change is not a step of the translation job.,Bu durum değişikliği çeviri işinin bir adımı değildir.,PLT Translation Job
+Enter the translated text first.,Önce çeviri metnini girin.,PLT Translation Job
+A tier 2 job needs a machine draft before review.,2. katman iş gözden geçirmeden önce makine taslağı ister.,PLT Translation Job
+Only the local reviewer of the target market approves the job.,İşi yalnız hedef pazarın yerel gözden geçiricisi onaylar.,PLT Translation Job
+A tier 1 job needs a second approval by a different person.,1. katman iş başka bir kişinin ikinci onayını ister.,PLT Translation Job
+The quality score is below the threshold. A human must approve the job.,Kalite puanı eşiğin altında. İşi bir insan onaylamalıdır.,PLT Translation Job
+A reviewed translation and its approvals cannot change.,Gözden geçirilmiş çeviri ve onayları değiştirilemez.,PLT Translation Job
+A value of the translation job is not allowed.,Çeviri işindeki bir değere izin verilmiyor.,PLT Translation Job
+The translation job cannot be saved.,Çeviri işi kaydedilemiyor.,PLT Translation Job
+Source Text,Kaynak Metin,
+Source Language,Kaynak Dil,
+Target Language,Hedef Dil,
+Content Type,İçerik Türü,
+Tier,Katman,
+Origin,Kaynak Türü,
+Translated Text,Çeviri Metni,
+Quality Score,Kalite Puanı,
+Reviewed By,Gözden Geçiren,
+First Approver,Birinci Onaylayan,
+Second Approver,İkinci Onaylayan,
+Published At,Yayımlanma Zamanı,
+Reviewed,Gözden Geçirildi,
+Published,Yayımlandı,
+Machine,Makine,
+Legal,Hukuk,
+Price,Fiyat,
+Brand,Marka,

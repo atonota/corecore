@@ -39,6 +39,7 @@ LEFT_OUT = {
     ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
     "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
+    "PLT Translation Job": "translation approval record; the person is only reviewer or approver",
 }
 
 # Fields that must never reach a download file.
