@@ -92,6 +92,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-5. Son kullanıcı yalnız ayrı arayüzü görür.** Son kullanıcının türü “Website User” olur (Karar 10, G-16).
 - **D-6. Zamanlanmış iş kurulmaz.** Proje sahibi `cron` kurulumunu istemedi (V-9).
   - Proje sahibi 26 Kasım 2026 Perşembe günü iki istisna onayladı. Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır (D-16).
+  - Proje sahibi 27 Aralık 2026 Pazar günü üçüncü istisnayı onayladı. Weblate kendi iç bakım işlerini zamanlayabilir (D-18).
   - Geliştirme Mac'inde zamanlanmış iş kurulmaz.
   - Öteki maddeler değişmez. Örneğin uygulama koduna `scheduler_events` kaydı eklenmez. Mutabakat ve taramalar elle başlar (O-11, O-29).
 - **D-7. Bütün uygulamalar Frappe 16 ile yazılır.** `press_tr` de Frappe 16 üzerinde çalışır. Proje sahibi bunu şöyle yazdı: “app frappe v16.x ile koldlansın”.
@@ -146,6 +147,13 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   4. GitHub'ın birleştirme servisi son birleşme commit'inin committer alanına GitHub yazar. Proje sahibi bu tek istisnayı kabul etti.
   5. ProPR Git'i hook'lar kapalı çalıştırır. Yazar koruması bu commit'leri denetlemez. Kimliği yukarıdaki iki değişken korur.
   - Committer her PR'da commit kimliğini denetler. Adım `docs/standards/review-template.md` dosyasındadır.
+
+- **D-18. Çeviri yönetimi için Weblate kullanılır.** Proje sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Proje sahibi şöyle yazdı: “Weblate'i ve iç bakım işlerini onaylıyorum”.
+  1. Çeviri yönetim sistemi Weblate olur. Gerekçe ve kurulum koşulları [karar notu 0040](docs/decisions/0040-translation-management-system.md) dosyasındadır.
+  2. Weblate kendi iç bakım işlerini sunucuda zamanlayabilir. Bu, D-6 kuralının istisnasıdır.
+  3. İstisna depoya gönderimi kapsamaz. Gönderimi bir kişi elle başlatır.
+  4. İstisna uygulama kodunu ve geliştirme Mac'ini kapsamaz.
+  - Weblate henüz kurulmadı. Kurulumu DevOps sorumlusu yapar.
 
 ## Orkestratörün seçtiği varsayılanlar
 
@@ -931,7 +939,7 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | Kayıt | Kişisel veri | Saklama | Silme yolu |
 | --- | --- | --- | --- |
 | “User” ve kimlik bağı | E-posta, ad, Keycloak kimliği | Hesap açık kaldıkça | Hesap silme isteği |
-| Keycloak giriş olayları (`LOGIN`, `LOGOUT`, `LOGIN_ERROR`) | Kullanıcı kimliği (`userId`), IP adresi ve olay zamanı. Parola, kod ve oturum anahtarı tutulmaz | 25 ay (`eventsExpiration: 65836800` saniye, 762 gün; 26 Aralık 2026 proje sahibi kararı, 5651 sayılı kanun, G-117, [0033 karar notu](docs/decisions/0033-login-event-retention-and-integrity.md)) | Süre dolunca Keycloak olay deposu süresi geçmiş kayıtları siler |
+| Keycloak giriş olayları (`LOGIN`, `LOGOUT`, `LOGIN_ERROR`) | Kullanıcı kimliği (`userId`), IP adresi ve olay zamanı. Parola, kod ve oturum anahtarı tutulmaz | 25 ay (`eventsExpiration: 65836800` saniye, 762 gün; 26 Aralık 2026 proje sahibi kararı, 5651 sayılı kanun, G-117, [0033 karar notu](docs/decisions/0041-login-event-retention-and-integrity.md)) | Süre dolunca Keycloak olay deposu süresi geçmiş kayıtları siler |
 | “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir. Konuşma izi (`session_id`) | 365 gün (Rail 5). Konuşma izi 90 gün kalır | `platform_core.api.ai.purge_logs` komutu elle çalışır. Aynı komut 90 günden eski konuşma izini boşaltır |
 | “AI Usage Log” | Kullanıcı adı. Konuşma izi (`session_id`) | 365 gün. Bütçe ve fatura denetimi bu süreyi ister. Konuşma izi 90 gün kalır | Aynı silme komutu elle çalışır. Model geçidi 90 günden eski konuşma izini boşaltır |
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
