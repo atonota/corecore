@@ -1723,3 +1723,13 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+PLT Country Review,Ülke İncelemesi,
+Purchase Type,Satın Alma Türü,PLT Country Review
+Purchase,Satın Alma,PLT Country Review
+Billing Country,Fatura Ülkesi,PLT Country Review
+Card Country,Kart Ülkesi,PLT Country Review
+Usage Country,Kullanım Ülkesi,PLT Country Review
+Mismatched,Uyuşmayan,PLT Country Review
+Status,Durum,PLT Country Review
+Open,Açık,PLT Country Review
+Closed,Kapalı,PLT Country Review

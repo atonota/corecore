@@ -224,6 +224,11 @@ def address_format(country: str) -> dict[str, list[str]]:
 	return formats.get(country, formats["default"])
 
 
+def eu_countries() -> frozenset[str]:
+	"""The EU member states of the contract: the countries of its EU VAT rules."""
+	return frozenset(_contract()["x-tax-id-rules"]["EU"]["patterns"])
+
+
 def _eu_vies_codes() -> set[str]:
 	eu = _contract()["x-tax-id-rules"]["EU"]
 	return {eu["vies_codes"].get(country, country) for country in eu["patterns"]}

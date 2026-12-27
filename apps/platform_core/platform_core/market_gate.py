@@ -12,11 +12,14 @@ market that is not open.
 """
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import frappe
 from frappe import _
+
+from platform_core import country_check
 
 SETTING_FILE = Path(__file__).parent / "config" / "open_markets.json"
 
@@ -72,7 +75,22 @@ def require_open_market(market: str | None) -> str:
 	return code
 
 
-def create_in_open_market(doctype: str, values: dict[str, Any], market: str | None):
-	"""Create a purchase record only after the market check passes."""
+def create_in_open_market(
+	doctype: str,
+	values: dict[str, Any],
+	market: str | None,
+	*,
+	billing_country: str | None = None,
+	payment_answer: Mapping[str, Any] | None = None,
+	usage_country: str | None = None,
+):
+	"""Create a purchase record only after the market check passes.
+
+	CC-P329: the saved purchase then compares the billing country with the card country of the
+	payment answer and the usage country. A mismatch opens a review record and never stops the
+	purchase. `country_check` in the response carries the result.
+	"""
 	require_open_market(market)
-	return frappe.get_doc({**values, "doctype": doctype}).insert()
+	doc = frappe.get_doc({**values, "doctype": doctype}).insert()
+	country_check.review_purchase(doc, billing_country, payment_answer, usage_country)
+	return doc
