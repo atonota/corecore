@@ -185,3 +185,14 @@ Dönüşüm katsayıları tek tabloda durur. Tablo `contracts/units.json` dosyas
 `QuantityDisplay().for_user(quantity, user)` değeri kullanıcının biriminde gösterir. Sistem birimi kullanıcının ölçü sisteminden seçer. Bazı ülkelerin karma birim profili vardır. Örneğin İngiltere'de mesafe mil, ağırlık kilogram olur.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p263` şeklindedir.
+
+## Alfabeler arası ad eşleştirme ve ICAO MRZ
+
+`platform_core.sdk.NameMatchKey` kişi adlarını farklı alfabeler arasında eşleştiren arama anahtarı sözleşmesidir. `IcaoNameMatchKey` yerleşik işleyicidir ve bağımlılıklarını kurucu üzerinden alır.
+
+1. Yerleşik işleyici Latin, Kiril ve Yunan harfleri için ICAO Doc 9303 harf çevirisini uygular. Örneğin `mrz("ÇAĞLA")` çağrısı `"CAGLA"`, `mrz("Иван")` çağrısı `"IVAN"` döndürür.
+2. Kiracının ad varyasyon sözlüğü `name_variation_dictionary` site ayarından okunur. Örneğin sözlükte `"Mohammed"` ile `"Muhammad"` eş tanımlandığında `key("Mohammed")` ve `key("Muhammad")` aynı arama anahtarını üretir.
+3. Arapça, İbranice ve Çince çeviri `ScriptTransliterationProvider` arayüzünün arkasında durur. Kurulu uygulama sağlayıcı yolunu `name_transliteration_providers` kancasına yazar. Site bu yollardan birini `name_transliteration_provider` ayarıyla seçer. Sağlayıcı yoksa sistem tahmin yürütmez ve `MissingTransliterationProviderError` verir.
+4. `NamePhoneticIndex` arama anahtarı ve `phonetic_key` fonetik iskeleti üzerinden alfabeler arası dizin araması sağlar.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p283` şeklindedir.
