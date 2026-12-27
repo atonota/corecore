@@ -1154,6 +1154,11 @@ class SupportImpersonationService:
 				for consent in self._consents.list_for_user(site_name, actor)
 				if consent.support_session == cleaned_session_id
 			)
+			# Two grants at the same moment can lose an entry of the user list. Impersonation reads the
+			# pair, so the consent of the pair must be revoked too.
+			paired = self._consents.get_for_pair(site_name, cleaned_session_id, actor)
+			if paired is not None and all(paired.consent_id != consent.consent_id for consent in candidates):
+				candidates.append(paired)
 		else:
 			candidates.extend(self._consents.list_for_user(site_name, actor))
 

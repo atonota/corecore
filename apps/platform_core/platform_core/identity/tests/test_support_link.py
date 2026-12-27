@@ -61,7 +61,11 @@ class SupportLinkCase(unittest.TestCase):
 		framework.get_all = Mock(side_effect=self.find_sessions)
 		self.session_rows = {"support-sid"}
 		framework.db = SimpleNamespace(
-			exists=lambda doctype, filters: doctype == "Sessions" and filters["sid"] in self.session_rows
+			get_value=lambda doctype, filters, fieldname, order_by=None: (
+				"operator@example.test"
+				if (doctype, fieldname) == ("Sessions", "user") and filters["sid"] in self.session_rows
+				else None
+			)
 		)
 
 		def throw(message, exception):

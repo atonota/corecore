@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 import frappe
+from frappe import _
 
 from press_tr.panel_values import to_site_time, utc_text
 
@@ -43,6 +44,9 @@ def publish(announcement, event_key: str) -> None:
 	"""Background job: store the announcement in its own transaction."""
 	try:
 		record(announcement, event_key)
+	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+		# The Frappe worker rolls back and runs the job again for these two errors.
+		raise
 	except Exception as error:
 		_log_failure(error, rollback=True)
 
@@ -53,7 +57,7 @@ def _log_failure(error: Exception, *, rollback: bool = False) -> None:
 	try:
 		if rollback:
 			frappe.db.rollback()
-		frappe.log_error(title="Panel announcement was not stored", message=reason)
+		frappe.log_error(title=_("Panel announcement was not stored", context="press_tr"), message=reason)
 	except Exception:
 		frappe.logger("press_tr").error("Panel announcement was not stored: %s", reason)
 

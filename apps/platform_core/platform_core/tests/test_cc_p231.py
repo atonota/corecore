@@ -816,7 +816,8 @@ class _TenantImpersonationTrialSite:
 
 		def db_exists(doctype_name: str, filters=None) -> str | bool | None:
 			if doctype_name == "Sessions":
-				return filters["sid"] if filters["sid"] in site.active_sessions else None
+				# Like Frappe: the table has no `name` column, so `exists` never finds a session.
+				return None
 			bucket = site.tables.get(doctype_name, {})
 			if isinstance(filters, str):
 				return filters if filters in bucket else None
@@ -848,6 +849,8 @@ class _TenantImpersonationTrialSite:
 				if as_dict:
 					return _AttrDict(copy.deepcopy(account))
 				return account.get(str(fieldname))
+			if doctype_name == "Sessions":
+				return site.active_sessions.get(target["sid"], {}).get(str(fieldname))
 			if isinstance(target, dict):
 				found_key = db_exists(doctype_name, target)
 				row = site.tables.get(doctype_name, {}).get(str(found_key)) if found_key else None
@@ -1867,6 +1870,30 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 		self.assertEqual(len(set(reply["revoked_consents"])), 2)
 		self.assertNotIn(impersonated_sid, tenant.active_sessions)
 		self._assert_write_refused(tenant, consent_name)
+
+	def test_revoking_finds_a_consent_that_two_grants_at_once_dropped_from_the_list(self) -> None:
+		tenant, _consent, record_name, member_sid, _impersonated_sid = self._switched_tenant(
+			"cw-p42-k.example.test"
+		)
+
+		def list_key() -> str:
+			prefix = importlib.import_module("platform_core.identity.impersonation").CONSENT_USER_PREFIX
+			return f"{prefix}{tenant.site_name}:{TARGET_MEMBER_USER}"
+
+		first_list = tenant.run(lambda frappe_mod, _s, _i: frappe_mod.cache.get_value(list_key()))
+		self.assertEqual(len(first_list), 1)
+		second = tenant.call_rpc(
+			"platform_core.api.auth.grant_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name, "expires_in": 60},
+		)
+		tenant.run(lambda frappe_mod, _s, _i: frappe_mod.cache.set_value(list_key(), first_list))
+		reply = tenant.call_rpc(
+			"platform_core.api.auth.revoke_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name},
+		)
+		self.assertEqual(set(reply["revoked_consents"]), {*first_list, second["consent_id"]})
 
 	def _opened_tenant(self, site_name: str):
 		start_clock = datetime(2026, 12, 26, 17, 0, 0)

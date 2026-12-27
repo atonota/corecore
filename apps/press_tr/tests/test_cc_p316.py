@@ -142,6 +142,8 @@ class CCP316TrialSite:
 		framework.__path__ = []
 		framework.PermissionError = PermissionDenied
 		framework._ = self.translate
+		framework.QueryDeadlockError = type("QueryDeadlockError", (Exception,), {})
+		framework.QueryTimeoutError = type("QueryTimeoutError", (Exception,), {})
 		framework._dict = lambda **fields: SimpleNamespace(**fields)
 		framework.local = SimpleNamespace(
 			site=self.site,
@@ -581,6 +583,21 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 				self.assertNotIn(BRITISH_USER, str(site.logged_errors))
 				if failing in ("enqueue", "insert"):
 					self.assertEqual([row["message"] for row in site.logged_errors], ["RuntimeError"])
+
+	def test_the_worker_can_retry_the_panel_job_after_a_deadlock_or_lock_timeout(self):
+		for error_name in ("QueryDeadlockError", "QueryTimeoutError"):
+			with self.subTest(error=error_name):
+				site = CCP316TrialSite()
+				site.add_user(BRITISH_USER, language="en-GB", time_zone="Europe/London")
+				status_pages = self._load_status_pages(site)
+				outage = status_pages.OutageAnnouncement(
+					service=SERVICE_NAME, started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+				)
+				status_pages.send_status_announcement([BRITISH_USER], outage, show_in_panel=True)
+				error = getattr(sys.modules["frappe"], error_name)
+				with patch("press_tr.service_announcements.record", side_effect=error), self.assertRaises(error):
+					site.run_jobs()
+				self.assertEqual(site.logged_errors, [])
 
 	def test_rendered_announcements_contain_no_banned_white_label_words(self):
 		status_page_tests = _load_module("cc_p316_status_scan", TESTS_DIR / "test_status_pages.py")

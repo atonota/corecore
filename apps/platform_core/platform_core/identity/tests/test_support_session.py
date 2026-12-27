@@ -96,7 +96,9 @@ class TenantSupportSessionTest(unittest.TestCase):
 			doc.db_insert = insert_record
 			return doc
 
-		def db_get_value(doctype, target, fieldname=None):
+		def db_get_value(doctype, target, fieldname=None, order_by=None):
+			if (doctype, fieldname) == ("Sessions", "user"):
+				return framework.session.user if target["sid"] == framework.session.sid else None
 			if doctype == "User":
 				return self.user_enabled
 			if doctype == "PLT Support Session":
@@ -112,13 +114,8 @@ class TenantSupportSessionTest(unittest.TestCase):
 		framework.db = SimpleNamespace(
 			get_value=Mock(side_effect=db_get_value),
 			set_value=Mock(side_effect=db_set_value),
-			exists=Mock(
-				side_effect=lambda doctype, target: (
-					target["sid"] == framework.session.sid
-					if doctype == "Sessions"
-					else target in self.session_records
-				)
-			),
+			# Like Frappe: `Sessions` has no `name` column, so `exists` never finds a session.
+			exists=Mock(side_effect=lambda doctype, target: doctype != "Sessions" and target in self.session_records),
 			commit=Mock(),
 		)
 

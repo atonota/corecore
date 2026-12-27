@@ -1386,6 +1386,7 @@ iyzico invoice cannot be charged,iyzico faturası tahsil edilemiyor,press_tr
 iyzico invoice charge answer is not clear,iyzico fatura tahsilatının yanıtı belirsiz,press_tr
 iyzico second successful payment,iyzico ikinci başarılı ödeme,press_tr
 Organization closure backup failed,Kurum kapatma yedeği alınamadı,press_tr
+Panel announcement was not stored,Panel duyurusu kaydedilemedi,press_tr
 Fetch and record today's ECB reference rates.,Bugünün ECB referans kurlarını alın ve kaydedin.,press_tr.openapi
 "One month of revenue of a paid subscription invoice, spread evenly over its service period (IFRS 15).",Ödenmiş bir abonelik faturasının bir aylık geliri. Gelir hizmet dönemine eşit yayılır (IFRS 15).,PTR Revenue Line
 Invoice,Fatura,PTR Revenue Line
