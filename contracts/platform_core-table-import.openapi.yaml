@@ -1,14 +1,15 @@
 openapi: 3.1.0
 info:
   title: platform_core table import and bulk import
-  version: 0.2.0
-  summary: Check and import table files into a document type with row-level idempotency (CC-193, CC-P201).
+  version: 0.3.0
+  summary: Check and import table files into a document type with row-level idempotency (CC-193, CC-P201, CC-P331).
   description: |
-    `preview_table` reads the text of a table file, validates headers and cells, and writes no record.
+    `preview_table` reads the text or the bytes of a table file, validates headers and cells, and writes no record.
     `start_import` runs the same validation and imports the checked rows as an idempotent bulk job.
     `retry_failed_rows` re-runs only failed rows of an existing bulk import job.
     The rules live in `apps/platform_core/platform_core/shell/table_import.py` and
     `apps/platform_core/platform_core/idempotency/bulk.py`.
+    Encoding detection and repairs are in `apps/platform_core/platform_core/shell/table_text.py`.
 servers:
   - url: /api/method
 paths:
@@ -24,6 +25,19 @@ paths:
         Row numbers count data rows. The first row under the header is row 1. Header errors use row 0.
         A column is accepted only if the caller may write its field. A number in Turkish format such as
         `1.234,50` and a date such as `13.11.2026` are accepted when the session language is Turkish.
+
+        Send either `content` (text) or `content_base64` (the file bytes in base64), not both (CC-P331).
+        For bytes the server picks the text encoding from this list: UTF-8, Windows-1254, ISO-8859-9,
+        Shift-JIS, GB18030 and EBCDIC cp1026. When two encodings fit almost equally well, the answer is
+        not certain: `encoding.certain` is false, `encoding.candidates` lists each encoding with a text
+        sample and `valid` is false. The client shows the candidates and sends the file again with the
+        chosen `encoding`. Programs and HTML or SVG markup are refused, as for any upload.
+
+        Two repairs are suggested for every cell and listed in `suggestions`. The converted `values`
+        already hold the suggested text:
+
+        - Text encoded as UTF-8 twice is repaired, for example `Ä°stanbul` becomes `İstanbul`.
+        - An old language code in a language field becomes its BCP 47 tag, for example `iw` becomes `he`.
       security:
         - frappeSession: []
       requestBody:
@@ -31,7 +45,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TableImportRequest"
+              $ref: "#/components/schemas/PreviewTableRequest"
       responses:
         "200":
           description: The checked rows and the errors. Nothing is written.
@@ -43,7 +57,7 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [doctype, columns, rows, errors, valid, written]
+                    required: [doctype, columns, rows, errors, valid, written, encoding, suggestions]
                     properties:
                       doctype: {type: string, description: "The document type that was checked."}
                       columns:
@@ -69,6 +83,36 @@ paths:
                             row: {type: integer, minimum: 0, description: "Data row number. 0 is the header row."}
                             column: {type: [string, "null"], description: "Column header or field label."}
                             message: {type: string, description: "Translated message for the user."}
+                      encoding:
+                        type: [object, "null"]
+                        description: The detected or chosen encoding of `content_base64`. `null` for `content`.
+                        required: [name, label, certain, candidates]
+                        properties:
+                          name: {type: string, description: "Encoding used for the rows, for example `windows-1254`."}
+                          label: {type: string, description: "Name to show, for example `Windows-1254`."}
+                          certain: {type: boolean, description: "False when the user must choose from the candidates."}
+                          candidates:
+                            type: array
+                            description: The encodings that fit, best first. Only the used one when certain.
+                            items:
+                              type: object
+                              required: [encoding, label, sample]
+                              properties:
+                                encoding: {type: string, description: "Value to send as `encoding`."}
+                                label: {type: string, description: "Name to show."}
+                                sample: {type: string, maxLength: 80, description: "Start of the text in this encoding."}
+                      suggestions:
+                        type: array
+                        description: Each repaired cell. The value in `rows` is already the suggested one.
+                        items:
+                          type: object
+                          required: [row, column, kind, original, suggested]
+                          properties:
+                            row: {type: integer, minimum: 0, description: "Data row number. 0 is the header row."}
+                            column: {type: [string, "null"], description: "Column header or field label."}
+                            kind: {type: string, enum: [mojibake, language_tag], description: "Kind of repair."}
+                            original: {type: string, description: "Text in the file."}
+                            suggested: {type: string, description: "Repaired text."}
                       valid: {type: boolean, description: "True when there is no error. Only then may the rows be imported."}
                       written: {type: integer, const: 0, description: "Number of records written. Always 0."}
         "401":
@@ -76,7 +120,10 @@ paths:
         "403":
           description: The document type does not exist or the caller may not create records of it.
         "417":
-          description: The content is not text or is longer than 2000000 characters.
+          description: |
+            The content is not text or is too long, both or neither of `content` and `content_base64` are sent,
+            `content_base64` is not base64, the bytes are a program or markup, or the chosen encoding is not
+            supported or does not fit the bytes.
         "429":
           description: |
             Too many requests. A request over a limit gets 429 and runs nothing.
@@ -190,6 +237,26 @@ components:
         type: string
         pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
   schemas:
+    PreviewTableRequest:
+      type: object
+      required: [doctype]
+      properties:
+        doctype: {type: string, maxLength: 140, description: "Document type the rows are meant for."}
+        content:
+          type: string
+          maxLength: 2000000
+          description: Text of the table file. The first row is the header. The delimiter is `,`, `;` or a tab.
+        content_base64:
+          type: string
+          contentEncoding: base64
+          maxLength: 2666668
+          description: The bytes of the table file in base64, at most 2000000 bytes. Use instead of `content`.
+        encoding:
+          type: string
+          enum: [utf-8, windows-1254, iso-8859-9, shift_jis, gb18030, cp1026]
+          description: |
+            Encoding of `content_base64` chosen by the user. Without it the server detects the encoding.
+            Other names of the same encoding are accepted, for example `cp1254` or `Shift_JIS`.
     TableImportRequest:
       type: object
       required: [doctype, content]
