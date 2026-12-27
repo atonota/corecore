@@ -488,7 +488,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
+      "sha256": "ada666425ca2f3feb96a6ec5cee07d8790c8f0a66513ae6aefbd27351efefe2b",
       "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
       "findings": [
         {
@@ -710,7 +710,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 32,
+          "line": 35,
           "reason": "Calls customers.require, which allows only Platform Operator; the endpoint is not on the Website User method list."
         },
         {
@@ -896,13 +896,13 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 57,
+          "line": 59,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 106,
+          "line": 120,
           "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
         },
         {
