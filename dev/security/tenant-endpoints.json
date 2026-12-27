@@ -2066,6 +2066,15 @@
       "evidence": "Manual System Manager sync on the current site. Contract: contracts/platform_core-notifications.openapi.yaml. No frontend call."
     },
     {
+      "route": "/api/method/platform_core.data_region.region_mismatches",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P270: System Manager lists targets outside data_region. Contract: contracts/platform_core-data-region.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.notification_inbox.mark_as_read",
       "methods": [
         "POST"

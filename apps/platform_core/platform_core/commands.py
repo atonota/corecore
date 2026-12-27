@@ -231,6 +231,28 @@ def recalculate_wall_clock_events(context, apply):
 	click.echo(f"{len(report['changes'])} events change. {report['written']} were written.")
 
 
+@click.command("check-data-region")
+@pass_context
+def check_data_region(context):
+	"""List the targets outside the organization's `data_region` (CC-P270).
+
+	The same list comes from `platform_core.data_region.region_mismatches`. The command only reads
+	the site settings. It changes no setting and sends nothing to a storage, model or backup target. It
+	exits with code 1 when it lists a mismatch.
+	"""
+	from platform_core import data_region
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = data_region.mismatch_report()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(report, indent=1, sort_keys=True))
+	if report["mismatches"]:
+		raise SystemExit(1)
+
+
 commands = [
 	export_organization_memberships,
 	report_duplicate_memberships,
@@ -241,4 +263,5 @@ commands = [
 	import_work_calendar,
 	retire_language,
 	recalculate_wall_clock_events,
+	check_data_region,
 ]

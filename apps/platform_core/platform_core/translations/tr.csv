@@ -2027,3 +2027,10 @@ The push subscription keys are invalid.,Bildirim aboneliğinin anahtarları geç
 The push expiration time must be a whole number.,Abonelik bitiş zamanı tam sayı olmalıdır.,platform_core.notification
 "Unknown push subscription field: {0}.","Bilinmeyen bildirim alanı: {0}.",platform_core.notification
 You have reached the maximum number of push subscriptions.,En çok izin verilen bildirim aboneliği sayısına ulaştınız.,platform_core.notification
+The data region of this organization is not set up correctly.,Bu kurumun veri bölgesi doğru kurulmamış.,platform_core.data_region
+The target {0} is outside the data region {1} of this organization. Nothing was written.,{0} hedefi bu kurumun {1} veri bölgesinin dışında. Hiçbir şey yazılmadı.,platform_core.data_region
+The backup target of this organization is not set up correctly.,Bu kurumun yedek hedefi doğru kurulmamış.,platform_core.backup_target
+The backup target of this organization has no connection.,Bu kurumun yedek hedefine bağlantı yok.,platform_core.backup_target
+This organization has selected no backup target.,Bu kurum bir yedek hedefi seçmedi.,platform_core.backup_target
+Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target
+You cannot read the settings of this site.,Bu sitenin ayarlarını okuyamazsınız.,platform_core.data_region
