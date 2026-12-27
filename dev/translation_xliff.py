@@ -30,8 +30,7 @@ import io
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
 
@@ -46,9 +45,8 @@ SIDECAR_VERSION = 1
 MAX_XLIFF_BYTES = 20 * 1024 * 1024
 # A DTD is the only way to declare an entity. XLIFF 2.1 forbids neither by schema but never needs one.
 DECLARATION = re.compile(r"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
-
-ET.register_namespace("", XLIFF_NS)
-ET.register_namespace("slr", SLR_NS)
+XML_FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+TEXT_ELEMENTS = {f"{XLIFF_NS} source", f"{XLIFF_NS} target", f"{XLIFF_NS} note"}
 
 
 class TranslationExchangeError(ValueError):
@@ -75,10 +73,6 @@ class Row:
 class UnitHint:
     note: str = ""
     max_length: int | None = None
-
-
-def _q(namespace: str, name: str) -> str:
-    return f"{{{namespace}}}{name}"
 
 
 def sidecar_path(catalog: Path) -> Path:
@@ -163,39 +157,76 @@ def limit_violations(rows: list[Row], hints: dict[tuple[str, str], UnitHint]) ->
     return problems
 
 
+def _escape(text: str, attribute: bool = False) -> str:
+    if XML_FORBIDDEN.search(text):
+        raise TranslationExchangeError(f"XML 1.0 cannot carry a control character in {text[:40]!r}.")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    if attribute:
+        text = text.replace('"', "&quot;").replace("\t", "&#9;").replace("\n", "&#10;").replace("\r", "&#13;")
+    else:
+        text = text.replace("\r", "&#13;")
+    return text
+
+
+def _element(name: str, text: str, attributes: dict[str, str] | None = None) -> str:
+    rendered = "".join(f' {key}="{_escape(value, True)}"' for key, value in (attributes or {}).items())
+    return f"<{name}{rendered}>{_escape(text)}</{name}>"
+
+
 def export_xliff(
     rows: list[Row],
     hints: dict[tuple[str, str], UnitHint],
     original: str,
     target_language: str = "tr",
 ) -> bytes:
-    root = ET.Element(
-        _q(XLIFF_NS, "xliff"),
-        {"version": XLIFF_VERSION, "srcLang": SOURCE_LANGUAGE, "trgLang": target_language},
-    )
-    file_element = ET.SubElement(root, _q(XLIFF_NS, "file"), {"id": "f1", "original": original})
-    ET.SubElement(file_element, _q(SLR_NS, "profiles"), {"generalProfile": SIZE_PROFILE})
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<xliff xmlns="{XLIFF_NS}" xmlns:slr="{SLR_NS}" version="{XLIFF_VERSION}" '
+        f'srcLang="{SOURCE_LANGUAGE}" trgLang="{_escape(target_language, True)}">',
+        f'  <file id="f1" original="{_escape(original, True)}">',
+        f'    <slr:profiles generalProfile="{SIZE_PROFILE}"/>',
+    ]
     for number, row in enumerate(rows, start=1):
         hint = hints.get(row.key, UnitHint())
-        attributes = {"id": f"u{number}", "name": row.source}
-        if hint.max_length is not None:
-            attributes[_q(SLR_NS, "sizeRestriction")] = str(hint.max_length)
-        unit = ET.SubElement(file_element, _q(XLIFF_NS, "unit"), attributes)
+        limit = "" if hint.max_length is None else f' slr:sizeRestriction="{hint.max_length}"'
+        lines.append(f'    <unit id="u{number}" name="{_escape(row.source, True)}"{limit}>')
         if row.context or hint.note:
-            notes = ET.SubElement(unit, _q(XLIFF_NS, "notes"))
+            lines.append("      <notes>")
             if row.context:
-                ET.SubElement(notes, _q(XLIFF_NS, "note"), {"category": CONTEXT_CATEGORY}).text = row.context
+                lines.append("        " + _element("note", row.context, {"category": CONTEXT_CATEGORY}))
             if hint.note:
-                ET.SubElement(notes, _q(XLIFF_NS, "note"), {"category": TRANSLATOR_CATEGORY}).text = hint.note
-        segment = ET.SubElement(unit, _q(XLIFF_NS, "segment"))
-        ET.SubElement(segment, _q(XLIFF_NS, "source")).text = row.source
-        ET.SubElement(segment, _q(XLIFF_NS, "target")).text = row.translation
-    ET.indent(root)
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
+                lines.append("        " + _element("note", hint.note, {"category": TRANSLATOR_CATEGORY}))
+            lines.append("      </notes>")
+        lines.append("      <segment>")
+        lines.append("        " + _element("source", row.source))
+        lines.append("        " + _element("target", row.translation))
+        lines.append("      </segment>")
+        lines.append("    </unit>")
+    lines += ["  </file>", "</xliff>", ""]
+    return "\n".join(lines).encode("utf-8")
 
 
-def _refuse_declarations(data: bytes) -> str:
-    """Return the text of a safe file. Refuse DTDs and entities before any XML parsing."""
+@dataclass
+class Unit:
+    """One ``<unit>`` read from an XLIFF file."""
+
+    attributes: dict[str, str]
+    notes: list[tuple[str, str]] = field(default_factory=list)
+    segments: list[dict[str, str]] = field(default_factory=list)
+
+
+@dataclass
+class XliffDocument:
+    attributes: dict[str, str]
+    units: list[Unit]
+
+
+def _refuse(*_args) -> None:
+    raise TranslationExchangeError("The XLIFF file declares a DOCTYPE or an entity.")
+
+
+def parse_xliff(data: bytes) -> XliffDocument:
+    """Read an XLIFF 2.1 file with expat. Refuse DTDs and entities before any XML parsing."""
     if len(data) > MAX_XLIFF_BYTES:
         raise TranslationExchangeError(f"The XLIFF file is larger than {MAX_XLIFF_BYTES} bytes.")
     try:
@@ -208,50 +239,79 @@ def _refuse_declarations(data: bytes) -> str:
             f"The XLIFF file declares a {match.group(1).upper()}. External and internal entities are refused."
         )
 
-    # A second guard in the parser itself: any declaration that slipped past the text scan stops here.
-    def refuse(*_args):
-        raise TranslationExchangeError("The XLIFF file declares a DTD or an entity.")
+    root: dict[str, str] | None = None
+    units: list[Unit] = []
+    stack: list[str] = []
+    buffer: list[str] = []
+    note_category = ""
 
-    guard = expat.ParserCreate()
-    guard.StartDoctypeDeclHandler = refuse
-    guard.EntityDeclHandler = refuse
-    guard.ExternalEntityRefHandler = refuse
-    guard.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    def start(name: str, attributes: dict[str, str]) -> None:
+        nonlocal root, note_category
+        stack.append(name)
+        if root is None:
+            root = {"tag": name, **attributes}
+        elif name == f"{XLIFF_NS} unit":
+            units.append(Unit(dict(attributes)))
+        elif name == f"{XLIFF_NS} segment" and units:
+            units[-1].segments.append({})
+        elif name == f"{XLIFF_NS} note":
+            note_category = attributes.get("category", "")
+        if name in TEXT_ELEMENTS:
+            buffer.clear()
+
+    def end(name: str) -> None:
+        stack.pop()
+        if name not in TEXT_ELEMENTS or not units:
+            return
+        value = "".join(buffer)
+        if name == f"{XLIFF_NS} note" and stack[-2:] == [f"{XLIFF_NS} unit", f"{XLIFF_NS} notes"]:
+            units[-1].notes.append((note_category, value))
+        elif name != f"{XLIFF_NS} note" and stack[-1:] == [f"{XLIFF_NS} segment"] and units[-1].segments:
+            units[-1].segments[-1][name.split(" ", 1)[1]] = value
+
+    def characters(value: str) -> None:
+        buffer.append(value)
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    # A second guard in the parser itself: any declaration that slipped past the text scan stops here.
+    parser.StartDoctypeDeclHandler = _refuse
+    parser.EntityDeclHandler = _refuse
+    parser.ExternalEntityRefHandler = _refuse
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = characters
     try:
-        guard.Parse(text.encode("utf-8"), True)
+        parser.Parse(text.encode("utf-8"), True)
     except expat.ExpatError as error:
         raise TranslationExchangeError(f"The XLIFF file is not well-formed XML: {error}") from error
-    return text
-
-
-def _text(element: ET.Element | None) -> str:
-    return "".join(element.itertext()) if element is not None else ""
+    if root is None:
+        raise TranslationExchangeError("The XLIFF file is empty.")
+    return XliffDocument(root, units)
 
 
 def import_xliff(data: bytes, hints: dict[tuple[str, str], UnitHint] | None = None) -> list[Row]:
     """Return the catalog rows of an XLIFF 2.1 file. Refuse a translation over its limit."""
-    root = ET.fromstring(_refuse_declarations(data))
-    if root.tag != _q(XLIFF_NS, "xliff") or root.get("version") != XLIFF_VERSION:
+    document = parse_xliff(data)
+    if (
+        document.attributes["tag"] != f"{XLIFF_NS} xliff"
+        or document.attributes.get("version") != XLIFF_VERSION
+    ):
         raise TranslationExchangeError("The file is not XLIFF 2.1.")
     hints = hints or {}
     rows: list[Row] = []
     problems: list[str] = []
-    for unit in root.iter(_q(XLIFF_NS, "unit")):
-        unit_id = unit.get("id", "?")
-        segments = unit.findall(_q(XLIFF_NS, "segment"))
-        if len(segments) != 1:
+    for unit in document.units:
+        unit_id = unit.attributes.get("id", "?")
+        if len(unit.segments) != 1:
             raise TranslationExchangeError(f"Unit {unit_id}: a unit needs exactly one segment.")
-        source_element = segments[0].find(_q(XLIFF_NS, "source"))
-        target_element = segments[0].find(_q(XLIFF_NS, "target"))
-        if source_element is None or target_element is None:
+        segment = unit.segments[0]
+        if "source" not in segment or "target" not in segment:
             raise TranslationExchangeError(f"Unit {unit_id}: the segment needs a source and a target.")
-        context = ""
-        for note in unit.iterfind(f"{_q(XLIFF_NS, 'notes')}/{_q(XLIFF_NS, 'note')}"):
-            if note.get("category") == CONTEXT_CATEGORY:
-                context = _text(note)
-        row = Row(_text(source_element), _text(target_element), context)
+        context = next((value for category, value in unit.notes if category == CONTEXT_CATEGORY), "")
+        row = Row(segment["source"], segment["target"], context)
         limits = [hints.get(row.key, UnitHint()).max_length]
-        restriction = unit.get(_q(SLR_NS, "sizeRestriction"))
+        restriction = unit.attributes.get(f"{SLR_NS} sizeRestriction")
         if restriction is not None:
             if not restriction.isdigit() or int(restriction) < 1:
                 raise TranslationExchangeError(f"Unit {unit_id}: sizeRestriction must be a positive number.")
@@ -316,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
             run_import(arguments.xliff, arguments.catalog)
         else:
             run_check(arguments.catalog)
-    except (TranslationExchangeError, OSError, ET.ParseError) as error:
+    except (TranslationExchangeError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0

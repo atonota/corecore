@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: MIT
 """CC-P298: a tr.csv catalog moves to XLIFF 2.1 and back through dev/translation_xliff.py.
 
-The tests run the tool as a command, the way a translator or a maintainer calls it.
+The tests call the command line entry point, the way a translator or a maintainer runs the tool.
 """
 
+import contextlib
 import csv
+import importlib.util
+import io
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,16 +21,28 @@ CATALOGS = sorted(
     for path in ROOT.glob("**/translations/tr.csv")
     if ".git" not in path.parts and "node_modules" not in path.parts
 )
-NS = {"x": "urn:oasis:names:tc:xliff:document:2.0", "slr": "urn:oasis:names:tc:xliff:sizerestriction:2.0"}
+SLR = "urn:oasis:names:tc:xliff:sizerestriction:2.0"
+SPEC = importlib.util.spec_from_file_location("translation_xliff", TOOL)
+XLIFF = importlib.util.module_from_spec(SPEC)
+sys.modules.setdefault(SPEC.name, XLIFF)
+SPEC.loader.exec_module(XLIFF)
+
+
+class Outcome:
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
 
 
 def run_tool(*arguments):
-    return subprocess.run(
-        [sys.executable, "-I", "-B", str(TOOL), *map(str, arguments)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        returncode = XLIFF.main([str(argument) for argument in arguments])
+    return Outcome(returncode, stdout.getvalue(), stderr.getvalue())
+
+
+def units(xliff):
+    document = XLIFF.parse_xliff(xliff.read_bytes())
+    return document, document.units
 
 
 def read_rows(path):
@@ -69,14 +82,14 @@ class TestCcP298(unittest.TestCase):
 
                 exported = run_tool("export", copy, xliff)
                 self.assertEqual(exported.returncode, 0, exported.stderr)
-                root = ET.parse(xliff).getroot()
-                self.assertEqual(root.get("version"), "2.1")
+                document, exported_units = units(xliff)
+                self.assertEqual(document.attributes.get("version"), "2.1")
                 expected = read_rows(catalog)
-                units = root.findall(".//x:unit", NS)
-                self.assertEqual(len(units), len(expected))
-                for unit, (_source, _translation, context) in zip(units, expected):
-                    notes = [n.text or "" for n in unit.findall("x:notes/x:note[@category='context']", NS)]
+                self.assertEqual(len(exported_units), len(expected))
+                for unit, (source, translation, context) in zip(exported_units, expected):
+                    notes = [value for category, value in unit.notes if category == "context"]
                     self.assertEqual(notes, [context] if context else [])
+                    self.assertEqual(unit.segments, [{"source": source, "target": translation}])
 
                 copy.write_text("", encoding="utf-8")
                 imported = run_tool("import", xliff, copy)
@@ -90,10 +103,12 @@ class TestCcP298(unittest.TestCase):
         )
         xliff = self.work / "tr.xlf"
         self.assertEqual(run_tool("export", catalog, xliff).returncode, 0)
-        unit = ET.parse(xliff).getroot().find(".//x:unit[@name='Save']", NS)
-        self.assertEqual(unit.get(f"{{{NS['slr']}}}sizeRestriction"), "10")
-        self.assertEqual(unit.find("x:notes/x:note[@category='translator']", NS).text, "Button label.")
-        self.assertEqual(unit.find("x:notes/x:note[@category='context']", NS).text, "Form")
+        text = xliff.read_text(encoding="utf-8")
+        self.assertIn('<unit id="u1" name="Save" slr:sizeRestriction="10">', text)
+        self.assertIn('<note category="translator">Button label.</note>', text)
+        unit = units(xliff)[1][0]
+        self.assertEqual(unit.attributes[f"{SLR} sizeRestriction"], "10")
+        self.assertEqual(unit.notes, [("context", "Form"), ("translator", "Button label.")])
 
     def test_b_import_refuses_translation_over_limit_by_row_name(self):
         """CC-P298-B: a translation longer than its limit stops the import and names the row."""
