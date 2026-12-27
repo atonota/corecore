@@ -3,11 +3,16 @@
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils.background_jobs import execute_job
 
 from platform_core.config.market_languages import CLOSED_KEY, MarketLanguageSetup
 from platform_core.request_language import keep_open_language
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import bump_permission_version
+
+
+def translated_text():
+	return frappe._("Western Asia")
 
 
 class TestRequestLanguage(IntegrationTestCase):
@@ -53,6 +58,25 @@ class TestRequestLanguage(IntegrationTestCase):
 				frappe.local.lang = language
 				keep_open_language()
 				self.assertEqual(frappe.local.lang, language)
+
+	def test_background_job_of_a_closed_language_user_writes_the_company_language(self):
+		self.choose("de", "tr")
+		job = "platform_core.tests.test_request_language.translated_text"
+		for method, kwargs in (
+			(job, {}),
+			(
+				"platform_core.sdk.jobs.run_site_job",
+				{"job_site": frappe.local.site, "job_method": job, "job_language": "de"},
+			),
+		):
+			with self.subTest(method=method):
+				# A worker starts with the language of the site configuration.
+				frappe.local.lang = "en"
+				self.addCleanup(setattr, frappe.local, "job", getattr(frappe.local, "job", None))
+				answer = execute_job(
+					frappe.local.site, method, None, "job", kwargs, user=frappe.session.user, is_async=False
+				)
+				self.assertEqual(answer, "Batı Asya")  # noqa: RUF001
 
 	def test_hook_runs_before_texts_and_after_credentials(self):
 		hook = "platform_core.request_language.keep_open_language"

@@ -806,6 +806,8 @@ extend_doctype_class = {
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
 	"platform_core.access.reports.refuse_prepared_report_job",
+	# D-19: a job of a user with a closed language writes its texts in the open language.
+	"platform_core.request_language.keep_open_job_language",
 	# G-146: webhooks and thumbnails also run in background jobs.
 	"platform_core.net.frappe_egress.install",
 	# G-51: queued print jobs make PDFs too.
