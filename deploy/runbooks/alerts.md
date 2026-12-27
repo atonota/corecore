@@ -150,6 +150,18 @@ Bu uyarı bir şirket sitesinin yavaş yanıt verdiğini söyler. p95, istekleri
 2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
 3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
 
+### `IdentitySyncDeadLetterBacklog`
+
+1. Operatör istemcisiyle `GET /v1/dead-letters` ucundan bekleyen olayların durumunu (`failed` ya da `unknown`) ve hata adımlarını okuyun.
+2. Hata veren Press ya da kiracı hedefinin ayakta olduğunu denetleyin.
+3. Hedef düzeldikten sonra `replay-dead-letters` önizlemesini alın ve onaylı yeniden işletmeyi çalıştırın.
+
+### `IdentitySyncDeadLetterStale`
+
+1. `IdentitySyncDeadLetterBacklog` adımlarıyla en eski açık olayı ve durumunu inceleyin.
+2. Kayıt `unknown` durumundaysa önce hedef sitede yazmanın tamamlanıp tamamlanmadığını doğrulayın.
+3. Hedefi doğruladıktan sonra onaylı `replay-dead-letters --include-unknown` ya da `reconcile` akışıyla kuyruğu temizleyin.
+
 ## Doğrulama
 
 1. Uyarı izleme sisteminde kapanmalıdır.
