@@ -33,11 +33,17 @@ REQUEST_TIMEOUT = 3
 REFRESH_LOCK_SECONDS = 30
 # Check state and renewed tokens outlive the one-hour idle limit of the session.
 KEY_TTL = 86400
+# Another OIDC provider is not asked during the session. The person signs in again after this time.
+OTHER_PROVIDER_SESSION_SECONDS = 3600
 SESSION_TOKEN_FIELD = "keycloak_refresh_token"
 SESSION_CHECKED_FIELD = "keycloak_checked_at"
 STATE_PREFIX = "kimlik_kc_check"
 TOKEN_PREFIX = "kimlik_kc_refresh"
 LOCK_PREFIX = "kimlik_kc_refresh_lock"
+# The person's own short-lived access token for another service of the platform (decision 0046).
+ACCESS_PREFIX = "kimlik_kc_access"
+ACCESS_MARGIN_SECONDS = 30
+RENEWAL_WAIT_SECONDS = 5
 
 
 def _log():
@@ -106,6 +112,7 @@ def load_state(sid: str) -> dict | None:
 def forget(sid: str) -> None:
 	frappe.cache.delete_value(_state_key(sid))
 	frappe.cache.delete_value(_token_key(sid))
+	frappe.cache.delete_value(f"{ACCESS_PREFIX}:{sid}")
 
 
 def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:
@@ -116,6 +123,13 @@ def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:
 	if not session_data.get("keycloak_sub"):
 		return True
 	now = int(time.time())
+	if other := site_settings.other_issuer():
+		signed_in = session_data.get(SESSION_CHECKED_FIELD)
+		return (
+			session_data.get("keycloak_iss") == other
+			and type(signed_in) is int
+			and 0 <= now - signed_in < OTHER_PROVIDER_SESSION_SECONDS
+		)
 	state = load_state(sid)
 	if (
 		state
@@ -132,7 +146,7 @@ def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:
 		introspection = introspect(token)
 		if not _confirms(introspection, session_data):
 			# Another request may have renewed the token while this one asked Keycloak about the old one.
-			newer = _current_token(sid, session_data)
+			newer = _token_after_renewal(sid, session_data, token)
 			if not newer or newer == token:
 				return False
 			token, introspection = newer, introspect(newer)
@@ -157,6 +171,77 @@ def _confirms(introspection: dict, session_data: dict) -> bool:
 def _current_token(sid: str, session_data: dict) -> str | None:
 	renewed = frappe.cache.get_value(_token_key(sid), expires=True, use_local_cache=False)
 	return decrypt_token(renewed) or decrypt_token(session_data.get(SESSION_TOKEN_FIELD))
+
+
+def _lock_key(sid: str):
+	return frappe.cache.make_key(f"{LOCK_PREFIX}:{sid}")
+
+
+def _token_after_renewal(sid: str, session_data: dict, token: str) -> str | None:
+	"""The stored token. While another request holds the renewal lock, wait for the token it brings."""
+	deadline = time.monotonic() + RENEWAL_WAIT_SECONDS
+	while True:
+		newer = _current_token(sid, session_data)
+		if newer != token or time.monotonic() >= deadline or not frappe.cache.get(_lock_key(sid)):
+			return newer
+		time.sleep(0.1)
+
+
+def _store_token(sid: str, token: str) -> None:
+	stored = encrypt_token(token)
+	frappe.cache.set_value(_token_key(sid), stored, expires_in_sec=KEY_TTL)
+	# The session record follows the rotation too, so a cache clear or a Redis restart keeps the new token.
+	session_obj = getattr(frappe.local, "session_obj", None)
+	if session_obj is not None and getattr(session_obj, "sid", None) == sid:
+		frappe.local.session.data[SESSION_TOKEN_FIELD] = stored
+		session_obj.update(force=True)
+
+
+class AccessTokenRefused(Exception):
+	"""Keycloak no longer gives this session an access token. The person signs in again."""
+
+
+def access_token(sid: str, session_data: dict) -> str:
+	"""The signed-in person's own access token. Server side only: it never reaches the browser.
+
+	Keycloak rotates the refresh token on every grant. The renewal lock lets one request ask.
+	The access token is kept encrypted in Redis until shortly before it expires.
+	"""
+	cache_key = f"{ACCESS_PREFIX}:{sid}"
+	lock = _lock_key(sid)
+	deadline = time.monotonic() + RENEWAL_WAIT_SECONDS
+	while True:
+		cached = decrypt_token(frappe.cache.get_value(cache_key, expires=True, use_local_cache=False))
+		if cached:
+			return cached
+		if frappe.cache.set(lock, 1, nx=True, ex=REFRESH_LOCK_SECONDS):
+			break
+		if time.monotonic() >= deadline:
+			raise KeycloakUnreachableError("renewal lock is busy")
+		time.sleep(0.1)
+	try:
+		token = _current_token(sid, session_data)
+		if not token:
+			raise AccessTokenRefused("no refresh token")
+		status, body = _grant(token)
+		if status in (400, 401):
+			raise AccessTokenRefused("grant refused")
+		renewed, access, lifetime = (body.get(k) for k in ("refresh_token", "access_token", "expires_in"))
+		if isinstance(renewed, str) and renewed:
+			_store_token(sid, renewed)
+		if not isinstance(access, str) or not access or type(lifetime) is not int:
+			raise KeycloakUnreachableError(f"status {status}")
+		if lifetime > ACCESS_MARGIN_SECONDS:
+			frappe.cache.set_value(
+				cache_key, encrypt_token(access), expires_in_sec=lifetime - ACCESS_MARGIN_SECONDS
+			)
+		return access
+	finally:
+		frappe.cache.delete(lock)
+
+
+def forget_access_token(sid: str) -> None:
+	frappe.cache.delete_value(f"{ACCESS_PREFIX}:{sid}")
 
 
 def _endpoint(suffix: str) -> tuple[str, frappe._dict]:
@@ -203,23 +288,15 @@ def _renew_if_expiring(sid: str, token: str, introspection: dict, now: int) -> N
 	expires_at = introspection.get("exp")
 	if type(expires_at) is not int or expires_at - now > REFRESH_BEFORE_EXPIRY_SECONDS:
 		return
-	lock = frappe.cache.make_key(f"{LOCK_PREFIX}:{sid}")
+	lock = _lock_key(sid)
 	if not frappe.cache.set(lock, 1, nx=True, ex=REFRESH_LOCK_SECONDS):
 		return
-	renewed = _renew(token)
-	if not renewed:
-		return
-	stored = encrypt_token(renewed)
-	frappe.cache.set_value(_token_key(sid), stored, expires_in_sec=KEY_TTL)
-	# The session record follows the rotation too, so a cache clear or a Redis restart keeps the new token.
-	session_obj = getattr(frappe.local, "session_obj", None)
-	if session_obj is not None and getattr(session_obj, "sid", None) == sid:
-		frappe.local.session.data[SESSION_TOKEN_FIELD] = stored
-		session_obj.update(force=True)
+	if renewed := _renew(token):
+		_store_token(sid, renewed)
 
 
-def _renew(token: str) -> str | None:
-	"""One refresh grant. A failure keeps the old token: the next introspection decides."""
+def _grant(token: str) -> tuple[int, dict]:
+	"""One refresh grant at the configured Keycloak. The answer is never logged."""
 	import requests
 
 	try:
@@ -237,10 +314,19 @@ def _renew(token: str) -> str | None:
 		)
 		body = response.json() if response.status_code == 200 else {}
 	except Exception as error:
+		raise KeycloakUnreachableError(type(error).__name__) from error
+	return response.status_code, body if isinstance(body, dict) else {}
+
+
+def _renew(token: str) -> str | None:
+	"""One refresh grant. A failure keeps the old token: the next introspection decides."""
+	try:
+		status, body = _grant(token)
+	except KeycloakUnreachableError as error:
 		# The renewal may have reached Keycloak. The next introspection decides about the session.
-		_log().warning("Keycloak token renewal failed: %s", type(error).__name__)
+		_log().warning("Keycloak token renewal failed: %s", error)
 		return None
-	if response.status_code != 200:
-		_log().warning("Keycloak token renewal answered HTTP %s", response.status_code)
-	renewed = body.get("refresh_token") if isinstance(body, dict) else None
+	if status != 200:
+		_log().warning("Keycloak token renewal answered HTTP %s", status)
+	renewed = body.get("refresh_token")
 	return renewed if isinstance(renewed, str) and renewed else None

@@ -112,6 +112,32 @@ class TenantEgressRequiredServicesTests(unittest.TestCase):
             sorted([*BASELINE_ENDPOINTS, ("sync.cc-p197.example.test", 443)]),
         )
 
+    def test_another_sign_in_provider_and_the_identity_console_open_only_their_hosts(self):
+        settings = {
+            "identity_oidc_issuer": "https://login.other.example.test/tenant",
+            "identity_oidc_extra_hosts": ["keys.other.example.test"],
+            "identity_console_url": "https://console.identity.example.test",
+        }
+        env = {"ATONOTA_TENANT_SITES": "alpha.cc-p197.test"}
+        common = {"keycloak_public_url": "https://keycloak.cc-p197.example.test"}
+        with tempfile.TemporaryDirectory(prefix="cc-p197-oidc-") as folder:
+            sites_dir = Path(folder)
+            with patch.object(EGRESS, "SITES", sites_dir), patch.dict(os.environ, env, clear=True):
+                write_sites(sites_dir, common, {"alpha.cc-p197.test": settings})
+                expected = [
+                    ("login.other.example.test", 443),
+                    ("keys.other.example.test", 443),
+                    ("console.identity.example.test", 443),
+                ]
+                self.assertEqual(EGRESS.configured_endpoints(), sorted([*BASELINE_ENDPOINTS, *expected]))
+        for broken in ("keys.other.example.test", ["https://keys.test"], ["*"], [1]):
+            with self.subTest(broken), tempfile.TemporaryDirectory(prefix="cc-p197-oidc-") as folder:
+                sites_dir = Path(folder)
+                write_sites(sites_dir, common, {"alpha.cc-p197.test": {"identity_oidc_extra_hosts": broken}})
+                with patch.object(EGRESS, "SITES", sites_dir), patch.dict(os.environ, env, clear=True):
+                    with self.assertRaises(ValueError):
+                        EGRESS.configured_endpoints()
+
     def test_all_required_site_and_environment_services_open_only_their_own_ports(self):
         with tempfile.TemporaryDirectory(prefix="cc-p197-all-") as folder:
             sites_dir = Path(folder)

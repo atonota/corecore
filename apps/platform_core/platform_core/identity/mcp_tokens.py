@@ -50,6 +50,9 @@ def _settings() -> _Settings | None:
 	enabled = conf.get("mcp_oauth_enabled")
 	if type(enabled) not in (int, bool) or enabled != 1:
 		return None
+	if site_settings.other_issuer():
+		# External MCP access is an idpass service. Another sign-in provider closes it (decision 0046).
+		return None
 
 	resource = conf.get("mcp_oauth_resource")
 	public_url = conf.get("keycloak_public_url")

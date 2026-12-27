@@ -2106,3 +2106,11 @@ Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
 An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
 The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
 No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention
+The identity service is not available. Try again later.,Kimlik hizmetine şu anda ulaşılamıyor. Daha sonra yeniden deneyin.,platform_core.identity
+Sign in again to open the identity section.,Kimlik bölümünü açmak için yeniden giriş yapın.,platform_core.identity
+You have no account in the identity service yet.,Kimlik hizmetinde henüz hesabınız yok.,platform_core.identity
+You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
+This record already exists.,Bu kayıt zaten var.,platform_core.identity
+The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
+Fill in every field.,Bütün alanları doldurun.,platform_core.identity
+The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity

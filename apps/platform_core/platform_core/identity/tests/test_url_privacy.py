@@ -94,6 +94,8 @@ class TestIdentityUrlPrivacy(TestCase):
 			brand_name="Sample Brand",
 			issuer="https://identity.example.test/realms/platform",
 			jwks_url="https://identity.example.test/realms/platform/protocol/openid-connect/certs",
+			other_provider=False,
+			internal_url="https://identity.example.test",
 		)
 		self.cache = FakeCache()
 		self.saved = self.cache.values

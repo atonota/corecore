@@ -122,14 +122,24 @@ def keycloak_only() -> bool:
 		return False
 
 
+def other_provider() -> bool:
+	"""True when the site signs in with another OIDC provider than idpass (decision 0046)."""
+	return bool(frappe.conf.get("identity_oidc_issuer"))
+
+
 def _membership_skipped(organization: str) -> bool:
-	"""True only on a site without a company setting that also allows local sign-in (CC-P180)."""
-	return not organization and not keycloak_only()
+	"""True on a site without a company setting that allows local sign-in or uses another provider.
+
+	CC-P180 closes an idpass-only site without a company: the realm holds people of many companies.
+	Another provider writes no membership. There the site's own enabled account is the membership,
+	because sign-in never creates an account (decision 0046). A configured company is still enforced.
+	"""
+	return not organization and (not keycloak_only() or other_provider())
 
 
 def company_missing() -> bool:
 	"""True on a Keycloak-only site without a company setting. Sign-in is closed there (CC-P180)."""
-	return keycloak_only() and not site_organization()
+	return keycloak_only() and not other_provider() and not site_organization()
 
 
 def active_membership(user: str | None, organization: str, exclude: str | None = None) -> str | None:

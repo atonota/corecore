@@ -310,6 +310,16 @@ website_user_allowed_methods = [
 	# CC-P231: a signed-in member grants and withdraws explicit impersonation consent for own account only.
 	"platform_core.api.auth.grant_impersonation_consent",
 	"platform_core.api.auth.revoke_impersonation_consent",
+	# Decision 0046: the “Identity” section. The service checks the role, the session person and the organization.
+	"platform_core.api.identity_console.list_organizations",
+	"platform_core.api.identity_console.create_organization",
+	"platform_core.api.identity_console.list_applications",
+	"platform_core.api.identity_console.get_application",
+	"platform_core.api.identity_console.register_application",
+	"platform_core.api.identity_console.add_return_address",
+	"platform_core.api.identity_console.list_invitations",
+	"platform_core.api.identity_console.invite_member",
+	"platform_core.api.identity_console.get_usage",
 	"platform_core.api.shell.get_bootstrap",
 	# CC-P272: the reply holds only a language and region suggestion built from request headers.
 	"platform_core.api.locale.suggest_locale",

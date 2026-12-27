@@ -15,9 +15,25 @@ import json
 
 import frappe
 
-from platform_core.identity import helpers, site_settings
+from platform_core.identity import helpers, oidc_endpoints, site_settings
 
 AUTH_URL_DATA = {"response_type": "code", "scope": "openid"}
+
+
+def _addresses(settings) -> dict:
+	if settings.other_provider:
+		return {
+			"base_url": settings.issuer,
+			"authorize_url": oidc_endpoints.authorization_endpoint(settings),
+			"access_token_url": oidc_endpoints.token_url(settings),
+			"api_endpoint": settings.issuer,
+		}
+	return {
+		"base_url": helpers.realm_url(settings.public_url, settings.realm),
+		"authorize_url": "/protocol/openid-connect/auth",
+		"access_token_url": "/protocol/openid-connect/token",
+		"api_endpoint": "/protocol/openid-connect/userinfo",
+	}
 
 
 def ensure_social_login_key() -> dict:
@@ -35,10 +51,7 @@ def ensure_social_login_key() -> dict:
 		{
 			"enable_social_login": 0,
 			"custom_base_url": 1,
-			"base_url": helpers.realm_url(settings.public_url, settings.realm),
-			"authorize_url": "/protocol/openid-connect/auth",
-			"access_token_url": "/protocol/openid-connect/token",
-			"api_endpoint": "/protocol/openid-connect/userinfo",
+			**_addresses(settings),
 			"api_endpoint_args": None,
 			"redirect_url": helpers.CALLBACK_PATH,
 			"client_id": settings.client_id,

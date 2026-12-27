@@ -29,6 +29,9 @@ _cache_lock = Lock()
 
 
 def _token_url() -> str:
+	if frappe.conf.get("identity_oidc_issuer"):
+		# identity-sync is an idpass service. Another sign-in provider has none (decision 0046).
+		raise ValueError("The configured identity provider has no identity-sync service")
 	base = frappe.conf.get("keycloak_internal_url") or frappe.conf.get("keycloak_public_url")
 	realm = frappe.conf.get("keycloak_realm") or "platform"
 	if (
