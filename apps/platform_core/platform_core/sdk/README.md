@@ -224,3 +224,33 @@ Dış alıcı, sitede kullanıcısı olmayan kişidir. Örneğin teklif alan bir
 Belgenin hukuken geçerli dili her sütunda açıkça yazar. Bu dili `legal_language` ayarı belirler. Ayar boşsa iki dilli belgede kiracı dili geçerlidir. Tek dilli belgede ise belgenin kendi dili geçerlidir.
 
 Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p281` şeklindedir.
+
+
+## Ülkeye özgü sağlayıcılar
+
+Bazı hizmetler ülkeye göre değişir. Örneğin her ülkede başka bir kargo şirketi çalışır. Sağlayıcı kaydı, şirketin veri bölgesine uyan hizmeti seçer. Kod `platform_core.sdk.locale_providers` modülündedir.
+
+Kayıt altı tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity` ve `maps`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
+
+Uygulama sağlayıcıyı kendi `hooks.py` dosyasında `locale_providers` kancasıyla kaydeder:
+
+```python
+locale_providers = [
+	{"kind": "messaging", "name": "acme_tr_sms", "regions": ["TR"], "provider": "acme.sms.TrSms"},
+	{"kind": "messaging", "name": "acme_any_sms", "regions": [], "provider": "acme.sms.AnySms", "fallback": True},
+]
+```
+
+Her satır sağlayıcının türünü, adını ve geçerli bölgelerini tutar. Bölge iki harfli ülke kodudur. Örneğin Türkiye için `TR` yazılır. `fallback` değeri yedek sağlayıcıyı gösterir.
+
+Sitenin kendi yapılandırması şirketin veri bölgesini `tenant_data_region` ayarında tutar. Örneğin `"tenant_data_region": "TR"` yazılır. Sunucu `provider_for("messaging")` çağrısında sağlayıcıyı şu sırayla seçer:
+
+1. Sunucu, bölgesi sitenin bölgesine uyan sağlayıcıyı seçer.
+2. Uyan sağlayıcı yoksa sunucu o türün yedek sağlayıcısını seçer.
+3. Yedek de yoksa sunucu `ProviderNotFoundError` hatası verir. Sunucu başka bir sağlayıcıya sessizce geçmez.
+
+Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yedeği olur. Bu yüzden seçim uygulamaların kurulum sırasına bağlı değildir. Kural dışı satır hata verir.
+
+`platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p274` çalıştırın.
