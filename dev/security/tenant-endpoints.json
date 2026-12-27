@@ -922,6 +922,15 @@
       "evidence": "Offline sync of the phone app and the PWA (contracts/platform_core-mobile.openapi.yaml, e2e/mobile-pkce.spec.ts)."
     },
     {
+      "route": "/api/method/platform_core.api.mobile.v1_language_pack",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "mobile",
+      "evidence": "Offline sync of the phone app and the PWA (contracts/platform_core-mobile.openapi.yaml, e2e/mobile-pkce.spec.ts)."
+    },
+    {
       "route": "/api/method/platform_core.api.mobile.v1_list_installations",
       "methods": [
         "POST"

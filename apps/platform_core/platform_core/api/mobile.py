@@ -6,7 +6,9 @@ from zoneinfo import ZoneInfo
 
 import frappe
 from frappe.utils import get_system_timezone
+from werkzeug.wrappers import Response
 
+from platform_core.mobile.language_pack import LanguagePackService
 from platform_core.mobile.lifecycle import (
 	_require_enabled_user,
 	check_new_installation,
@@ -14,7 +16,15 @@ from platform_core.mobile.lifecycle import (
 	lock_revocation_scope,
 	record_revocation,
 )
-from platform_core.mobile.protocol import PAGE_SIZE, MobileError, uuid4_id
+from platform_core.mobile.protocol import (
+	PAGE_SIZE,
+	MobileError,
+	etag_matches,
+	format_etag,
+	gzip_json_bytes,
+	uuid4_id,
+	validate_language_tag,
+)
 from platform_core.mobile.request import endpoint_response, identity_sync_response
 from platform_core.mobile.retention import cleanup
 from platform_core.mobile.service import COMMANDS, pull, push
@@ -166,6 +176,43 @@ def _cleanup(identity, body):
 	return cleanup(dry_run=body.get("dry_run", False))
 
 
+def _default_language_pack_service() -> LanguagePackService:
+	return LanguagePackService()
+
+
+def _language_pack(identity, body):
+	_keys(body, {"language"}, {"installation_id"})
+	language_tag, _root_language = validate_language_tag(body["language"])
+	target_installation = (
+		uuid4_id(body["installation_id"]) if "installation_id" in body else identity.installation
+	)
+	_require_enabled_user(identity.account)
+	store = MobileStore()
+	if identity.scope == "mobile":
+		row = store.require_installation(identity, target_installation)
+		_require_recent_activity(identity, row)
+	pack = _default_language_pack_service().build_pack(language_tag, site=identity.site)
+	etag = format_etag(pack.version)
+	headers = {
+		"ETag": etag,
+		"Cache-Control": "private, no-cache",
+		"Vary": "Authorization",
+	}
+	if_none_match = frappe.local.request.headers.get("If-None-Match")
+	if etag_matches(if_none_match, pack.version):
+		return Response(b"", status=304, headers=headers)
+	envelope = {
+		"server_time": frappe.local.response["server_time"],
+		"message": pack.to_dict(),
+	}
+	return Response(
+		gzip_json_bytes(envelope),
+		status=200,
+		mimetype="application/json",
+		headers={**headers, "Content-Encoding": "gzip"},
+	)
+
+
 def _linked_account(issuer, subject):
 	if not frappe.db.exists("DocType", "PLT Identity Link"):
 		raise MobileError("mobile_schema_unavailable", 503)
@@ -231,3 +278,8 @@ def v1_list_installations():
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 def v1_revoke_installation():
 	return endpoint_response("v1_revoke_installation", _revoke_installation)
+
+
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def v1_language_pack():
+	return endpoint_response("v1_language_pack", _language_pack)
