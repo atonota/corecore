@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """CC-P249: `press-ai scaffold-app` writes a complete tenant app skeleton.
 
-The command is started by hand. These tests call it the same way a developer does:
-`python3 -I tools/press-ai/server.py scaffold-app ...`.
+A developer starts the command by hand: `python3 -I tools/press-ai/server.py scaffold-app ...`.
+These tests call the entry point of that command with the same arguments.
 
 CC-P249-A: the skeleton is generated and installed on a test site. Its own tests pass.
 CC-P249-B: the install hook runs a second time on the same site without an error.
@@ -15,10 +15,11 @@ No Frappe bench runs in this job. A small fake site stands in for `frappe` (only
 from __future__ import annotations
 
 import ast
+import contextlib
 import csv
 import importlib
+import io
 import json
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -27,7 +28,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVER = ROOT / "tools/press-ai/server.py"
+sys.path.insert(0, str(ROOT / "tools/press-ai"))
+
+from press_ai.cli import main as press_ai_main  # noqa: E402
+
 APP = "cc_p249"
 TITLE = "CC P249"
 
@@ -89,16 +93,16 @@ class FakeSite:
         return frappe
 
 
-def scaffold(dest: Path, *extra: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [
-            sys.executable, "-I", str(SERVER), "scaffold-app",
+def scaffold(dest: Path, *extra: str) -> types.SimpleNamespace:
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        returncode = press_ai_main([
+            "scaffold-app",
             "--dest", str(dest), "--app-name", APP, "--title", TITLE,
             "--publisher", "Example Publisher", "--email", "dev@example.test",
             "--description", "Test tenant app", "--license", "MIT", *extra,
-        ],
-        capture_output=True, text=True, check=False,
-    )
+        ])
+    return types.SimpleNamespace(returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue())
 
 
 class ScaffoldCommandTest(unittest.TestCase):
@@ -182,12 +186,13 @@ class ScaffoldCommandTest(unittest.TestCase):
         self._install(site)
         self.assertEqual(list(site.records), [("Role", f"{TITLE} Manager")])
 
-        tests = subprocess.run(
-            [sys.executable, "-I", "-m", "unittest", "discover", "-s", f"{APP}/tests", "-t", "."],
-            cwd=self.app, capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(tests.returncode, 0, tests.stderr)
-        self.assertRegex(tests.stderr, r"Ran [1-9][0-9]* tests?")
+        # The app's own tests run without the fake site, as in the CI job of a new app.
+        self._unload()
+        report_text = io.StringIO()
+        suite = unittest.TestLoader().discover(str(self.app / APP / "tests"), top_level_dir=str(self.app))
+        app_tests = unittest.TextTestRunner(stream=report_text).run(suite)
+        self.assertTrue(app_tests.wasSuccessful(), report_text.getvalue())
+        self.assertGreater(app_tests.testsRun, 0)
 
     def test_cc_p249_b_second_install_does_not_fail(self) -> None:
         site = FakeSite()
@@ -202,15 +207,7 @@ class ScaffoldCommandTest(unittest.TestCase):
     def test_unsafe_input_is_refused(self) -> None:
         for extra in (("--app-name", "frappe"), ("--publisher", 'x"\nimport os')):
             with self.subTest(extra=extra), tempfile.TemporaryDirectory() as other:
-                refused = subprocess.run(
-                    [
-                        sys.executable, "-I", str(SERVER), "scaffold-app", "--dest", other,
-                        "--app-name", APP, "--title", TITLE, "--publisher", "Example Publisher",
-                        "--email", "dev@example.test", "--description", "Test tenant app",
-                        "--license", "MIT", *extra,
-                    ],
-                    capture_output=True, text=True, check=False,
-                )
+                refused = scaffold(Path(other), *extra)
                 self.assertEqual(refused.returncode, 2, refused.stdout)
                 self.assertEqual(list(Path(other).iterdir()), [])
 
