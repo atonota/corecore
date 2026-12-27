@@ -19,6 +19,7 @@ TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
 MAX_PARTS = 16
 BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
+TASKS = frozenset({"completion", "translation"})
 
 
 def _mask_metadata(value):
@@ -107,6 +108,7 @@ class Request:
 	tools: list
 	schema: dict | None
 	limit: int
+	task: str = "completion"
 
 	def masked(self):
 		# Masking works on text only. An image cannot be masked, so it never leaves masked.
@@ -117,13 +119,16 @@ class Request:
 			_mask_metadata(self.tools),
 			_mask_metadata(self.schema),
 			self.limit,
+			task=self.task,
 		)
 
 
-def parse(messages, tools, schema, limit):
+def parse(messages, tools, schema, limit, *, task="completion"):
 	tools = [] if tools is None else tools
 	if not (
-		type(limit) is int
+		isinstance(task, str)
+		and task in TASKS
+		and type(limit) is int
 		and 1 <= limit <= MAX_OUTPUT
 		and isinstance(messages, list)
 		and 1 <= len(messages) <= 128
@@ -157,7 +162,7 @@ def parse(messages, tools, schema, limit):
 		raise Denied(400, "invalid_request") from None
 	if len(body) > MAX_BYTES:
 		raise Denied(400, "invalid_request")
-	return Request(messages, tools, schema, limit)
+	return Request(messages, tools, schema, limit, task=task)
 
 
 def require_user(*, managers_only=False):

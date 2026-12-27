@@ -6,8 +6,12 @@ The module reads no site state, so every caller gets the same deterministic resu
 """
 
 import re
+from dataclasses import dataclass
 
 REDACTED = "[REDACTED]"
+TURKISH_I_CHARS = frozenset("iI\u0131\u0130")
+MAX_CODE_NAMES = 500
+MAX_CODE_NAME_LENGTH = 200
 
 # Turkish IBAN, Turkish phone numbers, ten and eleven digit numbers (VKN, TCKN) and e-mail
 # addresses. Card numbers are found separately with the Luhn check.
@@ -186,3 +190,161 @@ def mask_value(raw):
 	if raw is None or raw == "":
 		return raw
 	return REDACTED
+
+
+def normalize_code_names(entries) -> tuple[str, ...]:
+	"""Validate and deduplicate a list or tuple of secret code names, longest first."""
+	if entries in (None, ()):
+		return ()
+	if not isinstance(entries, (list, tuple)) or len(entries) > MAX_CODE_NAMES:
+		raise ValueError("Secret code names must be a list of strings within bounds.")
+	cleaned_names = []
+	seen_keys = set()
+	for raw_entry in entries:
+		if not isinstance(raw_entry, str):
+			raise ValueError("Each secret code name must be text.")
+		collapsed = " ".join(raw_entry.split())
+		if not collapsed or len(collapsed) > MAX_CODE_NAME_LENGTH:
+			raise ValueError("Each secret code name must be non-empty text within bounds.")
+		fold_key = collapsed.replace("\u0130", "i").replace("I", "i").replace("\u0131", "i").casefold()
+		if fold_key not in seen_keys:
+			seen_keys.add(fold_key)
+			cleaned_names.append(collapsed)
+	cleaned_names.sort(key=len, reverse=True)
+	return tuple(cleaned_names)
+
+
+def _code_name_regex(code_name: str) -> re.Pattern[str]:
+	word_patterns = []
+	for word in code_name.split(" "):
+		character_parts = [
+			"[iI\u0131\u0130]" if character in TURKISH_I_CHARS else re.escape(character)
+			for character in word
+		]
+		word_patterns.append("".join(character_parts))
+	joined_pattern = r"\s+".join(word_patterns)
+	leading = r"(?<!\w)" if (code_name[0].isalnum() or code_name[0] == "_") else ""
+	trailing = r"(?!\w)" if (code_name[-1].isalnum() or code_name[-1] == "_") else ""
+	return re.compile(f"{leading}{joined_pattern}{trailing}", re.IGNORECASE)
+
+
+def _claim_spans(working: list[str], spans: list[tuple[int, int]], candidate_spans) -> None:
+	for span_start, span_end in candidate_spans:
+		if span_start >= span_end:
+			continue
+		if any(char == "#" for char in working[span_start:span_end]):
+			continue
+		spans.append((span_start, span_end))
+		for position in range(span_start, span_end):
+			working[position] = "#"
+
+
+def _sensitive_and_code_name_spans(
+	text: str, code_name_patterns: tuple[re.Pattern[str], ...]
+) -> list[tuple[int, int]]:
+	working = list(text)
+	claimed_spans: list[tuple[int, int]] = []
+	for pattern in code_name_patterns:
+		snapshot = "".join(working)
+		_claim_spans(
+			working,
+			claimed_spans,
+			((found.start(), found.end()) for found in pattern.finditer(snapshot)),
+		)
+	snapshot = "".join(working)
+	_claim_spans(
+		working,
+		claimed_spans,
+		((found.start(), found.end()) for found in IBAN.finditer(snapshot)),
+	)
+	snapshot = "".join(working)
+	card_matches = []
+	for number_match in NUMBER_RUN.finditer(snapshot):
+		offset = number_match.start()
+		for rel_start, rel_end in _card_spans(number_match.group()):
+			card_matches.append((offset + rel_start, offset + rel_end))
+	_claim_spans(working, claimed_spans, card_matches)
+	snapshot = "".join(working)
+	_claim_spans(
+		working,
+		claimed_spans,
+		((found.start(), found.end()) for found in SENSITIVE.finditer(snapshot)),
+	)
+	claimed_spans.sort(key=lambda pair: pair[0])
+	return claimed_spans
+
+
+@dataclass(frozen=True, slots=True)
+class MaskedPayload:
+	"""Reversibly masked text and its ordered placeholder restoration table."""
+
+	masked_text: str
+	replacements: tuple[tuple[str, str], ...] = ()
+
+	def unmask(self, translated_text: str) -> str:
+		"""Restore every generated mask placeholder in translated_text in one pass."""
+		if not isinstance(translated_text, str):
+			raise TypeError("translated_text must be a string.")
+		if not self.replacements:
+			return translated_text
+		lookup = dict(self.replacements)
+		alternation = re.compile("|".join(re.escape(marker) for marker, _original in self.replacements))
+		return alternation.sub(lambda found: lookup[found.group(0)], translated_text)
+
+
+class ReversibleTextMasker:
+	"""Mask personal values and configured secret code names with reversible placeholders."""
+
+	def __init__(self, code_names: tuple[str, ...] | list[str] = ()) -> None:
+		self._code_names = normalize_code_names(code_names)
+		self._patterns = tuple(_code_name_regex(code_name) for code_name in self._code_names)
+
+	@property
+	def code_names(self) -> tuple[str, ...]:
+		return self._code_names
+
+	def mask(self, text: str) -> MaskedPayload:
+		if not isinstance(text, str):
+			raise TypeError("text must be a string.")
+		spans = _sensitive_and_code_name_spans(text, self._patterns)
+		if not spans:
+			return MaskedPayload(masked_text=text, replacements=())
+		prefix = "MASK"
+		while f"[{prefix}_" in text:
+			prefix += "X"
+		placeholder_by_raw: dict[str, str] = {}
+		ordered_replacements: list[tuple[str, str]] = []
+		output_parts: list[str] = []
+		cursor = 0
+		for span_start, span_end in spans:
+			if span_start > cursor:
+				output_parts.append(text[cursor:span_start])
+			raw_piece = text[span_start:span_end]
+			marker = placeholder_by_raw.get(raw_piece)
+			if marker is None:
+				marker = f"[{prefix}_{len(ordered_replacements) + 1}]"
+				placeholder_by_raw[raw_piece] = marker
+				ordered_replacements.append((marker, raw_piece))
+			output_parts.append(marker)
+			cursor = span_end
+		if cursor < len(text):
+			output_parts.append(text[cursor:])
+		return MaskedPayload(
+			masked_text="".join(output_parts),
+			replacements=tuple(ordered_replacements),
+		)
+
+
+def mask_for_translation(text: str, code_names: tuple[str, ...] | list[str] = ()) -> MaskedPayload:
+	"""Mask personal data and secret code names reversibly for a translation request."""
+	return ReversibleTextMasker(code_names).mask(text)
+
+
+def mask_code_names(text: str, code_names: tuple[str, ...] | list[str] = ()) -> str:
+	"""Redact personal data and secret code names irreversibly with REDACTED."""
+	masker = ReversibleTextMasker(code_names)
+	payload = masker.mask(text)
+	if not payload.replacements:
+		return text
+	redaction_table = tuple((marker, REDACTED) for marker, _original in payload.replacements)
+	return MaskedPayload(payload.masked_text, redaction_table).unmask(payload.masked_text)

@@ -79,6 +79,10 @@
   code: plt_ai_prompt_template
   doctype: PLT AI Prompt Template
   definition_tr: Bu kayıt istem şablonunu kimliği, sürümü ve yayın durumuyla saklar.
+- term_tr: Yapay zekâ çeviri işi
+  code: plt_ai_translation_job
+  doctype: PLT AI Translation Job
+  definition_tr: Bu kayıt maskeli makine çevirisi işini, kalite puanını ve inceleme durumunu saklar.
 - term_tr: Site yapay zekâ ayarları
   code: plt_ai_settings
   doctype: PLT AI Settings

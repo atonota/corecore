@@ -1,7 +1,15 @@
 """Public Python interface for the model gateway."""
 
 from platform_core import conversation
-from platform_core.model_gateway import gateway, large_file, plan_quota, policy, spending_limit
+from platform_core.model_gateway import (
+	gateway,
+	large_file,
+	plan_quota,
+	policy,
+	routing,
+	spending_limit,
+	translation,
+)
 from platform_core.model_gateway.prompt_templates import (
 	InMemoryPromptTemplateStore as InMemoryPromptTemplateStore,
 )
@@ -22,6 +30,24 @@ from platform_core.model_gateway.switch import require_enabled as require_enable
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
 from platform_core.model_gateway.trace_storage import store_reference as store_reference
+from platform_core.model_gateway.translation import (
+	InMemoryTranslationJobStore as InMemoryTranslationJobStore,
+)
+from platform_core.model_gateway.translation import (
+	SiteTranslationJobStore as SiteTranslationJobStore,
+)
+from platform_core.model_gateway.translation import (
+	SiteTranslationSettingsSource as SiteTranslationSettingsSource,
+)
+from platform_core.model_gateway.translation import TranslationJobRecord as TranslationJobRecord
+from platform_core.model_gateway.translation import TranslationJobStore as TranslationJobStore
+from platform_core.model_gateway.translation import (
+	TranslationOutputGuard as TranslationOutputGuard,
+)
+from platform_core.model_gateway.translation import TranslationSettings as TranslationSettings
+from platform_core.model_gateway.translation import (
+	TranslationTaskService as TranslationTaskService,
+)
 from platform_core.model_gateway.maintenance import clear_usage_sessions as clear_usage_sessions
 from platform_core.model_gateway.maintenance import purge_usage_logs as purge_usage_logs
 
@@ -43,8 +69,29 @@ def complete(
 	template_variables=None,
 	template_service=None,
 	locale_reader=None,
+	task=routing.COMPLETION_TASK,
+	target_language=None,
+	source_language=None,
+	translation_service=None,
 ):
 	"""Complete a request on a configured route under the current user's permissions."""
+	if task == routing.TRANSLATION_TASK:
+		return translation.complete_translation(
+			route,
+			messages,
+			target_language=target_language,
+			source_language=source_language,
+			tools=tools,
+			schema=schema,
+			limit=limit,
+			template_id=template_id,
+			template_version=template_version,
+			template_variables=template_variables,
+			template_service=template_service,
+			translation_service=translation_service,
+		)
+	if task != routing.COMPLETION_TASK or target_language is not None or source_language is not None:
+		raise policy.Denied(400, "invalid_request")
 	template_options = {}
 	if template_id is not None:
 		template_options["template_id"] = template_id
@@ -57,6 +104,39 @@ def complete(
 	if locale_reader is not None:
 		template_options["locale_reader"] = locale_reader
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
+
+
+def translate(
+	source_text,
+	target_language,
+	*,
+	route=None,
+	source_language=None,
+	limit=1024,
+	template_id=None,
+	template_version=None,
+	template_variables=None,
+	template_service=None,
+	translation_service=None,
+):
+	"""Run a masked machine translation task and enforce the site's quality threshold."""
+	return translation.translate(
+		source_text,
+		target_language,
+		route=route,
+		source_language=source_language,
+		limit=limit,
+		template_id=template_id,
+		template_version=template_version,
+		template_variables=template_variables,
+		template_service=template_service,
+		translation_service=translation_service,
+	)
+
+
+def translation_job(job_name, *, job_store=None):
+	"""Return one stored translation job record visible to the current caller."""
+	return translation.translation_job(job_name, job_store=job_store)
 
 
 def available_spending():

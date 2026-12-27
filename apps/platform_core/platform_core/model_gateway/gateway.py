@@ -245,10 +245,11 @@ def _choose(targets, route, request):
 		choices,
 		now=time(),
 		mode=route.selection_mode if route else "priority",
-		# The input types of the request add their own needs to the route's needs (CC-145).
+		# The input types and task of the request add their own needs to the route's needs (CC-145, CC-P300).
 		required=(frozenset(_json(route.required_capabilities)) if route else frozenset())
 		| providers.input_capabilities(request),
 		seed=secrets.randbits(64),
+		task=getattr(request, "task", routing.COMPLETION_TASK),
 	)
 	return [(choice, available[(choice.api, choice.model)]) for choice in sorted_choices]
 
@@ -536,8 +537,11 @@ def _dispatch(
 	regions = residency.RegionPolicy()
 	allowed_regions = regions.allowed()
 	targets = regions.restrict(targets)
-	needed = providers.input_capabilities(request)
-	# No model of the route reads this input type, so the request is not sent at all.
+	request_task = getattr(request, "task", routing.COMPLETION_TASK)
+	if route is not None and getattr(route, "task", None) == routing.TRANSLATION_TASK and request_task != routing.TRANSLATION_TASK:
+		raise Denied(400, "invalid_route")
+	needed = providers.input_capabilities(request) | routing.task_capabilities(request_task)
+	# No model of the route supports this input type or task, so the request is not sent at all.
 	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
 		raise Denied(400, "unsupported_capability")
 	for candidate, target in _choose(targets, route, request):
@@ -680,6 +684,7 @@ def complete(
 	template_variables=None,
 	template_service=None,
 	locale_reader=None,
+	task=routing.COMPLETION_TASK,
 ):
 	"""Complete a request on a route.
 
@@ -691,7 +696,7 @@ def complete(
 	require_enabled()
 	_require_clean_transaction()
 	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
-	request = policy.parse(messages, tools, schema, limit)
+	request = policy.parse(messages, tools, schema, limit, task=task)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
 	output_cap = _turn_setting("model_gateway_turn_output_limit", 1, policy.MAX_OUTPUT)
@@ -699,6 +704,8 @@ def complete(
 		raise Denied(400, "turn_output_limit_exceeded")
 	deadline = started + turn_seconds
 	route, targets = route_targets(route)
+	if getattr(route, "task", None) == routing.TRANSLATION_TASK and request.task != routing.TRANSLATION_TASK:
+		raise Denied(400, "invalid_route")
 	pinned = None
 	explicit_locale = locale_reader.current_locale() if locale_reader is not None else None
 	if template_id is not None:
@@ -713,12 +720,13 @@ def complete(
 			variables=template_variables,
 			locale=explicit_locale,
 		)
-		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
+		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit, task=task)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	# The answer is reused only after the route check, for the same company and access (CC-152).
 	# A large file chunk always reaches the provider, so its usage log stays complete.
-	slot = None if tag else response_cache.Slot(route, request, provider_class)
+	# Translation caches only after output safety checks run in the translation task service.
+	slot = None if (tag or request.task == routing.TRANSLATION_TASK) else response_cache.Slot(route, request, provider_class)
 	try:
 		cached = slot.read() if slot else None
 		if cached is not None:
