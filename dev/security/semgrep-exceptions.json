@@ -488,7 +488,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "f3d65c940e825b5f479977a3d40e8f053c6c24a9f9124f9e2597ca3035306413",
+      "sha256": "6f005d57d1e2fef8ca34c26f5feaa8978175d768e97fbbdd7638c80fc03a5137",
       "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
       "findings": [
         {
