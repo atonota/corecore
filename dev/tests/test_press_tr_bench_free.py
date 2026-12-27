@@ -40,6 +40,7 @@ BENCH_FREE_MODULES = (
     "test_press_patch_list",
     "test_site_config_keys",
     "test_status_pages",
+    "test_cc_p232",
     "test_support_consent",
     "test_support_service",
     "test_support_tenant_session",
