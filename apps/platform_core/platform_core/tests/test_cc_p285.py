@@ -49,7 +49,7 @@ class Gs1Test(unittest.TestCase):
 		encoders = CodeEncoders.default()
 		self.assertEqual(encoders.encode("gs1", {"digits": "9638507"}).text, "96385074")
 		self.assertEqual(encoders.encode("gs1", {"digits": "9638507"}).symbology, "ean8")
-		self.assertEqual(encoders.encode("gs1", {"digits": "03600029145"}).text, "036000291452")
+		self.assertEqual(encoders.encode("gs1", {"digits": "12345678901"}).text, "123456789012")
 		self.assertEqual(encoders.encode("gs1", {"digits": "1001234500001"}).symbology, "gtin14")
 		self.assertEqual(encoders.encode("gs1", {"digits": "1001234500001"}).text, "10012345000017")
 		self.assertEqual(encoders.encode("gs1", {"digits": "00614141123456789"}).text, "006141411234567890")
@@ -186,7 +186,7 @@ class LabelPrinterTest(unittest.TestCase):
 		self.assertEqual(len(fake.jobs), 1)
 		job = fake.jobs[0]
 		self.assertEqual(job.code_page, "UTF-8")
-		zpl = job.data.decode("utf-8")
+		zpl = job.commands.decode("utf-8")
 		self.assertTrue(zpl.startswith("^XA\n^CI28\n"))
 		self.assertIn("^CI28", zpl)
 		self.assertIn("^FDÇağrı Şeker Işık^FS", zpl)
@@ -200,7 +200,7 @@ class LabelPrinterTest(unittest.TestCase):
 
 		ZplLabelPrinter(fake).print_label(Label(lines=("A^XZ~JR\\B",), code=qr))
 
-		zpl = fake.jobs[0].data.decode("utf-8")
+		zpl = fake.jobs[0].commands.decode("utf-8")
 		self.assertIn("^FH\\^FDA\\5EXZ\\7EJR\\5CB^FS", zpl)
 		self.assertIn("^BQN,2,5^FH\\^FDMA,BCD\\0A002\\0A", zpl)
 		self.assertEqual(zpl.count("^XZ"), 1)

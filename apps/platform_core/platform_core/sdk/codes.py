@@ -13,7 +13,7 @@ installed and enabled apps. An app names its encoder classes in the `sdk_code_en
 provider cannot replace a kind that is already registered.
 
 `ZplLabelPrinter` draws a label in ZPL. Every label starts with `^CI28`, so the printer reads the
-text as UTF-8. Turkish letters like "ş" and "İ" print correctly. Field text is written with `^FH`
+text as UTF-8. Turkish letters such as `ş` and `İ` print correctly. Field text is written with `^FH`
 hex escapes, so text can never add printer commands. The ZPL bytes go to a `LabelPrinter` device.
 The installing app supplies the real device. This module opens no network connection.
 
@@ -178,12 +178,12 @@ def _decimal(raw: object, name: str) -> Decimal:
 	if isinstance(raw, bool) or not isinstance(raw, (Decimal, int, str)):
 		raise ValueError(f"{name} must be a Decimal, an integer or a text")
 	try:
-		value = Decimal(raw)
+		amount = Decimal(raw)
 	except InvalidOperation as error:
 		raise ValueError(f"{name} is not a number") from error
-	if not value.is_finite() or value < 0:
+	if not amount.is_finite() or amount < 0:
 		raise ValueError(f"{name} must be a finite positive number")
-	return value
+	return amount
 
 
 def _line(raw: object, name: str, limit: int, required: bool = False) -> str:
@@ -270,8 +270,8 @@ class ZatcaTlvEncoder(CodeEncoder):
 			format(_decimal(payload.get("vat_total"), "VAT total"), "f"),
 		)
 		raw = bytearray()
-		for tag, value in enumerate(values, start=1):
-			encoded = value.encode("utf-8")
+		for tag, field_text in enumerate(values, start=1):
+			encoded = field_text.encode("utf-8")
 			if len(encoded) > 255:
 				raise ValueError(f"TLV field {tag} is longer than 255 bytes")
 			raw += bytes((tag, len(encoded))) + encoded
@@ -295,14 +295,14 @@ class Label:
 
 @dataclass(frozen=True, slots=True)
 class PrintJob:
-	data: bytes
+	commands: bytes
 	code_page: str
 
 
 class LabelPrinter:
 	"""A label printer device. The installing app supplies the real device and its connection."""
 
-	def send(self, data: bytes, code_page: str) -> None:
+	def send(self, commands: bytes, code_page: str) -> None:
 		raise NotImplementedError
 
 
@@ -312,8 +312,8 @@ class MemoryLabelPrinter(LabelPrinter):
 
 	jobs: list[PrintJob] = field(default_factory=list)
 
-	def send(self, data: bytes, code_page: str) -> None:
-		self.jobs.append(PrintJob(bytes(data), code_page))
+	def send(self, commands: bytes, code_page: str) -> None:
+		self.jobs.append(PrintJob(bytes(commands), code_page))
 
 
 def _zpl_text(text: str) -> str:
