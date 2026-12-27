@@ -2054,3 +2054,5 @@ The language {0} is not open on this site.,{0} dili bu sitede açık değil.,pla
 A language can have at most {0} terms.,Bir dilde en çok {0} terim olabilir.,platform_core.terms
 The term has no text of its own.,Terimin size ait bir metni yok.,platform_core.terms
 A text of the term cannot contain the characters < > or &.,Terimin metninde < > ve & işaretleri olamaz.,platform_core.terms
+This e-mail address needs SMTPUTF8. A user account needs a local part in ASCII letters.,Bu e-posta adresi SMTPUTF8 ister. Kullanıcı hesabında @ işaretinden önceki kısım yalnız İngilizce harflerden oluşmalıdır.,platform_core.identity
+The mail server does not support SMTPUTF8. The e-mail to {0} was not sent.,Posta sunucusu SMTPUTF8 desteklemiyor. {0} adresine e-posta gönderilmedi.,platform_core.notification

@@ -359,3 +359,16 @@ Görsel karakter (grapheme cluster), ekranda tek harf ya da tek simge görünen 
 `platform_core.sdk.grapheme_length(metin)` metindeki görsel karakter sayısını döndürür. `platform_core.sdk.grapheme_truncate(metin, sinir)` metni verilen sayıda görsel karaktere kısaltır. Kesim hiçbir zaman bir emojinin ya da harfin ortasına düşmez. İki işlev de Unicode UAX #29 görsel karakter sınırı kurallarını uygular. Nesne yönelimli kullanım için `GraphemeSegmenter` sınıfı kurucu üzerinden hizmetlere verilir.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p257` şeklindedir.
+
+
+## Uluslararası alan adı ve e-posta
+
+`platform_core.sdk.idn` modülü alan adlarını IDNA2008 kuralıyla çevirir (CC-P278).
+
+- `to_ascii_domain("şirket.com.tr")` sonucu `xn--irket-idb.com.tr` olur. Bu biçimi saklayın.
+- `to_unicode_domain("xn--fa-hia.de")` sonucu `faß.de` olur. Bu biçimi kullanıcıya gösterin.
+- `parse_email` adresi denetler. Adres `şirket.com.tr` alan adındaysa `address` alanındaki alan adı `xn--irket-idb.com.tr` olur.
+
+Bazı adreslerde @ işaretinden önceki kısımda İngilizce dışı harf vardır. Bu adreslerde `smtputf8` alanı `True` olur. Bu adresler posta sunucusunun SMTPUTF8 desteğini ister.
+
+`smtp_mail_options` gönderimden önce sunucuyu denetler. Sunucu SMTPUTF8 desteklemiyorsa işlev `SmtpUtf8NotSupportedError` hatası verir. Gönderim bu hatayla durur.
