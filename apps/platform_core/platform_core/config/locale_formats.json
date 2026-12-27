@@ -1,0 +1,161 @@
+{
+	"$comment": "Copy of locale_formats in contracts/locales.json. The app is installed without that folder. contracts/tests/test_locale_contract.py fails when the copy differs.",
+	"language_defaults": {
+		"en": "en-GB",
+		"tr": "tr-TR",
+		"ru": "ru-RU",
+		"fr": "fr-FR",
+		"de": "de-DE",
+		"it": "it-CH",
+		"sv": "sv-SE",
+		"nb": "nb-NO",
+		"fi": "fi-FI",
+		"es": "es-ES"
+	},
+	"locales": {
+		"tr-TR": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "TRY",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"ru-RU": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "RUB",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"en-GB": {
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#,###.##",
+			"currency": "GBP",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"en-US": {
+			"date_format": "mm/dd/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "USD",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "Letter"
+		},
+		"en-CA": {
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "CAD",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "Letter"
+		},
+		"fr-CA": {
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "CAD",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "Letter"
+		},
+		"de-CH": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#'###.##",
+			"currency": "CHF",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"fr-CH": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "CHF",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"it-CH": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#'###.##",
+			"currency": "CHF",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"sv-SE": {
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "SEK",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"nb-NO": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "NOK",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"fi-FI": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"fr-FR": {
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"de-DE": {
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"es-ES": {
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"en-AU": {
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "AUD",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		}
+	}
+}

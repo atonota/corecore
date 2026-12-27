@@ -26,6 +26,7 @@ CONTRACTS = Path(__file__).resolve().parents[1]
 ROOT = CONTRACTS.parent
 LOCALES = CONTRACTS / "locales.json"
 CURRENCIES = CONTRACTS / "currencies.json"
+FORMATS_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "locale_formats.json"
 MEASUREMENT_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "measurement_systems.json"
 CURRENCIES_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "currencies.json"
 CRITICAL = CONTRACTS / "critical_messages.json"
@@ -57,6 +58,11 @@ def load(path: Path) -> dict:
 
 def open_languages() -> list[str]:
     return load(LOCALES)["open_languages"]
+
+
+def translated_languages() -> list[str]:
+    """Languages that must hold every critical message. Other open languages fall back to English."""
+    return load(LOCALES)["translated_languages"]
 
 
 def read_properties(path: Path) -> dict[str, str]:
@@ -119,7 +125,8 @@ class OpenLanguagesTest(unittest.TestCase):
     def test_list_shape(self):
         locales = load(LOCALES)
         languages = locales["open_languages"]
-        self.assertEqual(languages, ["en", "tr"])
+        # The product owner opened the market languages on 26 December 2026 (CC-P334).
+        self.assertEqual(languages, ["en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es"])
         self.assertEqual(len(languages), len(set(languages)))
         for language in languages:
             self.assertRegex(language, LANGUAGE)
@@ -128,6 +135,12 @@ class OpenLanguagesTest(unittest.TestCase):
         locales = load(LOCALES)
         self.assertEqual(locales["default_locale"], "en-GB")
         self.assertIn(locales["default_locale"].split("-")[0], locales["open_languages"])
+
+    def test_translated_languages_are_open(self):
+        # A critical message must exist in these languages. The other open languages show English.
+        locales = load(LOCALES)
+        self.assertEqual(locales["translated_languages"], ["en", "tr"])
+        self.assertLessEqual(set(locales["translated_languages"]), set(locales["open_languages"]))
 
     def test_open_markets(self):
         self.assertEqual(load(LOCALES)["open_markets"], ["TR"])
@@ -198,6 +211,52 @@ class CurrenciesContractTest(unittest.TestCase):
         self.assertEqual(copy["cash_increments"], self.contract["cash_increments"])
 
 
+class LocaleFormatsTest(unittest.TestCase):
+    """One row of regional formats per market locale, and an exact app copy (CC-P334)."""
+
+    def setUp(self):
+        self.table = load(LOCALES)["locale_formats"]
+
+    def test_every_row_has_the_same_fields(self):
+        fields = {
+            "date_format",
+            "time_format",
+            "hour_cycle",
+            "number_format",
+            "currency",
+            "first_day_of_the_week",
+            "paper_size",
+        }
+        self.assertIn("tr-TR", self.table["locales"])
+        for tag, row in self.table["locales"].items():
+            with self.subTest(tag):
+                self.assertRegex(tag, LOCALE)
+                self.assertEqual(set(row), fields)
+                self.assertIn(row["paper_size"], {"A4", "Letter"})
+                self.assertIn(row["first_day_of_the_week"], {"Monday", "Sunday"})
+                self.assertIn(row["hour_cycle"], {"h12", "h23"})
+                self.assertRegex(row["currency"], r"^[A-Z]{3}$")
+
+    def test_letter_only_in_the_united_states_and_canada(self):
+        for tag, row in self.table["locales"].items():
+            with self.subTest(tag):
+                expected = "Letter" if tag.endswith(("-US", "-CA")) else "A4"
+                self.assertEqual(row["paper_size"], expected)
+
+    def test_every_open_language_has_a_default_locale(self):
+        defaults = self.table["language_defaults"]
+        self.assertEqual(set(defaults), set(open_languages()))
+        for language, tag in defaults.items():
+            with self.subTest(language):
+                self.assertEqual(tag.split("-")[0], language)
+                self.assertIn(tag, self.table["locales"])
+
+    def test_app_copy_matches_the_contract(self):
+        copy = load(FORMATS_COPY)
+        self.assertEqual(copy["language_defaults"], self.table["language_defaults"])
+        self.assertEqual(copy["locales"], self.table["locales"])
+
+
 class CriticalMessagesTest(unittest.TestCase):
     def setUp(self):
         self.messages = load(CRITICAL)["messages"]
@@ -230,13 +289,13 @@ class CriticalMessagesTest(unittest.TestCase):
                         self.assertEqual(place["repo"], "atonota-web")
                         self.assertTrue(place["message_key"])
 
-    def test_keycloak_key_exists_in_every_open_language(self):
+    def test_keycloak_key_exists_in_every_translated_language(self):
         for message in self.messages:
             for place in message["used_in"]:
                 if place["surface"] != "keycloak":
                     continue
                 folder = KEYCLOAK_THEME / place["theme"] / "messages"
-                for language in open_languages():
+                for language in translated_languages():
                     with self.subTest(key=message["key"], language=language):
                         path = folder / f"messages_{language}.properties"
                         self.assertTrue(path.is_file(), f"{path} is missing")
@@ -254,12 +313,19 @@ class CriticalMessagesTest(unittest.TestCase):
         for place in places["auth.account_locked"]:
             self.assertIn(place["theme"], failed, "auth.sign_in_failed has no text in the same theme")
             folder = KEYCLOAK_THEME / place["theme"] / "messages"
+            # Every open language with its own file must keep the rule, also a partly translated one.
+            # Both keys are missing together, so both fall back to the same English text (CC-P334).
             for language in open_languages():
+                path = folder / f"messages_{language}.properties"
+                if language not in translated_languages() and not path.is_file():
+                    continue
                 with self.subTest(theme=place["theme"], language=language):
-                    texts = read_properties(folder / f"messages_{language}.properties")
+                    texts = read_properties(path)
                     locked_text = texts.get(place["message_key"], "")
-                    self.assertTrue(locked_text)
-                    self.assertEqual(locked_text, texts.get(failed[place["theme"]], ""))
+                    failed_text = texts.get(failed[place["theme"]], "")
+                    if language in translated_languages():
+                        self.assertTrue(locked_text)
+                    self.assertEqual(locked_text, failed_text)
 
     def test_contract_tests_start_no_process(self):
         # The contract tests only read files. A process call would need a security exception.
@@ -274,7 +340,7 @@ class CriticalMessagesTest(unittest.TestCase):
                         imported.add(node.module.split(".")[0])
                 self.assertFalse(imported & PROCESS_MODULES, "contract tests must not start a process")
 
-    def test_backend_message_exists_in_every_open_language(self):
+    def test_backend_message_exists_in_every_translated_language(self):
         for message in self.messages:
             for place in message["used_in"]:
                 if place["surface"] != "backend":
@@ -293,7 +359,7 @@ class CriticalMessagesTest(unittest.TestCase):
                     self.assertTrue(extracted, f"{template_rel} holds no translated text")
                     self.assertIn((place["source"], place.get("context")), extracted)
                     required_texts = extracted
-                for language in open_languages():
+                for language in translated_languages():
                     with self.subTest(key=message["key"], language=language):
                         if language == "en":
                             # English is the Frappe source text. It must be in the template or app code.
@@ -364,8 +430,9 @@ class NotificationLocaleTest(unittest.TestCase):
         self.assertEqual(resolve_notification_locale(None, None), "en-GB")
 
     def test_closed_language_is_skipped(self):
-        self.assertEqual(resolve_notification_locale("de", "tr"), "tr")
-        self.assertEqual(resolve_notification_locale("de", "fr"), "en-GB")
+        self.assertEqual(resolve_notification_locale("pl", "tr"), "tr")
+        self.assertEqual(resolve_notification_locale("pl", "ja"), "en-GB")
+        self.assertEqual(resolve_notification_locale("de-CH", "tr"), "de-CH")
 
     def test_department_comes_before_tenant_and_system_before_default(self):
         self.assertEqual(resolve_notification_locale(None, "en-GB", department="tr-TR"), "tr-TR")
@@ -398,7 +465,7 @@ class TermsAcceptanceTest(unittest.TestCase):
             with self.subTest(example["acceptance_id"]):
                 self.assertEqual(set(example), set(self.schema["required"]))
                 self.assertRegex(example["shown_locale"], LOCALE)
-                self.assertIn(example["shown_locale"].split("-")[0], open_languages())
+                self.assertIn(example["shown_locale"].split("-")[0], translated_languages())
 
 
 class BillingIdentityTest(unittest.TestCase):

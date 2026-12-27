@@ -860,6 +860,18 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/config/market_languages.py",
+          "line": 87,
+          "reason": "Install and migrate step, not a request path (CC-P334). Inserts only a missing Frappe Language record of a market locale from the fixed table in config/locale_formats.json. The Language DocType grants write only to System Manager, so the setup skips the role check."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/config/market_languages.py",
+          "line": 100,
+          "reason": "Install and migrate step, not a request path (CC-P334). Saves an existing market Language record only to fill empty format fields from the fixed table, and to enable it on the first run of the site. A value an administrator set is never overwritten."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/country_check.py",
           "line": 143,
           "reason": "CC-P329. review_purchase opens one PLT Country Review for the purchase that create_in_open_market has just inserted after the market gate. The record holds only the purchase link and three country codes from the server side comparison; no caller value chooses its doctype or name. The buyer gets no permission on this internal review record; only System Manager reads and closes it."
@@ -1071,6 +1083,7 @@
         "apps/platform_core/platform_core/api/test_reseller.py",
         "apps/platform_core/platform_core/api/test_tour.py",
         "apps/platform_core/platform_core/api/webhooks.py",
+        "apps/platform_core/platform_core/config/market_languages.py",
         "apps/platform_core/platform_core/country_check.py",
         "apps/platform_core/platform_core/hooks.py",
         "apps/platform_core/platform_core/identity/atonota/decision_api.py",
