@@ -57,7 +57,7 @@ class TestFixedClockObject(TestCase):
 		):
 			manifest = unwrap(get_manifest)()
 
-		self.assertEqual(set(manifest), {"apps", "version"})
+		self.assertEqual(set(manifest), {"apps", "closed_apps", "version"})
 		api_frappe.local.response_headers.__setitem__.assert_called_once_with(
 			"X-Manifest-Generated-At", "2026-12-23T09:30:00+00:00"
 		)
