@@ -1255,6 +1255,24 @@
       "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.region_catalogue.get_boundary_view",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P282 boundary view chosen by the BoundaryPolicy for the reader's country (contracts/platform_core-region-catalogue.openapi.yaml). Read-only call for signed-in desk users. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.region_catalogue.get_region_catalogue",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P282 country and region catalogue read (contracts/platform_core-region-catalogue.openapi.yaml). Read-only call for signed-in desk users. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"

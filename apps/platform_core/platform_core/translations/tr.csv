@@ -1920,3 +1920,21 @@ Select a valid MQM error type.,Geçerli bir MQM hata türü seçin.,shell.transl
 Select a valid MQM severity.,Geçerli bir MQM ağırlık düzeyi seçin.,shell.translation_report
 Select a translation report.,Bir çeviri hatası bildirimi seçin.,shell.translation_report
 Select a valid MQM error type and severity.,Geçerli bir MQM hata türü ve ağırlık düzeyi seçin.,shell.translation_report
+Country / Region,Ülke / Bölge,
+"Enter an ISO 3166-1, ISO 3166-2 or UN M.49 code.","ISO 3166-1, ISO 3166-2 ya da UN M.49 kodu girin.",
+The Country / Region catalogue has no such code.,Ülke / Bölge kataloğunda bu kod yok.,
+The site's boundary policy is not set up correctly.,Sitenin sınır politikası doğru kurulmamış.,
+World,Dünya,
+Africa,Afrika,
+Americas,Amerika,
+Asia,Asya,
+Europe,Avrupa,
+Oceania,Okyanusya,
+Northern Africa,Kuzey Afrika,
+Northern America,Kuzey Amerika,
+Central Asia,Orta Asya,
+Western Asia,Batı Asya,
+Eastern Europe,Doğu Avrupa,
+Northern Europe,Kuzey Avrupa,
+Southern Europe,Güney Avrupa,
+Western Europe,Batı Avrupa,

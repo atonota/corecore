@@ -28,6 +28,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-reports.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-signature-verification.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
+| `contracts/platform_core-region-catalogue.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/locales.json` | platform-core-kabuk | Etkin |
 | `contracts/currencies.json` | platform-core-kabuk | Etkin |
