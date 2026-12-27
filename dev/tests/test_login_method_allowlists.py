@@ -194,6 +194,9 @@ EXPECTED = {
     "press_tr.api.tenant_erasure.erase_closed_tenant": ADMIN,
     # CC-P252: a System Manager runs the disk quota check by hand.
     "press_tr.api.disk_quota.check_disk_quota": ADMIN,
+    # CC-P330: a System Manager calculates a team's support response time and service credit.
+    "press_tr.api.support_sla.response_time": ADMIN,
+    "press_tr.api.support_sla.service_credit": ADMIN,
     # CC-47: a System Manager records and reads sanitized company deletion count history.
     "press_tr.api.deletion_history.record_deletion_outcome": ADMIN,
     "press_tr.api.deletion_history.sync_deletion_history": ADMIN,

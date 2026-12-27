@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CC-P330: support response time and service credit by language and region.
 
-The tests call the product entry points ``press_tr.api.support.support_response_time`` and
-``press_tr.api.support.service_credit``. A fake ``frappe`` holds the Press site configuration with
-made-up contracts. ``press.utils.get_current_team`` is faked as Press's own team check.
+The tests call the product entry points ``press_tr.api.support_sla.response_time`` and
+``press_tr.api.support_sla.service_credit``. A fake ``frappe`` holds the Press site configuration
+with made-up contracts, the caller's roles and the Team read permission.
 
 Acceptance criteria:
 - CC-P330-A: The window is 09:00 to 18:00. A German ticket opens on Friday at 17:00 and is answered
@@ -46,6 +46,17 @@ class FrappeError(Exception):
 	pass
 
 
+class FakeTeam:
+	def __init__(self, test, name):
+		self.test = test
+		self.name = name
+
+	def check_permission(self, ptype):
+		self.test.permission_checks.append((self.name, ptype))
+		if self.name not in self.test.readable_teams:
+			raise self.test.frappe.PermissionError("Team")
+
+
 class SupportSlaEndpointTest(unittest.TestCase):
 	def setUp(self):
 		frappe = ModuleType("frappe")
@@ -54,103 +65,94 @@ class SupportSlaEndpointTest(unittest.TestCase):
 		frappe.ValidationError = type("ValidationError", (FrappeError,), {})
 		frappe.DoesNotExistError = type("DoesNotExistError", (FrappeError,), {})
 		frappe.whitelist = lambda **_kwargs: lambda function: function
-		frappe.session = SimpleNamespace(user="owner@example.test")
+		frappe.session = SimpleNamespace(user="operator@example.test")
 		frappe.conf = {"ptr_support_contracts": CONTRACTS}
+		self.roles = {"System Manager"}
+		self.readable_teams = {"team-a", "team-b"}
+		self.permission_checks = []
 
 		def throw(message, exc=FrappeError):
 			raise exc(message)
 
+		def only_for(role):
+			if role not in self.roles:
+				raise frappe.PermissionError(role)
+
 		frappe.throw = throw
-		rate_limiter = ModuleType("frappe.rate_limiter")
-		rate_limiter.rate_limit = lambda **_kwargs: lambda function: function
-		frappe.rate_limiter = rate_limiter
-		self.team = "team-a"
-		press = ModuleType("press")
-		press_utils = ModuleType("press.utils")
-		press_utils.get_current_team = lambda: self.team
-		press.utils = press_utils
-		# The consent service needs a live Press. These endpoints do not use it.
-		consent_service = ModuleType("press_tr.support.service")
+		frappe.only_for = only_for
+		frappe.get_doc = lambda doctype, name: FakeTeam(self, name) if doctype == "Team" else None
 		api = ModuleType("press_tr.api")
 		api.__path__ = [str(APP_ROOT / "press_tr/api")]
-		modules = {
-			"frappe": frappe,
-			"frappe.rate_limiter": rate_limiter,
-			"press": press,
-			"press.utils": press_utils,
-			"press_tr.api": api,
-			"press_tr.support.service": consent_service,
-		}
 		for patcher in (
 			patch.object(sys, "path", [str(APP_ROOT), *sys.path]),
-			patch.dict(sys.modules, modules),
+			patch.dict(sys.modules, {"frappe": frappe, "press_tr.api": api}),
 		):
 			patcher.start()
 			self.addCleanup(patcher.stop)
-		for name in ("press_tr.api.support", "press_tr.support.sla"):
+		for name in ("press_tr.api.support_sla", "press_tr.support.sla"):
 			sys.modules.pop(name, None)
 		self.frappe = frappe
-		self.api = importlib.import_module("press_tr.api.support")
+		self.api = importlib.import_module("press_tr.api.support_sla")
+
+	def response_time(self, *args, team="team-a"):
+		return self.api.response_time(team, *args)
+
+	def service_credit(self, minutes, team="team-a"):
+		return self.api.service_credit(team, minutes)
 
 	def test_cc_p330_a_german_ticket_counts_only_window_minutes(self):
 		# Friday 4 December 2026, 17:00 to Monday 7 December 2026, 09:30 in Berlin.
-		result = self.api.support_response_time(
-			"de", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00"
-		)
-		self.assertEqual(result, {"language": "de", "response_minutes": 90})
+		german = self.response_time("de", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00")
+		self.assertEqual(german, {"language": "de", "response_minutes": 90})
 		# English is open every hour, so the same ticket counts the whole weekend.
-		english = self.api.support_response_time(
-			"en", "2026-12-04T16:00:00+00:00", "2026-12-07T08:30:00+00:00"
-		)
+		english = self.response_time("en", "2026-12-04T16:00:00+00:00", "2026-12-07T08:30:00+00:00")
 		self.assertEqual(english["response_minutes"], (2 * 24 + 16) * 60 + 30)
 
 	def test_cc_p330_b_credit_never_exceeds_contract_cap(self):
 		# 50 % of 10000.00 is 5000.00, above the 2500.00 cap.
-		capped = self.api.service_credit(300)
+		capped = self.service_credit(300)
 		self.assertEqual(Decimal(capped["credit"]), Decimal("2500.00"))
 		self.assertEqual(capped["cap"], "2500.00")
 		self.assertTrue(capped["capped"])
-		below = self.api.service_credit(45)
+		below = self.service_credit(45)
 		self.assertEqual(below["credit"], "1000.00")
 		self.assertFalse(below["capped"])
-		self.assertEqual(self.api.service_credit(10)["credit"], "0.00")
+		self.assertEqual(self.service_credit(10)["credit"], "0.00")
 
 	def test_cc_p330_c_daylight_saving_week_uses_local_wall_clock(self):
 		# Berlin moves to summer time on Sunday 29 March 2026. The Monday window opens at 09:00 CEST.
-		spring = self.api.support_response_time(
-			"de", "2026-03-27T17:00:00+01:00", "2026-03-30T09:30:00+02:00"
-		)
+		spring = self.response_time("de", "2026-03-27T17:00:00+01:00", "2026-03-30T09:30:00+02:00")
 		self.assertEqual(spring["response_minutes"], 90)
 		# The same instants written in UTC give the same answer.
-		utc = self.api.support_response_time("de", "2026-03-27T16:00:00+00:00", "2026-03-30T07:30:00+00:00")
+		utc = self.response_time("de", "2026-03-27T16:00:00+00:00", "2026-03-30T07:30:00+00:00")
 		self.assertEqual(utc["response_minutes"], 90)
 		# Berlin returns to winter time on Sunday 25 October 2026. Monday opens at 09:00 CET (08:00 UTC).
-		autumn = self.api.support_response_time(
-			"de", "2026-10-23T17:00:00+02:00", "2026-10-26T08:30:00+00:00"
-		)
+		autumn = self.response_time("de", "2026-10-23T17:00:00+02:00", "2026-10-26T08:30:00+00:00")
 		self.assertEqual(autumn["response_minutes"], 90)
 
-	def test_guest_is_refused(self):
-		self.frappe.session.user = "Guest"
+	def test_only_a_system_manager_calculates(self):
+		self.roles = {"Press Support Agent"}
 		with self.assertRaises(self.frappe.PermissionError):
-			self.api.service_credit(300)
+			self.service_credit(300)
+		self.assertEqual(self.permission_checks, [])
 
-	def test_team_reads_only_its_own_contract(self):
-		self.team = "team-b"
+	def test_team_read_permission_is_checked(self):
+		self.readable_teams = set()
+		with self.assertRaises(self.frappe.PermissionError):
+			self.response_time("de", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00")
+		self.assertEqual(self.permission_checks, [("team-a", "read")])
+
+	def test_team_without_contract_is_not_found(self):
 		with self.assertRaises(self.frappe.DoesNotExistError):
-			self.api.support_response_time("de", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00")
+			self.response_time("de", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00", team="team-b")
 
 	def test_invalid_requests_are_validation_errors(self):
 		for call in (
-			lambda: self.api.support_response_time(
-				"fr", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00"
-			),
-			lambda: self.api.support_response_time("de", "2026-12-04T17:00:00", "2026-12-07T09:30:00+01:00"),
-			lambda: self.api.support_response_time(
-				"de", "2026-12-07T09:30:00+01:00", "2026-12-04T17:00:00+01:00"
-			),
-			lambda: self.api.service_credit(-1),
-			lambda: self.api.service_credit(1.5),
+			lambda: self.response_time("fr", "2026-12-04T17:00:00+01:00", "2026-12-07T09:30:00+01:00"),
+			lambda: self.response_time("de", "2026-12-04T17:00:00", "2026-12-07T09:30:00+01:00"),
+			lambda: self.response_time("de", "2026-12-07T09:30:00+01:00", "2026-12-04T17:00:00+01:00"),
+			lambda: self.service_credit(-1),
+			lambda: self.service_credit(1.5),
 		):
 			with self.assertRaises(self.frappe.ValidationError):
 				call()
