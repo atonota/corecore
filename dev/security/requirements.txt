@@ -10,7 +10,7 @@ idna==3.20
 markupsafe==3.0.4
 packaging==26.3
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
-pydantic==2.12.5
+pydantic==2.14.4
 pydantic-core==2.41.5
 pyjwt==2.15.1
 pypdf==6.21.4
