@@ -138,7 +138,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		full = f"platform_core.identity.{name}"
 		modules[full] = _module(full)
 	for full, module in modules.items():
-		parent, _, name = full.rpartition(".")
+		parent, _dot, name = full.rpartition(".")
 		if parent in ("platform_core.access", "platform_core.identity"):
 			setattr(modules[parent], name, module)
 	return modules
