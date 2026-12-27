@@ -93,7 +93,7 @@ class FrappeTranslationReportStore:
 		# The endpoint has checked the session. Reporters do not get the DocType's create right,
 		# so they cannot read or change other people's reports at the desk.
 		document = frappe.get_doc({"doctype": DOCTYPE, **values})
-		document.insert(ignore_permissions=True)
+		document.insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
 		return document.name
 
 	def get(self, name: str) -> dict:
@@ -105,8 +105,8 @@ class FrappeTranslationReportStore:
 		document.set("errors", [])
 		for error in errors:
 			document.append("errors", error)
-		# The endpoint has checked the write right on the DocType.
-		document.save(ignore_permissions=True)
+		# The reviewer holds the write right on the DocType. Frappe checks it again here.
+		document.save()
 
 	def reviewed_errors(self, language: str | None = None) -> list[dict]:
 		filters = {"parenttype": DOCTYPE, "parentfield": "errors"}

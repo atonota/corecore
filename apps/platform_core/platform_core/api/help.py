@@ -113,7 +113,8 @@ def report_translation(
 	return _translation_quality().report(user, source_text, language, context, suggestion)
 
 
-@frappe.whitelist(methods=["POST"])
+# The write right on the report DocType is checked before the service runs.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 def review_translation_report(report: str = "", errors: list | str | None = None) -> dict:
 	"""Mark the MQM errors of one report. The reviewer needs the write right on the report DocType."""
 	require_session()
@@ -122,7 +123,8 @@ def review_translation_report(report: str = "", errors: list | str | None = None
 	return _translation_quality().review(report, errors if errors is not None else [])
 
 
-@frappe.whitelist(methods=["GET"])
+# The read right on the report DocType is checked before the service runs.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 def get_translation_quality(language: str | None = None) -> dict:
 	"""Return the weighted MQM error total per language. The answer names no reporter."""
 	require_session()

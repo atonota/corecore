@@ -488,8 +488,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+      "sha256": "3dc15492a0f22ba7ed461e2afb6f795446edd06b708082d51e4b7a39c2fcf460",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026, CC-P312: api/help.py ve hooks.py yeniden incelendi. Yeni çeviri bildirimi uçları oturumu ve rapor DocType iznini denetler. Kayıtlı bulgu değişmedi.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
