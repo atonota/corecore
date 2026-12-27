@@ -1956,12 +1956,14 @@ _FILE_TEXT_LENGTHS = {"Data": 140, "Small Text": 4096}
 
 @dataclass(frozen=True, slots=True)
 class FileExtractionRequest:
-	"""What a permitted extractor receives: the target field and the file content only."""
+	"""What a permitted extractor receives: the target field, file and optional reading hints."""
 
 	fieldname: str
 	fieldtype: str
 	file_name: str
 	content: bytes | str
+	expected_language: str | None = None
+	writing_direction: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1971,6 +1973,7 @@ class FileValueSuggestion:
 	field: str
 	suggested: Any
 	page: int
+	seal_detected: bool | None = None
 
 
 def _file_denied(file_name: object) -> ToolDenied:
@@ -2054,8 +2057,7 @@ def _file_value(field, candidate: Any) -> Any:
 class FileValueExtractionService:
 	"""Ask a permitted extractor for one field value. The service never writes the record.
 
-	Only the target value and its page are taken from the extractor's answer. Everything else
-	in the answer is dropped. File content and values are never logged.
+	Keep only the value, page and optional seal flag. File content and values are never logged.
 	"""
 
 	def __init__(self, extractor):
@@ -2063,7 +2065,14 @@ class FileValueExtractionService:
 			raise TypeError("FileValueExtractionService requires a callable extractor.")
 		self._extractor = extractor
 
-	def suggest(self, field, file_doc) -> FileValueSuggestion | None:
+	def suggest(
+		self,
+		field,
+		file_doc,
+		*,
+		expected_language: str | None = None,
+		writing_direction: str | None = None,
+	) -> FileValueSuggestion | None:
 		fieldtype = getattr(field, "fieldtype", None)
 		fieldname = getattr(field, "fieldname", None)
 		if fieldtype not in FILE_SUGGESTION_TYPES or not isinstance(fieldname, str):
@@ -2071,8 +2080,20 @@ class FileValueExtractionService:
 				"field_not_permitted",
 				_("Field {0} does not take file suggestions.", context=CONTEXT).format(fieldname or ""),
 			)
+		if writing_direction not in (None, "ltr", "rtl", "vertical"):
+			raise ValueError("Invalid document writing direction.")
+		if expected_language is not None and (
+			not isinstance(expected_language, str)
+			or not re.fullmatch(r"[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8}){0,8}", expected_language)
+		):
+			raise ValueError("Invalid document language tag.")
 		request = FileExtractionRequest(
-			fieldname, fieldtype, getattr(file_doc, "file_name", "") or "", file_doc.get_content()
+			fieldname,
+			fieldtype,
+			getattr(file_doc, "file_name", "") or "",
+			file_doc.get_content(),
+			expected_language,
+			writing_direction,
 		)
 		try:
 			answer = self._extractor(request)
@@ -2086,7 +2107,8 @@ class FileValueExtractionService:
 		field_value = _file_value(field, answer.get("value"))
 		if field_value is None:
 			return None
-		return FileValueSuggestion(fieldname, field_value, page)
+		seal = answer.get("seal_detected")
+		return FileValueSuggestion(fieldname, field_value, page, seal if isinstance(seal, bool) else None)
 
 
 MAX_SUGGESTION_SOURCES = 10

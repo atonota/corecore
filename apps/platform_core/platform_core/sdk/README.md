@@ -91,7 +91,15 @@ Sunucu kullanıcının dosyayı okuma iznini Frappe'ye sorar. Frappe izni dosya 
 
 Çıkarıcıyı kurulu bir uygulama sağlar. Uygulama, çıkarıcının yolunu `ai_file_extractors` kancasına yazar. Site bu yollardan birini `ai_file_extractor` ayarıyla seçer. Listede olmayan çıkarıcı çalışmaz.
 
-Sunucu çıkarıcının yanıtından yalnız `value` ve `page` değerlerini alır. Yanıttaki öteki bilgiler atılır. Değer alanın türüne uymazsa öneri boş döner. Örneğin tarih `2026-11-13` biçiminde olmalıdır.
+Belgenin beklenen dilini ve yazı yönünü ayrı ayrı belirtebilirsiniz. Örneğin Arapça bir belge için şu çağrıyı kullanın.
+
+```python
+suggest_from_file(doc, "end_date", file_name, expected_language="ar", writing_direction="rtl")
+```
+
+Çıkarıcı dili `request.expected_language` alanından okur. Dil için `ar` veya `tr-TR` gibi bir dil kodu kullanın. Çıkarıcı yönü `request.writing_direction` alanından okur. `ltr` soldan sağa, `rtl` sağdan sola, `vertical` dikey yazıyı belirtir. Belirtmediğiniz alanlar çıkarıcıya `None` olarak gider.
+
+Çıkarıcı `value` ve `page` yanında `seal_detected` alanını da döndürebilir. Çıkarıcı mühür veya kaşe bulursa `true`, bulamazsa `false` döndürür. Sunucu bu bilgiyi yalnızca öneriye ekler. Bu bilgi kaydı değiştirmez. Sunucu geçersiz mühür değerlerini ve diğer ek alanları atar. Değer alanın türüne uymazsa öneri boş döner. Örneğin tarih `2026-11-13` biçiminde olmalıdır.
 
 Yanıt `{"type": "file-suggestion", "field": "end_date", "suggestions": [{"value": "2026-11-13", "source": {"file": "...", "page": 2}}]}` biçimindedir. Sunucu yanıtı vermeden önce izinleri yeniden denetler. Bu kod kaydı değiştirmez ve dosya içeriğini günlüğe yazmaz. Kullanıcı öneriyi onaylarsa mevcut öneri akışı kaydı yazar.
 

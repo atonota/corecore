@@ -576,7 +576,15 @@ def _file_suggestable(doc, fieldname: str) -> bool:
 	return any(node["field"] == fieldname and node["editable"] for node in schema(doc))
 
 
-def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> dict:
+def suggest_from_file(
+	doc,
+	fieldname: str,
+	file_name: str,
+	extractor=None,
+	*,
+	expected_language: str | None = None,
+	writing_direction: str | None = None,
+) -> dict:
 	"""Suggest one field value from a file the user may read. The record is not changed.
 
 	The field must be editable and open to AI suggestions. The user must be able to read the
@@ -597,7 +605,9 @@ def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> di
 	if extractor is None:
 		return empty
 	field = fields.get_meta(doc.doctype).get_field(fieldname)
-	suggestion = fields.FileValueExtractionService(extractor).suggest(field, attachment)
+	suggestion = fields.FileValueExtractionService(extractor).suggest(
+		field, attachment, expected_language=expected_language, writing_direction=writing_direction
+	)
 	# Check access again after extraction. Permissions and shares may change while it runs.
 	if (
 		suggestion is None
@@ -605,12 +615,10 @@ def suggest_from_file(doc, fieldname: str, file_name: str, extractor=None) -> di
 		or not fields.attachment_readable(file_name)
 	):
 		return empty
-	return dict(
-		empty,
-		suggestions=[
-			{"value": suggestion.suggested, "source": {"file": attachment.name, "page": suggestion.page}}
-		],
-	)
+	item = {"value": suggestion.suggested, "source": {"file": attachment.name, "page": suggestion.page}}
+	if suggestion.seal_detected is not None:
+		item["seal_detected"] = suggestion.seal_detected
+	return dict(empty, suggestions=[item])
 
 
 def _configured_ai_fields(doctype: str) -> frozenset[str]:
