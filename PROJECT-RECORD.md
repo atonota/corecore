@@ -92,6 +92,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-5. Son kullanıcı yalnız ayrı arayüzü görür.** Son kullanıcının türü “Website User” olur (Karar 10, G-16).
 - **D-6. Zamanlanmış iş kurulmaz.** Proje sahibi `cron` kurulumunu istemedi (V-9).
   - Proje sahibi 26 Kasım 2026 Perşembe günü iki istisna onayladı. Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır (D-16).
+  - Proje sahibi 27 Aralık 2026 Pazar günü üçüncü istisnayı onayladı. Weblate kendi iç bakım işlerini zamanlayabilir (D-18).
   - Geliştirme Mac'inde zamanlanmış iş kurulmaz.
   - Öteki maddeler değişmez. Örneğin uygulama koduna `scheduler_events` kaydı eklenmez. Mutabakat ve taramalar elle başlar (O-11, O-29).
 - **D-7. Bütün uygulamalar Frappe 16 ile yazılır.** `press_tr` de Frappe 16 üzerinde çalışır. Proje sahibi bunu şöyle yazdı: “app frappe v16.x ile koldlansın”.
@@ -146,6 +147,13 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   4. GitHub'ın birleştirme servisi son birleşme commit'inin committer alanına GitHub yazar. Proje sahibi bu tek istisnayı kabul etti.
   5. ProPR Git'i hook'lar kapalı çalıştırır. Yazar koruması bu commit'leri denetlemez. Kimliği yukarıdaki iki değişken korur.
   - Committer her PR'da commit kimliğini denetler. Adım `docs/standards/review-template.md` dosyasındadır.
+
+- **D-18. Çeviri yönetimi için Weblate kullanılır.** Proje sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Proje sahibi şöyle yazdı: “Weblate'i ve iç bakım işlerini onaylıyorum”.
+  1. Çeviri yönetim sistemi Weblate olur. Gerekçe ve kurulum koşulları [karar notu 0040](docs/decisions/0040-translation-management-system.md) dosyasındadır.
+  2. Weblate kendi iç bakım işlerini sunucuda zamanlayabilir. Bu, D-6 kuralının istisnasıdır.
+  3. İstisna depoya gönderimi kapsamaz. Gönderimi bir kişi elle başlatır.
+  4. İstisna uygulama kodunu ve geliştirme Mac'ini kapsamaz.
+  - Weblate henüz kurulmadı. Kurulumu DevOps sorumlusu yapar.
 
 ## Orkestratörün seçtiği varsayılanlar
 
