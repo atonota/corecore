@@ -32,23 +32,23 @@ def _invalid(message: str) -> None:
 	frappe.throw(frappe._(message, context="shell.translation_report"), frappe.ValidationError)
 
 
-def _text(value, *, limit: int, required: bool) -> str:
-	if value is None:
-		value = ""
-	if not isinstance(value, str):
+def _text(entered, *, limit: int, required: bool) -> str:
+	if entered is None:
+		entered = ""
+	if not isinstance(entered, str):
 		_invalid("Enter the text as plain text.")
-	value = value.strip()
-	if required and not value:
+	entered = entered.strip()
+	if required and not entered:
 		_invalid("Enter the source text, the language and your suggestion.")
-	if len(value) > limit:
+	if len(entered) > limit:
 		_invalid("The text is too long.")
-	return value
+	return entered
 
 
-def _language(value) -> str:
-	if not isinstance(value, str) or len(value) > 20 or not LANGUAGE_CODE.match(value.strip()):
+def _language(code) -> str:
+	if not isinstance(code, str) or len(code) > 20 or not LANGUAGE_CODE.match(code.strip()):
 		_invalid("Enter a valid language code. For example: tr.")
-	return value.strip()
+	return code.strip()
 
 
 def report_key(user: str, language: str, context: str, source_text: str) -> str:
@@ -61,20 +61,20 @@ def severity_weight(severity: str) -> int:
 	return SEVERITY_WEIGHTS[severity]
 
 
-def _errors(value) -> list[dict]:
-	if isinstance(value, str):
+def _errors(marked) -> list[dict]:
+	if isinstance(marked, str):
 		try:
-			value = json.loads(value)
+			marked = json.loads(marked)
 		except ValueError:
 			_invalid("Send the errors as a list.")
-	if not isinstance(value, list) or len(value) > MAX_ERRORS:
+	if not isinstance(marked, list) or len(marked) > MAX_ERRORS:
 		_invalid("Send the errors as a list of at most 50 items.")
 	errors = []
-	for item in value:
-		if not isinstance(item, dict):
+	for error_row in marked:
+		if not isinstance(error_row, dict):
 			_invalid("Send the errors as a list.")
-		error_type = item.get("error_type")
-		severity = item.get("severity")
+		error_type = error_row.get("error_type")
+		severity = error_row.get("severity")
 		if error_type not in ERROR_TYPES:
 			_invalid("Select a valid MQM error type.")
 		if severity not in SEVERITY_WEIGHTS:

@@ -7,12 +7,18 @@ from urllib.parse import urlencode
 import frappe
 from frappe.defaults import get_defaults_for, set_user_default
 
-from platform_core.tests.shell_http_fixture import DOCTYPE, ShellHTTPFixture
+from platform_core.shell.test_panel import PanelMetadata
+from platform_core.tests.shell_http_fixture import DESK, DOCTYPE, READER, ShellHTTPFixture
 
 FIELD_HELP = "/api/method/platform_core.api.help.get_field_help"
 COVERAGE = "/api/method/platform_core.api.help.get_help_coverage"
 COMPONENT_HELP = "/api/method/platform_core.api.help.get_component_help"
 ROUTE_HELP = "/api/method/platform_core.api.help.get_route_help"
+REPORT_TRANSLATION = "/api/method/platform_core.api.help.report_translation"
+REVIEW_TRANSLATION = "/api/method/platform_core.api.help.review_translation_report"
+TRANSLATION_QUALITY = "/api/method/platform_core.api.help.get_translation_quality"
+TRANSLATION_REPORT = "PLT Translation Report"
+REPORTED_TEXT = "Shell translation report sample"
 COMPONENT_ID = "test-private-component"
 PRIVATE_ROUTE = "/app/test-private-route/:name"
 PRIVATE_HELP = "Tenant help for the private note."
@@ -83,6 +89,7 @@ class TestHelpHTTP(ShellHTTPFixture):
 	@classmethod
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
+		frappe.db.delete(TRANSLATION_REPORT, {"source_text": REPORTED_TEXT})
 		frappe.db.delete("PLT Help Topic", {"document_type": DOCTYPE})
 		frappe.db.delete("PLT Help Topic", {"component_id": COMPONENT_ID})
 		frappe.db.delete("PLT Help Topic", {"route_pattern": PRIVATE_ROUTE})
@@ -186,6 +193,85 @@ class TestHelpHTTP(ShellHTTPFixture):
 			status, _headers, body = self.request(path + "&" + parameter + "=other", self.reader_sid)
 			self.assertEqual(status, 417)
 			self.assertNotIn(PRIVATE_HELP, body.decode())
+
+	def csrf_token(self, sid):
+		status, _headers, body = self.request("/panel", sid)
+		self.assertEqual(status, 200)
+		return PanelMetadata(body).token
+
+	def post(self, path, sid, form_values):
+		headers = {"X-Frappe-CSRF-Token": self.csrf_token(sid)} if sid else {}
+		return self.request(path, sid, method="POST", data=form_values, headers=headers)
+
+	def report_sample(self, sid, **extra):
+		values = {"source_text": REPORTED_TEXT, "language": "tr", "suggestion": "Ornek oneri", **extra}
+		return self.post(REPORT_TRANSLATION, sid, values)
+
+	def clear_reports(self):
+		frappe.db.delete(TRANSLATION_REPORT, {"source_text": REPORTED_TEXT})
+		frappe.db.commit()
+
+	def test_report_translation_guest_denied(self):
+		self.clear_reports()
+		status, _headers, _body = self.report_sample(None)
+		self.assertEqual(status, 403)
+		self.assertFalse(frappe.db.exists(TRANSLATION_REPORT, {"source_text": REPORTED_TEXT}))
+
+	def test_report_translation_foreign_data_denied(self):
+		self.clear_reports()
+		status, _headers, body = self.report_sample(self.reader_sid)
+		self.assertEqual(status, 200)
+		first = json.loads(body)["message"]
+		self.assertEqual((first["status"], first["created"]), ("Open", True))
+		self.assertEqual(frappe.db.get_value(TRANSLATION_REPORT, first["name"], "reported_by"), READER)
+		# The same reader gets the same report back.
+		status, _headers, body = self.report_sample(self.reader_sid)
+		self.assertEqual(json.loads(body)["message"], {**first, "created": False})
+		# Another account opens its own report. It never reaches the reader's report.
+		status, _headers, body = self.report_sample(self.desk_sid)
+		self.assertEqual(status, 200)
+		other = json.loads(body)["message"]
+		self.assertTrue(other["created"])
+		self.assertNotEqual(other["name"], first["name"])
+		self.assertEqual(frappe.db.get_value(TRANSLATION_REPORT, other["name"], "reported_by"), DESK)
+		# A request cannot name another reporter or set the status.
+		for parameter in ("reported_by", "status", "user"):
+			status, _headers, _body = self.report_sample(self.reader_sid, **{parameter: DESK})
+			self.assertEqual(status, 417)
+		self.assertEqual(frappe.db.count(TRANSLATION_REPORT, {"source_text": REPORTED_TEXT}), 2)
+
+	def test_review_translation_report_guest_denied(self):
+		self.clear_reports()
+		status, _headers, body = self.report_sample(self.reader_sid)
+		name = json.loads(body)["message"]["name"]
+		errors = json.dumps([{"error_type": "Accuracy", "severity": "Major"}])
+		status, _headers, _body = self.post(REVIEW_TRANSLATION, None, {"report": name, "errors": errors})
+		self.assertEqual(status, 403)
+		self.assertEqual(frappe.db.get_value(TRANSLATION_REPORT, name, "status"), "Open")
+
+	def test_review_translation_report_foreign_data_denied(self):
+		self.clear_reports()
+		status, _headers, body = self.report_sample(self.desk_sid)
+		name = json.loads(body)["message"]["name"]
+		errors = json.dumps([{"error_type": "Accuracy", "severity": "Critical"}])
+		# Neither the reporter nor another panel account may score a report.
+		for sid in (self.reader_sid, self.desk_sid):
+			status, _headers, _body = self.post(REVIEW_TRANSLATION, sid, {"report": name, "errors": errors})
+			self.assertEqual(status, 403)
+		self.assertEqual(frappe.db.get_value(TRANSLATION_REPORT, name, "status"), "Open")
+
+	def test_get_translation_quality_guest_denied(self):
+		status, _headers, _body = self.request(TRANSLATION_QUALITY + "?language=tr")
+		self.assertEqual(status, 403)
+
+	def test_get_translation_quality_foreign_data_denied(self):
+		self.clear_reports()
+		self.report_sample(self.reader_sid)
+		# Panel accounts cannot read the score, so they cannot learn about other people's reports.
+		for sid in (self.reader_sid, self.desk_sid):
+			status, _headers, body = self.request(TRANSLATION_QUALITY + "?language=tr", sid)
+			self.assertEqual(status, 403)
+			self.assertNotIn(READER, body.decode())
 
 	def test_missing_component_returns_empty_help(self):
 		status, _headers, body = self.request(

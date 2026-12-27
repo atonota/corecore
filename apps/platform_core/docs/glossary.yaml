@@ -171,6 +171,14 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Çeviri hatası bildirimi
+  code: plt_translation_report
+  doctype: PLT Translation Report
+  definition_tr: Bu kayıt bir kullanıcının bildirdiği hatalı çeviriyi ve önerisini saklar.
+- term_tr: Çeviri hatası
+  code: plt_translation_error
+  doctype: PLT Translation Error
+  definition_tr: Bu satır gözden geçiricinin işaretlediği bir MQM hatasını ve ağırlığını saklar.
 - term_tr: Kiracı ayarları
   code: plt_tenant_settings
   doctype: PLT Tenant Settings
