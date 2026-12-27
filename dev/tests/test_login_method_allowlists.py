@@ -256,6 +256,10 @@ EXPECTED = {
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # CC-P360 panel application store catalog, plan listing and preview-first installation.
+    "platform_core.api.app_modules.list_marketplace_apps": PANEL,
+    "platform_core.api.app_modules.get_marketplace_app_plans": PANEL,
+    "platform_core.api.app_modules.install_marketplace_app": PANEL,
     # CC-51 module action call. A signed-in desk account runs one public action of a module.
     # The module class checks the user and the record. It is not on the Website User list.
     "platform_core.api.app_modules.call_action": ADMIN,

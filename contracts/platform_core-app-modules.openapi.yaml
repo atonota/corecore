@@ -900,6 +900,275 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.list_marketplace_apps:
+    get:
+      tags: [modules]
+      operationId: listMarketplaceApps
+      summary: Lists published Marketplace applications from Press for the current company site (CC-P360).
+      description: |
+        Returns the published applications in the Press Marketplace catalog for the panel application store.
+        The panel never connects to Press directly; it calls this endpoint with its same-origin Frappe session cookie (SZ-7).
+        Only a signed-in active member of the site's company with the `System Manager` or `Tenant Admin` role may call this endpoint.
+        The role and company membership checks run before parameter validation, so an unauthorized caller always gets 403.
+        The server calls Press over HTTPS (`press_subscription_url`) through `press_tr.mcp.serve_request` with the site's
+        `press_marketplace_token` service credential, and annotates each catalog entry with whether it is already installed on this site.
+        Only GET is accepted. The response carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
+        The limit is 60 requests per minute per signed-in user. The endpoint changes nothing.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of published applications to return, from 1 to 100. Defaults to 20.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: Published Marketplace applications with their installation flag on the current site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: array
+                    items: {$ref: "#/components/schemas/MarketplaceApp"}
+              examples:
+                catalog:
+                  value:
+                    message:
+                      - name: crm_tr
+                        title: CRM
+                        description: Customer relationship module
+                        installed: false
+                      - name: tr_localization
+                        title: Turkey Localization
+                        description: Regional formats and settings
+                        installed: true
+        "401":
+          description: The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: Missing session cookie, missing company membership, or missing `System Manager` / `Tenant Admin` role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The `limit` parameter is not a whole number from 1 to 100. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "503":
+          description: Press Marketplace is not configured on this site or could not be reached.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.get_marketplace_app_plans:
+    get:
+      tags: [modules]
+      operationId: getMarketplaceAppPlans
+      summary: Lists the enabled plans of one Marketplace application for plan selection (CC-P360).
+      description: |
+        Returns the enabled Press Marketplace plans of the named application so a company administrator can select a plan before installing.
+        Only a signed-in active member of the site's company with the `System Manager` or `Tenant Admin` role may call this endpoint.
+        The role and company membership checks run before parameter validation, so an unauthorized caller always gets 403.
+        Only GET is accepted. The response carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
+        The limit is 60 requests per minute per signed-in user. The endpoint changes nothing.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: app
+          in: query
+          required: true
+          description: Marketplace application name, for example `crm_tr`.
+          schema: {type: string, minLength: 1, maxLength: 140}
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of enabled plans to return, from 1 to 100. Defaults to 20.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: Enabled plans of the Marketplace application.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: array
+                    items: {$ref: "#/components/schemas/MarketplaceAppPlan"}
+              examples:
+                plans:
+                  value:
+                    message:
+                      - name: crm-starter
+                        title: Starter
+                        interval: Monthly
+                        price_inr: 0
+                        price_usd: 0
+                      - name: crm-pro
+                        title: Pro
+                        interval: Monthly
+                        price_inr: 2500
+                        price_usd: 30
+        "401":
+          description: The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: Missing session cookie, missing company membership, or missing `System Manager` / `Tenant Admin` role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The `app` name or `limit` parameter is invalid. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "503":
+          description: Press Marketplace is not configured on this site or could not be reached.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.install_marketplace_app:
+    post:
+      tags: [modules]
+      operationId: installMarketplaceApp
+      summary: Previews or confirms the installation of a Marketplace application on the current site (CC-P360).
+      description: |
+        Installs a published Marketplace application on the current company site with an optional selected plan.
+        The target site always comes from the authenticated server context (`frappe.local.site`); no site selector is accepted.
+        Only a signed-in active member of the site's company with the `System Manager` or `Tenant Admin` role may call this endpoint,
+        and cookie-authenticated POST requests require a matching `X-Frappe-CSRF-Token` header (SZ-7).
+        Without `confirm: true` (the default), the endpoint changes nothing on Press or on the site and returns only an installation preview.
+        Only an explicit boolean `confirm: true` runs the installation on Press.
+        When `confirm: true` is sent with an `Idempotency-Key` header (lowercase UUID 4), an identical retry replays the first response
+        without starting a second installation, and a different payload under the same key gets 422 `IdempotencyKeyReusedError`.
+        Only POST is accepted. The limit is 30 requests per minute per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional lowercase UUID 4 key to deduplicate confirmed installation calls.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [app]
+              properties:
+                app:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Published Marketplace application name, for example `crm_tr`.
+                plan:
+                  type: [string, "null"]
+                  maxLength: 140
+                  description: Optional enabled Marketplace plan name for the application, for example `crm-pro`.
+                confirm:
+                  type: boolean
+                  default: false
+                  description: "`false` returns a read-only preview and installs nothing. `true` runs the installation."
+            examples:
+              preview:
+                value: {app: crm_tr, plan: crm-pro}
+              confirmed:
+                value: {app: crm_tr, plan: crm-pro, confirm: true}
+      responses:
+        "200":
+          description: "Installation preview (`preview: true`) or confirmed installation outcome (`preview: false`)."
+          headers:
+            Idempotent-Replayed:
+              description: "`true` when a confirmed installation response is replayed from an earlier identical request."
+              schema: {type: string, enum: ["true"]}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    oneOf:
+                      - $ref: "#/components/schemas/MarketplaceInstallPreview"
+                      - $ref: "#/components/schemas/MarketplaceInstallOutcome"
+              examples:
+                preview:
+                  value:
+                    message:
+                      action: install_app
+                      site: demo.example.test
+                      app: crm_tr
+                      plan: crm-pro
+                      preview: true
+                      requires_confirm: true
+                      next_step: Call again with confirm=true to run this action.
+                triggered:
+                  value:
+                    message:
+                      action: install_app
+                      site: demo.example.test
+                      app: crm_tr
+                      plan: crm-pro
+                      preview: false
+                      status: triggered
+                      job: JOB-0001
+        "401":
+          description: The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: Missing session cookie, invalid CSRF token, missing company membership, or missing `System Manager` / `Tenant Admin` role. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: Invalid `app`, `plan` or `confirm` parameter, or Press rejected an unpublished app or invalid/disabled plan. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The `Idempotency-Key` header is malformed or was reused with different installation arguments (`IdempotencyKeyReusedError`).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 30 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "503":
+          description: Press Marketplace is not configured on this site or could not be reached.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
 components:
   securitySchemes:
     frappeSession:
@@ -908,6 +1177,49 @@ components:
       name: sid
       description: Frappe session cookie of the signed-in user. The API never accepts a target user or site parameter.
   schemas:
+    MarketplaceApp:
+      type: object
+      additionalProperties: false
+      required: [name, title, description, installed]
+      properties:
+        name: {type: string, minLength: 1}
+        title: {type: string}
+        description: {type: string}
+        installed: {type: boolean, description: True when the application is already installed on the current site.}
+    MarketplaceAppPlan:
+      type: object
+      additionalProperties: false
+      required: [name, title, interval, price_inr, price_usd]
+      properties:
+        name: {type: string, minLength: 1}
+        title: {type: string}
+        interval: {type: string}
+        price_inr: {type: number}
+        price_usd: {type: number}
+    MarketplaceInstallPreview:
+      type: object
+      additionalProperties: false
+      required: [action, site, app, plan, preview, requires_confirm, next_step]
+      properties:
+        action: {type: string, const: install_app}
+        site: {type: string, minLength: 1}
+        app: {type: string, minLength: 1}
+        plan: {type: [string, "null"]}
+        preview: {type: boolean, const: true}
+        requires_confirm: {type: boolean, const: true}
+        next_step: {type: string}
+    MarketplaceInstallOutcome:
+      type: object
+      additionalProperties: false
+      required: [action, site, app, plan, preview, status, job]
+      properties:
+        action: {type: string, const: install_app}
+        site: {type: string, minLength: 1}
+        app: {type: string, minLength: 1}
+        plan: {type: [string, "null"]}
+        preview: {type: boolean, const: false}
+        status: {type: string, enum: [triggered, already_installed]}
+        job: {type: [string, "null"]}
     Manifest:
       type: object
       additionalProperties: false

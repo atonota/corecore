@@ -13,6 +13,7 @@ from platform_core.idempotency.write_guard import (
 	read_idempotency_header,
 	site_write_idempotency_service,
 )
+from platform_core.marketplace import FrappeMarketplaceController, marketplace_controller
 from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
@@ -263,3 +264,50 @@ def register_module_fields(module: str) -> dict:
 	require_session()
 	InstalledModule(module).check_permission("configure")
 	return ModuleFields(module).register()
+
+
+def _marketplace(session_user: object) -> FrappeMarketplaceController:
+	resolved_user = _active_account(session_user)
+	return marketplace_controller(user_reader=lambda: resolved_user)
+
+
+# CC-P360: the panel's application store reads Press's published catalog through platform_core (SZ-7).
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def list_marketplace_apps(limit: int = 20) -> list[dict]:
+	"""List published Press Marketplace applications for the current company site. Read only."""
+	session_user = require_session()
+	controller = _marketplace(session_user)
+	controller.check_permission()
+	return controller.list_apps(limit=limit)
+
+
+# CC-P360: lists enabled plans of one Press Marketplace application so the company admin can select one.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_marketplace_app_plans(app: str = "", limit: int = 20) -> list[dict]:
+	"""List the enabled plans of one Press Marketplace application. Read only."""
+	session_user = require_session()
+	controller = _marketplace(session_user)
+	controller.check_permission()
+	return controller.get_app_plans(app=app, limit=limit)
+
+
+# CC-P360: without confirm=True this returns a preview and installs nothing. Target site is server-pinned.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=30, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def install_marketplace_app(app: str = "", plan: str | None = None, confirm: bool = False) -> dict:
+	"""Preview or run the installation of a Press Marketplace application on the current company site."""
+	session_user = require_session()
+	controller = _marketplace(session_user)
+	controller.check_permission()
+	if confirm is True and has_idempotency_header():
+		return write_idempotency_service().execute(
+			organization=frappe.local.site,
+			account=_active_account(session_user),
+			operation="platform_core.api.app_modules.install_marketplace_app",
+			key=read_idempotency_header(),
+			payload=merged_request_payload({"app": app, "plan": plan, "confirm": True}),
+			action=lambda: controller.install_app(app=app, plan=plan, confirm=True),
+		)
+	return controller.install_app(app=app, plan=plan, confirm=confirm)

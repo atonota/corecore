@@ -1723,3 +1723,11 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Only a company administrator may manage marketplace applications.,Uygulama mağazasını yalnız şirket yöneticisi yönetebilir.,platform_core.marketplace
+The marketplace service is temporarily unavailable.,Uygulama mağazası hizmeti geçici olarak kullanılamıyor.,platform_core.marketplace
+Enter a valid application name.,Geçerli bir uygulama adı girin.,platform_core.marketplace
+Enter a valid plan name.,Geçerli bir plan adı girin.,platform_core.marketplace
+The limit must be a whole number between 1 and 100.,Sınır 1 ile 100 arasında bir tam sayı olmalıdır.,platform_core.marketplace
+The confirm flag must be true or false.,Onay alanı doğru ya da yanlış olmalıdır.,platform_core.marketplace
+The requested application is not available in the marketplace.,İstenen uygulama mağazada kullanılamıyor.,platform_core.marketplace
+The selected plan is not available for this application.,Seçilen plan bu uygulama için kullanılamıyor.,platform_core.marketplace
