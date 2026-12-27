@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Contract status versus deployment check (CC-P200).
 
-`docs/contracts.md` lists every contract with a status. "Etkin" means the contract's routes run
-in code and reach users. Some contracts are served by their own process instead of a Frappe app.
-Such a contract may only be "Etkin" while a compose file starts its service. Otherwise its status
-must be "Dağıtımda yok".
+`docs/contracts.md` lists every contract with a status. `STATUS_ACTIVE` means the contract's
+routes run in code and reach users. Some contracts are served by their own process instead of a
+Frappe app. Such a contract may only carry `STATUS_ACTIVE` while a compose file starts its service.
+Otherwise its status must be `STATUS_NOT_DEPLOYED`.
 
 Standard library only, so `deploy/tests` runs without third-party packages.
 """

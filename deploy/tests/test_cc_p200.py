@@ -4,8 +4,8 @@
 Exercises `deploy/contract_deployment.py` (the constructor-injected `ContractDeploymentCheck`
 class and its CLI) against the real `docs/contracts.md` and `deploy/compose/*.yaml` files.
 
-CC-P200-A: the contract table shows the account gateway as "Dağıtımda yok".
-CC-P200-B: the service of an "Etkin" contract is removed from compose -> the check fails.
+CC-P200-A: the contract table shows the account gateway as not deployed.
+CC-P200-B: the service of an active contract is removed from compose -> the check fails.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ class CcP200ContractDeploymentTests(unittest.TestCase):
         rows = contract_deployment.parse_contract_table(CONTRACTS_DOC.read_text(encoding="utf-8"))
         self.assertEqual(rows["account_api.openapi.json"].status, "Dağıtımda yok")
         self.assertEqual(rows["account_api.openapi.json"].owner, "hesap-api")
-        # The table description defines the new status next to "Etkin".
+        # The table description defines the new status next to the active one.
         source = CONTRACTS_DOC.read_text(encoding="utf-8")
         self.assertRegex(source, r"“Dağıtımda yok” durumu")
         # The real deployment agrees: no compose file runs account-api, and the edge answers 404.
