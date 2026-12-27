@@ -68,6 +68,13 @@ class CountryTaxCase(InvoiceVatCase):
 
 	def test_covered_country_keeps_its_credit_balance_rule(self):
 		self.fake.records["Team"]["team-Germany"] = {"country": "Germany", "currency": "EUR"}
+		self.fake.records["PTR VAT Rate"] = {}
+		self.stopped("team-Germany", "No VAT rate is set", payment_mode="Prepaid Credits")
+		self.fake.records["PTR VAT Rate"]["de"] = {
+			"country": "Germany",
+			"rate": 19,
+			"valid_from": datetime.date(2021, 1, 1),
+		}
 		invoice = self.invoice("team-Germany", "EUR", payment_mode="Prepaid Credits")
 		invoice.finalize_invoice()
 		self.assertEqual((invoice.status, invoice.vat_amount), ("Unpaid", 0))

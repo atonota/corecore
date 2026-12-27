@@ -30,7 +30,12 @@ from frappe import _
 
 from press_tr.pricing import TURKEY_COUNTRY_NAMES
 from press_tr.sales_tax import DatedRateTable, SalesTaxCalculator, configured_us_provider
-from press_tr.vat_rules import CrossBorderVat
+from press_tr.vat_rules import (
+	TEAM_VAT_NUMBER,
+	TEAM_VAT_NUMBER_VALID,
+	CrossBorderVat,
+	cross_border_vat,
+)
 
 REGISTER_FILE = Path(__file__).with_name("country_tax_register.json")
 
@@ -60,18 +65,20 @@ class InvoiceCountryTaxCheck:
 		code = self._sales_tax_country()
 		calculator = SalesTaxCalculator(DatedRateTable.default(), us_provider=configured_us_provider())
 		if CrossBorderVat.covers(country):
-			taxed = self.vat_amount or self.vat_reverse_charge
+			# The credit rule adds no VAT, but a country without a rate still stops the invoice.
+			team = frappe.db.get_value(
+				"Team", self.team, ["country", TEAM_VAT_NUMBER, TEAM_VAT_NUMBER_VALID], as_dict=True
+			)
+			decision = cross_border_vat().decide(team, self.vat_day())
+			taxed = decision.rate or decision.reverse_charge
 		elif calculator.applies(code):
 			# An explicit zero line of the provider names its source, so it counts as an answer.
-			taxed = self.sales_tax_lines
+			taxed = self.sales_tax_lines or self.payment_mode == "Prepaid Credits"
 		else:
-			# Press taxes Indian rupee invoices itself.
-			taxed = self.gst
-			if self.payment_mode == "Prepaid Credits" and code == "IN" and self.currency == "INR":
-				return
-			if not taxed:
-				self._stop(country, code)
-		if not taxed and self.payment_mode != "Prepaid Credits":
+			# Press taxes Indian rupee invoices itself. In credit mode it adds no GST line.
+			indian_credit = code == "IN" and self.currency == "INR" and self.payment_mode == "Prepaid Credits"
+			taxed = self.gst or indian_credit
+		if not taxed:
 			self._stop(country, code)
 
 	def _stop(self, country: str | None, code: str):
