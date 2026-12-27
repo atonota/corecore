@@ -206,6 +206,8 @@ ai_write_closed_doctypes = [
 	# CC-P241: subscriptions and undelivered notifications change only through the webhook endpoints and jobs.
 	"PLT Event Subscription",
 	"PLT Undelivered Event",
+	# CC-P362: browser web push subscriptions change only through the web_push endpoints and delivery pruning.
+	"PLT Web Push Subscription",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -309,6 +311,10 @@ website_user_allowed_methods = [
 	"platform_core.api.profile.update_my_profile",
 	"platform_core.api.profile.get_my_notification_settings",
 	"platform_core.api.profile.update_my_notification_settings",
+	# CC-P362: each user reads, stores and removes only their own browser web push subscriptions.
+	"platform_core.api.web_push.get_web_push_status",
+	"platform_core.api.web_push.save_web_push_subscription",
+	"platform_core.api.web_push.delete_web_push_subscription",
 	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
 	"platform_core.api.discovery.list_suggestions",
 	"platform_core.api.discovery.dismiss_suggestion",
@@ -474,6 +480,8 @@ doc_events = {
 			"platform_core.shell.discovery.delete_user_states",
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
+			# CC-P362: browser web push subscriptions belong to the user and are deleted with the user.
+			"platform_core.web_push.delete_user_subscriptions",
 		],
 	},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.

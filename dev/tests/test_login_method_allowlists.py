@@ -293,6 +293,10 @@ EXPECTED = {
     "platform_core.api.profile.update_my_profile": PANEL,
     "platform_core.api.profile.get_my_notification_settings": PANEL,
     "platform_core.api.profile.update_my_notification_settings": PANEL,
+    # CC-P362 browser web push subscriptions. A signed-in panel account reads, stores and deletes only its own subscriptions.
+    "platform_core.api.web_push.get_web_push_status": PANEL,
+    "platform_core.api.web_push.save_web_push_subscription": PANEL,
+    "platform_core.api.web_push.delete_web_push_subscription": PANEL,
     # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
     "platform_core.api.discovery.list_suggestions": PANEL,
     "platform_core.api.discovery.dismiss_suggestion": PANEL,

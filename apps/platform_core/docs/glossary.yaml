@@ -243,3 +243,7 @@
   code: plt_work_calendar_exception
   doctype: PLT Work Calendar Exception
   definition_tr: Bu kayıt iş takviminin bir resmi tatilini ya da telafi iş gününü saklar.
+- term_tr: Tarayıcı anlık bildirim aboneliği
+  code: plt_web_push_subscription
+  doctype: PLT Web Push Subscription
+  definition_tr: Bu kayıt oturum açmış kullanıcının tarayıcı bildirim adresini ve şifreleme anahtarlarını saklar.

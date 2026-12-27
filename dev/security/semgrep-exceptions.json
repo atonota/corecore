@@ -488,8 +488,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+      "sha256": "c78ad3c1dc36f278e98383c054bcb9b1153f04c652d0d071f9b096d5c9e1badd",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026, CC-P362: hooks.py dosyasına PLT Web Push Subscription, üç web_push panel ucu ve User on_trash temizliği eklendi; incelenen dosyalarda yeni bulgu yoktur.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

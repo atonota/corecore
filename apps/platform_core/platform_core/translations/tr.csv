@@ -1725,3 +1725,11 @@ Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_cor
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
 The RUM locale is not open.,Ölçüm kaydındaki dil açık değil.,
 The RUM market is not open.,Ölçüm kaydındaki pazar açık değil.,
+Sign in to manage push notifications.,Anlık bildirimleri yönetmek için giriş yapın.,platform_core.notification
+You can manage only your own push notifications.,Yalnız kendi anlık bildirim ayarınızı değiştirebilirsiniz.,platform_core.notification
+You have no active membership on this site.,Bu sitede etkin üyeliğiniz yok.,platform_core.notification
+The push endpoint must be a public HTTPS address.,Bildirim adresi herkese açık bir HTTPS adresi olmalıdır.,platform_core.notification
+The push subscription keys are invalid.,Bildirim aboneliğinin anahtarları geçersiz.,platform_core.notification
+The push expiration time must be a whole number.,Abonelik bitiş zamanı tam sayı olmalıdır.,platform_core.notification
+"Unknown push subscription field: {0}.","Bilinmeyen bildirim alanı: {0}.",platform_core.notification
+You have reached the maximum number of push subscriptions.,En çok izin verilen bildirim aboneliği sayısına ulaştınız.,platform_core.notification
