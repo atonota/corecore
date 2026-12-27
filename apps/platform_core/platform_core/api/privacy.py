@@ -169,4 +169,7 @@ def confirm_parental_consent(token: object = None) -> dict:
 	)
 	login_accounts.reject_parameters("token")
 	submitted_token = frappe.form_dict.get("token") if token is None else token
-	return parental_consent.default_parental_consent_service().confirm_consent(submitted_token)
+	confirmation = parental_consent.default_parental_consent_service().confirm_consent(submitted_token)
+	# The mailed link is a GET. Frappe rolls a GET back at the end of the request unless this flag is set.
+	frappe.local.flags.commit = True
+	return confirmation

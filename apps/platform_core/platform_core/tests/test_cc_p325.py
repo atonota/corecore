@@ -821,5 +821,60 @@ class TestCCP325EndpointsOnSite(unittest.TestCase):
 		self.assertTrue(download_created["name"])
 
 
+class GuardianLinkCommitTest(unittest.TestCase):
+	"""The guardian opens the link with GET. Frappe rolls a GET request back unless it asks for a commit."""
+
+	def confirm(self, service):
+		class Refused(Exception):
+			pass
+
+		local = types.SimpleNamespace(flags=types.SimpleNamespace(commit=None), response_headers={})
+		passthrough = lambda *_args, **_kwargs: lambda function: function  # noqa: E731
+		fake_frappe = types.ModuleType("frappe")
+		fake_frappe._ = lambda text, **_kwargs: text
+		fake_frappe.whitelist = passthrough
+		fake_frappe.local = local
+		fake_frappe.form_dict = {"token": "t" * 43}
+		limiter = types.ModuleType("frappe.rate_limiter")
+		limiter.rate_limit = passthrough
+		package = types.ModuleType("platform_core")
+		package.__path__ = []
+		modules = {"frappe": fake_frappe, "frappe.rate_limiter": limiter, "platform_core": package}
+		for name, members in {
+			"identity": {"login_accounts": Mock(), "personal_data": Mock()},
+			"identity.safe_errors": {"safe_errors": lambda function: function},
+			"privacy": {"legal_hold": Mock(HOLD_FIELDS=())},
+			"shell": {},
+			"shell.http": {"no_store": Mock(), "require_session": Mock()},
+		}.items():
+			module = types.ModuleType(f"platform_core.{name}")
+			module.__path__ = []
+			module.__dict__.update(members)
+			modules[module.__name__] = module
+		modules["platform_core.identity"].parental_consent = Mock(
+			default_parental_consent_service=Mock(return_value=service(Refused))
+		)
+		with patch.dict(sys.modules, modules):
+			spec = importlib.util.spec_from_file_location("cc_p325_privacy_api", PACKAGE / "api" / "privacy.py")
+			endpoints = importlib.util.module_from_spec(spec)
+			spec.loader.exec_module(endpoints)
+			try:
+				answer = endpoints.confirm_parental_consent(token="t" * 43)
+			except Refused:
+				answer = None
+		return answer, local.flags.commit
+
+	def test_an_approved_link_is_committed(self):
+		approved = {"consent_status": "approved"}
+		answer, commit = self.confirm(lambda _refused: Mock(confirm_consent=Mock(return_value=approved)))
+		self.assertEqual(answer, approved)
+		self.assertIs(commit, True)
+
+	def test_a_refused_link_is_not_committed(self):
+		answer, commit = self.confirm(lambda refused: Mock(confirm_consent=Mock(side_effect=refused)))
+		self.assertIsNone(answer)
+		self.assertIsNone(commit)
+
+
 if __name__ == "__main__":
 	unittest.main()
