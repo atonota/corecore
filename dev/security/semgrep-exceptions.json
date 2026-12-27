@@ -61,8 +61,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "73c416a8a480ed7b6be30787a9ca8335668794814fe18c8b056c3a2bdce41472",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+  "sha256": "758ee93941c6b269db99321c1f7be7fbee67e2054486620b4d5f250e90d242cd",
+  "reviewNote": "27 Aralık 2026, CC-P230: api/support.py, support/policy.py, support/service.py, support/tenant_session.py ve custom/support_access.json destek erişimini dört kapsama (view, follow, control, impersonate) ayırır; control ve impersonate kapalı tutulur ve her istekte kapsam doğrulanır. Yeni uç, izin atlayan yol ya da yeni Semgrep bulgusu yoktur. Özet semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

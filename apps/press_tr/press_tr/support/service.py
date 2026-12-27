@@ -1,4 +1,4 @@
-"""Persist customer consent and expose only a bounded support read operation."""
+"""Persist single-scope customer consent and expose bounded support operations (G-18, O-65, SA-27, SA-42)."""
 
 from dataclasses import dataclass
 import json
@@ -10,7 +10,15 @@ from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
 from press_tr.support import tenant_session
-from press_tr.support.policy import ConsentDenied, authorize, validate_change
+from press_tr.support.policy import (
+	ENABLED_SUPPORT_SCOPES,
+	SCOPE_VIEW,
+	SUPPORT_SCOPE_FIELD,
+	ConsentDenied,
+	SupportScopePolicy,
+	authorize,
+	validate_change,
+)
 
 APPROVAL_FIELDS = ("custom_ptr_approved_by", "custom_ptr_approved_at", "custom_ptr_consent_version")
 OPERATOR_FIELDS = ("custom_ptr_operator_issuer", "custom_ptr_operator_subject")
@@ -131,10 +139,6 @@ class PressOperatorIdentityReader:
 		return ""
 
 
-def _operator_reader() -> PressOperatorIdentityReader:
-	return PressOperatorIdentityReader()
-
-
 def _record(doc) -> dict:
 	record = doc.as_dict()
 	for field in ("access_allowed_till", "custom_ptr_approved_at"):
@@ -147,73 +151,6 @@ def _customer_owner(team: str) -> str:
 	return frappe.db.get_value("Team", team, "user")
 
 
-def validate_support_access(doc, method=None) -> None:
-	"""Guard native saves, including saves made with permission bypass flags."""
-	previous = doc.get_doc_before_save()
-	for field in APPROVAL_FIELDS:
-		old = previous.get(field) if previous else None
-		if doc.get(field) not in (old, None, "", 0) or (old and doc.get(field) != old):
-			deny()
-	for field in OPERATOR_FIELDS:
-		if previous is None:
-			if doc.get(field) not in (None, ""):
-				deny()
-		elif doc.get(field) != previous.get(field):
-			deny()
-	try:
-		validate_change(
-			_record(doc),
-			_record(previous) if previous else None,
-			actor=frappe.session.user,
-			customer_owner=_customer_owner(doc.target_team),
-			now=now_datetime(),
-		)
-	except (ConsentDenied, TypeError, ValueError):
-		deny()
-	if previous is None:
-		operator_identity = _operator_reader().resolve_operator(frappe.session.user)
-		doc.custom_ptr_operator_issuer = operator_identity.issuer
-		doc.custom_ptr_operator_subject = operator_identity.subject
-	if previous and previous.status == "Pending" and doc.status == "Accepted":
-		doc.custom_ptr_approved_by = frappe.session.user
-		doc.custom_ptr_approved_at = now_datetime()
-		doc.custom_ptr_consent_version = 1
-
-
-def audit_support_access(doc, method=None) -> None:
-	"""Write the reason and exact scope in the same transaction as the state change."""
-	old = doc.get_doc_before_save()
-	if old and old.status == doc.status:
-		return
-	_audit(doc, "consent_" + doc.status.lower())
-
-
-def _audit(doc, event: str) -> None:
-	# Comment is a native append operation. No session identifier or credential is logged.
-	doc.add_comment(
-		"Info",
-		text=escape(
-			json.dumps(
-				{
-					"event": event,
-					"consent": doc.name,
-					"actor": frappe.session.user,
-					"reason": doc.reason,
-					"requested_by": doc.requested_by,
-					"requested_team": doc.requested_team,
-					"target_team": doc.target_team,
-					"operator_issuer": doc.get("custom_ptr_operator_issuer"),
-					"operator_subject": doc.get("custom_ptr_operator_subject"),
-					"resources": [{"site": row.document_name} for row in doc.resources],
-					"administrator": bool(doc.login_as_administrator),
-					"expires_at": str(doc.access_allowed_till) if doc.access_allowed_till else None,
-				},
-				ensure_ascii=True,
-			)
-		),
-	)
-
-
 def _support_user() -> str:
 	from press.utils import get_current_team
 
@@ -222,17 +159,143 @@ def _support_user() -> str:
 	return get_current_team()
 
 
-def request_access(site: str, reason: str, administrator: bool = False) -> dict:
-	"""Create a pending request. This does not create a tenant login session."""
-	team = _support_user()
-	_name(site)
-	if not isinstance(reason, str):
+def _remaining_seconds(doc) -> int:
+	remaining = int((get_datetime(doc.access_allowed_till) - now_datetime()).total_seconds())
+	if remaining <= 0:
 		deny()
-	if type(administrator) is not bool:
-		deny()
-	# Native validation resolves the target team from the named site's stored owner.
-	doc = frappe.get_doc(
-		{
+	return remaining
+
+
+def _take(key: str):
+	"""Read and delete a single-use secret. Only the caller whose delete succeeds may use it."""
+	try:
+		cached_entry = frappe.cache.get_value(key)
+		removed = frappe.cache.delete(frappe.cache.make_key(key))
+	except Exception:
+		# An unavailable cache is a refusal, not a server error.
+		return None
+	return cached_entry if removed == 1 else None
+
+
+class PressSupportService:
+	"""Coordinates single-scope customer support consents, per-request scope checks and tickets."""
+
+	def __init__(
+		self,
+		*,
+		identity_reader: PressOperatorIdentityReader | None = None,
+		scope_policy: SupportScopePolicy | None = None,
+	) -> None:
+		self._identity_reader = (
+			PressOperatorIdentityReader() if identity_reader is None else identity_reader
+		)
+		self._scope_policy = SupportScopePolicy() if scope_policy is None else scope_policy
+
+	def _resolved_scope(self, doc) -> str | None:
+		try:
+			return self._scope_policy.resolve_record_scope(_record(doc))
+		except (ConsentDenied, TypeError, ValueError):
+			deny()
+		return None
+
+	def validate_support_access(self, doc, method=None) -> None:
+		"""Guard native saves, including saves made with permission bypass flags."""
+		previous = doc.get_doc_before_save()
+		for field in APPROVAL_FIELDS:
+			old = previous.get(field) if previous else None
+			if doc.get(field) not in (old, None, "", 0) or (old and doc.get(field) != old):
+				deny()
+		for field in OPERATOR_FIELDS:
+			if previous is None:
+				if doc.get(field) not in (None, ""):
+					deny()
+			elif doc.get(field) != previous.get(field):
+				deny()
+		try:
+			validate_change(
+				_record(doc),
+				_record(previous) if previous else None,
+				actor=frappe.session.user,
+				customer_owner=_customer_owner(doc.target_team),
+				now=now_datetime(),
+				scope_policy=self._scope_policy,
+			)
+			resolved_scope = self._scope_policy.resolve_record_scope(_record(doc))
+		except (ConsentDenied, TypeError, ValueError):
+			deny()
+			return
+		if resolved_scope is not None:
+			doc.custom_ptr_support_scope = resolved_scope
+		if previous is None:
+			operator_identity = self._identity_reader.resolve_operator(frappe.session.user)
+			doc.custom_ptr_operator_issuer = operator_identity.issuer
+			doc.custom_ptr_operator_subject = operator_identity.subject
+		if previous and previous.status == "Pending" and doc.status == "Accepted":
+			doc.custom_ptr_approved_by = frappe.session.user
+			doc.custom_ptr_approved_at = now_datetime()
+			doc.custom_ptr_consent_version = 1
+
+	def audit_support_access(self, doc, method=None) -> None:
+		"""Write the reason and exact scope in the same transaction as the state change."""
+		old = doc.get_doc_before_save()
+		if old and old.status == doc.status:
+			return
+		self._audit(doc, "consent_" + doc.status.lower())
+
+	def _audit(self, doc, event: str) -> None:
+		# Comment is a native append operation. No session identifier or credential is logged.
+		resolved_scope = self._resolved_scope(doc)
+		doc.add_comment(
+			"Info",
+			text=escape(
+				json.dumps(
+					{
+						"event": event,
+						"consent": doc.name,
+						"actor": frappe.session.user,
+						"reason": doc.reason,
+						"requested_by": doc.requested_by,
+						"requested_team": doc.requested_team,
+						"target_team": doc.target_team,
+						"operator_issuer": doc.get("custom_ptr_operator_issuer"),
+						"operator_subject": doc.get("custom_ptr_operator_subject"),
+						"scope": resolved_scope,
+						"resources": [{"site": row.document_name} for row in doc.resources],
+						"administrator": bool(doc.login_as_administrator),
+						"expires_at": str(doc.access_allowed_till) if doc.access_allowed_till else None,
+					},
+					ensure_ascii=True,
+				)
+			),
+		)
+
+	def request_access(
+		self,
+		site: str,
+		reason: str,
+		administrator: bool = False,
+		scope: str | None = None,
+	) -> dict:
+		"""Create a pending single-scope request. Closed scopes are rejected on the server."""
+		team = _support_user()
+		_name(site)
+		if not isinstance(reason, str):
+			deny()
+		if type(administrator) is not bool:
+			deny()
+		if administrator:
+			# View and follow scopes never combine with or escalate to administrator access.
+			if scope is not None:
+				deny()
+			selected_scope = None
+		else:
+			candidate_scope = SCOPE_VIEW if scope is None else scope
+			try:
+				selected_scope = self._scope_policy.require_enabled_scope(candidate_scope)
+			except ConsentDenied:
+				deny()
+				return {}
+		payload: dict[str, Any] = {
 			"doctype": "Support Access",
 			"status": "Pending",
 			"reason": reason,
@@ -245,174 +308,256 @@ def request_access(site: str, reason: str, administrator: bool = False) -> dict:
 			"site_domains": 0,
 			"site_release_group": 0,
 		}
-	)
-	doc.insert()
-	return {"name": doc.name, "status": doc.status}
+		if selected_scope is not None:
+			payload[SUPPORT_SCOPE_FIELD] = selected_scope
+		doc = frappe.get_doc(payload)
+		doc.insert()
+		reply: dict[str, Any] = {"name": doc.name, "status": doc.status}
+		if selected_scope is not None:
+			reply["scope"] = selected_scope
+		return reply
+
+	def _customer_record(self, name: str):
+		_name(name)
+		doc = frappe.get_doc("Support Access", name, for_update=True)
+		if frappe.session.user == "Guest" or frappe.session.user != _customer_owner(doc.target_team):
+			deny()
+		return doc
+
+	def approve_access(self, name: str, allowed_for: str = "3") -> dict:
+		"""Approve one pending single-scope request as the customer owner, never as its requester."""
+		doc = self._customer_record(name)
+		if doc.status != "Pending":
+			deny()
+		resolved_scope = self._resolved_scope(doc)
+		doc.allowed_for = str(allowed_for)
+		doc.status = "Accepted"
+		doc.save()
+		reply: dict[str, Any] = {
+			"name": doc.name,
+			"status": doc.status,
+			"expires_at": str(doc.access_allowed_till),
+		}
+		if resolved_scope is not None:
+			reply["scope"] = resolved_scope
+		return reply
+
+	def revoke_access(self, name: str) -> dict:
+		"""Revoke an approved grant under the same row lock used by support reads."""
+		doc = self._customer_record(name)
+		if doc.status != "Accepted":
+			deny()
+		resolved_scope = self._resolved_scope(doc)
+		doc.status = "Revoked"
+		doc.save()
+		reply: dict[str, Any] = {"name": doc.name, "status": doc.status}
+		if resolved_scope is not None:
+			reply["scope"] = resolved_scope
+		return reply
+
+	def _checked_grant(
+		self,
+		name: str,
+		*,
+		actor: str,
+		team: str,
+		session_check: bool = False,
+		expected_scope: str | None = None,
+	):
+		"""Recheck one single-scope consent and the site's current owner for this use.
+
+		Reads that return data or issue a credential lock both rows. The per-request tenant check
+		reads committed rows without locks, so a busy support session does not hold Press's Site row.
+		"""
+		_name(name)
+		lock_args = {} if session_check else {"for_update": True}
+		doc = frappe.get_doc("Support Access", name, **lock_args)
+		record = _record(doc)
+		if session_check and record.get("status") == "Revoked":
+			frappe.local.response_headers["X-Support-Consent"] = "revoked"
+			deny()
+		owner = _customer_owner(doc.target_team)
+		if (
+			record.get("custom_ptr_consent_version") != 1
+			or not owner
+			or record.get("custom_ptr_approved_by") != owner
+			or not record.get("custom_ptr_approved_at")
+		):
+			deny()
+		stored_issuer = _clean_claim(record.get("custom_ptr_operator_issuer"))
+		stored_subject = _clean_claim(record.get("custom_ptr_operator_subject"))
+		operator_identity = self._identity_reader.resolve_operator(actor)
+		if (stored_issuer, stored_subject) != (operator_identity.issuer, operator_identity.subject):
+			deny()
+		try:
+			rows = record.get("resources", [])
+			if len(rows) != 1:
+				deny()
+			site = rows[0]["document_name"]
+			grant_scope = self._scope_policy.resolve_record_scope(record)
+			if grant_scope not in ENABLED_SUPPORT_SCOPES:
+				deny()
+			if expected_scope is not None and grant_scope != expected_scope:
+				deny()
+			authorize(
+				record,
+				actor=actor,
+				team=team,
+				site=site,
+				administrator=False,
+				now=now_datetime(),
+				scope=grant_scope,
+				scope_policy=self._scope_policy,
+			)
+		except (ConsentDenied, TypeError, ValueError, KeyError):
+			deny()
+			return None, None, ""
+		# Check current ownership too. A transferred site never inherits its old customer's consent.
+		resource = frappe.get_doc("Site", site, **lock_args)
+		if resource.team != doc.target_team:
+			deny()
+		return doc, resource, str(grant_scope)
+
+	def site_status(self, name: str) -> dict:
+		"""Read the approved site's name and status, with a fresh consent and scope check."""
+		team = _support_user()
+		doc, resource, _grant_scope = self._checked_grant(name, actor=frappe.session.user, team=team)
+		self._audit(doc, "site_status_read")
+		return {"site": resource.name, "status": resource.status}
+
+	def _bound_grant(self, prefix: str, secret, site, *, single_use: bool):
+		try:
+			key = tenant_session.storage_key(prefix, secret)
+			_name(site)
+			record = _take(key) if single_use else frappe.cache.get_value(key)
+			bound = tenant_session.match(record, site=site)
+		except ConsentDenied:
+			deny()
+			return {}, None, None, ""
+		# A requester who left the support role loses every open session at the next check.
+		if SUPPORT_ROLE not in frappe.get_roles(bound["actor"]):
+			deny()
+		doc, resource, grant_scope = self._checked_grant(
+			bound["consent"],
+			actor=bound["actor"],
+			team=bound["team"],
+			session_check=not single_use,
+			expected_scope=bound["scope"],
+		)
+		return bound, doc, resource, grant_scope
+
+	def open_tenant_session(self, name: str) -> dict:
+		"""Issue a single-use ticket bound to the consented site and its single active scope."""
+		team = _support_user()
+		operator_identity = self._identity_reader.resolve_operator(frappe.session.user)
+		keycloak_sid = self._identity_reader.resolve_keycloak_session(operator_identity.link_name)
+		doc, resource, grant_scope = self._checked_grant(name, actor=frappe.session.user, team=team)
+		self._audit(doc, "tenant_session_opened")
+		ticket = tenant_session.new_secret()
+		frappe.cache.set_value(
+			tenant_session.storage_key(tenant_session.TICKET_PREFIX, ticket),
+			tenant_session.binding(
+				consent=doc.name,
+				site=resource.name,
+				actor=frappe.session.user,
+				team=team,
+				keycloak_sid=keycloak_sid,
+				scope=grant_scope,
+			),
+			expires_in_sec=tenant_session.TICKET_SECONDS,
+		)
+		return {
+			"site": resource.name,
+			"scope": grant_scope,
+			"ticket": ticket,
+			"expires_in": tenant_session.TICKET_SECONDS,
+		}
+
+	def redeem_tenant_session(self, ticket: str, site: str) -> dict:
+		"""Exchange a ticket, once, for a session key bound to the consented site and scope."""
+		bound, doc, resource, grant_scope = self._bound_grant(
+			tenant_session.TICKET_PREFIX, ticket, site, single_use=True
+		)
+		session_key = tenant_session.new_secret()
+		remaining = _remaining_seconds(doc)
+		# The key's lifetime only cleans up storage. Every check rereads the consent itself.
+		frappe.cache.set_value(
+			tenant_session.storage_key(tenant_session.SESSION_PREFIX, session_key),
+			bound,
+			expires_in_sec=remaining,
+		)
+		return {
+			"consent": doc.name,
+			"consent_version": int(doc.custom_ptr_consent_version),
+			"scope": grant_scope,
+			"operator_issuer": _clean_claim(doc.custom_ptr_operator_issuer),
+			"operator_subject": _clean_claim(doc.custom_ptr_operator_subject),
+			"keycloak_session_id": _clean_claim(bound["keycloak_sid"]),
+			"site": resource.name,
+			"expires_in": remaining,
+			"session_key": session_key,
+		}
+
+	def check_tenant_session(self, session_key: str, site: str) -> dict:
+		"""Confirm, for one tenant request, that the session's consent and scope remain active."""
+		_bound, doc, _resource, grant_scope = self._bound_grant(
+			tenant_session.SESSION_PREFIX, session_key, site, single_use=False
+		)
+		return {"consent": doc.name, "scope": grant_scope, "expires_in": _remaining_seconds(doc)}
 
 
-def _customer_record(name: str):
-	_name(name)
-	doc = frappe.get_doc("Support Access", name, for_update=True)
-	if frappe.session.user == "Guest" or frappe.session.user != _customer_owner(doc.target_team):
-		deny()
-	return doc
+def _default_support_service() -> PressSupportService:
+	return PressSupportService()
+
+
+def validate_support_access(doc, method=None) -> None:
+	"""Guard native saves, including saves made with permission bypass flags."""
+	_default_support_service().validate_support_access(doc, method=method)
+
+
+def audit_support_access(doc, method=None) -> None:
+	"""Write the reason and exact scope in the same transaction as the state change."""
+	_default_support_service().audit_support_access(doc, method=method)
+
+
+def request_access(
+	site: str,
+	reason: str,
+	administrator: bool = False,
+	scope: str | None = None,
+) -> dict:
+	"""Create a pending request. This does not create a tenant login session."""
+	return _default_support_service().request_access(site, reason, administrator, scope=scope)
 
 
 def approve_access(name: str, allowed_for: str = "3") -> dict:
 	"""Approve one pending request as the customer owner, never as its requester."""
-	doc = _customer_record(name)
-	if doc.status != "Pending":
-		deny()
-	doc.allowed_for = str(allowed_for)
-	doc.status = "Accepted"
-	doc.save()
-	return {"name": doc.name, "status": doc.status, "expires_at": str(doc.access_allowed_till)}
+	return _default_support_service().approve_access(name, allowed_for)
 
 
 def revoke_access(name: str) -> dict:
 	"""Revoke an approved grant under the same row lock used by support reads."""
-	doc = _customer_record(name)
-	if doc.status != "Accepted":
-		deny()
-	doc.status = "Revoked"
-	doc.save()
-	return {"name": doc.name, "status": doc.status}
-
-
-def _checked_grant(name: str, *, actor: str, team: str, session_check: bool = False):
-	"""Recheck one ordinary consent and the site's current owner for this use.
-
-	Reads that return data or issue a credential lock both rows. The per-request tenant check reads
-	committed rows without locks, so a busy support session does not hold Press's Site row.
-	"""
-	_name(name)
-	lock_args = {} if session_check else {"for_update": True}
-	doc = frappe.get_doc("Support Access", name, **lock_args)
-	record = _record(doc)
-	if session_check and record.get("status") == "Revoked":
-		frappe.local.response_headers["X-Support-Consent"] = "revoked"
-		deny()
-	owner = _customer_owner(doc.target_team)
-	if (
-		record.get("custom_ptr_consent_version") != 1
-		or not owner
-		or record.get("custom_ptr_approved_by") != owner
-		or not record.get("custom_ptr_approved_at")
-	):
-		deny()
-	stored_issuer = _clean_claim(record.get("custom_ptr_operator_issuer"))
-	stored_subject = _clean_claim(record.get("custom_ptr_operator_subject"))
-	operator_identity = _operator_reader().resolve_operator(actor)
-	if (stored_issuer, stored_subject) != (operator_identity.issuer, operator_identity.subject):
-		deny()
-	try:
-		rows = record.get("resources", [])
-		if len(rows) != 1:
-			deny()
-		site = rows[0]["document_name"]
-		authorize(record, actor=actor, team=team, site=site, administrator=False, now=now_datetime())
-	except (ConsentDenied, TypeError, ValueError, KeyError):
-		deny()
-	# Check current ownership too. A transferred site never inherits its old customer's consent.
-	resource = frappe.get_doc("Site", site, **lock_args)
-	if resource.team != doc.target_team:
-		deny()
-	return doc, resource
+	return _default_support_service().revoke_access(name)
 
 
 def site_status(name: str) -> dict:
 	"""Read the approved site's name and status, with a fresh consent check and audit."""
-	team = _support_user()
-	doc, resource = _checked_grant(name, actor=frappe.session.user, team=team)
-	_audit(doc, "site_status_read")
-	return {"site": resource.name, "status": resource.status}
-
-
-def _remaining_seconds(doc) -> int:
-	remaining = int((get_datetime(doc.access_allowed_till) - now_datetime()).total_seconds())
-	if remaining <= 0:
-		deny()
-	return remaining
-
-
-def _take(key: str):
-	"""Read and delete a single-use value. Only the caller whose delete succeeds may use it."""
-	try:
-		cached_value = frappe.cache.get_value(key)
-		removed = frappe.cache.delete(frappe.cache.make_key(key))
-	except Exception:
-		# An unavailable cache is a refusal, not a server error.
-		return None
-	return cached_value if removed == 1 else None
-
-
-def _bound_grant(prefix: str, secret, site, *, single_use: bool):
-	try:
-		key = tenant_session.storage_key(prefix, secret)
-		_name(site)
-		record = _take(key) if single_use else frappe.cache.get_value(key)
-		bound = tenant_session.match(record, site=site)
-	except ConsentDenied:
-		deny()
-	# A requester who left the support role loses every open session at the next check.
-	if SUPPORT_ROLE not in frappe.get_roles(bound["actor"]):
-		deny()
-	doc, resource = _checked_grant(
-		bound["consent"], actor=bound["actor"], team=bound["team"], session_check=not single_use
-	)
-	return bound, doc, resource
+	return _default_support_service().site_status(name)
 
 
 def open_tenant_session(name: str) -> dict:
 	"""Issue a single-use ticket for the consented site. The opening and its reason are audited first."""
-	team = _support_user()
-	reader = _operator_reader()
-	operator_identity = reader.resolve_operator(frappe.session.user)
-	keycloak_sid = reader.resolve_keycloak_session(operator_identity.link_name)
-	doc, resource = _checked_grant(name, actor=frappe.session.user, team=team)
-	_audit(doc, "tenant_session_opened")
-	ticket = tenant_session.new_secret()
-	frappe.cache.set_value(
-		tenant_session.storage_key(tenant_session.TICKET_PREFIX, ticket),
-		tenant_session.binding(
-			consent=doc.name,
-			site=resource.name,
-			actor=frappe.session.user,
-			team=team,
-			keycloak_sid=keycloak_sid,
-		),
-		expires_in_sec=tenant_session.TICKET_SECONDS,
-	)
-	return {"site": resource.name, "ticket": ticket, "expires_in": tenant_session.TICKET_SECONDS}
+	return _default_support_service().open_tenant_session(name)
 
 
 def redeem_tenant_session(ticket: str, site: str) -> dict:
 	"""Exchange a ticket, once, for a session key that the named tenant site presents on every request."""
-	bound, doc, resource = _bound_grant(tenant_session.TICKET_PREFIX, ticket, site, single_use=True)
-	session_key = tenant_session.new_secret()
-	remaining = _remaining_seconds(doc)
-	# The key's lifetime only cleans up storage. Every check rereads the consent itself.
-	frappe.cache.set_value(
-		tenant_session.storage_key(tenant_session.SESSION_PREFIX, session_key),
-		bound,
-		expires_in_sec=remaining,
-	)
-	return {
-		"consent": doc.name,
-		"consent_version": int(doc.custom_ptr_consent_version),
-		"operator_issuer": _clean_claim(doc.custom_ptr_operator_issuer),
-		"operator_subject": _clean_claim(doc.custom_ptr_operator_subject),
-		"keycloak_session_id": _clean_claim(bound["keycloak_sid"]),
-		"site": resource.name,
-		"expires_in": remaining,
-		"session_key": session_key,
-	}
+	return _default_support_service().redeem_tenant_session(ticket, site)
 
 
 def check_tenant_session(session_key: str, site: str) -> dict:
 	"""Confirm, for one tenant request, that the session's consent is still approved and unexpired."""
-	_bound, doc, _resource = _bound_grant(tenant_session.SESSION_PREFIX, session_key, site, single_use=False)
-	return {"consent": doc.name, "expires_in": _remaining_seconds(doc)}
+	return _default_support_service().check_tenant_session(session_key, site)
 
 
 def enforce_support_routes(target) -> None:

@@ -1,16 +1,25 @@
 openapi: 3.1.0
 info:
   title: Press TR customer support consent
-  version: 0.1.0
+  version: 0.2.0
   description: >-
-    Local implementation for G-18. All operations require an authenticated Press session.
+    Local implementation for G-18, O-65, SA-27 and SA-42 (CC-P230). All operations require an
+    authenticated Press session unless explicitly marked as private tenant-to-Press checks.
     Cookie requests require Frappe's CSRF token. A tenant support session starts only through
     the three tenant-session routes below (O-65).
-    A separate Administrator request records consent but does not enable native login.
-    The read scope is one site's name and status. Native support routes are closed to
-    identities with the Press Support Agent role, including System Users with that role.
-    A support Website User obtains CSRF through GET /account-deletion using its browser
-    session. The page is private and no-store. Other pages, including /app, remain denied.
+    Support access defines four distinct scopes: "view", "follow", "control" and "impersonate".
+    Each scope requires its own separate customer consent record and its own bounded duration.
+    "view" grants read-only inspection of the consented site's status and approved tenant record
+    snapshot, and never escalates to administrator access.
+    "follow" grants read-only tracking of the consented site's status and approved tenant record
+    activity without screen sharing or live socket connections.
+    "control" and "impersonate" remain closed and every request for them is rejected with HTTP 403.
+    A separate Administrator request records Press consent without a tenant support scope and opens
+    no tenant session.
+    Native support routes are closed to identities with the Press Support Agent role, including
+    System Users with that role.
+    A support Website User obtains CSRF through GET /account-deletion using its browser session.
+    The page is private and no-store. Other pages, including /app, remain denied.
     Native site login remains available to the site's customer team owner and members.
     Administrator SID issuance requires a server worker job context and no HTTP request.
     The edge remains private under O-55; public exposure is not part of this change.
@@ -20,13 +29,16 @@ paths:
   /api/method/press_tr.api.support.request_access:
     post:
       operationId: requestSupportAccess
-      summary: Request customer consent for one site and purpose.
+      summary: Request customer consent for one site, one purpose and one support scope.
       description: >-
-        Requires Press Support Agent. The server binds the requester, team and verified
-        Keycloak operator issuer (iss) and subject (sub) on the Support Access record.
+        Requires Press Support Agent. The server binds the requester, team, single support scope
+        and verified Keycloak operator issuer (iss) and subject (sub) on the Support Access record.
         Creates a Pending native Support Access record and its audit comment.
-        Ordinary and Administrator requests are separate immutable records.
-        SSH and release-group access are excluded.
+        Each consent carries at most one scope ("view" or "follow"); "control" and "impersonate"
+        are closed and rejected with HTTP 403. Combining a tenant support scope with
+        administrator=true is rejected with HTTP 403. Ordinary and Administrator requests are
+        separate immutable records. SSH, release-group access, screen sharing and live connections
+        are excluded.
       requestBody:
         required: true
         content:
@@ -38,26 +50,32 @@ paths:
               properties:
                 site: {type: string, minLength: 1, maxLength: 140}
                 reason: {type: string, minLength: 1, maxLength: 2000}
+                scope:
+                  $ref: '#/components/schemas/SupportScope'
+                  default: view
                 administrator: {type: boolean, default: false}
       responses:
         '200':
-          description: Pending request saved. No access or tenant session is issued.
+          description: Pending single-scope request saved. No access or tenant session is issued.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ConsentResponse'}
-        '403': {description: Guest, missing support role or invalid consent scope.}
+        '403':
+          description: >-
+            Guest, missing support role, closed support scope ("control" or "impersonate"),
+            multi-scope or invalid scope, or administrator privilege combination.
         '404': {description: The site does not exist.}
         '417': {description: Native document validation rejected the request.}
   /api/method/press_tr.api.support.approve_access:
     post:
       operationId: approveSupportAccess
-      summary: Approve one pending request as the customer team owner.
+      summary: Approve one pending single-scope request as the customer team owner.
       description: >-
         The server reads Team.user. The requester and platform Administrator cannot
-        approve for the customer. Approval and expiry are recorded under a row lock.
-        Ordinary access allows 3, 6, 12 or 24 hours. Administrator consent allows
-        only 3 hours and one site with no other permissions. Ordinary consent can open
-        a tenant support session (O-65). Administrator consent opens no tenant session.
+        approve for the customer. Approval, immutable scope and expiry are recorded under a row
+        lock. Each approved scope has its own separate consent record and duration (3, 6, 12 or
+        24 hours for "view" or "follow"). Administrator consent allows only 3 hours and one site
+        with no tenant support scope and opens no tenant session.
       requestBody:
         required: true
         content:
@@ -71,20 +89,20 @@ paths:
                 allowed_for: {type: string, enum: ['3', '6', '12', '24'], default: '3'}
       responses:
         '200':
-          description: Customer consent and expiry saved. No tenant session is issued.
+          description: Customer consent, scope and expiry saved. No tenant session is issued.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ConsentResponse'}
-        '403': {description: Customer authority, state or duration check failed.}
+        '403': {description: "Customer authority, scope, state or duration check failed."}
         '404': {description: The support request does not exist.}
         '417': {description: Native document validation rejected the update.}
   /api/method/press_tr.api.support.revoke_access:
     post:
       operationId: revokeSupportAccess
-      summary: Revoke customer consent for future support reads.
+      summary: Revoke customer consent for future support operations of that scope.
       description: >-
         Only the customer team owner may revoke. This locks the same row as a support read.
-        Reads that start after revocation commits are rejected. An already completed
+        Requests that start after revocation commits are rejected. An already completed
         response cannot be recalled. Expired consent is denied even if its stored status
         remains Accepted. There is no scheduler or periodic cleanup requirement.
       requestBody:
@@ -104,10 +122,11 @@ paths:
       summary: Read only the approved site's name and status and record the reason.
       description: >-
         Requires the exact requester, requester team, customer owner, current site ownership,
-        ordinary consent, server-stamped approval and a future expiry. Old native approvals
-        cannot be reused. Every call locks and reloads consent without a cache. The exact
-        expiry boundary is denied. The same transaction writes an audit comment.
-        An audit failure prevents a response. No configuration, password or SID is returned.
+        an enabled ordinary support scope ("view" or "follow"), server-stamped approval and a
+        future expiry. Old native approvals cannot be reused. Every call locks and reloads
+        consent and its scope without a cache. The exact expiry boundary is denied. The same
+        transaction writes an audit comment. An audit failure prevents a response. No
+        configuration, password or SID is returned.
       requestBody:
         $ref: '#/components/requestBodies/ConsentName'
       responses:
@@ -126,23 +145,24 @@ paths:
                     properties:
                       site: {type: string}
                       status: {type: string}
-        '403': {description: Approval is absent, expired, revoked or out of scope.}
+        '403': {description: "Approval is absent, expired, revoked or out of scope."}
         '404': {description: The support request or site does not exist.}
   /api/method/press_tr.api.support.open_tenant_session:
     post:
       operationId: openTenantSupportSession
-      summary: Issue a single-use ticket for the consented tenant site.
+      summary: Issue a single-use ticket bound to the consented tenant site and single scope.
       description: >-
         Requires Press Support Agent and the same checks as site_status. Administrator
-        consent is refused here. The server binds the operator's verified Keycloak session ID
-        to the single-use ticket. The same transaction writes a tenant_session_opened audit
-        comment with the reason. An audit failure issues no ticket. The ticket lives for
-        60 seconds and Press stores only its SHA-256 digest.
+        consent and closed scopes ("control" and "impersonate") are refused here. The server
+        binds the operator's verified Keycloak session ID and the consent's single active scope
+        ("view" or "follow") to the single-use ticket. The same transaction writes a
+        tenant_session_opened audit comment with the reason and scope. An audit failure issues
+        no ticket. The ticket lives for 60 seconds and Press stores only its SHA-256 digest.
       requestBody:
         $ref: '#/components/requestBodies/ConsentName'
       responses:
         '200':
-          description: Ticket issued for one site.
+          description: Ticket issued for one site and one enabled support scope.
           content:
             application/json:
               schema:
@@ -152,20 +172,22 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [site, ticket, expires_in]
+                    required: [site, scope, ticket, expires_in]
                     properties:
                       site: {type: string}
+                      scope: {$ref: '#/components/schemas/ActiveSupportScope'}
                       ticket: {type: string}
                       expires_in: {type: integer, const: 60}
-        '403': {description: Approval is absent, expired, revoked, administrative or out of scope.}
+        '403': {description: "Approval is absent, expired, revoked, administrative or out of scope."}
   /api/method/press_tr.api.support.redeem_tenant_session:
     post:
       operationId: redeemTenantSupportTicket
-      summary: Exchange a ticket once for a session key bound to the same site.
+      summary: Exchange a ticket once for a session key bound to the same site and scope.
       description: >-
         Called by the tenant site over the private network. No Press session is used.
-        The ticket is deleted atomically, so only one caller can use it. The site must
-        match the ticket. Consent, requester role and site ownership are checked again.
+        The ticket is deleted atomically, so only one caller can use it. The site and active
+        support scope must match the ticket and the committed consent record. Consent, scope,
+        requester role and site ownership are checked again.
       security: []
       requestBody:
         required: true
@@ -180,7 +202,7 @@ paths:
                 site: {type: string, minLength: 1, maxLength: 140}
       responses:
         '200':
-          description: Session key issued. Its lifetime never exceeds the consent.
+          description: Session key issued for one active scope. Its lifetime never exceeds that consent.
           content:
             application/json:
               schema:
@@ -193,6 +215,7 @@ paths:
                     required:
                       - consent
                       - consent_version
+                      - scope
                       - operator_issuer
                       - operator_subject
                       - keycloak_session_id
@@ -202,22 +225,24 @@ paths:
                     properties:
                       consent: {type: string}
                       consent_version: {type: integer, minimum: 1}
+                      scope: {$ref: '#/components/schemas/ActiveSupportScope'}
                       operator_issuer: {type: string, minLength: 1}
                       operator_subject: {type: string, minLength: 1}
                       keycloak_session_id: {type: string, minLength: 1}
                       site: {type: string}
                       expires_in: {type: integer, minimum: 1}
                       session_key: {type: string}
-        '403': {description: Unknown, used or foreign ticket, or consent no longer valid.}
+        '403': {description: "Unknown, used or foreign ticket, closed scope, or consent no longer valid."}
   /api/method/press_tr.api.support.check_tenant_session:
     post:
       operationId: checkTenantSupportSession
-      summary: Recheck the consent behind one tenant support request.
+      summary: Recheck the consent and scope behind one tenant support request.
       description: >-
-        Called by the tenant site for every request of its support user. Consent, expiry,
-        revocation, requester role and current site ownership are read again from committed
-        rows without row locks, so a busy session does not hold the Site row. Any refusal
-        ends the tenant session.
+        Called by the tenant site for every request of its support user. Consent, active scope,
+        expiry, revocation, requester role and current site ownership are read again from
+        committed rows without row locks, so a busy session does not hold the Site row. The
+        tenant server enforces the returned single active scope ("view" or "follow") on every
+        request. Any refusal, expiry or scope mismatch ends the tenant session.
       security: []
       requestBody:
         required: true
@@ -232,7 +257,7 @@ paths:
                 site: {type: string, minLength: 1, maxLength: 140}
       responses:
         '200':
-          description: The consent still holds.
+          description: The consent and its single active scope still hold.
           content:
             application/json:
               schema:
@@ -242,11 +267,12 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [consent, expires_in]
+                    required: [consent, scope, expires_in]
                     properties:
                       consent: {type: string}
+                      scope: {$ref: '#/components/schemas/ActiveSupportScope'}
                       expires_in: {type: integer, minimum: 1}
-        '403': {description: The session ended or the consent no longer holds.}
+        '403': {description: "The session ended, the scope is not valid or the consent no longer holds."}
         '429':
           description: >-
             More than 1200 checks in 60 seconds from one address for one site. The counter is
@@ -270,14 +296,32 @@ components:
             properties:
               name: {type: string, minLength: 1, maxLength: 140}
   schemas:
+    SupportScope:
+      type: string
+      enum: [view, follow, control, impersonate]
+      description: >-
+        Four distinct support access scopes (SA-42, CC-P230). Each consent grants at most one
+        scope with its own customer approval and bounded duration. "view" allows read-only
+        inspection of the approved record snapshot and never grants administrator access.
+        "follow" allows read-only tracking of the approved record's activity without screen
+        sharing or live socket connections. "control" and "impersonate" remain closed and are
+        rejected on the server with HTTP 403.
+    ActiveSupportScope:
+      type: string
+      enum: [view, follow]
+      description: >-
+        Support scopes enabled on the server. "control" and "impersonate" are never issued or
+        accepted on an active consent or tenant support session.
     ConsentResponse:
       type: object
       required: [message]
       properties:
         message:
           type: object
+          additionalProperties: false
           required: [name, status]
           properties:
             name: {type: string}
             status: {type: string, enum: [Pending, Accepted, Revoked]}
+            scope: {$ref: '#/components/schemas/ActiveSupportScope'}
             expires_at: {type: string, description: Frappe site-local datetime.}
