@@ -47,11 +47,19 @@ set -eu
 printf '%s\n' "$*" >>"$FAKE_RCLONE_LOG"
 command="$1"
 shift
+one_way=0
 [[ "${1:-}" != --immutable ]] || shift
+[[ "${1:-}" != --one-way ]] || { one_way=1; shift; }
 target="$FAKE_OFFSITE/${2#offsite:}"
 case "$command" in
 copy) mkdir -p "$target" && cp -R "$1/." "$target/" ;;
-check) diff -r "$1" "$target" ;;
+check)
+    if [[ "$one_way" == 1 ]]; then
+        (cd "$1" && find . -type f -exec cmp {} "$target/{}" \; 2>&1) | { ! grep .; }
+    else
+        diff -r "$1" "$target"
+    fi
+    ;;
 *) exit 2 ;;
 esac
 """
@@ -152,10 +160,12 @@ class CcP182IdentityBackupEncryption(unittest.TestCase):
         backup = self.backup()
 
         names = sorted(path.name for path in backup.iterdir())
-        self.assertEqual(names, ["SHA256SUMS", "identity-sync.sqlite3.gpg", "keycloak.dump.gpg", "release-id"])
+        self.assertEqual(names, ["SHA256SUMS", "created-at", "identity-sync.sqlite3.gpg", "keycloak.dump.gpg", "release-id"])
         offsite = self.offsite / "bucket" / "prod" / backup.name
         self.assertEqual(sorted(path.name for path in offsite.iterdir()), names)
-        self.assertEqual(self.rclone_log.read_text().split()[0::4], ["copy", "check"])
+        # The second pair is the encrypted deletion ledger in its own folder (CC-P187).
+        commands = [line.split()[0] for line in self.rclone_log.read_text().splitlines()]
+        self.assertEqual(commands, ["copy", "check", "copy", "check"])
         # The data that went offsite opens only with the trial key and holds the identity data.
         for name, plain in (("keycloak.dump.gpg", KEYCLOAK_DATA), ("identity-sync.sqlite3.gpg", SYNC_DATA)):
             opened = self.gpg("--decrypt", str(offsite / name))
@@ -163,7 +173,7 @@ class CcP182IdentityBackupEncryption(unittest.TestCase):
             self.assertEqual(opened.stdout, plain.decode())
         # SHA256SUMS lists the encrypted files, and they pass the check.
         listed = sorted(line.split()[1] for line in (backup / "SHA256SUMS").read_text().splitlines())
-        self.assertEqual(listed, ["./identity-sync.sqlite3.gpg", "./keycloak.dump.gpg", "./release-id"])
+        self.assertEqual(listed, ["./created-at", "./identity-sync.sqlite3.gpg", "./keycloak.dump.gpg", "./release-id"])
         for line in (offsite / "SHA256SUMS").read_text().splitlines():
             digest, name = line.split()
             self.assertEqual(hashlib.sha256((offsite / name).read_bytes()).hexdigest(), digest, name)

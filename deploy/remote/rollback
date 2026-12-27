@@ -10,6 +10,11 @@
 #                   undone first; without one, the current release goes back to the previous one.
 # --restore-backup  Backend only. Restore the backup taken right before the undone release.
 #                   Without a backup nothing is stopped or restored and the script fails.
+#                   After a first rollback without it (CC-P192), no release is pending any more.
+#                   Then the backup of the release in the "failed" link comes back, into the
+#                   release that the first rollback returned to. That rollback wrote the name of
+#                   this release to "returned-to" in the failed release folder. When another
+#                   release runs now, the script stops before anything is stopped or restored.
 #
 # A pending backend release is undone by the phase it reached (remote/apply):
 #   preparing, pulling    the old release still runs untouched: nothing to do
@@ -94,6 +99,9 @@ if [[ -n "$failed_id" ]]; then
     fi
 elif [[ -n "$pending_id" ]]; then
     undo=pending
+elif [[ "$restore" == 1 && -f "$base/releases/$(name_of "$base/backend-failed" || true)/returned-to" ]]; then
+    # CC-P192: a first rollback already undid the failed release; now its backup comes back.
+    undo=failed
 else
     undo=current
 fi
@@ -121,6 +129,15 @@ if [[ "$undo" == pending ]]; then
     *) fail "release $pending_id is in an unknown phase: $reached" ;;
     esac
     [[ -n "$current_id" ]] || fail "$env has no release to return to"
+    target="$base/releases/$current_id"
+elif [[ "$undo" == failed ]]; then
+    failed="$base/releases/$(name_of "$base/backend-failed")"
+    returned_to="$(cat "$failed/returned-to")"
+    [[ ! -e "$failed/backup-restored" ]] ||
+        fail "the backup of release $(basename "$failed") was restored before; nothing was stopped or restored"
+    [[ -n "$current_id" && "$current_id" == "$returned_to" ]] ||
+        fail "release ${current_id:-none} runs in $env, not $returned_to that the rollback of" \
+            "$(basename "$failed") returned to; nothing was stopped or restored, a person decides"
     target="$base/releases/$current_id"
 else
     [[ -n "$current_id" ]] || fail "$env has no backend release"
@@ -150,7 +167,9 @@ if tenantless "$failed"; then failed_mode=tenantless; else failed_mode=full; fi
 [[ "$mode" == "$failed_mode" ]] || fail "release $(basename "$failed") is $failed_mode and" \
     "$(basename "$target") is $mode; a person decides (docs/dagitim/ortamlar.md)"
 if [[ "$restore" == 1 ]]; then
-    stack "$failed" down --remove-orphans
+    # The running release goes down: the failed one, or the target after a first rollback.
+    if [[ "$undo" == failed ]]; then running="$target"; else running="$failed"; fi
+    stack "$running" down --remove-orphans
     "$target/bin/restore" "$env" "$target" "$backup"
 fi
 stack "$target" up --detach --wait --wait-timeout 600 --remove-orphans
@@ -164,6 +183,11 @@ if [[ "$undo" == current ]]; then
     rm -f "$base/backend-previous"
 fi
 rm -f "$base/backend-pending" "$base/health/backend.json"
+# A later "rollback --restore-backup" finds the backup of the failed release by this record.
+printf '%s\n' "$(basename "$target")" >"$failed/returned-to"
+if [[ "$restore" == 1 ]]; then
+    printf '%s\n' "$backup" >"$failed/backup-restored"
+fi
 printf 'rolled-back\n' >"$failed/phase"
 printf 'rolled-back %s\n' "$(basename "$failed")" >"$base/phase"
 say "backend of $env is back on $(basename "$target")"

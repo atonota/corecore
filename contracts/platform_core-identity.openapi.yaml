@@ -1349,12 +1349,249 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
-          description: The request has no session. The `exc_type` value is `PermissionError`.
+          description: The request has no session, or the account is below the digital consent age and awaits parental consent (`ParentalConsentRequired`). The `exc_type` value is `PermissionError` or `ParentalConsentRequired`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.privacy.submit_age_consent:
+    post:
+      tags: [login]
+      operationId: submitAgeConsent
+      summary: Evaluates the signed-in user's age against the country's digital consent age and requests guardian approval if needed.
+      description: |
+        The source is work item CC-P325. Evaluates the submitted `age` against the digital consent age configured for `country` (falling back to the user or tenant country, and then the platform default when the country has no rule).
+        Date of birth (`birth_date`, `date_of_birth`, `dob`) and `user` parameters are refused with 400 (`InvalidInput`). Neither date of birth nor numeric age is stored; only `age_class` (`minor` or `adult`) is stored.
+        When `age_class` is `minor` and no verified `PLT Parental Consent` record exists, the account enters `pending_parental_consent` and features that process personal data remain closed. If `guardian_email` is supplied, a single-use confirmation link is sent to that guardian address.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [age]
+              additionalProperties: false
+              properties:
+                age: {type: integer, minimum: 0, maximum: 130}
+                country: {type: string}
+                guardian_email: {type: string, format: email}
+      responses:
+        "200":
+          description: Age class is stored and guardian verification status is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required:
+                      - age_class
+                      - country
+                      - minimum_age
+                      - rule_source
+                      - consent_status
+                      - requires_parental_consent
+                      - personal_data_processing_allowed
+                      - verification_sent
+                    additionalProperties: false
+                    properties:
+                      age_class: {type: string, enum: [minor, adult]}
+                      country: {type: string}
+                      minimum_age: {type: integer, minimum: 1}
+                      rule_source: {type: string, enum: [country, platform_default]}
+                      consent_status: {type: string, enum: [not_required, pending_parental_consent, approved]}
+                      requires_parental_consent: {type: boolean}
+                      personal_data_processing_allowed: {type: boolean}
+                      verification_sent: {type: boolean}
+                      parental_consent_id: {type: [string, "null"]}
+        "400":
+          description: Invalid age, invalid guardian e-mail, self guardian e-mail or forbidden field such as date of birth.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The request has no session.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.privacy.get_parental_consent_status:
+    get:
+      tags: [login]
+      operationId: getParentalConsentStatus
+      summary: Reads the signed-in user's stored age class and parental consent status.
+      description: |
+        The source is work item CC-P325. Returns the stored age class (`minor`, `adult` or `null` when unset), parental consent status and whether features that process personal data are open for the session user. Takes no parameters.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: Stored parental consent status for the signed-in user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required:
+                      - age_class
+                      - consent_status
+                      - requires_parental_consent
+                      - personal_data_processing_allowed
+                      - parental_consent_id
+                    additionalProperties: false
+                    properties:
+                      age_class: {type: [string, "null"], enum: [minor, adult, null]}
+                      consent_status: {type: string, enum: [unclassified, not_required, pending_parental_consent, approved]}
+                      requires_parental_consent: {type: boolean}
+                      personal_data_processing_allowed: {type: boolean}
+                      parental_consent_id: {type: [string, "null"]}
+        "400":
+          description: Unknown parameter supplied.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The request has no session.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.privacy.confirm_parental_consent:
+    get:
+      tags: [login]
+      operationId: confirmParentalConsentGet
+      summary: Verifies the guardian confirmation link and records parental consent.
+      description: |
+        The source is work item CC-P325. The guardian opens the link mailed to the guardian e-mail address. Verifies the single-use token, writes a separate append-only `PLT Parental Consent` record (`contracts/parental_consent.schema.json`), marks the user's status as `approved` and opens features that process personal data.
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 32
+            maxLength: 128
+      responses:
+        "200":
+          description: Parental consent is recorded and personal data features are opened.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required:
+                      - consent_id
+                      - age_class
+                      - consent_status
+                      - verified_via
+                      - approved_at
+                      - personal_data_processing_allowed
+                    additionalProperties: false
+                    properties:
+                      consent_id: {type: string, minLength: 1}
+                      age_class: {type: string, enum: [minor]}
+                      consent_status: {type: string, enum: [approved]}
+                      verified_via: {type: string, enum: [guardian_email]}
+                      approved_at: {type: string, format: date-time}
+                      personal_data_processing_allowed: {type: boolean}
+        "400":
+          description: Missing, malformed or unknown parameter.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "404":
+          description: Unknown or already-used confirmation token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "410":
+          description: Expired confirmation token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+    post:
+      tags: [login]
+      operationId: confirmParentalConsentPost
+      summary: Verifies the guardian confirmation token via POST and records parental consent.
+      description: |
+        The source is work item CC-P325. Accepts the same single-use guardian token in a JSON body, writes a separate append-only `PLT Parental Consent` record and opens features that process personal data.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              additionalProperties: false
+              properties:
+                token: {type: string, minLength: 32, maxLength: 128}
+      responses:
+        "200":
+          description: Parental consent is recorded and personal data features are opened.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required:
+                      - consent_id
+                      - age_class
+                      - consent_status
+                      - verified_via
+                      - approved_at
+                      - personal_data_processing_allowed
+                    additionalProperties: false
+                    properties:
+                      consent_id: {type: string, minLength: 1}
+                      age_class: {type: string, enum: [minor]}
+                      consent_status: {type: string, enum: [approved]}
+                      verified_via: {type: string, enum: [guardian_email]}
+                      approved_at: {type: string, format: date-time}
+                      personal_data_processing_allowed: {type: boolean}
+        "400":
+          description: Missing, malformed or unknown parameter.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "404":
+          description: Unknown or already-used confirmation token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "410":
+          description: Expired confirmation token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           $ref: "#/components/responses/IstekSiniri"
 

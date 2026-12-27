@@ -198,13 +198,13 @@ def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool 
 		try:
 			frappe.cache.delete_value(_session_key(sid))
 		except Exception:
-			frappe.log_error(title="Session activity key cleanup failed")
+			frappe.log_error(title=frappe._("Session activity key cleanup failed", context="platform_core.identity"))
 		try:
 			from platform_core.identity import impersonation
 
 			impersonation.FrappeImpersonationSessionGateway().forget_closed_session(sid)
 		except Exception:
-			frappe.log_error(title="Support session key cleanup failed")
+			frappe.log_error(title=frappe._("Support session key cleanup failed", context="platform_core.identity"))
 	if forget_bootstrap:
 		forget_user_cache(user)
 
@@ -215,7 +215,7 @@ def forget_user_cache(user: str | None) -> None:
 		try:
 			forget_user_bootstrap(user)
 		except Exception:
-			frappe.log_error(title="Session bootstrap cache cleanup failed")
+			frappe.log_error(title=frappe._("Session bootstrap cache cleanup failed", context="platform_core.identity"))
 
 
 def _fresh_sign_in_key(user: str) -> str:

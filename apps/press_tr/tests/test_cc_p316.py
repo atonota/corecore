@@ -264,7 +264,7 @@ class CCP316ContractTest(unittest.TestCase):
 
 		for check_name in (
 			"test_every_entry_has_name_purpose_and_places",
-			"test_backend_message_exists_in_every_open_language",
+			"test_backend_message_exists_in_every_translated_language",
 		):
 			with self.subTest(contract_check=check_name):
 				outcome = self._run_case(self.locale_contract.CriticalMessagesTest(check_name))
@@ -306,7 +306,7 @@ class CCP316ContractTest(unittest.TestCase):
 				):
 					outcome = self._run_case(
 						self.locale_contract.CriticalMessagesTest(
-							"test_backend_message_exists_in_every_open_language"
+							"test_backend_message_exists_in_every_translated_language"
 						)
 					)
 				self.assertFalse(outcome.wasSuccessful(), f"Contract test should fail when {required_key} misses tr")
@@ -341,7 +341,7 @@ class CCP316ContractTest(unittest.TestCase):
 			sandbox_critical.write_text(json.dumps(only_announcements), encoding="utf-8")
 			sandbox_locales = sandbox_root / "locales.json"
 			locales_payload = json.loads((CONTRACTS_DIR / "locales.json").read_text(encoding="utf-8"))
-			locales_payload["open_languages"] = ["en", "tr", "fr"]
+			locales_payload["translated_languages"] = ["en", "tr", "fr"]
 			sandbox_locales.write_text(json.dumps(locales_payload), encoding="utf-8")
 
 			with (
@@ -351,7 +351,7 @@ class CCP316ContractTest(unittest.TestCase):
 			):
 				outcome = self._run_case(
 					self.locale_contract.CriticalMessagesTest(
-						"test_backend_message_exists_in_every_open_language"
+						"test_backend_message_exists_in_every_translated_language"
 					)
 				)
 			self.assertFalse(outcome.wasSuccessful(), "Opening fr without translations must fail contract test")

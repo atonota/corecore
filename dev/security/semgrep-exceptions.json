@@ -50,6 +50,7 @@
     "apps/press_tr/press_tr/press_identity/trial_signup.py",
     "apps/press_tr/press_tr/pricing.py",
     "apps/press_tr/press_tr/renewal.py",
+    "apps/press_tr/press_tr/revenue_schedule.py",
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/support/__init__.py",
     "apps/press_tr/press_tr/support/policy.py",
@@ -62,8 +63,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "ad43fd3d31dd9eb1d7822d989b91035da4b2e24d87c9b2c9be7d59406fe6cca7",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. Bu özet insan onayını bekler.",
+  "sha256": "cc14968e86d84ac94c0ef3b7a0955e61d44dd1ae87ca258d9470c2fc48f01068",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -499,6 +500,18 @@
     },
     {
       "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/revenue_schedule.py",
+      "line": 242,
+      "reason": "No role may create PTR Revenue Line records. Only the System Manager revenue export and the Administrator bench command write them (CC-P350)."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/revenue_schedule.py",
+      "line": 318,
+      "reason": "Requires the System Manager role before building and exporting the revenue table (CC-P350)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/site_setup.py",
       "line": 116,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
@@ -507,8 +520,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "303af22a338e44118b3f744d1827d9d3d165388c51177518067dd637f7d00e34",
-      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. Bu özet insan onayını bekler.",
+      "sha256": "de0fdda8d7397d5fe2adecf3d108132d64ed897cf9599d469872ea4b94293d7f",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -569,6 +582,24 @@
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
           "line": 621,
           "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/term_overrides.py",
+          "line": 184,
+          "reason": "Saves one Translation record after require_manager, the critical message check and the text checks; Tenant Admin has no Translation permission, and guard_translation runs on save (CC-P304)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/term_overrides.py",
+          "line": 188,
+          "reason": "Deletes a duplicate Translation record with the same language, source text and context as the record saved above, after require_manager (CC-P304)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/term_overrides.py",
+          "line": 205,
+          "reason": "Deletes the Translation records of one language, source text and context after require_manager and the text checks (CC-P304)."
         },
         {
           "rule": "frappe-ignore-permissions",
@@ -677,6 +708,24 @@
           "path": "apps/platform_core/platform_core/api/customization.py",
           "line": 42,
           "reason": "Calls workspace_layout.reset_workspace_layout; _require_open_page runs require_manager first and refuses developer mode, private workspaces and workspaces of the operator."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/customization.py",
+          "line": 48,
+          "reason": "Calls term_overrides.list_term_overrides, whose first step require_manager allows only System Manager, Administrator and Tenant Admin; the language must be enabled and at most 200 records are read (CC-P304)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/customization.py",
+          "line": 54,
+          "reason": "Calls term_overrides.set_term_override, whose first step require_manager allows only System Manager, Administrator and Tenant Admin; a critical message of contracts/critical_messages.json is refused with 422 before the write (CC-P304)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/customization.py",
+          "line": 65,
+          "reason": "Calls term_overrides.remove_term_override, whose first step require_manager allows only System Manager, Administrator and Tenant Admin; only Translation records of the given key are deleted (CC-P304)."
         },
         {
           "rule": "frappe-missing-permission",
@@ -824,6 +873,24 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/config/market_languages.py",
+          "line": 87,
+          "reason": "Install and migrate step, not a request path (CC-P334). Inserts only a missing Frappe Language record of a market locale from the fixed table in config/locale_formats.json. The Language DocType grants write only to System Manager, so the setup skips the role check."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/config/market_languages.py",
+          "line": 100,
+          "reason": "Install and migrate step, not a request path (CC-P334). Saves an existing market Language record only to fill empty format fields from the fixed table, and to enable it on the first run of the site. A value an administrator set is never overwritten."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/country_check.py",
+          "line": 143,
+          "reason": "CC-P329. review_purchase opens one PLT Country Review for the purchase that create_in_open_market has just inserted after the market gate. The record holds only the purchase link and three country codes from the server side comparison; no caller value chooses its doctype or name. The buyer gets no permission on this internal review record; only System Manager reads and closes it."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/atonota/decision_api.py",
           "line": 115,
           "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105. Re-reviewed on 29 November 2026 (AJA-2208): the G-166 plan gate moved this call from line 105 to line 114, where the matched call starts; the call is unchanged. Re-reviewed on 30 November 2026 (AJA-4043): main was merged again; the call still starts on line 114 and is unchanged."
@@ -873,19 +940,19 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 113,
+          "line": 118,
           "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a PLT Terms Version from two trimmed text values, and returns the old record when the version exists. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
-          "line": 139,
+          "line": 144,
           "reason": "accept is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a new PLT Terms Acceptance after it checks the subject, the shown language and that the version is a published PLT Terms Version. The DocType grants only read to System Manager and the record is append-only, so the insert must skip the role check. An endpoint that calls it later must take the user from the session."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 263,
+          "line": 264,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer), a check that the chosen Role Profiles hold no protected or desk role (G-98) and a check that a “Tenant Admin” gives only rights the admin holds (CC-203). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {
@@ -1015,6 +1082,7 @@
         "apps/platform_core/platform_core/access/service_keys.py",
         "apps/platform_core/platform_core/access/subject.py",
         "apps/platform_core/platform_core/access/tenant_admin.py",
+        "apps/platform_core/platform_core/access/term_overrides.py",
         "apps/platform_core/platform_core/access/upload_scan.py",
         "apps/platform_core/platform_core/access/workspace_layout.py",
         "apps/platform_core/platform_core/api/access.py",
@@ -1028,6 +1096,8 @@
         "apps/platform_core/platform_core/api/test_reseller.py",
         "apps/platform_core/platform_core/api/test_tour.py",
         "apps/platform_core/platform_core/api/webhooks.py",
+        "apps/platform_core/platform_core/config/market_languages.py",
+        "apps/platform_core/platform_core/country_check.py",
         "apps/platform_core/platform_core/hooks.py",
         "apps/platform_core/platform_core/identity/atonota/decision_api.py",
         "apps/platform_core/platform_core/identity/atonota/verification_api.py",

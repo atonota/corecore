@@ -125,6 +125,8 @@ ADMIN_METHOD = (
 	"press_tr.pricing.create_price_revision",
 	# CC-P337: a System Manager fetches today's ECB rates by hand.
 	"press_tr.ecb_rates.refresh_rates",
+	# CC-P350: a System Manager builds and exports the monthly revenue table by hand.
+	"press_tr.revenue_schedule.export_revenue_schedule",
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 # Methods for a signed-in customer. Each one checks its own caller.

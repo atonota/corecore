@@ -93,11 +93,12 @@ class TranslationContractTest(unittest.TestCase):
 						NAMED_PLACEHOLDER.findall(translated),
 					)
 
-	def test_critical_announcement_templates_exist_in_every_open_language(self):
+	def test_critical_announcement_templates_exist_in_every_translated_language(self):
 		if not (CRITICAL_MESSAGES.is_file() and LOCALES_CONTRACT.is_file()):
 			return
 		critical_entries = json.loads(CRITICAL_MESSAGES.read_text(encoding="utf-8"))["messages"]
-		languages = json.loads(LOCALES_CONTRACT.read_text(encoding="utf-8"))["open_languages"]
+		# The other open languages fall back to English (CC-P334).
+		languages = json.loads(LOCALES_CONTRACT.read_text(encoding="utf-8"))["translated_languages"]
 		for message in critical_entries:
 			for place in message["used_in"]:
 				if place["surface"] != "backend" or place["app"] != "apps/press_tr/press_tr":

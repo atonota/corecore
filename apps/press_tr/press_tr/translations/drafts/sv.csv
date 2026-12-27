@@ -417,12 +417,7 @@ Requires System Manager and Site Plan create permission. Creates a disabled succ
 The new Site Plan name.,Den nya webbplatsplanens namn.,press_tr.openapi,needs_review
 The caller cannot create a price revision.,Anroparen kan inte skapa en prisrevision.,press_tr.openapi,needs_review
 "Invalid plan name, price, or effective date, or a subscriber team has no email address.","Ogiltigt plannamn, pris eller ikraftträdandedatum, eller så saknar ett prenumerantteam e-postadress.",press_tr.openapi,needs_review
-List the panel site plans with Turkish lira prices.,Lista panelens webbplatsplaner med priser i turkiska lira.,press_tr.openapi,needs_review
-Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,Omsluter Press-funktionen press.api.site.get_site_plans. Kroken override_whitelisted_methods dirigerar Press-adressen i x-frappe-original till den här funktionen. Varje plan får valutan TRY och värdet price_try från sin webbplatsplan. Press avgör vem som får anropa originalfunktionen. Den här slutpunkten lägger inte till någon åtkomstregel och ändrar ingen post.,press_tr.openapi,needs_review
-The Press plan list with Turkish lira prices.,Press planlista med priser i turkiska lira.,press_tr.openapi,needs_review
-List the panel site plans with Turkish lira prices by POST.,Lista panelens webbplatsplaner med priser i turkiska lira via POST.,press_tr.openapi,needs_review
 Same response as the GET operation. Press clients may call the original address by POST.,Samma svar som GET-operationen. Press-klienter får anropa originaladressen via POST.,press_tr.openapi,needs_review
-The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Press planlista med priser i turkiska lira. Formen är densamma som GET-svaret.,press_tr.openapi,needs_review
 The caller is not signed in to Press.,Anroparen är inte inloggad i Press.,press_tr.openapi,needs_review
 The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,Värdet för {0} börjar med ett --tecken. Säkerhetskopieringsverktyget läser ett sådant värde som ett alternativ. Generera en ny nyckel.,press_tr,needs_review
 You cannot open this page,Du kan inte öppna den här sidan,press_tr,needs_review

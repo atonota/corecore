@@ -36,6 +36,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/consent_preference.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/data_protection.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/parental_consent.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
@@ -47,6 +48,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-work-calendar.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-closed-language.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-membership-retention.openapi.yaml` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |
@@ -460,10 +462,11 @@ Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şö
 5. Sistem. Değer site ayarındaki `default_language` anahtarındadır.
 6. Hiçbir katmanda dil yoksa sunucu `en-GB` yazar.
 
-Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `de-AT` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
+Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
 
 - `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
 - Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
+- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `de-CH` için tarih `dd.mm.yyyy`, sayı `#'###.##` olur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 
@@ -1173,6 +1176,12 @@ Parça metni yalnız iş sürerken tutulur. Bekleyen metin için iki süre sın�
 - Bağlantı denetimi ücretli bir çağrıdır. Bu yüzden ücretli işaretini taşır.
 - Mesaj içeriği varsayılan olarak günlüğe yazılmaz.
 - Yol kaydının veri kısıtı, model çağrısından önce veri seçimini ve maskelemeyi ister (G-90).
+- Maske desenleri ülke başına bir kayıtta durur (CC-P322). Kod `platform_core.privacy.masking` modülündedir.
+- Hazır kayıtlar Türkiye, genel IBAN, Brezilya CPF ve Hindistan Aadhaar desenleridir. Genel IBAN mod-97 sağlamasıyla denetlenir.
+- CPF ve Aadhaar kendi sağlama rakamıyla denetlenir. Sağlaması tutmayan sayı maskelenmez.
+- Kurulu bir uygulama `pii_country_patterns` kancasıyla yeni desen ekleyebilir. Kanca, `CountryPatterns` kayıtları dönen işlevin yolunu verir.
+- Kanca yalnız desen ekler. Hazır desenler her zaman önce çalışır. Aynı ülkede aynı adı taşıyan yeni desen yok sayılır.
+- Kancadan gelen desenler ülke, ad ve ifadeye göre sıralanır. Böylece aynı girdi her zaman aynı çıktıyı verir.
 - Dış sağlayıcıya giden içerik her zaman maskelenir. Yolun veri kısıtını “AI Manager” rolü seçer. Kısıt `masked` ise maskelenmiş içerik dış sağlayıcıya gidebilir. Ayrıca içerik bazında ön onay istenmez.
 - Aracı belirteci model ucunda geçmez. Aracı modele `ai` katmanı üzerinden ulaşır. Bu katman `platform_core.model_gateway.api.complete` işlevini çağırır. Böylece belirtecin biçimi tek yerde, `ai` modülünde kalır.
 - `model_gateway` modülünün açık çağrı işlevi arka plan işinde de çalışır. İşlev o anki kullanıcının yetkisini denetler. Misafir kullanıcı çağıramaz.
@@ -1558,7 +1567,8 @@ Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
 
-- Açık diller yalnız `contracts/locales.json` dosyasında durur. Şimdilik `en` ve `tr` açıktır. Başka dosyalar listeyi kopyalamaz.
+- Açık diller yalnız `contracts/locales.json` dosyasında durur. Başka dosyalar listeyi kopyalamaz.
+- Açık diller `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es` dilleridir (CC-P334). Tam çevrilmiş diller yalnız `en` ve `tr` dilleridir.
 - Kritik iletiler `contracts/critical_messages.json` dosyasındadır. Backend, Keycloak ve arayüz aynı listeyi okur.
 - Bildirim dili şu sırayla seçilir: alıcının dili, kiracının dili, `en-GB`.
 - Koşul kabulü yeni bir kayıttır. Kayıt koşulun sürümünü ve gösterilen dili taşır.

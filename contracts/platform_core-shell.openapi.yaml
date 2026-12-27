@@ -615,6 +615,17 @@
                       "logo_url": "/files/tenant-logo.png",
                       "primary_color": "#0a7d5a"
                     },
+                    "terms": {
+                      "language": "tr",
+                      "version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "overrides": [
+                        {
+                          "source_text": "Customer",
+                          "context": null,
+                          "translated_text": "Hasta"
+                        }
+                      ]
+                    },
                     "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                     "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                   }
@@ -1809,7 +1820,8 @@
           "perm_version",
           "formatting",
           "languages",
-          "branding"
+          "branding",
+          "terms"
         ],
         "properties": {
           "user": {
@@ -1860,6 +1872,9 @@
           },
           "branding": {
             "$ref": "#/components/schemas/Branding"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms"
           },
           "truncated": {
             "type": "boolean",
@@ -2536,7 +2551,7 @@
           },
           "number_format": {
             "type": "string",
-            "description": "Site number formatting pattern."
+            "description": "Number formatting pattern of the user language: the Language record first, then the site setting (CC-P334)."
           },
           "rounding_method": {
             "type": "string",
@@ -2594,6 +2609,62 @@
             "default": null,
             "pattern": "^#[0-9a-f]{6}$",
             "description": "Primary color as lower-case #rrggbb. The panel checks its contrast before use. Null when no color is defined."
+          }
+        }
+      },
+      "Terms": {
+        "type": "object",
+        "description": "The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object.",
+        "additionalProperties": false,
+        "required": [
+          "language",
+          "version",
+          "overrides"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "Language code of the terms. It matches user.language of the same response."
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs."
+          },
+          "overrides": {
+            "type": "array",
+            "maxItems": 400,
+            "description": "The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself.",
+            "items": {
+              "$ref": "#/components/schemas/TermOverride"
+            }
+          }
+        }
+      },
+      "TermOverride": {
+        "type": "object",
+        "description": "One tenant text that replaces the product text of one source text.",
+        "additionalProperties": false,
+        "required": [
+          "source_text",
+          "context",
+          "translated_text"
+        ],
+        "properties": {
+          "source_text": {
+            "type": "string",
+            "description": "The English source text of the product, such as Customer. Frappe uses it as the key."
+          },
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Frappe translation context. Null means the term replaces the text in every context."
+          },
+          "translated_text": {
+            "type": "string",
+            "description": "The tenant's text, such as Hasta."
           }
         }
       },
@@ -2666,7 +2737,8 @@
           "formatting_preferences",
           "content_language",
           "jurisdiction",
-          "fallback_chain"
+          "fallback_chain",
+          "formats"
         ],
         "properties": {
           "language_tag": {
@@ -2881,6 +2953,94 @@
             "items": {
               "type": "string",
               "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+            }
+          },
+          "formats": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locale",
+              "date_format",
+              "time_format",
+              "hour_cycle",
+              "number_format",
+              "currency",
+              "first_day_of_the_week",
+              "paper_size"
+            ],
+            "default": {
+              "locale": "en-GB",
+              "date_format": "dd/mm/yyyy",
+              "time_format": "HH:mm",
+              "hour_cycle": "h23",
+              "number_format": "#,###.##",
+              "currency": "GBP",
+              "first_day_of_the_week": "Monday",
+              "paper_size": "A4"
+            },
+            "description": "Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.",
+            "properties": {
+              "locale": {
+                "type": "string",
+                "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+                "description": "Locale of the table row that gave these formats."
+              },
+              "date_format": {
+                "type": "string",
+                "enum": [
+                  "dd.mm.yyyy",
+                  "dd/mm/yyyy",
+                  "mm/dd/yyyy",
+                  "yyyy-mm-dd"
+                ],
+                "description": "Frappe date format of the locale."
+              },
+              "time_format": {
+                "type": "string",
+                "enum": [
+                  "HH:mm"
+                ],
+                "description": "Frappe time format. Frappe offers 24-hour formats only. hour_cycle tells how the locale shows the clock."
+              },
+              "hour_cycle": {
+                "type": "string",
+                "enum": [
+                  "h12",
+                  "h23"
+                ],
+                "description": "BCP 47 hour cycle: h12 for a 12-hour clock, h23 for a 24-hour clock."
+              },
+              "number_format": {
+                "type": "string",
+                "enum": [
+                  "#,###.##",
+                  "#.###,##",
+                  "# ###,##",
+                  "#'###.##"
+                ],
+                "description": "Frappe number format: the group mark and the decimal mark."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "ISO 4217 code of the region's usual currency."
+              },
+              "first_day_of_the_week": {
+                "type": "string",
+                "enum": [
+                  "Monday",
+                  "Sunday"
+                ],
+                "description": "First day of the week, as Frappe names it."
+              },
+              "paper_size": {
+                "type": "string",
+                "enum": [
+                  "A4",
+                  "Letter"
+                ],
+                "description": "Default paper size. Letter in the United States and Canada, A4 elsewhere."
+              }
             }
           }
         }

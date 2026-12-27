@@ -17,13 +17,15 @@ A refused opening gets HTTP 422 with `ModuleMarketError` and `module_market_erro
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import frappe
 from frappe import _
+
+from platform_core import country_check
 
 SETTING_FILE = Path(__file__).parent / "config" / "open_markets.json"
 
@@ -86,12 +88,22 @@ def create_in_open_market(
 	*,
 	screening_gate: Any = None,
 	screening_input: Any = None,
+	billing_country: str | None = None,
+	payment_answer: Mapping[str, Any] | None = None,
+	usage_country: str | None = None,
 ):
-	"""Create a purchase record only after the market and optional screening checks pass."""
+	"""Create a purchase record only after the market and optional screening checks pass.
+
+	CC-P329: the saved purchase then compares the billing country with the card country of the
+	payment answer and the usage country. A mismatch opens a review record and never stops the
+	purchase. `country_check` in the response carries the result.
+	"""
 	require_open_market(market)
 	if screening_gate is not None:
 		screening_gate.require_clear(screening_input, reference_doctype=doctype)
-	return frappe.get_doc({**values, "doctype": doctype}).insert()
+	doc = frappe.get_doc({**values, "doctype": doctype}).insert()
+	country_check.review_purchase(doc, billing_country, payment_answer, usage_country)
+	return doc
 
 
 # CC-P271: a module declares the markets it may open in. The declaration is a hook of the module:

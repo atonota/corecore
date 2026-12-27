@@ -66,3 +66,22 @@ def get_metrics(**query):
 	if not response_time.default_tracker().current_company():
 		frappe.throw(frappe._("No company site is active for this request."), frappe.PermissionError)
 	return Response(prometheus.default_exporter().render(), status=200, content_type=prometheus.CONTENT_TYPE)
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_label_fallbacks(**query):
+	"""Expose only the active site's label counters to its administrators."""
+	from werkzeug.wrappers import Response
+
+	from platform_core.label_fallbacks import LabelFallbacks
+
+	query.pop("cmd", None)
+	reader = response_time.authorize_reader(query)
+	if not frappe.has_permission("User", "read", doc=reader):
+		frappe.throw(
+			frappe._("Only a company administrator may read label counters."), frappe.PermissionError
+		)
+	return Response(
+		LabelFallbacks(frappe.cache).render(), content_type="text/plain; version=0.0.4; charset=utf-8"
+	)

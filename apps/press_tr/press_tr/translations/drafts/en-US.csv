@@ -417,12 +417,7 @@ Requires System Manager and Site Plan create permission. Creates a disabled succ
 The new Site Plan name.,The new Site Plan name.,press_tr.openapi,needs_review
 The caller cannot create a price revision.,The caller cannot create a price revision.,press_tr.openapi,needs_review
 "Invalid plan name, price, or effective date, or a subscriber team has no email address.","Invalid plan name, price, or effective date, or a subscriber team has no email address.",press_tr.openapi,needs_review
-List the panel site plans with Turkish lira prices.,List the panel site plans with Turkish lira prices.,press_tr.openapi,needs_review
-Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,press_tr.openapi,needs_review
-The Press plan list with Turkish lira prices.,The Press plan list with Turkish lira prices.,press_tr.openapi,needs_review
-List the panel site plans with Turkish lira prices by POST.,List the panel site plans with Turkish lira prices by POST.,press_tr.openapi,needs_review
 Same response as the GET operation. Press clients may call the original address by POST.,Same response as the GET operation. Press clients may call the original address by POST.,press_tr.openapi,needs_review
-The Press plan list with Turkish lira prices. The shape is the same as the GET response.,The Press plan list with Turkish lira prices. The shape is the same as the GET response.,press_tr.openapi,needs_review
 The caller is not signed in to Press.,The caller is not signed in to Press.,press_tr.openapi,needs_review
 The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,press_tr,needs_review
 You cannot open this page,You cannot open this page,press_tr,needs_review

@@ -863,6 +863,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.customization.list_term_overrides",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/customization.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.customization.set_term_override",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/customization.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.customization.remove_term_override",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/customization.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.customization.set_field_property",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/customization.py",
@@ -1583,6 +1619,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.observability.get_label_fallbacks",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/observability.py",
+      "owner_team": "platform-core-olcum",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.observability.get_response_times",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/observability.py",
@@ -1991,7 +2039,44 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.privacy.confirm_parental_consent",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/privacy.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.privacy.get_parental_consent_status",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/privacy.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.privacy.request_personal_data",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/privacy.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.privacy.submit_age_consent",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/privacy.py",
       "owner_team": "platform-core-kimlik",
@@ -2889,6 +2974,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.revenue_schedule.export_revenue_schedule",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/revenue_schedule.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.support_sla.response_time",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/support_sla.py",
@@ -3267,7 +3364,7 @@
       "file": "apps/platform_core/platform_core/api/table_import.py",
       "owner_team": "platform-core-kabuk",
       "status": "new-custom",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "methods": [
         "POST"
       ],
@@ -3290,6 +3387,18 @@
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/bulk.py",
       "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.membership_retention.anonymize_ended_memberships",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/membership_retention.py",
+      "owner_team": "platform-core-kimlik",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [

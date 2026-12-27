@@ -211,6 +211,7 @@ EXPECTED = {
     # CC-P252: a System Manager runs the disk quota check by hand.
     "press_tr.api.disk_quota.check_disk_quota": ADMIN,
     "press_tr.ecb_rates.refresh_rates": ADMIN,
+    "press_tr.revenue_schedule.export_revenue_schedule": ADMIN,
     # CC-P330: a System Manager calculates a team's support response time and service credit.
     "press_tr.api.support_sla.response_time": ADMIN,
     "press_tr.api.support_sla.service_credit": ADMIN,
@@ -268,6 +269,7 @@ EXPECTED = {
     # CC-P272: the language and region suggestion. A guest page and a panel account may both ask.
     "platform_core.api.locale.suggest_locale": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
+    "platform_core.api.observability.get_label_fallbacks": PANEL,
     "platform_core.api.observability.get_response_times": PANEL,
     # CC-P193: Prometheus scrapes the company metrics with the platform-metrics service token.
     "platform_core.api.observability.get_metrics": SERVICE,
@@ -336,11 +338,19 @@ EXPECTED = {
     "platform_core.api.customization.list_workspaces": PANEL,
     "platform_core.api.customization.set_workspace_layout": PANEL,
     "platform_core.api.customization.reset_workspace_layout": PANEL,
+    # CC-P304 tenant terms. Only System Manager and Tenant Admin pass `require_manager`.
+    "platform_core.api.customization.list_term_overrides": PANEL,
+    "platform_core.api.customization.set_term_override": PANEL,
+    "platform_core.api.customization.remove_term_override": PANEL,
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,
     # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
     "platform_core.api.privacy.request_personal_data": PANEL,
+    # CC-P325 digital consent age and guardian confirmation. The guardian link works with or without a session.
+    "platform_core.api.privacy.submit_age_consent": PANEL,
+    "platform_core.api.privacy.get_parental_consent_status": PANEL,
+    "platform_core.api.privacy.confirm_parental_consent": PUBLIC,
     # CC-P245 (G-99) own profile. A signed-in panel account reads and changes only its own profile.
     "platform_core.api.profile.get_my_profile": PANEL,
     "platform_core.api.profile.update_my_profile": PANEL,
@@ -400,6 +410,9 @@ EXPECTED = {
     # They stay off the Website User list.
     "platform_core.api.region_catalogue.get_region_catalogue": ADMIN,
     "platform_core.api.region_catalogue.get_boundary_view": ADMIN,
+    # CC-P348 ended membership anonymization. A System Manager starts it by hand.
+    # It stays off the Website User list.
+    "platform_core.api.membership_retention.anonymize_ended_memberships": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

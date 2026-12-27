@@ -118,7 +118,9 @@ class TlsDomainPolicyTests(cc74.DomainSiteCase):
 		txt_record = f"_corecore-challenge.{domain_name}"
 		self.dns.txt[txt_record] = [challenge["record_value"]]
 		confirmation = self.endpoints.confirm_domain_verification(domain=domain_name)
-		self.assertEqual(confirmation, {"domain": domain_name, "bound": True})
+		self.assertEqual(
+			confirmation, {"domain": domain_name, "display_domain": domain_name, "bound": True}
+		)
 
 	def invoke_pin_request_site(self, request_stub: SimpleNamespace, open_site: str = SITE_ALPHA):
 		cookie_jar = SimpleNamespace(cookies={"sid": "guest"}, to_delete=["sid"])

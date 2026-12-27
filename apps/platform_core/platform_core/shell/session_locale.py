@@ -23,6 +23,10 @@ Settings live in Frappe defaults. They need no new DocType field:
 The script of the language gives `text_direction` (CC-P275). The user's country, then the language
 region, gives `trend_colors` and the default `density_hint`.
 
+The chosen locale gives `formats`: date, time, number, currency, first day of the week and paper
+size from the one table in `config/locale_formats.json`, a copy of `contracts/locales.json`
+(CC-P334). A locale without a row uses the default locale of its language, then en-GB.
+
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
 Labels shown to a user are translated along the fallback chain of the user's locale (CC-159,
@@ -44,6 +48,8 @@ from zoneinfo import ZoneInfo
 import frappe
 
 from platform_core.locale_chain import (
+	DEFAULT_LANGUAGE_TAG,
+	fallback_chain,
 	parse_language_tag,
 	resolve_locale_chain,
 	unicode_keywords,
@@ -77,6 +83,8 @@ CURRENCY_ROLE_KEYS = (
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 # Copy of `contracts/currencies.json` for ISO 4217 minor units and cash rounding (CC-P262).
 CURRENCIES_FILE = Path(__file__).resolve().parents[1] / "config" / "currencies.json"
+# Copy of `locale_formats` in contracts/locales.json (CC-P334). One row per market locale.
+LOCALE_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "locale_formats.json"
 
 TENANT = "__default"
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
@@ -1360,6 +1368,7 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 		"fallback_chain": list(chain.fallback_chain),
+		"formats": regional_formats(language_tag),
 	}
 
 
@@ -1368,6 +1377,30 @@ def measurement_system_table() -> tuple[str, Mapping[str, str]]:
 	"""Default system and the system of each country, as listed in contracts/locales.json."""
 	table = json.loads(MEASUREMENT_SYSTEMS_FILE.read_text(encoding="utf-8"))
 	return table["default"], dict(table["countries"])
+
+
+@cache
+def locale_format_table() -> tuple[Mapping[str, str], Mapping[str, Mapping[str, str]]]:
+	"""Default locale of each language and the formats of each locale, as in contracts/locales.json."""
+	table = json.loads(LOCALE_FORMATS_FILE.read_text(encoding="utf-8"))
+	return dict(table["language_defaults"]), {tag: dict(row) for tag, row in table["locales"].items()}
+
+
+def regional_formats(language_tag) -> dict[str, str]:
+	"""Default formats of a locale (CC-P334). Reads only.
+
+	The fallback chain of the tag is searched first: de-CH gives its own row. Then the default
+	locale of the tag's language: de-AT gives de-DE. A tag without either gives en-GB.
+	`locale` names the row that was used.
+	"""
+	language_defaults, locales = locale_format_table()
+	parsed = parse_language_tag(language_tag)
+	candidates = list(fallback_chain(parsed[0])) if parsed else []
+	if parsed and parsed[1] in language_defaults:
+		candidates.insert(len(candidates) - 1, language_defaults[parsed[1]])
+	candidates.append(DEFAULT_LANGUAGE_TAG)
+	tag = next(candidate for candidate in candidates if candidate in locales)
+	return {"locale": tag, **locales[tag]}
 
 
 class MeasurementSystemResolver:
@@ -1418,8 +1451,14 @@ def user_country(user: str) -> str | None:
 	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
 
 
-def user_region(user: str, language_region: str | None) -> str | None:
-	"""Region of the user for cultural defaults: the user's country, then the language region."""
+def user_region(user: str, language_region: str | None = None) -> str | None:
+	"""Region of the user for cultural defaults: the user's country, then the language region.
+
+	Without `language_region` the region of the user's stored language is read from the locale
+	chain (CC-P268), such as "TR" for tr-TR. The CSV export reads its decimal mark this way (CC-P276).
+	"""
+	if language_region is None:
+		language_region = resolve_locale_chain(user, site=frappe, with_session=False).region
 	return user_country(user) or _code(language_region, COUNTRY)
 
 
@@ -1998,7 +2037,7 @@ def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> s
 	return LocaleMoneyFormatter().format_money(amount, currency_code, language_tag)
 
 
-def label_translator(user: str):
+def label_translator(user: str, *, misses=None):
 	"""Return a function that translates a label for the user (CC-159).
 
 	The fallback chain of `resolve_locale_chain` is tried in order (CC-P268). For example de-AT,
@@ -2007,7 +2046,9 @@ def label_translator(user: str):
 	"""
 	languages = resolve_locale_chain(user, site=frappe).fallback_chain
 
-	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
+	def translate(
+		source: str, *, context: str | None = None, fallback_title: str = "", is_label: bool = True
+	) -> str:
 		if not isinstance(source, str) or not source.strip():
 			return source
 		readable = (fallback_title or _key_title(source)) if is_translation_key(source) else source
@@ -2019,6 +2060,8 @@ def label_translator(user: str):
 				translated = catalog.get(lookup)
 				if isinstance(translated, str) and translated.strip() and not is_translation_key(translated):
 					return translated
+		if is_label and misses is not None and languages and languages[0].split("-")[0] != SOURCE_LANGUAGE:
+			misses[languages[0]] += 1
 		return readable
 
 	return translate

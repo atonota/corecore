@@ -187,6 +187,8 @@ class GatewayContractTests(unittest.TestCase):
             200,
             {
                 "message": {
+                    "ai_generated": True,
+                    "disclosure_key": "ai_generated",
                     "text": "Fixture response.",
                     "tool_calls": [],
                     "usage": {"input": 16, "output": 6},
@@ -211,6 +213,8 @@ class GatewayContractTests(unittest.TestCase):
         }
         self.contract.validate_request(path, "post", request_payload)
         draft_reply = {
+            "ai_generated": True,
+            "disclosure_key": "ai_generated",
             "text": "Siparis onaylandi.",
             "tool_calls": [],
             "usage": {"input": 10, "output": 8},

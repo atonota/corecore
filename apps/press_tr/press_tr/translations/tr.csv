@@ -431,12 +431,7 @@ Requires System Manager and Site Plan create permission. Creates a disabled succ
 The new Site Plan name.,Yeni site planının adı.,press_tr.openapi
 The caller cannot create a price revision.,İstek sahibi yeni fiyatlı plan açamaz.,press_tr.openapi
 "Invalid plan name, price, or effective date, or a subscriber team has no email address.","Plan adı, fiyat ya da başlangıç tarihi geçersiz. Ya da bir abone ekibinin e-posta adresi yok.",press_tr.openapi
-List the panel site plans with Turkish lira prices.,Paneldeki site planlarını Türk lirası fiyatlarıyla listeler.,press_tr.openapi
-Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,"Bu uç nokta Press'in press.api.site.get_site_plans işlevini sarar. override_whitelisted_methods kancası, x-frappe-original içindeki Press adresini bu işleve yönlendirir. Her plana TRY para birimi eklenir. Her plana Site Plan kaydındaki price_try değeri de eklenir. Asıl işlevi kimin çağırabileceğine Press karar verir. Bu uç nokta yeni erişim kuralı eklemez. Bu uç nokta hiçbir kaydı değiştirmez.",press_tr.openapi
-The Press plan list with Turkish lira prices.,Türk lirası fiyatlı Press plan listesi.,press_tr.openapi
-List the panel site plans with Turkish lira prices by POST.,Paneldeki site planlarını POST isteğiyle ve Türk lirası fiyatlarıyla listeler.,press_tr.openapi
 Same response as the GET operation. Press clients may call the original address by POST.,Yanıt GET isteğiyle aynıdır. Press istemcileri asıl adresi POST isteğiyle çağırabilir.,press_tr.openapi
-The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Türk lirası fiyatlı Press plan listesi. Yapısı GET yanıtıyla aynıdır.,press_tr.openapi
 The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi
 The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,{0} değeri - işaretiyle başlıyor. Yedekleme aracı böyle bir değeri seçenek olarak okur. Yeni bir anahtar üretin.,press_tr
 You cannot open this page,Bu sayfayı açamazsınız,press_tr
@@ -686,6 +681,8 @@ The user reached the status read limit.,Kullanıcı durum okuma sınırına ula�
 The payment was not found.,Ödeme bulunamadı.,press_tr
 The payment details are not valid.,Ödeme bilgileri geçerli değil.,press_tr
 The return address must be on the panel.,Dönüş adresi panelde olmalıdır.,press_tr
+iyzico payment amount mismatch,iyzico ödeme tutarı uyuşmuyor,press_tr
+Plan right could not be opened,Plan hakkı açılamadı,press_tr
 "The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).",Ayrı ve isteğe bağlı pazarlama kutusu (CC-P214). Kişi kutuyu işaretlediyse değer true olur. false değeri ya da eksik alan “hayır” olarak saklanır. true değeri için pazarlama metni site ayarlarında olmalıdır (`press_marketing_consent_url` ve `press_marketing_consent_version`).,press_tr.openapi
 Accept the contract texts to continue.,Devam etmek için sözleşme metinlerini onaylayın.,press_tr
 The marketing consent must be yes or no.,Pazarlama izni “evet” ya da “hayır” olmalıdır.,press_tr
@@ -1384,3 +1381,44 @@ Enter at least two letters of the team name.,Takım adının en az iki harfini y
 The page of the list is not valid.,Listenin sayfası geçerli değil. Sayfayı yenileyin.,press_tr
 Choose the customer team.,Müşteri takımını seçin.,press_tr
 "The operator panel reads and writes in press_tr.api.ops with this one session. No second approval exists for these writes. One registered operator completes a credit, due date, suspension or refund action alone, and the server never answers that a second approver is required.","Yönetim paneli press_tr.api.ops okuma ve yazma işlemlerinde bu tek oturumu kullanır. Bu yazma işlemlerinde ikinci onay yoktur. Kayıtlı bir yetkili kredi, vade, durdurma ve iade işlemini tek başına bitirir. Sunucu ikinci onay istemez.",press_tr.openapi
+iyzico invoice charge has no answer,iyzico fatura tahsilatı yanıt vermedi,press_tr
+iyzico invoice cannot be charged,iyzico faturası tahsil edilemiyor,press_tr
+iyzico invoice charge answer is not clear,iyzico fatura tahsilatının yanıtı belirsiz,press_tr
+iyzico second successful payment,iyzico ikinci başarılı ödeme,press_tr
+Organization closure backup failed,Kurum kapatma yedeği alınamadı,press_tr
+Fetch and record today's ECB reference rates.,Bugünün ECB referans kurlarını alın ve kaydedin.,press_tr.openapi
+"One month of revenue of a paid subscription invoice, spread evenly over its service period (IFRS 15).",Ödenmiş bir abonelik faturasının bir aylık geliri. Gelir hizmet dönemine eşit yayılır (IFRS 15).,PTR Revenue Line
+Invoice,Fatura,PTR Revenue Line
+Paid invoice whose revenue this line spreads.,Geliri bu satıra yayılan ödenmiş fatura.,PTR Revenue Line
+Team,Takım,PTR Revenue Line
+Team of the invoice.,Faturanın takımı.,PTR Revenue Line
+Line Number,Satır Numarası,PTR Revenue Line
+"Number of this service month, starting at 1.",Bu hizmet ayının sırası. Sıra 1'den başlar.,PTR Revenue Line
+Line Count,Satır Sayısı,PTR Revenue Line
+Number of service months of the invoice.,Faturanın hizmet ayı sayısı.,PTR Revenue Line
+Month Start,Ay Başı,PTR Revenue Line
+First day of this service month.,Bu hizmet ayının ilk günü.,PTR Revenue Line
+Month End,Ay Sonu,PTR Revenue Line
+Last day of this service month.,Bu hizmet ayının son günü.,PTR Revenue Line
+Currency,Para Birimi,PTR Revenue Line
+"Currency of the invoice, for example SEK.","Faturanın para birimi, örneğin SEK.",PTR Revenue Line
+Amount,Tutar,PTR Revenue Line
+Revenue of this month in the invoice currency. All lines add up to the invoice total.,"Bu ayın geliri, fatura para birimiyle. Bütün satırların toplamı fatura toplamına eşittir.",PTR Revenue Line
+ECB Rate,ECB Kuru,PTR Revenue Line
+ECB rate frozen on the invoice: invoice currency for one euro. Empty for a Turkish lira invoice.,Faturada sabitlenen ECB kuru. Bir avro karşılığı fatura para birimidir. Türk lirası faturasında boş kalır.,PTR Revenue Line
+ECB Rate Date,ECB Kur Tarihi,PTR Revenue Line
+Date ECB published the rate of the invoice.,ECB'nin faturadaki kuru yayımladığı tarih.,PTR Revenue Line
+Turkish Lira Rate,Türk Lirası Kuru,PTR Revenue Line
+"Turkish lira for one unit of the invoice currency, from the same ECB day. It never changes.",Fatura para biriminin bir birimi kaç Türk lirası eder. Kur aynı ECB gününden gelir ve hiç değişmez.,PTR Revenue Line
+Turkish Lira Amount,Türk Lirası Tutarı,PTR Revenue Line
+Revenue of this month in Turkish lira.,"Bu ayın geliri, Türk lirasıyla.",PTR Revenue Line
+Status,Durum,PTR Revenue Line
+"Active, or Cancelled after a refund ended the subscription before this month.",Satır etkin olur. Bir iade aboneliği bu aydan önce bitirdiyse satır iptal olur.,PTR Revenue Line
+Cancelled By,İptal Eden,PTR Revenue Line
+Refund invoice or iyzico refund that cancelled this line.,Bu satırı iptal eden iade faturası ya da iyzico iadesi.,PTR Revenue Line
+Build and export the monthly revenue table.,Aylık gelir tablosunu oluşturun ve dışa aktarın.,press_tr.openapi
+"A System Manager starts this export by hand (CC-P350). Press spreads each paid subscription invoice evenly over its service months (IFRS 15) and writes one line for each month that has no line yet. Each line keeps the invoice currency, the ECB rate frozen on the invoice and the Turkish lira amount. The lira rate comes from the same ECB day and never changes. An accepted refund cancels the lines of the months after it. Nothing is written to a general ledger. No scheduled job runs this export. The bench command export-revenue-schedule does the same work.","Bu dışa aktarmayı bir sistem yöneticisi elle başlatır (CC-P350). Press, ödenmiş her abonelik faturasını hizmet aylarına eşit yayar (IFRS 15). Satırı olmayan her ay için bir satır yazar. Her satır faturanın para birimini, faturada sabitlenen ECB kurunu ve Türk lirası tutarını taşır. Lira kuru aynı ECB gününden gelir ve hiç değişmez. Kabul edilen bir iade, iadeden sonraki ayların satırlarını iptal eder. Muhasebe defterine kayıt yazılmaz. Bu dışa aktarmayı zamanlanmış bir iş çalıştırmaz. Aynı işi export-revenue-schedule bench komutu da yapar.",press_tr.openapi
+Export only the lines of this invoice.,Yalnız bu faturanın satırlarını dışa aktarır.,press_tr.openapi
+Export only the lines of this team.,Yalnız bu takımın satırlarını dışa aktarır.,press_tr.openapi
+"Counts of written and cancelled lines, skipped invoices and the table rows.","Yazılan ve iptal edilen satır sayıları, atlanan faturalar ve tablo satırları.",press_tr.openapi
+The caller is not a System Manager. Press writes and exports nothing.,İsteği gönderen kişi sistem yöneticisi değil. Press hiçbir satır yazmaz ve dışa aktarmaz.,press_tr.openapi
