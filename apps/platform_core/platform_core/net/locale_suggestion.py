@@ -83,11 +83,11 @@ class VisitorRequest:
 	remote_addr: str | None = None
 
 	def header(self, name: str) -> str:
-		value = self.headers.get(name)
-		if value is None:
+		header_value = self.headers.get(name)
+		if header_value is None:
 			lower = name.lower()
-			value = next((v for k, v in self.headers.items() if k.lower() == lower), None)
-		return value if isinstance(value, str) else ""
+			header_value = next((v for k, v in self.headers.items() if k.lower() == lower), None)
+		return header_value if isinstance(header_value, str) else ""
 
 
 @runtime_checkable
