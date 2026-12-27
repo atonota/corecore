@@ -278,6 +278,13 @@ class TestHelpHooks(IntegrationTestCase):
 		self.assertIn("platform_core.api.help.get_field_help", allowed)
 		self.assertIn("platform_core.api.help.get_component_help", allowed)
 		self.assertIn("platform_core.api.help.get_route_help", allowed)
+		self.assertIn("platform_core.api.help.get_release_notes", allowed)
 		self.assertNotIn("platform_core.api.help.get_help_coverage", allowed)
-		for name in ("get_field_help", "get_component_help", "get_route_help", "get_help_coverage"):
+		for name in (
+			"get_field_help",
+			"get_component_help",
+			"get_route_help",
+			"get_release_notes",
+			"get_help_coverage",
+		):
 			self.assertIn(frappe.get_attr(f"platform_core.api.help.{name}"), frappe.whitelisted, name)

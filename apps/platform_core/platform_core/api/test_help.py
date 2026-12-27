@@ -2,7 +2,7 @@
 
 import json
 import os
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import frappe
 from frappe.defaults import get_defaults_for, set_user_default
@@ -13,9 +13,14 @@ FIELD_HELP = "/api/method/platform_core.api.help.get_field_help"
 COVERAGE = "/api/method/platform_core.api.help.get_help_coverage"
 COMPONENT_HELP = "/api/method/platform_core.api.help.get_component_help"
 ROUTE_HELP = "/api/method/platform_core.api.help.get_route_help"
+RELEASE_NOTES = "/api/method/platform_core.api.help.get_release_notes"
 COMPONENT_ID = "test-private-component"
 PRIVATE_ROUTE = "/app/test-private-route/:name"
 PRIVATE_HELP = "Tenant help for the private note."
+RELEASE_VERSION_TR = "99.1.0"
+RELEASE_VERSION_FALLBACK = "99.2.0"
+RELEASE_NOTE_TR = "Turkish release note for 99.1.0."
+RELEASE_NOTE_EN = "British English release note for 99.2.0."
 
 
 def publish_topic(values):
@@ -78,6 +83,23 @@ class TestHelpHTTP(ShellHTTPFixture):
 				"doc_url": "https://docs.example.test/private-page",
 			}
 		)
+		frappe.db.delete(
+			"PLT Release Note",
+			{"version": ["in", [RELEASE_VERSION_TR, RELEASE_VERSION_FALLBACK]]},
+		)
+		for version, language, content in (
+			(RELEASE_VERSION_TR, "tr", RELEASE_NOTE_TR),
+			(RELEASE_VERSION_TR, "en-GB", "British English release note for 99.1.0."),
+			(RELEASE_VERSION_FALLBACK, "en-GB", RELEASE_NOTE_EN),
+		):
+			frappe.get_doc(
+				{
+					"doctype": "PLT Release Note",
+					"version": version,
+					"language": language,
+					"content": content,
+				}
+			).insert()
 		frappe.db.commit()
 
 	@classmethod
@@ -86,6 +108,10 @@ class TestHelpHTTP(ShellHTTPFixture):
 		frappe.db.delete("PLT Help Topic", {"document_type": DOCTYPE})
 		frappe.db.delete("PLT Help Topic", {"component_id": COMPONENT_ID})
 		frappe.db.delete("PLT Help Topic", {"route_pattern": PRIVATE_ROUTE})
+		frappe.db.delete(
+			"PLT Release Note",
+			{"version": ["in", [RELEASE_VERSION_TR, RELEASE_VERSION_FALLBACK]]},
+		)
 		frappe.db.commit()
 		super().tearDownClass()
 
@@ -186,6 +212,42 @@ class TestHelpHTTP(ShellHTTPFixture):
 			status, _headers, body = self.request(path + "&" + parameter + "=other", self.reader_sid)
 			self.assertEqual(status, 417)
 			self.assertNotIn(PRIVATE_HELP, body.decode())
+
+	def test_get_release_notes_guest_denied(self):
+		status, _headers, body = self.request(RELEASE_NOTES)
+		self.assertEqual(status, 403)
+		self.assertNotIn(RELEASE_NOTE_TR, body.decode())
+		self.assertNotIn(RELEASE_NOTE_EN, body.decode())
+
+	def test_get_release_notes_foreign_data_denied(self):
+		path = RELEASE_NOTES + "?" + urlencode({"language": "tr", "limit": 50})
+		status, _headers, body = self.request(path, self.reader_sid)
+		self.assertEqual(status, 200)
+		notes_by_version = {
+			note["version"]: note for note in json.loads(body)["message"]["notes"]
+		}
+		self.assertEqual(
+			(notes_by_version[RELEASE_VERSION_TR]["language"], notes_by_version[RELEASE_VERSION_TR]["content"], notes_by_version[RELEASE_VERSION_TR]["fallback"]),
+			("tr", RELEASE_NOTE_TR, False),
+		)
+		self.assertEqual(
+			(notes_by_version[RELEASE_VERSION_FALLBACK]["language"], notes_by_version[RELEASE_VERSION_FALLBACK]["content"], notes_by_version[RELEASE_VERSION_FALLBACK]["fallback"]),
+			("en-GB", RELEASE_NOTE_EN, True),
+		)
+		# Direct table access stays closed to non-admin users.
+		for sid in (self.reader_sid, self.desk_sid):
+			direct_status, _headers, _body = self.request(
+				"/api/resource/" + quote("PLT Release Note"), sid
+			)
+			self.assertEqual(direct_status, 403)
+		# A request cannot select a different tenant, site or user.
+		for parameter in ("tenant", "site", "user"):
+			refused_status, _headers, refused_body = self.request(
+				path + "&" + parameter + "=other", self.reader_sid
+			)
+			self.assertEqual(refused_status, 417)
+			self.assertNotIn(RELEASE_NOTE_TR, refused_body.decode())
+			self.assertNotIn(RELEASE_NOTE_EN, refused_body.decode())
 
 	def test_missing_component_returns_empty_help(self):
 		status, _headers, body = self.request(

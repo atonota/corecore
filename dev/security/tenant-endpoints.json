@@ -697,6 +697,15 @@
       "evidence": "In website_user_allowed_methods (G-138). Listed in contracts/platform_core-help.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.help.get_release_notes",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P314). Listed in contracts/platform_core-help.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.help.get_help_coverage",
       "methods": [
         "GET"

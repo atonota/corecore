@@ -335,6 +335,8 @@ website_user_allowed_methods = [
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
 	"platform_core.api.help.get_route_help",
+	# CC-P314: release notes are the same for every signed-in user and change no record.
+	"platform_core.api.help.get_release_notes",
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",

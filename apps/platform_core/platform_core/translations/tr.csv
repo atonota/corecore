@@ -1876,3 +1876,14 @@ The limit must be a whole number between 1 and 100.,Sınır 1 ile 100 arasında 
 The confirm flag must be true or false.,Onay alanı doğru ya da yanlış olmalıdır.,platform_core.marketplace
 The requested application is not available in the marketplace.,İstenen uygulama mağazada kullanılamıyor.,platform_core.marketplace
 The selected plan is not available for this application.,Seçilen plan bu uygulama için kullanılamıyor.,platform_core.marketplace
+PLT Release Note,Sürüm Notu,PLT Release Note
+Release note of one product version in one language. Signed-in users read the latest notes in their language. A version without a note in that language shows its en-GB note.,Bir ürün sürümünün tek dildeki notu. Oturum açan kullanıcı son notları kendi dilinde okur. Sürümün o dilde notu yoksa en-GB notu görünür.,PLT Release Note
+Version,Sürüm,PLT Release Note
+"Product version the note describes, for example 1.10.0. Newer versions are shown first.","Notun anlattığı ürün sürümü. Örneğin 1.10.0 yazın. Yeni sürümler önce görünür.",PLT Release Note
+Language,Dil,PLT Release Note
+"Language of the note. Each version has at most one note per language. Write an en-GB note for every version: it is shown when the reader's language has no note.",Notun dili. Bir sürümün her dilde en çok bir notu olur. Her sürüm için en-GB notu yazın. Okurun dilinde not yoksa bu not görünür.,PLT Release Note
+Content,İçerik,PLT Release Note
+"Release note in plain text. Do not write record data, personal data or secrets here.","Sürüm notunu düz metin olarak yazın. Buraya kayıt verisi, kişisel veri ya da gizli bilgi yazmayın.",PLT Release Note
+Version {0} already has a note in {1}. Edit that note instead.,{0} sürümünün {1} dilinde notu zaten var. Bunun yerine o notu düzenleyin.,
+The note count must be a whole number from 1 to 50.,Not sayısı 1 ile 50 arasında bir tam sayı olmalı.,shell.help
+A valid language code is required.,Geçerli bir dil kodu gerekir.,shell.help

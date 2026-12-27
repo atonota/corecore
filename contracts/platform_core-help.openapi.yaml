@@ -13,6 +13,7 @@ info:
     When no help topic applies (field source description or none, page source none), support_url
     is the tenant's general support link. The site config key shell_support_url of each tenant site
     holds it. A blank or unsafe value gives null. The code holds no fixed support address.
+    Release notes are "PLT Release Note" records, one per version and language (CC-P314).
     Only HTTPS URLs or same-site relative paths can be saved. Other schemes, network-path
     references (//host), backslashes, credentials and control characters are rejected.
 servers:
@@ -333,6 +334,54 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 exc_type: ValidationError
+  /platform_core.api.help.get_release_notes:
+    get:
+      operationId: getReleaseNotes
+      summary: Read the latest release notes in the user's language
+      description: |
+        Requires a browser session on the current site. Guests get 403. Returns the newest
+        versions first, one note per version. Versions compare by their numeric segments, so
+        1.10.0 comes after 1.9.0. A note is chosen with the help language order: the request
+        language, then its base language (tr for tr-TR). A version without such a note returns
+        its en-GB note with fallback true. A version without either note is left out. Among
+        equal notes the most recently modified one wins. Without the language parameter the
+        session language is used. The notes are the same for every user. Changes no record.
+      parameters:
+        - name: language
+          in: query
+          description: Language code of the reader, for example tr or tr-TR. Defaults to the session language.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 20
+        - name: limit
+          in: query
+          description: Number of versions to return, newest first. Defaults to 10.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: The latest release notes in the reader's language.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/ReleaseNotes'
+        '401':
+          description: The supplied session has expired or is invalid.
+        '403':
+          description: A browser session on the current site is required.
+        '417':
+          description: A parameter is unknown, or language or limit is invalid.
+        '429':
+          description: The account exceeded 240 requests per 60 seconds.
 components:
   securitySchemes:
     session:
@@ -491,6 +540,40 @@ components:
                 type: string
               is_custom:
                 type: boolean
+    ReleaseNotes:
+      type: object
+      required: [language, notes]
+      additionalProperties: false
+      properties:
+        language:
+          type: string
+          description: Language the notes were chosen for.
+        notes:
+          type: array
+          maxItems: 50
+          description: One note per version, newest version first.
+          items:
+            $ref: '#/components/schemas/ReleaseNote'
+    ReleaseNote:
+      type: object
+      required: [version, note, language, content, fallback]
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+          description: Product version the note describes, for example 1.10.0.
+        note:
+          type: string
+          description: Name of the "PLT Release Note" record.
+        language:
+          type: string
+          description: Language of the returned note, for example tr or en-GB.
+        content:
+          type: string
+          description: Plain text release note. Render it as text, not markup.
+        fallback:
+          type: boolean
+          description: True when the version had no note in the reader's language and en-GB was returned.
     Error:
       type: object
       description: Native Frappe error envelope. Developer mode may add diagnostics.
