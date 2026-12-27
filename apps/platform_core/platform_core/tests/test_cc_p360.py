@@ -440,11 +440,12 @@ def _build_stand_in_modules() -> dict[str, types.ModuleType]:
 		__enter__=lambda self: self, __exit__=lambda self, *_exc: False
 	)
 
+	def refuse_live_network(*_args, **_kwargs):
+		raise AssertionError("Unexpected live network call")
+
 	requests_mod = types.ModuleType("requests")
 	requests_mod.RequestException = OSError
-	requests_mod.post = lambda *_a, **_k: (_ for _ in ()).throw(
-		AssertionError("Unexpected live network call")
-	)
+	requests_mod.post = refuse_live_network
 
 	sessions_mod = types.ModuleType("frappe.sessions")
 	sessions_mod.delete_session = lambda *_a, **_k: None
