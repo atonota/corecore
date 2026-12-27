@@ -5,13 +5,14 @@ The `dev-tests` CI job runs this file with `unittest discover -s dev/tests`.
 The last test runs the check on the real catalogs, so a broken row fails CI.
 """
 
+import contextlib
 import importlib.util
-import subprocess
-import sys
+import io
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 DEV = Path(__file__).resolve().parents[1]
 SCRIPT = DEV / "check_translation_catalogs.py"
@@ -34,14 +35,12 @@ class CatalogCase(unittest.TestCase):
         path.write_text(textwrap.dedent(text).lstrip("\n"), encoding="utf-8")
         return path
 
-    def run_check(self, *paths: Path) -> subprocess.CompletedProcess:
-        """Run the check the way CI and developers call it."""
-        return subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), *map(str, paths)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    def run_check(self, *paths: Path) -> SimpleNamespace:
+        """Call the entry point of the command with the arguments that CI and developers pass."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            returncode = CHECKER.main([str(path) for path in paths])
+        return SimpleNamespace(returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue())
 
     def errors(self, path: Path) -> list[str]:
         return [finding.message for finding in CHECKER.check_files([path]) if finding.error]
