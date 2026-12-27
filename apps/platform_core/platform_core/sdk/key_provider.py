@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Backup algorithm and key source behind one interface (CC-P279).
 
-A backup is sealed by ``seal_backup`` and opened by ``open_backup``. Both ask a ``KeyProvider``
+A backup is sealed by ``encrypt_backup_bytes`` and opened by ``decrypt_backup_bytes``. Both ask a ``KeyProvider``
 for the key and take the algorithm from an allow list.
 
 The site chooses the provider in its own ``site_config.json``:
@@ -190,7 +190,7 @@ def _usable_key(key) -> bool:
 		return False
 	try:
 		return len(base64.urlsafe_b64decode(key)) == 32
-	except binascii.Error, ValueError:
+	except ValueError:  # binascii.Error is a ValueError
 		return False
 
 
@@ -291,10 +291,10 @@ def _aes_gcm(key: str):
 	return AESGCM(base64.urlsafe_b64decode(key))
 
 
-def seal_backup(data: bytes, algorithm=_UNSET, provider: KeyProvider | None = None) -> dict:
-	"""Encrypt ``data`` with the selected provider and algorithm. The output names both."""
-	if not isinstance(data, (bytes, bytearray)):
-		raise TypeError("seal_backup takes bytes.")
+def encrypt_backup_bytes(backup_bytes: bytes, algorithm=_UNSET, provider: KeyProvider | None = None) -> dict:
+	"""Encrypt ``backup_bytes`` with the selected provider and algorithm. The output names both."""
+	if not isinstance(backup_bytes, (bytes, bytearray)):
+		raise TypeError("encrypt_backup_bytes takes bytes.")
 	import frappe
 
 	config = _own_config(frappe)
@@ -306,7 +306,7 @@ def seal_backup(data: bytes, algorithm=_UNSET, provider: KeyProvider | None = No
 	key = provider.fetch_key()
 	header = _header(algorithm, provider.name, provider.key_id_for(key))
 	nonce = os.urandom(NONCE_BYTES)
-	cipher_text = _aes_gcm(key).encrypt(nonce, bytes(data), _associated(header))
+	cipher_text = _aes_gcm(key).encrypt(nonce, bytes(backup_bytes), _associated(header))
 	return {
 		**header,
 		"nonce": base64.b64encode(nonce).decode("ascii"),
@@ -314,8 +314,8 @@ def seal_backup(data: bytes, algorithm=_UNSET, provider: KeyProvider | None = No
 	}
 
 
-def open_backup(sealed: dict, provider: KeyProvider | None = None) -> bytes:
-	"""Decrypt a backup sealed by ``seal_backup`` with the key of the selected provider."""
+def decrypt_backup_bytes(sealed: dict, provider: KeyProvider | None = None) -> bytes:
+	"""Decrypt a backup sealed by ``encrypt_backup_bytes`` with the key of the selected provider."""
 	if not isinstance(sealed, dict) or sealed.get("format") != FORMAT:
 		raise BackupKeyMismatchError("This is not a sealed backup of this format.")
 	algorithm = allowed_algorithm(sealed.get("algorithm"))

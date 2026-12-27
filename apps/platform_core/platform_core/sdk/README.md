@@ -188,7 +188,7 @@ Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m
 
 ## Yedek şifreleme anahtarı ve algoritması
 
-`platform_core.sdk.key_provider` yedeği şifreler ve açar. `seal_backup(veri)` yedeği şifreler. `open_backup(şifreli_yedek)` yedeği açar. İki işlev de anahtarı bir anahtar sağlayıcısından alır. Anahtar sağlayıcısı, anahtarı veren koddur. Sağlayıcı `KeyProvider` sınıfından türer.
+`platform_core.sdk.key_provider` yedeği şifreler ve açar. `encrypt_backup_bytes(veri)` yedeği şifreler. `decrypt_backup_bytes(şifreli_yedek)` yedeği açar. İki işlev de anahtarı bir anahtar sağlayıcısından alır. Anahtar sağlayıcısı, anahtarı veren koddur. Sağlayıcı `KeyProvider` sınıfından türer.
 
 Site yöneticisi seçimi sitenin kendi `site_config.json` dosyasına yazar. `common_site_config.json` dosyasındaki bu ayarlar okunmaz:
 
