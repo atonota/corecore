@@ -5,17 +5,22 @@ No scheduled job runs these commands. Each one has an HTTP endpoint too.
 """
 
 import json
-from pathlib import Path
 
 import click
 import frappe
 from frappe.commands import get_site, pass_context
 from frappe.utils.synchronization import filelock
 
+from platform_core.command_output import CommandOutput
 
+COMMAND_OUTPUT = CommandOutput()
+
+
+@COMMAND_OUTPUT.bind_command
 @click.command("export-organization-memberships")
 @click.option("--path", required=True, help="File to write. It is written with mode 0600.")
 @pass_context
+@COMMAND_OUTPUT.wrap
 def export_organization_memberships(context, path):
 	"""Write the active organisation memberships for `atonota-login compare-memberships` (CC-P183).
 
@@ -30,11 +35,11 @@ def export_organization_memberships(context, path):
 		count = enterprise_sync.export_memberships(path)
 	finally:
 		frappe.destroy()
-	click.echo(f"{count} active memberships were written.")
+	COMMAND_OUTPUT.write_line(f"{count} active memberships were written.")
 
 
 def _read_exported_events_file(events_path: str) -> list[dict]:
-	raw_text = Path(events_path).read_text(encoding="utf-8").strip()
+	raw_text = COMMAND_OUTPUT.read_file(events_path).strip()
 	if not raw_text:
 		return []
 	if raw_text.startswith("["):
@@ -45,8 +50,10 @@ def _read_exported_events_file(events_path: str) -> list[dict]:
 	return [json.loads(line) for line in raw_text.splitlines() if line.strip()]
 
 
+@COMMAND_OUTPUT.bind_command
 @click.command("deliver-audit-events")
 @pass_context
+@COMMAND_OUTPUT.wrap
 def deliver_audit_events(context):
 	"""Deliver a bounded batch of chained audit history records by hand (CC-P227)."""
 	from platform_core.access import audit_delivery
@@ -59,11 +66,12 @@ def deliver_audit_events(context):
 			summary = audit_delivery.AuditDelivery(frappe, safe_fetch).deliver()
 	finally:
 		frappe.destroy()
-	click.echo(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+	COMMAND_OUTPUT.write_json(summary)
 	if summary.get("failed"):
 		raise click.ClickException("Audit event delivery failed.")
 
 
+@COMMAND_OUTPUT.bind_command
 @click.command("verify-audit-chain")
 @click.option(
 	"--events-path",
@@ -71,6 +79,7 @@ def deliver_audit_events(context):
 	help="Optional JSON or JSONL file of exported audit events to verify.",
 )
 @pass_context
+@COMMAND_OUTPUT.wrap
 def verify_audit_chain(context, events_path=None):
 	"""Verify the SHA-256 hash chain of exported audit records by hand (CC-P227)."""
 	from platform_core.access import audit_delivery
@@ -83,13 +92,15 @@ def verify_audit_chain(context, events_path=None):
 			report = audit_delivery.AuditDelivery(frappe).verify(supplied_events)
 	finally:
 		frappe.destroy()
-	click.echo(json.dumps(report, ensure_ascii=False, sort_keys=True))
+	COMMAND_OUTPUT.write_json(report)
 	if not report.get("valid"):
 		raise click.ClickException("Audit chain verification failed.")
 
 
+@COMMAND_OUTPUT.bind_command
 @click.command("sync-commercial-consents")
 @pass_context
+@COMMAND_OUTPUT.wrap
 def sync_commercial_consents(context):
 	"""Pull IYS decisions for one explicitly selected site."""
 	from platform_core.commercial_consent import sync_commercial_consents as sync
@@ -101,12 +112,14 @@ def sync_commercial_consents(context):
 		frappe.db.commit()
 	finally:
 		frappe.destroy()
-	click.echo(f"Updated {count} consent records.")
+	COMMAND_OUTPUT.write_line(f"Updated {count} consent records.")
 
 
+@COMMAND_OUTPUT.bind_command
 @click.command("count-unnormalized-text")
 @click.option("--doctype", default=None, help="Scan only one DocType. Omit to scan all site DocTypes.")
 @pass_context
+@COMMAND_OUTPUT.wrap
 def count_unnormalized_text(context, doctype=None):
 	"""Count stored plain-text fields and legacy records outside Unicode NFC (CC-P254).
 
@@ -121,13 +134,15 @@ def count_unnormalized_text(context, doctype=None):
 		report = text_normalization.count_unnormalized_text_report(doctype=doctype)
 	finally:
 		frappe.destroy()
-	click.echo(json.dumps(report, sort_keys=True))
+	COMMAND_OUTPUT.write_json(report)
 
 
+@COMMAND_OUTPUT.bind_command
 @click.command("import-work-calendar")
 @click.option("--country", required=True, help="Country record name, for example Türkiye.")
 @click.option("--year", required=True, type=int, help="Calendar year, for example 2027.")
 @pass_context
+@COMMAND_OUTPUT.wrap
 def import_work_calendar(context, country, year):
 	"""Import one work calendar from the site's holiday source (CC-P261).
 
@@ -143,7 +158,10 @@ def import_work_calendar(context, country, year):
 		frappe.db.commit()
 	finally:
 		frappe.destroy()
-	click.echo(f"{summary['name']}: {summary['holidays']} holidays, {summary['working_day_exceptions']} make-up working days.")
+	COMMAND_OUTPUT.write_line(
+		f"{summary['name']}: {summary['holidays']} holidays, "
+		f"{summary['working_day_exceptions']} make-up working days."
+	)
 
 
 commands = [
