@@ -142,11 +142,72 @@ Vergi numarası denetiminin sonucu `result` alanındadır. Üç değer vardır:
 
 Bu sonuç vergi tutarı değildir. Vergi tutarı `contracts/tax-result.md` sözleşmesindedir. O sözleşmenin kaynak işi AJA-1756'dır.
 
+## 6. SMS bildirimi
+
+Kod `apps/platform_core/platform_core/notification_sms.py` dosyasındadır. Kaynak iş CC-P306'dır.
+
+### Metnin dili
+
+SMS metni alıcının dilinde hazırlanır. Dil sırası 3. bölümdeki e-posta sırasıyla aynıdır.
+
+### Parça hesabı
+
+Sunucu SMS metninin parça sayısını gönderimden önce hesaplar. Parça, tek SMS içinde giden metin bölümüdür.
+
+- Metnin bütün harfleri GSM-7 alfabesindeyse hesap GSM-7 ile yapılır. GSM-7, SMS'in 7 bitlik temel alfabesidir.
+- GSM-7 dışında tek harf varsa hesap UCS-2 ile yapılır. Örneğin `ş`, `ğ` ve `ı` harfleri GSM-7 dışındadır.
+- Tek parça GSM-7'de 160, UCS-2'de 70 birimdir.
+- Metin tek parçaya sığmazsa her parça GSM-7'de 153, UCS-2'de 67 birim taşır. Kalan birimleri parça başlığı kullanır.
+- GSM-7 ek tablosundaki harfler 2 birimdir. Örneğin `€` ve `{` böyledir.
+- UCS-2'de temel düzlem dışındaki harf 2 birimdir. Örneğin bir emoji 2 birimdir.
+
+### Gönderimin durması
+
+Şablon en çok kaç parça olacağını `max_segments` alanında yazar. Parça sayısı bu sınırı aşarsa sunucu gönderimi durdurur.
+
+Sunucu gönderimi durdurursa `status` alanı `blocked` olur. Nedeni `reason_code` alanı yazar:
+
+| Neden kodu | Anlamı |
+| --- | --- |
+| `SMS_PHONE_MISSING` | Alıcının telefon numarası yok. |
+| `SMS_PROVIDER_MISSING` | Site ayarında bilinen bir sağlayıcı yok. |
+| `SMS_COUNTRY_SETTINGS_MISSING` | Alıcının ülkesi için SMS ayarı yok. |
+| `SMS_SENDER_NAME_MISSING` | Ülke ayarında gönderici adı yok. |
+| `SMS_TEMPLATE_REGISTRATION_MISSING` | Ülke ayarında şablonun kayıt numarası yok. |
+| `SMS_SEGMENT_LIMIT_EXCEEDED` | Parça sayısı şablonun sınırını aşıyor. |
+
+Aynı olay aynı alıcıya ikinci kez gönderilirse `status` alanı `duplicate` olur. Sağlayıcı ikinci iletiyi göndermez.
+
+### Ülke ayarı
+
+Gönderici adı ve şablon kayıt numarası ülke başına site ayarından gelir. Anahtar `sms_country_settings` olur. Örnek:
+
+```json
+{
+  "sms_provider": "fake",
+  "sms_country_settings": {
+    "TR": {
+      "sender_name": "SAMPLE",
+      "template_registrations": {"sample_notice": "TR-SAMPLE-0001"}
+    }
+  }
+}
+```
+
+### Sağlayıcı
+
+Sağlayıcıyı site ayarındaki `sms_provider` anahtarı seçer. Şimdilik yalnız sahte sağlayıcı vardır. Değeri `fake` olur.
+
+- Sahte sağlayıcı dışarıya istek atmaz. İletiyi yalnız bellekte tutar.
+- Ayar boşsa ya da ad bilinmiyorsa gönderim durur.
+- Ticari ileti onayı bu sözleşmenin dışındadır.
+
 ## Başarı, hata ve belirsiz sonuç
 
 - Alıcının dili boşsa kiracının dili seçilir.
 - Bir dilde kritik anahtar eksikse sözleşme testi düşer.
 - Vergi servisi yanıt vermezse sonuç `unavailable` olur.
+- SMS parça sayısı şablonun sınırını aşarsa gönderim durur.
 
 ## Testi çalıştırma
 

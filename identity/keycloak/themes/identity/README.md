@@ -395,7 +395,8 @@ NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c ident
 
 | Dosya | Sınadığı şey |
 | --- | --- |
-| `tests/layout.spec.ts` | Yatay taşma, yazı boyutu, yazı tipi, dış istek, dokunma alanı ve büyük kök yazı |
+| `tests/layout.spec.ts` | Yatay taşma, yazı boyutu, yazı tipi, dış istek ve dokunma alanı. Büyük kök yazı ve uzun metin de denenir. Test iki dilde koşar. |
+| `tests/cc-p311.spec.ts` | İngilizce ve Türkçe giriş ekranı: taşma, görsel karşılaştırma ve kesilen düğmenin adı |
 | `tests/focus.spec.ts` | Tab sırası, klavye odak kipi, odak çizgisinin biçimi ve zorlanmış renkler |
 | `tests/login-screen.spec.ts` | Giriş ekranı taslağa uyar: tek `main` bölgesi, marka, bağlantı sırası, renkler, tokenlar ve boş alan hataları |
 | `tests/flow.spec.ts` | Kayıt, giriş, parola sıfırlama, doğrulama kodu ve geçiş anahtarı |
@@ -422,6 +423,18 @@ NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c ident
 | `tests/visual.spec.ts` | Bağımsız inceleme için ekran görüntüsü üretimi. Görüntü alınırken parola alanı boş olmalıdır. |
 
 Yerleşim testleri yedi görünümde koşar: 320, 360, 375, 390, yatay telefon, tablet ve masaüstü. Öteki testler 320 ve masaüstü görünümünde koşar.
+
+Taşma ve görüntü testleri iki dilde koşar: İngilizce (`en`) ve Türkçe (`tr`). Tarayıcı dili `Accept-Language` başlığıyla ister.
+
+Uzun metin denemesi her etiketi yüzde 40 uzatır. Eklenen parça etiketin kendi kelimelerini tekrar eder. Kod ve gizli anahtar metinleri değişmez. Sonra test her düğmeyi denetler. Bir düğme kesilirse ya da taşarsa test düşer. Hata iletisi düğmenin adını yazar. Ortak araç `tests/long-text.ts` dosyasındadır.
+
+Görsel karşılaştırmanın referansları `test/reference/compare/<platform>/<proje>/` klasöründedir. Yazı tipleri her işletim sisteminde farklı çizilir. Bu yüzden her platformun kendi klasörü vardır. Referans yoksa yalnız karşılaştırma adımı atlanır. Eksik referansı şu komut yazar:
+
+```bash
+UPDATE_REFERENCES=1 npx --no-install playwright test 'tests/cc-p311\.spec\.ts' --project=chromium-320 --project=webkit-desktop --update-snapshots=missing
+```
+
+Her yeni referans ayrı incelenir. Referansları toplu onaylamayın. Görüntüyü üreten kişi kendi görüntüsünü onaylamaz.
 
 Ekran görüntülerini şu komut üretir:
 

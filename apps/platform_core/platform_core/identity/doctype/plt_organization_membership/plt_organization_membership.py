@@ -20,3 +20,9 @@ class PLTOrganizationMembership(Document):
 
 	def on_trash(self):
 		enterprise_membership.membership_on_trash(self)
+
+
+def on_doctype_update():
+	from platform_core.identity.membership_uniqueness import ensure
+
+	ensure()

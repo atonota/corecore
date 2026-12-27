@@ -280,15 +280,18 @@ PY
     # Each environment has its own edge network, so one environment cannot reach another's services.
     network="atonota-edge-$env"
     docker network create "$network" >/dev/null 2>&1 || docker network inspect "$network" >/dev/null
-    # The identity service believes proxy headers from the edge network of this environment only.
-    # Its only other member is the edge. The running release is still untouched here.
+    # Resolve trust before starting any service. Keycloak accepts a list, nginx a single CIDR.
+    edge_subnet="$(network_field Subnet "$network")" || exit 1
     if tenantless "$folder"; then
-        edge_subnet="$(network_field Subnet "$network")" || exit 1
-        # shellcheck disable=SC2086  # the answer is a list of words
-        identity_trust="$(python3 -I "$here/settings.py" edge-trust subnet $edge_subnet)" ||
-            fail "the edge network $network has no small subnet for the identity service to trust"
-        printf 'ATONOTA_KEYCLOAK_TRUSTED_PROXY=%s\n' "$identity_trust" >>"$folder/release.env"
+        trust_mode=subnet
+        trust_name=ATONOTA_KEYCLOAK_TRUSTED_PROXY
+    else
+        trust_mode=frontend
+        trust_name=ATONOTA_EDGE_SUBNET
     fi
+    trusted_subnet="$(python3 -I "$here/settings.py" edge-trust "$trust_mode" "$edge_subnet")" ||
+        fail "the edge network $network has no suitable subnet for $trust_mode"
+    printf '%s=%s\n' "$trust_name" "$trusted_subnet" >>"$folder/release.env"
     # Stop now when the edge would trust nothing or two addresses. The check reads the networks of
     # every environment with a site file, before a service starts.
     if [[ "$edge_mode" != public ]]; then

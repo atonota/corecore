@@ -14,6 +14,10 @@ from platform_core.model_gateway.prompt_templates import PromptTemplateStore as 
 from platform_core.model_gateway.prompt_templates import (
 	SitePromptTemplateStore as SitePromptTemplateStore,
 )
+from platform_core.model_gateway.prompt_templates import (
+	SiteUserLocaleReader as SiteUserLocaleReader,
+)
+from platform_core.model_gateway.prompt_templates import UserLocaleReader as UserLocaleReader
 from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
@@ -38,6 +42,7 @@ def complete(
 	template_version=None,
 	template_variables=None,
 	template_service=None,
+	locale_reader=None,
 ):
 	"""Complete a request on a configured route under the current user's permissions."""
 	template_options = {}
@@ -49,6 +54,8 @@ def complete(
 		template_options["template_variables"] = template_variables
 	if template_service is not None:
 		template_options["template_service"] = template_service
+	if locale_reader is not None:
+		template_options["locale_reader"] = locale_reader
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
 
 

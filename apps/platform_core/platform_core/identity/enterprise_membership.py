@@ -414,9 +414,7 @@ def membership_validate(doc) -> None:
 		return
 	if before is None or before.status != ACTIVE or before.organization != doc.organization:
 		_require_membership_place(doc.organization)
-	# BORC(mvp): the one-active-membership rule is checked only here. Two records opened at the same
-	# time can both pass, and the database has no unique constraint. The debt is in the technical
-	# debt table of PROJECT-RECORD.md (AJA-368).
+	# Give immediate feedback. The database also enforces this rule for concurrent writes.
 	other = frappe.db.exists(
 		MEMBERSHIP_DOCTYPE,
 		{

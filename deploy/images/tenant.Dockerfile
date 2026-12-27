@@ -10,6 +10,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur tesseract-ocr-eng nftables \
     && rm -rf /var/lib/apt/lists/*
 COPY --chmod=0644 deploy/images/tenant-egress.py /usr/local/lib/tenant-egress.py
+COPY --chmod=0644 deploy/images/tenant-egress-proxy.py /usr/local/lib/tenant-egress-proxy.py
 USER frappe
 COPY --chown=1000:0 libs/oidc_verify /tmp/oidc_verify
 # atonota_login decision code (G-161). Frappe imports the package; the code is not copied into the app.
