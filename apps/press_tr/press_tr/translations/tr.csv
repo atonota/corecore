@@ -1251,3 +1251,5 @@ Signed credit ledger delta formatted to two decimal places.,İki ondalık basama
 Description recorded on the Balance Transaction.,Balance Transaction kaydına yazılan açıklama.,press_tr.openapi
 Formula-safe CSV export containing the header and one row per credit movement.,Başlık satırını ve her kredi hareketi için ayrı bir satırı içeren formül korumalı CSV dışa aktarımı.,press_tr.openapi
 "A filter date, export format or row limit is invalid.","Tarih filtresi, dışa aktarım biçimi veya satır sınırı geçersiz.",press_tr.openapi
+This team has no support contract.,Bu ekibin destek sözleşmesi yok.,press_tr
+The support contract or the request values are not valid.,Destek sözleşmesi ya da istek değerleri geçerli değil.,press_tr

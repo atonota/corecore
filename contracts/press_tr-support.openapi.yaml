@@ -282,6 +282,93 @@ paths:
             More than 1200 checks in 60 seconds from one address for one site. The counter is
             "<request ip>:<site>", so sites on the same tenant server do not share it. The tenant
             treats this refusal like any other and ends the session.
+  /api/method/press_tr.api.support_sla.response_time:
+    post:
+      operationId: readSupportResponseTime
+      summary: Count a ticket's response time inside the contract's support window (CC-P330).
+      description: >-
+        Requires a Press System Manager in Desk over Tailscale and read permission on the named
+        Team. The contract comes from the Press site configuration key ptr_support_contracts,
+        keyed by team name. Each language has
+        one window. A window is a local wall-clock range on chosen weekdays in one IANA time zone,
+        or every hour. Only the minutes inside the window count. Window bounds follow the local
+        clock across daylight saving changes. Both instants need an offset. A period longer than
+        366 days is refused. Public holidays are not part of this calculation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, language, opened_at, answered_at]
+              properties:
+                team: {type: string, minLength: 1, maxLength: 140, description: Press Team name.}
+                language: {type: string, description: Language code such as en or de., examples: [de]}
+                opened_at: {type: string, format: date-time, description: Ticket opening instant with offset.}
+                answered_at: {type: string, format: date-time, description: First answer instant with offset.}
+      responses:
+        '200':
+          description: Whole minutes inside the committed window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [language, response_minutes]
+                    properties:
+                      language: {type: string}
+                      response_minutes: {type: integer, minimum: 0}
+        '403': {description: Caller is not a System Manager or cannot read the Team.}
+        '404': {description: The Team has no support contract.}
+        '417': {description: 'Unknown language, missing offset, reversed or too long period, invalid team or invalid contract.'}
+  /api/method/press_tr.api.support_sla.service_credit:
+    post:
+      operationId: calculateServiceCredit
+      summary: Calculate the service credit of one outage under the team's contract (CC-P330).
+      description: >-
+        Requires a Press System Manager in Desk over Tailscale and read permission on the named
+        Team. The contract sets the monthly fee,
+        the credit tiers and the cap. The highest reached tier gives a share of the monthly fee.
+        The credit never exceeds the cap. Amounts are decimal strings rounded half up to 0.01.
+        This only calculates. It does not issue a credit note or change an invoice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, outage_minutes]
+              properties:
+                team: {type: string, minLength: 1, maxLength: 140, description: Press Team name.}
+                outage_minutes: {type: integer, minimum: 0, maximum: 527040}
+      responses:
+        '200':
+          description: Credit amount, cap and whether the cap applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [outage_minutes, credit, cap, currency, capped]
+                    properties:
+                      outage_minutes: {type: integer, minimum: 0}
+                      credit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+                      cap: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+                      currency: {type: string, pattern: '^[A-Z]{3}$'}
+                      capped: {type: boolean}
+        '403': {description: Caller is not a System Manager or cannot read the Team.}
+        '404': {description: The Team has no support contract.}
+        '417': {description: Invalid outage minutes or invalid contract.}
 components:
   securitySchemes:
     cookieSession:

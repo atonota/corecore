@@ -87,6 +87,9 @@ ADMIN_METHOD = (
 	"press_tr.api.tenant_erasure.erase_closed_tenant",
 	# CC-P252: a System Manager runs the disk quota check by hand.
 	"press_tr.api.disk_quota.check_disk_quota",
+	# CC-P330: a System Manager calculates a team's support response time and service credit.
+	"press_tr.api.support_sla.response_time",
+	"press_tr.api.support_sla.service_credit",
 	# CC-47: a System Manager records and reads sanitized company deletion count history.
 	"press_tr.api.deletion_history.record_deletion_outcome",
 	"press_tr.api.deletion_history.sync_deletion_history",
