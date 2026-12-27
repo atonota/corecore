@@ -1535,6 +1535,15 @@
       "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, stores private-only chunks via ResumableUploadService and verifies content with upload_guard. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.panel_upload.upload_scanned_file",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P354, G-48). Runs the FrappeUploadAccessGateway access, size and upload_guard content checks, holds the bytes in a quarantine folder outside every download path, and saves the File record only after the ClamAV scanner answers clean. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"

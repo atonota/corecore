@@ -261,14 +261,14 @@ class ScannedUploadService:
 		)
 		token = self._quarantine.hold(content)
 		try:
-			result = self._scan(token)
-			if result.outcome is ScanOutcome.INFECTED:
+			verdict = self._scan(token)
+			if verdict.outcome is ScanOutcome.INFECTED:
 				self._quarantine.destroy(token)
 				self._incident_log.record_infected(
 					session=session,
 					content_hash=hashlib.sha256(content).hexdigest(),
 					file_size=len(content),
-					signature=result.signature,
+					signature=verdict.signature,
 				)
 				frappe.throw(
 					frappe._(
@@ -283,12 +283,12 @@ class ScannedUploadService:
 
 	def _scan(self, token: str) -> ScanResult:
 		try:
-			result = self._scanner_factory().scan(self._quarantine.path_of(token))
+			verdict = self._scanner_factory().scan(self._quarantine.path_of(token))
 		except Exception:
 			# Fail closed: no answer is never a clean answer. The reason is not shown to the user.
 			frappe.logger("platform_core.upload_scan").warning("UPLOAD_SCANNER_UNAVAILABLE")
-			result = None
-		if not isinstance(result, ScanResult) or not isinstance(result.outcome, ScanOutcome):
+			verdict = None
+		if not isinstance(verdict, ScanResult) or not isinstance(verdict.outcome, ScanOutcome):
 			self._quarantine.destroy(token)
 			frappe.throw(
 				frappe._(
@@ -297,7 +297,7 @@ class ScannedUploadService:
 				),
 				UploadScanUnavailableError,
 			)
-		return result
+		return verdict
 
 	def _authorized_session(
 		self,

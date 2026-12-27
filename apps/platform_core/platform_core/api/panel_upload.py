@@ -44,6 +44,11 @@ def upload_scanned_file(
 	attached_to_name: str | None = None,
 ) -> dict[str, object]:
 	"""Save the uploaded file only after the virus scanner reports it clean."""
+	if not frappe.has_permission("File", "create"):
+		frappe.throw(
+			frappe._("No permission to upload files.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	headers = getattr(frappe.local, "response_headers", None)
 	if isinstance(headers, dict):
 		headers["Cache-Control"] = "private, no-store"

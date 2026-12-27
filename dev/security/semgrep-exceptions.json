@@ -488,8 +488,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+      "sha256": "b508953f2cbc5c9e5b16b8a75fbb1377ade770d3319e21f3a18125934f92414a",
+      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026, CC-P354: panel yükleme ucu ve upload_scan.py incelendi. Tek yeni bulgu olay kaydının ignore_permissions satırıdır.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -958,6 +958,12 @@
           "path": "apps/platform_core/platform_core/subscription.py",
           "line": 2512,
           "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/upload_scan.py",
+          "line": 218,
+          "reason": "CC-P354 FrappeIncidentLog.record_infected. Only the scanned panel upload calls it after the access and content checks and an infected scan answer. It is never an endpoint. The DocType grants no create right, and its controller allows create only with the scan flag."
         }
       ],
       "files": [
@@ -972,6 +978,7 @@
         "apps/platform_core/platform_core/access/service_keys.py",
         "apps/platform_core/platform_core/access/subject.py",
         "apps/platform_core/platform_core/access/tenant_admin.py",
+        "apps/platform_core/platform_core/access/upload_scan.py",
         "apps/platform_core/platform_core/access/workspace_layout.py",
         "apps/platform_core/platform_core/api/access.py",
         "apps/platform_core/platform_core/api/atonota_login.py",

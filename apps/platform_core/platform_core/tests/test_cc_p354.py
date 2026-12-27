@@ -51,13 +51,13 @@ class FakeClamd(socketserver.ThreadingTCPServer):
 
 class FakeClamdHandler(socketserver.BaseRequestHandler):
 	def _read_exact(self, size: int) -> bytes:
-		data = b""
-		while len(data) < size:
-			part = self.request.recv(size - len(data))
+		received = b""
+		while len(received) < size:
+			part = self.request.recv(size - len(received))
 			if not part:
 				raise ConnectionError("closed")
-			data += part
-		return data
+			received += part
+		return received
 
 	def handle(self):
 		if self._read_exact(len(b"zINSTREAM\0")) != b"zINSTREAM\0":
