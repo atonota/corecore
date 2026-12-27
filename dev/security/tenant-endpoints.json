@@ -418,6 +418,24 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.auth.grant_impersonation_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P231 target-user impersonation consent (contracts/platform_core-identity.openapi.yaml). No frontend call in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.auth.impersonate",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "override",
+      "evidence": "Target of override_whitelisted_methods in hooks.py for frappe.core.doctype.user.user.impersonate (CC-P231). Requires PLT Support Session role, user_impersonate permission, an active scoped support session and target user consent."
+    },
+    {
       "route": "/api/method/platform_core.api.auth.keycloak_callback",
       "methods": [
         "GET"
@@ -452,6 +470,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/auth/auth.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.auth.revoke_impersonation_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P231 target-user impersonation consent withdrawal (contracts/platform_core-identity.openapi.yaml). No frontend call in this repository."
     },
     {
       "route": "/api/method/platform_core.api.auth.setup_keycloak_login",
@@ -2018,6 +2045,14 @@
       ],
       "handler": null,
       "reason": "Desk report views run reports through it. The Report class guard of platform_core applies the access rules."
+    },
+    {
+      "route": "/api/method/frappe.core.doctype.user.user.impersonate",
+      "methods": [
+        "POST"
+      ],
+      "handler": "platform_core.api.auth.impersonate",
+      "reason": "Frappe's user impersonation endpoint (CC-P231). platform_core replaces it so impersonation opens only inside an active scoped support session with target user consent and never targets System Manager."
     }
   ]
 }

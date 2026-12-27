@@ -683,6 +683,42 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.auth.impersonate",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/auth.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.auth.grant_impersonation_consent",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/auth.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.auth.revoke_impersonation_consent",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/auth.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.auth.unlink_account",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/auth.py",
@@ -3744,6 +3780,14 @@
       "target": "platform_core.notification_inbox.mark_all_as_read",
       "app": "platform_core",
       "owner_team": "platform-core",
+      "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "frappe.core.doctype.user.user.impersonate",
+      "target": "platform_core.api.auth.impersonate",
+      "app": "platform_core",
+      "owner_team": "platform-core-kimlik",
       "status": "upstream-patch",
       "version": "0.1.0"
     }

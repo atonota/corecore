@@ -739,6 +739,186 @@ paths:
                       expires_in: {type: integer, minimum: 1}
         "403": {description: Press refused the ticket, the setting is missing or the caller is signed in.}
         "429": {description: Too many requests.}
+
+  /platform_core.api.auth.impersonate:
+    post:
+      x-frappe-original: [frappe.core.doctype.user.user.impersonate]
+      tags: [login]
+      operationId: impersonateUser
+      summary: Opens a consent-bound impersonation session from an active scoped support session (SA-28, SA-44, CC-P231).
+      description: |
+        Replaces Frappe's `frappe.core.doctype.user.user.impersonate` on the tenant site.
+        Impersonation opens only when all of the following conditions hold on the server:
+
+        1. The caller is authenticated via a browser cookie session (no `Authorization` header) as
+           `support_session_user`, holds the dedicated `PLT Support Session` role and holds Frappe's
+           `user_impersonate` (`impersonate` on `User`) permission from the `platform_core` fixture.
+        2. The caller's session is bound to an active, unexpired `PLT Support Session` record whose
+           approved scope includes `user_impersonate`, and Press confirms `check_tenant_session`.
+        3. The target `user` is an enabled member of this company site who holds neither
+           `System Manager` nor `Administrator` (no Administrator session is ever opened here).
+        4. The target `user` has separately granted an active, unrevoked impersonation consent for
+           that `PLT Support Session` through `grant_impersonation_consent`.
+
+        Every document write made during the impersonation session appends an immutable `Activity Log`
+        audit entry naming the `PLT Support Session` identifier, the verified operator (`iss`, `sub`,
+        Keycloak session identifier), `impersonated_by` and the acting user. Revoking either the target
+        user's consent or the Press support consent terminates the impersonation session on the server
+        so the next request receives HTTP 401 or 403.
+      x-yikici: true
+      x-site-settings: [support_press_url, support_session_user, support_session_scopes]
+      security:
+        - frappeSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user, reason]
+              properties:
+                user:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the consenting tenant member to impersonate.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Support reason recorded in the audit log and user alert notification.
+      responses:
+        "200":
+          description: The cookie session switches to the consenting target user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [user, impersonated_by, support_session, expires_in]
+                    properties:
+                      user: {type: string}
+                      impersonated_by: {type: string}
+                      support_session: {type: string}
+                      expires_in: {type: integer, minimum: 1}
+        "401": {description: The caller's session has expired.}
+        "403": {description: Missing support session, missing impersonation scope, missing target user consent or privileged target user.}
+        "429": {description: Too many requests.}
+
+  /platform_core.api.auth.grant_impersonation_consent:
+    post:
+      tags: [login]
+      operationId: grantImpersonationConsent
+      summary: Grants explicit target-user consent for one active scoped support session (CC-P231).
+      description: |
+        Called by the signed-in tenant member who consents to let the operator of an active
+        `PLT Support Session` (carrying `user_impersonate` scope) act on their behalf.
+        The consenting user comes strictly from the session; any `user` field in the request is
+        refused with 403. Accounts holding `System Manager` or `Administrator`, `Guest` and already
+        impersonated sessions are refused with 403. The expiration time is capped at the end time
+        of the `PLT Support Session`.
+      x-yikici: false
+      security:
+        - frappeSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [support_session]
+              properties:
+                support_session:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the active `PLT Support Session` record on this site.
+                expires_in:
+                  type: integer
+                  minimum: 1
+                  maximum: 86400
+                  default: 1800
+                  description: Maximum consent duration in seconds, capped by the support session deadline.
+      responses:
+        "200":
+          description: Impersonation consent is recorded for the signed-in member.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [consent_id, support_session, target_user, status, expires_in]
+                    properties:
+                      consent_id: {type: string}
+                      support_session: {type: string}
+                      target_user: {type: string}
+                      status: {type: string, enum: [Active]}
+                      expires_in: {type: integer, minimum: 1}
+        "401": {description: The caller's session has expired.}
+        "403": {description: Guest caller, privileged account, foreign field or inactive/unscoped support session.}
+        "429": {description: Too many requests.}
+
+  /platform_core.api.auth.revoke_impersonation_consent:
+    post:
+      tags: [login]
+      operationId: revokeImpersonationConsent
+      summary: Withdraws the signed-in member's impersonation consent and terminates active impersonation sessions (CC-P231).
+      description: |
+        Called by the signed-in tenant member to revoke impersonation consent for a specific
+        `PLT Support Session` (or all of their active impersonation consents on this site when
+        `support_session` is omitted). Bound impersonation sessions are deleted on the server
+        immediately so any subsequent request returns HTTP 401 or 403.
+      x-yikici: true
+      security:
+        - frappeSession: []
+          csrfToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                support_session:
+                  type: [string, "null"]
+                  maxLength: 140
+                  description: Optional `PLT Support Session` name; omit to revoke all active consents of the caller.
+      responses:
+        "200":
+          description: Consent is revoked and bound server sessions are terminated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [status, target_user, revoked_consents, ended_sessions]
+                    properties:
+                      status: {type: string, enum: [Revoked]}
+                      target_user: {type: string}
+                      revoked_consents:
+                        type: array
+                        items: {type: string}
+                      ended_sessions: {type: integer, minimum: 0}
+        "401": {description: The caller's session has expired.}
+        "403": {description: Guest caller, impersonated session or no matching consent.}
+        "429": {description: Too many requests.}
   /platform_core.api.auth.logout:
     post:
       tags: [login]

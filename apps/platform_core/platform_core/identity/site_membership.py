@@ -173,6 +173,14 @@ def membership_ended(user: str | None, session_data) -> bool:
 	"""True when `user` lost the membership of the site's company. Read again on every request."""
 	if not user or user in EXEMPT_USERS:
 		return False
+	configured_support = frappe.conf.get("support_session_user")
+	if isinstance(configured_support, str) and configured_support and user == configured_support:
+		session = getattr(frappe, "session", None)
+		active_sid = getattr(session, "sid", None) if session is not None else None
+		if isinstance(active_sid, str) and active_sid and isinstance(
+			frappe.cache.get_value(f"plt_support_session:sid:{active_sid}"), dict
+		):
+			return False
 	organization = site_organization()
 	if _membership_skipped(organization):
 		return False
