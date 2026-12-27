@@ -16,6 +16,7 @@ recipient give a fixed Message-Id. When the Email Queue already holds that Messa
 """
 
 import hashlib
+import inspect
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -25,6 +26,8 @@ import frappe
 from platform_core.text_direction import with_root_direction
 
 from platform_core.sdk.message_format import format_message
+
+from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_truncate
 
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
@@ -67,6 +70,8 @@ GENDER_NEUTRAL_KEY = "gender_neutral_language"
 IN_APP_CHANNEL = "in_app"
 EMAIL_CHANNEL = "email"
 CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL)
+MAX_SUBJECT_LENGTH = 140
+MAX_PREVIEW_LENGTH = 200
 
 SHORT_QUEUE = "short"
 DEFAULT_QUEUE = "default"
@@ -189,6 +194,65 @@ class NotificationDelivery:
 	delivered_channels: tuple[str, ...]
 	locale: str
 	reason_code: str | None = None
+	subject: str = ""
+	preview: str = ""
+
+
+class NotificationTextFormatter:
+	"""Truncate notification subjects and preview snippets on UAX #29 grapheme cluster boundaries."""
+
+	def __init__(
+		self,
+		*,
+		subject_limit: int = MAX_SUBJECT_LENGTH,
+		preview_limit: int = MAX_PREVIEW_LENGTH,
+		segmenter: GraphemeSegmenter | None = None,
+	):
+		if type(subject_limit) is not int or subject_limit < 1:
+			raise ValueError("subject_limit must be a positive integer.")
+		if type(preview_limit) is not int or preview_limit < 1:
+			raise ValueError("preview_limit must be a positive integer.")
+		if segmenter is not None and not callable(getattr(segmenter, "truncate", None)):
+			raise TypeError("NotificationTextFormatter requires a segmenter with truncate().")
+		self._subject_limit = subject_limit
+		self._preview_limit = preview_limit
+		self._segmenter = GraphemeSegmenter() if segmenter is None else segmenter
+
+	def format_subject(self, raw_subject: str) -> str:
+		single_line = (
+			" ".join(line.strip() for line in raw_subject.splitlines() if line.strip())
+			if ("\n" in raw_subject or "\r" in raw_subject)
+			else raw_subject
+		)
+		return self._segmenter.truncate(single_line, self._subject_limit)
+
+	def format_preview(self, raw_preview: str) -> str:
+		single_line = (
+			" ".join(line.strip() for line in raw_preview.splitlines() if line.strip())
+			if ("\n" in raw_preview or "\r" in raw_preview)
+			else raw_preview
+		)
+		return self._segmenter.truncate(single_line, self._preview_limit)
+
+
+def truncate_subject(raw_subject: str, max_length: int = MAX_SUBJECT_LENGTH) -> str:
+	"""Truncate a notification subject to `max_length` perceived characters."""
+	return grapheme_truncate(raw_subject, max_length)
+
+
+def truncate_preview(raw_preview: str, max_length: int = MAX_PREVIEW_LENGTH) -> str:
+	"""Truncate a notification preview text to `max_length` perceived characters."""
+	return grapheme_truncate(raw_preview, max_length)
+
+
+def _accepts_preview_keyword(deliver_callable) -> bool:
+	try:
+		parameters = inspect.signature(deliver_callable).parameters
+	except (TypeError, ValueError):
+		return False
+	if "preview" in parameters:
+		return True
+	return any(param.kind == inspect.Parameter.VAR_KEYWORD for param in parameters.values())
 
 
 class ChannelPreferences:
@@ -311,6 +375,7 @@ class FrappeInAppChannel:
 		subject: str,
 		message: str,
 		locale: str,
+		preview: str | None = None,
 		record: tuple[str, str] | None = None,
 	) -> bool:
 		if self._db.exists("Notification Log", {"for_user": recipient, "email_header": delivery_id}):
@@ -320,11 +385,12 @@ class FrappeInAppChannel:
 			from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 
 			create_logs = make_notification_logs
+		preview_content = message if preview is None else preview
 		entry: dict[str, object] = {
 			"type": "Alert",
 			"title": subject,
 			"subject": subject,
-			"description": message,
+			"description": preview_content,
 			"email_content": message,
 			"email_header": delivery_id,
 			"dedupe_on": ["email_header"],
@@ -352,6 +418,7 @@ class FrappeEmailChannel:
 		subject: str,
 		message: str,
 		locale: str,
+		preview: str | None = None,
 		record: tuple[str, str] | None = None,
 	) -> bool:
 		if self._db.exists("Email Queue", {"message_id": delivery_id}):
@@ -402,6 +469,7 @@ class NotificationDispatcher:
 		id_builder=None,
 		consent=None,
 		gender_neutral=None,
+		text_formatter: NotificationTextFormatter | None = None,
 	):
 		self._consent = consent
 		self._preferences = preferences
@@ -415,6 +483,7 @@ class NotificationDispatcher:
 		self._escape_html = escape_html or frappe.utils.escape_html
 		self._id_builder = id_builder or message_id
 		self._gender_neutral = gender_neutral or site_gender_neutral
+		self._text_formatter = NotificationTextFormatter() if text_formatter is None else text_formatter
 
 	def _blocked_reason(self, recipient, record, event_kind):
 		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
@@ -474,22 +543,33 @@ class NotificationDispatcher:
 		subject_template = self._translate(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 		message_template = self._translate(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)
 		neutral = self._gender_neutral() is True
-		rendered_subject = format_message(subject_template, formatted_args, locale, gender_neutral=neutral)
-		rendered_message = self._escape_html(
-			format_message(message_template, formatted_args, locale, gender_neutral=neutral)
-		)
+		raw_subject = format_message(subject_template, formatted_args, locale, gender_neutral=neutral)
+		raw_message = format_message(message_template, formatted_args, locale, gender_neutral=neutral)
+		preview_source = notification.get("preview")
+		if isinstance(preview_source, str) and preview_source:
+			preview_template = self._translate(preview_source, lang=locale, context=TRANSLATION_CONTEXT)
+			raw_preview = format_message(preview_template, formatted_args, locale, gender_neutral=neutral)
+		else:
+			raw_preview = raw_message
+		rendered_subject = self._text_formatter.format_subject(raw_subject)
+		plain_preview = self._text_formatter.format_preview(raw_preview)
+		rendered_preview = self._escape_html(plain_preview)
+		rendered_message = self._escape_html(raw_message)
 		delivery_id = self._id_builder(clean_key, recipient)
 		delivered: list[str] = []
 		for channel in target_channels:
 			sink = self._in_app_channel if channel == IN_APP_CHANNEL else self._email_channel
-			if sink.deliver(
-				recipient=recipient,
-				delivery_id=delivery_id,
-				subject=rendered_subject,
-				message=rendered_message,
-				locale=locale,
-				record=record,
-			):
+			sink_kwargs: dict[str, object] = {
+				"recipient": recipient,
+				"delivery_id": delivery_id,
+				"subject": rendered_subject,
+				"message": rendered_message,
+				"locale": locale,
+				"record": record,
+			}
+			if _accepts_preview_keyword(sink.deliver):
+				sink_kwargs["preview"] = rendered_preview
+			if sink.deliver(**sink_kwargs):
 				delivered.append(channel)
 		return NotificationDelivery(
 			recipient=recipient,
@@ -499,6 +579,8 @@ class NotificationDispatcher:
 			allowed_channels=permitted,
 			delivered_channels=tuple(delivered),
 			locale=locale,
+			subject=rendered_subject,
+			preview=plain_preview,
 		)
 
 	def enqueue(

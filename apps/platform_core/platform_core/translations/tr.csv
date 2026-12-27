@@ -1752,3 +1752,4 @@ The virus scan found harmful content in the file.,Virüs taraması dosyada zarar
 The virus scan is not available. The file was not saved.,Virüs taraması şu an çalışmıyor. Dosya kaydedilmedi.,
 "{count, plural, one {# new task} other {# new tasks}}","{count, plural, one {# yeni iş} other {# yeni iş}}",platform_core.notification
 "{assigner} gave you {count, plural, one {# task} other {# tasks}}: {titles}. {assigner_gender, select, female {She waits for your answer.} male {He waits for your answer.} other {They wait for your answer.}}","{assigner} size {count, plural, one {# iş} other {# iş}} verdi: {titles}. {assigner_gender, select, other {Yanıtınızı bekliyor.}}",platform_core.notification
+Enter at most {0} characters.,En çok {0} karakter girin.,platform_core.shell

@@ -6,6 +6,8 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, grapheme_truncate
+
 
 @dataclass(frozen=True, slots=True)
 class Extension:
@@ -297,7 +299,12 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		raise PermissionError("Field is closed to option suggestions")
 	if keys == {"field", "text"}:
 		text = reply["text"]
-		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
+		if (
+			not isinstance(text, str)
+			or not text.strip()
+			or len(text) > 32_768
+			or grapheme_length(text) > 4096
+		):
 			raise ValueError("Geçersiz metin")
 		fieldname = reply["field"]
 		_check_text_field(doc, fieldname)
