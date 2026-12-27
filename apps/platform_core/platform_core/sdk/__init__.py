@@ -615,10 +615,13 @@ def suggest_from_file(
 		or not fields.attachment_readable(file_name)
 	):
 		return empty
-	item = {"value": suggestion.suggested, "source": {"file": attachment.name, "page": suggestion.page}}
+	file_suggestion = {
+		"value": suggestion.suggested,
+		"source": {"file": attachment.name, "page": suggestion.page},
+	}
 	if suggestion.seal_detected is not None:
-		item["seal_detected"] = suggestion.seal_detected
-	return dict(empty, suggestions=[item])
+		file_suggestion["seal_detected"] = suggestion.seal_detected
+	return dict(empty, suggestions=[file_suggestion])
 
 
 def _configured_ai_fields(doctype: str) -> frozenset[str]:
