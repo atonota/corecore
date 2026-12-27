@@ -7,6 +7,7 @@ The service and Keycloak are fake. No test opens a connection.
 import base64
 import json
 import time
+from typing import ClassVar
 from unittest.mock import patch
 
 import frappe
@@ -66,8 +67,8 @@ class FakeKeycloak:
 class FakeService:
 	"""Knows the person from the token only and keeps two organizations apart."""
 
-	members = {"sub-ayse": "ORG-A", "sub-mehmet": "ORG-B"}
-	apps = {APP: ("ORG-A", "Portal"), FOREIGN: ("ORG-B", "Secret app")}
+	members: ClassVar = {"sub-ayse": "ORG-A", "sub-mehmet": "ORG-B"}
+	apps: ClassVar = {APP: ("ORG-A", "Portal"), FOREIGN: ("ORG-B", "Secret app")}
 
 	def __init__(self, answer=None):
 		self.answer = answer
@@ -146,7 +147,7 @@ class FakeService:
 
 
 class ConsoleCase(FrappeAPITestCase):
-	overrides = {"identity_console_url": SERVICE}
+	overrides: ClassVar = {"identity_console_url": SERVICE}
 
 	@classmethod
 	def setUpClass(cls):
@@ -361,7 +362,7 @@ class TestIdentityConsole(ConsoleCase):
 
 
 class TestIdentityConsoleClosed(ConsoleCase):
-	overrides = {}
+	overrides: ClassVar = {}
 
 	def test_without_the_address_the_section_is_closed_and_sign_in_is_unchanged(self):
 		self.sign_in()

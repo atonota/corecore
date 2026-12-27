@@ -205,7 +205,7 @@ def call(operation: str, **values: object) -> dict:
 	login_accounts.session_subject()
 	try:
 		token = keycloak_session.access_token(frappe.session.sid, data)
-	except keycloak_session.AccessTokenRefused:
+	except keycloak_session.AccessTokenError:
 		raise _sign_in_again() from None
 	except keycloak_session.KeycloakUnreachableError:
 		raise _unavailable(operation, "token_failed") from None

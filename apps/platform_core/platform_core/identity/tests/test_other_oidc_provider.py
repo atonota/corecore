@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """idpass is the default sign-in provider and another standard OIDC provider also works (decision 0028).
 
-Expected behaviour comes from docs/decisions/0028 ("Varsayılan sağlayıcı değiştirilebilir") and 0046:
+Expected behaviour comes from docs/decisions/0028 and 0046:
 - without `identity_oidc_issuer` the sign-in goes to the idpass realm,
 - with it the sign-in uses only what OpenID Connect Discovery publishes for that issuer,
 - an unknown or broken provider answer opens no session,
@@ -10,6 +10,7 @@ Only the provider itself is faked: `requests.get` (discovery) and `requests.post
 """
 
 import time
+from typing import ClassVar
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -226,7 +227,7 @@ class TestOtherProviderSession(OtherProviderCase):
 class TestIdpassServicesAreClosed(OtherProviderCase):
 	"""A mixed configuration: the idpass address is still set next to another provider."""
 
-	site_overrides = {
+	site_overrides: ClassVar = {
 		**SETTINGS,
 		"keycloak_public_url": "https://pass.idpass.test",
 		"mcp_oauth_enabled": 1,
@@ -255,7 +256,7 @@ class TestIdpassServicesAreClosed(OtherProviderCase):
 class TestProviderOnlySite(OtherProviderCase):
 	"""rc and prod sites set `identity_keycloak_only`. Another provider writes no company membership."""
 
-	site_overrides = {**SETTINGS, "identity_keycloak_only": 1, "keycloak_organization_id": ""}
+	site_overrides: ClassVar = {**SETTINGS, "identity_keycloak_only": 1, "keycloak_organization_id": ""}
 
 	def test_an_account_of_the_site_signs_in_without_an_idpass_membership(self):
 		self.assertEqual(self.sign_in().status_code, 302)

@@ -197,7 +197,7 @@ def _store_token(sid: str, token: str) -> None:
 		session_obj.update(force=True)
 
 
-class AccessTokenRefused(Exception):
+class AccessTokenError(Exception):
 	"""Keycloak no longer gives this session an access token. The person signs in again."""
 
 
@@ -222,10 +222,10 @@ def access_token(sid: str, session_data: dict) -> str:
 	try:
 		token = _current_token(sid, session_data)
 		if not token:
-			raise AccessTokenRefused("no refresh token")
+			raise AccessTokenError("no refresh token")
 		status, body = _grant(token)
 		if status in (400, 401):
-			raise AccessTokenRefused("grant refused")
+			raise AccessTokenError("grant refused")
 		renewed, access, lifetime = (body.get(k) for k in ("refresh_token", "access_token", "expires_in"))
 		if isinstance(renewed, str) and renewed:
 			_store_token(sid, renewed)
