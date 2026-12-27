@@ -79,6 +79,10 @@
   code: plt_ai_prompt_template
   doctype: PLT AI Prompt Template
   definition_tr: Bu kayıt istem şablonunu kimliği, sürümü ve yayın durumuyla saklar.
+- term_tr: Yapay zekâ çeviri işi
+  code: plt_ai_translation_job
+  doctype: PLT AI Translation Job
+  definition_tr: Bu kayıt maskeli makine çevirisi işini, kalite puanını ve inceleme durumunu saklar.
 - term_tr: Site yapay zekâ ayarları
   code: plt_ai_settings
   doctype: PLT AI Settings
@@ -139,6 +143,10 @@
   code: plt_service_key
   doctype: PLT Service Key
   definition_tr: Bu kayıt servis hesabının izinlerini ve anahtarın özetini saklar.
+- term_tr: Etkinlik kaydı
+  code: plt_activity_event
+  doctype: PLT Activity Event
+  definition_tr: Bu kayıt olay kodunu ve metinde kullanılacak değerleri saklar.
 - term_tr: Kayıt erişim isteği
   code: plt_record_access_request
   doctype: PLT Record Access Request
@@ -151,6 +159,10 @@
   code: plt_role_change
   doctype: PLT Role Change
   definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
+- term_tr: Yükleme güvenlik kaydı
+  code: plt_upload_incident
+  doctype: PLT Upload Incident
+  definition_tr: Bu kayıt virüs tarayıcısının zararlı bulduğu bir panel yüklemesini saklar.
 - term_tr: Şirket adresi
   code: plt_company_address
   doctype: PLT Company Address
@@ -167,10 +179,22 @@
   code: plt_consent_preference
   doctype: PLT Consent Preference
   definition_tr: Bu kayıt bir kişinin dört ölçüm amacından hangisine izin verdiğini saklar.
+- term_tr: Taşeron veri işleyen listesi
+  code: plt_subprocessor_list
+  doctype: PLT Subprocessor List
+  definition_tr: Bu kayıt taşeron veri işleyen listesinin yayımlanan bir sürümünü saklar.
 - term_tr: Tur ilerlemesi
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Çeviri hatası bildirimi
+  code: plt_translation_report
+  doctype: PLT Translation Report
+  definition_tr: Bu kayıt bir kullanıcının bildirdiği hatalı çeviriyi ve önerisini saklar.
+- term_tr: Çeviri hatası
+  code: plt_translation_error
+  doctype: PLT Translation Error
+  definition_tr: Bu satır gözden geçiricinin işaretlediği bir MQM hatasını ve ağırlığını saklar.
 - term_tr: Kiracı ayarları
   code: plt_tenant_settings
   doctype: PLT Tenant Settings
@@ -191,6 +215,10 @@
   code: plt_identity_deletion
   doctype: PLT Identity Deletion
   definition_tr: Bu kayıt silinen bir kimliğin özetini saklar. Aynı kimlik yeniden bağlanamaz.
+- term_tr: Yasal bekletme
+  code: plt_legal_hold
+  doctype: PLT Legal Hold
+  definition_tr: Bu kayıt bir kişinin, bir belge türünün ya da bir kaydın verisini dondurur. Silme işi bu veriye dokunmaz.
 - term_tr: Bayi müşteri bağı
   code: plt_reseller_customer_link
   doctype: PLT Reseller Customer Link
@@ -199,6 +227,14 @@
   code: plt_reseller_customer_request
   doctype: PLT Reseller Customer Request
   definition_tr: Bu kayıt bir bayinin yeni müşteri sitesi isteğini saklar.
+- term_tr: Bayi komisyon oranı
+  code: plt_reseller_commission_rate
+  doctype: PLT Reseller Commission Rate
+  definition_tr: Bu kayıt belirli bir tarihten başlayarak uygulanan bayi komisyon yüzdesini saklar.
+- term_tr: Bayi hakediş satırı
+  code: plt_reseller_commission_entry
+  doctype: PLT Reseller Commission Entry
+  definition_tr: Bu kayıt bayinin getirdiği müşterinin ödenen veya iade edilen faturası için donmuş hakediş satırını saklar.
 - term_tr: Abonelik dönemi
   code: plt_subscription_period
   doctype: PLT Subscription Period
@@ -243,3 +279,19 @@
   code: plt_work_calendar_exception
   doctype: PLT Work Calendar Exception
   definition_tr: Bu kayıt iş takviminin bir resmi tatilini ya da telafi iş gününü saklar.
+- term_tr: İçerik çevirisi
+  code: plt_content_translation
+  doctype: PLT Content Translation
+  definition_tr: Bu kayıt bir alanın çevirisini, dilini ve kaynak metnin özetini saklar.
+- term_tr: Sürüm notu
+  code: plt_release_note
+  doctype: PLT Release Note
+  definition_tr: Bu kayıt bir ürün sürümünün tek dildeki notunu saklar.
+- term_tr: Duvar saati etkinliği
+  code: plt_wall_clock_event
+  doctype: PLT Wall Clock Event
+  definition_tr: Bu kayıt ileri tarihli bir etkinliğin duvar saatini, saat dilimini ve UTC anını saklar.
+- term_tr: Tarayıcı anlık bildirim aboneliği
+  code: plt_web_push_subscription
+  doctype: PLT Web Push Subscription
+  definition_tr: Bu kayıt oturum açmış kullanıcının tarayıcı bildirim adresini ve şifreleme anahtarlarını saklar.

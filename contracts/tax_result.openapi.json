@@ -1112,6 +1112,19 @@
             "type": "string",
             "format": "date"
           },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar due date checked against the billing country's maximum days from issued_on."
+          },
+          "public_buyer": {
+            "type": "boolean"
+          },
+          "procurement_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Public buyer procurement reference frozen after checking the configured country format."
+          },
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"

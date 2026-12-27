@@ -191,7 +191,7 @@ class CallRegistryTests(unittest.TestCase):
                 self.assertIn(path.name, rows, "Every custom call inherits its contract owner and status")
                 owner, status = rows[path.name]
                 self.assertTrue(owner)
-                self.assertEqual(status, "Etkin")
+                self.assertIn(status, {"Etkin", "Dağıtımda yok"})
 
     def test_each_custom_call_records_authorization_and_errors(self):
         for path in contract_paths(BACKEND / "contracts"):

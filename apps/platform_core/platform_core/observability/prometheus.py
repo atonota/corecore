@@ -19,9 +19,12 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from platform_core.observability import response_time
+
+if TYPE_CHECKING:
+	from platform_core.shell.api import ZeroResultSearchTracker
 
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 FETCH_BATCH_SIZE = 500
@@ -185,10 +188,12 @@ class PrometheusExporter:
 		tracker: response_time.ResponseTimeTracker,
 		queue_reader: QueueReader,
 		site_reader: Callable[[], str],
+		search_tracker: ZeroResultSearchTracker | None = None,
 	) -> None:
 		self._tracker = tracker
 		self._queue_reader = queue_reader
 		self._site_reader = site_reader
+		self._search_tracker = search_tracker
 
 	def render(self) -> str:
 		company = self._tracker.current_company()
@@ -247,6 +252,21 @@ class PrometheusExporter:
 			"gauge",
 			"1 when the queue was longer than the scan limit, so its job count is a minimum.",
 			[(f'{{queue="{_label_value(entry.queue)}"}}', int(entry.truncated)) for entry in backlog],
+		)
+		active_search_tracker = self._search_tracker
+		if active_search_tracker is None:
+			from platform_core.shell.api import default_list_search_tracker
+
+			active_search_tracker = default_list_search_tracker()
+		zero_results = active_search_tracker.counts(company)
+		metric(
+			"platform_list_search_zero_results_total",
+			"counter",
+			"List searches of the company site that returned zero results, by open language.",
+			[
+				(f'{{locale="{_label_value(locale_code)}"}}', zero_count)
+				for locale_code, zero_count in zero_results.items()
+			],
 		)
 		return "\n".join(lines) + "\n"
 

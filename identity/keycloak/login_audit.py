@@ -2,7 +2,7 @@
 """Object-oriented sign-in event reader and daily integrity digest service (CC-P333, G-117).
 
 Contract: `contracts/login_audit.openapi.json`.
-Decision note: `docs/decisions/0033-login-event-retention-and-integrity.md`.
+Decision note: `docs/decisions/0041-login-event-retention-and-integrity.md`.
 
 Design rules:
 

@@ -5,6 +5,11 @@
     "source": "https://pypi.org/pypi/cryptography/50.0.2/json"
   },
   {
+    "package": "defusedxml",
+    "license": "Python-2.0",
+    "source": "https://pypi.org/pypi/defusedxml/0.7.1/json"
+  },
+  {
     "package": "frappe",
     "license": "MIT",
     "source": "docs/evidence/site-ledger-e78ba766.md"

@@ -267,6 +267,7 @@ shellcheck -x -P deploy/bin:deploy/remote deploy/bin/* deploy/remote/*
 - Veritabanı değişikliğini "genişlet, sonra daralt" kuralıyla yazın.
 - Depoya zamanlanmış iş eklemeyin. Geliştirme Mac'inde zamanlanmış iş kurulmaz.
 - Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır (D-16, 26 Kasım 2026). İkisini DevOps sorumlusu sunucuda kurar.
+- Weblate kendi iç bakım işlerini sunucuda zamanlayabilir (D-18, 27 Aralık 2026). Depoya gönderim elle başlar.
 - Her ortam kendi SSH anahtarını ve kendi sunucu kullanıcısını kullanır. Kullanıcı `deploy-<ortam>` adını taşır.
 - Uzak komutu `bin/lib.sh` içindeki `remote` işleviyle çalıştırın. İşlev her sözcüğü tırnaklar.
 - Otomatik geri dönüşe başarısız paketin kimliğini verin: `--failed <paket kimliği>`. Sağlıklı paket geri alınmaz.
@@ -291,6 +292,26 @@ Adres değişirse kiracı uygulaması kaplarını yeniden başlatın.
 PDF aracını sonradan açarsanız web ve kuyruk kaplarını yeniden başlatın.
 Kimlik izni site ayarına güvenir. Site ayarına yazma yetkisi olan kişi bu izni değiştirebilir.
 E-posta ayarı dosyada değişirse kiracı uygulaması kaplarını yeniden oluşturun.
+
+### Çıkış vekili
+
+Vekil, kiracı adına dışarıya bağlanan ara sunucudur. Kapsayıcının adı `tenant-egress-proxy` olur.
+Kiracı uygulaması HTTP ve HTTPS isteklerini bu vekile gönderir.
+Vekil her istekte izin listesini yeniden okur. Vekil adı da her bağlantıda yeniden çözer.
+Bu yüzden izinli bir hizmetin adresi değişirse bağlantı yine kurulur.
+
+İzin listesi üç kaynaktan oluşur:
+
+1. `tenant.env` dosyasındaki `TENANT_EGRESS_PROXY_ALLOW` alanı. Örneğin `api.ornek.test api.ornek.test:8443` yazın.
+2. Kiracı kuralının site ayarından topladığı adresler.
+3. Her sitenin `egress_webhook_urls` ayarındaki müşteri webhook adresleri. Bu ayar bir liste olur.
+
+Vekil özel ağ adreslerini her zaman reddeder. Meta veri adreslerini de her zaman reddeder. Örneğin `169.254.169.254` reddedilir.
+İzinli bir ad özel adrese çözülürse vekil isteği yine reddeder.
+Ayar hatalıysa vekil isteği reddeder.
+İç hizmetler vekile uğramaz. Bu hizmetler `NO_PROXY` listesindedir.
+Başka bir iç ad vekile uğramayacaksa bu adı `stack.yaml` içindeki `NO_PROXY` listesine ekleyin.
+Vekilin kendi adresi değişirse kiracı uygulaması kaplarını yeniden başlatın.
 
 Yerel üretim benzeri ortamda testten önce yeni kiracı imajını hazırlayın.
 İmajı yerelde sabitlemek için `python3 -I deploy/parity/parity.py build --pin` komutunu kullanın.

@@ -15,13 +15,20 @@ Stored subscriptions (CC-P241, contract `contracts/platform_core-webhooks.openap
 import base64
 import datetime
 import hmac
+import json
+import re
 import secrets
+import sys
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from platform_core.net.safe_fetch import FetchError, check_url, resolve_addresses
+from platform_core.notification_email import choose_locale
+
+_MACHINE_CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
 
 def _record_for_review(delivery_id: str, status: int | None):
@@ -33,23 +40,121 @@ def _record_for_review(delivery_id: str, status: int | None):
 	)
 
 
+def _require_machine_code(code_text: str, field_label: str) -> str:
+	if not isinstance(code_text, str) or not _MACHINE_CODE.fullmatch(code_text):
+		raise ValueError(f"Expected an ASCII machine code for {field_label}")
+	return code_text
+
+
+def _default_translate(message: str, *, lang: str | None = None, context: str | None = None) -> str:
+	frappe_module = sys.modules.get("frappe")
+	translator = getattr(frappe_module, "_", None) if frappe_module is not None else None
+	if not callable(translator):
+		return message
+	if context is not None:
+		return translator(message, lang=lang, context=context)
+	return translator(message, lang=lang)
+
+
+def _active_tenant_language() -> str | None:
+	frappe_module = sys.modules.get("frappe")
+	if frappe_module is None:
+		return None
+	local = getattr(frappe_module, "local", None)
+	if not getattr(local, "site", None):
+		return getattr(local, "lang", None)
+	database = getattr(frappe_module, "db", None)
+	get_single = getattr(database, "get_single_value", None)
+	if callable(get_single):
+		try:
+			configured = get_single("System Settings", "language")
+		except (AttributeError, LookupError, RuntimeError):
+			configured = None
+		if isinstance(configured, str) and configured.strip():
+			return configured
+	return getattr(local, "lang", None)
+
+
+@dataclass(frozen=True, slots=True)
+class EventPayload:
+	"""Structured webhook event whose machine codes remain in English across locales."""
+
+	event: str
+	status: str = ""
+	code: str = ""
+	details: Mapping[str, object] = field(default_factory=dict)
+	message: str = ""
+	context: str | None = None
+
+	def __post_init__(self) -> None:
+		_require_machine_code(self.event, "event")
+		if self.status:
+			_require_machine_code(self.status, "status")
+		if self.code:
+			_require_machine_code(self.code, "code")
+		if not isinstance(self.details, Mapping):
+			raise ValueError("Expected a mapping for event details")
+
+	def to_bytes(self, locale: str, *, translate=None) -> bytes:
+		"""Serialize the JSON event body without translating machine codes."""
+		envelope: dict[str, object] = {"type": self.event}
+		if self.code:
+			envelope["code"] = self.code
+		if self.status:
+			envelope["status"] = self.status
+		envelope["data"] = dict(self.details)
+		if self.message:
+			translator = _default_translate if translate is None else translate
+			if self.context is not None:
+				envelope["message"] = translator(self.message, lang=locale, context=self.context)
+			else:
+				envelope["message"] = translator(self.message, lang=locale)
+		return json.dumps(envelope, ensure_ascii=False).encode("utf-8")
+
+
 class WebhookSender:
 	"""Use a separate raw signing key for each site's receiving endpoint."""
 
-	def __init__(self, key: bytes, *, request=None, wait=time.sleep, review=_record_for_review):
+	def __init__(
+		self,
+		key: bytes,
+		*,
+		language: str | None = None,
+		tenant_language: str | None = None,
+		translate=None,
+		request=None,
+		wait=time.sleep,
+		review=_record_for_review,
+	):
 		if not isinstance(key, bytes) or len(key) < 32:
 			raise ValueError("A signing key of at least 32 bytes is required")
 		if request is None:
 			from platform_core.net.safe_fetch import request
 
 		self._key = key
+		self._language = language
+		self._tenant_language = tenant_language
+		self._translate = translate
 		self._request = request
 		self._wait = wait
 		self._review = review
 
-	def send(self, url: str, body: bytes):
+	def resolve_language(self, language: str | None = None) -> str:
+		"""Select the `Content-Language` header locale via `notification_email.choose_locale`."""
+		preferred = self._language if language is None else language
+		fallback_tenant = (
+			_active_tenant_language() if self._tenant_language is None else self._tenant_language
+		)
+		return choose_locale(preferred, fallback_tenant)
+
+	def send(self, url: str, body: bytes | EventPayload, *, language: str | None = None):
 		"""Sign the exact JSON bytes sent over HTTPS and return the transport response."""
-		if not isinstance(body, bytes) or not body:
+		locale = self.resolve_language(language)
+		if isinstance(body, EventPayload):
+			payload_bytes = body.to_bytes(locale, translate=self._translate)
+		elif isinstance(body, bytes) and body:
+			payload_bytes = body
+		else:
 			raise ValueError("Expected a non-empty JSON body as bytes")
 		delivery_id = str(uuid4())
 		backoff = (1, 2)
@@ -57,7 +162,7 @@ class WebhookSender:
 			if attempt:
 				self._wait(backoff[attempt - 1])
 			try:
-				response = self._attempt(url, body, delivery_id)
+				response = self._attempt(url, payload_bytes, delivery_id, locale)
 			except FetchError:
 				if attempt == len(backoff):
 					self._review(delivery_id, None)
@@ -71,11 +176,11 @@ class WebhookSender:
 	def deliver_once(self, url: str, body: bytes, delivery_id: str) -> int:
 		"""Make one signed try without waiting. Return the HTTP status, or 0 when no answer came."""
 		try:
-			return self._attempt(url, body, delivery_id).status_code
+			return self._attempt(url, body, delivery_id, self.resolve_language()).status_code
 		except FetchError:
 			return 0
 
-	def _attempt(self, url: str, body: bytes, delivery_id: str):
+	def _attempt(self, url: str, body: bytes, delivery_id: str, locale: str):
 		timestamp = str(int(time.time()))
 		message = f"{delivery_id}.{timestamp}.".encode("ascii") + body
 		signature = base64.b64encode(hmac.digest(self._key, message, "sha256")).decode("ascii")
@@ -85,6 +190,7 @@ class WebhookSender:
 			body=body,
 			headers={
 				"Content-Type": "application/json",
+				"Content-Language": locale,
 				"webhook-id": delivery_id,
 				"webhook-timestamp": timestamp,
 				"webhook-signature": f"v1,{signature}",
@@ -100,13 +206,24 @@ class EventSubscription:
 	company: str
 	url: str
 	key: bytes = field(repr=False)
+	language: str | None = None
 
 
 class EventPublisher:
 	"""Deliver an event only to the subscriptions of the same event name and the same company."""
 
-	def __init__(self, subscriptions, *, request=None, sender_factory=WebhookSender):
+	def __init__(
+		self,
+		subscriptions,
+		*,
+		tenant_language: str | None = None,
+		translate=None,
+		request=None,
+		sender_factory=WebhookSender,
+	):
 		self._subscriptions = tuple(subscriptions)
+		self._tenant_language = tenant_language
+		self._translate = translate
 		self._request = request
 		self._sender_factory = sender_factory
 
@@ -118,12 +235,49 @@ class EventPublisher:
 			raise ValueError("A company is required")
 		return [s for s in self._subscriptions if s.event == event and s.company == company]
 
-	def publish(self, event: str, company: str, body: bytes) -> list:
+	def _build_sender(self, subscription: EventSubscription):
+		if self._sender_factory is WebhookSender:
+			return WebhookSender(
+				subscription.key,
+				language=subscription.language,
+				tenant_language=self._tenant_language,
+				translate=self._translate,
+				request=self._request,
+			)
+		return self._sender_factory(subscription.key, request=self._request)
+
+	def publish(
+		self,
+		event: str,
+		company: str,
+		body: bytes | EventPayload,
+		*,
+		language: str | None = None,
+	) -> list:
 		"""Send one signed delivery to each matching receiver and return the transport responses."""
-		return [
-			self._sender_factory(s.key, request=self._request).send(s.url, body)
-			for s in self.matching(event, company)
-		]
+		matched = self.matching(event, company)
+		if isinstance(body, EventPayload) and body.event != event:
+			raise ValueError("The payload event must match the published event name")
+		responses = []
+		for subscription in matched:
+			sender = self._build_sender(subscription)
+			target_language = subscription.language if language is None else language
+			if isinstance(sender, WebhookSender):
+				responses.append(sender.send(subscription.url, body, language=target_language))
+			else:
+				fallback = (
+					_active_tenant_language()
+					if self._tenant_language is None
+					else self._tenant_language
+				)
+				resolved = choose_locale(target_language, fallback)
+				raw_bytes = (
+					body.to_bytes(resolved, translate=self._translate)
+					if isinstance(body, EventPayload)
+					else body
+				)
+				responses.append(sender.send(subscription.url, raw_bytes))
+		return responses
 
 
 SUBSCRIPTION_DOCTYPE = "PLT Event Subscription"

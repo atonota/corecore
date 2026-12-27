@@ -4,6 +4,7 @@ and the organization delivery package."""
 import frappe
 from frappe.rate_limiter import rate_limit
 
+from platform_core.company_rate_limit import company_rate_limit
 from platform_core.sdk.delivery import (
 	DeliveryPackage,
 	PackageIncompleteError,
@@ -19,10 +20,18 @@ from platform_core.shell.record_edit import save_record as save_versioned_record
 from platform_core.shell.row_order import reorder_rows as reorder_versioned_rows
 from platform_core.subscription import require_export
 
+# CC-P199: company limits per 60 seconds. All users of one company share them.
+# The per-user limits stay. Contract: `contracts/platform_core-collection.openapi.yaml`.
+COMPANY_WINDOW_SECONDS = 60
+SUMMARY_COMPANY_LIMIT = 600
+EXPORT_COMPANY_LIMIT = 60
+LIST_COMPANY_LIMIT = 1200
+
 
 # read_summary applies DocType and field permissions before the permission-aware list query.
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+@company_rate_limit(limit=SUMMARY_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def group_summary() -> dict:
 	"""Return counts and an optional numeric statistic for visible records."""
 	user = require_session()
@@ -32,6 +41,7 @@ def group_summary() -> dict:
 # G-70: get_doctype checks the DocType right, and frappe.get_list applies record rules and filters.
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+@company_rate_limit(limit=EXPORT_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def export_list() -> None:
 	"""Answer a CSV file of the visible list rows. Hidden and password fields never enter it."""
 	user = require_session()
@@ -44,6 +54,7 @@ def export_list() -> None:
 # read_list checks DocType, parent record and field permissions, then calls frappe.get_list (O-85).
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+@company_rate_limit(limit=LIST_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def list_records() -> list[dict]:
 	"""Return one page of at most 20 readable rows."""
 	user = require_session()

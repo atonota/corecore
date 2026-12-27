@@ -1,0 +1,69 @@
+{
+ "actions": [],
+ "autoname": "RN-.#####",
+ "creation": "2026-12-27 12:00:00.000000",
+ "description": "Release note of one product version in one language. Signed-in users read the latest notes in their language. A version without a note in that language shows its en-GB note.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "version",
+  "language",
+  "content"
+ ],
+ "fields": [
+  {
+   "description": "Product version the note describes, for example 1.10.0. Newer versions are shown first.",
+   "fieldname": "version",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Version",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Language of the note. Each version has at most one note per language. Write an en-GB note for every version: it is shown when the reader's language has no note.",
+   "fieldname": "language",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Language",
+   "options": "Language",
+   "reqd": 1
+  },
+  {
+   "description": "Release note in plain text. Do not write record data, personal data or secrets here.",
+   "fieldname": "content",
+   "fieldtype": "Text",
+   "label": "Content",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-27 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Release Note",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "version",
+ "track_changes": 1
+}

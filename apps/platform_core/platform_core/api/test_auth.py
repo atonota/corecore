@@ -425,6 +425,61 @@ class TestAuthEndpointAccess(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 403)
 		self.assertEqual(h.logged_user(caller), h.AYSE)
 
+	def test_impersonate_guest_denied(self):
+		response = h.request(
+			h.new_client().post,
+			PREFIX + "impersonate",
+			json={"user": h.MEHMET, "reason": "Unauthorized guest attempt"},
+		)
+		self.assertEqual(response.status_code, 403)
+
+	def test_impersonate_foreign_data_denied(self):
+		caller = self.login(h.AYSE, "fixture-first")
+		response = h.request(
+			caller.post,
+			PREFIX + "impersonate",
+			json={"user": h.MEHMET, "reason": "Member without support session"},
+			headers=h.csrf_headers(caller),
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(h.logged_user(caller), h.AYSE)
+
+	def test_grant_impersonation_consent_guest_denied(self):
+		response = h.request(
+			h.new_client().post,
+			PREFIX + "grant_impersonation_consent",
+			json={"support_session": "plt-sup-missing"},
+		)
+		self.assertEqual(response.status_code, 403)
+
+	def test_grant_impersonation_consent_foreign_data_denied(self):
+		caller = self.login(h.AYSE, "fixture-first")
+		response = h.request(
+			caller.post,
+			PREFIX + "grant_impersonation_consent",
+			json={"support_session": "plt-sup-missing", "user": h.MEHMET},
+			headers=h.csrf_headers(caller),
+		)
+		self.assertEqual(response.status_code, 403)
+
+	def test_revoke_impersonation_consent_guest_denied(self):
+		response = h.request(
+			h.new_client().post,
+			PREFIX + "revoke_impersonation_consent",
+			json={"support_session": "plt-sup-missing"},
+		)
+		self.assertEqual(response.status_code, 403)
+
+	def test_revoke_impersonation_consent_foreign_data_denied(self):
+		caller = self.login(h.AYSE, "fixture-first")
+		response = h.request(
+			caller.post,
+			PREFIX + "revoke_impersonation_consent",
+			json={"support_session": "plt-sup-missing", "user": h.MEHMET},
+			headers=h.csrf_headers(caller),
+		)
+		self.assertEqual(response.status_code, 403)
+
 
 class _Response(io.BytesIO):
 	"""A urllib response as `support_session` reads it: a context manager with a status."""

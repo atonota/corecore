@@ -1,0 +1,22 @@
+{
+	"source": "press_tr.sales_tax_rates",
+	"description": "Dated sales tax rates in percent. A row applies from valid_from until a later row of the same country, region and tax. An empty region covers the whole country. Canadian provincial sales tax (PST) outside Quebec is not collected here.",
+	"rates": [
+		{"country": "CA", "region": "AB", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "CA", "region": "BC", "tax": "GST", "rate": "5", "valid_from": "2013-04-01"},
+		{"country": "CA", "region": "MB", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "CA", "region": "NB", "tax": "HST", "rate": "15", "valid_from": "2016-07-01"},
+		{"country": "CA", "region": "NL", "tax": "HST", "rate": "15", "valid_from": "2016-07-01"},
+		{"country": "CA", "region": "NS", "tax": "HST", "rate": "15", "valid_from": "2010-07-01"},
+		{"country": "CA", "region": "NS", "tax": "HST", "rate": "14", "valid_from": "2025-04-01"},
+		{"country": "CA", "region": "NT", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "CA", "region": "NU", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "CA", "region": "ON", "tax": "HST", "rate": "13", "valid_from": "2010-07-01"},
+		{"country": "CA", "region": "PE", "tax": "HST", "rate": "15", "valid_from": "2016-10-01"},
+		{"country": "CA", "region": "QC", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "CA", "region": "QC", "tax": "QST", "rate": "9.975", "valid_from": "2013-01-01"},
+		{"country": "CA", "region": "SK", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "CA", "region": "YT", "tax": "GST", "rate": "5", "valid_from": "2008-01-01"},
+		{"country": "AU", "region": "", "tax": "GST", "rate": "10", "valid_from": "2000-07-01"}
+	]
+}

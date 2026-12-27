@@ -1,0 +1,1715 @@
+PLT AI API,PLT AI API,,needs_review
+PLT AI Account,PLT AI -tili,,needs_review
+PLT AI Manager,PLT AI -hallinta,,needs_review
+PLT AI Model,PLT AI -malli,,needs_review
+PLT AI Provider,PLT AI -palveluntarjoaja,,needs_review
+PLT AI Route,PLT AI -reitti,,needs_review
+PLT AI Usage Log,PLT AI -käyttöloki,,needs_review
+API Connection,API-yhteys,,needs_review
+API Credential,API-tunnistetiedot,,needs_review
+API Name,API:n nimi,,needs_review
+Account Currency,Tilin valuutta,,needs_review
+Account Name,Tilin nimi,,needs_review
+Account selected for this attempt.,Tähän yritykseen valittu tili.,,needs_review
+Account that owns this API connection.,"Tili, joka omistaa tämän API-yhteyden.",,needs_review
+Adapter,Sovitin,,needs_review
+Allow the gateway to use this record.,Salli yhdyskäytävän käyttää tätä tietuetta.,,needs_review
+Allowed Models,Sallitut mallit,,needs_review
+Apply the monthly spending cap to the account.,Käytä tilille kuukausittaista kulurajaa.,,needs_review
+Attempt Cost,Yrityksen kustannus,,needs_review
+Attempt Time,Yrityksen aika,,needs_review
+Authentication Type,Todennustapa,,needs_review
+Base URL,Perus-URL,PLT AI API,needs_review
+Base URL inherited by APIs without an override.,"Perus-URL, jonka perivät API:t, joilla ei ole omaa arvoa.",,needs_review
+"Calculated cost of the attempt, when known.","Yrityksen laskettu kustannus, jos tiedossa.",,needs_review
+Calling User,Kutsuva käyttäjä,,needs_review
+Capabilities,Ominaisuudet,,needs_review
+Client identifier used during the OAuth exchange.,OAuth-vaihdossa käytettävä asiakastunniste.,,needs_review
+Connection selected for this attempt.,Tähän yritykseen valittu yhteys.,,needs_review
+Context Size,Kontekstin koko,,needs_review
+Conservative output generation rate in tokens per second for planning the request deadline.,Varovainen tulosteen tuottonopeus tokeneina sekunnissa pyynnön määräajan suunnittelua varten.,,needs_review
+Controls whether the route sends masked data or uses only local models.,"Määrittää, lähettääkö reitti peitettyä dataa vai käyttääkö vain paikallisia malleja.",,needs_review
+Cost Currency,Kustannuksen valuutta,,needs_review
+Currency of both model prices.,Molempien mallihintojen valuutta.,,needs_review
+Currency of the monthly cap.,Kuukausirajan valuutta.,,needs_review
+Data Policy,Tietokäytäntö,,needs_review
+Default Base URL,Oletusperus-URL,,needs_review
+Display name of the API connection.,API-yhteyden näyttönimi.,,needs_review
+Display name of the account.,Tilin näyttönimi.,,needs_review
+Display name of the provider.,Palveluntarjoajan näyttönimi.,,needs_review
+Display name of the task route.,Tehtäväreitin näyttönimi.,,needs_review
+Duration in Milliseconds,Kesto millisekunteina,,needs_review
+Elapsed time of the attempt in milliseconds.,Yrityksen kulunut aika millisekunteina.,,needs_review
+Enabled,Käytössä,PLT AI API,needs_review
+Enabled,Käytössä,PLT AI Account,needs_review
+Enabled,Käytössä,PLT AI Model,needs_review
+Enabled,Käytössä,PLT AI Provider,needs_review
+Enabled,Käytössä,PLT AI Route,needs_review
+Exact model identifier used by the provider API.,Palveluntarjoajan API:ssa käytettävä tarkka mallitunniste.,,needs_review
+Fixed outcome code without provider error text.,Kiinteä tulosmerkintä ilman palveluntarjoajan virheilmoitusta.,,needs_review
+HTTP protocol used to talk to the provider.,"HTTP-protokolla, jolla palveluntarjoajaan otetaan yhteys.",,needs_review
+Health Status,Terveystila,,needs_review
+How the gateway ranks eligible API and model pairs.,"Tapa, jolla yhdyskäytävä asettaa kelvolliset API- ja malliparit järjestykseen.",,needs_review
+Input Price,Syötteen hinta,,needs_review
+Input Tokens,Syötetokenit,,needs_review
+Input tokens reported by the provider.,Palveluntarjoajan ilmoittamat syötetokenit.,,needs_review
+JSON array of capabilities each eligible model must support.,"JSON-taulukko ominaisuuksista, joita jokaisen kelvollisen mallin on tuettava.",,needs_review
+JSON array of provider model IDs.,JSON-taulukko palveluntarjoajan malli-ID:istä.,,needs_review
+JSON array of supported capability identifiers.,JSON-taulukko tuetuista ominaisuustunnisteista.,,needs_review
+Larger values make selection more likely in weighted mode.,Suuremmat arvot lisäävät valinnan todennäköisyyttä painotetussa tilassa.,,needs_review
+Latest recorded gateway health status.,Viimeisin tallennettu yhdyskäytävän terveystila.,,needs_review
+Limit Monthly Spend,Rajoita kuukausikulutusta,,needs_review
+Maximum calendar-month spend when the cap is enabled.,"Enimmäiskulutus kalenterikuukaudessa, kun raja on käytössä.",,needs_review
+Maximum model context size in tokens.,Mallin kontekstin enimmäiskoko tokeneina.,,needs_review
+Maximum requests in a minute. Zero removes this limit.,Pyyntöjen enimmäismäärä minuutissa. Nolla poistaa rajan.,,needs_review
+Maximum tokens in a minute. Zero removes this limit.,Tokenien enimmäismäärä minuutissa. Nolla poistaa rajan.,,needs_review
+Method used to authenticate the API request.,"Tapa, jolla API-pyyntö todennetaan.",,needs_review
+Model,Malli,,needs_review
+Model Gecidi,Mallin yhdyskäytävä,,needs_review
+Model Price Currency,Mallin hintojen valuutta,,needs_review
+Model selected for this attempt.,Tähän yritykseen valittu malli.,,needs_review
+Monthly Budget,Kuukausibudjetti,,needs_review
+OAuth Token URL,OAuth-tokenin URL,,needs_review
+Optional base URL overriding the provider default.,"Valinnainen perus-URL, joka ohittaa palveluntarjoajan oletuksen.",,needs_review
+Optional caller role. A blank value restricts the route to gateway managers.,Valinnainen kutsujan rooli. Tyhjä arvo rajaa reitin yhdyskäytävän hallinnoijille.,,needs_review
+Optional organization identifier at the provider.,Valinnainen organisaatiotunniste palveluntarjoajalla.,,needs_review
+Optional project identifier at the provider.,Valinnainen projektitunniste palveluntarjoajalla.,,needs_review
+Ordered list of model and API records for this route.,Tämän reitin mallien ja API-tietueiden järjestetty luettelo.,,needs_review
+Organization ID,Organisaatiotunnus,,needs_review
+Output Price,Tulosteen hinta,,needs_review
+Output Tokens,Tulostetokenit,,needs_review
+Output tokens reported by the provider.,Palveluntarjoajan ilmoittamat tulostetokenit.,,needs_review
+Price per million input tokens.,Hinta miljoonaa syötetokenia kohden.,,needs_review
+Price per million output tokens.,Hinta miljoonaa tulostetokenia kohden.,,needs_review
+Prices Confirmed,Hinnat vahvistettu,,needs_review
+Project ID,Projektitunnus,,needs_review
+Provider Model ID,Palveluntarjoajan malli-ID,,needs_review
+Provider selected for this attempt.,Tähän yritykseen valittu palveluntarjoaja.,,needs_review
+Provider that owns this account.,"Palveluntarjoaja, joka omistaa tämän tilin.",,needs_review
+Provider that serves this model.,"Palveluntarjoaja, joka tarjoaa tämän mallin.",,needs_review
+Requests Per Minute,Pyyntöjä minuutissa,,needs_review
+Required Capabilities,Vaaditut ominaisuudet,,needs_review
+Required Role,Vaadittu rooli,,needs_review
+Route,Reitti,PLT AI Usage Log,needs_review
+Route Name,Reitin nimi,,needs_review
+"Route used for completion, if applicable.","Täydennyksessä käytetty reitti, jos sovellettavissa.",,needs_review
+Selection Mode,Valintatila,,needs_review
+Smaller values are tried first in priority mode.,Pienemmät arvot kokeillaan ensin prioriteettitilassa.,,needs_review
+Targets,Kohteet,,needs_review
+Time when the provider attempt began.,"Aika, jolloin palveluntarjoajan yritys alkoi.",,needs_review
+Token endpoint used by OAuth client credentials.,OAuth-asiakastunnistetietojen käyttämä token-päätepiste.,,needs_review
+Tokens Per Minute,Tokeneita minuutissa,,needs_review
+"Treat the input and output prices as known, including when zero.","Pidä syöte- ja tulostehintoja tunnettuina, myös nollana.",,needs_review
+Usage Reported,Käyttö ilmoitettu,,needs_review
+User whose request caused the attempt.,"Käyttäjä, jonka pyyntö aiheutti yrityksen.",,needs_review
+Whether the provider supplied both token counts.,Antoiko palveluntarjoaja molemmat tokenimäärät.,,needs_review
+"Write-only API key, bearer token, or OAuth client secret.","Vain kirjoitettava API-avain, haltijatunnus tai OAuth-asiakassalaisuus.",,needs_review
+{0} must contain a valid JSON array.,{0}:n on sisällettävä kelvollinen JSON-taulukko.,,needs_review
+{0} must contain only non-empty identifiers.,{0} saa sisältää vain ei-tyhjiä tunnisteita.,,needs_review
+{0} contains duplicate identifiers.,{0} sisältää päällekkäisiä tunnisteita.,,needs_review
+Enter a credential for the enabled API connection.,Anna käytössä olevan API-yhteyden tunnistetiedot.,,needs_review
+Enter the OAuth client ID and token URL.,Anna OAuth-asiakastunnus ja token-URL.,,needs_review
+Add at least one model and API target.,Lisää vähintään yksi malli- ja API-kohde.,,needs_review
+Each target must use valid model and API document names.,Jokaisen kohteen on käytettävä kelvollisia malli- ja API-asiakirjojen nimiä.,,needs_review
+Each model and API pair may appear only once.,Kukin malli- ja API-pari saa esiintyä vain kerran.,,needs_review
+Route Cost Currency,Reitin kustannusvaluutta,,needs_review
+Currency used to compare prices in cost mode.,"Valuutta, jolla hintoja verrataan kustannustilassa.",,needs_review
+Cost Known,Kustannus tiedossa,,needs_review
+Whether the recorded cost is known.,Onko tallennettu kustannus tiedossa.,,needs_review
+Enter the API credential as text.,Anna API-tunnistetiedot tekstinä.,,needs_review
+Enter a credential without using the password mask.,Anna tunnistetiedot ilman salasanamaskia.,,needs_review
+API credentials cannot be read through document methods.,API-tunnistetietoja ei voi lukea asiakirjamenetelmillä.,,needs_review
+Disable the API connection before clearing its credential.,Poista API-yhteys käytöstä ennen sen tunnistetietojen tyhjentämistä.,,needs_review
+"{0} must be an HTTPS address without credentials, a query, or a fragment.","{0}:n on oltava HTTPS-osoite ilman tunnistetietoja, kyselyä tai fragmenttia.",,needs_review
+"{0} must be an HTTP or HTTPS address without credentials, a query, or a fragment.","{0}:n on oltava HTTP- tai HTTPS-osoite ilman tunnistetietoja, kyselyä tai fragmenttia.",,needs_review
+Context size must be at least 1 token.,Kontekstin koon on oltava vähintään 1 token.,,needs_review
+Output Tokens per Second,Tulostetokenit sekunnissa,,needs_review
+Output speed must be at least 1 token per second.,Tulostenopeuden on oltava vähintään 1 token sekunnissa.,,needs_review
+Reservation Known,Varaus tiedossa,,needs_review
+Whether the attempt has a bounded reserved cost.,Onko yrityksellä rajattu varattu kustannus.,,needs_review
+Reserved Cost,Varattu kustannus,,needs_review
+Maximum estimated charge reserved before dispatch.,Ennen lähetystä varattu arvioitu enimmäishinta.,,needs_review
+Reserved Tokens,Varatut tokenit,,needs_review
+Maximum estimated tokens reserved before dispatch.,Ennen lähetystä varattu arvioitu tokenien enimmäismäärä.,,needs_review
+Resolved By,Ratkaissut,,needs_review
+Manager who resolved the uncertain provider charge.,"Hallinnoija, joka ratkaisi epävarman palveluntarjoajan veloituksen.",,needs_review
+Resolved At,Ratkaistu,,needs_review
+Time when the manager resolved the uncertain provider charge.,"Aika, jolloin hallinnoija ratkaisi epävarman palveluntarjoajan veloituksen.",,needs_review
+Resolution Note,Ratkaisun huomautus,,needs_review
+Manager note explaining how the uncertain charge was reconciled.,"Hallinnoijan huomautus siitä, miten epävarma veloitus täsmäytettiin.",,needs_review
+Model currency used to reserve and calculate the attempt cost.,"Mallin valuutta, jolla yrityksen kustannus varataan ja lasketaan.",,needs_review
+Failure Code,Virhekoodi,,needs_review
+Fixed provider failure code recorded when an attempt outcome is uncertain.,"Kiinteä palveluntarjoajan virhekoodi, joka tallennetaan, kun yrityksen tulos on epävarma.",,needs_review
+Attempt result before a manager reconciled the cost.,Yrityksen tulos ennen kuin hallinnoija täsmäytti kustannuksen.,,needs_review
+Previous Result,Aiempi tulos,,needs_review
+PLT AI Route Target,PLT AI -reitin kohde,,needs_review
+Model record used by this route target.,Tämän reittikohteen käyttämä mallitietue.,,needs_review
+API connection used by this route target.,Tämän reittikohteen käyttämä API-yhteys.,,needs_review
+Stores a provider account and its optional monthly spending limit.,Tallentaa palveluntarjoajan tilin ja sen valinnaisen kuukausittaisen kulurajan.,,needs_review
+"Stores a provider connection, its authentication settings, and its usage limits.","Tallentaa palveluntarjoajan yhteyden, sen todennusasetukset ja käyttörajat.",,needs_review
+"Stores a provider model's capabilities, context size, output speed, and prices.","Tallentaa palveluntarjoajan mallin ominaisuudet, kontekstin koon, tulostenopeuden ja hinnat.",,needs_review
+"Identifies a model provider, its API format, and its default connection address.","Tunnistaa mallin palveluntarjoajan, sen API-muodon ja oletusyhteysosoitteen.",,needs_review
+"Defines the ordered model targets, selection rules, and data policy for a request.","Määrittää pyynnön järjestetyt malliehdot, valintasäännöt ja tietokäytännön.",,needs_review
+"Records provider attempts, token usage, cost, and outcome without storing message content.","Tallentaa palveluntarjoajan yritykset, tokenien käytön, kustannuksen ja tuloksen tallentamatta viestin sisältöä.",,needs_review
+Links one model to one API connection in the route's target order.,Liittää yhden mallin yhteen API-yhteyteen reitin kohdejärjestyksessä.,,needs_review
+Gateway registry management requires a manager role.,Yhdyskäytävän rekisterin hallinta edellyttää hallinnoijan roolia.,,needs_review
+Review the gateway registry update.,Tarkista yhdyskäytävän rekisterin päivitys.,,needs_review
+Review the new gateway registry record.,Tarkista uusi yhdyskäytävän rekisteritietue.,,needs_review
+Reconcile the selected expired model gateway reservation.,Täsmäytä valittu vanhentunut mallin yhdyskäytävän varaus.,PLT AI Usage Log,needs_review
+Model gateway API credential cleared.,Mallin yhdyskäytävän API-tunnistetiedot tyhjennetty.,,needs_review
+Create a disabled model provider connection.,Luo käytöstä poistettu mallin palveluntarjoajan yhteys.,,needs_review
+Update a provider connection and clear its stored credential if its destination changes.,"Päivitä palveluntarjoajan yhteys ja tyhjennä sen tallennetut tunnistetiedot, jos sen kohde muuttuu.",,needs_review
+Create a model provider account.,Luo mallin palveluntarjoajan tili.,,needs_review
+Update model provider account settings.,Päivitä mallin palveluntarjoajan tilin asetukset.,,needs_review
+Clear the affected API credentials before changing the provider destination.,Tyhjennä kyseessä olevat API-tunnistetiedot ennen palveluntarjoajan kohteen muuttamista.,,needs_review
+Admin panel,Hallintapaneeli,shell.panel,needs_review
+The panel is not available yet.,Paneeli ei ole vielä käytettävissä.,shell.panel,needs_review
+Log in to access this resource.,Kirjaudu sisään käyttääksesi tätä resurssia.,shell.session,needs_review
+A valid DocType name is required.,Kelvollinen DocType-nimi vaaditaan.,shell.metadata,needs_review
+You cannot read this DocType.,Et voi lukea tätä DocTypeä.,shell.metadata,needs_review
+Skip to main content,Siirry pääsisältöön,shell.panel,needs_review
+Go to site home,Siirry sivuston etusivulle,shell.panel,needs_review
+The panel files are not installed on this site.,Paneelin tiedostoja ei ole asennettu tälle sivustolle.,shell.panel,needs_review
+Turn on JavaScript to use the panel.,Ota JavaScript käyttöön käyttääksesi paneelia.,shell.panel,needs_review
+A valid metadata surface is required.,Kelvollinen metatietopinta vaaditaan.,shell.metadata,needs_review
+{0} is required.,{0} vaaditaan.,shell.metadata,needs_review
+{0} must be an array of DocType names.,{0}:n on oltava DocType-nimien taulukko.,shell.metadata,needs_review
+{0} contains an unknown DocType: {1},{0} sisältää tuntemattoman DocTypen: {1},shell.metadata,needs_review
+shell_restricted_fields must map DocType names to field names.,shell_restricted_fields-arvon on yhdistettävä DocType-nimet kenttien nimiin.,shell.metadata,needs_review
+shell_restricted_fields contains an unknown DocType: {0},shell_restricted_fields sisältää tuntemattoman DocTypen: {0},shell.metadata,needs_review
+shell_restricted_fields entry for {0} must be an array of field names.,shell_restricted_fields-merkinnän kohteelle {0} on oltava kenttien nimien taulukko.,shell.metadata,needs_review
+shell_restricted_fields contains an unknown field: {0}.{1},shell_restricted_fields sisältää tuntemattoman kentän: {0}.{1},shell.metadata,needs_review
+The request has invalid parameters.,Pyynnön parametrit ovat virheelliset.,shell.request,needs_review
+PLT Mobile Account State,PLT Mobile Account State,,needs_review
+Stores the token cutoff for mobile installation registration.,Tallentaa mobiiliasennuksen rekisteröinnin tokenien katkaisurajan.,PLT Mobile Account State,needs_review
+The account that owns this revocation state.,"Tili, joka omistaa tämän peruutustilan.",PLT Mobile Account State,needs_review
+Revoked through,Peruutettu asti,PLT Mobile Account State,needs_review
+Registration rejects tokens issued at or before this Unix timestamp.,"Rekisteröinti hylkää tokenit, jotka on myönnetty tällä Unix-aikaleimalla tai sitä ennen.",PLT Mobile Account State,needs_review
+Account,Tili,PLT Mobile Account State,needs_review
+Account,Tili,PLT Mobile Installation,needs_review
+Last Audit At,Viimeisin tarkastus,PLT Mobile Installation,needs_review
+The UTC time when the installation last completed its delivery audit.,"UTC-aika, jolloin asennus viimeksi suoritti toimitustarkastuksensa.",PLT Mobile Installation,needs_review
+List mobile installations for a user.,Luettele käyttäjän mobiiliasennukset.,,needs_review
+Propose revoking one mobile installation.,Ehdota yhden mobiiliasennuksen peruuttamista.,,needs_review
+Propose revoking all mobile installations for a user.,Ehdota kaikkien käyttäjän mobiiliasennusten peruuttamista.,,needs_review
+Request approval to run mobile cleanup in dry-run mode.,Pyydä hyväksyntää mobiilipuhdistuksen ajamiseen kuivakäyttötilassa.,,needs_review
+Only a System Manager can administer mobile installations.,Vain System Manager voi hallita mobiiliasennuksia.,,needs_review
+The mobile account is unavailable.,Mobiilitili ei ole käytettävissä.,,needs_review
+The mobile installation is unavailable.,Mobiiliasennus ei ole käytettävissä.,,needs_review
+Revoke one installation and request Keycloak session closure.,Peruuta yksi asennus ja pyydä Keycloak-istunnon sulkemista.,,needs_review
+Revoke all installations and request Keycloak session closure.,Peruuta kaikki asennukset ja pyydä Keycloak-istunnon sulkemista.,,needs_review
+A prepared mobile revocation is required.,Valmisteltu mobiilin peruutus vaaditaan.,,needs_review
+Count expired mobile records without deleting them.,Laske vanhentuneet mobiilitietueet poistamatta niitä.,,needs_review
+A prepared mobile cleanup preview is required.,Valmisteltu mobiilipuhdistuksen esikatselu vaaditaan.,,needs_review
+PLT Mobile Revoked Session,PLT Mobile Revoked Session,,needs_review
+Prevents a revoked Keycloak session from accessing mobile sync.,Estää peruutetun Keycloak-istunnon pääsyn mobiilisynkronointiin.,PLT Mobile Revoked Session,needs_review
+Session key,Istunnon avain,PLT Mobile Revoked Session,needs_review
+A digest of the revoked Keycloak session identifier.,Peruutetun Keycloak-istuntotunnisteen tiiviste.,PLT Mobile Revoked Session,needs_review
+Keycloak session ID,Keycloak-istunnon ID,PLT Mobile Installation,needs_review
+The verified Keycloak session that registered this installation.,"Vahvistettu Keycloak-istunto, joka rekisteröi tämän asennuksen.",PLT Mobile Installation,needs_review
+Closure pending,Sulkeminen odottaa,PLT Mobile Revoked Session,needs_review
+Last closure attempt time,Viimeisimmän sulkemisyrityksen aika,PLT Mobile Revoked Session,needs_review
+Identity-sync has not confirmed closure of this Keycloak session.,Identity-sync ei ole vahvistanut tämän Keycloak-istunnon sulkemista.,PLT Mobile Revoked Session,needs_review
+Notification token,Ilmoitustoken,PLT Mobile Installation,needs_review
+The private notification binding for this installation.,Tämän asennuksen yksityinen ilmoitussidonta.,PLT Mobile Installation,needs_review
+Sequence number,Järjestysnumero,PLT Mobile Change,needs_review
+Record type,Tietueen tyyppi,PLT Mobile Change,needs_review
+Record type,Tietueen tyyppi,PLT Mobile Delivery,needs_review
+Record ID,Tietueen ID,PLT Mobile Change,needs_review
+Record ID,Tietueen ID,PLT Mobile Delivery,needs_review
+Change type,Muutoksen tyyppi,PLT Mobile Change,needs_review
+Target installation,Kohdeasennus,PLT Mobile Change,needs_review
+Delivery key,Toimitusavain,PLT Mobile Delivery,needs_review
+Installation ID,Asennuksen ID,PLT Mobile Delivery,needs_review
+Installation ID,Asennuksen ID,PLT Mobile Installation,needs_review
+Visible,Näkyvä,PLT Mobile Delivery,needs_review
+Stable account key,Pysyvä tiliavain,PLT Mobile Installation,needs_review
+Scope,Laajuus,PLT Mobile Installation,needs_review
+Revoked,Peruutettu,PLT Mobile Installation,needs_review
+Operation key,Toiminnon avain,PLT Mobile Operation,needs_review
+Content digest,Sisällön tiiviste,PLT Mobile Operation,needs_review
+Original result,Alkuperäinen tulos,PLT Mobile Operation,needs_review
+Counter key,Laskuriavain,PLT Mobile Sequence,needs_review
+Latest sequence number,Viimeisin järjestysnumero,PLT Mobile Sequence,needs_review
+Oldest valid sequence,Vanhin kelvollinen järjestys,PLT Mobile Sequence,needs_review
+Records a change for mobile sync.,Tallentaa muutoksen mobiilisynkronointia varten.,PLT Mobile Change,needs_review
+The server orders changes by this number.,Palvelin järjestää muutokset tämän numeron mukaan.,PLT Mobile Change,needs_review
+The type code for the changed record.,Muuttuneen tietueen tyyppikoodi.,PLT Mobile Change,needs_review
+The identifier of the changed record.,Muuttuneen tietueen tunniste.,PLT Mobile Change,needs_review
+Indicates whether the record was updated or removed.,"Ilmaisee, päivitettiinkö vai poistettiinko tietue.",PLT Mobile Change,needs_review
+"When set, only this installation receives the change.","Kun tämä on asetettu, vain tämä asennus saa muutoksen.",PLT Mobile Change,needs_review
+Tracks records delivered to a mobile installation.,Seuraa mobiiliasennukseen toimitettuja tietueita.,PLT Mobile Delivery,needs_review
+"The server derives the key from the installation ID, record type, and record ID.","Palvelin johtaa avaimen asennuksen ID:stä, tietueen tyypistä ja tietueen ID:stä.",PLT Mobile Delivery,needs_review
+Identifies the installation that received the record.,"Tunnistaa asennuksen, joka sai tietueen.",PLT Mobile Delivery,needs_review
+The type code for the delivered record.,Toimitetun tietueen tyyppikoodi.,PLT Mobile Delivery,needs_review
+The identifier of the delivered record.,Toimitetun tietueen tunniste.,PLT Mobile Delivery,needs_review
+Shows the last read permission delivered by the server.,Näyttää palvelimen viimeksi toimittaman lukuoikeuden.,PLT Mobile Delivery,needs_review
+Links a mobile installation to its account.,Liittää mobiiliasennuksen sen tiliin.,PLT Mobile Installation,needs_review
+Identifies the mobile installation.,Tunnistaa mobiiliasennuksen.,PLT Mobile Installation,needs_review
+The account that owns the installation.,"Tili, joka omistaa asennuksen.",PLT Mobile Installation,needs_review
+The server derives this value from the stable identity link.,Palvelin johtaa tämän arvon pysyvästä identiteettilinkistä.,PLT Mobile Installation,needs_review
+Identifies the sync scope for this installation.,Tunnistaa tämän asennuksen synkronointilaajuuden.,PLT Mobile Installation,needs_review
+The server rejects sync for a revoked installation.,Palvelin hylkää peruutetun asennuksen synkronoinnin.,PLT Mobile Installation,needs_review
+Last user activity time,Käyttäjän viimeisimmän toiminnan aika,PLT Mobile Installation,needs_review
+Mobile sync,Mobiilisynkronointi,OpenAPI mobile.info.title,needs_review
+"The phone sends pending operations and receives changes when connectivity returns.
+Request bodies may be at most 256 KiB. Larger requests return 413.
+The server accepts up to 60 requests per account per minute. Further requests return 429.
+The server applies a one-hour idle limit per installation.
+On 401 reauthentication_required, pause sync and ask the user to sign in again.
+For mobile, use interactive Keycloak sign-in to obtain a newer auth_time, even when sid is unchanged.
+For PWA, sign in again to obtain a new browser session.
+Register the same installation again, then resume sync with its existing cursor and operation IDs.
+This version starts with an empty allowlist. The server does not accept files.
+","Puhelin lähettää odottavat toiminnot ja vastaanottaa muutokset, kun yhteys palautuu.
+Pyyntöjen sisältö saa olla enintään 256 KiB. Suuremmat pyynnöt palauttavat 413.
+Palvelin hyväksyy enintään 60 pyyntöä tiliä kohden minuutissa. Lisäpyynnöt palauttavat 429.
+Palvelin soveltaa asennuskohtaista yhden tunnin joutenoloaikarajaa.
+Kun vastaus on 401 reauthentication_required, keskeytä synkronointi ja pyydä käyttäjää kirjautumaan uudelleen.
+Mobiilissa käytä interaktiivista Keycloak-kirjautumista saadaksesi uudemman auth_time-arvon, vaikka sid ei olisi muuttunut.
+PWA:ssa kirjaudu uudelleen sisään saadaksesi uuden selainistunnon.
+Rekisteröi sama asennus uudelleen ja jatka sitten synkronointia sen nykyisellä kohdistimella ja toiminto-ID:illä.
+Tämä versio alkaa tyhjällä sallittujen luettelolla. Palvelin ei hyväksy tiedostoja.
+",OpenAPI mobile.info.description,needs_review
+Register a mobile installation,Rekisteröi mobiiliasennus,OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.summary,needs_review
+"Binds the installation to a verified Keycloak session.
+The verified auth_time starts the idle clock. A newer auth_time resets it even when sid is unchanged.
+Registering a new installation with an old auth_time does not restart the clock.
+After reauthentication, older tokens for that session cannot resume sync.
+A revoked installation cannot be reactivated. An active installation can be rebound to a new verified Keycloak session.
+","Sitoo asennuksen vahvistettuun Keycloak-istuntoon.
+Vahvistettu auth_time käynnistää joutenolokellon. Uudempi auth_time nollaa sen, vaikka sid ei olisi muuttunut.
+Uuden asennuksen rekisteröinti vanhalla auth_time-arvolla ei käynnistä kelloa uudelleen.
+Uudelleentodennuksen jälkeen saman istunnon vanhemmat tokenit eivät voi jatkaa synkronointia.
+Peruutettua asennusta ei voi aktivoida uudelleen. Aktiivisen asennuksen voi sitoa uuteen vahvistettuun Keycloak-istuntoon.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description,needs_review
+Revoke a mobile installation,Peruuta mobiiliasennus,OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.summary,needs_review
+"Revokes one installation or all active installations for the account.
+The returned count reflects local revocations. The server then requests session closure.
+Revoking other installations requires a registered and recently active calling installation.
+This also applies to revoking all installations. Self-revocation is available after the idle limit.
+","Peruuttaa yhden asennuksen tai kaikki tilin aktiiviset asennukset.
+Palautettu määrä kuvaa paikalliset peruutukset. Palvelin pyytää sen jälkeen istunnon sulkemista.
+Muiden asennusten peruuttaminen edellyttää rekisteröityä ja äskettäin aktiivista kutsuvaa asennusta.
+Tämä koskee myös kaikkien asennusten peruuttamista. Itsensä peruuttaminen on mahdollista joutenoloaikarajan jälkeen.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description,needs_review
+Record the user's last activity time,Tallenna käyttäjän viimeisimmän toiminnan aika,OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.summary,needs_review
+"The client calls this endpoint only when the user acts.
+The server records its own time. Background sync does not change it.
+","Asiakas kutsuu tätä päätepistettä vain, kun käyttäjä toimii.
+Palvelin tallentaa oman aikansa. Taustasynkronointi ei muuta sitä.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.description,needs_review
+The server returns the last activity time in Unix seconds.,Palvelin palauttaa viimeisimmän toiminnan ajan Unix-sekunteina.,OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.responses.200.description,needs_review
+Push mobile changes to the server,Lähetä mobiilimuutokset palvelimelle,OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.summary,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+After a change of sid, register the installation first. Until then, this endpoint responds with 403 installation_unavailable.
+","Käsittelee enintään 20 toimintoa järjestyksessä. Jos jokin toiminto epäonnistuu, palvelin peruu koko erän.
+Samalla ID:llä ja sisällöllä olevalle toiminnolle palvelin palauttaa alkuperäisen vahvistetun tuloksen.
+Sid:n vaihtumisen jälkeen rekisteröi asennus ensin. Siihen asti tämä päätepiste vastaa 403 installation_unavailable.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
+The operation content changed or the record version is stale.,Toiminnon sisältö muuttui tai tietueen versio on vanhentunut.,OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.responses.409.description,needs_review
+Pull records to the phone,Hae tietueet puhelimeen,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.summary,needs_review
+"Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.
+After a change of sid, register the installation first. Until then, this endpoint responds with 403 installation_unavailable.
+","Aloittaa alkuperäisen kopion, kun kohdistinta ei anneta. Myöhemmät kutsut käyttävät palvelimen palauttamaa kohdistinta.
+Sid:n vaihtumisen jälkeen rekisteröi asennus ensin. Siihen asti tämä päätepiste vastaa 403 installation_unavailable.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
+The cursor is invalid or has expired. Request a full copy.,Kohdistin on virheellinen tai vanhentunut. Pyydä täysi kopio.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.responses.410.description,needs_review
+Clean up expired sync records,Siivoa vanhentuneet synkronointitietueet,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.summary,needs_review
+A site administrator manually removes expired events and operation records. A dry run leaves records intact.,Sivuston ylläpitäjä poistaa vanhentuneet tapahtumat ja toimintotietueet käsin. Kuivaharjoitus jättää tietueet koskemattomiksi.,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.description,needs_review
+Revoke all mobile installations for a user,Peruuta kaikki käyttäjän mobiiliasennukset,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.summary,needs_review
+"The identity service revokes all mobile installations for the user.
+The server removes notification bindings. Repeating the request returns the same status and count.
+The server finds the user by issuer and subject.
+","Identiteettipalvelu peruuttaa kaikki käyttäjän mobiiliasennukset.
+Palvelin poistaa ilmoitussidonnat. Pyynnön toistaminen palauttaa saman tilan ja määrän.
+Palvelin etsii käyttäjän myöntäjän ja subjektin perusteella.
+",OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.description,needs_review
+The number of revoked installations for the user.,Käyttäjän peruutettujen asennusten määrä.,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.responses.200.description,needs_review
+The identity link was not found. The exc_type field is IdentityNotFound.,Identiteettilinkkiä ei löytynyt. Kentän exc_type arvo on IdentityNotFound.,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.responses.404.description,needs_review
+Register a mobile installation,Rekisteröi mobiiliasennus,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.summary,needs_review
+"Registers the mobile installation using a same-origin Frappe session.
+An active installation can be reused after signing in again. A revoked installation cannot be reactivated.
+","Rekisteröi mobiiliasennuksen käyttäen samasta alkuperästä tulevaa Frappe-istuntoa.
+Aktiivisen asennuksen voi käyttää uudelleen uudelleenkirjautumisen jälkeen. Peruutettua asennusta ei voi aktivoida uudelleen.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description,needs_review
+Revoke a mobile installation,Peruuta mobiiliasennus,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.summary,needs_review
+"Revoking an installation does not end the Frappe browser session.
+Revokes one installation or all active installations for the account.
+The count reflects local revocations. The browser session stays open.
+Registering a new installation after revocation requires a new cookie session.
+","Asennuksen peruuttaminen ei lopeta Frappe-selainistuntoa.
+Peruuttaa yhden asennuksen tai kaikki tilin aktiiviset asennukset.
+Määrä kuvaa paikalliset peruutukset. Selainistunto pysyy avoinna.
+Uuden asennuksen rekisteröinti peruutuksen jälkeen vaatii uuden evästeistunnon.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description,needs_review
+Record the user's last activity time,Tallenna käyttäjän viimeisimmän toiminnan aika,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.summary,needs_review
+"The client calls this endpoint only when the user acts.
+The server records its own time. Background sync does not change it.
+","Asiakas kutsuu tätä päätepistettä vain, kun käyttäjä toimii.
+Palvelin tallentaa oman aikansa. Taustasynkronointi ei muuta sitä.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.description,needs_review
+The server returns the last activity time in Unix seconds.,Palvelin palauttaa viimeisimmän toiminnan ajan Unix-sekunteina.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.responses.200.description,needs_review
+Push mobile changes to the server,Lähetä mobiilimuutokset palvelimelle,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.summary,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+","Käsittelee enintään 20 toimintoa järjestyksessä. Jos jokin toiminto epäonnistuu, palvelin peruu koko erän.
+Samalla ID:llä ja sisällöllä olevalle toiminnolle palvelin palauttaa alkuperäisen vahvistetun tuloksen.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.description,needs_review
+The operation content changed or the record version is stale.,Toiminnon sisältö muuttui tai tietueen versio on vanhentunut.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.responses.409.description,needs_review
+Pull records to the phone,Hae tietueet puhelimeen,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.summary,needs_review
+Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,"Aloittaa alkuperäisen kopion, kun kohdistinta ei anneta. Myöhemmät kutsut käyttävät palvelimen palauttamaa kohdistinta.",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.description,needs_review
+The cursor is invalid or has expired. Request a full copy.,Kohdistin on virheellinen tai vanhentunut. Pyydä täysi kopio.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.responses.410.description,needs_review
+Service token verified by the identity hook with azp set to identity-sync.,"Identiteettikoukun vahvistama palvelutoken, jossa azp on identity-sync.",OpenAPI mobile.components.securitySchemes.identitySyncBearer.description,needs_review
+The PWA and tenant site are served from the same origin.,PWA ja vuokraajan sivusto tarjotaan samasta alkuperästä.,OpenAPI mobile.components.parameters.PwaOrigin.description,needs_review
+"Server time at the start of the request, expressed in Unix seconds.",Palvelimen aika pyynnön alkaessa Unix-sekunteina ilmaistuna.,OpenAPI mobile.components.schemas.ServerTime.description,needs_review
+Record version required for updates and deletions.,Päivityksiin ja poistoihin vaadittava tietueen versio.,OpenAPI mobile.components.schemas.Operation.properties.version.description,needs_review
+Fields allowed by the command.,Komennon sallimat kentät.,OpenAPI mobile.components.schemas.Operation.properties.fields.description,needs_review
+Error code returned by the mobile endpoint.,Mobiilipäätepisteen palauttama virhekoodi.,OpenAPI mobile.components.schemas.Error.properties.code.description,needs_review
+Error type returned if Frappe rejects the request before it reaches the endpoint.,"Virhetyyppi, jonka Frappe palauttaa, jos se hylkää pyynnön ennen päätepisteeseen pääsyä.",OpenAPI mobile.components.schemas.Error.properties.exc_type.description,needs_review
+Current record visible to the user.,Käyttäjälle näkyvä nykyinen tietue.,OpenAPI mobile.components.schemas.Error.properties.current.description,needs_review
+The request completed.,Pyyntö suoritettiin.,OpenAPI mobile.components.responses.DeviceSuccess.description,needs_review
+The request completed.,Pyyntö suoritettiin.,OpenAPI mobile.components.responses.RevokedSuccess.description,needs_review
+The request completed.,Pyyntö suoritettiin.,OpenAPI mobile.components.responses.AppliedOperationsSuccess.description,needs_review
+The request completed.,Pyyntö suoritettiin.,OpenAPI mobile.components.responses.CleanupResultSuccess.description,needs_review
+A page of records and the cursor for the next request.,Sivu tietueita ja kohdistin seuraavaa pyyntöä varten.,OpenAPI mobile.components.responses.Page.description,needs_review
+The request was rejected.,Pyyntö hylättiin.,OpenAPI mobile.components.responses.Error.description,needs_review
+The request rate limit was exceeded.,Pyyntöjen määrän raja ylitettiin.,OpenAPI mobile.components.responses.Throttled.description,needs_review
+The server could not complete the operation.,Palvelin ei voinut suorittaa toimintoa loppuun.,OpenAPI mobile.components.responses.Unavailable.description,needs_review
+Seconds to wait before trying again.,"Sekuntia, jonka kuluttua yritetään uudelleen.",OpenAPI mobile.components.responses.Unavailable.headers.Retry-After.description,needs_review
+Stores the original operation result for retries.,Tallentaa alkuperäisen toiminnon tuloksen uudelleenyrityksiä varten.,PLT Mobile Operation,needs_review
+"The server derives the key from the site, account, and operation ID.","Palvelin johtaa avaimen sivustosta, tilistä ja toiminnon ID:stä.",PLT Mobile Operation,needs_review
+The server uses this digest to compare the contents of a repeated request.,Palvelin käyttää tätä tiivistettä toistetun pyynnön sisällön vertailuun.,PLT Mobile Operation,needs_review
+The server stores the original request result in this field.,Palvelin tallentaa alkuperäisen pyynnön tuloksen tähän kenttään.,PLT Mobile Operation,needs_review
+Tracks the sync sequence for the site.,Seuraa sivuston synkronointijärjestystä.,PLT Mobile Sequence,needs_review
+The site's only counter record uses this key.,Sivuston ainoa laskuritietue käyttää tätä avainta.,PLT Mobile Sequence,needs_review
+The server assigns each new change a sequence number higher than this value.,Palvelin antaa jokaiselle uudelle muutokselle tätä arvoa suuremman järjestysnumeron.,PLT Mobile Sequence,needs_review
+The server rejects requests with a cursor below this sequence number.,"Palvelin hylkää pyynnöt, joiden kohdistin on tämän järjestysnumeron alapuolella.",PLT Mobile Sequence,needs_review
+Session binding time,Istunnon sidontaaika,PLT Mobile Installation,needs_review
+List your mobile installations,Luettele omat mobiiliasennuksesi,Mobile sync API,needs_review
+Revoke one of your mobile installations,Peruuta yksi omista mobiiliasennuksistasi,Mobile sync API,needs_review
+A page of installations for the authenticated account.,Sivu todennetun tilin asennuksista.,Mobile sync API,needs_review
+Unix time of the last reported interactive action for this installation.,Unix-aika asennuksen viimeisimmälle ilmoitetulle interaktiiviselle toiminnolle.,PLT Mobile Installation,needs_review
+Unix time when the server last scheduled remote session closure.,"Unix-aika, jolloin palvelin viimeksi ajoitti etäistunnon sulkemisen.",PLT Mobile Revoked Session,needs_review
+Unix time used as the idle baseline for the current authenticated session.,"Unix-aika, jota käytetään nykyisen todennetun istunnon joutenolon perusajankohtana.",PLT Mobile Installation,needs_review
+"Lists installations for the verified account, ordered by installation ID.",Luettelee vahvistetun tilin asennukset asennuksen ID:n mukaan järjestettynä.,Mobile sync API,needs_review
+"Lists installations for the signed-in account, ordered by installation ID.",Luettelee sisäänkirjautuneen tilin asennukset asennuksen ID:n mukaan järjestettynä.,Mobile sync API,needs_review
+Revokes one owned installation and requests closure of its Keycloak session when present.,"Peruuttaa yhden omistetun asennuksen ja pyytää sen Keycloak-istunnon sulkemista, jos sellainen on.",Mobile sync API,needs_review
+"Revokes one owned installation. The Frappe browser session stays open.
+A browser with a valid session can register a replacement installation.
+","Peruuttaa yhden omistetun asennuksen. Frappe-selainistunto pysyy avoinna.
+Selain, jolla on kelvollinen istunto, voi rekisteröidä korvaavan asennuksen.
+",Mobile sync API,needs_review
+Keycloak user ID,Keycloak-käyttäjän ID,PLT Mobile Installation,needs_review
+The Keycloak user identifier bound to this session.,Tähän istuntoon sidottu Keycloak-käyttäjätunniste.,PLT Mobile Installation,needs_review
+PLT Mobile Change,PLT Mobile Change,PLT Mobile Change,needs_review
+PLT Mobile Delivery,PLT Mobile Delivery,PLT Mobile Delivery,needs_review
+PLT Mobile Installation,PLT Mobile Installation,PLT Mobile Installation,needs_review
+PLT Mobile Operation,PLT Mobile Operation,PLT Mobile Operation,needs_review
+PLT Mobile Sequence,PLT Mobile Sequence,PLT Mobile Sequence,needs_review
+upsert,upsert,PLT Mobile Change,needs_review
+remove,remove,PLT Mobile Change,needs_review
+You are not permitted to call this method.,Sinulla ei ole lupaa kutsua tätä menetelmää.,shell.request,needs_review
+Sign in with {0},Kirjaudu sisään palvelulla {0},platform_core.identity,needs_review
+Redirect target must be a relative path on this site.,Uudelleenohjauksen kohteen on oltava suhteellinen polku tällä sivustolla.,platform_core.identity,needs_review
+Keycloak settings are missing: {0},Keycloak-asetukset puuttuvat: {0},platform_core.identity,needs_review
+The identity provider did not send a subject.,Identiteetin tarjoaja ei lähettänyt subjektia.,platform_core.identity,needs_review
+This identity is linked to a different user.,Tämä identiteetti on linkitetty eri käyttäjään.,platform_core.identity,needs_review
+This user is already linked to a different identity.,Tämä käyttäjä on jo linkitetty eri identiteettiin.,platform_core.identity,needs_review
+The e-mail address is not verified by the identity provider.,Identiteetin tarjoaja ei ole vahvistanut sähköpostiosoitetta.,platform_core.identity,needs_review
+Back-channel logout must not carry a session cookie.,Back-channel-uloskirjautumisessa ei saa olla istuntoevästettä.,platform_core.identity,needs_review
+Logout token is missing.,Uloskirjautumistoken puuttuu.,platform_core.identity,needs_review
+Logout token rejected: {0},Uloskirjautumistoken hylättiin: {0},platform_core.identity,needs_review
+Identity provider keys are not available.,Identiteetin tarjoajan avaimet eivät ole saatavilla.,platform_core.identity,needs_review
+Issuer and subject are required.,Myöntäjä ja subjekti vaaditaan.,platform_core.identity,needs_review
+Service requests must not carry a cmd field.,Palvelupyynnöissä ei saa olla cmd-kenttää.,platform_core.identity,needs_review
+Service requests must not carry a session cookie.,Palvelupyynnöissä ei saa olla istuntoevästettä.,platform_core.identity,needs_review
+Service token rejected: {0},Palvelutoken hylättiin: {0},platform_core.identity,needs_review
+This endpoint accepts only the {0} service token.,Tämä päätepiste hyväksyy vain palvelutokenin {0}.,platform_core.identity,needs_review
+E-mail differs from the linked user. Use change_email.,Sähköpostiosoite eroaa linkitetystä käyttäjästä. Käytä change_email-toimintoa.,platform_core.identity,needs_review
+The first link requires a verified e-mail address.,Ensimmäinen linkki vaatii vahvistetun sähköpostiosoitteen.,platform_core.identity,needs_review
+This e-mail is already linked to a different identity.,Tämä sähköpostiosoite on jo linkitetty eri identiteettiin.,platform_core.identity,needs_review
+No user is linked to this identity.,Tähän identiteettiin ei ole linkitetty käyttäjää.,platform_core.identity,needs_review
+The new e-mail address belongs to another user.,Uusi sähköpostiosoite kuuluu toiselle käyttäjälle.,platform_core.identity,needs_review
+Issuer is not the configured identity provider.,Myöntäjä ei ole määritetty identiteetin tarjoaja.,platform_core.identity,needs_review
+Field {0} is required.,Kenttä {0} vaaditaan.,platform_core.identity,needs_review
+E-mail address is not valid.,Sähköpostiosoite ei kelpaa.,platform_core.identity,needs_review
+Field {0} must be true or false.,Kentän {0} on oltava tosi tai epätosi.,platform_core.identity,needs_review
+Field {0} must be a list of role profile names.,Kentän {0} on oltava luettelo roolipohjien nimistä.,platform_core.identity,needs_review
+Role profile {0} does not exist.,Roolipohjaa {0} ei ole.,platform_core.identity,needs_review
+Role profile grants desk access: {0},Roolipohja antaa työpöytäoikeuden: {0},platform_core.identity,needs_review
+Password sign-in is disabled. Sign in with the identity provider.,Salasanakirjautuminen on poistettu käytöstä. Kirjaudu sisään identiteetin tarjoajan kautta.,platform_core.identity,needs_review
+This page is not available. Use the application.,Tämä sivu ei ole käytettävissä. Käytä sovellusta.,platform_core.identity,needs_review
+Sign in with the identity provider is not configured.,Kirjautumista identiteetin tarjoajan kautta ei ole määritetty.,platform_core.identity,needs_review
+The identity provider refused or cancelled the sign-in.,Identiteetin tarjoaja kieltäytyi kirjautumisesta tai keskeytti sen.,platform_core.identity,needs_review
+The sign-in response is incomplete.,Kirjautumisvastaus on puutteellinen.,platform_core.identity,needs_review
+"This sign-in attempt is unknown, expired or already used. Please try again.","Tämä kirjautumisyritys on tuntematon, vanhentunut tai jo käytetty. Yritä uudelleen.",platform_core.identity,needs_review
+The sign-in cookie is missing. Please start again in this browser.,Kirjautumiseväste puuttuu. Aloita alusta tässä selaimessa.,platform_core.identity,needs_review
+This sign-in was started in a different browser.,Tämä kirjautuminen aloitettiin eri selaimessa.,platform_core.identity,needs_review
+The identity provider could not be reached.,Identiteetin tarjoajaan ei saatu yhteyttä.,platform_core.identity,needs_review
+The identity provider did not return an identity token.,Identiteetin tarjoaja ei palauttanut identiteettitokenia.,platform_core.identity,needs_review
+The identity token is not valid ({0}).,Identiteettitoken ei kelpaa ({0}).,platform_core.identity,needs_review
+The identity provider keys are not available.,Identiteetin tarjoajan avaimet eivät ole saatavilla.,platform_core.identity,needs_review
+There is no account for this e-mail address. Sign-up is closed.,Tälle sähköpostiosoitteelle ei ole tiliä. Rekisteröityminen on suljettu.,platform_core.identity,needs_review
+You cannot access the panel with this account.,Et voi käyttää paneelia tällä tilillä.,platform_core.identity,needs_review
+Sign in with your panel account. Sign-up is closed.,Kirjaudu sisään paneelin tililläsi. Rekisteröityminen on suljettu.,platform_core.identity,needs_review
+Sign in with another account,Kirjaudu sisään toisella tilillä,platform_core.identity,needs_review
+This user is disabled.,Tämä käyttäjä on poistettu käytöstä.,platform_core.identity,needs_review
+Sign-in failed,Kirjautuminen epäonnistui,platform_core.identity,needs_review
+You hit the rate limit because of too many requests. Please try after sometime.,Pyyntöjen rajoitus on täyttynyt liian monen pyynnön vuoksi. Yritä hetken kuluttua uudelleen.,platform_core.identity,needs_review
+Required sign-in arguments are missing.,Vaaditut kirjautumisargumentit puuttuvat.,platform_core.identity,needs_review
+Local sign-in is disabled. Sign in with the identity provider.,Paikallinen kirjautuminen on poistettu käytöstä. Kirjaudu sisään identiteetin tarjoajan kautta.,platform_core.identity,needs_review
+This e-mail belongs to a desk user and cannot be provisioned.,"Tämä sähköpostiosoite kuuluu työpöytäkäyttäjälle, eikä sitä voi luoda.",platform_core.identity,needs_review
+Field {0} is longer than {1} characters.,Kenttä {0} on pidempi kuin {1} merkkiä.,platform_core.identity,needs_review
+Field {0} must be text.,Kentän {0} on oltava tekstiä.,platform_core.identity,needs_review
+This account cannot be anonymized.,Tätä tiliä ei voi anonymisoida.,platform_core.identity,needs_review
+Remove required field {0} from clear_fields.,Poista vaadittu kenttä {0} clear_fields-luettelosta.,platform_core.identity,needs_review
+Remove required field {0} from the account deletion scope.,Poista vaadittu kenttä {0} tilin poiston laajuudesta.,platform_core.identity,needs_review
+Repair Version record {0} before account deletion.,Korjaa Version-tietue {0} ennen tilin poistoa.,platform_core.identity,needs_review
+Mobile token rejected: {0},Mobiilitoken hylättiin: {0},platform_core.identity,needs_review
+Request body is too large.,Pyynnön sisältö on liian suuri.,platform_core.identity,needs_review
+The identity provider did not confirm a fresh sign-in.,Identiteetin tarjoaja ei vahvistanut tuoretta kirjautumista.,platform_core.identity,needs_review
+Sign in,Kirjaudu sisään,platform_core.identity,needs_review
+Use your {0} account to continue.,Jatka käyttämällä tiliäsi {0}.,platform_core.identity,needs_review
+Sign in with password,Kirjaudu sisään salasanalla,platform_core.identity,needs_review
+E-mail,Sähköposti,platform_core.identity,needs_review
+Password,Salasana,platform_core.identity,needs_review
+Sign-in failed. Check your e-mail and password.,Kirjautuminen epäonnistui. Tarkista sähköpostisi ja salasanasi.,platform_core.identity,needs_review
+The server could not be reached. Try again.,Palvelimeen ei saatu yhteyttä. Yritä uudelleen.,platform_core.identity,needs_review
+PLT Identity Link,PLT Identity Link,,needs_review
+Issuer,Myöntäjä,PLT Identity Link,needs_review
+Subject,Subjekti,PLT Identity Link,needs_review
+User,Käyttäjä,PLT Identity Link,needs_review
+Links one identity at the identity provider (issuer and subject) to one Frappe user. The pair is the permanent key of the user. The e-mail address is only contact data and may change.,Liittää yhden identiteetin identiteetin tarjoajalla (myöntäjä ja subjekti) yhteen Frappe-käyttäjään. Pari on käyttäjän pysyvä avain. Sähköpostiosoite on vain yhteystieto ja voi muuttua.,PLT Identity Link,needs_review
+"Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.","Identiteetin tarjoajan osoite tokenin iss-väitteessä kirjoitettuna, esimerkiksi https://idp.example.test/realms/platform. Yhdessä Subjektin kanssa se on yksilöllinen.",PLT Identity Link,needs_review
+Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,"Vakaa käyttäjätunniste identiteetin tarjoajalla (sub-väite). Yhdessä Myöntäjän kanssa se on yksilöllinen. Se ei koskaan muutu, kun sähköpostiosoite muuttuu.",PLT Identity Link,needs_review
+The Frappe user this identity signs in as. One user has at most one link.,"Frappe-käyttäjä, jona tämä identiteetti kirjautuu sisään. Yhdellä käyttäjällä on enintään yksi linkki.",PLT Identity Link,needs_review
+Last Token Issued At,Viimeksi myönnetyn tokenin aika,PLT Identity Link,needs_review
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Tähän linkkiin sovelletun uusimman vahvistetun ID-tokenin myöntöaika (iat, Unix-sekunteina). Kirjautuminen vanhemmalla tokenilla evätään, joten se ei voi palauttaa roolia, jonka uudempi token poisti.",PLT Identity Link,needs_review
+The deletion key is not configured: {0},Poistoavainta ei ole määritetty: {0},platform_core.identity,needs_review
+This identity was deleted and cannot be used again.,"Tämä identiteetti poistettiin, eikä sitä voi käyttää uudelleen.",platform_core.identity,needs_review
+PLT Identity Deletion,PLT Identity Deletion,,needs_review
+Identity Hash,Identiteetin tiiviste,PLT Identity Deletion,needs_review
+State,Tila,PLT Identity Deletion,needs_review
+User,Käyttäjä,PLT Identity Deletion,needs_review
+Deleted At,Poistettu,PLT Identity Deletion,needs_review
+Shared Titles,Jaetut otsikot,PLT Identity Deletion,needs_review
+Disabled,Poistettu käytöstä,PLT Identity Deletion,needs_review
+Anonymized,Anonymisoitu,PLT Identity Deletion,needs_review
+"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Tallentaa, että identiteetti poistettiin (projektitietue O-27). Se ei säilytä raakaidentiteettiä, vain myöntäjän ja subjektin parin HMAC-SHA256-tiivisteen. Luonti, käyttöönotto ja sähköpostimuutokset tarkistavat tämän tietueen ensin, joten poistettu identiteetti ei voi palata.",PLT Identity Deletion,needs_review
+"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.",Myöntäjän ja subjektin parin HMAC-SHA256-tiiviste 64 heksadesimaalimerkkinä. Sivusto antaa poiston HMAC-avaimen. Raakaparia ei tallenneta.,PLT Identity Deletion,needs_review
+"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Poistettu käytöstä: vaihe 1 sulki tilin, sen istunnot ja API-avaimet. Anonymisoitu: vaihe 2 poisti henkilötiedot.",PLT Identity Deletion,needs_review
+Current name of the Frappe user. It is the anonymous name after step 2.,Frappe-käyttäjän nykyinen nimi. Vaiheen 2 jälkeen se on anonyymi nimi.,PLT Identity Deletion,needs_review
+When step 1 recorded the deletion.,"Aika, jolloin vaihe 1 tallensi poiston.",PLT Identity Deletion,needs_review
+"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","HMAC-SHA256-tiivisteet otsikoista, jotka poistettu henkilö jakoi toisen tietueen kanssa, yksi per rivi. Itse otsikkoa ei tallenneta. Toisen tietueen myöhempi poisto käsittelee nämä otsikot edelleen jaettuina (AJA-6071).",PLT Identity Deletion,needs_review
+Unknown field: {0},Tuntematon kenttä: {0},platform_core.identity,needs_review
+The identity endpoint failed.,Identiteetin päätepiste epäonnistui.,platform_core.identity,needs_review
+The requested method could not be resolved.,Pyydettyä menetelmää ei voitu ratkaista.,shell.request,needs_review
+PLT Access Rule,PLT Access Rule,PLT Access Rule,needs_review
+A rule that narrows which records of a document type a role may read or change. Role permissions grant access; Access Rules only narrow it.,"Sääntö, joka rajaa, mitä asiakirjatyypin tietueita rooli saa lukea tai muuttaa. Roolioikeudet antavat pääsyn. Pääsysäännöt vain rajaavat sitä.",PLT Access Rule,needs_review
+Title,Otsikko,PLT Access Rule,needs_review
+Is Active,On aktiivinen,PLT Access Rule,needs_review
+Document Type,Asiakirjatyyppi,PLT Access Rule,needs_review
+Role,Rooli,PLT Access Rule,needs_review
+Scope,Laajuus,PLT Access Rule,needs_review
+Match Field,Täsmäytyskenttä,PLT Access Rule,needs_review
+Priority,Prioriteetti,PLT Access Rule,needs_review
+Operations,Toiminnot,PLT Access Rule,needs_review
+Allow Read,Salli luku,PLT Access Rule,needs_review
+Allow Write,Salli kirjoitus,PLT Access Rule,needs_review
+Allow Create,Salli luonti,PLT Access Rule,needs_review
+Allow Delete,Salli poisto,PLT Access Rule,needs_review
+Allow Submit,Salli vahvistus,PLT Access Rule,needs_review
+Allow Cancel,Salli peruutus,PLT Access Rule,needs_review
+Conditions,Ehdot,PLT Access Rule,needs_review
+Filters,Suodattimet,PLT Access Rule,needs_review
+Description,Kuvaus,PLT Access Rule,needs_review
+Short name of the rule. Shown when a permission is explained.,"Säännön lyhyt nimi. Näytetään, kun oikeutta selitetään.",PLT Access Rule,needs_review
+Only active rules are applied. An inactive rule does not govern its document type.,Vain aktiivisia sääntöjä sovelletaan. Epäaktiivinen sääntö ei hallitse asiakirjatyyppiään.,PLT Access Rule,needs_review
+"Document type whose records this rule narrows. Child tables, single and virtual document types and the document types of the permission system are not accepted.","Asiakirjatyyppi, jonka tietueita tämä sääntö rajaa. Aliaulukoita, yksittäisiä ja virtuaalisia asiakirjatyyppejä sekä käyttöoikeusjärjestelmän asiakirjatyyppejä ei hyväksytä.",PLT Access Rule,needs_review
+Role the rule applies to. A user is covered when they hold this role.,"Rooli, johon sääntö kohdistuu. Käyttäjä on katettu, kun hänellä on tämä rooli.",PLT Access Rule,needs_review
+"Which records the rule selects relative to the user: own (the user's records), team (the user and everyone reporting to them through Employee.reports_to), department (the user's department and its sub-departments), company (the user's company) or all (every record).","Mitkä tietueet sääntö valitsee suhteessa käyttäjään: own (käyttäjän tietueet), team (käyttäjä ja kaikki hänelle Employee.reports_to-kentän kautta raportoivat), department (käyttäjän osasto ja sen alaosastot), company (käyttäjän yhtiö) tai all (kaikki tietueet).",PLT Access Rule,needs_review
+"Field of the document type that ties a record to a user, employee, department or company, for example employee or owner. Required unless the scope is all. Use name when the record itself is the employee, department or company.","Asiakirjatyypin kenttä, joka sitoo tietueen käyttäjään, työntekijään, osastoon tai yhtiöön, esimerkiksi employee tai owner. Pakollinen, ellei laajuus ole all. Käytä name-arvoa, kun tietue itse on työntekijä, osasto tai yhtiö.",PLT Access Rule,needs_review
+Order in which rules are listed when a permission is explained. Lower numbers come first. It never changes the decision.,"Järjestys, jossa säännöt luetellaan, kun oikeutta selitetään. Pienemmät numerot tulevat ensin. Se ei koskaan muuta päätöstä.",PLT Access Rule,needs_review
+"The rule covers reading, listing, printing, emailing, exporting, reporting and sharing.","Sääntö kattaa lukemisen, luettelon, tulostuksen, sähköpostin, viennin, raportoinnin ja jakamisen.",PLT Access Rule,needs_review
+The rule covers changing a saved record.,Sääntö kattaa tallennetun tietueen muuttamisen.,PLT Access Rule,needs_review
+The rule covers creating and amending a record. The new values must satisfy the rule.,Sääntö kattaa tietueen luomisen ja korjaamisen. Uusien arvojen on täytettävä sääntö.,PLT Access Rule,needs_review
+The rule covers deleting a record.,Sääntö kattaa tietueen poistamisen.,PLT Access Rule,needs_review
+The rule covers submitting a record.,Sääntö kattaa tietueen vahvistamisen.,PLT Access Rule,needs_review
+The rule covers cancelling a submitted record.,Sääntö kattaa vahvistetun tietueen peruuttamisen.,PLT Access Rule,needs_review
+"Extra conditions as a JSON list of [field, operator, value] rows. All rows must hold. Operators: =, !=, in, not in. A value may be a constant or one of $user, $user.employee, $user.department, $user.company.","Lisäehdot JSON-luettelona [kenttä, operaattori, arvo] -riveistä. Kaikkien rivien on täytyttävä. Operaattorit: =, !=, in, not in. Arvo voi olla vakio tai jokin seuraavista: $user, $user.employee, $user.department, $user.company.",PLT Access Rule,needs_review
+Why this rule exists. Free text for administrators and assistants.,Miksi tämä sääntö on olemassa. Vapaa teksti ylläpitäjille ja avustajille.,PLT Access Rule,needs_review
+PLT Access Rule,PLT Access Rule,,needs_review
+"Access Rules cannot govern child tables, single or virtual document types.","Pääsysäännöt eivät voi hallita aliaulukoita, yksittäisiä tai virtuaalisia asiakirjatyyppejä.",,needs_review
+Access Rules cannot govern {0}.,Pääsysäännöt eivät voi hallita kohdetta {0}.,,needs_review
+"Child tables, single and virtual document types are not supported.","Aliaulukoita, yksittäisiä ja virtuaalisia asiakirjatyyppejä ei tueta.",,needs_review
+Document type {0} not found.,Asiakirjatyyppiä {0} ei löytynyt.,,needs_review
+"Each filter must be a [field, operator, value] row.","Jokaisen suodattimen on oltava [kenttä, operaattori, arvo] -rivi.",,needs_review
+Field levels of {0} cannot be changed here.,Kohteen {0} kenttätasoja ei voi muuttaa täällä.,,needs_review
+Filter field {0} is not a column of {1}.,Suodatinkenttä {0} ei ole kohteen {1} sarake.,,needs_review
+Filter operator must be one of: {0},Suodattimen operaattorin on oltava yksi seuraavista: {0},,needs_review
+Filter values must be finite numbers.,Suodattimen arvojen on oltava äärellisiä lukuja.,,needs_review
+Filter values must be text or numbers.,Suodattimen arvojen on oltava tekstiä tai lukuja.,,needs_review
+"Filters must be a list of [field, operator, value] rows.","Suodattimien on oltava luettelo [kenttä, operaattori, arvo] -riveistä.",,needs_review
+Filters must be valid JSON.,Suodattimien on oltava kelvollista JSONia.,,needs_review
+Match Field is required unless the scope is all.,"Täsmäytyskenttä vaaditaan, ellei laajuus ole all.",,needs_review
+Match Field {0} must point to one of: {1},Täsmäytyskentän {0} on viitattava johonkin näistä: {1},,needs_review
+No permission to change field levels.,Ei oikeutta muuttaa kenttätasoja.,,needs_review
+No permission to change role permissions.,Ei oikeutta muuttaa roolioikeuksia.,,needs_review
+No permission to create Access Rules.,Ei oikeutta luoda pääsysääntöjä.,,needs_review
+No permission to read Access Rules.,Ei oikeutta lukea pääsysääntöjä.,,needs_review
+No permission to read {0}.,Ei oikeutta lukea kohdetta {0}.,,needs_review
+No permission to search {0}.,Ei oikeutta hakea kohteesta {0}.,,needs_review
+Only a System Manager can explain another user's permission.,Vain System Manager voi selittää toisen käyttäjän oikeuden.,,needs_review
+Operator {0} needs a non-empty list of values.,Operaattori {0} vaatii ei-tyhjän arvoluettelon.,,needs_review
+Permission level must be between 0 and {0}.,Oikeustason on oltava välillä 0 ja {0}.,,needs_review
+Permission level must be between 1 and {0}.,Oikeustason on oltava välillä 1 ja {0}.,,needs_review
+Prepared Report is switched off for {0}: the report reads data governed by Access Rules.,Valmisteltu raportti on poistettu käytöstä kohteelle {0}: raportti lukee pääsysääntöjen hallitsemaa dataa.,,needs_review
+Report {0} cannot apply the field levels of {1}.,Raportti {0} ei voi soveltaa kohteen {1} kenttätasoja.,,needs_review
+Role {0} not found.,Roolia {0} ei löytynyt.,,needs_review
+Roles without an active Access Rule have no access to {0}: {1},"Rooleilla, joilla ei ole aktiivista pääsysääntöä, ei ole pääsyä kohteeseen {0}: {1}",,needs_review
+Scope must be one of: {0},Laajuuden on oltava yksi seuraavista: {0},,needs_review
+"Search function {0} is not allowed on {1}, which is governed by Access Rules.","Hakutoiminto {0} ei ole sallittu kohteessa {1}, jota hallitsevat pääsysäännöt.",,needs_review
+Select at least one operation for the rule.,Valitse säännölle vähintään yksi toiminto.,,needs_review
+The proposal does not change the rule.,Ehdotus ei muuta sääntöä.,,needs_review
+This file belongs to a prepared report that is switched off.,"Tämä tiedosto kuuluu valmistellulle raportille, joka on poistettu käytöstä.",,needs_review
+Unknown field: {0},Tuntematon kenttä: {0},platform_core.access,needs_review
+Unknown variable {0}. Allowed: {1},Tuntematon muuttuja {0}. Sallitut: {1},,needs_review
+User {0} not found.,Käyttäjää {0} ei löytynyt.,,needs_review
+Variables can only be used with = and !=.,Muuttujia voi käyttää vain operaattoreiden = ja != kanssa.,,needs_review
+Write access needs read access.,Kirjoitusoikeus edellyttää lukuoikeutta.,,needs_review
+ptype must be one of: {0},ptype-arvon on oltava yksi seuraavista: {0},,needs_review
+{0} is not a field of {1}.,{0} ei ole kohteen {1} kenttä.,,needs_review
+{0} {1} not found.,{0} {1} ei löytynyt.,,needs_review
+List the Access Rules that narrow which records each role may use.,"Luettele pääsysäännöt, jotka rajaavat, mitä tietueita kukin rooli saa käyttää.",,needs_review
+Explain why a user may or may not read or change one record. Details about rules are returned to administrators only.,"Selitä, miksi käyttäjä voi tai ei voi lukea tai muuttaa yhtä tietuetta. Säännön tiedot palautetaan vain ylläpitäjille.",,needs_review
+Propose a new Access Rule from structured fields. The first rule on a document type removes access for every role without a rule. This only opens a proposal. A human must approve it before anything changes.,"Ehdota uutta pääsysääntöä rakenteisista kentistä. Asiakirjatyypin ensimmäinen sääntö poistaa pääsyn kaikilta rooleilta, joilla ei ole sääntöä. Tämä avaa vain ehdotuksen. Ihmisen on hyväksyttävä se ennen kuin mikään muuttuu.",,needs_review
+"Propose a change to a saved Access Rule, including switching it off. Narrowing a rule removes access. This only opens a proposal. A human must approve it before anything changes.","Ehdota muutosta tallennettuun pääsyääntöön, mukaan lukien sen poistaminen käytöstä. Säännön kaventaminen poistaa pääsyn. Tämä avaa vain ehdotuksen. Ihmisen on hyväksyttävä se ennen kuin mikään muuttuu.",,needs_review
+Report {0} reads data with its own code. Only a System Manager may run it while Access Rules exist.,"Raportti {0} lukee dataa omalla koodillaan. Vain System Manager saa ajaa sen, kun pääsysääntöjä on olemassa.",,needs_review
+Auto Email Report is switched off for {0}: the report reads data governed by Access Rules.,Automaattinen sähköpostiraportti on poistettu käytöstä kohteelle {0}: raportti lukee pääsysääntöjen hallitsemaa dataa.,,needs_review
+Report {0} refers to a report that cannot be found.,"Raportti {0} viittaa raporttiin, jota ei löydy.",,needs_review
+"Create an Access Rule on {0} for role {1}: scope {2}, operations {3}.","Luo pääsysääntö kohteelle {0} roolille {1}: laajuus {2}, toiminnot {3}.",,needs_review
+Roles listed in roles_without_access can no longer read this document type once the rule is active.,"Roolit, jotka on lueteltu kohdassa roles_without_access, eivät voi enää lukea tätä asiakirjatyyppiä, kun sääntö on aktiivinen.",,needs_review
+Change Access Rule {0} ({1}) on {2}: {3}.,Muuta pääsysääntöä {0} ({1}) kohteessa {2}: {3}.,,needs_review
+Roles listed in roles_without_access can no longer read this document type once the change is saved.,"Roolit, jotka on lueteltu kohdassa roles_without_access, eivät voi enää lukea tätä asiakirjatyyppiä, kun muutos on tallennettu.",,needs_review
+"The phone sends pending operations and receives changes when connectivity returns.
+Request bodies may be at most 256 KiB. Larger requests return 413.
+The server accepts up to 60 requests per account per minute. Further requests return 429.
+This version starts with an empty allowlist. The server does not accept files.
+","Puhelin lähettää odottavat toiminnot ja vastaanottaa muutokset, kun yhteys palautuu.
+Pyyntöjen sisältö saa olla enintään 256 KiB. Suuremmat pyynnöt palauttavat 413.
+Palvelin hyväksyy enintään 60 pyyntöä tiliä kohden minuutissa. Lisäpyynnöt palauttavat 429.
+Tämä versio alkaa tyhjällä sallittujen luettelolla. Palvelin ei hyväksy tiedostoja.
+",OpenAPI mobile.info.description,needs_review
+"Binds the installation to a verified Keycloak session.
+A revoked installation cannot be reactivated. A new session requires a new installation ID.
+","Sitoo asennuksen vahvistettuun Keycloak-istuntoon.
+Peruutettua asennusta ei voi aktivoida uudelleen. Uusi istunto vaatii uuden asennuksen ID:n.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description,needs_review
+"Revokes one installation or all active installations for the account.
+The returned count reflects local revocations. The server then requests session closure.
+A single-installation revocation can be retried from another valid session.
+","Peruuttaa yhden asennuksen tai kaikki tilin aktiiviset asennukset.
+Palautettu määrä kuvaa paikalliset peruutukset. Palvelin pyytää sen jälkeen istunnon sulkemista.
+Yhden asennuksen peruutuksen voi yrittää uudelleen toisesta kelvollisesta istunnosta.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+","Käsittelee enintään 20 toimintoa järjestyksessä. Jos jokin toiminto epäonnistuu, palvelin peruu koko erän.
+Samalla ID:llä ja sisällöllä olevalle toiminnolle palvelin palauttaa alkuperäisen vahvistetun tuloksen.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
+Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,"Aloittaa alkuperäisen kopion, kun kohdistinta ei anneta. Myöhemmät kutsut käyttävät palvelimen palauttamaa kohdistinta.",OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
+"Registers the mobile installation using a same-origin Frappe session.
+A revoked installation cannot be reactivated. A new session requires a new installation ID.
+","Rekisteröi mobiiliasennuksen käyttäen samasta alkuperästä tulevaa Frappe-istuntoa.
+Peruutettua asennusta ei voi aktivoida uudelleen. Uusi istunto vaatii uuden asennuksen ID:n.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description,needs_review
+"Revokes one installation or all active installations for the account.
+The returned count reflects local revocations. The server then requests session closure.
+A single-installation revocation can be retried from another valid session.
+","Peruuttaa yhden asennuksen tai kaikki tilin aktiiviset asennukset.
+Palautettu määrä kuvaa paikalliset peruutukset. Palvelin pyytää sen jälkeen istunnon sulkemista.
+Yhden asennuksen peruutuksen voi yrittää uudelleen toisesta kelvollisesta istunnosta.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description,needs_review
+Stores the original operation result for retries.,Tallentaa alkuperäisen toiminnon tuloksen uudelleenyrityksiä varten.,Mobile Operation.description,needs_review
+"The server derives the key from the site, account, and operation ID.","Palvelin johtaa avaimen sivustosta, tilistä ja toiminnon ID:stä.",Mobile Operation.fields.operation_key.description,needs_review
+The server uses this digest to compare the contents of a repeated request.,Palvelin käyttää tätä tiivistettä toistetun pyynnön sisällön vertailuun.,Mobile Operation.fields.content_digest.description,needs_review
+The server stores the original request result in this field.,Palvelin tallentaa alkuperäisen pyynnön tuloksen tähän kenttään.,Mobile Operation.fields.result.description,needs_review
+Tracks the sync sequence for the site.,Seuraa sivuston synkronointijärjestystä.,Mobile Sequence.description,needs_review
+The site's only counter record uses this key.,Sivuston ainoa laskuritietue käyttää tätä avainta.,Mobile Sequence.fields.sequence_key.description,needs_review
+The server assigns each new change a sequence number higher than this value.,Palvelin antaa jokaiselle uudelle muutokselle tätä arvoa suuremman järjestysnumeron.,Mobile Sequence.fields.sequence.description,needs_review
+The server rejects requests with a cursor below this sequence number.,"Palvelin hylkää pyynnöt, joiden kohdistin on tämän järjestysnumeron alapuolella.",Mobile Sequence.fields.retention_floor.description,needs_review
+Revokes one owned installation without signing out the current browser.,Peruuttaa yhden omistetun asennuksen kirjaamatta nykyistä selainta ulos.,Mobile sync API,needs_review
+This action needs a human session.,Tämä toiminto vaatii ihmisen istunnon.,platform_core.ai,needs_review
+This action cannot run inside a transaction with pending writes.,"Tätä toimintoa ei voi suorittaa tapahtumassa, jossa on odottavia kirjoituksia.",platform_core.ai,needs_review
+"Send either a session cookie or an agent token, not both.","Lähetä joko istuntoeväste tai agenttitoken, ei molempia.",platform_core.ai,needs_review
+AI Action Log entries cannot be deleted.,AI Action Log -merkintöjä ei voi poistaa.,platform_core.ai,needs_review
+AI Action Log is append-only.,AI Action Log on vain lisättävä.,platform_core.ai,needs_review
+Unknown field: {0},Tuntematon kenttä: {0},platform_core.ai,needs_review
+Field {0} is secret.,Kenttä {0} on salainen.,platform_core.ai,needs_review
+You may not read field {0}.,Et saa lukea kenttää {0}.,platform_core.ai,needs_review
+DocType {0} does not exist.,DocTypeä {0} ei ole.,platform_core.ai,needs_review
+Your roles do not allow tool {0}.,Roolisi eivät salli työkalua {0}.,platform_core.ai,needs_review
+An earlier action on this target has an unknown result. A human must resolve it first.,Tämän kohteen aiemman toiminnon tulos on tuntematon. Ihmisen on ratkaistava se ensin.,platform_core.ai,needs_review
+Proposal not found.,Ehdotusta ei löytynyt.,platform_core.ai,needs_review
+This proposal belongs to another user.,Tämä ehdotus kuuluu toiselle käyttäjälle.,platform_core.ai,needs_review
+You may not approve this proposal.,Et saa hyväksyä tätä ehdotusta.,platform_core.ai,needs_review
+Unknown status.,Tuntematon tila.,platform_core.ai,needs_review
+start must be between 0 and {0}.,start-arvon on oltava välillä 0 ja {0}.,platform_core.ai,needs_review
+The target changed after the preview.,Kohde muuttui esikatselun jälkeen.,platform_core.ai,needs_review
+Only a pending proposal can be rejected.,Vain odottavan ehdotuksen voi hylätä.,platform_core.ai,needs_review
+outcome must be succeeded or failed.,outcome-arvon on oltava succeeded tai failed.,platform_core.ai,needs_review
+Only a proposal with an unknown result can be resolved.,"Vain ehdotuksen, jonka tulos on tuntematon, voi ratkaista.",platform_core.ai,needs_review
+The preview of tool {0} must be an object.,Työkalun {0} esikatselun on oltava objekti.,platform_core.ai,needs_review
+The preview of tool {0} is not valid: {1},Työkalun {0} esikatselu ei kelpaa: {1},platform_core.ai,needs_review
+The preview of versioned tool {0} must return {1}.,Versioidun työkalun {0} esikatselun on palautettava {1}.,platform_core.ai,needs_review
+The retention period is between {0} and {1} days.,Säilytysajan on oltava {0}–{1} päivää.,platform_core.ai,needs_review
+You may not create custom fields.,Et saa luoda mukautettuja kenttiä.,platform_core.ai,needs_review
+Select and Link fields need options.,Select- ja Link-kentät tarvitsevat vaihtoehtoja.,platform_core.ai,needs_review
+insert_after names a field that does not exist.,"insert_after nimeää kentän, jota ei ole.",platform_core.ai,needs_review
+You may not change field properties.,Et saa muuttaa kentän ominaisuuksia.,platform_core.ai,needs_review
+options can change only on a Select field.,options voi muuttua vain Select-kentässä.,platform_core.ai,needs_review
+This role has more than one rule at this level. Change it in the permission manager.,Tällä roolilla on useampi kuin yksi sääntö tällä tasolla. Muuta sitä oikeuksien hallinnassa.,platform_core.ai,needs_review
+permissions takes known permission types.,permissions hyväksyy vain tunnetut oikeustyypit.,platform_core.ai,needs_review
+The user already has this role.,Käyttäjällä on jo tämä rooli.,platform_core.ai,needs_review
+The user does not have this role.,Käyttäjällä ei ole tätä roolia.,platform_core.ai,needs_review
+DocType {0} is closed to AI tools.,DocType {0} on suljettu AI-työkaluilta.,platform_core.ai,needs_review
+Field {0} already exists.,Kenttä {0} on jo olemassa.,platform_core.ai,needs_review
+{0} takes text.,{0} hyväksyy tekstiä.,platform_core.ai,needs_review
+Permissions of DocType {0} do not change through AI.,DocTypen {0} oikeuksia ei muuteta AI:n kautta.,platform_core.ai,needs_review
+Permissions of role {0} do not change through AI.,Roolin {0} oikeuksia ei muuteta AI:n kautta.,platform_core.ai,needs_review
+Unknown role: {0},Tuntematon rooli: {0},platform_core.ai,needs_review
+Role {0} does not change through AI.,Roolia {0} ei muuteta AI:n kautta.,platform_core.ai,needs_review
+Role {0} gives desk access. An end user cannot have it.,Rooli {0} antaa työpöytäoikeuden. Loppukäyttäjällä ei voi olla sitä.,platform_core.ai,needs_review
+{0} takes true or false.,{0} hyväksyy arvon tosi tai epätosi.,platform_core.ai,needs_review
+{0} takes a number from 0 to 9.,{0} hyväksyy luvun 0–9.,platform_core.ai,needs_review
+You have no permission on DocType {0}.,Sinulla ei ole oikeutta DocTypeen {0}.,platform_core.ai,needs_review
+Read child rows through their parent document.,Lue alirivit niiden ylätason asiakirjan kautta.,platform_core.ai,needs_review
+This report reads a DocType that is closed to AI tools.,"Tämä raportti lukee DocTypeä, joka on suljettu AI-työkaluilta.",platform_core.ai,needs_review
+Reports are closed until the access engine's report gate is installed.,"Raportit ovat suljettuja, kunnes pääsymoottorin raporttiportti on asennettu.",platform_core.ai,needs_review
+"A filter is a value or an [operator, value] pair.","Suodatin on arvo tai [operaattori, arvo] -pari.",platform_core.ai,needs_review
+order_by takes a field name and asc or desc.,order_by hyväksyy kentän nimen ja arvon asc tai desc.,platform_core.ai,needs_review
+You may not read DocType {0}.,Et saa lukea DocTypeä {0}.,platform_core.ai,needs_review
+You may not run report {0}.,Et saa ajaa raporttia {0}.,platform_core.ai,needs_review
+Report {0} is prepared in the background.,Raportti {0} valmistellaan taustalla.,platform_core.ai,needs_review
+Change child rows through their parent document.,Muuta alirivejä niiden ylätason asiakirjan kautta.,platform_core.ai,needs_review
+data must name at least one field.,data-arvon on nimettävä vähintään yksi kenttä.,platform_core.ai,needs_review
+The document changed after the preview.,Asiakirja muuttui esikatselun jälkeen.,platform_core.ai,needs_review
+Only a draft of a submittable DocType can be submitted.,Vain vahvistettavan DocTypen luonnoksen voi vahvistaa.,platform_core.ai,needs_review
+Only a submitted document can be cancelled.,Vain vahvistetun asiakirjan voi peruuttaa.,platform_core.ai,needs_review
+Cancel a submitted document before deleting it.,Peruuta vahvistettu asiakirja ennen sen poistamista.,platform_core.ai,needs_review
+DocType {0} is closed to AI write tools.,DocType {0} on suljettu AI-kirjoitustyökaluilta.,platform_core.ai,needs_review
+DocType {0} changes only through admin tools.,DocType {0} muuttuu vain ylläpitotyökalujen kautta.,platform_core.ai,needs_review
+Framework DocType {0} is closed to AI write tools.,Kehys-DocType {0} on suljettu AI-kirjoitustyökaluilta.,platform_core.ai,needs_review
+Field {0} takes a list of rows.,Kenttä {0} hyväksyy rivien luettelon.,platform_core.ai,needs_review
+Rows cannot carry their own tables.,Riveillä ei voi olla omia taulukoita.,platform_core.ai,needs_review
+You may not create {0}.,Et saa luoda kohdetta {0}.,platform_core.ai,needs_review
+Field {0} cannot be set.,Kenttää {0} ei voi asettaa.,platform_core.ai,needs_review
+Field {0} is secret. A human enters it.,Kenttä {0} on salainen. Ihminen syöttää sen.,platform_core.ai,needs_review
+Field {0} holds personal data. It cannot filter or sort.,Kenttä {0} sisältää henkilötietoja. Sillä ei voi suodattaa tai lajitella.,platform_core.ai,needs_review
+Field {0} shows a masked value. Send the real value or leave the field out.,Kenttä {0} näyttää peitetyn arvon. Lähetä todellinen arvo tai jätä kenttä pois.,platform_core.ai,needs_review
+You may not write field {0}.,Et saa kirjoittaa kenttää {0}.,platform_core.ai,needs_review
+A row name must be an existing row of this document. New rows carry no name.,Rivin nimen on oltava tämän asiakirjan olemassa oleva rivi. Uusilla riveillä ei ole nimeä.,platform_core.ai,needs_review
+Row field {0} cannot be set.,Rivin kenttää {0} ei voi asettaa.,platform_core.ai,needs_review
+You may not write row field {0}.,Et saa kirjoittaa rivin kenttää {0}.,platform_core.ai,needs_review
+PLT AI Action Log,PLT AI Action Log,,needs_review
+PLT AI Action Proposal,PLT AI Action Proposal,,needs_review
+"Append-only log of every call an AI makes through the AI access layer, and of every denial. One row per step: call, preview, approval, rejection, execution. It stores a hash of the arguments, never the arguments themselves.","Vain lisättävä loki jokaisesta kutsusta, jonka AI tekee AI-käyttökerroksen kautta, sekä jokaisesta epäämisestä. Yksi rivi per vaihe: kutsu, esikatselu, hyväksyntä, hylkäys, suoritus. Se tallentaa argumenttien tiivisteen, ei koskaan itse argumentteja.",PLT AI Action Log,needs_review
+User,Käyttäjä,PLT AI Action Log,needs_review
+User on whose behalf the action ran.,"Käyttäjä, jonka puolesta toiminto suoritettiin.",PLT AI Action Log,needs_review
+Principal,Päämies,PLT AI Action Log,needs_review
+"How the caller proved its identity: a human session, an agent token or MCP OAuth.","Miten kutsuja todisti identiteettinsä: ihmisen istunto, agenttitoken tai MCP OAuth.",PLT AI Action Log,needs_review
+Session ID,Istunnon ID,PLT AI Action Log,needs_review
+SHA-256 of the conversation id the client sent. The id itself is not stored. Rows of one conversation share this value.,Asiakkaan lähettämän keskustelun ID:n SHA-256. ID:tä itseään ei tallenneta. Saman keskustelun rivit jakavat tämän arvon.,PLT AI Action Log,needs_review
+Client Info,Asiakkaan tiedot,PLT AI Action Log,needs_review
+"Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","MCP-asiakkaan kiinteä nimi, jos kerros tuntee sen, muuten ""other"". Asiakkaan omaa tekstiä ei tallenneta.",PLT AI Action Log,needs_review
+Stage,Vaihe,PLT AI Action Log,needs_review
+Step of the flow this row records.,Tämän rivin tallentaman kulun vaihe.,PLT AI Action Log,needs_review
+Tool,Työkalu,PLT AI Action Log,needs_review
+Name of the tool that was called.,Kutsutun työkalun nimi.,PLT AI Action Log,needs_review
+Tool Class,Työkaluluokka,PLT AI Action Log,needs_review
+Kind of the tool.,Työkalun laji.,PLT AI Action Log,needs_review
+Target DocType,Kohde-DocType,PLT AI Action Log,needs_review
+DocType or report the call was aimed at.,"DocType tai raportti, johon kutsu kohdistui.",PLT AI Action Log,needs_review
+Target Name,Kohteen nimi,PLT AI Action Log,needs_review
+Name of the document the call was aimed at.,"Sen asiakirjan nimi, johon kutsu kohdistui.",PLT AI Action Log,needs_review
+Arguments Hash,Argumenttien tiiviste,PLT AI Action Log,needs_review
+SHA-256 of the call arguments. The arguments themselves are not stored.,Kutsun argumenttien SHA-256. Argumentteja itseään ei tallenneta.,PLT AI Action Log,needs_review
+Decision,Päätös,PLT AI Action Log,needs_review
+"Whether the layer allowed the step, denied it, or it failed unexpectedly.","Salliko kerros vaiheen, eväsikö sen vai epäonnistuiko se odottamattomasti.",PLT AI Action Log,needs_review
+Deny Reason,Epäämisen syy,PLT AI Action Log,needs_review
+"Code that says why the step was denied, for example permission or expired.","Koodi, joka kertoo, miksi vaihe evättiin, esimerkiksi permission tai expired.",PLT AI Action Log,needs_review
+Proposal,Ehdotus,PLT AI Action Log,needs_review
+Write proposal this step belongs to.,"Kirjoitusehdotus, johon tämä vaihe kuuluu.",PLT AI Action Log,needs_review
+Approval State,Hyväksynnän tila,PLT AI Action Log,needs_review
+Status of the proposal when this row was written.,"Ehdotuksen tila, kun tämä rivi kirjoitettiin.",PLT AI Action Log,needs_review
+Result,Tulos,PLT AI Action Log,needs_review
+Outcome of an executed write. Unknown means the outcome could not be confirmed.,"Suoritetun kirjoituksen lopputulos. Tuntematon tarkoittaa, ettei lopputulosta voitu vahvistaa.",PLT AI Action Log,needs_review
+Version,Versio,PLT AI Action Log,needs_review
+"Version document the write produced, if any.","Kirjoituksen tuottama Version-asiakirja, jos sellainen on.",PLT AI Action Log,needs_review
+IP Address,IP-osoite,PLT AI Action Log,needs_review
+Network address the request came from.,"Verkko-osoite, josta pyyntö tuli.",PLT AI Action Log,needs_review
+Duration (ms),Kesto (ms),PLT AI Action Log,needs_review
+How long the step took in milliseconds.,Vaiheen kesto millisekunteina.,PLT AI Action Log,needs_review
+"A write that an AI asked for and that waits for a human. It holds the preview the human sees, the digest that binds the approval to that preview, and the outcome. Nothing is written to the target until the owner approves the proposal.","AI:n pyytämä kirjoitus, joka odottaa ihmistä. Se sisältää esikatselun, jonka ihminen näkee, tiivisteen, joka sitoo hyväksynnän tähän esikatseluun, sekä lopputuloksen. Kohteeseen ei kirjoiteta mitään ennen kuin omistaja hyväksyy ehdotuksen.",PLT AI Action Proposal,needs_review
+User,Käyttäjä,PLT AI Action Proposal,needs_review
+User who asked for the write. Only this user gives the first approval.,"Käyttäjä, joka pyysi kirjoitusta. Vain tämä käyttäjä antaa ensimmäisen hyväksynnän.",PLT AI Action Proposal,needs_review
+Principal,Päämies,PLT AI Action Proposal,needs_review
+Identity type that opened the proposal.,"Identiteettityyppi, joka avasi ehdotuksen.",PLT AI Action Proposal,needs_review
+Session ID,Istunnon ID,PLT AI Action Proposal,needs_review
+SHA-256 of the conversation id the client sent. The id itself is not stored.,Asiakkaan lähettämän keskustelun ID:n SHA-256. ID:tä itseään ei tallenneta.,PLT AI Action Proposal,needs_review
+Tool,Työkalu,PLT AI Action Proposal,needs_review
+Name of the write tool that will run after approval.,Hyväksynnän jälkeen suoritettavan kirjoitustyökalun nimi.,PLT AI Action Proposal,needs_review
+Tool Class,Työkaluluokka,PLT AI Action Proposal,needs_review
+"Kind of the tool: write, admin or app.","Työkalun laji: write, admin tai app.",PLT AI Action Proposal,needs_review
+Target DocType,Kohde-DocType,PLT AI Action Proposal,needs_review
+DocType the write is aimed at.,"DocType, johon kirjoitus kohdistuu.",PLT AI Action Proposal,needs_review
+Target Name,Kohteen nimi,PLT AI Action Proposal,needs_review
+Document the write is aimed at. Empty for a new document.,"Asiakirja, johon kirjoitus kohdistuu. Tyhjä uuden asiakirjan kohdalla.",PLT AI Action Proposal,needs_review
+Target Key,Kohteen avain,PLT AI Action Proposal,needs_review
+Hash of the target. Blocks a blind retry on the same target.,Kohteen tiiviste. Estää sokean uudelleenyrityksen samaan kohteeseen.,PLT AI Action Proposal,needs_review
+Target Version,Kohteen versio,PLT AI Action Proposal,needs_review
+Version marker of the target when the preview was made.,Kohteen versiomerkintä esikatselun luontihetkellä.,PLT AI Action Proposal,needs_review
+Arguments,Argumentit,PLT AI Action Proposal,needs_review
+Validated tool arguments as JSON. Never holds a secret field.,Validoidut työkalun argumentit JSONina. Ei koskaan sisällä salaista kenttää.,PLT AI Action Proposal,needs_review
+Preview,Esikatselu,PLT AI Action Proposal,needs_review
+"What the human sees before approving, as JSON.","Se, minkä ihminen näkee ennen hyväksyntää, JSONina.",PLT AI Action Proposal,needs_review
+Digest,Tiiviste,PLT AI Action Proposal,needs_review
+SHA-256 that binds an approval to this exact preview.,"SHA-256, joka sitoo hyväksynnän tähän tarkkaan esikatseluun.",PLT AI Action Proposal,needs_review
+Destructive,Tuhoava,PLT AI Action Proposal,needs_review
+Set when the tool may destroy or overwrite data.,"Asetetaan, kun työkalu voi tuhota tai ylikirjoittaa dataa.",PLT AI Action Proposal,needs_review
+Billable,Maksullinen,PLT AI Action Proposal,needs_review
+Set when the tool may cost money.,"Asetetaan, kun työkalu voi aiheuttaa kustannuksia.",PLT AI Action Proposal,needs_review
+Risk Level,Riskitaso,PLT AI Action Proposal,needs_review
+Risk level from R0 to R3. The server sets it from the tool when the proposal opens. The model cannot set it.,"Riskitaso R0–R3. Palvelin asettaa sen työkalun mukaan, kun ehdotus avataan. Malli ei voi asettaa sitä.",PLT AI Action Proposal,needs_review
+Source Proposal,Lähdeehdotus,PLT AI Action Proposal,needs_review
+The applied proposal this proposal reverts. Empty on an ordinary proposal.,"Toteutettu ehdotus, jonka tämä ehdotus peruu. Tyhjä tavallisessa ehdotuksessa.",PLT AI Action Proposal,needs_review
+Revert Values,Palautettavat arvot,PLT AI Action Proposal,needs_review
+Old values of the fields the applied action changed. A revert proposal is built from them.,Toteutetun toiminnon muuttamien kenttien vanhat arvot. Palautusehdotus rakennetaan niistä.,PLT AI Action Proposal,needs_review
+Applied Version,Toteutettu versio,PLT AI Action Proposal,needs_review
+The target's version right after the applied action. A revert is refused if the target changed since.,"Kohteen versio heti toteutetun toiminnon jälkeen. Palautus evätään, jos kohde on sen jälkeen muuttunut.",PLT AI Action Proposal,needs_review
+Expires At,Vanhenee,PLT AI Action Proposal,needs_review
+Moment after which the proposal can no longer be approved.,"Ajankohta, jonka jälkeen ehdotusta ei voi enää hyväksyä.",PLT AI Action Proposal,needs_review
+Status,Tila,PLT AI Action Proposal,needs_review
+Where the proposal stands. An R3 proposal waits for a second approval after the owner approves it. Consumed means execution has started.,"Ehdotuksen vaihe. R3-ehdotus odottaa toista hyväksyntää sen jälkeen, kun omistaja on hyväksynyt sen. Kulutettu tarkoittaa, että suoritus on alkanut.",PLT AI Action Proposal,needs_review
+Result,Tulos,PLT AI Action Proposal,needs_review
+Outcome of the execution. Unknown blocks new proposals on the same target.,Suorituksen lopputulos. Tuntematon estää uudet ehdotukset samaan kohteeseen.,PLT AI Action Proposal,needs_review
+Result Document,Tulosasiakirja,PLT AI Action Proposal,needs_review
+Name of the document the execution touched.,Suorituksen käsittelemän asiakirjan nimi.,PLT AI Action Proposal,needs_review
+Error,Virhe,PLT AI Action Proposal,needs_review
+Why the proposal was rejected or the execution failed.,Miksi ehdotus hylättiin tai suoritus epäonnistui.,PLT AI Action Proposal,needs_review
+Decided At,Päätetty,PLT AI Action Proposal,needs_review
+"When a human approved, rejected or resolved the proposal.","Milloin ihminen hyväksyi, hylkäsi tai ratkaisi ehdotuksen.",PLT AI Action Proposal,needs_review
+First Approved At,Ensimmäinen hyväksyntä,PLT AI Action Proposal,needs_review
+When the owner gave the first approval of an R3 proposal. Nothing runs at that moment.,Milloin omistaja antoi R3-ehdotuksen ensimmäisen hyväksynnän. Tällöin mitään ei vielä suoriteta.,PLT AI Action Proposal,needs_review
+Second Approver,Toinen hyväksyjä,PLT AI Action Proposal,needs_review
+Second person who approved an R3 proposal. Not the owner. Has write permission on the target.,"Toinen henkilö, joka hyväksyi R3-ehdotuksen. Ei omistaja. Hänellä on kirjoitusoikeus kohteeseen.",PLT AI Action Proposal,needs_review
+Second Approved At,Toinen hyväksyntä,PLT AI Action Proposal,needs_review
+When the second person approved the R3 proposal.,Milloin toinen henkilö hyväksyi R3-ehdotuksen.,PLT AI Action Proposal,needs_review
+Preview Digest,Esikatselun tiiviste,PLT AI Action Proposal,needs_review
+SHA-256 of the whole preview and its target. The server previews again at approval and compares.,Koko esikatselun ja sen kohteen SHA-256. Palvelin tekee esikatselun uudelleen hyväksynnän yhteydessä ja vertaa.,PLT AI Action Proposal,needs_review
+You do not have permission for this action.,Sinulla ei ole oikeutta tähän toimintoon.,platform_core.ai,needs_review
+The record was not found.,Tietuetta ei löytynyt.,platform_core.ai,needs_review
+The tool refused the input.,Työkalu hylkäsi syötteen.,platform_core.ai,needs_review
+The digest is not valid.,Tiiviste ei kelpaa.,platform_core.ai,needs_review
+A proposal cannot change after it is opened or decided.,Ehdotusta ei voi muuttaa sen avaamisen tai päättämisen jälkeen.,platform_core.ai,needs_review
+The tool failed. The error was recorded.,Työkalu epäonnistui. Virhe tallennettiin.,platform_core.ai,needs_review
+"Ask for a preview first, then send its confirmation token. Nothing was deleted.",Pyydä ensin esikatselu ja lähetä sitten sen vahvistustoken. Mitään ei poistettu.,platform_core.ai,needs_review
+The delete failed and was rolled back. Nothing was deleted.,Poisto epäonnistui ja peruutettiin. Mitään ei poistettu.,platform_core.ai,needs_review
+Field {0} must be an integer from {1} to {2}.,Kentän {0} on oltava kokonaisluku väliltä {1}–{2}.,platform_core.identity,needs_review
+The identity link changed. Try again.,Identiteettilinkki muuttui. Yritä uudelleen.,platform_core.identity,needs_review
+You do not have permission to read identity links.,Sinulla ei ole oikeutta lukea identiteettilinkkejä.,platform_core.identity,needs_review
+Bootstrap data,Käynnistystiedot,shell.performance,needs_review
+DocType metadata,DocType-metatiedot,shell.performance,needs_review
+Warm cache,Lämmin välimuisti,shell.performance,needs_review
+Cold cache,Kylmä välimuisti,shell.performance,needs_review
+O-31 shell benchmark,O-31 shell-vertailutesti,shell.performance,needs_review
+Sample data contains {0} employees and {1} leave records.,Esimerkkidata sisältää {0} työntekijää ja {1} lomatietuetta.,shell.performance,needs_review
+Requests ran sequentially over local HTTP. The account had the HR User role.,Pyynnöt ajettiin peräkkäin paikallisen HTTP:n yli. Tilillä oli HR User -rooli.,shell.performance,needs_review
+Server timing starts when the server receives the request and ends when response headers are ready.,"Palvelimen ajanotto alkaa, kun palvelin vastaanottaa pyynnön, ja päättyy, kun vastausotsikot ovat valmiit.",shell.performance,needs_review
+The benchmark cleared the Frappe site and process caches before each cold-cache request.,Vertailutesti tyhjensi Frappe-sivuston ja prosessin välimuistit ennen jokaista kylmän välimuistin pyyntöä.,shell.performance,needs_review
+The benchmark kept the database and operating system caches intact.,Vertailutesti jätti tietokannan ja käyttöjärjestelmän välimuistit koskemattomiksi.,shell.performance,needs_review
+| Endpoint | Cache | Requests | p50 (ms) | p95 (ms) | Limit (ms) | Result |,| Päätepiste | Välimuisti | Pyynnöt | p50 (ms) | p95 (ms) | Raja (ms) | Tulos |,shell.performance,needs_review
+MCP token rejected.,MCP-token hylättiin.,platform_core.identity,needs_review
+MCP identity provider unavailable.,MCP-identiteetin tarjoaja ei ole käytettävissä.,platform_core.identity,needs_review
+Send either a session cookie or a bearer token.,Lähetä joko istuntoeväste tai haltijatoken.,platform_core.ai,needs_review
+MCP call counters are internal.,MCP-kutsulaskurit ovat sisäisiä.,platform_core.ai,needs_review
+Authentication required,Todennus vaaditaan,platform_core.ai,needs_review
+MCP call allowance unavailable.,MCP-kutsukiintiö ei ole käytettävissä.,platform_core.ai,needs_review
+You may not read a record in the page context.,Et saa lukea tietuetta sivun kontekstissa.,platform_core.ai,needs_review
+"The page context is invalid. Send doctype, and optionally name and up to {0} selected_names.",Sivun konteksti ei kelpaa. Lähetä doctype ja valinnaisesti name sekä enintään {0} selected_names-arvoa.,platform_core.ai,needs_review
+No permission to read this document type.,Ei oikeutta lukea tätä asiakirjatyyppiä.,,needs_review
+No permission to search this document type.,Ei oikeutta hakea tästä asiakirjatyypistä.,,needs_review
+The collection summary parameters are invalid.,Kokoelman yhteenvedon parametrit ovat virheelliset.,shell.collection,needs_review
+The collection list parameters are invalid.,Kokoelman luettelon parametrit ovat virheelliset.,shell.collection,needs_review
+Connection Status,Yhteyden tila,PLT AI API,needs_review
+Result of the latest live connection check. The system sets it; a changed credential or address resets it to not_checked.,Viimeisimmän live-yhteystarkistuksen tulos. Järjestelmä asettaa sen. Muuttunut tunnistetieto tai osoite palauttaa arvoksi not_checked.,PLT AI API,needs_review
+Connection Checked At,Yhteys tarkistettu,PLT AI API,needs_review
+Time of the latest live connection check.,Viimeisimmän live-yhteystarkistuksen aika.,PLT AI API,needs_review
+Catalog Provider,Luettelon palveluntarjoaja,PLT AI Provider,needs_review
+Provider definition id from the shipped catalog. The connection form sets it; empty for providers added by hand.,Palveluntarjoajan määrityksen tunniste toimitetusta luettelosta. Yhteyslomake asettaa sen. Tyhjä käsin lisätyillä palveluntarjoajilla.,PLT AI Provider,needs_review
+AI LLM,AI LLM,,needs_review
+Large language model providers.,Suurten kielimallien palveluntarjoajat.,,needs_review
+OpenAI API with an organization API key.,OpenAI API organisaation API-avaimella.,,needs_review
+Anthropic API with a workspace API key.,Anthropic API työtilan API-avaimella.,,needs_review
+Gemini API with a Google AI Studio API key.,Gemini API Google AI Studio -API-avaimella.,,needs_review
+OpenAI-compatible service,OpenAI-yhteensopiva palvelu,,needs_review
+A service that accepts the OpenAI request format at its own address.,"Palvelu, joka hyväksyy OpenAI-pyyntömuodon omassa osoitteessaan.",,needs_review
+A model server in the platform's own network. Needs no credential.,Mallipalvelin alustan omassa verkossa. Ei tarvitse tunnistetietoja.,,needs_review
+API key,API-avain,,needs_review
+Secret API key from the provider console.,Salainen API-avain palveluntarjoajan konsolista.,,needs_review
+Secret bearer token of the service.,Palvelun salainen haltijatoken.,,needs_review
+Optional organization identifier. The gateway sends it with every request of this account.,Valinnainen organisaatiotunniste. Yhdyskäytävä lähettää sen tämän tilin jokaisen pyynnön mukana.,,needs_review
+Optional project identifier. The gateway sends it with every request of this account.,Valinnainen projektitunniste. Yhdyskäytävä lähettää sen tämän tilin jokaisen pyynnön mukana.,,needs_review
+Service address without a path to the operation.,Palvelun osoite ilman toiminnon polkua.,,needs_review
+Address of the model server in the platform's own network.,Mallipalvelimen osoite alustan omassa verkossa.,,needs_review
+Account name,Tilin nimi,,needs_review
+Name of the provider account in this site.,Palveluntarjoajan tilin nimi tällä sivustolla.,,needs_review
+Connection name,Yhteyden nimi,,needs_review
+Name of this API connection.,Tämän API-yhteyden nimi.,,needs_review
+Service address,Palvelun osoite,,needs_review
+No verification provider is configured.,Vahvistuspalveluntarjoajaa ei ole määritetty.,platform_core.identity,needs_review
+The notice signature is not valid.,Ilmoituksen allekirjoitus ei kelpaa.,platform_core.identity,needs_review
+The notice fields are not valid.,Ilmoituksen kentät eivät kelpaa.,platform_core.identity,needs_review
+Sign in to continue.,Kirjaudu sisään jatkaaksesi.,platform_core.identity,needs_review
+The action field must be a non-empty text of at most 140 characters.,"action-kentän on oltava ei-tyhjä teksti, enintään 140 merkkiä.",platform_core.identity,needs_review
+The action {0} is not allowed now ({1}).,Toiminto {0} ei ole nyt sallittu ({1}).,platform_core.identity,needs_review
+A final step cannot run inside a transaction with pending writes.,"Viimeistä vaihetta ei voi suorittaa tapahtumassa, jossa on odottavia kirjoituksia.",platform_core.identity,needs_review
+The action {0} is not allowed now ({1}: {2}).,Toiminto {0} ei ole nyt sallittu ({1}: {2}).,platform_core.identity,needs_review
+"The plan {0} passed the gate, but billing is not connected yet. Nothing was written.","Paketti {0} läpäisi portin, mutta laskutusta ei ole vielä yhdistetty. Mitään ei kirjoitettu.",platform_core.identity,needs_review
+The plan field must be a non-empty text of at most 140 characters.,"plan-kentän on oltava ei-tyhjä teksti, enintään 140 merkkiä.",platform_core.identity,needs_review
+The corporate provider exception breaks the rule {0}.,Yrityspalveluntarjoajan poikkeus rikkoo säännön {0}.,platform_core.identity,needs_review
+The first record of a provider and organisation supersedes no record.,Palveluntarjoajan ja organisaation ensimmäinen tietue ei korvaa mitään tietuetta.,platform_core.identity,needs_review
+This record must supersede the current record {0}.,Tämän tietueen on korvattava nykyinen tietue {0}.,platform_core.identity,needs_review
+Only a current grant can be revoked.,Vain voimassa olevan myönnön voi peruuttaa.,platform_core.identity,needs_review
+The provider {0} already has an exception for another organisation.,Palveluntarjoajalla {0} on jo poikkeus toiselle organisaatiolle.,platform_core.identity,needs_review
+Only the approval endpoint fills the approval fields.,Vain hyväksyntäpäätepiste täyttää hyväksyntäkentät.,platform_core.identity,needs_review
+An approved exception record cannot change. Open a new record that supersedes it.,"Hyväksyttyä poikkeustietuetta ei voi muuttaa. Avaa uusi tietue, joka korvaa sen.",platform_core.identity,needs_review
+An exception record cannot be deleted. Open a revocation record instead.,Poikkeustietuetta ei voi poistaa. Avaa sen sijaan peruutustietue.,platform_core.identity,needs_review
+Only the system writes the Added By field.,Vain järjestelmä kirjoittaa Added By -kentän.,platform_core.identity,needs_review
+The user already has an active membership in this organisation: {0}.,Käyttäjällä on jo aktiivinen jäsenyys tässä organisaatiossa: {0}.,platform_core.identity,needs_review
+Only a grant record waiting for approval can be approved.,Vain hyväksyntää odottavan myöntötietueen voi hyväksyä.,platform_core.identity,needs_review
+This action needs a human session.,Tämä toiminto vaatii ihmisen istunnon.,platform_core.identity,needs_review
+Connected App,Yhdistetty sovellus,,needs_review
+You cannot open this exception record.,Et voi avata tätä poikkeustietuetta.,platform_core.identity,needs_review
+You cannot read the organisation memberships.,Et voi lukea organisaation jäsenyyksiä.,platform_core.identity,needs_review
+The sign-in service is not available. Try again later.,Kirjautumispalvelu ei ole käytettävissä. Yritä myöhemmin uudelleen.,platform_core.identity,needs_review
+This sign-in information cannot be read on this site.,Näitä kirjautumistietoja ei voi lukea tällä sivustolla.,platform_core.identity,needs_review
+This endpoint takes no parameters.,Tämä päätepiste ei ota parametreja.,platform_core.identity,needs_review
+This session is not linked to a {0} account.,Tätä istuntoa ei ole linkitetty tiliin {0}.,platform_core.identity,needs_review
+This endpoint does not take this parameter.,Tämä päätepiste ei ota tätä parametria.,platform_core.identity,needs_review
+This sign-in platform is not valid.,Tämä kirjautumisalusta ei kelpaa.,platform_core.identity,needs_review
+This sign-in platform is not open on this site.,Tämä kirjautumisalusta ei ole avoinna tällä sivustolla.,platform_core.identity,needs_review
+This is your last way to sign in. Add another way before you remove it.,Tämä on viimeinen kirjautumistapasi. Lisää toinen tapa ennen kuin poistat tämän.,platform_core.identity,needs_review
+This account link was finished by a different person.,Tämän tililinkin viimeisteli eri henkilö.,platform_core.identity,needs_review
+PLT AI File Job,PLT AI File Job,,needs_review
+PLT AI File Chunk,PLT AI File Chunk,,needs_review
+Route,Reitti,PLT AI File Job,needs_review
+Source File,Lähdetiedosto,PLT AI File Job,needs_review
+Instruction,Ohje,PLT AI File Job,needs_review
+Output Limit,Tulosteen raja,PLT AI File Job,needs_review
+Status,Tila,PLT AI File Job,needs_review
+Failure Code,Virhekoodi,PLT AI File Job,needs_review
+Chunk Count,Lohkojen määrä,PLT AI File Job,needs_review
+Estimate Known,Arvio tiedossa,PLT AI File Job,needs_review
+Estimated Cost,Arvioitu kustannus,PLT AI File Job,needs_review
+Currency,Valuutta,PLT AI File Job,needs_review
+Chunks,Lohkot,PLT AI File Job,needs_review
+Chunk Index,Lohkon indeksi,PLT AI File Chunk,needs_review
+First Page,Ensimmäinen sivu,PLT AI File Chunk,needs_review
+Last Page,Viimeinen sivu,PLT AI File Chunk,needs_review
+Content,Sisältö,PLT AI File Chunk,needs_review
+Status,Tila,PLT AI File Chunk,needs_review
+Failure Code,Virhekoodi,PLT AI File Chunk,needs_review
+Result,Tulos,PLT AI File Chunk,needs_review
+File Job,Tiedostotyö,PLT AI Usage Log,needs_review
+Chunk Index,Lohkon indeksi,PLT AI Usage Log,needs_review
+Session ID,Istunnon ID,PLT AI Usage Log,needs_review
+SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,"Asiakkaan täydennyksen mukana lähettämän keskustelun ID:n SHA-256. ID:tä itseään ei tallenneta. Saman keskustelun Action Log -rivit jakavat tämän arvon. Tyhjä, kun asiakas ei lähettänyt ID:tä.",PLT AI Usage Log,needs_review
+No permission to explain permissions.,Ei oikeutta selittää oikeuksia.,,needs_review
+Not permitted,Ei sallittu,,needs_review
+Not permitted,Ei sallittu,platform_core.identity,needs_review
+Only a System Manager can give or change the System Manager and Administrator roles.,Vain System Manager voi antaa tai muuttaa System Manager- ja Administrator-rooleja.,,needs_review
+Only a System Manager can give or change the System Manager and Administrator roles.,Vain System Manager voi antaa tai muuttaa System Manager- ja Administrator-rooleja.,platform_core.identity,needs_review
+Only a System Manager can give a role desk access.,Vain System Manager voi antaa roolille työpöytäoikeuden.,,needs_review
+Only a System Manager can change the permissions of {0}.,Vain System Manager voi muuttaa kohteen {0} oikeuksia.,,needs_review
+No permission to manage role permissions.,Ei oikeutta hallita roolioikeuksia.,,needs_review
+Child tables take the permissions of their parent type.,Aliaulukot ottavat ylätason tyyppinsä oikeudet.,,needs_review
+permlevel and if_owner must be whole numbers.,permlevel ja if_owner on oltava kokonaislukuja.,,needs_review
+permlevel must be from 0 to 9 and if_owner must be 0 or 1.,permlevel-arvon on oltava 0–9 ja if_owner-arvon 0 tai 1.,,needs_review
+permissions must name only these rights: {0},permissions saa nimetä vain nämä oikeudet: {0},,needs_review
+The role has no permission row at this level.,Roolilla ei ole oikeusriviä tällä tasolla.,,needs_review
+Only a System Manager can give or change the role {0}.,Vain System Manager voi antaa tai muuttaa roolia {0}.,,needs_review
+A run needs the preview_digest of its preview.,Suoritus tarvitsee esikatselunsa preview_digest-arvon.,platform_core.identity,needs_review
+No permission to manage users.,Ei oikeutta hallita käyttäjiä.,platform_core.identity,needs_review
+The tenant needs at least one active Tenant Admin. This change would remove the last one.,Vuokraajalla on oltava vähintään yksi aktiivinen Tenant Admin. Tämä muutos poistaisi viimeisen.,platform_core.identity,needs_review
+You can give only rights you hold. The {0} right on {1} is not yours.,"Voit antaa vain oikeuksia, jotka sinulla on. Oikeus {0} kohteessa {1} ei ole sinun.",platform_core.identity,needs_review
+Only a System Manager can give the role {0}.,Vain System Manager voi antaa roolin {0}.,platform_core.identity,needs_review
+Role profile {0} not found.,Roolipohjaa {0} ei löytynyt.,platform_core.identity,needs_review
+The invitation changed after the preview. Preview it again.,Kutsu muuttui esikatselun jälkeen. Tee esikatselu uudelleen.,platform_core.identity,needs_review
+The invitation service is not available. Try again later.,Kutsupalvelu ei ole käytettävissä. Yritä myöhemmin uudelleen.,platform_core.identity,needs_review
+The invitation service refused the invitation fields.,Kutsupalvelu hylkäsi kutsun kentät.,platform_core.identity,needs_review
+This e-mail belongs to a desk user and cannot be invited.,"Tämä sähköpostiosoite kuuluu työpöytäkäyttäjälle, eikä sitä voi kutsua.",platform_core.identity,needs_review
+This site cannot invite into this organization.,Tämä sivusto ei voi kutsua tähän organisaatioon.,platform_core.identity,needs_review
+This user is not a user of this tenant.,Tämä käyttäjä ei ole tämän vuokraajan käyttäjä.,platform_core.identity,needs_review
+dry_run must be true or false.,dry_run-arvon on oltava tosi tai epätosi.,platform_core.identity,needs_review
+email must be an e-mail address.,email-arvon on oltava sähköpostiosoite.,platform_core.identity,needs_review
+role_profiles must be a list of role profile names.,role_profiles-arvon on oltava luettelo roolipohjien nimistä.,platform_core.identity,needs_review
+{0} must be a name.,{0}:n on oltava nimi.,,needs_review
+{0} must be a text of at most {1} characters.,"{0}:n on oltava teksti, enintään {1} merkkiä.",platform_core.identity,needs_review
+{0} must be a whole number in range.,{0}:n on oltava kokonaisluku sallitulla alueella.,,needs_review
+PLT Reseller Customer Link,PLT Reseller Customer Link,,needs_review
+PLT Reseller Customer Request,PLT Reseller Customer Request,,needs_review
+Platform Operator,Alustan operaattori,,needs_review
+Reseller Tenant,Jälleenmyyjän vuokraaja,,needs_review
+Customer Tenant,Asiakkaan vuokraaja,,needs_review
+Customer Name,Asiakkaan nimi,,needs_review
+Site Status,Sivuston tila,PLT Reseller Customer Link,needs_review
+Pending,Odottaa,PLT Reseller Customer Link,needs_review
+Active,Aktiivinen,PLT Reseller Customer Link,needs_review
+Suspended,Keskeytetty,PLT Reseller Customer Link,needs_review
+Contact Email,Yhteyshenkilön sähköposti,,needs_review
+Status,Tila,PLT Reseller Customer Request,needs_review
+Pending,Odottaa,PLT Reseller Customer Request,needs_review
+Approved,Hyväksytty,PLT Reseller Customer Request,needs_review
+Requested By,Pyytäjä,,needs_review
+Approved By,Hyväksyjä,,needs_review
+Approved On,Hyväksytty,,needs_review
+You are not permitted to do this.,Sinulla ei ole lupaa tähän.,,needs_review
+You are not permitted to see this customer.,Sinulla ei ole lupaa nähdä tätä asiakasta.,,needs_review
+Enter the customer name. It can have at most {0} characters.,Anna asiakkaan nimi. Siinä saa olla enintään {0} merkkiä.,,needs_review
+Enter a valid contact e-mail address.,Anna kelvollinen yhteyshenkilön sähköpostiosoite.,,needs_review
+The customer request does not exist.,Asiakaspyyntöä ei ole.,,needs_review
+Only a pending customer request can be approved.,Vain odottavan asiakaspyynnön voi hyväksyä.,,needs_review
+PLT Help Topic,PLT Help Topic,PLT Help Topic,needs_review
+"Help content linked to a field, component or route of the user interface. The help panel shows tenant content first, then application content, then the field description.","Käyttöliittymän kenttään, komponenttiin tai reittiin liitetty ohjesisältö. Ohjepaneeli näyttää ensin vuokraajan sisällön, sitten sovelluksen sisällön ja lopuksi kentän kuvauksen.",PLT Help Topic,needs_review
+Title,Otsikko,PLT Help Topic,needs_review
+Short name of the help topic. Shown as the heading in the help panel.,Ohjeaiheen lyhyt nimi. Näytetään otsikkona ohjepaneelissa.,PLT Help Topic,needs_review
+Status,Tila,PLT Help Topic,needs_review
+"Publishing state. Only published topics are shown to users. A topic is written as a draft, reviewed and then published.","Julkaisutila. Vain julkaistut aiheet näytetään käyttäjille. Aihe kirjoitetaan luonnoksena, tarkistetaan ja julkaistaan sitten.",PLT Help Topic,needs_review
+Draft,Luonnos,PLT Help Topic,needs_review
+In Review,Tarkistettavana,PLT Help Topic,needs_review
+Published,Julkaistu,PLT Help Topic,needs_review
+Archived,Arkistoitu,PLT Help Topic,needs_review
+Layer,Taso,PLT Help Topic,needs_review
+"Who provides the content. Tenant content comes first, then application content. Help on a custom field must be tenant content.","Kuka tarjoaa sisällön. Vuokraajan sisältö tulee ensin, sitten sovelluksen sisältö. Mukautetun kentän ohjeen on oltava vuokraajan sisältöä.",PLT Help Topic,needs_review
+Tenant,Vuokraaja,PLT Help Topic,needs_review
+App,Sovellus,PLT Help Topic,needs_review
+Content Owner,Sisällön omistaja,PLT Help Topic,needs_review
+"User responsible for this content. Standard fields belong to the application team, custom fields to the tenant administrator.","Tästä sisällöstä vastaava käyttäjä. Vakiokentät kuuluvat sovellustiimille, mukautetut kentät vuokraajan ylläpitäjälle.",PLT Help Topic,needs_review
+Target Type,Kohteen tyyppi,PLT Help Topic,needs_review
+"What the topic explains: a field of a document type, a user interface component or a route.","Mitä aihe selittää: asiakirjatyypin kenttää, käyttöliittymän komponenttia tai reittiä.",PLT Help Topic,needs_review
+Field,Kenttä,PLT Help Topic,needs_review
+Component,Komponentti,PLT Help Topic,needs_review
+Route,Reitti,PLT Help Topic,needs_review
+Document Type,Asiakirjatyyppi,PLT Help Topic,needs_review
+Document type of the field. Required when the target type is Field.,"Kentän asiakirjatyyppi. Vaaditaan, kun kohteen tyyppi on Kenttä.",PLT Help Topic,needs_review
+Field Name,Kentän nimi,PLT Help Topic,needs_review
+"Field name in the document type, custom fields included. Required when the target type is Field.","Kentän nimi asiakirjatyypissä, mukautetut kentät mukaan lukien. Vaaditaan, kun kohteen tyyppi on Kenttä.",PLT Help Topic,needs_review
+Component ID,Komponentin ID,PLT Help Topic,needs_review
+Identifier of the user interface component. Required when the target type is Component.,"Käyttöliittymäkomponentin tunniste. Vaaditaan, kun kohteen tyyppi on Komponentti.",PLT Help Topic,needs_review
+Route Pattern,Reittikuvio,PLT Help Topic,needs_review
+"Route the topic applies to, for example /app/sales-invoice. Required when the target type is Route.","Reitti, jota aihe koskee, esimerkiksi /app/sales-invoice. Vaaditaan, kun kohteen tyyppi on Reitti.",PLT Help Topic,needs_review
+Application that owns the target. For a field it is filled from the document type when the topic is saved.,"Sovellus, joka omistaa kohteen. Kentän osalta se täytetään asiakirjatyypistä, kun aihe tallennetaan.",PLT Help Topic,needs_review
+Language,Kieli,PLT Help Topic,needs_review
+Language of the content. Leave empty to show the topic in every language.,"Sisällön kieli. Jätä tyhjäksi, jos aihe näytetään kaikilla kielillä.",PLT Help Topic,needs_review
+Version,Versio,PLT Help Topic,needs_review
+Application version the content applies to. Leave empty to show the topic in every version.,"Sovelluksen versio, johon sisältö soveltuu. Jätä tyhjäksi, jos aihe näytetään kaikissa versioissa.",PLT Help Topic,needs_review
+Target Roles,Kohderoolit,PLT Help Topic,needs_review
+Roles that see the topic. Leave empty to show the topic to every role.,"Roolit, jotka näkevät aiheen. Jätä tyhjäksi, jos aihe näytetään kaikille rooleille.",PLT Help Topic,needs_review
+Content,Sisältö,PLT Help Topic,needs_review
+"Help text in plain text. Do not write record data, personal data or secrets here.","Ohjeteksti pelkkänä tekstinä. Älä kirjoita tähän tietuetietoja, henkilötietoja tai salaisuuksia.",PLT Help Topic,needs_review
+PLT Help Topic Role,PLT Help Topic Role,PLT Help Topic Role,needs_review
+A role that sees a help topic.,"Rooli, joka näkee ohjeaiheen.",PLT Help Topic Role,needs_review
+Role,Rooli,PLT Help Topic Role,needs_review
+Role that sees the help topic.,"Rooli, joka näkee ohjeaiheen.",PLT Help Topic Role,needs_review
+Select the document type of the field.,Valitse kentän asiakirjatyyppi.,,needs_review
+Enter the field name.,Anna kentän nimi.,,needs_review
+Field {1} does not exist in {0}.,Kenttää {1} ei ole kohteessa {0}.,,needs_review
+Help on custom field {1} of {0} must be tenant content.,Kohteen {0} mukautetun kentän {1} ohjeen on oltava vuokraajan sisältöä.,,needs_review
+Enter the component identifier.,Anna komponentin tunniste.,,needs_review
+Enter the route pattern.,Anna reittikuvio.,,needs_review
+Select a valid target type.,Valitse kelvollinen kohteen tyyppi.,,needs_review
+No help is available for this field.,Tälle kentälle ei ole ohjetta.,shell.help,needs_review
+A valid field is required.,Kelvollinen kenttä vaaditaan.,shell.help,needs_review
+Select an installed application.,Valitse asennettu sovellus.,shell.help,needs_review
+Tour URL,Opastuksen URL,PLT Help Topic,needs_review
+Documentation URL,Dokumentaation URL,PLT Help Topic,needs_review
+Support URL,Tuen URL,PLT Help Topic,needs_review
+Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,"Valinnainen HTTPS-URL tai saman sivuston suhteellinen polku. Jätä tyhjäksi, jos ei ole käytettävissä.",PLT Help Topic,needs_review
+Help links must use HTTPS or a same-site relative path.,Ohjelinkkien on käytettävä HTTPS:ää tai saman sivuston suhteellista polkua.,,needs_review
+A valid component identifier is required.,Kelvollinen komponentin tunniste vaaditaan.,,needs_review
+Record,Tietue,shell.record_preview,needs_review
+Sign in to open this record.,Kirjaudu sisään avataksesi tämän tietueen.,shell.record_preview,needs_review
+This feature is unavailable for this action.,Tämä ominaisuus ei ole käytettävissä tässä toiminnossa.,,needs_review
+Your plan does not include this export.,Pakettisi ei sisällä tätä vientiä.,,needs_review
+Log in to check feature access.,Kirjaudu sisään tarkistaaksesi ominaisuuden käyttöoikeuden.,,needs_review
+Feature status is unavailable for this app.,Ominaisuuden tila ei ole käytettävissä tälle sovellukselle.,,needs_review
+You cannot read this app's records.,Et voi lukea tämän sovelluksen tietueita.,,needs_review
+Sign in to continue.,Kirjaudu sisään jatkaaksesi.,platform_core.shell,needs_review
+You are not allowed to do this.,Sinulla ei ole lupaa tähän.,platform_core.shell,needs_review
+The requested item was not found.,Pyydettyä kohdetta ei löytynyt.,platform_core.shell,needs_review
+Too many requests. Try again later.,Liian monta pyyntöä. Yritä myöhemmin uudelleen.,platform_core.shell,needs_review
+The server could not complete the request.,Palvelin ei voinut suorittaa pyyntöä loppuun.,platform_core.shell,needs_review
+The request could not be completed.,Pyyntöä ei voitu suorittaa loppuun.,platform_core.shell,needs_review
+PLT Idempotency Key,PLT Idempotency Key,,needs_review
+Something went wrong. Reload the page.,Jokin meni pieleen. Lataa sivu uudelleen.,platform_core.idempotency,needs_review
+This action was sent with different details. Reload the page and try again.,Tämä toiminto lähetettiin eri tiedoilla. Lataa sivu uudelleen ja yritä uudelleen.,platform_core.idempotency,needs_review
+Processing,Käsitellään,platform_core.idempotency,needs_review
+Idempotency keys are internal.,Idempotenssiavaimet ovat sisäisiä.,platform_core.idempotency,needs_review
+A site administrator must sign in with a passkey or a security key.,Sivuston ylläpitäjän on kirjauduttava sisään pääsyavaimella tai suojausavaimella.,platform_core.identity,needs_review
+Sign in again to continue this operation.,Kirjaudu uudelleen sisään jatkaaksesi tätä toimintoa.,platform_core.identity,needs_review
+The sign-in options are not valid.,Kirjautumisasetukset eivät kelpaa.,platform_core.identity,needs_review
+The support session is not authorized.,Tukiistuntoa ei ole valtuutettu.,platform_core.identity,needs_review
+Only a System Manager can add fields to {0}.,Vain System Manager voi lisätä kenttiä kohteeseen {0}.,,needs_review
+Only a System Manager can change the field {0}.,Vain System Manager voi muuttaa kenttää {0}.,,needs_review
+A tenant cannot add a field of type {0}.,Vuokraaja ei voi lisätä tyypin {0} kenttää.,,needs_review
+A tenant field cannot link to {0}.,Vuokraajan kenttä ei voi viitata kohteeseen {0}.,,needs_review
+Only a System Manager can set {0} on a field.,Vain System Manager voi asettaa kentälle arvon {0}.,,needs_review
+Workspaces cannot be changed while developer mode is on.,"Työtiloja ei voi muuttaa, kun kehittäjätila on päällä.",,needs_review
+Only a System Manager can add or delete a workspace.,Vain System Manager voi lisätä tai poistaa työtilan.,,needs_review
+Only a System Manager can change the workspace {0}.,Vain System Manager voi muuttaa työtilaa {0}.,,needs_review
+Only a System Manager can change {0} of a workspace.,Vain System Manager voi muuttaa työtilan kohdetta {0}.,,needs_review
+Only a System Manager can change field properties.,Vain System Manager voi muuttaa kentän ominaisuuksia.,,needs_review
+Only a System Manager can customize {0}.,Vain System Manager voi mukauttaa kohdetta {0}.,,needs_review
+Only the label and the hidden flag of a field can change here.,Täällä voi muuttaa vain kentän otsikkoa ja piilotuslippua.,,needs_review
+The field {0} is a system field.,Kenttä {0} on järjestelmäkenttä.,,needs_review
+Field {0} not found in {1}.,Kenttää {0} ei löytynyt kohteesta {1}.,,needs_review
+The label must have from 1 to {0} characters.,Otsikossa on oltava 1–{0} merkkiä.,,needs_review
+The hidden flag must be 0 or 1.,Piilotuslipun on oltava 0 tai 1.,,needs_review
+The field has no such setting.,Kentällä ei ole tällaista asetusta.,,needs_review
+Workspace {0} not found.,Työtilaa {0} ei löytynyt.,,needs_review
+Only a shared workspace can change here.,Täällä voi muuttaa vain jaetun työtilan.,,needs_review
+Only the operator changes the workspace {0}.,Vain operaattori muuttaa työtilaa {0}.,,needs_review
+The order must be a number from 0 up.,Järjestyksen on oltava luku 0 tai suurempi.,,needs_review
+"Send the hidden flag, the order or both.","Lähetä piilotuslippu, järjestys tai molemmat.",,needs_review
+PLT Bulk Job,PLT Bulk Job,,needs_review
+PLT Bulk Job Row,PLT Bulk Job Row,,needs_review
+Each row needs its own key.,Jokainen rivi tarvitsee oman avaimensa.,platform_core.idempotency,needs_review
+Bulk job records are internal.,Massatyötietueet ovat sisäisiä.,platform_core.idempotency,needs_review
+Conversation Digest,Keskustelun tiiviste,,needs_review
+"SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","Valinnaisen asiakkaan keskusteluotsikon SHA-256, jaettu AI Action Login kanssa. Ei ole Keycloak-istunto eikä valtuutusidentiteetti. Raakaotsikkoa ei koskaan tallenneta.",,needs_review
+This record changed after you opened it.,"Tämä tietue muuttui, kun avasit sen.",platform_core.version_check,needs_review
+New task: {title},Uusi tehtävä: {title},platform_core.notification,needs_review
+You have a new task: {title}. Due date: {due_date}.,Sinulla on uusi tehtävä: {title}. Eräpäivä: {due_date}.,platform_core.notification,needs_review
+An event key is required.,Tapahtuma-avain vaaditaan.,platform_core.notification,needs_review
+Choose a market before you buy.,Valitse markkina ennen ostamista.,platform_core.market_gate,needs_review
+Purchases are not open in this market.,Ostot eivät ole avoinna tällä markkinalla.,platform_core.market_gate,needs_review
+The RUM beacon must be a JSON object.,RUM-majakan on oltava JSON-objekti.,,needs_review
+The RUM beacon has a field that is not allowed.,"RUM-majakassa on kenttä, joka ei ole sallittu.",,needs_review
+"The route must be a route template, such as /panel/leave-application/:name.","Reitin on oltava reittimalli, kuten /panel/leave-application/:name.",,needs_review
+"Send at least one of LCP, INP, CLS, FCP and TTFB.","Lähetä vähintään yksi arvoista LCP, INP, CLS, FCP ja TTFB.",,needs_review
+A metric value is out of range.,Mittarin arvo on alueen ulkopuolella.,,needs_review
+The sample rate must be above 0 and at most 1.,Otantasuhteen on oltava suurempi kuin 0 ja enintään 1.,,needs_review
+The navigation type is not known.,Navigointityyppi ei ole tunnettu.,,needs_review
+"The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.","Roolin kotisivu ei voi olla Desk. Vain käyttäjä, jolla on rooli {0}, avaa Deskin. Kirjoita paneelisivu, kuten {1}.",,needs_review
+Home page not saved,Kotisivua ei tallennettu,,needs_review
+Staff access is denied.,Henkilöstön pääsy evätty.,platform_core.identity,needs_review
+Choose whether the billing party is a person or a company.,"Valitse, onko laskutettava osapuoli henkilö vai yritys.",platform_core.billing_identity,needs_review
+Enter the name or the company title.,Anna nimi tai yrityksen nimi.,platform_core.billing_identity,needs_review
+Choose the billing country.,Valitse laskutusmaa.,platform_core.billing_identity,needs_review
+Enter the street address.,Anna katuosoite.,platform_core.billing_identity,needs_review
+Enter the district.,Anna kaupunginosa.,platform_core.billing_identity,needs_review
+Enter the province.,Anna maakunta.,platform_core.billing_identity,needs_review
+Enter the city.,Anna kaupunki.,platform_core.billing_identity,needs_review
+Enter the region.,Anna alue.,platform_core.billing_identity,needs_review
+Enter the postal code.,Anna postinumero.,platform_core.billing_identity,needs_review
+Contact us for pricing.,Ota yhteyttä hintatietojen saamiseksi.,platform_core.identity,needs_review
+The user who accepted the terms is missing.,Ehdot hyväksyneen käyttäjän tieto puuttuu.,platform_core.identity,needs_review
+The language of the shown terms is not valid.,Näytettyjen ehtojen kieli ei kelpaa.,platform_core.identity,needs_review
+The terms are not offered in this language.,Ehtoja ei tarjota tällä kielellä.,platform_core.identity,needs_review
+PLT Tour Progress,PLT Tour Progress,PLT Tour Progress,needs_review
+Progress of one user in one interface tour or task list. The tour engine reads it to resume the tour and to show only new steps after a tour version change. Users change it only through the tour API.,Yhden käyttäjän eteneminen yhdessä käyttöliittymäopastuksessa tai tehtävälistassa. Opastusmoottori lukee sen jatkaakseen opastusta ja näyttääkseen vain uudet vaiheet opastuksen version vaihduttua. Käyttäjät muuttavat sitä vain opastus-API:n kautta.,PLT Tour Progress,needs_review
+Tour ID,Opastuksen ID,PLT Tour Progress,needs_review
+Tour Version,Opastuksen versio,PLT Tour Progress,needs_review
+Current Step,Nykyinen vaihe,PLT Tour Progress,needs_review
+Seen Steps,Nähdyt vaiheet,PLT Tour Progress,needs_review
+User who owns this progress. The record is deleted with the user.,"Käyttäjä, joka omistaa tämän edistymisen. Tietue poistetaan käyttäjän mukana.",PLT Tour Progress,needs_review
+"Stable identifier of the tour, defined by the user interface. Example: leave-application.","Opastuksen vakaa tunniste, jonka käyttöliittymä määrittää. Esimerkki: leave-application.",PLT Tour Progress,needs_review
+Version of the tour content the user last saw. A newer version shows only the steps the user has not seen.,"Opastuksen sisällön versio, jonka käyttäjä näki viimeksi. Uudempi versio näyttää vain vaiheet, joita käyttäjä ei ole nähnyt.",PLT Tour Progress,needs_review
+Active: the tour is open or opens again. Snoozed: it opens again on the next visit. Skipped: closed for this version. Completed: finished for this version.,Active: opastus on auki tai avautuu uudelleen. Snoozed: avautuu uudelleen seuraavalla käynnillä. Skipped: suljettu tälle versiolle. Completed: suoritettu tälle versiolle.,PLT Tour Progress,needs_review
+Step identifier to resume the tour from. Empty when there is none.,"Vaiheen tunniste, josta opastus jatkuu. Tyhjä, jos ei ole.",PLT Tour Progress,needs_review
+"JSON list of step identifiers the user has seen, in first-seen order.","JSON-luettelo vaiheiden tunnisteista, jotka käyttäjä on nähnyt, ensimmäisen näkemisen järjestyksessä.",PLT Tour Progress,needs_review
+The tour progress is not valid.,Opastuksen edistyminen ei kelpaa.,shell.tour,needs_review
+PLT Record Link,PLT Record Link,PLT Record Link,needs_review
+A private link to a record. The recipient needs their own read permission.,Yksityinen linkki tietueeseen. Vastaanottajalla on oltava oma lukuoikeutensa.,PLT Record Link,needs_review
+Token hash,Tokenin tiiviste,PLT Record Link,needs_review
+SHA-256 hash of the private link token.,Yksityisen linkin tokenin SHA-256-tiiviste.,PLT Record Link,needs_review
+Target type,Kohteen tyyppi,PLT Record Link,needs_review
+Document type of the linked record.,Linkitetyn tietueen asiakirjatyyppi.,PLT Record Link,needs_review
+Target name,Kohteen nimi,PLT Record Link,needs_review
+Name of the linked record.,Linkitetyn tietueen nimi.,PLT Record Link,needs_review
+Target created at,Kohde luotu,PLT Record Link,needs_review
+Creation time of the linked record. A later record with the same name does not match.,Linkitetyn tietueen luontiaika. Myöhempi samanniminen tietue ei täsmää.,PLT Record Link,needs_review
+Expires at,Vanhenee,PLT Record Link,needs_review
+Date and time when the link expires.,"Päivämäärä ja kellonaika, jolloin linkki vanhenee.",PLT Record Link,needs_review
+Revoked at,Peruutettu,PLT Record Link,needs_review
+Date and time when the link was revoked. Empty while it has not been revoked.,"Päivämäärä ja kellonaika, jolloin linkki peruutettiin. Tyhjä, kunnes se on peruutettu.",PLT Record Link,needs_review
+PLT Record Access Request,PLT Record Access Request,PLT Record Access Request,needs_review
+A private request to read a record. The request grants no access.,Yksityinen pyyntö lukea tietue. Pyyntö ei anna pääsyä.,PLT Record Access Request,needs_review
+Record link,Tietuelinkki,PLT Record Access Request,needs_review
+Private link used to request access. Empty for a direct request.,"Yksityinen linkki, jolla pääsyä pyydettiin. Tyhjä suorassa pyynnössä.",PLT Record Access Request,needs_review
+Target type,Kohteen tyyppi,PLT Record Access Request,needs_review
+Document type of the requested record.,Pyydetyn tietueen asiakirjatyyppi.,PLT Record Access Request,needs_review
+Target name,Kohteen nimi,PLT Record Access Request,needs_review
+Name of the requested record.,Pyydetyn tietueen nimi.,PLT Record Access Request,needs_review
+The list export parameters are invalid.,Luettelon viennin parametrit ovat virheelliset.,shell.list_export,needs_review
+ID,ID,shell.list_export,needs_review
+PLT Tenant Branding,PLT Tenant Branding,PLT Tenant Branding,needs_review
+Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.,Tämän vuokraajan sivuston brändi: sen logo ja pääväri. Paneeli lukee sen shellin käynnistystiedoista ja soveltaa sitä tuoteteeman päälle. Tyhjät arvot tarkoittavat tuotteen oletusta.,PLT Tenant Branding,needs_review
+Logo,Logo,PLT Tenant Branding,needs_review
+Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.,"Tämän sivuston julkinen kuvatiedosto, joka näytetään vuokraajan logona. Osoite alkaa merkkijonolla /files/. Yksityiset tiedostot ja muiden sivustojen osoitteet hylätään. Tyhjä tarkoittaa tuotteen logoa.",PLT Tenant Branding,needs_review
+Primary Color,Pääväri,PLT Tenant Branding,needs_review
+"Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.","Vuokraajan pääväri kuutena heksadesimaalinumerona, esimerkiksi #0a7d5a. Paneeli tarkistaa sen kontrastin ennen käyttöä. Tyhjä tarkoittaa tuotteen väriä.",PLT Tenant Branding,needs_review
+Accent Color,Korostusväri,PLT Tenant Branding,needs_review
+"Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Vuokraajan valinnainen korostusväri kuutena heksadesimaalinumerona, esimerkiksi #b35c1e. Tyhjä tarkoittaa tuotteen korostusväriä.",PLT Tenant Branding,needs_review
+Use a public image file of this site as the logo.,Käytä tämän sivuston julkista kuvatiedostoa logona.,shell.branding,needs_review
+"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Anna pääväri kuutena heksadesimaalinumerona, esimerkiksi #0a7d5a.",shell.branding,needs_review
+{0} must be a six-digit hex color such as #12ab34.,"{0}:n on oltava kuusinumeroinen heksaväri, kuten #12ab34.",shell.branding,needs_review
+Logo file does not exist on this site.,Logotiedostoa ei ole tällä sivustolla.,shell.branding,needs_review
+"Logo must be a PNG, JPEG, WebP or GIF image.","Logon on oltava PNG-, JPEG-, WebP- tai GIF-kuva.",shell.branding,needs_review
+PLT Tenant Settings,PLT Tenant Settings,PLT Tenant Settings,needs_review
+"Safe tenant-level regional, format and session settings managed by the Tenant Admin role. Changes sync only the allow-listed fields to System Settings.","Vuokraajatason turvalliset alue-, muoto- ja istunta-asetukset, joita Tenant Admin -rooli hallitsee. Muutokset synkronoivat vain sallituksi listatut kentät System Settingsiin.",PLT Tenant Settings,needs_review
+Language and Region,Kieli ja alue,PLT Tenant Settings,needs_review
+Language,Kieli,PLT Tenant Settings,needs_review
+Default interface language for this tenant site.,Tämän vuokraajan sivuston oletuskäyttöliittymäkieli.,PLT Tenant Settings,needs_review
+tr,tr,PLT Tenant Settings,needs_review
+en-GB,en-GB,PLT Tenant Settings,needs_review
+en,en,PLT Tenant Settings,needs_review
+Time Zone,Aikavyöhyke,PLT Tenant Settings,needs_review
+Default IANA time zone for this tenant site.,Tämän vuokraajan sivuston oletus-IANA-aikavyöhyke.,PLT Tenant Settings,needs_review
+Formats,Muodot,PLT Tenant Settings,needs_review
+Date Format,Päivämäärän muoto,PLT Tenant Settings,needs_review
+Default date display pattern for this tenant site.,Tämän vuokraajan sivuston oletuspäivämäärän esitysmalli.,PLT Tenant Settings,needs_review
+Time Format,Ajan muoto,PLT Tenant Settings,needs_review
+Default time display pattern for this tenant site.,Tämän vuokraajan sivuston oletusajan esitysmalli.,PLT Tenant Settings,needs_review
+Number Format,Luvun muoto,PLT Tenant Settings,needs_review
+Default number formatting pattern for this tenant site.,Tämän vuokraajan sivuston oletusluvun muotoilumalli.,PLT Tenant Settings,needs_review
+Session,Istunto,PLT Tenant Settings,needs_review
+Session Expiry (hours:minutes),Istunnon vanhenemisaika (tunnit:minuutit),PLT Tenant Settings,needs_review
+Users are signed out after this idle period in hours:minutes format.,Käyttäjät kirjataan ulos tämän joutenoloajan jälkeen tunnit:minuutit-muodossa.,PLT Tenant Settings,needs_review
+Email,Sähköposti,PLT Tenant Settings,needs_review
+Email Domain,Sähköpostin verkkotunnus,PLT Tenant Settings,needs_review
+Configured mail domain for this tenant site. Managed by the platform and read-only here.,"Tämän vuokraajan sivuston määritetty sähköpostin verkkotunnus. Alusta hallitsee sitä, ja se on täällä vain luettavissa.",PLT Tenant Settings,needs_review
+Outgoing Email Account,Lähtevän sähköpostin tili,PLT Tenant Settings,needs_review
+Configured outgoing mail account address for this tenant site. Managed by the platform and read-only here.,"Tämän vuokraajan sivuston määritetty lähtevän sähköpostin tilin osoite. Alusta hallitsee sitä, ja se on täällä vain luettavissa.",PLT Tenant Settings,needs_review
+Email Domain and Outgoing Email Account are read-only.,Sähköpostin verkkotunnus ja lähtevän sähköpostin tili ovat vain luettavissa.,shell.tenant_settings,needs_review
+Session Expiry must use hours:minutes format such as 00:30.,"Istunnon vanhenemisajan on käytettävä muotoa tunnit:minuutit, kuten 00:30.",shell.tenant_settings,needs_review
+Session Expiry must be between 00:01 and 01:00.,Istunnon vanhenemisajan on oltava välillä 00:01 ja 01:00.,shell.tenant_settings,needs_review
+Select a supported time zone.,Valitse tuettu aikavyöhyke.,shell.tenant_settings,needs_review
+Select a supported language.,Valitse tuettu kieli.,shell.tenant_settings,needs_review
+Select a supported date format.,Valitse tuettu päivämäärän muoto.,shell.tenant_settings,needs_review
+Select a supported time format.,Valitse tuettu ajan muoto.,shell.tenant_settings,needs_review
+Select a supported number format.,Valitse tuettu luvun muoto.,shell.tenant_settings,needs_review
+PLT Saved List View,PLT Saved List View,PLT Saved List View,needs_review
+User,Käyttäjä,PLT Saved List View,needs_review
+Label,Nimike,PLT Saved List View,needs_review
+"One user's saved view of one DocType list in the panel. A view keeps a search text, one filter and a sort order. Users change it only through the list view API.","Yhden käyttäjän tallennettu näkymä yhdestä paneelin DocType-luettelosta. Näkymä säilyttää hakutekstin, yhden suodattimen ja lajittelujärjestyksen. Käyttäjät muuttavat sitä vain luettelonäkymän API:n kautta.",PLT Saved List View,needs_review
+User who owns this view. The record is deleted with the user.,"Käyttäjä, joka omistaa tämän näkymän. Tietue poistetaan käyttäjän mukana.",PLT Saved List View,needs_review
+Reference DocType,Viittaava DocType,PLT Saved List View,needs_review
+DocType whose list the view belongs to.,"DocType, jonka luetteloon näkymä kuuluu.",PLT Saved List View,needs_review
+Name of the view that the user sees.,"Näkymän nimi, jonka käyttäjä näkee.",PLT Saved List View,needs_review
+Search,Haku,PLT Saved List View,needs_review
+Text searched in the title field. Empty when there is none.,"Otsikkokentästä haettava teksti. Tyhjä, jos ei ole.",PLT Saved List View,needs_review
+Filter Field,Suodatinkenttä,PLT Saved List View,needs_review
+List field the view filters by. Empty when there is none.,"Luettelon kenttä, jonka mukaan näkymä suodattaa. Tyhjä, jos ei ole.",PLT Saved List View,needs_review
+Filter Value,Suodattimen arvo,PLT Saved List View,needs_review
+Value the filter field must equal.,"Arvo, jota suodatinkentän on vastattava.",PLT Saved List View,needs_review
+Sort Field,Lajittelukenttä,PLT Saved List View,needs_review
+List field the rows are sorted by.,"Luettelon kenttä, jonka mukaan rivit lajitellaan.",PLT Saved List View,needs_review
+Sort Direction,Lajittelusuunta,PLT Saved List View,needs_review
+Ascending or descending order.,Nouseva tai laskeva järjestys.,PLT Saved List View,needs_review
+The saved list view is not valid.,Tallennettu luettelonäkymä ei kelpaa.,shell.list_view,needs_review
+The saved list view was not found.,Tallennettua luettelonäkymää ei löytynyt.,shell.list_view,needs_review
+Record ID,Tietueen ID,,needs_review
+The record ID cannot be changed.,Tietueen ID:tä ei voi muuttaa.,,needs_review
+"Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.","Tämän tietueen satunnainen pysyvä ID. Linkit käyttävät sitä tietueen nimen sijaan, koska nimi voi sisältää henkilötietoja. Järjestelmä asettaa sen kerran, eikä se koskaan muutu.",,needs_review
+Record not found.,Tietuetta ei löytynyt.,,needs_review
+"This document loads a file from an address that is not allowed, so the PDF was not created.","Tämä asiakirja lataa tiedoston osoitteesta, joka ei ole sallittu, joten PDF:ää ei luotu.",,needs_review
+PDF not created,PDF:ää ei luotu,,needs_review
+Only the platform team edits application help. Edit tenant help instead.,Vain alustatiimi muokkaa sovelluksen ohjetta. Muokkaa sen sijaan vuokraajan ohjetta.,,needs_review
+Send the help topic to review before you publish it.,Lähetä ohjeaihe tarkistettavaksi ennen julkaisua.,,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,"Läpinäkyvä viite, joka indeksoidaan keskustelun SHA-256-tiivisteellä agentin tietokannassa 90 päivän ajan.",PLT AI Action Log,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,"Läpinäkyvä viite, joka indeksoidaan keskustelun SHA-256-tiivisteellä agentin tietokannassa 90 päivän ajan.",PLT AI Action Proposal,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,"Läpinäkyvä viite, joka indeksoidaan keskustelun SHA-256-tiivisteellä agentin tietokannassa 90 päivän ajan.",PLT AI Usage Log,needs_review
+PLT AI Settings,PLT AI Settings,,needs_review
+AI availability for this site.,AI:n saatavuus tällä sivustolla.,PLT AI Settings,needs_review
+Disable AI,Poista AI käytöstä,PLT AI Settings,needs_review
+Block new AI calls on this site.,Estä uudet AI-kutsut tällä sivustolla.,PLT AI Settings,needs_review
+Required Connection,Vaadittu yhteys,PLT AI Settings,needs_review
+Required Model,Vaadittu malli,PLT AI Settings,needs_review
+Send every model request of this site to this connection. Other connections are never used.,Lähetä kaikki tämän sivuston mallipyynnöt tähän yhteyteen. Muita yhteyksiä ei koskaan käytetä.,PLT AI Settings,needs_review
+The model used on the required connection.,Vaaditussa yhteydessä käytettävä malli.,PLT AI Settings,needs_review
+"Choose both the required connection and its model, or leave both empty.",Valitse sekä vaadittu yhteys että sen malli tai jätä molemmat tyhjiksi.,platform_core.model_gateway,needs_review
+The required model does not belong to the provider of the required connection.,Vaadittu malli ei kuulu vaaditun yhteyden palveluntarjoajalle.,platform_core.model_gateway,needs_review
+AI is disabled on this site.,AI on poistettu käytöstä tällä sivustolla.,platform_core.model_gateway,needs_review
+The write was stopped because it matched these instruction patterns: {0}.,"Kirjoitus pysäytettiin, koska se vastasi näitä ohjemalleja: {0}.",platform_core.ai,needs_review
+PLT Discovery State,PLT Discovery State,PLT Discovery State,needs_review
+"State of one user for one discovery suggestion. The discovery engine counts the days the suggestion was shown, and records whether the user dismissed it or did the suggested task. Users change it only through the discovery API.","Yhden käyttäjän tila yhdelle löytövinkille. Löytömoottori laskee päivät, jolloin vinkki näytettiin, ja tallentaa, hylkäsikö käyttäjä sen vai teki ehdotetun tehtävän. Käyttäjät muuttavat sitä vain löytö-API:n kautta.",PLT Discovery State,needs_review
+User,Käyttäjä,PLT Discovery State,needs_review
+Rule ID,Säännön ID,PLT Discovery State,needs_review
+Impressions,Näyttökerrat,PLT Discovery State,needs_review
+Last Shown On,Viimeksi näytetty,PLT Discovery State,needs_review
+Dismissed,Hylätty,PLT Discovery State,needs_review
+Completed,Suoritettu,PLT Discovery State,needs_review
+User who owns this state. The record is deleted with the user.,"Käyttäjä, joka omistaa tämän tilan. Tietue poistetaan käyttäjän mukana.",PLT Discovery State,needs_review
+Identifier of the discovery rule an application declared. Example: define-leave-types.,Sovelluksen ilmoittaman löytösäännön tunniste. Esimerkki: define-leave-types.,PLT Discovery State,needs_review
+Number of different days the suggestion was shown to the user. The suggestion stops after the limit.,"Eri päivien määrä, jolloin vinkki näytettiin käyttäjälle. Vinkki loppuu rajan jälkeen.",PLT Discovery State,needs_review
+Last day the suggestion was shown to the user.,"Viimeinen päivä, jolloin vinkki näytettiin käyttäjälle.",PLT Discovery State,needs_review
+The user closed the suggestion. It is never shown to this user again.,Käyttäjä sulki vinkin. Sitä ei näytetä tälle käyttäjälle enää koskaan.,PLT Discovery State,needs_review
+The user did the suggested task after seeing the suggestion. This counts as an activation.,Käyttäjä teki ehdotetun tehtävän nähtyään vinkin. Tämä lasketaan aktivoitumiseksi.,PLT Discovery State,needs_review
+The suggestion is not valid.,Vinkki ei kelpaa.,shell.discovery,needs_review
+The plan of this site does not include AI use.,Tämän sivuston paketti ei sisällä AI:n käyttöä.,platform_core.model_gateway,needs_review
+{0}: the linked record could not be found in {1}.,{0}: linkitettyä tietuetta ei löytynyt kohteesta {1}.,platform_core.sdk,needs_review
+The identity provider did not send an issuer.,Identiteetin tarjoaja ei lähettänyt myöntäjää.,platform_core.identity,needs_review
+The identity provider sent an inconsistent identity.,Identiteetin tarjoaja lähetti ristiriitaisen identiteetin.,platform_core.identity,needs_review
+The identity provider did not verify the sign-in.,Identiteetin tarjoaja ei vahvistanut kirjautumista.,platform_core.identity,needs_review
+This identity belongs to a different organisation.,Tämä identiteetti kuuluu eri organisaatiolle.,platform_core.identity,needs_review
+You have no active membership in this company.,Sinulla ei ole aktiivista jäsenyyttä tässä yhtiössä.,platform_core.identity,needs_review
+This site has no company identity. Sign-in is closed.,Tällä sivustolla ei ole yhtiöidentiteettiä. Kirjautuminen on suljettu.,platform_core.identity,needs_review
+This request is not valid for this site.,Tämä pyyntö ei kelpaa tälle sivustolle.,platform_core.site_guard,needs_review
+OAuth Client ID,OAuth-asiakastunnus,PLT AI API,needs_review
+Weight,Paino,PLT AI API,needs_review
+Provider,Palveluntarjoaja,PLT AI Account,needs_review
+Byte Count,Tavumäärä,PLT AI File Chunk,needs_review
+Provider,Palveluntarjoaja,PLT AI Model,needs_review
+Provider Name,Palveluntarjoajan nimi,PLT AI Provider,needs_review
+Provider,Palveluntarjoaja,PLT AI Usage Log,needs_review
+Domain,Verkkotunnus,PLT Enterprise IdP Domain,needs_review
+Verification Method,Vahvistustapa,PLT Enterprise IdP Domain,needs_review
+Verification Record,Vahvistustietue,PLT Enterprise IdP Domain,needs_review
+Verified On,Vahvistettu,PLT Enterprise IdP Domain,needs_review
+Allowed Domains,Sallitut verkkotunnukset,PLT Enterprise IdP Exception,needs_review
+Approval Principal,Hyväksynnän päämies,PLT Enterprise IdP Exception,needs_review
+Expires On,Vanhenee,PLT Enterprise IdP Exception,needs_review
+Kind,Laji,PLT Enterprise IdP Exception,needs_review
+Organization,Organisaatio,PLT Enterprise IdP Exception,needs_review
+Provider Alias,Palveluntarjoajan alias,PLT Enterprise IdP Exception,needs_review
+Provider Document,Palveluntarjoajan asiakirja,PLT Enterprise IdP Exception,needs_review
+Reason,Syy,PLT Enterprise IdP Exception,needs_review
+Supersedes,Korvaa,PLT Enterprise IdP Exception,needs_review
+Attempt ID,Yrityksen ID,PLT Idempotency Key,needs_review
+Endpoint,Päätepiste,PLT Idempotency Key,needs_review
+Finished At,Valmistui,PLT Idempotency Key,needs_review
+Idempotency Key,Idempotenssiavain,PLT Idempotency Key,needs_review
+Lock Expires At,Lukitus vanhenee,PLT Idempotency Key,needs_review
+Organization,Organisaatio,PLT Idempotency Key,needs_review
+Request Digest,Pyynnön tiiviste,PLT Idempotency Key,needs_review
+Response Status,Vastauksen tila,PLT Idempotency Key,needs_review
+Result Document Type,Tuloksen asiakirjatyyppi,PLT Idempotency Key,needs_review
+Result Name,Tuloksen nimi,PLT Idempotency Key,needs_review
+Calls,Kutsut,PLT MCP Call Budget,needs_review
+Case ID,Tapauksen ID,PLT Verification Case,needs_review
+Decided Attempt,Ratkaiseva yritys,PLT Verification Case,needs_review
+Latest Attempt,Viimeisin yritys,PLT Verification Case,needs_review
+Outcome,Lopputulos,PLT Verification Case,needs_review
+Attempt,Yritys,PLT Verification Notice,needs_review
+Case ID,Tapauksen ID,PLT Verification Notice,needs_review
+Event ID,Tapahtuman ID,PLT Verification Notice,needs_review
+Outcome,Lopputulos,PLT Verification Notice,needs_review
+The content of the file does not match the {0} file type.,Tiedoston sisältö ei vastaa tiedostotyyppiä {0}.,,needs_review
+The {0} file type is not allowed.,Tiedostotyyppi {0} ei ole sallittu.,,needs_review
+This module is not available.,Tämä moduuli ei ole käytettävissä.,platform_core.shell,needs_review
+Module parameters must be an object.,Moduulin parametrien on oltava objekti.,platform_core.api,needs_review
+The enabled value must be true or false.,Enabled-arvon on oltava tosi tai epätosi.,platform_core.api,needs_review
+A suspicious instruction was found in the tool arguments. The call was stopped.,Työkalun argumenteista löytyi epäilyttävä ohje. Kutsu pysäytettiin.,platform_core.ai,needs_review
+The record save parameters are invalid.,Tietueen tallennuksen parametrit ovat virheelliset.,shell.record_edit,needs_review
+This value is already in use. Enter a different value.,Tämä arvo on jo käytössä. Anna eri arvo.,shell.record_edit,needs_review
+You cannot change one of these fields.,Et voi muuttaa yhtä näistä kentistä.,shell.record_edit,needs_review
+Another member changed this record after you opened it. Open the latest version and save again.,Toinen jäsen muutti tätä tietuetta avattuasi sen. Avaa uusin versio ja tallenna uudelleen.,shell.record_edit,needs_review
+The form changed after you opened it. Refresh the form. Your entries are kept.,Lomake muuttui avattuasi sen. Päivitä lomake. Syöttämäsi tiedot säilyvät.,shell.record_edit,needs_review
+PLT SaaS Connection,PLT SaaS Connection,,needs_review
+"Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Yhden SaaS-omistajan yhteystietue identiteettituotteessa (päätösmuistio 0024, ominaisuus 3). Se sisältää Panel path -kytkimen ja niiden paneelien asiakastunnukset, jotka saavat käyttää sitä. Yksi tietue per SaaS-omistaja. Paneelit eivät säilytä kopiota näistä arvoista. Mikään täällä oleva asetus ei sulje Oma tili -sivuja.",PLT SaaS Connection,needs_review
+SaaS Owner,SaaS-omistaja,PLT SaaS Connection,needs_review
+"Keycloak organisation id of the SaaS owner, the firm that connects the identity product to its product. The same value as in PLT Organization Membership. One record per SaaS owner. It cannot be changed after the record is created.","SaaS-omistajan Keycloak-organisaation ID, eli yrityksen, joka yhdistää identiteettituotteen omaan tuotteeseensa. Sama arvo kuin PLT Organization Membershipissä. Yksi tietue per SaaS-omistaja. Sitä ei voi muuttaa tietueen luomisen jälkeen.",PLT SaaS Connection,needs_review
+Panel Path Enabled,Paneelipolku käytössä,PLT SaaS Connection,needs_review
+Panel path switch. Off: only the My account pages manage the account. On: the listed panels may also call the account API for the signed-in user. Starts off.,Paneelipolun kytkin. Pois: vain Oma tili -sivut hallitsevat tiliä. Päällä: luetellut paneelit saavat kutsua tili-API:a myös sisäänkirjautuneen käyttäjän puolesta. Alkaa pois päältä.,PLT SaaS Connection,needs_review
+Allowed Panel Client IDs,Sallitut paneelin asiakastunnukset,PLT SaaS Connection,needs_review
+JSON list of the client ids of the panels that may use the panel path. Starts as an empty list. Removing a client id closes the panel path for that panel.,"JSON-luettelo niiden paneelien asiakastunnuksista, jotka saavat käyttää paneelipolkua. Alkaa tyhjänä luettelona. Asiakastunnuksen poistaminen sulkee paneelipolun kyseiseltä paneelilta.",PLT SaaS Connection,needs_review
+Allowed panel client ids must be a list of texts.,Sallittujen paneelin asiakastunnusten on oltava tekstien luettelo.,platform_core.identity,needs_review
+Each allowed panel client id must be a non-empty text.,Jokaisen sallitun paneelin asiakastunnuksen on oltava ei-tyhjä teksti.,platform_core.identity,needs_review
+SaaS owner is required.,SaaS-omistaja vaaditaan.,platform_core.identity,needs_review
+PLT Role Change,PLT Role Change,PLT Role Change,needs_review
+One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.,Yksi tallennettu muutos jäsenen rooleihin tämän yhtiön sivustolla. Järjestelmä kirjoittaa sen käyttäjätietueen tallennuksen jälkeen. Kukaan ei muokkaa tai poista sitä. Se ei sisällä istuntoavainta.,PLT Role Change,needs_review
+Organization,Organisaatio,PLT Role Change,needs_review
+Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.,"Sivuston yhtiön Keycloak-organisaation ID (sivuston asetus keycloak_organization_id). Tyhjä, kun sivustolla ei ole yhtiön asetusta.",PLT Role Change,needs_review
+Site,Sivusto,PLT Role Change,needs_review
+Name of the Frappe site where the roles changed.,"Frappe-sivuston nimi, jolla roolit muuttuivat.",PLT Role Change,needs_review
+Member,Jäsen,PLT Role Change,needs_review
+The member whose roles changed.,"Jäsen, jonka roolit muuttuivat.",PLT Role Change,needs_review
+Changed By,Muuttaja,PLT Role Change,needs_review
+The user who saved the change.,"Käyttäjä, joka tallensi muutoksen.",PLT Role Change,needs_review
+Changed At,Muutettu,PLT Role Change,needs_review
+Date and time when the change was saved.,"Päivämäärä ja kellonaika, jolloin muutos tallennettiin.",PLT Role Change,needs_review
+Old Roles,Vanhat roolit,PLT Role Change,needs_review
+"The member's roles before the change, one role on each line. Empty for a new member.","Jäsenen roolit ennen muutosta, yksi rooli per rivi. Tyhjä uudelle jäsenelle.",PLT Role Change,needs_review
+New Roles,Uudet roolit,PLT Role Change,needs_review
+"The member's roles after the change, one role on each line.","Jäsenen roolit muutoksen jälkeen, yksi rooli per rivi.",PLT Role Change,needs_review
+Added Roles,Lisätyt roolit,PLT Role Change,needs_review
+"Roles the change gave, one role on each line.","Roolit, jotka muutos antoi, yksi rooli per rivi.",PLT Role Change,needs_review
+Removed Roles,Poistetut roolit,PLT Role Change,needs_review
+"Roles the change took away, one role on each line.","Roolit, jotka muutos poisti, yksi rooli per rivi.",PLT Role Change,needs_review
+Only a private file address can be requested.,Vain yksityisen tiedoston osoitetta voi pyytää.,platform_core.access,needs_review
+"The request must name a member, not Administrator.","Pyynnön on nimettävä jäsen, ei Administrator.",platform_core.access,needs_review
+The user {0} does not exist.,Käyttäjää {0} ei ole.,platform_core.access,needs_review
+Module {0} works only with core versions {1}. This site's core version is {2}.,Moduuli {0} toimii vain ydinversioiden {1} kanssa. Tämän sivuston ydinversio on {2}.,platform_core.shell,needs_review
+Module {0} does not declare which core versions it supports.,"Moduuli {0} ei ilmoita, mitä ydinversioita se tukee.",platform_core.shell,needs_review
+This module has no such setting.,Tällä moduulilla ei ole tällaista asetusta.,platform_core.shell,needs_review
+"The setting value must be short text, a number or true or false.","Asetuksen arvon on oltava lyhyt teksti, luku tai tosi tai epätosi.",platform_core.shell,needs_review
+The event name is not valid.,Tapahtuman nimi ei kelpaa.,platform_core.shell,needs_review
+Event payload must be an object.,Tapahtuman sisällön on oltava objekti.,platform_core.shell,needs_review
+Field {0} is closed to summaries.,Kenttä {0} on suljettu yhteenvedoilta.,platform_core.ai,needs_review
+The model returned no valid summary.,Malli ei palauttanut kelvollista yhteenvetoa.,platform_core.ai,needs_review
+The selection is outside the field.,Valinta on kentän ulkopuolella.,platform_core.ai,needs_review
+Only the company administrator can change company settings.,Vain yhtiön ylläpitäjä voi muuttaa yhtiön asetuksia.,shell.tenant_settings,needs_review
+This service account is not allowed to run this operation.,Tämä palvelutili ei saa suorittaa tätä toimintoa.,platform_core.access,needs_review
+Field {0} is not a reference field.,Kenttä {0} ei ole viitekenttä.,platform_core.ai,needs_review
+Invalid document.,Virheellinen asiakirja.,platform_core.ai,needs_review
+PLT AI Prompt Template,PLT AI Prompt Template,,needs_review
+Stores versioned prompt templates and their publication state for the model gateway.,Tallentaa mallin yhdyskäytävän versioidut kehotepohjat ja niiden julkaisutilan.,PLT AI Prompt Template,needs_review
+Template ID,Pohjan ID,PLT AI Prompt Template,needs_review
+Stable identifier shared across versions of one prompt template.,"Vakaa tunniste, joka on yhteinen yhden kehotepohjan kaikille versioille.",PLT AI Prompt Template,needs_review
+Template Version,Pohjan versio,PLT AI Prompt Template,needs_review
+Positive integer version number of this prompt template.,Tämän kehotepohjan positiivinen kokonaislukuversio.,PLT AI Prompt Template,needs_review
+Publication Status,Julkaisutila,PLT AI Prompt Template,needs_review
+Controls whether the gateway may use this template version in live requests.,"Määrittää, saako yhdyskäytävä käyttää tätä pohjan versiota live-pyynnöissä.",PLT AI Prompt Template,needs_review
+Message Role,Viestin rooli,PLT AI Prompt Template,needs_review
+Message role assigned when the rendered prompt enters the model request.,"Viestin rooli, joka annetaan, kun renderöity kehote tulee mallipyyntöön.",PLT AI Prompt Template,needs_review
+Prompt Content,Kehotteen sisältö,PLT AI Prompt Template,needs_review
+Prompt text with optional braced variable placeholders.,Kehotteen teksti valinnaisilla aaltosulkeisiin merkityillä muuttujien paikkamerkeillä.,PLT AI Prompt Template,needs_review
+Enter a valid prompt template identifier.,Anna kelvollinen kehotepohjan tunniste.,PLT AI Prompt Template,needs_review
+Prompt template version must be at least 1.,Kehotepohjan version on oltava vähintään 1.,PLT AI Prompt Template,needs_review
+Select a valid prompt template status.,Valitse kelvollinen kehotepohjan tila.,PLT AI Prompt Template,needs_review
+Select a valid prompt template message role.,Valitse kelvollinen kehotepohjan viestin rooli.,PLT AI Prompt Template,needs_review
+Enter prompt template content.,Anna kehotepohjan sisältö.,PLT AI Prompt Template,needs_review
+This prompt template version already exists.,Tämä kehotepohjan versio on jo olemassa.,PLT AI Prompt Template,needs_review
+A published prompt template version cannot be modified.,Julkaistua kehotepohjan versiota ei voi muuttaa.,PLT AI Prompt Template,needs_review
+Template ID,Pohjan ID,PLT AI Usage Log,needs_review
+"Prompt template identifier pinned for this attempt, if any.","Tähän yritykseen kiinnitetty kehotepohjan tunniste, jos sellainen on.",PLT AI Usage Log,needs_review
+Template Version,Pohjan versio,PLT AI Usage Log,needs_review
+"Published prompt template version pinned for this attempt, if any.","Tähän yritykseen kiinnitetty julkaistu kehotepohjan versio, jos sellainen on.",PLT AI Usage Log,needs_review
+Field translation is not permitted.,Kentän kääntäminen ei ole sallittua.,platform_core.ai,needs_review
+No translation route is configured.,Käännösreittiä ei ole määritetty.,platform_core.ai,needs_review
+The translation requested a tool.,Käännös pyysi työkalua.,platform_core.ai,needs_review
+The model returned no valid translation.,Malli ei palauttanut kelvollista käännöstä.,platform_core.ai,needs_review
+The translation does not keep the variables of the text. It was not used.,Käännös ei säilytä tekstin muuttujia. Sitä ei käytetty.,platform_core.ai,needs_review
+This company address is already reserved by another application.,Toinen sovellus on jo varannut tämän yhtiön osoitteen.,platform_core.identity,needs_review
+Company address is not valid.,Yhtiön osoite ei kelpaa.,platform_core.identity,needs_review
+PLT Company Address,PLT Company Address,PLT Company Address,needs_review
+"One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.","Yksi yhtiön osoite (tulevan yhtiön sivuston aliverkkotunnus), joka on varattu yhdelle sovellukselle. Osoite normalisoidaan ja se on tietueen nimi, joten tietokanta estää saman osoitteen toisen varauksen. Vain reserve_company_address-päätepiste kirjoittaa sen.",PLT Company Address,needs_review
+Address,Osoite,PLT Company Address,needs_review
+"Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.","Normalisoitu aliverkkotunnus, esimerkiksi acme-yazilim: pieniä ASCII-kirjaimia, numeroita ja yksittäisiä yhdysmerkkejä, 3–63 merkkiä. Se on myös tietueen nimi.",PLT Company Address,needs_review
+Application,Sovellus,PLT Company Address,needs_review
+Identifier of the application that holds the address. Only this application gets the address.,Osoitteen haltijasovelluksen tunniste. Vain tämä sovellus saa osoitteen.,PLT Company Address,needs_review
+Reserved At,Varattu,PLT Company Address,needs_review
+Date and time when the address was reserved.,"Päivämäärä ja kellonaika, jolloin osoite varattiin.",PLT Company Address,needs_review
+This download address is not valid.,Tämä latausosoite ei kelpaa.,,needs_review
+This download address has expired.,Tämä latausosoite on vanhentunut.,,needs_review
+The module cannot add the field {0} to {1}.,Moduuli ei voi lisätä kenttää {0} kohteeseen {1}.,platform_core.shell,needs_review
+You do not have permission to download this invoice.,Sinulla ei ole oikeutta ladata tätä laskua.,platform_core.invoices,needs_review
+The invoice download parameters are invalid.,Laskun latauksen parametrit ovat virheelliset.,platform_core.invoices,needs_review
+Sign in is required to read response times.,Vastausaikojen lukeminen edellyttää kirjautumista.,,needs_review
+This session belongs to another company site.,Tämä istunto kuuluu toiselle yhtiön sivustolle.,,needs_review
+Company response times belong only to the active company site.,Yhtiön vastausajat kuuluvat vain aktiiviselle yhtiön sivustolle.,,needs_review
+Response time query accepts no parameters.,Vastausaikakysely ei ota parametreja.,,needs_review
+Only a company administrator may read response times.,Vain yhtiön ylläpitäjä saa lukea vastausaikoja.,,needs_review
+No company site is active for this request.,Tälle pyynnölle ei ole aktiivista yhtiön sivustoa.,,needs_review
+Module {0} does not declare its version.,Moduuli {0} ei ilmoita versiotaan.,platform_core.shell,needs_review
+Module {0} is not on the organisation's approved list.,Moduuli {0} ei ole organisaation hyväksyttyjen luettelossa.,platform_core.shell,needs_review
+Version {1} of module {0} is not approved. Approved versions: {2}.,Moduulin {0} versio {1} ei ole hyväksytty. Hyväksytyt versiot: {2}.,platform_core.shell,needs_review
+The storage area of this organization is not set up correctly.,Tämän organisaation tallennusalue ei ole määritetty oikein.,platform_core.file_storage,needs_review
+The storage area of this organization has no connection.,Tämän organisaation tallennusalueella ei ole yhteyttä.,platform_core.file_storage,needs_review
+The file name cannot be stored.,Tiedostonimeä ei voi tallentaa.,platform_core.file_storage,needs_review
+The stored file could not be deleted.,Tallennettua tiedostoa ei voitu poistaa.,platform_core.file_storage,needs_review
+This site is under maintenance. Try saving again after the maintenance window.,Tämä sivusto on huollossa. Yritä tallentaa uudelleen huoltoikkunan jälkeen.,platform_core.maintenance_window,needs_review
+Field {0} accepts only a defined option.,Kenttä {0} hyväksyy vain määritellyn vaihtoehdon.,platform_core.ai,needs_review
+Too many requests for this company. Try again in {0} seconds.,Liian monta pyyntöä tälle yhtiölle. Yritä uudelleen {0} sekunnin kuluttua.,platform_core.company_rate_limit,needs_review
+The module did not answer within its time budget.,Moduuli ei vastannut aikabudjetin sisällä.,platform_core.shell,needs_review
+Access from this network is not allowed for this company.,Pääsy tästä verkosta ei ole sallittu tälle yhtiölle.,platform_core.identity.network_policy,needs_review
+Plan quota exceeded for this action.,Paketin kiintiö ylittyi tässä toiminnossa.,,needs_review
+Enter a valid date in YYYY-MM-DD format.,Anna kelvollinen päivämäärä muodossa VVVV-KK-PP.,platform_core.shell,needs_review
+Correct the highlighted fields and try again.,Korjaa korostetut kentät ja yritä uudelleen.,platform_core.shell,needs_review
+A valid read purpose is required.,Kelvollinen lukutarkoitus vaaditaan.,shell.metadata,needs_review
+shell_field_purposes must map DocType names to field purpose rules.,shell_field_purposes-arvon on yhdistettävä DocType-nimet kenttien tarkoitussääntöihin.,shell.metadata,needs_review
+shell_field_purposes contains an unknown DocType: {0},shell_field_purposes sisältää tuntemattoman DocTypen: {0},shell.metadata,needs_review
+shell_field_purposes entry for {0} must map field names to purpose lists.,shell_field_purposes-merkinnän kohteelle {0} on yhdistettävä kenttien nimet tarkoitusluetteloihin.,shell.metadata,needs_review
+shell_field_purposes contains an unknown field: {0}.{1},shell_field_purposes sisältää tuntemattoman kentän: {0}.{1},shell.metadata,needs_review
+shell_field_purposes entry for {0}.{1} must list valid read purposes.,shell_field_purposes-merkinnän kohteelle {0}.{1} on lueteltava kelvolliset lukutarkoitukset.,shell.metadata,needs_review
+Audit event fields must be valid text.,Tarkastustapahtuman kenttien on oltava kelvollista tekstiä.,platform_core.audit,needs_review
+Audit history requires an active company site.,Tarkastushistoria vaatii aktiivisen yhtiön sivuston.,platform_core.audit,needs_review
+Sign in to record an audit event.,Kirjaudu sisään tallentaaksesi tarkastustapahtuman.,platform_core.audit,needs_review
+Session belongs to another company site.,Istunto kuuluu toiselle yhtiön sivustolle.,platform_core.audit,needs_review
+Audit actor must match the authenticated session user.,Tarkastuksen toimijan on vastattava todennetun istunnon käyttäjää.,platform_core.audit,needs_review
+Audit history records are append-only and cannot be modified.,"Tarkastushistorian tietueet ovat vain lisättäviä, eikä niitä voi muuttaa.",platform_core.audit,needs_review
+Audit history records are append-only and cannot be deleted.,"Tarkastushistorian tietueet ovat vain lisättäviä, eikä niitä voi poistaa.",platform_core.audit,needs_review
+Field {0} does not take text suggestions.,Kenttä {0} ei ota tekstiehdotuksia.,platform_core.ai,needs_review
+Invalid text or cursor.,Virheellinen teksti tai kohdistin.,platform_core.ai,needs_review
+"Please correct the date. Enter a valid day, month and year.","Korjaa päivämäärä. Anna kelvollinen päivä, kuukausi ja vuosi.",platform_core.ai,needs_review
+You may not read file {0}.,Et saa lukea tiedostoa {0}.,platform_core.ai,needs_review
+Field {0} does not take file suggestions.,Kenttä {0} ei ota tiedostoehdotuksia.,platform_core.ai,needs_review
+A cited source could not be verified. Cite only records you read with the read tools.,"Lainattua lähdettä ei voitu vahvistaa. Lainaa vain tietueita, jotka luit lukutyökaluilla.",platform_core.ai,needs_review
+Invalid table cell.,Virheellinen taulukon solu.,platform_core.ai,needs_review
+The table row no longer exists.,Taulukon riviä ei enää ole.,platform_core.ai,needs_review
+Field {0} has no valid confidence threshold.,Kentällä {0} ei ole kelvollista luottamuskynnystä.,platform_core.ai,needs_review
+The extraction input is too long.,Poimintasyöte on liian pitkä.,platform_core.ai,needs_review
+The model returned no valid extraction.,Malli ei palauttanut kelvollista poimintaa.,platform_core.ai,needs_review
+Target Field,Kohdekenttä,PLT AI Action Log,needs_review
+Id of the field a field decision was about. The field value is not stored.,"Sen kentän ID, jota kenttäpäätös koski. Kentän arvoa ei tallenneta.",PLT AI Action Log,needs_review
+Reject Reason,Hylkäyksen syy,PLT AI Action Log,needs_review
+"Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.","Kiinteä koodi, joka kertoo, miksi käyttäjä hylkäsi mallin ehdotuksen, esimerkiksi incorrect tai personal_data. Vapaata tekstiä ei tallenneta.",PLT AI Action Log,needs_review
+Model Version,Mallin versio,PLT AI Action Log,needs_review
+Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.,"Mallin ID, jonka mallin yhdyskäytävä ilmoitti ehdotukselle. Tuntematon tarkoittaa, ettei yhdyskäytävä ilmoittanut sellaista.",PLT AI Action Log,needs_review
+The model version is not valid.,Mallin versio ei kelpaa.,platform_core.ai,needs_review
+Give a reject reason only for a rejected field.,Anna hylkäyksen syy vain hylätylle kentälle.,platform_core.ai,needs_review
+The reject reason is not valid.,Hylkäyksen syy ei kelpaa.,platform_core.ai,needs_review
+Membership is unavailable.,Jäsenyys ei ole käytettävissä.,platform_core.identity,needs_review
+The membership limit has been reached.,Jäsenyysraja on saavutettu.,platform_core.identity,needs_review
+No active plan with a valid membership limit is available.,"Aktiivista pakettia, jolla on kelvollinen jäsenyysraja, ei ole saatavilla.",platform_core.identity,needs_review
+The plan quota for this period has been reached.,Paketin kiintiö tälle jaksolle on saavutettu.,,needs_review
+The number is not valid.,Luku ei kelpaa.,shell.number_bounds,needs_review
+Choose a readable number field.,Valitse luettavissa oleva lukukenttä.,shell.number_bounds,needs_review
+{0} must be at least {1}.,{0}:n on oltava vähintään {1}.,shell.number_bounds,needs_review
+{0} must be at most {1}.,{0}:n on oltava enintään {1}.,shell.number_bounds,needs_review
+{0} must be between {1} and {2}.,{0}:n on oltava välillä {1}–{2}.,shell.number_bounds,needs_review
+The limits of {0} are not valid. Ask a System Manager to correct the field definition.,Kentän {0} rajat eivät kelpaa. Pyydä System Manageria korjaamaan kentän määritys.,shell.number_bounds,needs_review
+The calculation type {0} is registered twice or has no name.,Laskentatyyppi {0} on rekisteröity kahdesti tai sillä ei ole nimeä.,shell.calculation,needs_review
+{0} is not a calculation handler.,{0} ei ole laskennan käsittelijä.,shell.calculation,needs_review
+The calculation type {0} is not registered.,Laskentatyyppiä {0} ei ole rekisteröity.,shell.calculation,needs_review
+The calculation for {0} has invalid source fields.,Kohteen {0} laskennalla on virheelliset lähdekentät.,shell.calculation,needs_review
+Each source value must be a number.,Jokaisen lähdearvon on oltava luku.,shell.calculation,needs_review
+The package cannot hold every record and attachment. Nothing was sent.,Pakettiin ei mahdu kaikkia tietueita ja liitteitä. Mitään ei lähetetty.,platform_core.sdk.delivery,needs_review
+No permission to upload files.,Ei oikeutta ladata tiedostoja.,platform_core.access,needs_review
+This upload is not available.,Tämä lataus ei ole käytettävissä.,platform_core.access,needs_review
+Only a System Manager may upload a public file.,Vain System Manager saa ladata julkisen tiedoston.,platform_core.access,needs_review
+Both target document type and target record name are required together.,Sekä kohteen asiakirjatyyppi että kohteen tietueen nimi vaaditaan yhdessä.,platform_core.access,needs_review
+The file name is not valid.,Tiedostonimi ei kelpaa.,platform_core.access,needs_review
+Chunk count must be between 1 and {0}.,Lohkojen määrän on oltava välillä 1 ja {0}.,platform_core.access,needs_review
+Total file size must be between 1 and {0} bytes.,Tiedoston kokonaiskoon on oltava välillä 1 ja {0} tavua.,platform_core.access,needs_review
+Chunk count cannot exceed total file size.,Lohkojen määrä ei voi ylittää tiedoston kokonaiskokoa.,platform_core.access,needs_review
+Chunk index is outside the upload range.,Lohkon indeksi on latausalueen ulkopuolella.,platform_core.access,needs_review
+Chunk payload must be non-empty bytes.,Lohkon sisällön on oltava ei-tyhjiä tavuja.,platform_core.access,needs_review
+Uploaded chunks exceed the declared file size.,Ladatut lohkot ylittävät ilmoitetun tiedostokoon.,platform_core.access,needs_review
+Uploaded chunk content conflicts with the stored chunk.,Ladatun lohkon sisältö on ristiriidassa tallennetun lohkon kanssa.,platform_core.access,needs_review
+Upload is incomplete; missing chunks remain.,Lataus on keskeneräinen. Puuttuvia lohkoja on jäljellä.,platform_core.access,needs_review
+Assembled file size does not match the declared size.,Koottu tiedostokoko ei vastaa ilmoitettua kokoa.,platform_core.access,needs_review
+Expected an integer field.,Odotettiin kokonaislukukenttää.,platform_core.access,needs_review
+Expected base64 chunk content or an uploaded chunk file.,Odotettiin base64-lohkon sisältöä tai ladattua lohkotiedostoa.,platform_core.access,needs_review
+No permission to import this document type.,Ei oikeutta tuoda tätä asiakirjatyyppiä.,,needs_review
+Send the table as text.,Lähetä taulukko tekstinä.,,needs_review
+The table file is too large to preview.,Taulukkotiedosto on liian suuri esikatselua varten.,,needs_review
+The file has no header row.,Tiedostossa ei ole otsikkoriviä.,,needs_review
+The file has more than {0} rows.,Tiedostossa on yli {0} riviä.,,needs_review
+No field matches the column {0}.,Mikään kenttä ei vastaa saraketta {0}.,,needs_review
+The field {0} has more than one column.,Kentällä {0} on useampi kuin yksi sarake.,,needs_review
+The required column {0} is missing.,Vaadittu sarake {0} puuttuu.,,needs_review
+The row has more cells than the header.,Rivillä on enemmän soluja kuin otsikossa.,,needs_review
+{0} must not be empty.,{0} ei saa olla tyhjä.,,needs_review
+{0} must be a whole number.,{0}:n on oltava kokonaisluku.,,needs_review
+{0} must be a number.,{0}:n on oltava luku.,,needs_review
+{0} must be a date such as 13.11.2026.,"{0}:n on oltava päivämäärä, kuten 13.11.2026.",,needs_review
+{0} must be Yes or No.,{0}:n on oltava Kyllä tai Ei.,,needs_review
+{0} must be one of: {1}.,{0}:n on oltava jokin seuraavista: {1}.,,needs_review
+You can mark only your own notification as read.,Voit merkitä luetuksi vain omat ilmoituksesi.,platform_core.notification,needs_review
+Sign in to see your notifications.,Kirjaudu sisään nähdäksesi ilmoituksesi.,platform_core.notification,needs_review
+The notification limit must be a whole number.,Ilmoitusten rajan on oltava kokonaisluku.,platform_core.notification,needs_review
+This site does not serve that company.,Tämä sivusto ei palvele tuota yhtiötä.,platform_core.identity,needs_review
+You have no active membership in that company.,Sinulla ei ole aktiivista jäsenyyttä tuossa yhtiössä.,platform_core.identity,needs_review
+Field {0} must be one of: {1}.,Kentän {0} on oltava jokin seuraavista: {1}.,platform_core.identity,needs_review
+The company is closed permanently and cannot be opened again.,"Yhtiö on suljettu pysyvästi, eikä sitä voi avata uudelleen.",platform_core.identity,needs_review
+This plan is not available for this app.,Tämä paketti ei ole saatavilla tälle sovellukselle.,,needs_review
+This plan's member limit is not valid.,Tämän paketin jäsenraja ei kelpaa.,,needs_review
+The site has no company setting. Members cannot be counted.,Sivustolla ei ole yhtiön asetusta. Jäseniä ei voi laskea.,,needs_review
+Log in to change the plan.,Kirjaudu sisään vaihtaaksesi pakettia.,,needs_review
+Only the company administrator can change the plan.,Vain yhtiön ylläpitäjä voi vaihtaa pakettia.,,needs_review
+This plan allows {0} members and the company has {1} active members. End {2} membership(s) before choosing this plan.,"Tämä paketti sallii {0} jäsentä, ja yhtiöllä on {1} aktiivista jäsentä. Päätä {2} jäsenyyttä ennen tämän paketin valintaa.",,needs_review
+This payment notice is not valid.,Tämä maksuilmoitus ei kelpaa.,,needs_review
+The provider did not confirm this payment notice.,Palveluntarjoaja ei vahvistanut tätä maksuilmoitusta.,,needs_review
+No permission to verify domains.,Ei oikeutta vahvistaa verkkotunnuksia.,platform_core.net,needs_review
+Enter a public domain name.,Anna julkinen verkkotunnus.,platform_core.net,needs_review
+The DNS record could not be read. Try again later.,DNS-tietuetta ei voitu lukea. Yritä myöhemmin uudelleen.,platform_core.net,needs_review
+The DNS record does not hold the current verification value.,DNS-tietue ei sisällä nykyistä vahvistusarvoa.,platform_core.net,needs_review
+Request a new verification value for this domain.,Pyydä uusi vahvistusarvo tälle verkkotunnukselle.,platform_core.net,needs_review
+This domain belongs to another site.,Tämä verkkotunnus kuuluu toiselle sivustolle.,platform_core.net,needs_review
+The DNS service is not set up.,DNS-palvelua ei ole määritetty.,platform_core.net,needs_review
+PLT Tax Invoice,PLT Tax Invoice,DocType,needs_review
+Invoice Number,Laskun numero,PLT Tax Invoice,needs_review
+Issued On,Myönnetty,PLT Tax Invoice,needs_review
+Currency,Valuutta,PLT Tax Invoice,needs_review
+Gross Amount,Bruttomäärä,PLT Tax Invoice,needs_review
+Frozen Snapshot JSON,Jäädytetty tilannekuva JSON,PLT Tax Invoice,needs_review
+PLT Tax Refund,PLT Tax Refund,DocType,needs_review
+Idempotency Key,Idempotenssiavain,PLT Tax Refund,needs_review
+Request Digest,Pyynnön tiiviste,PLT Tax Refund,needs_review
+Invoice Number,Laskun numero,PLT Tax Refund,needs_review
+Refund Number,Hyvityksen numero,PLT Tax Refund,needs_review
+Issued On,Myönnetty,PLT Tax Refund,needs_review
+Currency,Valuutta,PLT Tax Refund,needs_review
+Net Amount,Nettomäärä,PLT Tax Refund,needs_review
+Tax Amount,Veron määrä,PLT Tax Refund,needs_review
+Gross Amount,Bruttomäärä,PLT Tax Refund,needs_review
+Refunded Line IDs JSON,Hyvitettyjen rivien ID:t JSON,PLT Tax Refund,needs_review
+Refund Snapshot JSON,Hyvityksen tilannekuva JSON,PLT Tax Refund,needs_review
+PLT Subscription Refund,PLT Subscription Refund,DocType,needs_review
+Refund Key,Hyvityksen avain,PLT Subscription Refund,needs_review
+Payment Number,Maksun numero,PLT Subscription Refund,needs_review
+Refund Amount,Hyvityksen määrä,PLT Subscription Refund,needs_review
+Remaining Amount,Jäljellä oleva määrä,PLT Subscription Refund,needs_review
+An issued invoice cannot be modified.,Myönnettyä laskua ei voi muuttaa.,platform_core.billing,needs_review
+An issued invoice cannot be renamed.,Myönnettyä laskua ei voi nimetä uudelleen.,platform_core.billing,needs_review
+An issued invoice cannot be deleted.,Myönnettyä laskua ei voi poistaa.,platform_core.billing,needs_review
+A recorded refund cannot be modified.,Kirjattua hyvitystä ei voi muuttaa.,platform_core.billing,needs_review
+A recorded refund cannot be renamed.,Kirjattua hyvitystä ei voi nimetä uudelleen.,platform_core.billing,needs_review
+A recorded refund cannot be deleted.,Kirjattua hyvitystä ei voi poistaa.,platform_core.billing,needs_review
+Quota counters are internal.,Kiintiölaskurit ovat sisäisiä.,platform_core.access,needs_review
+Counter Key,Laskuriavain,PLT Quota Counter,needs_review
+Used Units,Käytetyt yksiköt,PLT Quota Counter,needs_review
+Choose comfortable or compact.,Valitse väljä tai tiivis.,platform_core.locale,needs_review
+PLT Consent Preference,PLT Consent Preference,,needs_review
+Consent ID,Suostumuksen ID,PLT Consent Preference,needs_review
+Performance,Suorituskyky,PLT Consent Preference,needs_review
+Product Analytics,Tuoteanalytiikka,PLT Consent Preference,needs_review
+Advertising Measurement,Mainonnan mittaus,PLT Consent Preference,needs_review
+Personalization,Personointi,PLT Consent Preference,needs_review
+Updated At (UTC),Päivitetty (UTC),PLT Consent Preference,needs_review
+Withdrawn At (UTC),Peruutettu (UTC),PLT Consent Preference,needs_review
+Send the consent choices as an object.,Lähetä suostumusvalinnat objektina.,platform_core.identity,needs_review
+A consent purpose is not known.,Suostumuksen tarkoitus ei ole tunnettu.,platform_core.identity,needs_review
+A consent choice must be true or false.,Suostumusvalinnan on oltava tosi tai epätosi.,platform_core.identity,needs_review
+The measurement event is not valid.,Mittaustapahtuma ei kelpaa.,platform_core.identity,needs_review
+The metrics endpoint accepts no parameters.,Mittaripäätepiste ei ota parametreja.,,needs_review
+The table file has no data rows.,Taulukkotiedostossa ei ole tietorivejä.,,needs_review
+events must be a list of audit event objects.,events-arvon on oltava luettelo tarkastustapahtumaobjekteista.,platform_core.access,needs_review
+PLT Support Session,PLT Support Session,PLT Support Session,needs_review
+Immutable audit record of one customer-approved support session on this company's site. The server writes it when the session opens and stamps its end time when the session ends. Nobody edits or deletes it. It holds no session key.,"Muuttumaton tarkastustietue yhdestä asiakkaan hyväksymästä tukiistunnosta tämän yhtiön sivustolla. Palvelin kirjoittaa sen, kun istunto avataan, ja leimaa sen päättymisajan, kun istunto päättyy. Kukaan ei muokkaa tai poista sitä. Se ei sisällä istuntoavainta.",PLT Support Session,needs_review
+Consent,Suostumus,PLT Support Session,needs_review
+Identifier of the approved Press customer support consent bound to this session.,Tähän istuntoon sidotun hyväksytyn Press-asiakkaan tukisuostumuksen tunniste.,PLT Support Session,needs_review
+Consent Version,Suostumuksen versio,PLT Support Session,needs_review
+Policy version of the customer consent verified when the support session opened.,"Asiakkaan suostumuksen käytäntöversio, joka vahvistettiin tukiistunnon avautuessa.",PLT Support Session,needs_review
+Operator Issuer,Operaattorin myöntäjä,PLT Support Session,needs_review
+Verified Keycloak issuer URL (iss) of the support operator.,Tukioperaattorin vahvistettu Keycloak-myöntäjän URL (iss).,PLT Support Session,needs_review
+Operator Subject,Operaattorin subjekti,PLT Support Session,needs_review
+Verified permanent Keycloak subject identifier (sub) of the support operator.,Tukioperaattorin vahvistettu pysyvä Keycloak-subjektitunniste (sub).,PLT Support Session,needs_review
+Keycloak Session ID,Keycloak-istunnon ID,PLT Support Session,needs_review
+Identifier of the support operator's active Keycloak session when the support session opened.,Tukioperaattorin aktiivisen Keycloak-istunnon tunniste tukiistunnon avautuessa.,PLT Support Session,needs_review
+Scope,Laajuus,PLT Support Session,needs_review
+"Approved read-only record scope on this site, formatted as DocType/RecordName lines.","Hyväksytty vain luku -tietueiden laajuus tällä sivustolla, muodossa DocType/RecordName-rivit.",PLT Support Session,needs_review
+Started At,Alkoi,PLT Support Session,needs_review
+Date and time when the consented support session opened on this site.,"Päivämäärä ja kellonaika, jolloin suostumuksella avattu tukiistunto alkoi tällä sivustolla.",PLT Support Session,needs_review
+Expires At,Vanhenee,PLT Support Session,needs_review
+Maximum end date and time granted by the customer consent when the session opened.,Asiakkaan suostumuksen istunnon avautuessa myöntämä enimmäispäättymispäivä ja -aika.,PLT Support Session,needs_review
+Ended At,Päättyi,PLT Support Session,needs_review
+"Date and time when the support session ended due to revocation, expiry or closure.","Päivämäärä ja kellonaika, jolloin tukiistunto päättyi peruutuksen, vanhenemisen tai sulkemisen vuoksi.",PLT Support Session,needs_review
+No permission to manage event subscriptions.,Ei oikeutta hallita tapahtumatilauksia.,platform_core.webhooks,needs_review
+The receiver address is not allowed. Use a public HTTPS address.,Vastaanottajan osoite ei ole sallittu. Käytä julkista HTTPS-osoitetta.,platform_core.webhooks,needs_review
+"Event name, company and receiver address are required.","Tapahtuman nimi, yhtiö ja vastaanottajan osoite vaaditaan.",platform_core.webhooks,needs_review
+The undelivered notification was not found.,Toimittamatonta ilmoitusta ei löytynyt.,platform_core.webhooks,needs_review
+This notification is already queued or already redelivered.,Tämä ilmoitus on jo jonossa tai toimitettu uudelleen.,platform_core.webhooks,needs_review
+Event Name,Tapahtuman nimi,PLT Event Subscription,needs_review
+Company,Yhtiö,PLT Event Subscription,needs_review
+Receiver URL,Vastaanottajan URL,PLT Event Subscription,needs_review
+Enabled,Käytössä,PLT Event Subscription,needs_review
+Signing Secret,Allekirjoitussalaisuus,PLT Event Subscription,needs_review
+Subscription,Tilaus,PLT Undelivered Event,needs_review
+Event Name,Tapahtuman nimi,PLT Undelivered Event,needs_review
+Company,Yhtiö,PLT Undelivered Event,needs_review
+Delivery ID,Toimituksen ID,PLT Undelivered Event,needs_review
+Body,Sisältö,PLT Undelivered Event,needs_review
+Attempts,Yritykset,PLT Undelivered Event,needs_review
+Last HTTP Status,Viimeisin HTTP-tila,PLT Undelivered Event,needs_review
+Status,Tila,PLT Undelivered Event,needs_review
+Pending,Odottaa,PLT Undelivered Event,needs_review
+Queued,Jonossa,PLT Undelivered Event,needs_review
+Redelivered,Toimitettu uudelleen,PLT Undelivered Event,needs_review
+Queued At,Jonoon asetettu,PLT Undelivered Event,needs_review
+You can only read or change your own profile.,Voit lukea tai muuttaa vain omaa profiiliasi.,platform_core.identity,needs_review
+The e-mail address cannot be changed here. Change it on the account page.,Sähköpostiosoitetta ei voi muuttaa täällä. Muuta se tilisivulla.,platform_core.identity,needs_review
+Send at least one profile field.,Lähetä vähintään yksi profiilikenttä.,platform_core.identity,needs_review
+The first name is required and has at most 140 characters.,"Etunimi vaaditaan, ja siinä on enintään 140 merkkiä.",platform_core.identity,needs_review
+The last name has at most 140 characters.,Sukunimessä on enintään 140 merkkiä.,platform_core.identity,needs_review
+The profile image must be a file uploaded to this site.,Profiilikuvan on oltava tälle sivustolle ladattu tiedosto.,platform_core.identity,needs_review
+This language is not open.,Tämä kieli ei ole avoinna.,platform_core.identity,needs_review
+This time zone is not known.,Tämä aikavyöhyke ei ole tunnettu.,platform_core.identity,needs_review
+Send at least one notification setting.,Lähetä vähintään yksi ilmoitusasetus.,platform_core.identity,needs_review
+A notification setting is true or false.,Ilmoitusasetus on tosi tai epätosi.,platform_core.identity,needs_review
+This upload has expired. Start a new upload.,Tämä lataus on vanhentunut. Aloita uusi lataus.,platform_core.access,needs_review
+No permission to remove expired uploads.,Ei oikeutta poistaa vanhentuneita latauksia.,platform_core.access,needs_review
+No permission to read audit records.,Ei oikeutta lukea tarkastustietueita.,platform_core.access,needs_review
+The audit record filters are invalid: {0},Tarkastustietueiden suodattimet ovat virheelliset: {0},platform_core.access,needs_review
+Not permitted.,Ei sallittu.,platform_core.support,needs_review
+Support is unavailable on this site.,Tuki ei ole käytettävissä tällä sivustolla.,platform_core.support,needs_review
+Enter a valid support ticket identifier.,Anna kelvollinen tukipyynnön tunniste.,platform_core.support,needs_review
+Enter a reply message.,Kirjoita vastausviesti.,platform_core.support,needs_review
+Reply message is too long.,Vastausviesti on liian pitkä.,platform_core.support,needs_review
+Attachment list is not valid.,Liiteluettelo ei kelpaa.,platform_core.support,needs_review
+Expected an integer field.,Odotettiin kokonaislukukenttää.,platform_core.support,needs_review
+Expected base64 chunk content or an uploaded chunk file.,Odotettiin base64-lohkon sisältöä tai ladattua lohkotiedostoa.,platform_core.support,needs_review
+File key is not valid.,Tiedoston avain ei kelpaa.,platform_core.support,needs_review
+Enter the current ticket version.,Anna tukipyynnön nykyinen versio.,platform_core.support,needs_review
+Enter at least one ticket field to update.,Anna vähintään yksi päivitettävä tukipyynnön kenttä.,platform_core.support,needs_review
+Enter a valid ticket subject.,Anna kelvollinen tukipyynnön aihe.,platform_core.support,needs_review
+Enter a valid ticket description.,Anna kelvollinen tukipyynnön kuvaus.,platform_core.support,needs_review
+Ticket status must be Open or Closed.,Tukipyynnön tilan on oltava Avoin tai Suljettu.,platform_core.support,needs_review
+The content of the file does not match the {0} file type.,Tiedoston sisältö ei vastaa tiedostotyyppiä {0}.,platform_core.support,needs_review
+The {0} file type is not allowed.,Tiedostotyyppi {0} ei ole sallittu.,platform_core.support,needs_review
+The requested DocType does not exist.,Pyydettyä DocTypeä ei ole.,shell.text_normalization,needs_review
+{0} is not valid.,{0} ei kelpaa.,platform_core.panel_reports,needs_review
+The report filters are too large.,Raportin suodattimet ovat liian suuria.,platform_core.panel_reports,needs_review
+The report filters are not valid.,Raportin suodattimet eivät kelpaa.,platform_core.panel_reports,needs_review
+You may not read this report result.,Et saa lukea tätä raportin tulosta.,platform_core.panel_reports,needs_review
+You may not run report {0}.,Et saa ajaa raporttia {0}.,platform_core.panel_reports,needs_review
+You may not print this record.,Et saa tulostaa tätä tietuetta.,platform_core.panel_reports,needs_review
+This print format cannot print this record.,Tämä tulostusmuoto ei voi tulostaa tätä tietuetta.,platform_core.panel_reports,needs_review
+Report {0} does not show the company of its rows.,Raportti {0} ei näytä rivien yhtiötä.,platform_core.panel_reports,needs_review
+PLT Work Calendar,PLT Work Calendar,PLT Work Calendar,needs_review
+"Business days of one country in one year: the working days of the week, public holidays and make-up working days. The SDK functions is_business_day and add_business_days read these records.","Yhden maan työpäivät yhdessä vuodessa: viikon työpäivät, yleiset vapaapäivät ja korvaavat työpäivät. SDK-funktiot is_business_day ja add_business_days lukevat nämä tietueet.",PLT Work Calendar,needs_review
+Country,Maa,PLT Work Calendar,needs_review
+Country of the calendar. Business days are always asked for one country.,Kalenterin maa. Työpäiviä kysytään aina yhdelle maalle.,PLT Work Calendar,needs_review
+Year,Vuosi,PLT Work Calendar,needs_review
+Calendar year. One record holds one country and one year.,Kalenterivuosi. Yksi tietue sisältää yhden maan ja yhden vuoden.,PLT Work Calendar,needs_review
+Working Days,Työpäivät,PLT Work Calendar,needs_review
+Weekdays that are working days in a normal week. Exception days below override this week.,"Viikonpäivät, jotka ovat työpäiviä tavallisella viikolla. Alla olevat poikkeuspäivät ohittavat tämän viikon.",PLT Work Calendar,needs_review
+Monday,Maanantai,PLT Work Calendar,needs_review
+Tuesday,Tiistai,PLT Work Calendar,needs_review
+Wednesday,Keskiviikko,PLT Work Calendar,needs_review
+Thursday,Torstai,PLT Work Calendar,needs_review
+Friday,Perjantai,PLT Work Calendar,needs_review
+Saturday,Lauantai,PLT Work Calendar,needs_review
+Sunday,Sunnuntai,PLT Work Calendar,needs_review
+Tick when Monday is a working day in a normal week of this country.,"Rastita, kun maanantai on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Tick when Tuesday is a working day in a normal week of this country.,"Rastita, kun tiistai on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Tick when Wednesday is a working day in a normal week of this country.,"Rastita, kun keskiviikko on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Tick when Thursday is a working day in a normal week of this country.,"Rastita, kun torstai on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Tick when Friday is a working day in a normal week of this country.,"Rastita, kun perjantai on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Tick when Saturday is a working day in a normal week of this country.,"Rastita, kun lauantai on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Tick when Sunday is a working day in a normal week of this country.,"Rastita, kun sunnuntai on työpäivä tämän maan tavallisella viikolla.",PLT Work Calendar,needs_review
+Exception Days,Poikkeuspäivät,PLT Work Calendar,needs_review
+Public holidays and make-up working days of the year. A holiday is a day off. A make-up working day is worked although the normal week has it off.,"Vuoden yleiset vapaapäivät ja korvaavat työpäivät. Vapaapäivä on vapaa päivä. Korvaava työpäivä on työpäivä, vaikka tavallisella viikolla se on vapaa.",PLT Work Calendar,needs_review
+Exception days of this year. Each date is listed once. The import from the holiday source replaces this list.,Tämän vuoden poikkeuspäivät. Jokainen päivämäärä luetellaan kerran. Tuonti vapaapäivälähteestä korvaa tämän luettelon.,PLT Work Calendar,needs_review
+PLT Work Calendar Exception,PLT Work Calendar Exception,PLT Work Calendar Exception,needs_review
+One public holiday or make-up working day of a work calendar.,Yksi työkalenterin yleinen vapaapäivä tai korvaava työpäivä.,PLT Work Calendar Exception,needs_review
+Date,Päivämäärä,PLT Work Calendar Exception,needs_review
+Date of the exception day. It must fall in the year of the calendar.,Poikkeuspäivän päivämäärä. Sen on osuttava kalenterin vuoteen.,PLT Work Calendar Exception,needs_review
+Exception Type,Poikkeuksen tyyppi,PLT Work Calendar Exception,needs_review
+Holiday,Vapaapäivä,PLT Work Calendar Exception,needs_review
+Working Day,Työpäivä,PLT Work Calendar Exception,needs_review
+Holiday makes the date a day off. Working Day makes the date a make-up working day.,Vapaapäivä tekee päivämäärästä vapaan päivän. Työpäivä tekee päivämäärästä korvaavan työpäivän.,PLT Work Calendar Exception,needs_review
+Description,Kuvaus,PLT Work Calendar Exception,needs_review
+"Short name of the day, for example the name of the public holiday.","Päivän lyhyt nimi, esimerkiksi yleisen vapaapäivän nimi.",PLT Work Calendar Exception,needs_review
+Invalid work calendar,Virheellinen työkalenteri,platform_core.sdk.work_calendar,needs_review
+No permission to import work calendars.,Ei oikeutta tuoda työkalentereita.,platform_core.api.work_calendar,needs_review
+Select a valid country.,Valitse kelvollinen maa.,platform_core.api.work_calendar,needs_review
+Enter the year as a whole number.,Anna vuosi kokonaislukuna.,platform_core.api.work_calendar,needs_review
+The holiday source has no calendar for this country and year.,Vapaapäivälähteellä ei ole kalenteria tälle maalle ja vuodelle.,platform_core.api.work_calendar,needs_review
+The site has no holiday source.,Sivustolla ei ole vapaapäivälähdettä.,platform_core.sdk.work_calendar,needs_review
+Select the country of the work calendar.,Valitse työkalenterin maa.,platform_core.sdk.work_calendar,needs_review
+Enter the year of the work calendar.,Anna työkalenterin vuosi.,platform_core.sdk.work_calendar,needs_review
+Select at least one working day of the week.,Valitse vähintään yksi viikon työpäivä.,platform_core.sdk.work_calendar,needs_review
+An exception day is a holiday or a working day.,Poikkeuspäivä on vapaapäivä tai työpäivä.,platform_core.sdk.work_calendar,needs_review
+The holiday source answered for another country or year.,Vapaapäivälähde vastasi toiselle maalle tai vuodelle.,platform_core.sdk.work_calendar,needs_review
+Enter a valid exception date.,Anna kelvollinen poikkeuspäivän päivämäärä.,platform_core.sdk.work_calendar,needs_review
+Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,Kenttä {0} sekoittaa latinalaisia kirjaimia kyrillisiin tai kreikkalaisiin kirjaimiin yhdessä sanassa.,platform_core.identity,needs_review
+Another user of this site has a name that looks the same.,"Toisella tämän sivuston käyttäjällä on nimi, joka näyttää samalta.",platform_core.identity,needs_review
+Field {0} contains an invisible character.,Kenttä {0} sisältää näkymättömän merkin.,platform_core.identity,needs_review
+Unknown tenant currency role.,Tuntematon vuokraajan valuuttarooli.,platform_core.locale,needs_review
+Enter a three-letter ISO 4217 currency code.,Anna kolmikirjaiminen ISO 4217 -valuuttakoodi.,platform_core.locale,needs_review

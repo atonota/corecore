@@ -89,6 +89,10 @@ EXPECTED = {
     "platform_core.api.auth.list_linked_accounts": PANEL,
     # A support agent's browser opens the consented tenant session with a Press ticket (G-18, O-65).
     "platform_core.api.auth.start_support_session": GUEST,
+    # CC-P231: consent-bound impersonation runs only from an active scoped support session; members grant/revoke consent in the panel.
+    "platform_core.api.auth.impersonate": ADMIN,
+    "platform_core.api.auth.grant_impersonation_consent": PANEL,
+    "platform_core.api.auth.revoke_impersonation_consent": PANEL,
     # The account page links and unlinks one platform of the signed-in person (G-160, AJA-473).
     "platform_core.api.auth.start_link": PANEL,
     "platform_core.api.auth.unlink_account": PANEL,
@@ -118,12 +122,16 @@ EXPECTED = {
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
-    # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
+    # Reseller endpoints (G-169, G-170, CC-P340). The reseller panel lists, reads, requests customers and lists own commissions.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
     "platform_core.api.reseller.request_customer": PANEL,
-    # Only the Platform Operator approves a request, in Desk. It is not on the panel list.
+    "platform_core.api.reseller.list_commissions": PANEL,
+    # Only the Platform Operator approves a request or records commission rate/billing events, in Desk.
     "platform_core.api.reseller.approve_customer_request": ADMIN,
+    "platform_core.api.reseller.set_commission_rate": ADMIN,
+    "platform_core.api.reseller.record_paid_invoice": ADMIN,
+    "platform_core.api.reseller.record_invoice_refund": ADMIN,
     # Corporate provider exceptions. System Manager only.
     "platform_core.identity.enterprise_membership.approve_exception": ADMIN,
     "platform_core.identity.enterprise_membership.revoke_exception": ADMIN,
@@ -161,6 +169,8 @@ EXPECTED = {
     "press_tr.api.site_setup.company_site_progress": PANEL,
     # CC-P195: Prometheus reads the setup counts with the press-metrics service token.
     "press_tr.api.site_setup.site_setup_metrics": SERVICE,
+    # CC-P352: Prometheus reads the waiting payment count with the same token.
+    "press_tr.api.billing.pending_payment_metrics": SERVICE,
     "press_tr.renewal.stop_renewal": PANEL,
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
@@ -179,6 +189,8 @@ EXPECTED = {
     # CC-P206: a team owner or admin lists and removes the team's stored cards.
     "press_tr.api.billing.list_stored_cards": PANEL,
     "press_tr.api.billing.delete_stored_card": PANEL,
+    # CC-P209: a team owner or admin reads the installment terms of a plan.
+    "press_tr.api.billing.get_installment_options": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
@@ -194,6 +206,10 @@ EXPECTED = {
     "press_tr.api.tenant_erasure.erase_closed_tenant": ADMIN,
     # CC-P252: a System Manager runs the disk quota check by hand.
     "press_tr.api.disk_quota.check_disk_quota": ADMIN,
+    "press_tr.ecb_rates.refresh_rates": ADMIN,
+    # CC-P330: a System Manager calculates a team's support response time and service credit.
+    "press_tr.api.support_sla.response_time": ADMIN,
+    "press_tr.api.support_sla.service_credit": ADMIN,
     # CC-47: a System Manager records and reads sanitized company deletion count history.
     "press_tr.api.deletion_history.record_deletion_outcome": ADMIN,
     "press_tr.api.deletion_history.sync_deletion_history": ADMIN,
@@ -208,6 +224,11 @@ EXPECTED = {
     "press_tr.api.ops.mark_as_uncollectible": ADMIN,
     # CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
     "press_tr.api.ops.refund_invoice": ADMIN,
+    # CC-P328: the same operator closes a short-paid invoice with a withholding certificate.
+    "press_tr.api.ops.settle_withholding": ADMIN,
+    # CC-P349: a registered Press Ops Billing operator refunds unused credit and exports credit accounting rows.
+    "press_tr.api.ops.refund_credit": ADMIN,
+    "press_tr.api.ops.export_credit_accounting": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,
@@ -216,6 +237,7 @@ EXPECTED = {
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
     "press_tr.pricing.get_panel_plans": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
+    "press_tr.api.ops.create_support_access_on_behalf": SUPPORT,
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
     "press_tr.api.support.revoke_access": SUPPORT,
@@ -228,8 +250,14 @@ EXPECTED = {
     # a bearer credential, so Frappe sees a guest. The panel user decides on their own proposals.
     "platform_core.api.ai.mcp": PUBLIC,
     "platform_core.api.ai.mcp_resource_metadata": PUBLIC,
+    # CC-P338: public data protection rule and sub-processor list. The sign-up screen and the
+    # legal text pages read them before and after sign-in. They name no person and never write.
+    "platform_core.api.data_protection.country_rule": PUBLIC,
+    "platform_core.api.data_protection.subprocessors": PUBLIC,
     # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
     "platform_core.api.observability.collect_rum": PUBLIC,
+    # CC-P272: the language and region suggestion. A guest page and a panel account may both ask.
+    "platform_core.api.locale.suggest_locale": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
     "platform_core.api.observability.get_response_times": PANEL,
     # CC-P193: Prometheus scrapes the company metrics with the platform-metrics service token.
@@ -251,11 +279,23 @@ EXPECTED = {
     "platform_core.api.record_identity.resolve_record": PUBLIC,
     # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
     "platform_core.api.help.get_route_help": PANEL,
+    # CC-P314 release notes. A signed-in panel account reads the latest release notes in its language.
+    "platform_core.api.help.get_release_notes": PANEL,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
+    # CC-P312 translation reports. A signed-in panel account reports a wrong translation.
+    # The review and the score check the write and read right on the report DocType, so
+    # only a reviewer at the desk calls them. They stay off the Website User list.
+    "platform_core.api.help.report_translation": PANEL,
+    "platform_core.api.help.review_translation_report": ADMIN,
+    "platform_core.api.help.get_translation_quality": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # CC-P360 panel application store catalog, plan listing and preview-first installation.
+    "platform_core.api.app_modules.list_marketplace_apps": PANEL,
+    "platform_core.api.app_modules.get_marketplace_app_plans": PANEL,
+    "platform_core.api.app_modules.install_marketplace_app": PANEL,
     # CC-51 module action call. A signed-in desk account runs one public action of a module.
     # The module class checks the user and the record. It is not on the Website User list.
     "platform_core.api.app_modules.call_action": ADMIN,
@@ -267,10 +307,14 @@ EXPECTED = {
     "platform_core.api.app_modules.check_module_approval": ADMIN,
     # CC-63 removal preview. Only the System Manager reads it. It writes nothing.
     "platform_core.api.app_modules.preview_module_removal": ADMIN,
+    # CC-P271 market closure preview. Only the System Manager reads it. It writes nothing.
+    "platform_core.api.app_modules.preview_market_closures": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
     # CC-64 module upgrade. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_upgrade": ADMIN,
+    # CC-P260 wall-time recalculation. `frappe.only_for("System Manager")` guards it.
+    "platform_core.api.wall_clock.recalculate_wall_clock_events": ADMIN,
     # CC-57 module settings. Only the System Manager stores a setting of a module.
     "platform_core.api.app_modules.set_module_setting": ADMIN,
     # CC-62 module fields. Only the System Manager merges a module's fields into a record type.
@@ -293,6 +337,15 @@ EXPECTED = {
     "platform_core.api.profile.update_my_profile": PANEL,
     "platform_core.api.profile.get_my_notification_settings": PANEL,
     "platform_core.api.profile.update_my_notification_settings": PANEL,
+    # CC-P362 browser web push subscriptions. A signed-in panel account reads, stores and deletes only its own subscriptions.
+    "platform_core.api.web_push.get_web_push_status": PANEL,
+    "platform_core.api.web_push.save_web_push_subscription": PANEL,
+    "platform_core.api.web_push.delete_web_push_subscription": PANEL,
+    # CC-P323 legal hold. Only the legal hold manager places or releases a hold. Erasure needs the
+    # delete permission on the record. They are not on the Website User list.
+    "platform_core.api.privacy.place_legal_hold": ADMIN,
+    "platform_core.api.privacy.release_legal_hold": ADMIN,
+    "platform_core.api.privacy.erase_record": ADMIN,
     # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
     "platform_core.api.discovery.list_suggestions": PANEL,
     "platform_core.api.discovery.dismiss_suggestion": PANEL,
@@ -303,12 +356,19 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
-    # CC-P234 customer support replies, private verified chunk attachments and versioned ticket edits.
+    # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
+    "platform_core.api.support.create_ticket": PANEL,
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,
+    # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
+    "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,
     "platform_core.api.reports.download_pdf": PANEL,
+    # CC-P265 billing address format read endpoint. A signed-in company member reads country form rules.
+    "platform_core.api.billing.get_address_format": PANEL,
+    # CC-P320 electronic signature verification. A user who can read the stored file verifies it.
+    "platform_core.api.signature_verification.verify_file_signature": PANEL,
     # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
     # they can write; Website Users stay off direct file upload endpoints (G-48).
     "platform_core.api.file_upload.start_file_upload": ADMIN,
@@ -327,6 +387,10 @@ EXPECTED = {
     # CC-P261 work calendar import. A desk user with write permission on "PLT Work Calendar" calls it.
     # It stays off the Website User list.
     "platform_core.api.work_calendar.import_work_calendar": ADMIN,
+    # CC-P282 Country / Region catalogue and boundary view. Signed-in desk users only read them.
+    # They stay off the Website User list.
+    "platform_core.api.region_catalogue.get_region_catalogue": ADMIN,
+    "platform_core.api.region_catalogue.get_boundary_view": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
