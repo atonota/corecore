@@ -1988,3 +1988,11 @@ Invoice number is already recorded with different payment values.,Bu fatura numa
 Refund net amount must be greater than zero.,İade edilen vergisiz net tutar sıfırdan büyük olmalıdır.,platform_core.reseller
 Refund net amount exceeds the remaining unreversed invoice net amount.,İade edilen net tutar faturanın kalan tutarını aşıyor.,platform_core.reseller
 Refund reference was already used with a different refund amount.,Bu iade referansı daha önce farklı bir tutarla kullanıldı.,platform_core.reseller
+Sign in to manage push notifications.,Anlık bildirimleri yönetmek için giriş yapın.,platform_core.notification
+You can manage only your own push notifications.,Yalnız kendi anlık bildirim ayarınızı değiştirebilirsiniz.,platform_core.notification
+You have no active membership on this site.,Bu sitede etkin üyeliğiniz yok.,platform_core.notification
+The push endpoint must be a public HTTPS address.,Bildirim adresi herkese açık bir HTTPS adresi olmalıdır.,platform_core.notification
+The push subscription keys are invalid.,Bildirim aboneliğinin anahtarları geçersiz.,platform_core.notification
+The push expiration time must be a whole number.,Abonelik bitiş zamanı tam sayı olmalıdır.,platform_core.notification
+"Unknown push subscription field: {0}.","Bilinmeyen bildirim alanı: {0}.",platform_core.notification
+You have reached the maximum number of push subscriptions.,En çok izin verilen bildirim aboneliği sayısına ulaştınız.,platform_core.notification

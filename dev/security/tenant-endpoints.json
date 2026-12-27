@@ -2066,6 +2066,33 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
     },
     {
+      "route": "/api/method/platform_core.api.web_push.delete_web_push_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P362: in website_user_allowed_methods. Deletes only the signed-in member's own browser web push subscriptions (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.web_push.get_web_push_status",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P362: in website_user_allowed_methods. Reads only the signed-in member's own browser web push status without returning keys (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.web_push.save_web_push_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P362: in website_user_allowed_methods. Enables web push and stores only the signed-in member's browser subscription after checking public HTTPS address and site membership (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.notification_inbox.unread_count",
       "methods": [
         "GET"

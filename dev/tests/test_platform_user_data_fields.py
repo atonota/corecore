@@ -31,6 +31,9 @@ LEFT_OUT = {
     "PLT Mobile Installation": (
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
+    "PLT Web Push Subscription": (
+        "browser push endpoint and keys; delete_web_push_subscription and User on_trash delete the rows"
+    ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
     "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
 }
