@@ -125,7 +125,7 @@
                   "language": {
                     "type": "string"
                   },
-                  "value": {
+                  "translated_value": {
                     "type": "string",
                     "minLength": 1
                   }
@@ -135,7 +135,7 @@
                   "name",
                   "fieldname",
                   "language",
-                  "value"
+                  "translated_value"
                 ],
                 "additionalProperties": false
               }

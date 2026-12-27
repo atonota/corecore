@@ -118,7 +118,7 @@ class TranslationQuery(BootstrapQuery):
 
 class TranslationBody(TranslationQuery):
 	language: str
-	value: str
+	translated_value: str
 
 
 @frappe.whitelist(methods=["GET"])
@@ -135,7 +135,7 @@ def read_translation(doctype: str, name: str, fieldname: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
-def write_translation(doctype: str, name: str, fieldname: str, language: str, value: str) -> None:
+def write_translation(doctype: str, name: str, fieldname: str, language: str, translated_value: str) -> None:
 	"""Save a translation only when the source field is writable."""
 	require_session()
 	validate_query(TranslationBody)
@@ -143,4 +143,4 @@ def write_translation(doctype: str, name: str, fieldname: str, language: str, va
 	source = translations.source(doctype, name, fieldname, writing=True)
 	source.check_permission("read")
 	source.check_permission("write")
-	translations.write(source, fieldname, language, value)
+	translations.write(source, fieldname, language, translated_value)

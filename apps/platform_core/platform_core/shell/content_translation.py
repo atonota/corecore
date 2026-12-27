@@ -26,7 +26,9 @@ class ContentTranslations:
 		):
 			raise frappe.ValidationError
 		schema = self.schema_reader(doctype, user)["schema"]
-		field = next((item for item in schema["fields"] if item["fieldname"] == fieldname), None)
+		field = next(
+			(candidate for candidate in schema["fields"] if candidate["fieldname"] == fieldname), None
+		)
 		if (
 			not field
 			or schema["name"] == TRANSLATION
@@ -42,7 +44,7 @@ class ContentTranslations:
 	def read(self, doc, fieldname):
 		key = (doc.doctype, doc.name, fieldname)
 		source = source_value(doc, fieldname)
-		tag, root, _ = self.language_reader(self.site.session.user)
+		tag, root = self.language_reader(self.site.session.user)[:2]
 		for language in dict.fromkeys((tag, root)):
 			row = self.site.db.get_value(
 				TRANSLATION,
@@ -54,16 +56,16 @@ class ContentTranslations:
 				return {"value": row.translated_value, "stale": row.source_hash != source_hash(source)}
 		return {"value": source, "stale": False}
 
-	def write(self, doc, fieldname, language, value):
+	def write(self, doc, fieldname, language, translated_value):
 		key = (doc.doctype, doc.name, fieldname)
 		source = source_value(doc, fieldname)
 		parsed = parse_language_tag(language)
-		if not parsed or not isinstance(value, str) or not value.strip():
+		if not parsed or not isinstance(translated_value, str) or not translated_value.strip():
 			raise frappe.ValidationError
 		tag = parsed[0]
 		row_name = translation_key(*key, tag)
 		# Only the authorized source supplies the key. Clients cannot set the digest or the row name.
-		values = {"translated_value": value, "source_hash": source_hash(source)}
+		values = {"translated_value": translated_value, "source_hash": source_hash(source)}
 		if self.site.db.exists(TRANSLATION, row_name):
 			self.site.db.set_value(TRANSLATION, row_name, values)
 			return
@@ -79,14 +81,14 @@ class ContentTranslations:
 
 
 def source_value(doc, fieldname):
-	value = doc.get(fieldname)
-	if value is not None and not isinstance(value, str):
+	source_text = doc.get(fieldname)
+	if source_text is not None and not isinstance(source_text, str):
 		raise frappe.ValidationError
-	return value
+	return source_text
 
 
-def source_hash(value):
-	return hashlib.sha256((value or "").encode()).hexdigest()
+def source_hash(source_text):
+	return hashlib.sha256((source_text or "").encode()).hexdigest()
 
 
 def content_translations() -> ContentTranslations:

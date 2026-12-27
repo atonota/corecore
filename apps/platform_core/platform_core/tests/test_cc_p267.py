@@ -15,8 +15,10 @@ def read_translation(doctype, name, fieldname):
 		return meta.read_translation(**params)
 
 
-def write_translation(doctype, name, fieldname, language, value):
-	params = dict(doctype=doctype, name=name, fieldname=fieldname, language=language, value=value)
+def write_translation(doctype, name, fieldname, language, translated_value):
+	params = dict(
+		doctype=doctype, name=name, fieldname=fieldname, language=language, translated_value=translated_value
+	)
 	with patch.object(frappe.local, "form_dict", frappe._dict(params)):
 		meta.write_translation(**params)
 
