@@ -175,6 +175,10 @@
   code: plt_consent_preference
   doctype: PLT Consent Preference
   definition_tr: Bu kayıt bir kişinin dört ölçüm amacından hangisine izin verdiğini saklar.
+- term_tr: Taşeron veri işleyen listesi
+  code: plt_subprocessor_list
+  doctype: PLT Subprocessor List
+  definition_tr: Bu kayıt taşeron veri işleyen listesinin yayımlanan bir sürümünü saklar.
 - term_tr: Tur ilerlemesi
   code: plt_tour_progress
   doctype: PLT Tour Progress

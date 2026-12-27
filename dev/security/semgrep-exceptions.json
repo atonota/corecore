@@ -895,6 +895,12 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/privacy/data_protection.py",
+          "line": 185,
+          "reason": "CC-P338: server-side helper with no write endpoint publishes a new PLT Subprocessor List version. The DocType grants only read to System Manager and refuses changes and deletes, so an old version stays as it was."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
           "line": 57,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
@@ -993,6 +999,7 @@
         "apps/platform_core/platform_core/identity/user_admin.py",
         "apps/platform_core/platform_core/model_gateway/large_file.py",
         "apps/platform_core/platform_core/notification_inbox.py",
+        "apps/platform_core/platform_core/privacy/data_protection.py",
         "apps/platform_core/platform_core/reseller/customers.py",
         "apps/platform_core/platform_core/sdk/webhooks.py",
         "apps/platform_core/platform_core/setup/audited_doctypes.py",

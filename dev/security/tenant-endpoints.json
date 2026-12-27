@@ -1102,6 +1102,24 @@
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.data_protection.country_rule",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P338: the sign-up screen reads the data protection rule of the chosen country before the account exists. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.data_protection.subprocessors",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P338: public legal text pages read the published sub-processor list. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.privacy.request_personal_data",
       "methods": [
         "POST"

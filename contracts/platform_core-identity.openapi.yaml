@@ -112,6 +112,9 @@ tags:
     description: |
       Measurement consent of a visitor or a user (CC-P216, G-154). A visitor without a session may call these endpoints.
       The consent screen is not in this repository. It calls these endpoints.
+  - name: data-protection
+    description: |
+      Public data protection rules and the sub-processor list (CC-P338). The record shapes are in `data_protection.schema.json`.
 
 x-site-settings:
   description: |
@@ -1439,6 +1442,85 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.data_protection.country_rule:
+    get:
+      tags: [data-protection]
+      operationId: getDataProtectionCountryRule
+      summary: Reads the data protection rule of one country (CC-P338).
+      description: |
+        The sign-up screen calls it before the account exists, so guests may call it. A signed-in panel account may call it too.
+        The answer has the `country_rule` shape of `contracts/data_protection.schema.json`.
+        It carries the law, the retention period, the consent age, the portability rule and the data location rule.
+        A law that asks for in-country storage adds a warning. Russia (152-FZ) gives the `DATA_LOCATION_IN_COUNTRY` warning.
+        The values are product defaults. The `review` field shows whether a lawyer approved them. The endpoint makes no legal decision.
+        The endpoint names no person and writes nothing. The limit is 60 requests per minute per IP.
+      security: []
+      parameters:
+        - name: country
+          in: query
+          required: true
+          description: ISO 3166-1 alpha-2 country code of the user. Small letters are accepted.
+          schema: {type: string, pattern: "^[A-Za-z]{2}$"}
+      responses:
+        "200":
+          description: The rule of the country.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    description: The `country_rule` shape of `data_protection.schema.json`.
+                    required: [country, law_id, name, retention_days, consent_age, portability, data_location, review, warnings]
+        "422":
+          description: The country code is not valid or no law record covers the country. The `exc_type` value is `NoDataProtectionRuleError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
+  /platform_core.api.data_protection.subprocessors:
+    get:
+      tags: [data-protection]
+      operationId: getSubprocessorList
+      summary: Reads the published sub-processor list (CC-P338).
+      description: |
+        Public legal text pages call it, so guests may call it. A signed-in panel account may call it too.
+        Without `list_version` the answer is the current list. With `list_version` the answer is that older version.
+        A change to the list opens a new version. A published version is never changed or deleted.
+        The first version holds Hetzner and Amazon AWS by the decision of the project owner.
+        The endpoint writes nothing. The limit is 60 requests per minute per IP.
+      security: []
+      parameters:
+        - name: list_version
+          in: query
+          required: false
+          description: Version number of an older list. Leave it empty for the current list.
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: One version of the list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    description: The `subprocessor_list` shape of `data_protection.schema.json`.
+                    required: [list_version, published_at, subprocessors]
+        "422":
+          description: The version does not exist or no list is published yet. The `exc_type` value is `SubprocessorListError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           $ref: "#/components/responses/IstekSiniri"
 

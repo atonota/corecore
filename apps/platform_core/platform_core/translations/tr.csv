@@ -1722,6 +1722,21 @@ Enter a valid exception date.,Geçerli bir istisna tarihi girin.,platform_core.s
 Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,{0} alanında bir sözcük Latin harfleriyle Kiril ya da Yunan harflerini karıştırıyor.,platform_core.identity
 Another user of this site has a name that looks the same.,Bu sitede adı aynı görünen başka bir kullanıcı var.,platform_core.identity
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
+Choose a valid country.,Geçerli bir ülke seçin.,platform_core.privacy
+No data protection rule is recorded for this country.,Bu ülke için kayıtlı bir veri koruma kuralı yok.,platform_core.privacy
+The law of this country asks that personal data is first stored in the country.,Bu ülkenin yasası kişisel verinin önce bu ülkede saklanmasını ister.,platform_core.privacy
+The sub-processor entry has unknown fields.,Alt işleyen kaydında bilinmeyen alanlar var.,platform_core.privacy
+The sub-processor entry is not valid.,Alt işleyen kaydı geçerli değil.,platform_core.privacy
+Enter the name of the sub-processor.,Alt işleyenin adını girin.,platform_core.privacy
+No sub-processor list is published.,Yayımlanmış bir alt işleyen listesi yok.,platform_core.privacy
+This sub-processor list version does not exist.,Alt işleyen listesinin bu sürümü yok.,platform_core.privacy
+This sub-processor is already on the list.,Bu alt işleyen listede zaten var.,platform_core.privacy
+A published sub-processor list cannot be changed.,Yayımlanmış alt işleyen listesi değiştirilemez.,platform_core.privacy
+A published sub-processor list cannot be deleted.,Yayımlanmış alt işleyen listesi silinemez.,platform_core.privacy
+PLT Subprocessor List,Alt İşleyen Listesi,
+List Version,Liste Sürümü,PLT Subprocessor List
+Published At,Yayım Zamanı,PLT Subprocessor List
+Sub-processors,Alt İşleyenler,PLT Subprocessor List
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
 Locale,Dil Etiketi,PLT AI Prompt Template

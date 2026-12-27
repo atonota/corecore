@@ -229,6 +229,10 @@ EXPECTED = {
     # a bearer credential, so Frappe sees a guest. The panel user decides on their own proposals.
     "platform_core.api.ai.mcp": PUBLIC,
     "platform_core.api.ai.mcp_resource_metadata": PUBLIC,
+    # CC-P338: public data protection rule and sub-processor list. The sign-up screen and the
+    # legal text pages read them before and after sign-in. They name no person and never write.
+    "platform_core.api.data_protection.country_rule": PUBLIC,
+    "platform_core.api.data_protection.subprocessors": PUBLIC,
     # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
     "platform_core.api.observability.collect_rum": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
