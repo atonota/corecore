@@ -135,6 +135,8 @@ class _TrialCache:
 		self.lost_write: str | None = None
 		# Reading a set whose key has this marker fails.
 		self.failed_read: str | None = None
+		# A value whose key has this marker cannot be read, like during a short connection failure.
+		self.unreadable_value: str | None = None
 		# Called with the raw key before each write. A test uses it to run another request in between.
 		self.before_write = None
 
@@ -156,9 +158,16 @@ class _TrialCache:
 
 	def get_value(self, raw_key: str, *, use_local_cache: bool = True, **_unused: object):
 		scoped = self.make_key(raw_key)
+		if self.unreadable_value is not None and self.unreadable_value in raw_key:
+			return None
 		if not use_local_cache or scoped not in self.request_copies:
 			self.request_copies[scoped] = copy.deepcopy(self.entries.get(scoped))
 		return copy.deepcopy(self.request_copies[scoped])
+
+	def get(self, scoped: str) -> object:
+		if self.unreadable_value is not None and self.unreadable_value in scoped:
+			raise ConnectionError(scoped)
+		return copy.deepcopy(self.entries.get(scoped))
 
 	def delete_value(self, raw_key: str) -> None:
 		scoped = self.make_key(raw_key)
@@ -628,6 +637,12 @@ class _TenantImpersonationTrialSite:
 					continue
 		return found
 
+	def commit_activity(self) -> None:
+		self._committed_activity = dict(self.tables["Activity Log"])
+
+	def rollback_activity(self) -> None:
+		self.tables["Activity Log"] = dict(getattr(self, "_committed_activity", {}))
+
 	def run(
 		self,
 		callback,
@@ -1012,6 +1027,7 @@ class _TenantImpersonationTrialSite:
 			frappe_mod.local.session_obj.set_impersonated(current_user)
 
 		def delete_session(target_sid: str, user: str | None = None, reason: str | None = None) -> None:
+			site.commit_activity()
 			site.active_sessions.pop(target_sid, None)
 			site.deleted_sessions.append((target_sid, reason))
 
@@ -1173,8 +1189,8 @@ class _TenantImpersonationTrialSite:
 				set_value=db_set_value,
 				get_all=db_get_all,
 				count=lambda dt, *_a, **_k: len(site.tables.get(dt, {})),
-				commit=lambda: None,
-				rollback=lambda: None,
+				commit=site.commit_activity,
+				rollback=site.rollback_activity,
 			),
 			PermissionError=TenantPermissionError,
 			AuthenticationError=TenantAuthenticationError,
@@ -2088,6 +2104,61 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 		self.assertNotIn(impersonated_sid, tenant.active_sessions)
 		self.assertEqual(self._revoke(tenant, member_sid)["ended_sessions"], 0)
 
+	def _failed_revoke(self, tenant, member_sid: str, error: type[Exception]) -> None:
+		"""Revoke with a failing request. Frappe then rolls the database back."""
+		with self.assertRaises(error):
+			self._revoke(tenant, member_sid)
+		tenant.rollback_activity()
+
+	def _recorded_revokes(self, tenant) -> list[str]:
+		payloads = [
+			json.loads(row.content)
+			for row in tenant.tables["Activity Log"].values()
+			if "impersonation_consent_revoked" in str(row.content)
+		]
+		return sorted(payload["consent_id"] for payload in payloads)
+
+	def test_every_revoke_is_recorded_once_even_if_the_first_request_failed(self) -> None:
+		tenant, _consent, record_name, member_sid, _impersonated_sid = self._switched_tenant("race-g.example.test")
+		second = tenant.call_rpc(
+			"platform_core.api.auth.grant_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name, "expires_in": 600},
+		)
+		tenant.commit_activity()
+		tenant.cache.lost_write = f":consent:{second['consent_id']}"
+		self._failed_revoke(tenant, member_sid, PermissionError)
+		self.assertEqual(len(self._recorded_revokes(tenant)), 1)
+		tenant.cache.lost_write = None
+		revoked = self._revoke(tenant, member_sid)["revoked_consents"]
+		self.assertEqual(len(revoked), 2)
+		self._revoke(tenant, member_sid)
+		self.assertEqual(self._recorded_revokes(tenant), sorted(revoked))
+
+	def test_a_revoke_is_recorded_after_its_sessions_could_not_be_listed(self) -> None:
+		tenant, _consent, _record, member_sid, _impersonated_sid = self._switched_tenant("race-h.example.test")
+		tenant.commit_activity()
+		tenant.cache.failed_read = ":sids_set:"
+		self._failed_revoke(tenant, member_sid, ConnectionError)
+		self.assertEqual(self._recorded_revokes(tenant), [])
+		tenant.cache.failed_read = None
+		self.assertEqual(self._recorded_revokes(tenant), [])
+		revoked = self._revoke(tenant, member_sid)["revoked_consents"]
+		self.assertEqual(self._recorded_revokes(tenant), revoked)
+
+	def test_revoke_all_does_not_skip_a_consent_it_could_not_read(self) -> None:
+		tenant, _consent, record_name, member_sid, _impersonated_sid = self._switched_tenant("race-i.example.test")
+		second = tenant.call_rpc(
+			"platform_core.api.auth.grant_impersonation_consent",
+			sid=member_sid,
+			payload={"support_session": record_name, "expires_in": 600},
+		)
+		tenant.cache.unreadable_value = f":consent:{second['consent_id']}"
+		with self.assertRaises(ConnectionError):
+			self._revoke(tenant, member_sid)
+		tenant.cache.unreadable_value = None
+		self.assertIn(second["consent_id"], self._revoke(tenant, member_sid)["revoked_consents"])
+
 	def test_the_index_of_a_consent_lives_as_long_as_the_longest_consent(self) -> None:
 		module = importlib.import_module("platform_core.identity.impersonation")
 		self.assertGreaterEqual(module.REVOKED_TOMBSTONE_SECONDS, module.MAX_CONSENT_SECONDS)
@@ -2356,6 +2427,9 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 
 			def get_impersonation_binding(self, sid: str):
 				return self.impersonation_bindings.get(sid)
+
+			def persist_records(self) -> None:
+				pass
 
 			def list_impersonation_sids_for_consent(self, consent_id: str) -> tuple[str, ...]:
 				return tuple(
