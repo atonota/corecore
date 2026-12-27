@@ -488,8 +488,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "d1a969957ad2b201915a947a4bb21a89760dadd3e366dd3528c64e3d9cde7299",
-      "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+      "sha256": "c6c3b6e6cafc112d5a89fe16c94a2aa74c17f8c40bde52b8e66a84cfbbb3687a",
+      "reviewNote": "27 Aralık 2026, CC-P286: api/mobile.py içine v1_language_pack ucu eklendi ve hooks.py içinde website_user_allowed_methods listesine yazıldı. Uç kurulum ve oturum yetkisini endpoint_response üzerinden denetler. Yeni Semgrep bulgusu yoktur.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

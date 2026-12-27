@@ -1067,6 +1067,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.mobile.v1_language_pack",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/mobile.py",
+      "owner_team": "platform-core-mobil",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.mobile.v1_list_installations",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/mobile.py",

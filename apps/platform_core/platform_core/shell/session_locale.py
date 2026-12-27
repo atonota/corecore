@@ -39,6 +39,14 @@ from zoneinfo import ZoneInfo
 
 import frappe
 
+from platform_core.collation import (
+	ALPHABET_RANKS,
+	DOTTED_I_CASE,
+	SEARCH_CASE_RULES,
+	TURKISH_ALPHABET,
+	TURKISH_CIRCUMFLEX,
+	TURKISH_LETTER_RANK,
+)
 from platform_core.market_gate import open_markets
 from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
@@ -88,17 +96,7 @@ SOURCE_LANGUAGE = "en"
 # A translation key such as "platform_core.label.due_date". A readable title has spaces or capitals.
 TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
-# Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
-DOTTED_I_CASE = {"İ": "i", "I": "\u0131"}
-SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
-TURKISH_ALPHABET = "0123456789abcçdefgğh\u0131ijklmnoöpqrsştuüvwxyz"
-TURKISH_LETTER_RANK = {letter: rank for rank, letter in enumerate(TURKISH_ALPHABET)}
-TURKISH_CIRCUMFLEX = str.maketrans({"â": "a", "î": "i", "û": "u"})
-ALPHABET_RANKS = {
-	"tr": TURKISH_LETTER_RANK,
-	"az": {letter: rank for rank, letter in enumerate("0123456789abcçdeəfgğhx\u0131ijkqlmnoöprsştuüvyz")},
-	"sv": {letter: rank for rank, letter in enumerate("0123456789abcdefghijklmnopqrstuvwxyzåäö")},
-}
+# Shared collation tables live in platform_core.collation so mobile and shell sort rules stay aligned.
 DEFAULT_DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
 DEFAULT_DISTRICT_CATALOGUE_APP = "tr_localization"
 ADDRESS_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
