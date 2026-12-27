@@ -92,7 +92,8 @@ class TestCCP334(harness.LocaleSandbox):
 		)
 
 		self.assertEqual(locale["language_tag"], "en-GB")
-		self.assertEqual(locale["formats"]["locale"], "en-GB")
+		# The texts are English. The dates and numbers of the user stay French.
+		self.assertEqual(locale["formats"]["locale"], "fr-FR")
 
 	def test_a_closed_language_shows_no_text_of_its_catalogue(self):
 		"""The draft catalogue stays in the app. A label never comes from it."""

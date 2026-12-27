@@ -467,7 +467,7 @@ Bir dil yalnız açıksa sayılır. Bu kural her katmanda geçerlidir. Açık di
 
 - `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
 - Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
-- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `en-US` için tarih `mm/dd/yyyy`, kağıt boyutu `Letter` olur.
+- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `en-US` için tarih `mm/dd/yyyy`, kağıt boyutu `Letter` olur. Kullanıcı kapalı bir dil seçmişse biçimler o dilin bölgesinden gelir. Örneğin Almanca seçmiş kullanıcı metni İngilizce, sayıyı `1.234,56` görür.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 

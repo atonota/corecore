@@ -45,12 +45,27 @@ class TestRequestLanguage(IntegrationTestCase):
 		payload = get_bootstrap(frappe.session.user)
 		self.assertEqual(payload["user"]["language"], "tr")
 		self.assertEqual(payload["locale"]["language_tag"], "tr")
+		self.assertEqual(payload["locale"]["formats"]["locale"], "de-DE")
 		self.assertEqual(payload["formatting"]["number_format"], frappe.locale.get_number_format("tr").string)
 
 	def test_closed_user_and_company_languages_give_english(self):
 		self.choose("de", "fr")
 		self.assertEqual(frappe.local.lang, "en-GB")
 		self.assertEqual(frappe._("Western Asia"), "Western Asia")
+
+	def test_closed_language_keeps_its_date_and_number_formats(self):
+		for user_language, company_language, expected in (
+			("de", "en", "de-DE"),
+			("de-CH", "tr", "de-CH"),
+			(None, "fr", "fr-FR"),
+			("en-US", "de", "en-US"),
+			("tr", "de", "tr-TR"),
+			("pl", "tr", "tr-TR"),
+		):
+			with self.subTest(user=user_language, company=company_language):
+				self.choose(user_language, company_language)
+				formats = get_bootstrap(frappe.session.user)["locale"]["formats"]
+				self.assertEqual(formats["locale"], expected)
 
 	def test_open_language_stays_as_frappe_chose_it(self):
 		for language in ("en", "tr", "en-US"):

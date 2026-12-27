@@ -50,6 +50,7 @@ import frappe
 from platform_core.locale_chain import (
 	DEFAULT_LANGUAGE_TAG,
 	fallback_chain,
+	is_open_language,
 	parse_language_tag,
 	resolve_locale_chain,
 	unicode_keywords,
@@ -1368,7 +1369,7 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 		"fallback_chain": list(chain.fallback_chain),
-		"formats": regional_formats(language_tag),
+		"formats": regional_formats(formats_tag(user, language_tag)),
 	}
 
 
@@ -1384,6 +1385,23 @@ def locale_format_table() -> tuple[Mapping[str, str], Mapping[str, Mapping[str, 
 	"""Default locale of each language and the formats of each locale, as in contracts/locales.json."""
 	table = json.loads(LOCALE_FORMATS_FILE.read_text(encoding="utf-8"))
 	return dict(table["language_defaults"]), {tag: dict(row) for tag, row in table["locales"].items()}
+
+
+def formats_tag(user: str, language_tag: str) -> str:
+	"""Tag that gives the regional formats: the interface language, or a closed stored language.
+
+	A user or a company may have stored German before it closed (D-19). The texts then come from an
+	open language. The dates and numbers stay German, so 1.234,56 never turns into 1,234.56.
+	"""
+	language_defaults, _locales = locale_format_table()
+	for stored in (
+		frappe.db.get_value("User", user, "language"),
+		frappe.db.get_single_value("System Settings", "language"),
+	):
+		if parsed := parse_language_tag(stored):
+			keeps_formats = not is_open_language(parsed[0]) and parsed[1] in language_defaults
+			return parsed[0] if keeps_formats else language_tag
+	return language_tag
 
 
 def regional_formats(language_tag) -> dict[str, str]:
