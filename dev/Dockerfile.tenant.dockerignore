@@ -18,6 +18,7 @@
 !contracts/billing_identity.schema.json
 !contracts/locales.json
 !contracts/currencies.json
+!contracts/critical_messages.json
 !contracts/terms_acceptance.schema.json
 !contracts/platform_core-ai.openapi.yaml
 !contracts/platform_core-identity.openapi.yaml

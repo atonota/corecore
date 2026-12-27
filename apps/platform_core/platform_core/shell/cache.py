@@ -17,7 +17,8 @@ _BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
 _BOOTSTRAP_GENERATION_SECONDS = 600
 _BOOTSTRAP_NAMESPACE = "platform_core:shell:bootstrap:"
 # Raise the version when the response shape changes. v3 added the tenant brand (G-63).
-BOOTSTRAP_KEY_PREFIX = f"{_BOOTSTRAP_NAMESPACE}v3:"
+# v4 added the tenant's own terms (CC-P304).
+BOOTSTRAP_KEY_PREFIX = f"{_BOOTSTRAP_NAMESPACE}v4:"
 # Redis SCAN patterns treat these characters as wildcards. A user name may contain them.
 GLOB_CHARACTERS = re.compile(r"([\\*?\[\]])")
 # Keys that one SCAN step reads. SCAN never blocks Redis the way KEYS does (AJA-3292).

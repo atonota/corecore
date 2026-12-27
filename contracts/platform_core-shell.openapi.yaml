@@ -615,6 +615,17 @@
                       "logo_url": "/files/tenant-logo.png",
                       "primary_color": "#0a7d5a"
                     },
+                    "terms": {
+                      "language": "tr",
+                      "version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "overrides": [
+                        {
+                          "source_text": "Customer",
+                          "context": null,
+                          "translated_text": "Hasta"
+                        }
+                      ]
+                    },
                     "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                     "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                   }
@@ -1809,7 +1820,8 @@
           "perm_version",
           "formatting",
           "languages",
-          "branding"
+          "branding",
+          "terms"
         ],
         "properties": {
           "user": {
@@ -1860,6 +1872,9 @@
           },
           "branding": {
             "$ref": "#/components/schemas/Branding"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms"
           },
           "truncated": {
             "type": "boolean",
@@ -2594,6 +2609,62 @@
             "default": null,
             "pattern": "^#[0-9a-f]{6}$",
             "description": "Primary color as lower-case #rrggbb. The panel checks its contrast before use. Null when no color is defined."
+          }
+        }
+      },
+      "Terms": {
+        "type": "object",
+        "description": "The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object.",
+        "additionalProperties": false,
+        "required": [
+          "language",
+          "version",
+          "overrides"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "Language code of the terms. It matches user.language of the same response."
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs."
+          },
+          "overrides": {
+            "type": "array",
+            "maxItems": 400,
+            "description": "The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself.",
+            "items": {
+              "$ref": "#/components/schemas/TermOverride"
+            }
+          }
+        }
+      },
+      "TermOverride": {
+        "type": "object",
+        "description": "One tenant text that replaces the product text of one source text.",
+        "additionalProperties": false,
+        "required": [
+          "source_text",
+          "context",
+          "translated_text"
+        ],
+        "properties": {
+          "source_text": {
+            "type": "string",
+            "description": "The English source text of the product, such as Customer. Frappe uses it as the key."
+          },
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Frappe translation context. Null means the term replaces the text in every context."
+          },
+          "translated_text": {
+            "type": "string",
+            "description": "The tenant's text, such as Hasta."
           }
         }
       },

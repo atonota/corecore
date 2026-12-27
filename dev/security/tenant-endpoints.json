@@ -625,6 +625,33 @@
       "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.customization.list_term_overrides",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P304 tenant terms; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.set_term_override",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P304 tenant terms; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.remove_term_override",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P304 tenant terms; no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.customization.set_field_property",
       "methods": [
         "POST"

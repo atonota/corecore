@@ -453,6 +453,10 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.list_workspaces",
 	"platform_core.api.customization.set_workspace_layout",
 	"platform_core.api.customization.reset_workspace_layout",
+	# CC-P304: the tenant's own terms. Same two roles.
+	"platform_core.api.customization.list_term_overrides",
+	"platform_core.api.customization.set_term_override",
+	"platform_core.api.customization.remove_term_override",
 	# G-149: the web-vitals beacon. It names no person.
 	"platform_core.api.observability.collect_rum",
 	# CC-25: per-company response-time summary. Refuses everyone but the two manager roles.
@@ -720,6 +724,8 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 	},
 	"Translation": {
+		# CC-P304: a critical message keeps its text on every path.
+		"validate": ["platform_core.access.term_overrides.guard_translation"],
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},

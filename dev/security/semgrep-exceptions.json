@@ -572,6 +572,24 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/term_overrides.py",
+          "line": 184,
+          "reason": "Saves one Translation record after require_manager, the critical message check and the text checks; Tenant Admin has no Translation permission, and guard_translation runs on save (CC-P304)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/term_overrides.py",
+          "line": 188,
+          "reason": "Deletes a duplicate Translation record with the same language, source text and context as the record saved above, after require_manager (CC-P304)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/term_overrides.py",
+          "line": 205,
+          "reason": "Deletes the Translation records of one language, source text and context after require_manager and the text checks (CC-P304)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/upload_scan.py",
           "line": 218,
           "reason": "CC-P354 FrappeIncidentLog.record_infected. Only the scanned panel upload calls it after the access and content checks and an infected scan answer. It is never an endpoint. The DocType grants no create right, and its controller allows create only with the scan flag."
@@ -677,6 +695,24 @@
           "path": "apps/platform_core/platform_core/api/customization.py",
           "line": 42,
           "reason": "Calls workspace_layout.reset_workspace_layout; _require_open_page runs require_manager first and refuses developer mode, private workspaces and workspaces of the operator."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/customization.py",
+          "line": 48,
+          "reason": "Calls term_overrides.list_term_overrides, whose first step require_manager allows only System Manager, Administrator and Tenant Admin; the language must be enabled and at most 200 records are read (CC-P304)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/customization.py",
+          "line": 54,
+          "reason": "Calls term_overrides.set_term_override, whose first step require_manager allows only System Manager, Administrator and Tenant Admin; a critical message of contracts/critical_messages.json is refused with 422 before the write (CC-P304)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/customization.py",
+          "line": 65,
+          "reason": "Calls term_overrides.remove_term_override, whose first step require_manager allows only System Manager, Administrator and Tenant Admin; only Translation records of the given key are deleted (CC-P304)."
         },
         {
           "rule": "frappe-missing-permission",
@@ -1015,6 +1051,7 @@
         "apps/platform_core/platform_core/access/service_keys.py",
         "apps/platform_core/platform_core/access/subject.py",
         "apps/platform_core/platform_core/access/tenant_admin.py",
+        "apps/platform_core/platform_core/access/term_overrides.py",
         "apps/platform_core/platform_core/access/upload_scan.py",
         "apps/platform_core/platform_core/access/workspace_layout.py",
         "apps/platform_core/platform_core/api/access.py",

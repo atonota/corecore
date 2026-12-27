@@ -229,7 +229,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		),
 		"platform_core.shell.cache": _build_module(
 			"platform_core.shell.cache",
-			BOOTSTRAP_KEY_PREFIX="platform_core:shell:bootstrap:v3:",
+			BOOTSTRAP_KEY_PREFIX="platform_core:shell:bootstrap:v4:",
 			forget_user_bootstrap=lambda user: None,
 			permission_version=lambda: "cc164-perm-v1",
 		),

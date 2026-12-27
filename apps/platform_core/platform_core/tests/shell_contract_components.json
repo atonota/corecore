@@ -760,6 +760,62 @@
       }
     }
   },
+  "Terms": {
+    "type": "object",
+    "description": "The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object.",
+    "additionalProperties": false,
+    "required": [
+      "language",
+      "version",
+      "overrides"
+    ],
+    "properties": {
+      "language": {
+        "type": "string",
+        "description": "Language code of the terms. It matches user.language of the same response."
+      },
+      "version": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs."
+      },
+      "overrides": {
+        "type": "array",
+        "maxItems": 400,
+        "description": "The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself.",
+        "items": {
+          "$ref": "#/components/schemas/TermOverride"
+        }
+      }
+    }
+  },
+  "TermOverride": {
+    "type": "object",
+    "description": "One tenant text that replaces the product text of one source text.",
+    "additionalProperties": false,
+    "required": [
+      "source_text",
+      "context",
+      "translated_text"
+    ],
+    "properties": {
+      "source_text": {
+        "type": "string",
+        "description": "The English source text of the product, such as Customer. Frappe uses it as the key."
+      },
+      "context": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Frappe translation context. Null means the term replaces the text in every context."
+      },
+      "translated_text": {
+        "type": "string",
+        "description": "The tenant's text, such as Hasta."
+      }
+    }
+  },
   "Locale": {
     "type": "object",
     "description": "Language, region, time zone, currency, billing country, measurement system, text direction, trend colours, display density and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
@@ -864,7 +920,7 @@
           "imperial"
         ],
         "default": "metric",
-        "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric."
+        "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric. The SDK type platform_core.sdk.quantity.Quantity shows stored quantities with the display profile of this system from contracts/units.json. A country can replace the profile, such as miles with kilograms in GB. The stored entered value never changes."
       },
       "text_direction": {
         "type": "string",
