@@ -18,6 +18,8 @@ before_request = [
 	"platform_core.net.site_routing.pin_request_site",
 	# CC-P196: keep the edge's X-Request-Id for logs, error tracking and outbound calls.
 	"platform_core.observability.request_id.remember_request_id",
+	# D-19: a closed language never reaches the texts, formats or errors of the later hooks.
+	"platform_core.request_language.keep_open_language",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -50,6 +52,8 @@ auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
+	# D-19: the language check again, after a credential hook named the user.
+	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
 	"platform_core.identity.support_session.check_request",
 	# CC-176: a listed service account runs only the allowlisted operations of its own site.

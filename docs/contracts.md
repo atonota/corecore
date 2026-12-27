@@ -372,6 +372,7 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
 - Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
+- Frappe kapalı bir dil bulabilir. Bu durumda sunucu isteğin dilini yedek dil zincirinden seçer. Bu kural `platform_core/request_language.py` dosyasındadır. Böylece yanıtın bütün metinleri ve biçimleri tek dilde olur.
 - Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
 - Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.

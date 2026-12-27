@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: MIT
+"""A user who picked a language before it closed gets one language on the whole answer (D-19)."""
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from platform_core.config.market_languages import CLOSED_KEY, MarketLanguageSetup
+from platform_core.request_language import keep_open_language
+from platform_core.shell.bootstrap import get_bootstrap
+from platform_core.shell.cache import bump_permission_version
+
+
+class TestRequestLanguage(IntegrationTestCase):
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
+		user = frappe.session.user
+		self.addCleanup(
+			frappe.db.set_value, "User", user, "language", frappe.db.get_value("User", user, "language")
+		)
+		self.addCleanup(
+			frappe.db.set_single_value,
+			"System Settings",
+			"language",
+			frappe.db.get_single_value("System Settings", "language"),
+		)
+
+	def choose(self, user_language, company_language):
+		frappe.db.set_value("User", frappe.session.user, "language", user_language)
+		frappe.db.set_single_value("System Settings", "language", company_language)
+		# Frappe starts the request with the stored language.
+		frappe.local.lang = user_language
+		keep_open_language()
+		bump_permission_version()
+
+	def test_closed_language_gives_one_company_language_everywhere(self):
+		self.choose("de", "tr")
+		self.assertEqual(frappe.local.lang, "tr")
+		self.assertEqual(frappe._("Western Asia"), "Batı Asya")  # noqa: RUF001
+		payload = get_bootstrap(frappe.session.user)
+		self.assertEqual(payload["user"]["language"], "tr")
+		self.assertEqual(payload["locale"]["language_tag"], "tr")
+		self.assertEqual(payload["formatting"]["number_format"], frappe.locale.get_number_format("tr").string)
+
+	def test_closed_user_and_company_languages_give_english(self):
+		self.choose("de", "fr")
+		self.assertEqual(frappe.local.lang, "en-GB")
+		self.assertEqual(frappe._("Western Asia"), "Western Asia")
+
+	def test_open_language_stays_as_frappe_chose_it(self):
+		for language in ("en", "tr", "en-US"):
+			with self.subTest(language=language):
+				frappe.local.lang = language
+				keep_open_language()
+				self.assertEqual(frappe.local.lang, language)
+
+	def test_hook_runs_before_texts_and_after_credentials(self):
+		hook = "platform_core.request_language.keep_open_language"
+		before = frappe.get_hooks("before_request")
+		self.assertLess(
+			before.index(hook), before.index("platform_core.identity.login_policy.before_request")
+		)
+		auth = frappe.get_hooks("auth_hooks")
+		self.assertGreater(auth.index(hook), auth.index("platform_core.ai.oauth.authenticate_request"))
+
+	def test_closed_records_are_disabled_once_and_a_user_can_still_be_saved(self):
+		previous = {
+			row.name: row.enabled for row in frappe.get_all("Language", fields=["name", "enabled"], limit=0)
+		}
+		self.addCleanup(self.restore_languages, previous)
+		self.addCleanup(frappe.db.set_default, CLOSED_KEY, frappe.db.get_default(CLOSED_KEY))
+		frappe.db.set_default(CLOSED_KEY, None)
+		frappe.db.set_value("Language", ["name", "in", ["de", "fr"]], "enabled", 1)
+		closed = MarketLanguageSetup().close_once()
+		self.assertLessEqual({"de", "fr"}, set(closed))
+		enabled = frappe.get_all("Language", filters={"enabled": 1}, pluck="name", limit=0)
+		self.assertEqual({code.partition("-")[0] for code in enabled}, {"en", "tr"})
+		self.assertEqual(set(previous) - set(frappe.get_all("Language", pluck="name", limit=0)), set())
+		# An administrator's later choice stays.
+		frappe.db.set_value("Language", "de", "enabled", 1)
+		self.assertEqual(MarketLanguageSetup().close_once(), [])
+		self.assertTrue(frappe.db.get_value("Language", "de", "enabled"))
+		frappe.db.set_value("Language", "de", "enabled", 0)
+		user = frappe.get_doc("User", "Guest")
+		user.language = "de"
+		user.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("User", "Guest", "language"), "de")
+
+	@staticmethod
+	def restore_languages(previous):
+		for name, enabled in previous.items():
+			frappe.db.set_value("Language", name, "enabled", enabled)

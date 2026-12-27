@@ -57,6 +57,8 @@ BASE_LANGUAGE_NAMES = {
 LANGUAGE_FORMAT_FIELDS = ("date_format", "time_format", "number_format", "first_day_of_the_week")
 # Site default written after the first run. It keeps an administrator's later choices.
 OPENED_KEY = "plt_market_languages_opened"
+# Site default written after the closed languages were disabled once (D-19).
+CLOSED_KEY = "plt_closed_languages_disabled"
 
 
 class MarketLanguageSetup:
@@ -83,6 +85,25 @@ class MarketLanguageSetup:
 			self._site.db.set_default(OPENED_KEY, "1")
 		return changed
 
+	def close_once(self) -> list[str]:
+		"""Disable the records of every closed language once per site (D-19). Nothing is deleted.
+
+		An earlier release enabled them and Frappe ships some enabled, so the native language
+		lists still offered them. A user's stored language stays as it is.
+		"""
+		if self._site.db.get_default(CLOSED_KEY):
+			return []
+		enabled = self._site.get_all("Language", filters={"enabled": 1}, pluck="name")
+		closed = sorted(code for code in enabled if not is_open_language(code))
+		for code in closed:
+			record = self._site.get_doc("Language", code)
+			record.enabled = 0
+			# A save runs Language.on_update, which clears the language caches.
+			# ignore-permissions: install and migrate step, not a request path; turns off a closed Language record.
+			record.save(ignore_permissions=True)
+		self._site.db.set_default(CLOSED_KEY, "1")
+		return closed
+
 	def _write(self, code: str, values: Mapping[str, str], *, enable: bool) -> bool:
 		site = self._site
 		if not site.db.exists("Language", code):
@@ -106,4 +127,6 @@ class MarketLanguageSetup:
 
 def ensure(*_args) -> None:
 	"""Hook entry for after_install and after_migrate."""
-	MarketLanguageSetup().ensure()
+	setup = MarketLanguageSetup()
+	setup.ensure()
+	setup.close_once()

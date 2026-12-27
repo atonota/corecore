@@ -2745,7 +2745,7 @@
             "type": "string",
             "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-u(-[a-z0-9][a-z](-[a-z0-9]{3,8})+)+)?$",
             "default": "en-GB",
-            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. The session layer counts only when its language is in open_languages of contracts/locales.json. A closed session language is skipped and the next layer is used. Accept-Language is never read for a signed-in user."
+            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. A language counts only when it is in open_languages of contracts/locales.json. A closed language is skipped in every layer and the next layer is used. Accept-Language is never read for a signed-in user."
           },
           "language": {
             "type": "string",

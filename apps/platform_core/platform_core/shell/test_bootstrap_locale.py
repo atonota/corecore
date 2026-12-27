@@ -95,6 +95,9 @@ class TestBootstrapLocale(IntegrationTestCase):
 		self.addCleanup(_clear_language_caches)
 		self.addCleanup(frappe.db.set_value, "Language", DISABLED_SAMPLE, "enabled", previous_enabled)
 		frappe.db.set_value("Language", DISABLED_SAMPLE, "enabled", 0)
+		closed_enabled = frappe.db.get_value("Language", CLOSED_SAMPLE, "enabled")
+		self.addCleanup(frappe.db.set_value, "Language", CLOSED_SAMPLE, "enabled", closed_enabled)
+		frappe.db.set_value("Language", CLOSED_SAMPLE, "enabled", 1)
 		_clear_language_caches()
 		languages = get_bootstrap(frappe.session.user)["languages"]
 		enabled = frappe.get_all("Language", fields=["name", "language_name"], filters={"enabled": 1})
@@ -106,8 +109,7 @@ class TestBootstrapLocale(IntegrationTestCase):
 		)
 		codes = [row["code"] for row in languages]
 		self.assertNotIn(DISABLED_SAMPLE, codes)
-		# Frappe ships an enabled German record. The panel must not offer it.
-		self.assertTrue(frappe.db.get_value("Language", CLOSED_SAMPLE, "enabled"))
+		# An enabled record of a closed language is not offered either.
 		self.assertNotIn(CLOSED_SAMPLE, codes)
 		self.assertIn("tr", codes)
 		self.assertIn("en", codes)

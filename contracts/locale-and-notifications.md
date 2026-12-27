@@ -28,7 +28,7 @@ Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Aç�
 - `translated_languages` listesi tam çevrilmiş dilleri yazar. Bugün bu diller `en` ve `tr` dilleridir.
 - Kullanıcı daha önce kapalı bir dil seçmiş olabilir. Bu kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür. Kullanıcı hata almaz.
 - Kapalı dillerin çeviri taslakları ve bölge biçimleri silinmez. Kullanıcı bu taslakları görmez.
-- Kullanıcının kayıtlı dili kendiliğinden değişmez. Yönetici `retire_language` komutuyla kayıtları şirketin diline taşıyabilir.
+- Kullanıcının kayıtlı dili kendiliğinden değişmez. Sunucu, kapalı dillerin “Language” kayıtlarını her sitede bir kez devre dışı yapar. Yönetici `retire_language` komutuyla kayıtları şirketin diline taşıyabilir.
 
 Dil kodu iki küçük harftir. Örneğin `tr` bir dil kodudur. Bölge eki isteğe bağlıdır. Örneğin `en-GB` geçerli bir yazımdır.
 

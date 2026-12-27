@@ -351,7 +351,8 @@ class TestKeycloakSignIn(FrappeAPITestCase):
 	def test_token_locale_outside_enabled_languages_is_not_written(self):
 		self.assertIsNone(self._language_after_sign_in("zz"))
 		self.assertIsNone(self._language_after_sign_in(["tr"]))
-		disabled = "de"
+		# The language itself is open, so only the disabled record can refuse it.
+		disabled = "en-AU"
 		previous = frappe.db.get_value("Language", disabled, "enabled")
 		self.assertIsNotNone(previous, "The sample language record must exist.")
 		frappe.db.set_value("Language", disabled, "enabled", 0)
@@ -367,8 +368,18 @@ class TestKeycloakSignIn(FrappeAPITestCase):
 		self.assertIsNone(self._language_after_sign_in(disabled))
 
 	def test_token_locale_of_a_closed_language_is_not_written(self):
-		# Frappe ships an enabled French record. Only English and Turkish are open.
-		self.assertTrue(frappe.db.get_value("Language", "fr", "enabled"))
+		# The record is enabled. Only English and Turkish are open, so the code is still refused.
+		previous = frappe.db.get_value("Language", "fr", "enabled")
+		frappe.db.set_value("Language", "fr", "enabled", 1)
+		frappe.client_cache.delete_value("languages")
+		frappe.db.commit()
+
+		def restore():
+			frappe.db.set_value("Language", "fr", "enabled", previous)
+			frappe.client_cache.delete_value("languages")
+			frappe.db.commit()
+
+		self.addCleanup(restore)
 		self.assertIsNone(self._language_after_sign_in("fr"))
 
 	def test_sign_in_without_locale_keeps_the_language_empty(self):
