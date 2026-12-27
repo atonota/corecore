@@ -40,6 +40,7 @@ from werkzeug.exceptions import NotFound
 
 from platform_core.net.site_changes import SiteChanges
 
+from platform_core.net import tls_domain
 SITE_CONFIG = "site_config.json"
 SITE_HEADER = "X-Frappe-Site-Name"
 # A plain DNS name or a bracketed IPv6 address, each with an optional port. Nothing else.
@@ -233,3 +234,5 @@ def pin_request_site() -> None:
 		# The web server opened the default site for an unknown domain, or another site's domain.
 		raise NotFound()
 	frappe.local.request_site = site
+	if tls_domain.is_internal_path(getattr(request, "path", "")):
+		tls_domain.respond_for_request(request, frappe.local.sites_path)

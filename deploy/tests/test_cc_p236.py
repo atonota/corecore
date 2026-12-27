@@ -211,7 +211,7 @@ class CcP236DisclosureAndDependabotTests(unittest.TestCase):
 
         for template_name in ("site.caddy.template", "site.tenantless.caddy.template"):
             template_text = (COMPOSE / template_name).read_text(encoding="utf-8")
-            host_blocks = re.findall(r"(?m)^__[A-Z_]+__ \{$", template_text)
+            host_blocks = re.findall(r"(?m)^(?:__[A-Z_]+__|https://) \{$", template_text)
             self.assertGreaterEqual(len(host_blocks), 4, template_name)
             imports = re.findall(r"(?m)^\timport security_txt __ENV__$", template_text)
             self.assertEqual(len(imports), len(host_blocks), template_name)
