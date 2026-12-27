@@ -429,11 +429,13 @@ class FrappeWebPushStore:
 		doc.expiration_time = str(expiration_time) if expiration_time is not None else ""
 		doc.enabled = 1
 		doc.last_delivery_id = ""
+		record_name = subscription_key
 		try:
 			# ignore-permissions: session user and site company membership are verified first; the DocType grants no direct create permission.
-			doc.insert(
-				set_name=subscription_key, ignore_permissions=True
-			)  # nosemgrep: frappe-ignore-permissions
+			doc.insert(  # nosemgrep: frappe-ignore-permissions
+				set_name=record_name,
+				ignore_permissions=True,
+			)
 		except frappe.DuplicateEntryError:
 			raced = self.find_by_key(subscription_key)
 			if raced is None or raced.user != user:

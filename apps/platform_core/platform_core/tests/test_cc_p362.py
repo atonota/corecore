@@ -17,6 +17,7 @@ web push provider (`FakeWebPushProvider`). No request leaves the process.
 
 from __future__ import annotations
 
+import base64
 import csv
 import html
 import importlib
@@ -36,10 +37,12 @@ if str(APP_ROOT) not in sys.path:
 TRANSLATION_CSV = APP_ROOT / "platform_core" / "translations" / "tr.csv"
 SAMPLE_ENDPOINT = "https://push.cc-p362.example.test/v1/subscriptions/browser-1"
 SECOND_ENDPOINT = "https://push.cc-p362.example.test/v1/subscriptions/browser-2"
-SAMPLE_P256DH = "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U"
-SAMPLE_AUTH = "tBHItJI5svbpez7KI4CCXg"
+SAMPLE_P256DH = (
+	base64.urlsafe_b64encode(b"\x04" + b"cc-p362-p256dh-public" * 3 + b"1").decode("ascii").rstrip("=")
+)
+SAMPLE_AUTH = base64.urlsafe_b64encode(b"cc-p362-auth-16b").decode("ascii").rstrip("=")
 SAMPLE_VAPID_PUBLIC_KEY = (
-	"BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+	base64.urlsafe_b64encode(b"\x04" + b"cc-p362-vapid-public-" * 3 + b"1").decode("ascii").rstrip("=")
 )
 SAMPLE_DUE_DATE = date(2026, 12, 27)
 PRESS_BASE = "https://press.cc-p362.example.test"
@@ -499,7 +502,7 @@ class TestCCP362WebPushEndpointsAndDelivery(unittest.TestCase):
 
 		delivery = self.modules.notification_email.deliver_notification(
 			recipient=self.MEMBER,
-			event_key="cc-p362-default-off",
+			event_key="p362-off",
 			event_type="assignment",
 			notification=self.modules.notification_email.TASK_ASSIGNED,
 			args={"title": "Onay Bekleyen Belge", "due_date": SAMPLE_DUE_DATE},
@@ -547,7 +550,7 @@ class TestCCP362WebPushEndpointsAndDelivery(unittest.TestCase):
 		# Dispatch a notification and verify it goes through the fake web push provider in Turkish.
 		delivery = self.modules.notification_email.deliver_notification(
 			recipient=self.MEMBER,
-			event_key="cc-p362-a-event-1",
+			event_key="p362-a1",
 			event_type="assignment",
 			notification=self.modules.notification_email.TASK_ASSIGNED,
 			args={"title": "Sozlesme Onayi", "due_date": SAMPLE_DUE_DATE},
@@ -601,7 +604,7 @@ class TestCCP362WebPushEndpointsAndDelivery(unittest.TestCase):
 
 		delivery = self.modules.notification_email.deliver_notification(
 			recipient=self.MEMBER,
-			event_key="cc-p362-b-after-off",
+			event_key="p362-b1",
 			event_type="assignment",
 			notification=self.modules.notification_email.TASK_ASSIGNED,
 			args={"title": "Kapatma Sonrasi", "due_date": SAMPLE_DUE_DATE},
@@ -682,7 +685,7 @@ class TestCCP362WebPushEndpointsAndDelivery(unittest.TestCase):
 		)
 		delivery = self.modules.notification_email.deliver_notification(
 			recipient=self.MEMBER,
-			event_key="cc-p362-secret-doc",
+			event_key="p362-deny",
 			event_type="assignment",
 			notification=self.modules.notification_email.TASK_ASSIGNED,
 			args={"title": "Gizli Kayit", "due_date": SAMPLE_DUE_DATE},
