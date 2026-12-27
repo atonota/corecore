@@ -47,14 +47,6 @@ from zoneinfo import ZoneInfo
 
 import frappe
 
-from platform_core.locale_chain import (
-	DEFAULT_LANGUAGE_TAG,
-	fallback_chain,
-	is_open_language,
-	parse_language_tag,
-	resolve_locale_chain,
-	unicode_keywords,
-)
 from platform_core.collation import (
 	ALPHABET_RANKS,
 	DOTTED_I_CASE,
@@ -63,9 +55,17 @@ from platform_core.collation import (
 	TURKISH_CIRCUMFLEX,
 	TURKISH_LETTER_RANK,
 )
+from platform_core.locale_chain import (
+	DEFAULT_LANGUAGE_TAG,
+	fallback_chain,
+	is_open_language,
+	parse_language_tag,
+	resolve_locale_chain,
+	unicode_keywords,
+)
 from platform_core.market_gate import open_markets
-from platform_core.text_direction import text_direction
 from platform_core.sdk.search import SearchAnalyzer, TurkishStemmer, WordSegmenter
+from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
 
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
@@ -2182,11 +2182,15 @@ def _formatting_preferences(tag: str, user: str) -> dict[str, str]:
 
 
 def user_language_region(user: str) -> str | None:
-	"""Region of the user's language tag, such as "TR" for tr-TR. None when the tag has no region.
+	"""Region that gives the decimal mark of an exported file.
 
-	This is the `region` field of the bootstrap locale.
+	A closed stored language keeps its own mark, so the file shows numbers like the screen (D-19).
 	"""
-	return resolve_locale_chain(user, site=frappe).region
+	chain = resolve_locale_chain(user, site=frappe)
+	tag = formats_tag(user, chain.language_tag)
+	if tag == chain.language_tag:
+		return chain.region
+	return regional_formats(tag)["locale"].rpartition("-")[2]
 
 
 def decimal_separator_for_region(region: str | None) -> str:

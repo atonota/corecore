@@ -9,6 +9,7 @@ from platform_core.config.market_languages import CLOSED_KEY, MarketLanguageSetu
 from platform_core.request_language import keep_open_language
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import bump_permission_version
+from platform_core.shell.session_locale import decimal_separator_for_region, user_language_region
 
 
 def translated_text():
@@ -66,6 +67,18 @@ class TestRequestLanguage(IntegrationTestCase):
 				self.choose(user_language, company_language)
 				formats = get_bootstrap(frappe.session.user)["locale"]["formats"]
 				self.assertEqual(formats["locale"], expected)
+
+	def test_exported_file_uses_the_decimal_mark_of_the_screen(self):
+		for user_language, company_language, mark in (
+			("de", "en-GB", ","),
+			("en-US", "de", "."),
+			("tr-TR", "en", ","),
+		):
+			with self.subTest(user=user_language, company=company_language):
+				self.choose(user_language, company_language)
+				self.assertEqual(
+					decimal_separator_for_region(user_language_region(frappe.session.user)), mark
+				)
 
 	def test_open_language_stays_as_frappe_chose_it(self):
 		for language in ("en", "tr", "en-US"):
