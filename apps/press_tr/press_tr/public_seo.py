@@ -19,8 +19,6 @@ from functools import cache
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
-from xml.sax.saxutils import escape as xml_escape
-from xml.sax.saxutils import quoteattr
 
 import frappe
 from frappe.utils import get_url
@@ -35,8 +33,8 @@ LANGUAGE_QUERY = "_lang"
 
 @cache
 def _locales() -> tuple[tuple[str, ...], str]:
-	data = json.loads(LOCALES_FILE.read_text(encoding="utf-8"))
-	return tuple(data["open_languages"]), data["default_locale"]
+	contract = json.loads(LOCALES_FILE.read_text(encoding="utf-8"))
+	return tuple(contract["open_languages"]), contract["default_locale"]
 
 
 def open_languages() -> tuple[str, ...]:
@@ -69,13 +67,15 @@ def page_url(path: str, language: str, base: str | None = None) -> str:
 def alternates(path: str, base: str | None = None) -> list[dict]:
 	"""One link for each open language, then ``x-default`` to the default locale page."""
 	base = base if base is not None else get_url()
-	links = [{"hreflang": language_tag(code), "href": page_url(path, code, base)} for code in open_languages()]
+	links = [
+		{"hreflang": language_tag(code), "href": page_url(path, code, base)} for code in open_languages()
+	]
 	links.append({"hreflang": "x-default", "href": page_url(path, default_language(), base)})
 	return links
 
 
 def structured_data(path: str, title: str, language: str, base: str | None = None) -> str:
-	data = {
+	page = {
 		"@context": "https://schema.org",
 		"@type": "WebPage",
 		"name": title,
@@ -83,7 +83,7 @@ def structured_data(path: str, title: str, language: str, base: str | None = Non
 		"inLanguage": language_tag(language),
 	}
 	# A title with "</script>" must not close the script element.
-	return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+	return json.dumps(page, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
 def head_html(path: str, title: str, language: str, base: str | None = None) -> str:
@@ -93,7 +93,9 @@ def head_html(path: str, title: str, language: str, base: str | None = None) -> 
 		f'<link rel="alternate" hreflang="{escape(link["hreflang"])}" href="{escape(link["href"])}">'
 		for link in alternates(path, base)
 	)
-	lines.append(f'<script type="application/ld+json">{structured_data(path, title, language, base)}</script>')
+	lines.append(
+		f'<script type="application/ld+json">{structured_data(path, title, language, base)}</script>'
+	)
 	return "\n".join(lines)
 
 
@@ -129,16 +131,18 @@ def merge_sitemap(stock_links: list[dict], base: str | None = None) -> list[dict
 
 
 def sitemap_xml(links: list[dict]) -> str:
+	"""The sitemap document. ``escape`` quotes ``&``, ``<``, ``>`` and both quote marks, so text and
+	attribute values stay valid XML."""
 	lines = [
 		'<?xml version="1.0" encoding="UTF-8"?>',
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
 	]
 	for link in links:
-		lines.append(f"\t<url>\n\t\t<loc>{xml_escape(link['loc'])}</loc>")
+		lines.append(f"\t<url>\n\t\t<loc>{escape(link['loc'])}</loc>")
 		if link.get("lastmod"):
-			lines.append(f"\t\t<lastmod>{xml_escape(str(link['lastmod']))}</lastmod>")
+			lines.append(f"\t\t<lastmod>{escape(str(link['lastmod']))}</lastmod>")
 		lines.extend(
-			f'\t\t<xhtml:link rel="alternate" hreflang={quoteattr(alt["hreflang"])} href={quoteattr(alt["href"])}/>'
+			f'\t\t<xhtml:link rel="alternate" hreflang="{escape(alt["hreflang"])}" href="{escape(alt["href"])}"/>'
 			for alt in link.get("alternates") or ()
 		)
 		lines.append("\t</url>")

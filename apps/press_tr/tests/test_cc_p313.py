@@ -20,7 +20,7 @@ import json
 import re
 import sys
 import unittest
-import xml.etree.ElementTree as ElementTree
+from html import unescape
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -36,7 +36,6 @@ STOCK_LINKS = [
 	{"loc": f"{HOST}/error", "lastmod": "2026-12-20"},
 	{"loc": f"{HOST}/trial", "lastmod": "2026-12-20"},
 ]
-SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9", "x": "http://www.w3.org/1999/xhtml"}
 
 
 def load(name, path):
@@ -50,8 +49,22 @@ def load(name, path):
 def head_links(html: str) -> dict:
 	canonical = re.findall(r'<link rel="canonical" href="([^"]+)">', html)
 	alternates = dict(re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', html))
-	data = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
-	return {"canonical": canonical, "alternates": alternates, "data": json.loads(data.group(1))}
+	script = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+	return {"canonical": canonical, "alternates": alternates, "data": json.loads(script.group(1))}
+
+
+def sitemap_urls(document: str) -> dict:
+	"""Each ``<loc>`` of the sitemap with its language links. The test reads the text without an XML parser."""
+	urls = {}
+	for entry in re.findall(r"<url>(.*?)</url>", document, re.S):
+		loc = re.search(r"<loc>([^<]+)</loc>", entry).group(1)
+		urls[unescape(loc)] = {
+			tag: unescape(href)
+			for tag, href in re.findall(
+				r'<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/>', entry
+			)
+		}
+	return urls
 
 
 class PublicPagesTest(unittest.TestCase):
@@ -62,9 +75,9 @@ class PublicPagesTest(unittest.TestCase):
 		framework.session = SimpleNamespace(user="Guest")
 		framework.get_all = lambda *args, **kwargs: [SimpleNamespace(name="corecore", title="Corecore")]
 		framework.PermissionError = PermissionError
-		utils = ModuleType("frappe.utils")
-		utils.get_url = lambda path=None: HOST + (path or "")
-		utils.strip_html_tags = lambda text: re.sub(r"<[^>]+>", "", text or "")
+		frappe_utils = ModuleType("frappe.utils")
+		frappe_utils.get_url = lambda path=None: HOST + (path or "")
+		frappe_utils.strip_html_tags = lambda text: re.sub(r"<[^>]+>", "", text or "")
 		www = ModuleType("frappe.www")
 		stock = ModuleType("frappe.www.sitemap")
 		stock.get_context = lambda context: {"links": [dict(link) for link in STOCK_LINKS]}
@@ -80,7 +93,7 @@ class PublicPagesTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": framework,
-				"frappe.utils": utils,
+				"frappe.utils": frappe_utils,
 				"frappe.www": www,
 				"frappe.www.sitemap": stock,
 				"press_tr": package,
@@ -100,8 +113,8 @@ class PublicPagesTest(unittest.TestCase):
 		values = module.get_context(context)
 		return values if isinstance(values, dict) else context
 
-	def sitemap(self) -> ElementTree.Element:
-		return ElementTree.fromstring(self.open_page("sitemap", "en")["sitemap_xml"])
+	def sitemap(self) -> dict:
+		return sitemap_urls(self.open_page("sitemap", "en")["sitemap_xml"])
 
 	def test_a_trial_page_in_two_open_languages_links_both_pages(self):
 		english = head_links(self.open_page("trial/index", "en").public_seo_head)
@@ -117,12 +130,7 @@ class PublicPagesTest(unittest.TestCase):
 		self.assertEqual(turkish["data"]["url"], tr_url)
 
 		# The sitemap lists both language addresses, each with the same language links.
-		urls = {
-			node.findtext("s:loc", namespaces=SITEMAP_NS): {
-				link.get("hreflang"): link.get("href") for link in node.findall("x:link", SITEMAP_NS)
-			}
-			for node in self.sitemap().findall("s:url", SITEMAP_NS)
-		}
+		urls = self.sitemap()
 		self.assertEqual(urls[en_url], {"en-GB": en_url, "tr": tr_url, "x-default": en_url})
 		self.assertEqual(urls[tr_url], urls[en_url])
 		self.assertNotIn(f"{HOST}/trial", urls)
@@ -152,10 +160,7 @@ class PublicPagesTest(unittest.TestCase):
 					(APP / "www" / f"{page}.html").read_text(encoding="utf-8"),
 				)
 				self.assertIsNotNone(self.open_page(page, "tr").status_title)
-		routes = {
-			node.findtext("s:loc", namespaces=SITEMAP_NS).removeprefix(HOST).split("?")[0]
-			for node in self.sitemap().findall("s:url", SITEMAP_NS)
-		}
+		routes = {loc.removeprefix(HOST).split("?")[0] for loc in self.sitemap()}
 		self.assertTrue(routes.isdisjoint({"/404", "/error", "/message"}))
 
 	def test_trial_templates_print_the_language_links_in_the_head(self):
@@ -170,6 +175,14 @@ class PublicPagesTest(unittest.TestCase):
 		html = seo.head_html("/trial", "</script><script>alert(1)</script>", "tr", HOST)
 		self.assertEqual(html.count("</script>"), 1)
 		self.assertEqual(head_links(html)["data"]["name"], "</script><script>alert(1)</script>")
+
+	def test_sitemap_escapes_addresses_and_attributes(self):
+		seo = sys.modules["press_tr.public_seo"]
+		document = seo.sitemap_xml(
+			[{"loc": f"{HOST}/a?x=1&y=<2>", "alternates": [{"hreflang": 'tr"', "href": "b&c"}]}]
+		)
+		self.assertIn(f"<loc>{HOST}/a?x=1&amp;y=&lt;2&gt;</loc>", document)
+		self.assertIn('hreflang="tr&quot;" href="b&amp;c"/>', document)
 
 	def test_product_copy_matches_the_locale_contract(self):
 		contract = json.loads((REPO / "contracts" / "locales.json").read_text(encoding="utf-8"))
