@@ -1400,7 +1400,7 @@ def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
 	return tag, match.group(1), match.group(3) if match.group(3) and match.group(3).isalpha() else None
 
 
-def user_region(user: str) -> str | None:
+def user_language_region(user: str) -> str | None:
 	"""Region of the user's language tag, such as "TR" for tr-TR. None when the tag has no region.
 
 	This is the `region` field of the bootstrap locale.
