@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Keep the development and release builds on the same tested ERPNext image."""
 
 import unittest

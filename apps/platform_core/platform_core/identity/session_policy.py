@@ -51,6 +51,7 @@ import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
 from platform_core.identity import company_status, network_policy, site_membership
+from platform_core.session_storage import stored_sid
 from platform_core.shell.api import forget_user_bootstrap
 from platform_core.site_guard import bind_current_session, verify_current_request
 
@@ -164,7 +165,7 @@ def apply() -> None:
 
 
 def _session_key(sid: str) -> str:
-	return f"{ACTIVITY_PREFIX}:sid:{sid}"
+	return f"{ACTIVITY_PREFIX}:sid:{stored_sid(sid)}"
 
 
 def _user_key(user: str) -> str:
@@ -179,7 +180,9 @@ def mark_activity(sid: str | None, user: str) -> None:
 	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=limit)
 
 
-def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool = True) -> None:
+def forget_session(
+	sid: str | None, user: str | None, *, forget_bootstrap: bool = True, stored: bool = False
+) -> None:
 	"""Deletes the server-side data a closed session leaves behind (O-73).
 
 	Removes the activity key of the session, the keys of a support or impersonation session (CW-P42) and
@@ -196,7 +199,7 @@ def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool 
 	# Each delete has its own guard: a failing first delete still lets the second one run.
 	if sid and sid != "Guest":
 		try:
-			frappe.cache.delete_value(_session_key(sid))
+			frappe.cache.delete_value(f"{ACTIVITY_PREFIX}:sid:{sid}" if stored else _session_key(sid))
 		except Exception:
 			frappe.log_error(title=frappe._("Session activity key cleanup failed", context="platform_core.identity"))
 		try:
@@ -215,7 +218,9 @@ def forget_user_cache(user: str | None) -> None:
 		try:
 			forget_user_bootstrap(user)
 		except Exception:
-			frappe.log_error(title=frappe._("Session bootstrap cache cleanup failed", context="platform_core.identity"))
+			frappe.log_error(
+				title=frappe._("Session bootstrap cache cleanup failed", context="platform_core.identity")
+			)
 
 
 def _fresh_sign_in_key(user: str) -> str:
