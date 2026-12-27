@@ -277,6 +277,8 @@ website_user_allowed_methods = [
 	# CC-P246: the report run asks the GuardedReport gate. The PDF checks the record and the print format.
 	"platform_core.api.reports.run_report",
 	"platform_core.api.reports.download_pdf",
+	# CC-P265: a signed-in member of the site's company reads the billing address form format by country.
+	"platform_core.api.billing.get_address_format",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
