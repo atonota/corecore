@@ -162,13 +162,11 @@ Create a model provider account.,Luo mallin palveluntarjoajan tili.,,needs_revie
 Update model provider account settings.,Päivitä mallin palveluntarjoajan tilin asetukset.,,needs_review
 Clear the affected API credentials before changing the provider destination.,Tyhjennä kyseessä olevat API-tunnistetiedot ennen palveluntarjoajan kohteen muuttamista.,,needs_review
 Admin panel,Hallintapaneeli,shell.panel,needs_review
-The panel is not available yet.,Paneeli ei ole vielä käytettävissä.,shell.panel,needs_review
 Log in to access this resource.,Kirjaudu sisään käyttääksesi tätä resurssia.,shell.session,needs_review
 A valid DocType name is required.,Kelvollinen DocType-nimi vaaditaan.,shell.metadata,needs_review
 You cannot read this DocType.,Et voi lukea tätä DocTypeä.,shell.metadata,needs_review
 Skip to main content,Siirry pääsisältöön,shell.panel,needs_review
 Go to site home,Siirry sivuston etusivulle,shell.panel,needs_review
-The panel files are not installed on this site.,Paneelin tiedostoja ei ole asennettu tälle sivustolle.,shell.panel,needs_review
 Turn on JavaScript to use the panel.,Ota JavaScript käyttöön käyttääksesi paneelia.,shell.panel,needs_review
 A valid metadata surface is required.,Kelvollinen metatietopinta vaaditaan.,shell.metadata,needs_review
 {0} is required.,{0} vaaditaan.,shell.metadata,needs_review

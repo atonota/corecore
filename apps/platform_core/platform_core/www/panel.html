@@ -25,9 +25,10 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="csrf-token" content="{{ panel_csrf_token | default('', true) | e }}">
-	<title>{{ _("Admin panel", context="shell.panel") | e }}</title>
-	{%- if panel_assets is defined and panel_assets %}
 	<meta name="color-scheme" content="light dark">
+	<title>{{ _("Admin panel", context="shell.panel") | e }}</title>
+	{{ include_style('panel.bundle.css') }}
+	{%- if panel_assets is defined and panel_assets %}
 	{#- Vite and the UI library read the nonce from this element for the style elements they create. #}
 	<meta property="csp-nonce" nonce="{{ panel_csp_nonce | e }}">
 	{%- for href in panel_assets.styles %}
@@ -36,24 +37,101 @@
 	{%- for href in panel_assets.preloads %}
 	<link rel="modulepreload" href="{{ href | e }}">
 	{%- endfor %}
-	<script type="module" src="{{ panel_assets.script | e }}"></script>
-	{%- else %}
-	{{ include_style('panel.bundle.css') }}
 	{%- endif %}
 </head>
 <body>
 	{%- if panel_assets is defined and panel_assets %}
 	<div id="root"></div>
-	<noscript>{{ _("Turn on JavaScript to use the panel.", context="shell.panel") | e }}</noscript>
-	{%- else %}
-	<a class="skip-link" href="#panel">{{ _("Skip to main content", context="shell.panel") | e }}</a>
-	<main id="panel" tabindex="-1">
-		<h1>{{ _("Admin panel", context="shell.panel") | e }}</h1>
-		<p>{{ _("The panel is not available yet.", context="shell.panel") | e }}</p>
-		<p>{{ _("The panel files are not installed on this site.", context="shell.panel") | e }}</p>
-		<a href="/">{{ _("Go to site home", context="shell.panel") | e }}</a>
-	</main>
+	{%- endif %}
+	<div
+		id="panel-startup"
+		class="panel-startup"
+		data-panel-state="{% if panel_assets is defined and panel_assets %}loading{% else %}error{% endif %}"
+	>
+		<a class="skip-link" href="#panel">{{ _("Skip to main content", context="shell.panel") | e }}</a>
+		<main id="panel" class="panel-startup__main" tabindex="-1">
+			<header class="panel-startup__header">
+				<h1>{{ _("Admin panel", context="shell.panel") | e }}</h1>
+			</header>
+
+			<div
+				id="panel-status"
+				class="panel-startup__live"
+				role="status"
+				aria-live="polite"
+				aria-atomic="true"
+			>
+				{%- if panel_assets is defined and panel_assets %}
+				<div class="panel-startup__loading" data-panel-loading>
+					<span class="panel-startup__marker" aria-hidden="true"></span>
+					<div class="panel-startup__copy">
+						<p class="panel-startup__lead">{{ _("The admin panel is loading.", context="shell.panel") | e }}</p>
+						<p class="panel-startup__hint">{{ _("Please wait a moment.", context="shell.panel") | e }}</p>
+					</div>
+				</div>
+				{%- endif %}
+				<div
+					class="panel-startup__error"
+					data-panel-error
+					{%- if panel_assets is defined and panel_assets %} hidden{% endif %}
+				>
+					<p class="panel-startup__lead">{{ _("The admin panel could not be opened right now.", context="shell.panel") | e }}</p>
+				</div>
+			</div>
+
+			<section
+				class="panel-startup__recovery"
+				data-panel-recovery
+				aria-labelledby="panel-recovery-heading"
+				{%- if panel_assets is defined and panel_assets %} hidden{% endif %}
+			>
+				<h2 id="panel-recovery-heading" class="panel-startup__subheading">{{ _("What you can do", context="shell.panel") | e }}</h2>
+				<ol class="panel-startup__steps">
+					<li>{{ _("Try opening this page again at the same address.", context="shell.panel") | e }}</li>
+					<li>{{ _("If the problem continues, go to the site home page.", context="shell.panel") | e }}</li>
+				</ol>
+				<div class="panel-startup__actions" data-panel-actions>
+					<a
+						id="panel-retry"
+						class="panel-startup__button"
+						data-panel-retry
+						href="{{ panel_retry_url | default('/panel', true) | e }}"
+					>{{ _("Try again", context="shell.panel") | e }}</a>
+					<a
+						id="panel-home"
+						class="panel-startup__home"
+						href="/"
+					>{{ _("Go to site home", context="shell.panel") | e }}</a>
+				</div>
+			</section>
+
+			{%- if panel_assets is defined and panel_assets %}
+			<noscript>
+				<section
+					class="panel-noscript"
+					aria-labelledby="panel-noscript-heading"
+				>
+					<h2 id="panel-noscript-heading" class="panel-startup__subheading">{{ _("JavaScript is turned off", context="shell.panel") | e }}</h2>
+					<p class="panel-startup__lead">{{ _("Turn on JavaScript to use the panel.", context="shell.panel") | e }}</p>
+					<p class="panel-startup__hint">{{ _("After turning on JavaScript in your browser settings, try this page again.", context="shell.panel") | e }}</p>
+					<div class="panel-startup__actions">
+						<a
+							class="panel-startup__button"
+							href="{{ panel_retry_url | default('/panel', true) | e }}"
+						>{{ _("Try again", context="shell.panel") | e }}</a>
+						<a
+							class="panel-startup__home"
+							href="/"
+						>{{ _("Go to site home", context="shell.panel") | e }}</a>
+					</div>
+				</section>
+			</noscript>
+			{%- endif %}
+		</main>
+	</div>
 	{{ include_script('panel-focus.bundle.js') }}
+	{%- if panel_assets is defined and panel_assets %}
+	<script id="panel-entry" type="module" src="{{ panel_assets.script | e }}"></script>
 	{%- endif %}
 </body>
 </html>

@@ -22,13 +22,60 @@
 html:where(.platform-shell-panel):root {
   --panel-font: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --panel-body-size: 1rem;
+  --panel-small-size: 0.875rem;
+  --panel-title-size: 1.625rem;
+  --panel-subheading-size: 1.125rem;
   --panel-leading: 1.5;
+  --panel-leading-tight: 1.25;
+  --panel-weight-medium: 500;
+  --panel-weight-strong: 600;
+  --panel-space-xs: 0.5rem;
+  --panel-space-sm: 0.75rem;
+  --panel-space-md: 1rem;
+  --panel-space-lg: 1.5rem;
+  --panel-space-xl: 2rem;
+  --panel-space-xxl: 3rem;
+  --panel-radius: 0.3125rem;
+  --panel-card-radius: 0.625rem;
   --panel-ink: #1b1f24;
+  --panel-quiet: #4b5563;
   --panel-surface: #ffffff;
+  --panel-surface-alt: #eef0f3;
+  --panel-disabled-bg: #eef0f3;
+  --panel-line: #cfd4dc;
   --panel-link: #006f86;
+  --panel-link-hover: #006e89;
+  --panel-link-active: #006e8e;
+  --panel-primary-bg: #00aacc;
+  --panel-primary-bg-hover: #00b2dd;
+  --panel-primary-bg-active: #00baee;
+  --panel-primary-ink: rgba(0,0,0,0.85);
+  --panel-primary-ink-hover: rgba(0,0,0,1);
   --panel-focus: #006f86;
   --panel-focus-width: 2px;
   --panel-target-height: 44px;
+  --panel-motion-duration: 200ms;
+  --panel-motion-easing: cubic-bezier(.65, 0, .35, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:where(.platform-shell-panel):root {
+    --panel-ink: #ececf0;
+    --panel-quiet: #a8a8b3;
+    --panel-surface: #1F1F23;
+    --panel-surface-alt: #2A2A30;
+    --panel-disabled-bg: #34343B;
+    --panel-line: #3a3a42;
+    --panel-link: #16b1d0;
+    --panel-link-hover: #00b2dd;
+    --panel-link-active: #00baee;
+    --panel-primary-bg: #142c33;
+    --panel-primary-bg-hover: #123741;
+    --panel-primary-bg-active: #123943;
+    --panel-primary-ink: rgba(0,170,204,0.89);
+    --panel-primary-ink-hover: rgba(0,170,204,1);
+    --panel-focus: #16b1d0;
+  }
 }
 
 @media (any-pointer: coarse) {
@@ -36,85 +83,288 @@ html:where(.platform-shell-panel):root {
     --panel-target-height: 48px;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html:where(.platform-shell-panel):root {
+    --panel-motion-duration: 0ms;
+  }
+}
 /* tokens:end */
 
-/* Panel-only layout values. */
+/* Panel startup layout tokens. All rules stay scoped so mounted #root styles never collide. */
 html:where(.platform-shell-panel):root {
-  --panel-title-size: 2rem;
-  --panel-gutter: clamp(1rem, 5vw, 3rem);
-  --panel-top: 3rem;
-  --panel-gap: 0.75rem;
+  --panel-font-stack: Outfit, var(--panel-font);
+  --panel-gutter: min(var(--panel-space-md), 4vw);
+  --panel-card-inline-pad: min(var(--panel-space-md), 4vw);
+  --panel-top: clamp(var(--panel-space-md), 6vh, var(--panel-space-xxl));
   --panel-content-width: 40rem;
   --panel-link-underline-width: 1px;
-  --panel-underline-offset: 0.2em;
+  --panel-focus-underline-width: calc(var(--panel-link-underline-width) + var(--panel-focus-width));
+  --panel-underline-offset: 0.22em;
+  --panel-marker-size: 0.625rem;
 }
 
-html:where(.platform-shell-panel) body {
+@media (min-width: 30rem) {
+  html:where(.platform-shell-panel):root {
+    --panel-gutter: clamp(var(--panel-space-md), 5vw, var(--panel-space-xxl));
+    --panel-card-inline-pad: var(--panel-space-lg);
+  }
+}
+
+html:where(.platform-shell-panel):not([data-panel-ready]) {
+  color-scheme: light dark;
+}
+
+html:where(.platform-shell-panel):not([data-panel-ready]) body {
   margin: 0;
   color: var(--panel-ink);
   background: var(--panel-surface);
-  font: var(--panel-body-size)/var(--panel-leading) var(--panel-font);
+  font: var(--panel-body-size)/var(--panel-leading) var(--panel-font-stack);
+  -webkit-text-size-adjust: 100%;
 }
 
-html:where(.platform-shell-panel) main {
+html:where(.platform-shell-panel) #root:not(:empty) + .panel-startup {
+  display: none;
+}
+
+html:where(.platform-shell-panel) .panel-startup {
   box-sizing: border-box;
+  color: var(--panel-ink);
+  background: var(--panel-surface);
+  font: var(--panel-body-size)/var(--panel-leading) var(--panel-font-stack);
+}
+
+html:where(.platform-shell-panel) .panel-startup *,
+html:where(.platform-shell-panel) .panel-startup *::before,
+html:where(.platform-shell-panel) .panel-startup *::after {
+  box-sizing: border-box;
+}
+
+html:where(.platform-shell-panel) .panel-startup__main {
   max-inline-size: var(--panel-content-width);
   margin-inline: auto;
   padding: var(--panel-top) var(--panel-gutter);
+  display: grid;
+  gap: var(--panel-space-lg);
 }
 
-html:where(.platform-shell-panel) h1,
-html:where(.platform-shell-panel) p {
-  margin: 0 0 var(--panel-gap);
+html:where(.platform-shell-panel) .panel-startup__main > *,
+html:where(.platform-shell-panel) .panel-startup__recovery > *,
+html:where(.platform-shell-panel) .panel-noscript > * {
+  min-inline-size: 0;
 }
 
-html:where(.platform-shell-panel) h1 {
+html:where(.platform-shell-panel) .panel-startup__header h1 {
+  margin: 0;
   font-size: var(--panel-title-size);
+  line-height: var(--panel-leading-tight);
+  font-weight: var(--panel-weight-strong);
+  overflow-wrap: break-word;
 }
 
-html:where(.platform-shell-panel) a {
+html:where(.platform-shell-panel) .panel-startup__live {
+  display: grid;
+  gap: var(--panel-space-xs);
+}
+
+html:where(.platform-shell-panel) .panel-startup__loading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--panel-space-sm);
+}
+
+html:where(.platform-shell-panel) .panel-startup__marker {
+  flex: none;
+  inline-size: var(--panel-marker-size);
+  block-size: var(--panel-marker-size);
+  margin-block-start: 0.45em;
+  border-radius: var(--panel-radius);
+  background: var(--panel-link);
+}
+
+html:where(.platform-shell-panel) .panel-startup__copy,
+html:where(.platform-shell-panel) .panel-startup__error {
+  display: grid;
+  gap: var(--panel-space-xs);
+  min-inline-size: 0;
+}
+
+html:where(.platform-shell-panel) .panel-startup__lead {
+  margin: 0;
+  font-size: var(--panel-body-size);
+  font-weight: var(--panel-weight-medium);
+  color: var(--panel-ink);
+  overflow-wrap: break-word;
+}
+
+html:where(.platform-shell-panel) .panel-startup__hint {
+  margin: 0;
+  font-size: var(--panel-small-size);
+  color: var(--panel-quiet);
+  overflow-wrap: break-word;
+}
+
+/* Surface tone and spacing separate recovery and no-JavaScript blocks without borders or accent edges. */
+html:where(.platform-shell-panel) .panel-startup__recovery,
+html:where(.platform-shell-panel) .panel-noscript {
+  padding: var(--panel-space-md) var(--panel-card-inline-pad);
+  border-radius: var(--panel-card-radius);
+  background: var(--panel-surface-alt);
+  display: grid;
+  gap: var(--panel-space-sm);
+}
+
+@media (min-width: 30rem) {
+  html:where(.platform-shell-panel) .panel-startup__recovery,
+  html:where(.platform-shell-panel) .panel-noscript {
+    padding: var(--panel-space-lg) var(--panel-card-inline-pad);
+  }
+}
+
+html:where(.platform-shell-panel) .panel-startup__subheading {
+  margin: 0;
+  font-size: var(--panel-subheading-size);
+  line-height: var(--panel-leading-tight);
+  font-weight: var(--panel-weight-strong);
+  overflow-wrap: break-word;
+}
+
+html:where(.platform-shell-panel) .panel-startup__steps {
+  margin: 0;
+  padding-inline-start: var(--panel-space-lg);
+  display: grid;
+  gap: var(--panel-space-xs);
+  font-size: var(--panel-body-size);
+  overflow-wrap: break-word;
+}
+
+html:where(.platform-shell-panel) .panel-startup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--panel-space-sm) var(--panel-space-md);
+  padding-block-start: var(--panel-space-xs);
+}
+
+html:where(.platform-shell-panel) .panel-startup__button {
+  --panel-control-focus: var(--panel-primary-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--panel-target-height);
+  padding: var(--panel-space-xs) var(--panel-space-md);
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--panel-primary-bg);
+  color: var(--panel-primary-ink);
+  font: inherit;
+  font-weight: var(--panel-weight-strong);
+  text-align: center;
+  text-decoration: none;
+  text-underline-offset: var(--panel-underline-offset);
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition:
+    background-color var(--panel-motion-duration) var(--panel-motion-easing),
+    color var(--panel-motion-duration) var(--panel-motion-easing);
+}
+
+html:where(.platform-shell-panel) .panel-startup__button:hover {
+  --panel-control-focus: var(--panel-primary-ink-hover);
+  background: var(--panel-primary-bg-hover);
+  color: var(--panel-primary-ink-hover);
+}
+
+html:where(.platform-shell-panel) .panel-startup__button:active {
+  --panel-control-focus: var(--panel-primary-ink-hover);
+  background: var(--panel-primary-bg-active);
+  color: var(--panel-primary-ink-hover);
+}
+
+html:where(.platform-shell-panel) .panel-startup__button[aria-disabled="true"],
+html:where(.platform-shell-panel) .panel-startup__button[aria-disabled="true"]:hover,
+html:where(.platform-shell-panel) .panel-startup__button[aria-disabled="true"]:active {
+  --panel-control-focus: var(--panel-focus);
+  background: var(--panel-disabled-bg);
+  color: var(--panel-ink);
+  cursor: progress;
+}
+
+html:where(.platform-shell-panel) .panel-startup__home,
+html:where(.platform-shell-panel) .panel-startup .skip-link {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--panel-target-height);
+  padding-block: var(--panel-space-xs);
   color: var(--panel-link);
+  font-weight: var(--panel-weight-medium);
+  text-decoration-line: underline;
   text-decoration-thickness: var(--panel-link-underline-width);
   text-underline-offset: var(--panel-underline-offset);
+  overflow-wrap: break-word;
+  transition: color var(--panel-motion-duration) var(--panel-motion-easing);
 }
 
-html:where(.platform-shell-panel) .skip-link {
+html:where(.platform-shell-panel) .panel-startup__home:hover {
+  color: var(--panel-link-hover);
+}
+
+html:where(.platform-shell-panel) .panel-startup__home:active {
+  color: var(--panel-link-active);
+}
+
+html:where(.platform-shell-panel) .panel-startup .skip-link {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: var(--panel-gutter);
+  max-inline-size: calc(100% - (2 * var(--panel-gutter)));
   background: var(--panel-surface);
   clip-path: inset(50%);
 }
 
-html:where(.platform-shell-panel) .skip-link:focus-visible {
+html:where(.platform-shell-panel) .panel-startup .skip-link:is(:focus-visible, [data-focus-preserved]:focus) {
   clip-path: none;
 }
 
-/* The underline marks the focused link without surrounding it. */
-html:where(.platform-shell-panel) :where(a, main):focus-visible {
+/* Only when JavaScript is genuinely off in the browser does HTML parse noscript children as elements. */
+html:where(.platform-shell-panel) .panel-startup:has(noscript > .panel-noscript) [data-panel-loading] {
+  display: none;
+}
+
+html:where(.platform-shell-panel) .panel-startup [hidden] {
+  display: none;
+}
+
+/* Non-enclosing keyboard focus indicator: active in keyboard mode, or via :focus-visible if the focus script did not run. */
+html:where(.platform-shell-panel) .panel-startup :where(a, button, main):focus,
+html:where(.platform-shell-panel) .panel-startup :where(a, button, main):focus-visible {
   outline: none;
 }
 
-html:where(.platform-shell-panel)[data-keyboard-focus] a:focus-visible,
-html:where(.platform-shell-panel)[data-keyboard-focus] main:focus-visible h1 {
-  text-decoration: underline var(--panel-focus) var(--panel-focus-width);
+html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup a:is(:focus-visible, [data-focus-preserved]:focus),
+html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup a:focus-visible,
+html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup main:is(:focus-visible, [data-focus-preserved]:focus) h1,
+html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup main:focus-visible h1 {
+  text-decoration-line: underline;
+  text-decoration-color: var(--panel-control-focus, var(--panel-focus));
+  text-decoration-thickness: var(--panel-focus-underline-width);
   text-underline-offset: var(--panel-underline-offset);
 }
 
 @media (forced-colors: active) {
-  html:where(.platform-shell-panel)[data-keyboard-focus] :where(a, main):focus-visible {
+  html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup :where(a, button, main):is(:focus-visible, [data-focus-preserved]:focus),
+  html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup :where(a, button, main):focus-visible {
     outline: 2px solid CanvasText;
   }
 
-  html:where(.platform-shell-panel)[data-keyboard-focus] a:focus-visible {
+  html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup a:is(:focus-visible, [data-focus-preserved]:focus),
+  html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup a:focus-visible {
     text-decoration-color: currentColor;
     text-decoration-thickness: var(--panel-link-underline-width);
   }
 
-  html:where(.platform-shell-panel)[data-keyboard-focus] main:focus-visible h1 {
+  html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup main:is(:focus-visible, [data-focus-preserved]:focus) h1,
+  html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup main:focus-visible h1 {
     text-decoration: none;
   }
 }
