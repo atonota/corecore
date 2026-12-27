@@ -269,7 +269,7 @@ def _decode_base64_token(token: str) -> bytes:
 	padding = "=" * ((4 - len(normalized) % 4) % 4)
 	try:
 		return base64.b64decode(normalized + padding, validate=True)
-	except binascii.Error, ValueError:
+	except (binascii.Error, ValueError):
 		return b""
 
 
