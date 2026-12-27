@@ -15,6 +15,7 @@
 # do_not_translate:
 #   Brand, product and command names. The translation must keep the name exactly as written.
 #   Matching is case-sensitive. "corecore" does not match "Corecore".
+#   The checker also adds PRODUCT_NAME from brand.env, so the product name is not written here.
 
 terms:
   - source: [Email, E-mail]
@@ -46,8 +47,6 @@ terms:
 
 do_not_translate:
   - name: corecore
-    kind: brand
-  - name: idp pass
     kind: brand
   - name: Frappe
     kind: product

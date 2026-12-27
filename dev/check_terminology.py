@@ -22,6 +22,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GLOSSARY = ROOT / "apps/platform_core/docs/translation-glossary.yaml"
+BRAND_FILE = ROOT / "brand.env"
 WORD = r"\w"
 
 
@@ -65,7 +66,19 @@ def _forms(by_language, where: str) -> dict[str, tuple[str, ...]]:
     return forms_by_language
 
 
-def load_glossary(path: Path = GLOSSARY) -> Glossary:
+def brand_names(path: Path = BRAND_FILE) -> list[str]:
+    """Return the product name from brand.env. The brand check forbids writing it elsewhere."""
+    if not path.is_file():
+        return []
+    names = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, separator, setting = line.partition("=")
+        if separator and key.strip() == "PRODUCT_NAME" and setting.strip():
+            names.append(setting.strip())
+    return names
+
+
+def load_glossary(path: Path = GLOSSARY, brand_file: Path = BRAND_FILE) -> Glossary:
     glossary = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     if not isinstance(glossary, dict):
         raise ValueError(f"{path}: the glossary must be a mapping.")
@@ -85,6 +98,7 @@ def load_glossary(path: Path = GLOSSARY) -> Glossary:
         if not isinstance(name, str) or not name.strip() or not untranslated.get("kind"):
             raise ValueError(f"{path.name} do_not_translate[{number}] needs a name and a kind.")
         protected.append(name)
+    protected.extend(name for name in brand_names(brand_file) if name not in protected)
     return Glossary(tuple(terms), tuple(protected))
 
 
