@@ -1133,7 +1133,7 @@ Bank description of the transfer that names the invoice number.,Havalenin fatura
 Certificate Number,Belge Numarası,PTR Withholding Certificate
 Number of the withholding tax certificate. Unique together with the team.,Stopaj vergisi belgesinin numarası. Takımla birlikte tekildir.,PTR Withholding Certificate
 Certificate Amount,Belge Tutarı,PTR Withholding Certificate
-Tax amount on the withholding tax certificate.,Stopaj belgesindeki vergi tutarı.,PTR Withholding Certificate
+Tax amount on the withholding tax certificate.,Stopaj vergisi belgesindeki vergi tutarı.,PTR Withholding Certificate
 Certificate File,Belge Dosyası,PTR Withholding Certificate
 Private uploaded file of the withholding tax certificate.,Stopaj vergisi belgesinin yüklenmiş gizli dosyası.,PTR Withholding Certificate
 Paid Amount,Ödenen Tutar,PTR Withholding Certificate
