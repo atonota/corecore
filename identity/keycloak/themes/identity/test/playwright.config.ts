@@ -26,6 +26,8 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  // Stored pictures for comparison (CC-P311). Fonts draw differently on each platform, so each has its own folder.
+  snapshotPathTemplate: '{testDir}/../reference/compare/{platform}/{projectName}/{arg}{ext}',
   use: { locale: 'tr-TR', trace: 'retain-on-failure' },
   projects: [
     ...(['chromium', 'webkit'] as const).flatMap((browserName) =>

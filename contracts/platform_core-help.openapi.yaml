@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Platform Core help API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Field, component and page help for the signed-in tenant user (G-138). The G-137 help panel
     reads this contract.
@@ -13,8 +13,12 @@ info:
     When no help topic applies (field source description or none, page source none), support_url
     is the tenant's general support link. The site config key shell_support_url of each tenant site
     holds it. A blank or unsafe value gives null. The code holds no fixed support address.
+    Release notes are "PLT Release Note" records, one per version and language (CC-P314).
     Only HTTPS URLs or same-site relative paths can be saved. Other schemes, network-path
     references (//host), backslashes, credentials and control characters are rejected.
+    Translation reports (CC-P312): a signed-in user reports a wrong translation with a suggestion.
+    A reviewer marks its errors with an MQM type and severity. The score adds the weights per
+    language and never names the person who reported. Reports are "PLT Translation Report" records.
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -333,6 +337,208 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 exc_type: ValidationError
+  /platform_core.api.help.get_release_notes:
+    get:
+      operationId: getReleaseNotes
+      summary: Read the latest release notes in the user's language
+      description: |
+        Requires a browser session on the current site. Guests get 403. Returns the newest
+        versions first, one note per version. Versions compare by their numeric segments, so
+        1.10.0 comes after 1.9.0. A note is chosen with the help language order: the request
+        language, then its base language (tr for tr-TR). A version without such a note returns
+        its en-GB note with fallback true. A version without either note is left out. Among
+        equal notes the most recently modified one wins. Without the language parameter the
+        session language is used. The notes are the same for every user. Changes no record.
+      parameters:
+        - name: language
+          in: query
+          description: Language code of the reader, for example tr or tr-TR. Defaults to the session language.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 20
+        - name: limit
+          in: query
+          description: Number of versions to return, newest first. Defaults to 10.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: The latest release notes in the reader's language.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/ReleaseNotes'
+        '401':
+          description: The supplied session has expired or is invalid.
+        '403':
+          description: A browser session on the current site is required.
+        '417':
+          description: A parameter is unknown, or language or limit is invalid.
+        '429':
+          description: The account exceeded 240 requests per 60 seconds.
+  /platform_core.api.help.report_translation:
+    post:
+      operationId: reportTranslation
+      summary: Report a wrong translation with a suggestion
+      description: |
+        Any signed-in user of the current site may call it. The server writes one
+        "PLT Translation Report" record with status Open. The record keeps the source text,
+        the language, the context, the suggestion and the reporting user.
+        The same user, language, context and source text open one report only. A second call
+        returns the existing report with created false and changes nothing. A unique key on
+        the record keeps this true when two calls arrive at once. Another user may report the
+        same text. Text values are trimmed. Sending to a translation management system is not
+        part of this endpoint.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TranslationReportRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslationReportRequest'
+            example:
+              source_text: Save the invoice
+              language: tr
+              context: panel.invoice.toolbar
+              suggestion: Faturayı kaydet
+      responses:
+        '200':
+          description: The new report, or the existing report of the same user and text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/TranslationReportAnswer'
+              examples:
+                created:
+                  value:
+                    message:
+                      name: PTR-00001
+                      status: Open
+                      created: true
+                duplicate:
+                  value:
+                    message:
+                      name: PTR-00001
+                      status: Open
+                      created: false
+        '401':
+          description: The supplied session has expired or is invalid.
+        '403':
+          description: A browser session on the current site is required.
+        '417':
+          description: A value is missing, too long or not a valid language code.
+        '429':
+          description: The account exceeded 30 reports per 60 seconds.
+  /platform_core.api.help.review_translation_report:
+    post:
+      operationId: reviewTranslationReport
+      summary: Mark the MQM errors of one translation report
+      description: |
+        The caller needs the write right on "PLT Translation Report". By default only the
+        System Manager has it. The errors replace any earlier errors of the report and the
+        status becomes Reviewed. The server sets each weight from the severity: Minor 1,
+        Major 5, Critical 10. An empty list records a review with no error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslationReviewRequest'
+            example:
+              report: PTR-00001
+              errors:
+                - error_type: Accuracy
+                  severity: Major
+                - error_type: Terminology
+                  severity: Minor
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TranslationReviewRequest'
+      responses:
+        '200':
+          description: The saved review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/TranslationReviewAnswer'
+              example:
+                message:
+                  name: PTR-00001
+                  status: Reviewed
+                  errors: 2
+                  weighted_errors: 6
+        '401':
+          description: The supplied session has expired or is invalid.
+        '403':
+          description: Browser session required or the write right on the report missing.
+        '404':
+          description: The report does not exist.
+        '417':
+          description: An error type or severity is not valid, or there are more than 50 errors.
+  /platform_core.api.help.get_translation_quality:
+    get:
+      operationId: getTranslationQuality
+      summary: Read the weighted MQM error total per language
+      description: |
+        The caller needs the read right on "PLT Translation Report". By default only the
+        System Manager has it. For each language the answer gives the number of reports,
+        the number of marked errors and the sum of their weights. Open reports count as
+        reports with no error. Languages are sorted by code. The answer never contains the
+        reporting user, the reviewer or the report text. Changes no record.
+      parameters:
+        - name: language
+          in: query
+          description: Language code. Without it every language is returned.
+          schema:
+            type: string
+            maxLength: 20
+          example: tr
+      responses:
+        '200':
+          description: The score of each language.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/TranslationQuality'
+              example:
+                message:
+                  languages:
+                    - language: tr
+                      reports: 1
+                      errors: 2
+                      weighted_errors: 6
+        '401':
+          description: The supplied session has expired or is invalid.
+        '403':
+          description: Browser session required or the read right on the report missing.
+        '417':
+          description: The language code is not valid.
 components:
   securitySchemes:
     session:
@@ -491,6 +697,144 @@ components:
                 type: string
               is_custom:
                 type: boolean
+    ReleaseNotes:
+      type: object
+      required: [language, notes]
+      additionalProperties: false
+      properties:
+        language:
+          type: string
+          description: Language the notes were chosen for.
+        notes:
+          type: array
+          maxItems: 50
+          description: One note per version, newest version first.
+          items:
+            $ref: '#/components/schemas/ReleaseNote'
+    ReleaseNote:
+      type: object
+      required: [version, note, language, content, fallback]
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+          description: Product version the note describes, for example 1.10.0.
+        note:
+          type: string
+          description: Name of the "PLT Release Note" record.
+        language:
+          type: string
+          description: Language of the returned note, for example tr or en-GB.
+        content:
+          type: string
+          description: Plain text release note. Render it as text, not markup.
+        fallback:
+          type: boolean
+          description: True when the version had no note in the reader's language and en-GB was returned.
+    TranslationReportRequest:
+      type: object
+      required: [source_text, language, suggestion]
+      additionalProperties: false
+      properties:
+        source_text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: The English source text whose translation is wrong.
+        language:
+          type: string
+          maxLength: 20
+          pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
+          description: Language code of the wrong translation.
+        context:
+          type: [string, 'null']
+          maxLength: 140
+          description: Where the text appears. Optional.
+        suggestion:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: The translation the user suggests.
+    TranslationReportAnswer:
+      type: object
+      required: [name, status, created]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Name of the report record.
+        status:
+          type: string
+          enum: [Open, Reviewed]
+        created:
+          type: boolean
+          description: False when the same user had already reported the same text.
+    TranslationReviewRequest:
+      type: object
+      required: [report, errors]
+      additionalProperties: false
+      properties:
+        report:
+          type: string
+          minLength: 1
+          maxLength: 140
+          description: Name of the report record.
+        errors:
+          description: The marked errors, as a list or as its JSON text in a form request.
+          oneOf:
+            - type: string
+            - type: array
+              maxItems: 50
+              items:
+                type: object
+                required: [error_type, severity]
+                properties:
+                  error_type:
+                    type: string
+                    enum: [Accuracy, Fluency, Terminology, Style, Design]
+                  severity:
+                    type: string
+                    enum: [Minor, Major, Critical]
+    TranslationReviewAnswer:
+      type: object
+      required: [name, status, errors, weighted_errors]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          const: Reviewed
+        errors:
+          type: integer
+          minimum: 0
+        weighted_errors:
+          type: integer
+          minimum: 0
+          description: Sum of the weights. Minor 1, Major 5, Critical 10.
+    TranslationQuality:
+      type: object
+      required: [languages]
+      additionalProperties: false
+      properties:
+        languages:
+          type: array
+          items:
+            type: object
+            required: [language, reports, errors, weighted_errors]
+            additionalProperties: false
+            properties:
+              language:
+                type: string
+              reports:
+                type: integer
+                minimum: 0
+              errors:
+                type: integer
+                minimum: 0
+              weighted_errors:
+                type: integer
+                minimum: 0
     Error:
       type: object
       description: Native Frappe error envelope. Developer mode may add diagnostics.

@@ -37,6 +37,7 @@ MOBILE_PATHS = frozenset(
 		"push",
 		"cleanup",
 		"activity",
+		"language_pack",
 		"list_installations",
 		"revoke_installation",
 	)

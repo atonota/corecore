@@ -183,3 +183,108 @@ class TestResellerEndpointSecurity(IntegrationTestCase):
 
 		self.assert_denied(response)
 		self.assertEqual(frappe.db.get_value(REQUEST, name, "status"), "Pending")
+
+	def test_list_commissions_guest_denied(self):
+		self.assert_denied(self.send(self.guest(), "GET", API + "list_commissions"))
+
+	def test_list_commissions_foreign_data_denied(self):
+		entry_doctype = "PLT Reseller Commission Entry"
+		frappe.db.delete(entry_doctype)
+		for row_name, reseller, customer, invoice_no in (
+			("own-comm-898", self.site, OWN_CUSTOMER, "INV-OWN-898"),
+			("other-comm-898", OTHER_RESELLER, OTHER_CUSTOMER, "INV-OTHER-898"),
+		):
+			frappe.get_doc(
+				{
+					"doctype": entry_doctype,
+					"name": row_name,
+					"entry_key": f"earned:{invoice_no}",
+					"reseller_tenant": reseller,
+					"customer_tenant": customer,
+					"invoice_number": invoice_no,
+					"entry_type": "Earned",
+					"currency": "TRY",
+					"net_amount": "1000.00",
+					"commission_rate": "20.00",
+					"commission_amount": "200.00",
+					"occurred_on": "2026-12-26",
+				}
+			).db_insert()
+		try:
+			response = self.send(
+				self.login(),
+				"GET",
+				API + "list_commissions",
+				query={"reseller_tenant": OTHER_RESELLER},
+			)
+			self.assertEqual(response.status_code, 200, response.data[:300])
+			listed = [row["customer_tenant"] for row in response.json["message"]]
+			self.assertEqual(listed, [OWN_CUSTOMER])
+			self.assertNotIn(OTHER_CUSTOMER.encode(), response.data)
+		finally:
+			frappe.db.delete(entry_doctype)
+			# Committed on purpose: self.send committed the two test rows above.
+			frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+	def test_set_commission_rate_guest_denied(self):
+		response = self.send(
+			self.guest(),
+			"POST",
+			API + "set_commission_rate",
+			{"commission_rate": "25.00", "effective_from": "2026-12-27"},
+		)
+		self.assert_denied(response)
+
+	def test_set_commission_rate_foreign_data_denied(self):
+		rate_doctype = "PLT Reseller Commission Rate"
+		before = frappe.db.count(rate_doctype)
+		response = self.send(
+			self.login(),
+			"POST",
+			API + "set_commission_rate",
+			{"commission_rate": "25.00", "effective_from": "2026-12-27"},
+		)
+		self.assert_denied(response)
+		self.assertEqual(frappe.db.count(rate_doctype), before)
+
+	def test_record_paid_invoice_guest_denied(self):
+		response = self.send(
+			self.guest(),
+			"POST",
+			API + "record_paid_invoice",
+			{"customer_tenant": OWN_CUSTOMER, "invoice_number": "INV-GUEST-898", "net_amount": "1000.00"},
+		)
+		self.assert_denied(response)
+
+	def test_record_paid_invoice_foreign_data_denied(self):
+		entry_doctype = "PLT Reseller Commission Entry"
+		before = frappe.db.count(entry_doctype)
+		response = self.send(
+			self.login(),
+			"POST",
+			API + "record_paid_invoice",
+			{"customer_tenant": OTHER_CUSTOMER, "invoice_number": "INV-FOR-898", "net_amount": "1000.00"},
+		)
+		self.assert_denied(response)
+		self.assertEqual(frappe.db.count(entry_doctype), before)
+
+	def test_record_invoice_refund_guest_denied(self):
+		response = self.send(
+			self.guest(),
+			"POST",
+			API + "record_invoice_refund",
+			{"invoice_number": "INV-OTHER-898"},
+		)
+		self.assert_denied(response)
+
+	def test_record_invoice_refund_foreign_data_denied(self):
+		entry_doctype = "PLT Reseller Commission Entry"
+		before = frappe.db.count(entry_doctype)
+		response = self.send(
+			self.login(),
+			"POST",
+			API + "record_invoice_refund",
+			{"invoice_number": "INV-OTHER-898"},
+		)
+		self.assert_denied(response)
+		self.assertEqual(frappe.db.count(entry_doctype), before)

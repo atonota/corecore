@@ -64,6 +64,7 @@ class Row:
 
 
 ROWS = (
+    Row("metrics", "GET", "/metrics", None, OPERATOR, 200, AGENT),
     Row("reconcile preview", "POST", "/v1/reconcile", {"dry_run": True}, OPERATOR, 200, AGENT),
     Row("reconcile execute", "POST", "/v1/reconcile", STALE, OPERATOR, 409, AGENT),
     Row("dead-letters list", "GET", "/v1/dead-letters", None, OPERATOR, 200, AGENT),

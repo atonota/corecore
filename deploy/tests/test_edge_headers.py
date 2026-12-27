@@ -113,10 +113,12 @@ class EdgeHeadersTest(unittest.TestCase):
     def test_every_site_uses_the_shared_headers(self):
         for path in sorted(COMPOSE.glob("site*.caddy.template")):
             template = path.read_text(encoding="utf-8")
-            sites = re.findall(r"(?m)^__[A-Z_]+__ \{$", template)
+            sites = re.findall(r"(?m)^(?:__[A-Z_]+__|https://) \{$", template)
             self.assertGreaterEqual(len(sites), 4, path.name)
             self.assertEqual(
-                len(re.findall(r"(?m)^__[A-Z_]+__ \{\n\timport security_headers$", template)), len(sites), path.name
+                len(re.findall(r"(?m)^(?:__[A-Z_]+__|https://) \{\n\timport security_headers$", template)),
+                len(sites),
+                path.name,
             )
 
     def test_rules_leave_request_headers_alone(self):

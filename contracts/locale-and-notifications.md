@@ -62,15 +62,25 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 
 `auth.account_locked` iletisi `auth.sign_in_failed` iletisiyle aynı metni taşır. Bu bilinçli bir karardır. Böylece ileti hesabın var olup olmadığını söylemez.
 
+### Kesinti, bakım ve düzelme duyuruları
+
+Operasyon ekibi kesinti, planlı bakım ve düzelme duyurusunu üç şablonla gönderir (`status.outage_announcement`, `status.maintenance_announcement`, `status.recovery_announcement`). Şablonlar her açık dilde bulunur. Bir dilde şablon metni eksikse sözleşme testi düşer. Tarih ve saat alıcının dilinde ve saat diliminde yazılır.
+
 ## 3. Bildirim dili
 
 Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `notification_locale_order` alanındadır:
 
 1. Önce alıcının kendi dili seçilir. Alanın adı `recipient` olur.
-2. Alıcının dili boşsa kiracının dili seçilir. Alanın adı `tenant` olur.
-3. İkisi de boşsa `en-GB` seçilir.
+2. Alıcının dili boşsa bölümün dili seçilir. Alanın adı `department` olur. Bu dili bir uygulama `locale_layer_resolvers` kancasıyla verir. Çekirdek bu katmanı boş bırakır.
+3. Bölümün dili de boşsa kiracının dili seçilir. Alanın adı `tenant` olur. Kiracının dili `System Settings.language` alanındadır.
+4. Kiracının dili de boşsa sistemin dili seçilir. Alanın adı `system` olur. Sistemin dili site ayarındaki `default_language` anahtarındadır.
+5. Hepsi boşsa `en-GB` seçilir.
 
 Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `de` ise bu adım atlanır. Sonra kiracının dili denenir.
+
+Gönderenin oturumundaki dil e-postanın dilini seçmez.
+
+Seçilen dilden bir yedek dil zinciri çıkar. Zincir CLDR üst dil kuralını izler. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur. Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
 
 Bu kural e-postaya ve uygulama bildirimine uygulanır. Tarih ve sayı da seçilen dilin biçimiyle yazılır. Örneğin Türkçe kullanıcıya giden e-postada tarih Türkçe yazılır.
 
@@ -103,8 +113,11 @@ Adres şemasını fatura ülkesi belirler. Alanın adı `billing_country` olur. 
 
 Arayüz dili adres şemasını belirlemez. Örneğin İngilizce ekranı açan kullanıcı Türkiye adresi girebilir.
 
-- Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar.
-- Başka ülkeler şimdilik `default` biçimini kullanır. Bu biçimde il alanı yoktur.
+- Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar. Posta kodu girildiyse 5 rakam (`^[0-9]{5}$`) olur. Sitede `trl_address_catalogue_ready` açıksa il ve ilçe eşlemesi `TRL District` kataloğundan doğrulanır.
+- Öncelikli pazarların (`DE`, `GB`, `US`, `JP` ve `TR`) alan sırası, zorunlu alanları ve posta kodu deseni `google/libaddressinput` (Apache-2.0) verisinden alınır.
+- `DE`, `GB`, `US` ve `JP` adreslerinde posta kodu zorunludur ve ülkenin `postal_code_pattern` desenine uymayan adres HTTP 422 ile reddedilir.
+- Tabloda olmayan ülkeler `default` biçimini kullanır ve hata dönmez.
+- Adres formu biçimini `platform_core.api.billing.get_address_format` okuma ucu verir. Dış adres doğrulama servisine istek atılmaz.
 
 ### Ad ve unvan
 
@@ -138,11 +151,72 @@ Vergi numarası denetiminin sonucu `result` alanındadır. Üç değer vardır:
 
 Bu sonuç vergi tutarı değildir. Vergi tutarı `contracts/tax-result.md` sözleşmesindedir. O sözleşmenin kaynak işi AJA-1756'dır.
 
+## 6. SMS bildirimi
+
+Kod `apps/platform_core/platform_core/notification_sms.py` dosyasındadır. Kaynak iş CC-P306'dır.
+
+### Metnin dili
+
+SMS metni alıcının dilinde hazırlanır. Dil sırası 3. bölümdeki e-posta sırasıyla aynıdır.
+
+### Parça hesabı
+
+Sunucu SMS metninin parça sayısını gönderimden önce hesaplar. Parça, tek SMS içinde giden metin bölümüdür.
+
+- Metnin bütün harfleri GSM-7 alfabesindeyse hesap GSM-7 ile yapılır. GSM-7, SMS'in 7 bitlik temel alfabesidir.
+- GSM-7 dışında tek harf varsa hesap UCS-2 ile yapılır. Örneğin `ş`, `ğ` ve `ı` harfleri GSM-7 dışındadır.
+- Tek parça GSM-7'de 160, UCS-2'de 70 birimdir.
+- Metin tek parçaya sığmazsa her parça GSM-7'de 153, UCS-2'de 67 birim taşır. Kalan birimleri parça başlığı kullanır.
+- GSM-7 ek tablosundaki harfler 2 birimdir. Örneğin `€` ve `{` böyledir.
+- UCS-2'de temel düzlem dışındaki harf 2 birimdir. Örneğin bir emoji 2 birimdir.
+
+### Gönderimin durması
+
+Şablon en çok kaç parça olacağını `max_segments` alanında yazar. Parça sayısı bu sınırı aşarsa sunucu gönderimi durdurur.
+
+Sunucu gönderimi durdurursa `status` alanı `blocked` olur. Nedeni `reason_code` alanı yazar:
+
+| Neden kodu | Anlamı |
+| --- | --- |
+| `SMS_PHONE_MISSING` | Alıcının telefon numarası yok. |
+| `SMS_PROVIDER_MISSING` | Site ayarında bilinen bir sağlayıcı yok. |
+| `SMS_COUNTRY_SETTINGS_MISSING` | Alıcının ülkesi için SMS ayarı yok. |
+| `SMS_SENDER_NAME_MISSING` | Ülke ayarında gönderici adı yok. |
+| `SMS_TEMPLATE_REGISTRATION_MISSING` | Ülke ayarında şablonun kayıt numarası yok. |
+| `SMS_SEGMENT_LIMIT_EXCEEDED` | Parça sayısı şablonun sınırını aşıyor. |
+
+Aynı olay aynı alıcıya ikinci kez gönderilirse `status` alanı `duplicate` olur. Sağlayıcı ikinci iletiyi göndermez.
+
+### Ülke ayarı
+
+Gönderici adı ve şablon kayıt numarası ülke başına site ayarından gelir. Anahtar `sms_country_settings` olur. Örnek:
+
+```json
+{
+  "sms_provider": "fake",
+  "sms_country_settings": {
+    "TR": {
+      "sender_name": "SAMPLE",
+      "template_registrations": {"sample_notice": "TR-SAMPLE-0001"}
+    }
+  }
+}
+```
+
+### Sağlayıcı
+
+Sağlayıcıyı site ayarındaki `sms_provider` anahtarı seçer. Şimdilik yalnız sahte sağlayıcı vardır. Değeri `fake` olur.
+
+- Sahte sağlayıcı dışarıya istek atmaz. İletiyi yalnız bellekte tutar.
+- Ayar boşsa ya da ad bilinmiyorsa gönderim durur.
+- Ticari ileti onayı bu sözleşmenin dışındadır.
+
 ## Başarı, hata ve belirsiz sonuç
 
 - Alıcının dili boşsa kiracının dili seçilir.
 - Bir dilde kritik anahtar eksikse sözleşme testi düşer.
 - Vergi servisi yanıt vermezse sonuç `unavailable` olur.
+- SMS parça sayısı şablonun sınırını aşarsa gönderim durur.
 
 ## Testi çalıştırma
 

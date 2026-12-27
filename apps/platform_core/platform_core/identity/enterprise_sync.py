@@ -24,32 +24,32 @@ organisation id (AJA-391). The apply step takes the role back only from their me
 names a user only by the subject of the identity link of the platform realm. The file holds no
 e-mail. A member without such a link has no Keycloak account yet and is not in the file.
 
-The active memberships travel the same way for the comparison command (CC-P183, AJA-392):
+The active memberships travel the same way for the comparison command (CC-P183, CC-P346):
 
 1. `bench --site <site> export-organization-memberships --path <file>` writes the list. The same
    list comes from the `active_memberships` endpoint, for `System Manager` only.
 2. `bin/atonota-login compare-memberships --from-env --memberships <file>` reads the Keycloak
-   organisation members and prints the differences in both directions. It writes nothing.
+   organisation members, prints the differences in both directions and produces an approval-gated
+   remediation proposal that derives Frappe from idpass through `identity-sync`. It writes nothing.
 
 The membership file is `{"organizations": [...], "members": [...]}`. Each member names the
 organisation, the platform realm subject and the membership record. The subject is null when the
-member has no identity link yet. The file holds no e-mail. Neither source is chosen as the master
-here, and no difference is fixed by itself (AJA-392).
+member has no identity link yet. The file holds no e-mail. idpass is the single source of truth,
+and no difference is fixed without human approval (CC-P346).
 
 No scheduled job runs these exports.
 """
 
 from __future__ import annotations
 
-import json
-import os
-
 import frappe
 from frappe import _
 
+from platform_core.command_output import Utf8FileWriter
 from platform_core.identity import enterprise_membership, enterprise_rules, site_settings
 
 LINK = "PLT Identity Link"
+_PRIVATE_FILE_WRITER = Utf8FileWriter()
 
 
 def current_grants() -> list[dict]:
@@ -73,11 +73,7 @@ def current_grants() -> list[dict]:
 
 
 def _write_private(path: str, content) -> None:
-	descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-	with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-		os.fchmod(handle.fileno(), 0o600)
-		json.dump(content, handle, indent=2, sort_keys=True)
-		handle.write("\n")
+	_PRIVATE_FILE_WRITER.write_json(path, content, mode=0o600, indent=2, sort_keys=True)
 
 
 def export_exceptions(path: str) -> int:

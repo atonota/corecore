@@ -251,6 +251,11 @@ class FrappeBillingLedger:
 		transfer_doc.balance_transaction = transaction_name
 
 	def allocate_team_credit(self, team_document, amount: Decimal, source: str, remark: str):
+		from press_tr.press_billing.credit_accounting import (
+			ACCOUNTING_KIND_FIELD,
+			classify_balance_transaction_with_framework,
+		)
+
 		if not getattr(team_document, "payment_mode", None):
 			# Press Team.allocate_credit_amount calls validate_payment_mode when payment_mode is empty,
 			# which queries Stripe Payment Method via get_list and fails for Press Ops Billing.
@@ -262,7 +267,10 @@ class FrappeBillingLedger:
 				update_modified=False,
 			)
 			team_document.payment_mode = BANK_TRANSFER_CREDIT_SOURCE
-		return team_document.allocate_credit_amount(float(amount), source=source, remark=remark)
+		transaction = team_document.allocate_credit_amount(float(amount), source=source, remark=remark)
+		if not getattr(transaction, ACCOUNTING_KIND_FIELD, None):
+			classify_balance_transaction_with_framework(self._framework, transaction)
+		return transaction
 
 	def add_operator_comment(self, document, operator_user: str, reason: str) -> None:
 		document.add_comment(

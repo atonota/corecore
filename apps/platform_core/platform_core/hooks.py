@@ -31,6 +31,8 @@ before_request = [
 	"platform_core.net.frappe_egress.install",
 	# G-51: the PDF renderer loads no outside address and no local file.
 	"platform_core.net.pdf_guard.install",
+	# CC-P277: regional paper size and lang/dir on the PDF document root.
+	"platform_core.config.pdf_locale.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
@@ -40,6 +42,7 @@ persistent_cache_keys = [
 	"kimlik_kc_check:",
 	"kimlik_kc_refresh:",
 	"plt_support_approval:",
+	"plt_support_impersonation:",
 ]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
@@ -93,6 +96,8 @@ override_whitelisted_methods = {
 	"frappe.desk.doctype.notification_log.notification_log.mark_as_read": "platform_core.notification_inbox.mark_as_read",
 	# CC-P244: "mark all as read" marks only the signed-in member's rows and returns the new count.
 	"frappe.desk.doctype.notification_log.notification_log.mark_all_as_read": "platform_core.notification_inbox.mark_all_as_read",
+	# CC-P231: impersonation opens only inside an active scoped support session with target user consent.
+	"frappe.core.doctype.user.user.impersonate": "platform_core.api.auth.impersonate",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -106,7 +111,10 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
+after_app_install = ["platform_core.setup.support.ensure_fields"]
+
 after_install = [
+	"platform_core.setup.support.ensure_fields",
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
@@ -125,6 +133,10 @@ after_install = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
 	"platform_core.subscription.assign_free_plan",
+	# CC-P338: version 1 of the sub-processor list, only when no list is published.
+	"platform_core.privacy.data_protection.ensure_first_list",
+	# CC-P340: seed the initial dated reseller commission rate when none exists yet.
+	"platform_core.reseller.commissions.ensure_commission_rates",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
@@ -133,6 +145,7 @@ before_migrate = [
 	"platform_core.shell.approved_extensions.keep_approved_versions",
 ]
 after_migrate = [
+	"platform_core.setup.support.ensure_fields",
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
@@ -146,6 +159,8 @@ after_migrate = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
 	"platform_core.config.pdf_settings.apply",
+	"platform_core.privacy.data_protection.ensure_first_list",
+	"platform_core.reseller.commissions.ensure_commission_rates",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -153,12 +168,21 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 
 # The panel roles and profiles are not fixtures: Frappe rewrites every fixture on each migrate,
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
-fixtures = [{"dt": "Role", "filters": [["name", "=", "PLT AI Manager"]]}]
+# CC-P323: only the legal hold manager places or releases a legal hold.
+fixtures = [
+	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]]},
+	{
+		"dt": "Custom DocPerm",
+		"filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]],
+	},
+]
 
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
 ai_write_closed_doctypes = [
 	"PLT Identity Link",
+	# CC-P323: a legal hold changes only through the legal hold manager's endpoints.
+	"PLT Legal Hold",
 	"PLT Identity Deletion",
 	"PLT AI API",
 	"PLT AI Account",
@@ -175,6 +199,8 @@ ai_write_closed_doctypes = [
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
 	"PLT Reseller Customer Link",
 	"PLT Reseller Customer Request",
+	"PLT Reseller Commission Rate",
+	"PLT Reseller Commission Entry",
 	# G-131: record links and access requests change only through the access service.
 	"PLT Record Link",
 	"PLT Record Access Request",
@@ -206,6 +232,8 @@ ai_write_closed_doctypes = [
 	# CC-P241: subscriptions and undelivered notifications change only through the webhook endpoints and jobs.
 	"PLT Event Subscription",
 	"PLT Undelivered Event",
+	# CC-P362: browser web push subscriptions change only through the web_push endpoints and delivery pruning.
+	"PLT Web Push Subscription",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -237,6 +265,8 @@ user_data_fields = [
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 	# CC-P216: the consent record of a signed-in user. A visitor's record has no user.
 	{"doctype": "PLT Consent Preference", "filter_by": "user"},
+	# CC-P312: the translation reports a user wrote.
+	{"doctype": "PLT Translation Report", "filter_by": "reported_by"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -245,6 +275,9 @@ website_user_allowed_methods = [
 	# CC-P215: a panel account reads and accepts the current terms. The subject comes from the session.
 	"platform_core.identity.terms_acceptance.current_terms",
 	"platform_core.identity.terms_acceptance.accept_terms",
+	# CC-P338: public data protection rule and sub-processor list; they name no person and never write.
+	"platform_core.api.data_protection.country_rule",
+	"platform_core.api.data_protection.subprocessors",
 	# `atonota_login` reads (AJA-459). The server takes the person from the session, never from the request.
 	"platform_core.api.auth.list_login_providers",
 	"platform_core.api.auth.list_linked_accounts",
@@ -252,9 +285,15 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.start_link",
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
+	# CC-P231: a signed-in member grants and withdraws explicit impersonation consent for own account only.
+	"platform_core.api.auth.grant_impersonation_consent",
+	"platform_core.api.auth.revoke_impersonation_consent",
 	"platform_core.api.shell.get_bootstrap",
+	# CC-P272: the reply holds only a language and region suggestion built from request headers.
+	"platform_core.api.locale.suggest_locale",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
+	"platform_core.activity_feed.list_events",
 	"platform_core.api.access.create_record_link",
 	"platform_core.api.access.open_record_link",
 	"platform_core.api.access.revoke_record_link",
@@ -262,19 +301,30 @@ website_user_allowed_methods = [
 	# CC-189: the service checks the session user against the record of the file on every read.
 	"platform_core.api.access.create_file_download_link",
 	"platform_core.api.access.download_file",
+	# CC-P320: only a user who may read the stored file and its attached record verifies its signature.
+	"platform_core.api.signature_verification.verify_file_signature",
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
-	# CC-P234: active company members reply, attach private verified chunks and edit tickets by version.
+	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
+	"platform_core.api.support.create_ticket",
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
 	"platform_core.api.support.update_ticket",
+	# CC-P354: a panel account uploads a file. Only a clean virus scan saves it (G-48).
+	"platform_core.api.panel_upload.upload_scanned_file",
 	# CC-P246: the report run asks the GuardedReport gate. The PDF checks the record and the print format.
 	"platform_core.api.reports.run_report",
 	"platform_core.api.reports.download_pdf",
+	# CC-P265: a signed-in member of the site's company reads the billing address form format by country.
+	"platform_core.api.billing.get_address_format",
 	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
 	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
+	# CC-P360: the panel's application store reads the Press catalog, plans and install preview/confirm.
+	"platform_core.api.app_modules.list_marketplace_apps",
+	"platform_core.api.app_modules.get_marketplace_app_plans",
+	"platform_core.api.app_modules.install_marketplace_app",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",
 	"platform_core.api.collection.group_summary",
@@ -299,6 +349,10 @@ website_user_allowed_methods = [
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
 	"platform_core.api.help.get_route_help",
+	# CC-P314: release notes are the same for every signed-in user and change no record.
+	"platform_core.api.help.get_release_notes",
+	# CC-P312: each signed-in user writes only the own translation report. Scoring is for reviewers.
+	"platform_core.api.help.report_translation",
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
@@ -309,6 +363,10 @@ website_user_allowed_methods = [
 	"platform_core.api.profile.update_my_profile",
 	"platform_core.api.profile.get_my_notification_settings",
 	"platform_core.api.profile.update_my_notification_settings",
+	# CC-P362: each user reads, stores and removes only their own browser web push subscriptions.
+	"platform_core.api.web_push.get_web_push_status",
+	"platform_core.api.web_push.save_web_push_subscription",
+	"platform_core.api.web_push.delete_web_push_subscription",
 	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
 	"platform_core.api.discovery.list_suggestions",
 	"platform_core.api.discovery.dismiss_suggestion",
@@ -338,6 +396,7 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.resolve_proposal",
 	"platform_core.api.ai.propose_revert",
 	"platform_core.api.mobile.v1_activity",
+	"platform_core.api.mobile.v1_language_pack",
 	"platform_core.api.mobile.v1_list_installations",
 	"platform_core.api.mobile.v1_pull",
 	"platform_core.api.mobile.v1_push",
@@ -385,6 +444,7 @@ website_user_allowed_methods = [
 	"platform_core.api.reseller.list_customers",
 	"platform_core.api.reseller.customer_status",
 	"platform_core.api.reseller.request_customer",
+	"platform_core.api.reseller.list_commissions",
 	# G-97: field labels and hidden flags. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.customization.list_field_properties",
 	"platform_core.api.customization.set_field_property",
@@ -419,10 +479,14 @@ doc_events = {
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
-		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
+		"before_insert": [
+			"platform_core.shell.app_modules.refuse_closed_module_insert",
+			"platform_core.identity.impersonation.guard_impersonated_write",
+		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -436,20 +500,28 @@ doc_events = {
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"before_update_after_submit": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
 		"before_rename": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
+			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
+		"after_rename": ["platform_core.identity.impersonation.audit_impersonated_rename"],
+		"on_change": ["platform_core.identity.impersonation.audit_impersonated_write"],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
+			# CC-P323: a record under legal hold is never deleted.
+			"platform_core.privacy.legal_hold.guard_trash",
+			"platform_core.identity.impersonation.audit_impersonated_delete",
 		],
 	},
 	"User": {
@@ -474,6 +546,8 @@ doc_events = {
 			"platform_core.shell.discovery.delete_user_states",
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
+			# CC-P362: browser web push subscriptions belong to the user and are deleted with the user.
+			"platform_core.web_push.delete_user_subscriptions",
 		],
 	},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
@@ -702,6 +776,12 @@ before_job = [
 	"platform_core.net.frappe_egress.install",
 	# G-51: queued print jobs make PDFs too.
 	"platform_core.net.pdf_guard.install",
+	"platform_core.config.pdf_locale.install",
 	# CC-60: a job of a closed module is refused before it starts.
 	"platform_core.shell.app_modules.refuse_closed_module_job",
 ]
+
+# CC-P320: registered electronic signature verifiers. A site picks one with `signature_verifier`.
+signature_verifiers = {
+	"fake": "platform_core.signature_verification.FakeSignatureVerifier",
+}

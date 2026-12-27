@@ -26,6 +26,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
 
+from platform_core.sanctions_screening import (
+	SanctionsScreeningGate,
+	SanctionsScreeningInput,
+	has_configured_screening_provider,
+)
 from platform_core.sdk.foreign_amount import (
 	CurrencyExchangeRates,
 	MissingExchangeRateError,
@@ -44,7 +49,7 @@ _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 
 
 class PurchaseBlockedError(Exception):
-	"""The tax is not known, so the purchase cannot finish.
+	"""A tax or invoice rule prevents the purchase.
 
 	`tax_status` is the first unknown status found, with "service_unavailable" before
 	"not_calculated". `reason_codes` lists that status's reason codes in line order, once each.
@@ -171,9 +176,7 @@ class DatabaseInvoiceStore:
 			try:
 				import frappe as active
 			except ModuleNotFoundError as exc:
-				raise RuntimeError(
-					"DatabaseInvoiceStore requires an active Frappe site database."
-				) from exc
+				raise RuntimeError("DatabaseInvoiceStore requires an active Frappe site database.") from exc
 		database = getattr(active, "db", None)
 		if (
 			database is None
@@ -454,6 +457,65 @@ class InvoiceReportingConverter:
 		)
 
 
+class InvoiceTerms:
+	"""Read invoice_country_rules from the active site's site_config.json at issue time."""
+
+	def snapshot(
+		self,
+		*,
+		country: str,
+		issued_on: datetime.date,
+		due_on: datetime.date | None,
+		public_buyer: bool,
+		procurement_code: str | None,
+	) -> dict[str, Any]:
+		if not isinstance(public_buyer, bool):
+			raise TypeError("public_buyer must be a boolean")
+		fields: dict[str, Any] = {}
+		if due_on is None and not public_buyer and procurement_code is None:
+			return fields
+
+		config = getattr(sys.modules.get("frappe"), "conf", None) or {}
+		rule = config.get("invoice_country_rules", {}).get(country, {})
+		if due_on is not None:
+			if not isinstance(due_on, datetime.date) or isinstance(due_on, datetime.datetime):
+				raise TypeError("due_on must be a date")
+			days = (due_on - issued_on).days
+			if days < 0:
+				raise PurchaseBlockedError("invalid_invoice", ["INVALID_DUE_DATE"])
+			limit = rule.get("max_days")
+			if limit is not None:
+				if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+					raise ValueError("max_days must be a non-negative integer")
+				if days > limit:
+					raise PurchaseBlockedError("invalid_invoice", ["INVOICE_TERM_EXCEEDED"])
+			fields["due_on"] = due_on.isoformat()
+
+		if public_buyer:
+			fields["public_buyer"] = True
+		if procurement_code is not None:
+			pattern = rule.get("procurement_code_pattern")
+			if (
+				not public_buyer
+				or not isinstance(procurement_code, str)
+				or not procurement_code.strip()
+				or (pattern is not None and not re.fullmatch(pattern, procurement_code))
+			):
+				raise PurchaseBlockedError("invalid_invoice", ["INVALID_PROCUREMENT_CODE"])
+			fields["procurement_code"] = procurement_code
+		return fields
+
+
+def _check_purchase_request(idempotency_key: Any, invoice_number: Any, issued_on: Any) -> None:
+	"""Refuse a purchase whose key, invoice number or date is not usable."""
+	if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
+		raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
+	if not isinstance(invoice_number, str) or not invoice_number:
+		raise ValueError("a purchase needs an invoice number as text")
+	if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
+		raise TypeError("issued_on must be a date")
+
+
 class InvoiceIssuer:
 	"""Issue frozen tax invoices with constructor-injected persistence and reporting valuation."""
 
@@ -461,6 +523,7 @@ class InvoiceIssuer:
 		self,
 		book: InvoiceBook | None = None,
 		reporting_converter: InvoiceReportingConverter | None = None,
+		terms: InvoiceTerms | None = None,
 	) -> None:
 		if book is not None and not all(
 			callable(getattr(book, method_name, None)) for method_name in ("issue", "open")
@@ -470,6 +533,7 @@ class InvoiceIssuer:
 			getattr(reporting_converter, "convert", None)
 		):
 			raise TypeError("InvoiceIssuer requires a reporting_converter with convert().")
+		self._terms = InvoiceTerms() if terms is None else terms
 		self._book = InvoiceBook() if book is None else book
 		self._reporting_converter = (
 			InvoiceReportingConverter() if reporting_converter is None else reporting_converter
@@ -486,16 +550,14 @@ class InvoiceIssuer:
 		idempotency_key: str | None,
 		invoice_number: str,
 		issued_on: datetime.date,
+		due_on: datetime.date | None = None,
+		public_buyer: bool = False,
+		procurement_code: str | None = None,
 		buyer_tax_id: str | None = None,
 		rules_timed_out: bool = False,
 		reporting_currency: str | None = None,
 	) -> dict[str, Any]:
-		if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
-			raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
-		if not isinstance(invoice_number, str) or not invoice_number:
-			raise ValueError("a purchase needs an invoice number as text")
-		if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
-			raise TypeError("issued_on must be a date")
+		_check_purchase_request(idempotency_key, invoice_number, issued_on)
 
 		priced = quote(
 			lines,
@@ -510,6 +572,13 @@ class InvoiceIssuer:
 		if blocked is not None:
 			raise blocked
 
+		terms = self._terms.snapshot(
+			country=priced["billing_country"],
+			issued_on=issued_on,
+			due_on=due_on,
+			public_buyer=public_buyer,
+			procurement_code=procurement_code,
+		)
 		valuation = self._reporting_converter.convert(
 			gross_amount=priced["totals"]["gross"]["value"],
 			transaction_currency=priced["currency"],
@@ -517,6 +586,7 @@ class InvoiceIssuer:
 			reporting_currency=reporting_currency,
 		)
 		invoice = {
+			**terms,
 			"invoice_number": invoice_number,
 			"issued_on": issued_on.isoformat(),
 			"currency": priced["currency"],
@@ -548,16 +618,42 @@ def purchase(
 	idempotency_key: str | None,
 	invoice_number: str,
 	issued_on: datetime.date,
+	due_on: datetime.date | None = None,
+	public_buyer: bool = False,
+	procurement_code: str | None = None,
 	book: InvoiceBook | None = None,
 	buyer_tax_id: str | None = None,
 	rules_timed_out: bool = False,
 	reporting_currency: str | None = None,
 	rate_provider: RateProvider | None = None,
 	reporting_converter: InvoiceReportingConverter | None = None,
+	organization_name: str | None = None,
+	payment_country: str | None = None,
+	screening_gate: SanctionsScreeningGate | None = None,
 ) -> dict[str, Any]:
 	"""Price the lines, then issue the invoice. Raises PurchaseBlockedError when the tax is unknown."""
 	if reporting_converter is not None and rate_provider is not None:
 		raise ValueError("pass either reporting_converter or rate_provider, not both")
+	_check_purchase_request(idempotency_key, invoice_number, issued_on)
+	if (
+		screening_gate is not None
+		or organization_name is not None
+		or payment_country is not None
+		or has_configured_screening_provider()
+	):
+		active_screening = (
+			SanctionsScreeningGate.from_settings() if screening_gate is None else screening_gate
+		)
+		active_screening.require_clear(
+			SanctionsScreeningInput(
+				billing_country=billing_country,
+				organization_name=organization_name or "",
+				payment_country=billing_country if payment_country is None else payment_country,
+			),
+			reference_doctype=INVOICE_DOCTYPE,
+			reference_name=idempotency_key,
+		)
+
 	active_converter = (
 		reporting_converter
 		if reporting_converter is not None
@@ -572,6 +668,9 @@ def purchase(
 		idempotency_key=idempotency_key,
 		invoice_number=invoice_number,
 		issued_on=issued_on,
+		due_on=due_on,
+		public_buyer=public_buyer,
+		procurement_code=procurement_code,
 		buyer_tax_id=buyer_tax_id,
 		rules_timed_out=rules_timed_out,
 		reporting_currency=reporting_currency,

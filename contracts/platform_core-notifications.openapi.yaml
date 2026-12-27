@@ -13,6 +13,10 @@ info:
     member's rows with the notifications that Press keeps for this site. Press
     is read with a server-owned service token. When Press does not answer, the
     list holds only this site's rows.
+    CC-P362 adds browser web push subscriptions. Web push is off by default.
+    Enabling push saves the signed-in member's browser subscription, and
+    disabling push deletes it so no further push notification is sent. Push
+    delivery runs behind a configurable provider interface (`web_push_provider`).
 x-implementation-status: implemented
 security:
   - session: []
@@ -223,7 +227,171 @@ paths:
                         description: Unread notification count of the signed-in member.
         '403':
           description: No session.
+  /platform_core.api.web_push.get_web_push_status:
+    get:
+      operationId: getOwnWebPushStatus
+      summary: Read the signed-in member's web push status
+      description: >-
+        Returns whether web push is enabled for the signed-in member on this
+        site, the stored subscription endpoints without cryptographic keys, and
+        the site's optional VAPID public key. Web push is off by default. A
+        query that names another user or a caller without a session receives 403.
+      responses:
+        '200':
+          description: The signed-in member's web push state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/WebPushStatus'
+        '403':
+          description: No session, another user was named, or the caller is not an active site member.
+  /platform_core.api.web_push.save_web_push_subscription:
+    post:
+      operationId: saveOwnWebPushSubscription
+      summary: Enable web push and store the signed-in member's browser subscription
+      description: >-
+        Stores a W3C Push API subscription for the signed-in member and turns
+        web push on for that member. The endpoint URL must be a public HTTPS
+        address; HTTP, localhost and private IP addresses are refused. Saving
+        the same endpoint again for the same member updates its keys without
+        creating a duplicate row. An endpoint already bound to another member or
+        a body naming another user receives 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint:
+                  type: string
+                  maxLength: 2000
+                  description: Public HTTPS push service endpoint returned by the browser Push API.
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh:
+                      type: string
+                      maxLength: 255
+                      description: Browser ECDH P-256 public key in base64url or base64 encoding.
+                    auth:
+                      type: string
+                      maxLength: 128
+                      description: Browser authentication key in base64url or base64 encoding.
+                expiration_time:
+                  type: [integer, 'null']
+                  description: Optional subscription expiration timestamp in Unix milliseconds.
+      responses:
+        '200':
+          description: The subscription is stored and web push is enabled.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, subscribed, endpoint]
+                    properties:
+                      enabled:
+                        type: boolean
+                        const: true
+                        description: True after the member enables web push.
+                      subscribed:
+                        type: boolean
+                        const: true
+                        description: True when at least one subscription is stored for the member.
+                      endpoint:
+                        type: string
+                        description: Stored HTTPS push service endpoint of the browser.
+        '400':
+          description: Missing, malformed or disallowed subscription fields.
+        '403':
+          description: No session, another user was named, the endpoint belongs to another member, or the caller is not an active site member.
+  /platform_core.api.web_push.delete_web_push_subscription:
+    post:
+      operationId: deleteOwnWebPushSubscription
+      summary: Disable web push and delete the signed-in member's stored subscription
+      description: >-
+        Deletes the signed-in member's stored browser push subscription. When
+        endpoint is omitted, every stored push subscription of the signed-in
+        member on this site is deleted and web push turns off. When endpoint is
+        given, only that endpoint of the signed-in member is deleted; naming an
+        endpoint owned by another member receives 403. After deletion no push
+        notification is sent to the removed subscription.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                endpoint:
+                  type: [string, 'null']
+                  maxLength: 2000
+                  description: Specific browser push endpoint to remove, or null to remove all of the member's subscriptions.
+      responses:
+        '200':
+          description: The subscription is deleted and the updated status is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, subscribed, deleted]
+                    properties:
+                      enabled:
+                        type: boolean
+                        description: False once the member has no remaining push subscriptions.
+                      subscribed:
+                        type: boolean
+                        description: False once the member has no remaining push subscriptions.
+                      deleted:
+                        type: integer
+                        minimum: 0
+                        description: Number of subscription records deleted by this request.
+        '400':
+          description: Malformed endpoint or unknown field.
+        '403':
+          description: No session, another user was named, or the endpoint belongs to another member.
 components:
+  schemas:
+    WebPushStatus:
+      type: object
+      required: [enabled, subscribed, subscriptions, vapid_public_key]
+      properties:
+        enabled:
+          type: boolean
+          description: True only when the member enabled web push and has an active stored subscription.
+        subscribed:
+          type: boolean
+          description: True when at least one subscription is stored for the member.
+        vapid_public_key:
+          type: [string, 'null']
+          description: Optional VAPID application server public key configured for this site.
+        subscriptions:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [endpoint, creation]
+            properties:
+              endpoint:
+                type: string
+                description: Public HTTPS push service endpoint of the browser.
+              creation:
+                type: [string, 'null']
+                description: Creation timestamp of the subscription row.
   securitySchemes:
     session:
       type: apiKey

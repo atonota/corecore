@@ -83,9 +83,12 @@ class TestAtonotaFinalStep(IntegrationTestCase):
 		super().tearDown()
 
 	def membership(self, user, status="active"):
-		return frappe.get_doc(
-			{"doctype": MEMBERSHIP, "organization": ORGANIZATION, "user": user, "status": status}
-		).insert()
+		from platform_core.identity import enterprise_membership
+
+		with enterprise_membership.identity_sync_write():
+			return frappe.get_doc(
+				{"doctype": MEMBERSHIP, "organization": ORGANIZATION, "user": user, "status": status}
+			).insert()
 
 	def work(self):
 		self.calls.append(frappe.session.user)

@@ -203,3 +203,40 @@ python3.14 -B -m unittest discover -s dev/tests
 
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.
+
+## Sunucu iletilerini sahte dille sınayın
+
+Sahte dil, çevrilmemiş iletiyi görünür kılan yapay bir dildir. Bu dilin kodu `en-XA` olur.
+Araç her iletinin harflerini aksanlı yapar. Metni yüzde 40 uzatır.
+Araç her iletinin başına `⟦` işaretini, sonuna `⟧` işaretini koyar.
+Yer tutucular ve HTML etiketleri değişmez. Örneğin `{0}` aynen kalır.
+
+Sahte dili şu sırayla deneyin:
+
+1. Kataloğu ürün klasörünün dışına yazın.
+
+   ```sh
+   python3.14 -B dev/pseudo_locale.py build --output /tmp/en-XA.csv
+   ```
+
+2. Kataloğu yalnız deneme sitesine yükleyin. Komutu bench klasöründe çalıştırın.
+
+   ```sh
+   python3.14 -B dev/pseudo_locale.py load --site cc-p309.localhost --catalog /tmp/en-XA.csv
+   ```
+
+3. Deneme sitesinde kullanıcının dilini `en-XA` yapın.
+4. Bir hata yanıtını dosyaya kaydedin. Sonra dosyayı tarayın.
+
+   ```sh
+   python3.14 -B dev/pseudo_locale.py scan yanit.json
+   ```
+
+İşaretsiz ileti katalogdan geçmemiştir. Araç bu iletiyi gömülü metin olarak bildirir.
+Araç, `site_config.json` dosyasında `allow_tests` değeri olmayan siteyi reddeder.
+Araç `apps/` altına katalog yazmaz.
+Ürün çeviri dosyalarında `en-XA` satırı olmamalıdır. Bunu şu komut denetler:
+
+```sh
+python3.14 -B dev/pseudo_locale.py check-product
+```
