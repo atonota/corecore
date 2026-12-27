@@ -122,3 +122,7 @@
   code: ptr_accounting_class
   scope: Balance Transaction Custom Field
   definition_tr: Bu alan her kredi hareketinde Press Settings üzerinden okunan muhasebe sınıfını veya hesap kodunu tutar.
+- term_tr: ülkeye göre plan fiyatı
+  code: ptr_plan_price
+  doctype: PTR Plan Price
+  definition_tr: Bu kayıt bir planın ülkeye ve para birimine göre fiyatını saklar.
