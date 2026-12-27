@@ -185,3 +185,21 @@ Dönüşüm katsayıları tek tabloda durur. Tablo `contracts/units.json` dosyas
 `QuantityDisplay().for_user(quantity, user)` değeri kullanıcının biriminde gösterir. Sistem birimi kullanıcının ölçü sisteminden seçer. Bazı ülkelerin karma birim profili vardır. Örneğin İngiltere'de mesafe mil, ağırlık kilogram olur.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p263` şeklindedir.
+
+## Kullanıcı formülü
+
+Kullanıcı bir formülü kendi dilinde yazar. SDK formülü dilden bağımsız bir sözdizimi ağacı olarak saklar. Sözdizimi ağacı, formülün parçalarını JSON nesneleriyle anlatır.
+
+- `platform_core.sdk.formula.parse_formula("=TOPLA(A1; 1,5)", "tr")` formülü okur. Sonuç bir JSON ağacıdır.
+- Ağaç işlevin İngilizce adını taşır. Örneğin `TOPLA` ağaçta `SUM` olur.
+- Ağaçtaki sayılar ondalık nokta taşır. Örneğin `1,5` ağaçta `"1.5"` olur.
+- `render_formula(agac, "en")` aynı ağacı İngilizce çizer. Sonuç `=SUM(A1, 1.5)` olur.
+- `render_formula(agac, "tr")` ağacı Türkçe çizer. Sonuç `=TOPLA(A1; 1,5)` olur.
+
+Ayırıcılar ve işlev adları `config/formula_functions.json` tablosundadır. Türkçede argüman ayırıcısı noktalı virgüldür. Türkçede ondalık işareti virgüldür. Tablodaki diller `contracts/locales.json` dosyasındaki açık dillerle aynı olmalıdır. Yeni işlev eklerken her açık dil için bir ad yazın.
+
+Ayrıştırıcı Python kodu çalıştırmaz. Tabloda olmayan işlev adı `FormulaError` hatası verir. Örneğin `__import__` yazan formül reddedilir. Kayıtlı ağaç çizilmeden önce yeniden denetlenir. Bu yüzden elle bozulmuş ağaç da reddedilir.
+
+Bu modül formülü hesaplamaz. Formülü kayıtlara uygulayan hesaplama motoru ayrı bir iştir.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p284` şeklindedir.
