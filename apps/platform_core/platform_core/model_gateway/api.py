@@ -38,9 +38,19 @@ def complete(
 	template_version=None,
 	template_variables=None,
 	template_service=None,
+	speech_locale=None,
+	audio_output=False,
 ):
-	"""Complete a request on a configured route under the current user's permissions."""
+	"""Complete a request on a configured route under the current user's permissions.
+
+	speech_locale names the language and region of the speech, such as de-CH or ar-SA.
+	The route then picks only a model that supports that locale (CC-P321).
+	"""
 	template_options = {}
+	if speech_locale is not None:
+		template_options["speech_locale"] = speech_locale
+	if audio_output is not False:
+		template_options["audio_output"] = audio_output
 	if template_id is not None:
 		template_options["template_id"] = template_id
 	if template_version is not None:

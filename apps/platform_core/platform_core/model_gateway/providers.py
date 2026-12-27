@@ -21,6 +21,9 @@ TOOLS = "tools"
 JSON_SCHEMA = "json_schema"
 # A model that reads images declares this capability (CC-145).
 VISION = "vision"
+# A model that hears recorded speech or answers with speech declares these (CC-P321).
+AUDIO_INPUT = "audio_input"
+AUDIO_OUTPUT = "audio_output"
 
 
 # The failure codes the gateway knows. A provider may raise only these (CC-147).
@@ -70,6 +73,16 @@ def _count(tokens):
 	return tokens is None or (type(tokens) is int and tokens >= 0)
 
 
+def _audio(audio):
+	return audio is None or (
+		isinstance(audio, dict)
+		and set(audio) == {"media_type", "data"}
+		and audio["media_type"] in policy.AUDIO_TYPES
+		and isinstance(audio["data"], str)
+		and audio["data"] != ""
+	)
+
+
 @dataclass(frozen=True)
 class ModelResult:
 	"""The one result shape that every provider returns."""
@@ -80,6 +93,8 @@ class ModelResult:
 	tool_calls: tuple = ()
 	input_tokens: int | None = None
 	output_tokens: int | None = None
+	# Spoken answer of a speech model, as inline data (CC-P321).
+	audio: dict | None = None
 
 	def __post_init__(self):
 		if (
@@ -88,22 +103,37 @@ class ModelResult:
 			or any(not isinstance(call, dict) for call in self.tool_calls)
 			or not _count(self.input_tokens)
 			or not _count(self.output_tokens)
+			or not _audio(self.audio)
 		):
 			raise adapters.GatewayError("invalid_response")
 
 	def as_dict(self):
-		return {
+		result = {
 			"api": self.api,
 			"model": self.model,
 			"text": self.text,
 			"tool_calls": [dict(call) for call in self.tool_calls],
 			"usage": {"input": self.input_tokens, "output": self.output_tokens},
 		}
+		if self.audio is not None:
+			result["audio"] = dict(self.audio)
+		return result
 
 
 def input_capabilities(request):
-	"""Return the capabilities that the input types of a request need from a model."""
-	return frozenset({VISION}) if policy.has_image(request.messages) else frozenset()
+	"""Return the capabilities that the media types of a request need from a model.
+
+	An image needs vision. Recorded speech needs audio input. A spoken answer
+	needs audio output (CC-P321).
+	"""
+	needed = set()
+	if policy.has_image(request.messages):
+		needed.add(VISION)
+	if policy.has_audio(request.messages):
+		needed.add(AUDIO_INPUT)
+	if getattr(request, "audio_output", False):
+		needed.add(AUDIO_OUTPUT)
+	return frozenset(needed)
 
 
 def required_capabilities(request):

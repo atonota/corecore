@@ -167,6 +167,7 @@ def _route_targets(items):
 			"output_price",
 			"cost_currency",
 			"capabilities",
+			"speech_locales",
 		),
 	)
 	accounts = _selection_rows(
@@ -218,6 +219,17 @@ def _unavailable(targets):
 	return Denied(503, "provider_unavailable", retry_after=_retry_after(targets))
 
 
+def speech_locales(model):
+	"""Return the speech locales a model supports, such as de-CH (CC-P321)."""
+	return frozenset(_json(getattr(model, "speech_locales", None)))
+
+
+def _serves(model, needed, locale):
+	return needed <= frozenset(_json(model.capabilities)) and (
+		locale is None or locale in speech_locales(model)
+	)
+
+
 def _choose(targets, route, request):
 	available, choices = {}, []
 	for target in targets:
@@ -238,6 +250,7 @@ def _choose(targets, route, request):
 			cost=cost,
 			cooldown_until=float(deadline or 0),
 			capabilities=frozenset(_json(target.model.capabilities)),
+			speech_locales=speech_locales(target.model),
 		)
 		choices.append(entry)
 		available[(entry.api, entry.model)] = target
@@ -248,6 +261,7 @@ def _choose(targets, route, request):
 		# The input types of the request add their own needs to the route's needs (CC-145).
 		required=(frozenset(_json(route.required_capabilities)) if route else frozenset())
 		| providers.input_capabilities(request),
+		locale=getattr(request, "speech_locale", None),
 		seed=secrets.randbits(64),
 	)
 	return [(choice, available[(choice.api, choice.model)]) for choice in sorted_choices]
@@ -526,8 +540,10 @@ def _dispatch(
 	allowed_regions = regions.allowed()
 	targets = regions.restrict(targets)
 	needed = providers.input_capabilities(request)
-	# No model of the route reads this input type, so the request is not sent at all.
-	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
+	locale = getattr(request, "speech_locale", None)
+	# No model of the route reads this input type or speaks this locale,
+	# so the request is not sent at all (CC-145, CC-P321).
+	if (needed or locale) and not any(_serves(target.model, needed, locale) for target in targets):
 		raise Denied(400, "unsupported_capability")
 	for candidate, target in _choose(targets, route, request):
 		if target.api.name in failed_apis or (limited_accounts and target.account.name in limited_accounts):
@@ -666,18 +682,23 @@ def complete(
 	template_version=None,
 	template_variables=None,
 	template_service=None,
+	speech_locale=None,
+	audio_output=False,
 ):
 	"""Complete a request on a route.
 
 	provider_class replaces the configured provider class. It must be a
 	providers.ModelProvider subclass. Without it each target uses its adapter.
+	speech_locale names the language and region of the speech, such as de-CH.
+	audio_output asks for a spoken answer as well (CC-P321).
 	"""
+	speech = {"speech_locale": speech_locale, "audio_output": audio_output}
 	started = monotonic()
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
 	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
-	request = policy.parse(messages, tools, schema, limit)
+	request = policy.parse(messages, tools, schema, limit, **speech)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
 	output_cap = _turn_setting("model_gateway_turn_output_limit", 1, policy.MAX_OUTPUT)
@@ -695,7 +716,7 @@ def complete(
 			version=template_version,
 			variables=template_variables,
 		)
-		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
+		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit, **speech)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	# The answer is reused only after the route check, for the same company and access (CC-152).

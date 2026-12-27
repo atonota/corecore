@@ -69,6 +69,11 @@ class Slot:
 						"route": getattr(route, "name", None),
 						"provider": getattr(provider_class, "__qualname__", None),
 						"request": [request.messages, request.tools, request.schema, request.limit],
+						# A spoken answer in de-CH is not the answer for ar-SA (CC-P321).
+						"speech": [
+							getattr(request, "speech_locale", None),
+							getattr(request, "audio_output", False),
+						],
 					}
 				),
 			)

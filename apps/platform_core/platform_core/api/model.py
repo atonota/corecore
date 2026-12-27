@@ -32,12 +32,18 @@ class TokenUsage(TypedDict):
 	output: int | None
 
 
+class SpokenAnswer(TypedDict):
+	media_type: str
+	data: str
+
+
 class CompletionResult(TypedDict):
 	text: str
 	tool_calls: list[ToolCall]
 	usage: TokenUsage
 	model: str
 	api: str
+	audio: NotRequired[SpokenAnswer]
 	template_id: NotRequired[str]
 	template_version: NotRequired[int]
 
@@ -206,9 +212,21 @@ def complete(
 	template_id: str | None = None,
 	template_version: int | None = None,
 	template_variables: dict[str, str] | None = None,
+	speech_locale: str | None = None,
+	audio_output: bool = False,
 ) -> CompletionResult | ErrorResponse:
-	"""Generate a response through one tenant route. Provider use may incur a charge."""
-	if template_id is None and template_version is None and template_variables is None:
+	"""Generate a response through one tenant route. Provider use may incur a charge.
+
+	speech_locale is the language and region of the speech, such as de-CH or ar-SA.
+	The route picks only a model that supports it, or stops with unsupported_capability.
+	"""
+	if (
+		template_id is None
+		and template_version is None
+		and template_variables is None
+		and speech_locale is None
+		and audio_output is False
+	):
 		return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
 	return _respond(
 		lambda: api.complete(
@@ -220,6 +238,8 @@ def complete(
 			template_id=template_id,
 			template_version=template_version,
 			template_variables=template_variables,
+			speech_locale=speech_locale,
+			audio_output=audio_output,
 		),
 		allow_api_key=True,
 	)

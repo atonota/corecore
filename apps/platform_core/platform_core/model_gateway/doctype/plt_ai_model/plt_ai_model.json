@@ -8,6 +8,7 @@
   "provider",
   "model_id",
   "capabilities",
+  "speech_locales",
   "context_size",
   "output_tokens_per_second",
   "prices_known",
@@ -40,6 +41,13 @@
    "fieldname": "capabilities",
    "fieldtype": "JSON",
    "label": "Capabilities"
+  },
+  {
+   "default": "[]",
+   "description": "JSON array of speech locales the model hears and speaks, each a language and a region such as de-CH or ar-SA. A speech request with a locale goes only to a model that lists it.",
+   "fieldname": "speech_locales",
+   "fieldtype": "JSON",
+   "label": "Speech Locales"
   },
   {
    "description": "Maximum model context size in tokens.",
