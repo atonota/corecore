@@ -636,7 +636,7 @@ class _TenantImpersonationTrialSite:
 			if isinstance(handlers, str):
 				handlers = [handlers]
 			for dotted in handlers:
-				mod_path, _, fn_name = dotted.rpartition(".")
+				mod_path, _dot, fn_name = dotted.rpartition(".")
 				if mod_path in {
 					"platform_core.identity.impersonation",
 					"platform_core.audit_history",
@@ -892,7 +892,10 @@ class _TenantImpersonationTrialSite:
 						continue
 				matched.append(row)
 			if order_by and "desc" in order_by.lower():
-				matched.sort(key=lambda item: (str(item.get("creation", "")), str(item.get("name", ""))), reverse=True)
+				matched.sort(
+					key=lambda entry: (str(entry.get("creation", "")), str(entry.get("name", ""))),
+					reverse=True,
+				)
 			end = None if limit_page_length is None else limit_start + limit_page_length
 			sliced = matched[limit_start:end]
 			if pluck:
@@ -1266,7 +1269,7 @@ class _TenantImpersonationTrialSite:
 				raise AssertionError("frappe.core.doctype.user.user.impersonate is not overridden in hooks.py")
 			if frappe_mod.flags.get("session_expired"):
 				raise frappe_mod.SessionExpired("Session expired")
-			mod_name, _, fn_name = resolved_target.rpartition(".")
+			mod_name, _dot, fn_name = resolved_target.rpartition(".")
 			target_fn = getattr(importlib.import_module(mod_name), fn_name)
 			return target_fn(**body)
 
@@ -1285,7 +1288,7 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 
 	def _open_press_ticket(self, site_name: str, start_clock: datetime) -> tuple[_PressConsentHarness, str, str]:
 		press_site = _PressConsentHarness(site_name=site_name, initial_clock=start_clock)
-		created, _ = press_site.install_and_call(
+		created, _unused_create_svc = press_site.install_and_call(
 			OPERATOR_PRESS_USER,
 			"press-cookie-sid-op-231",
 			lambda api_mod, _svc: api_mod.request_access(
@@ -1299,7 +1302,7 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 			"press-cookie-sid-owner-231",
 			lambda api_mod, _svc: api_mod.approve_access(name=consent_name, allowed_for="3"),
 		)
-		opened, _ = press_site.install_and_call(
+		opened, _unused_open_svc = press_site.install_and_call(
 			OPERATOR_PRESS_USER,
 			"press-cookie-sid-op-231",
 			lambda api_mod, _svc: api_mod.open_tenant_session(name=consent_name),
@@ -1421,7 +1424,7 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 		# 4. Support operator opens the consented impersonation session via Frappe's impersonate path.
 		def start_impersonation(frappe_mod, _support_mod, _impersonation_mod):
 			resolved = frappe_mod.override_whitelisted_method("frappe.core.doctype.user.user.impersonate")
-			mod_name, _, fn_name = resolved.rpartition(".")
+			mod_name, _dot, fn_name = resolved.rpartition(".")
 			outcome = getattr(importlib.import_module(mod_name), fn_name)(
 				user=TARGET_MEMBER_USER,
 				reason="Fiktif siparis notu duzeltmesi",
@@ -1667,27 +1670,27 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 
 		# Case 2: customer owner revokes the Press support consent while impersonation is open.
 		site_press_revoke = "cc-p231-c-press.example.test"
-		press_2, consent_2, ticket_2 = self._open_press_ticket(site_press_revoke, start_clock)
-		tenant_2 = _TenantImpersonationTrialSite(
+		second_press, second_consent, second_ticket = self._open_press_ticket(site_press_revoke, start_clock)
+		second_tenant = _TenantImpersonationTrialSite(
 			site_name=site_press_revoke,
-			press_harness=press_2,
+			press_harness=second_press,
 			initial_epoch=start_clock.timestamp(),
-			scopes_by_consent={consent_2: ["user_impersonate"]},
+			scopes_by_consent={second_consent: ["user_impersonate"]},
 		)
-		support_sid_2 = tenant_2.run(
+		second_support_sid = second_tenant.run(
 			lambda frappe_mod, _s, _i: (
-				importlib.import_module("platform_core.api.auth").start_support_session(ticket_2),
+				importlib.import_module("platform_core.api.auth").start_support_session(second_ticket),
 				frappe_mod.session.sid,
 			)[1]
 		)
-		sup_record_2 = next(iter(tenant_2.tables[SUPPORT_SESSION_DOCTYPE]))
-		member_sid_2 = tenant_2.open_user_session(TARGET_MEMBER_USER)
-		tenant_2.call_rpc(
+		second_sup_record = next(iter(second_tenant.tables[SUPPORT_SESSION_DOCTYPE]))
+		second_member_sid = second_tenant.open_user_session(TARGET_MEMBER_USER)
+		second_tenant.call_rpc(
 			"platform_core.api.auth.grant_impersonation_consent",
-			sid=member_sid_2,
-			payload={"support_session": sup_record_2, "expires_in": 1800},
+			sid=second_member_sid,
+			payload={"support_session": second_sup_record, "expires_in": 1800},
 		)
-		impersonated_sid_2 = tenant_2.run(
+		second_impersonated_sid = second_tenant.run(
 			lambda frappe_mod, _s, _i: (
 				importlib.import_module("platform_core.api.auth").impersonate(
 					user=TARGET_MEMBER_USER,
@@ -1695,32 +1698,32 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 				),
 				frappe_mod.session.sid,
 			)[1],
-			sid=support_sid_2,
+			sid=second_support_sid,
 			path="/api/method/frappe.core.doctype.user.user.impersonate",
 			method="POST",
 			form_dict={"user": TARGET_MEMBER_USER, "reason": "CC-P231-C Press destek izni iptali"},
 			run_auth_hooks=True,
 		)
 
-		tenant_2.advance(120)
-		press_2.install_and_call(
+		second_tenant.advance(120)
+		second_press.install_and_call(
 			CUSTOMER_OWNER,
 			"press-cookie-sid-owner-231",
-			lambda api_mod, _svc: api_mod.revoke_access(name=consent_2),
+			lambda api_mod, _svc: api_mod.revoke_access(name=second_consent),
 		)
-		expected_end_time = tenant_2.current_datetime()
-		with self.assertRaises(Exception) as next_req_2:
-			tenant_2.run(
+		expected_end_time = second_tenant.current_datetime()
+		with self.assertRaises(Exception) as second_next_req:
+			second_tenant.run(
 				lambda frappe_mod, _s, _i: frappe_mod.session.user,
-				sid=impersonated_sid_2,
+				sid=second_impersonated_sid,
 				path="/api/resource/ToDo",
 				method="GET",
 				run_auth_hooks=True,
 			)
-		self.assertIn(getattr(next_req_2.exception, "http_status_code", None), {401, 403})
-		self.assertNotIn(impersonated_sid_2, tenant_2.active_sessions)
+		self.assertIn(getattr(second_next_req.exception, "http_status_code", None), {401, 403})
+		self.assertNotIn(second_impersonated_sid, second_tenant.active_sessions)
 		self.assertEqual(
-			tenant_2.tables[SUPPORT_SESSION_DOCTYPE][sup_record_2]["ended_at"],
+			second_tenant.tables[SUPPORT_SESSION_DOCTYPE][second_sup_record]["ended_at"],
 			expected_end_time,
 		)
 
