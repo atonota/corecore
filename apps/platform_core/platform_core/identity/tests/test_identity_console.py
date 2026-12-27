@@ -14,7 +14,7 @@ import frappe
 import requests
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import console, keycloak_session, provider_setup
+from platform_core.identity import console, keycloak_session, provider_setup, step_up
 from platform_core.identity.tests import helpers as h
 
 SERVICE = "https://console.identity.example.test"
@@ -96,7 +96,8 @@ class FakeService:
 					]
 				},
 				"organizations.create_organization": {
-					"organization": "ORG-NEW",
+					"name": "ORG-NEW",
+					"created": True,
 					"organization_name": values.get("organization_name"),
 				},
 				"console.applications": {
@@ -342,6 +343,51 @@ class TestIdentityConsole(ConsoleCase):
 		self.assertEqual(self.get("list_organizations").json["exc_type"], "IdentityConsoleSignInAgain")
 		self.assertEqual(self.service.calls, [])
 
+	def test_redirects_and_invitations_need_a_fresh_sign_in(self):
+		self.sign_in()
+		with patch.object(step_up, "time") as clock:
+			clock.time.return_value = time.time() + 400
+			for name, values in (
+				("add_return_address", {"redirect_uri": "https://app.example.test/new"}),
+				("invite_member", {"email": "dev@example.test"}),
+			):
+				with self.subTest(name):
+					reply = self.post(name, client_id=APP, **values)
+					self.assertEqual(reply.status_code, 403)
+					self.assertEqual(reply.json["error"], "reauthentication_required")
+					self.assertIn("prompt=login", reply.json["reauthentication_url"])
+			self.assertEqual(self.get("list_applications", organization="ORG-A").status_code, 200)
+		self.assertEqual({call[0] for call in self.service.calls}, {"GET"})
+
+	def test_a_token_that_arrives_after_sign_out_is_not_kept(self):
+		self.sign_in()
+		sid = self.client.get_cookie("sid", frappe.local.site).value
+
+		def sign_out_wins(*args, **kwargs):
+			keycloak_session.forget(sid)
+			return self.keycloak(*args, **kwargs)
+
+		stored = {keycloak_session.SESSION_TOKEN_FIELD: keycloak_session.encrypt_token(REFRESH)}
+		with (
+			patch.object(requests, "post", side_effect=sign_out_wins),
+			self.assertRaises(keycloak_session.AccessTokenError),
+		):
+			keycloak_session.access_token(sid, stored)
+		for prefix in (keycloak_session.ACCESS_PREFIX, keycloak_session.TOKEN_PREFIX):
+			self.assertIsNone(frappe.cache.get_value(f"{prefix}:{sid}", use_local_cache=False))
+
+	def test_a_renewal_never_sends_a_token_that_was_already_used(self):
+		self.sign_in()
+		sid = self.client.get_cookie("sid", frappe.local.site).value
+		stored = {keycloak_session.SESSION_TOKEN_FIELD: keycloak_session.encrypt_token(REFRESH)}
+		keycloak_session.access_token(sid, stored)
+		self.assertEqual(self.keycloak.grants, 1)
+		# This request read the first token before the rotation above.
+		now = int(time.time())
+		keycloak_session._renew_if_expiring(sid, stored, REFRESH, {"exp": now + 60}, now)
+		self.assertEqual(self.keycloak.grants, 1)
+		self.assertFalse(frappe.cache.get(keycloak_session._lock_key(sid)))
+
 	def test_a_refused_grant_signs_in_again(self):
 		self.sign_in()
 		self.keycloak.status = 400
@@ -387,5 +433,10 @@ class TestIdentityConsoleClosed(ConsoleCase):
 
 class TestIdentityConsoleOtherProvider(ConsoleCase):
 	def test_another_provider_has_no_identity_section(self):
+		self.sign_in()
+		with patch.object(console.site_settings, "other_issuer", return_value="https://login.other.test"):
+			with patch.object(keycloak_session, "ensure_active", return_value=True):
+				self.assertEqual(self.get("list_organizations").status_code, 503)
+		self.assertEqual((self.service.calls, self.keycloak.grants), ([], 0))
 		with patch.object(console.site_settings, "other_issuer", return_value="https://login.other.test"):
 			self.assertEqual(console.sign_in_scopes(), ())

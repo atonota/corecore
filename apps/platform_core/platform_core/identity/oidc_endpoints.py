@@ -78,18 +78,24 @@ def _fetch(issuer: str) -> object:
 	if not is_https_url(issuer):
 		raise _unavailable("issuer_not_https")
 	try:
-		response = requests.get(
+		with requests.get(
 			issuer.rstrip("/") + DISCOVERY_PATH,
 			headers={"Accept": "application/json"},
 			timeout=TIMEOUT,
 			allow_redirects=False,
-		)
+			stream=True,
+		) as response:
+			status, body = response.status_code, b""
+			for chunk in response.iter_content(16 * 1024):
+				body += chunk
+				if len(body) > MAX_BYTES:
+					raise _unavailable("unexpected_answer")
 	except requests.RequestException as error:
 		raise _unavailable("request_failed") from error
-	if response.status_code != 200 or len(response.content) > MAX_BYTES:
+	if status != 200:
 		raise _unavailable("unexpected_answer")
 	try:
-		return json.loads(response.content)
+		return json.loads(body)
 	except ValueError as error:
 		raise _unavailable("invalid_json") from error
 

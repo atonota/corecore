@@ -44,6 +44,9 @@ LOCK_PREFIX = "kimlik_kc_refresh_lock"
 ACCESS_PREFIX = "kimlik_kc_access"
 ACCESS_MARGIN_SECONDS = 30
 RENEWAL_WAIT_SECONDS = 5
+# Longer than any grant in flight, so a late answer cannot store a token for a closed session.
+CLOSED_PREFIX = "kimlik_kc_closed"
+CLOSED_SECONDS = 60
 
 
 def _log():
@@ -110,6 +113,7 @@ def load_state(sid: str) -> dict | None:
 
 
 def forget(sid: str) -> None:
+	frappe.cache.set_value(f"{CLOSED_PREFIX}:{sid}", 1, expires_in_sec=CLOSED_SECONDS)
 	frappe.cache.delete_value(_state_key(sid))
 	frappe.cache.delete_value(_token_key(sid))
 	frappe.cache.delete_value(f"{ACCESS_PREFIX}:{sid}")
@@ -157,7 +161,7 @@ def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:
 		return bool(last_ok) and now - last_ok <= UNREACHABLE_GRACE_SECONDS
 	save_state(sid, checked_at=now, ok_at=now)
 	if renew:
-		_renew_if_expiring(sid, token, introspection, now)
+		_renew_if_expiring(sid, session_data, token, introspection, now)
 	return True
 
 
@@ -182,12 +186,18 @@ def _token_after_renewal(sid: str, session_data: dict, token: str) -> str | None
 	deadline = time.monotonic() + RENEWAL_WAIT_SECONDS
 	while True:
 		newer = _current_token(sid, session_data)
-		if newer != token or time.monotonic() >= deadline or not frappe.cache.get(_lock_key(sid)):
+		if newer != token or time.monotonic() >= deadline:
 			return newer
+		if not frappe.cache.get(_lock_key(sid)):
+			# The other request may have stored its token between the two reads above.
+			return _current_token(sid, session_data)
 		time.sleep(0.1)
 
 
-def _store_token(sid: str, token: str) -> None:
+def _store_token(sid: str, token: str) -> bool:
+	"""Keep the rotated token. False when the session closed meanwhile: then nothing is written."""
+	if frappe.cache.get_value(f"{CLOSED_PREFIX}:{sid}", expires=True, use_local_cache=False):
+		return False
 	stored = encrypt_token(token)
 	frappe.cache.set_value(_token_key(sid), stored, expires_in_sec=KEY_TTL)
 	# The session record follows the rotation too, so a cache clear or a Redis restart keeps the new token.
@@ -195,6 +205,7 @@ def _store_token(sid: str, token: str) -> None:
 	if session_obj is not None and getattr(session_obj, "sid", None) == sid:
 		frappe.local.session.data[SESSION_TOKEN_FIELD] = stored
 		session_obj.update(force=True)
+	return True
 
 
 class AccessTokenError(Exception):
@@ -227,8 +238,8 @@ def access_token(sid: str, session_data: dict) -> str:
 		if status in (400, 401):
 			raise AccessTokenError("grant refused")
 		renewed, access, lifetime = (body.get(k) for k in ("refresh_token", "access_token", "expires_in"))
-		if isinstance(renewed, str) and renewed:
-			_store_token(sid, renewed)
+		if isinstance(renewed, str) and renewed and not _store_token(sid, renewed):
+			raise AccessTokenError("session closed")
 		if not isinstance(access, str) or not access or type(lifetime) is not int:
 			raise KeycloakUnreachableError(f"status {status}")
 		if lifetime > ACCESS_MARGIN_SECONDS:
@@ -268,6 +279,7 @@ def introspect(token: str) -> dict:
 			},
 			headers={"Accept": "application/json"},
 			timeout=REQUEST_TIMEOUT,
+			allow_redirects=False,
 		)
 	except requests.RequestException as error:
 		raise KeycloakUnreachableError("request failed") from error
@@ -284,15 +296,19 @@ def introspect(token: str) -> dict:
 	return body
 
 
-def _renew_if_expiring(sid: str, token: str, introspection: dict, now: int) -> None:
+def _renew_if_expiring(sid: str, session_data: dict, token: str, introspection: dict, now: int) -> None:
 	expires_at = introspection.get("exp")
 	if type(expires_at) is not int or expires_at - now > REFRESH_BEFORE_EXPIRY_SECONDS:
 		return
 	lock = _lock_key(sid)
 	if not frappe.cache.set(lock, 1, nx=True, ex=REFRESH_LOCK_SECONDS):
 		return
-	if renewed := _renew(token):
-		_store_token(sid, renewed)
+	try:
+		# `access_token` may have rotated the token meanwhile. A used token must never go out again.
+		if _current_token(sid, session_data) == token and (renewed := _renew(token)):
+			_store_token(sid, renewed)
+	finally:
+		frappe.cache.delete(lock)
 
 
 def _grant(token: str) -> tuple[int, dict]:
@@ -311,6 +327,7 @@ def _grant(token: str) -> tuple[int, dict]:
 			},
 			headers={"Accept": "application/json"},
 			timeout=REQUEST_TIMEOUT,
+			allow_redirects=False,
 		)
 		body = response.json() if response.status_code == 200 else {}
 	except Exception as error:

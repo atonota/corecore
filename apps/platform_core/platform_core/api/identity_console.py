@@ -10,7 +10,7 @@ which organizations that person may see. Every reply is `no-store`.
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from platform_core.identity import console
+from platform_core.identity import console, step_up
 from platform_core.identity.safe_errors import safe_errors
 from platform_core.shell.http import require_session
 
@@ -72,6 +72,7 @@ def register_application(
 @safe_errors
 def add_return_address(client_id: str | None = None, redirect_uri: str | None = None) -> dict:
 	"""Adds one exact return address to an application."""
+	step_up.require("platform_core.api.identity_console.add_return_address")
 	require_session()
 	return console.call("add_return_address", client_id=client_id, redirect_uri=redirect_uri)
 
@@ -90,6 +91,7 @@ def list_invitations(client_id: str | None = None) -> dict:
 @safe_errors
 def invite_member(client_id: str | None = None, email: str | None = None) -> dict:
 	"""Invites a person to the connection settings of one application."""
+	step_up.require("platform_core.api.identity_console.invite_member")
 	require_session()
 	return console.call("invite_member", client_id=client_id, email=email)
 

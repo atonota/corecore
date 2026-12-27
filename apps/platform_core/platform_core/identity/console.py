@@ -285,7 +285,7 @@ def _organizations(reply: dict, asked: dict) -> dict:
 
 def _created_organization(reply: dict, asked: dict) -> dict:
 	return {
-		"organization": _text(reply, "organization"),
+		"organization": _text(reply, "name"),
 		"organization_name": _text(reply, "organization_name"),
 	}
 

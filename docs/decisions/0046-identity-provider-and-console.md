@@ -53,6 +53,12 @@ Bu yolun sonuçları şunlardır:
 - corecore sunucusunun idpass'te kendi yetkisi yoktur. Yalnız o anki kişi adına sorar.
 - İstek yol, sunucu adresi ya da kişi adı seçemez. İzinli dokuz işlem kodda yazılıdır.
 
+### Hangi işlem yeniden giriş ister?
+
+Dönüş adresi ekleme ve ekip daveti yeni giriş ister. Giriş 300 saniyeden eskiyse kişi yeniden giriş yapar. Böylece çalınan eski bir oturum, girişleri başka siteye yönlendiremez.
+
+Bu iki işlem için parola ya da e-posta bağlantısı yeter. Kiracı yöneticisinin geçiş anahtarı olmayabilir.
+
 ### Kurumlar nasıl ayrılır?
 
 - Ayrımı idpass yapar. corecore gönderilen kurum adına güvenmez.
@@ -92,4 +98,6 @@ Geri almak için `identity_console_url` ve `idpass_panel_access` ayarlarını si
 - Belirteç yolu yerel bir Keycloak 26.8.2 sunucusunda denendi (`pass`). idpass kodu yeni belirteci kabul etti. Kapsamsız belirteci, kimlik belirtecini ve başka istemcinin belirtecini reddetti.
 - Kapsam istemciye bağlı değilken Keycloak girişi `invalid_scope` hatasıyla reddetti. Yukarıdaki sıra bu yüzden önemlidir.
 - Başka sağlayıcıyla giriş, sahte bir OIDC sunucusuyla denendi (`pass`). Gerçek bir dış sağlayıcıyla denenmedi (`not_run`).
-- Canlı idpass ile deneme yapılmadı (`not_run`).
+- idpass yerel bir Frappe 16 sitesine kuruldu ve gerçek Keycloak belirteciyle denendi (`pass`). Dokuz işlem de doğru yanıt verdi.
+- Aynı denemede ikinci kurumun yöneticisi ilk kurumun yedi işlemini çağırdı. idpass yedisini de 403 ile reddetti.
+- Panelden idpass'e kadar bütün yol tek seferde denenmedi (`not_run`). Canlı sunucuda deneme de yapılmadı (`not_run`).

@@ -265,6 +265,7 @@ x-sensitive-operations:
     Requests with a token (an `Authorization` header) carry no session record. They cannot call these methods. They get the same 403.
     The default limit is 300 seconds. It equals `REAUTHENTICATION_TTL` of the press_tr account deletion.
     `approve_proposal` needs only `employee`. End users approve their own AI proposals and have no strong key.
+    `add_return_address` and `invite_member` also need only `employee`: a Tenant Admin may have no strong key (decision 0046).
     They still need a sign-in made in the last 300 seconds. A System Manager always has `admin`, which is higher.
     Known limit: the check guards these methods only. Standard Frappe endpoints can still change the same records.
     For example, a System Manager can write `Custom DocPerm` or `Property Setter` through `frappe.client.save`.
@@ -282,6 +283,12 @@ x-sensitive-operations:
       max_age_seconds: 300
     - method: platform_core.api.ai.purge_logs
       min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.identity_console.add_return_address
+      min_acr: employee
+      max_age_seconds: 300
+    - method: platform_core.api.identity_console.invite_member
+      min_acr: employee
       max_age_seconds: 300
     - method: platform_core.api.model.save_connection
       min_acr: admin

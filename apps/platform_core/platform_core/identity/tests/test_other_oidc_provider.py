@@ -50,7 +50,17 @@ class FakeResponse:
 	def __init__(self, body, status_code: int = 200):
 		self.status_code = status_code
 		self._body = body
-		self.content = frappe.as_json(body).encode()
+		self.content = body if isinstance(body, bytes) else frappe.as_json(body).encode()
+
+	def __enter__(self):
+		return self
+
+	def __exit__(self, *_error):
+		return None
+
+	def iter_content(self, size):
+		for start in range(0, len(self.content), size):
+			yield self.content[start : start + size]
 
 	def json(self):
 		return self._body
@@ -270,6 +280,28 @@ class TestProviderOnlySite(OtherProviderCase):
 
 
 class TestIdpassIsTheDefault(FrappeAPITestCase):
+	def test_a_blank_provider_setting_keeps_the_idpass_rules(self):
+		from platform_core.identity import site_membership
+
+		overrides = {"identity_oidc_issuer": " ", "identity_keycloak_only": 1, "keycloak_organization_id": ""}
+		with h.SiteSettings(overrides), patch.dict(frappe.local.conf, overrides):
+			self.assertFalse(site_membership.other_provider())
+			self.assertTrue(site_membership.company_missing())
+
+	def test_an_endless_discovery_answer_is_cut(self):
+		read = []
+
+		class Endless(FakeResponse):
+			def iter_content(self, size):
+				while True:
+					read.append(size)
+					yield b"x" * size
+
+		with patch.object(requests, "get", return_value=Endless({})):
+			with self.assertRaises(oidc_endpoints.IdentityProviderUnavailable):
+				oidc_endpoints._fetch(ISSUER)
+		self.assertLessEqual(sum(read), oidc_endpoints.MAX_BYTES + 16 * 1024)
+
 	def test_without_the_setting_sign_in_goes_to_idpass(self):
 		with h.SiteSettings({"identity_oidc_issuer": ""}):
 			started, query = h.start_login(h.new_client())

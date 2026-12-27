@@ -124,7 +124,9 @@ def keycloak_only() -> bool:
 
 def other_provider() -> bool:
 	"""True when the site signs in with another OIDC provider than idpass (decision 0046)."""
-	return bool(frappe.conf.get("identity_oidc_issuer"))
+	from platform_core.identity import site_settings
+
+	return bool(site_settings.other_issuer())
 
 
 def _membership_skipped(organization: str) -> bool:

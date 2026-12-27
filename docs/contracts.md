@@ -325,7 +325,7 @@ Listedeki her yöntem ilk satırda `platform_core.identity.step_up.require` işl
 1. Son giriş 300 saniyeden eskidir.
 2. Oturumun düzeyi, yöntemin istediği düzeyden düşüktür.
 
-Altı yöntem `admin` düzeyini ister. `approve_proposal` yöntemi yalnız `employee` düzeyini ister. Bunun nedeni şudur: Son kullanıcı kendi yapay zekâ önerisini onaylar. Son kullanıcının güçlü anahtarı yoktur. Son kullanıcı yine de son 300 saniye içinde giriş yapmış olmalıdır.
+Altı yöntem `admin` düzeyini ister. `add_return_address` ve `invite_member` yöntemleri `employee` düzeyini ister, çünkü kiracı yöneticisinin güçlü anahtarı olmayabilir (karar 0046). `approve_proposal` yöntemi de yalnız `employee` düzeyini ister. Bunun nedeni şudur: Son kullanıcı kendi yapay zekâ önerisini onaylar. Son kullanıcının güçlü anahtarı yoktur. Son kullanıcı yine de son 300 saniye içinde giriş yapmış olmalıdır.
 
 Ret yanıtı 403 olur. Yanıtta `error: reauthentication_required` yazar. Yanıt `reauthentication_url` alanını da taşır. Bu alan sitenin `start_login` adresidir. Adres `prompt=login`, `max_age=0` ve `acr_values` değerlerini taşır. `acr_values` yöntemin istediği düzeydir. Kullanıcı bu adrese gidince Keycloak girişi yeniden ister.
 
@@ -333,12 +333,14 @@ Token ile gelen istek oturum kaydı taşımaz. Bu yüzden token ile gelen istek 
 
 300 saniye, press_tr hesap silmedeki `REAUTHENTICATION_TTL` değeriyle aynıdır.
 
-İlk liste şu yedi yöntemdir:
+Liste şu dokuz yöntemdir:
 
 - `platform_core.api.access.set_field_level`
 - `platform_core.api.access.set_level_access`
 - `platform_core.api.ai.approve_proposal`
 - `platform_core.api.ai.purge_logs`
+- `platform_core.api.identity_console.add_return_address`
+- `platform_core.api.identity_console.invite_member`
 - `platform_core.api.model.save_connection`
 - `platform_core.api.model.clear_api_credential`
 - `platform_core.api.model.purge_usage`
