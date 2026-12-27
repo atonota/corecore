@@ -407,7 +407,7 @@
                   "redirect_uri": {
                     "type": "string",
                     "maxLength": 2048,
-                    "description": "Exact HTTPS address, or `http://localhost` for a test application.",
+                    "description": "Exact HTTPS address.",
                     "minLength": 1
                   }
                 }
@@ -676,7 +676,7 @@
         "description": "The session cookie refers to a missing or expired session. Sign in again."
       },
       "Refused": {
-        "description": "A guest, a person without the role, or an organization or application the person may not see.",
+        "description": "A guest, a person without the role, or an organization or application the person may not see. `add_return_address` and `invite_member` also need a sign-in made in the last 300 seconds (`x-sensitive-operations` in platform_core-identity.openapi.yaml).",
         "content": {
           "application/json": {
             "schema": {
@@ -690,8 +690,20 @@
                   "enum": [
                     "PermissionError",
                     "IdentityConsoleForbidden",
-                    "IdentityLinkMissing"
+                    "IdentityLinkMissing",
+                    "ReauthenticationRequired"
                   ]
+                },
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "reauthentication_required"
+                  ],
+                  "description": "Only with `ReauthenticationRequired`."
+                },
+                "reauthentication_url": {
+                  "type": "string",
+                  "description": "Only with `ReauthenticationRequired`. The sign-in address of this site. Nothing was saved."
                 }
               }
             }

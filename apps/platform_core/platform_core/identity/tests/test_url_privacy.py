@@ -76,6 +76,9 @@ class FakeCache:
 	def smembers(self, name):
 		return set(self.sets.get(name, set()))
 
+	def hdel(self, name, key):
+		self.values.get(name, {}).pop(key, None)
+
 	def expire_key(self, _name, _seconds):
 		pass
 

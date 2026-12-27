@@ -20,6 +20,7 @@ session and the token expires within `REFRESH_BEFORE_EXPIRY_SECONDS`, one reques
 lock lets only one request renew. The new token is kept encrypted in Redis, next to the check state.
 """
 
+import secrets
 import time
 
 import frappe
@@ -43,7 +44,10 @@ LOCK_PREFIX = "kimlik_kc_refresh_lock"
 # The person's own short-lived access token for another service of the platform (decision 0046).
 ACCESS_PREFIX = "kimlik_kc_access"
 ACCESS_MARGIN_SECONDS = 30
-RENEWAL_WAIT_SECONDS = 5
+# Only the request that took the lock may remove it. A slow request must not remove the next one's lock.
+_UNLOCK = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0"
+# Longer than one grant (connect and read timeout).
+RENEWAL_WAIT_SECONDS = 8
 # Longer than any grant in flight, so a late answer cannot store a token for a closed session.
 CLOSED_PREFIX = "kimlik_kc_closed"
 CLOSED_SECONDS = 60
@@ -93,6 +97,11 @@ def _state_key(sid: str) -> str:
 	return f"{STATE_PREFIX}:{sid}"
 
 
+def _closed_key(sid: str) -> str:
+	# The mark outlives the session, so it carries no session number.
+	return f"{CLOSED_PREFIX}:{helpers.sha256_hex(sid)}"
+
+
 def _token_key(sid: str) -> str:
 	return f"{TOKEN_PREFIX}:{sid}"
 
@@ -113,7 +122,10 @@ def load_state(sid: str) -> dict | None:
 
 
 def forget(sid: str) -> None:
-	frappe.cache.set_value(f"{CLOSED_PREFIX}:{sid}", 1, expires_in_sec=CLOSED_SECONDS)
+	# The mark comes before the deletes. A renewal in flight writes either before them, so its values go
+	# here, or after the mark, so it sees the mark and removes its own values (`_store_token`).
+	frappe.cache.set_value(_closed_key(sid), 1, expires_in_sec=CLOSED_SECONDS)
+	frappe.cache.hdel("session", sid)
 	frappe.cache.delete_value(_state_key(sid))
 	frappe.cache.delete_value(_token_key(sid))
 	frappe.cache.delete_value(f"{ACCESS_PREFIX}:{sid}")
@@ -181,22 +193,38 @@ def _lock_key(sid: str):
 	return frappe.cache.make_key(f"{LOCK_PREFIX}:{sid}")
 
 
+def _take_lock(sid: str) -> str | None:
+	owner = secrets.token_hex(16)
+	return owner if frappe.cache.set(_lock_key(sid), owner, nx=True, ex=REFRESH_LOCK_SECONDS) else None
+
+
+def _release_lock(sid: str, owner: str) -> None:
+	frappe.cache.eval(_UNLOCK, 1, _lock_key(sid), owner)
+
+
+def _is_closed(sid: str) -> bool:
+	return bool(frappe.cache.get_value(_closed_key(sid), expires=True, use_local_cache=False))
+
+
 def _token_after_renewal(sid: str, session_data: dict, token: str) -> str | None:
 	"""The stored token. While another request holds the renewal lock, wait for the token it brings."""
 	deadline = time.monotonic() + RENEWAL_WAIT_SECONDS
 	while True:
 		newer = _current_token(sid, session_data)
-		if newer != token or time.monotonic() >= deadline:
+		if newer != token:
 			return newer
 		if not frappe.cache.get(_lock_key(sid)):
 			# The other request may have stored its token between the two reads above.
 			return _current_token(sid, session_data)
+		if time.monotonic() >= deadline:
+			# The renewal is still running: this says nothing about the session itself.
+			raise KeycloakUnreachableError("renewal is still running")
 		time.sleep(0.1)
 
 
 def _store_token(sid: str, token: str) -> bool:
-	"""Keep the rotated token. False when the session closed meanwhile: then nothing is written."""
-	if frappe.cache.get_value(f"{CLOSED_PREFIX}:{sid}", expires=True, use_local_cache=False):
+	"""Keep the rotated token. False when the session closed meanwhile: then nothing stays written."""
+	if _is_closed(sid):
 		return False
 	stored = encrypt_token(token)
 	frappe.cache.set_value(_token_key(sid), stored, expires_in_sec=KEY_TTL)
@@ -205,6 +233,11 @@ def _store_token(sid: str, token: str) -> bool:
 	if session_obj is not None and getattr(session_obj, "sid", None) == sid:
 		frappe.local.session.data[SESSION_TOKEN_FIELD] = stored
 		session_obj.update(force=True)
+	if _is_closed(sid):
+		# The sign-out came between the check and the writes above. Frappe also caches the session record.
+		frappe.cache.delete_value(_token_key(sid))
+		frappe.cache.hdel("session", sid)
+		return False
 	return True
 
 
@@ -219,13 +252,12 @@ def access_token(sid: str, session_data: dict) -> str:
 	The access token is kept encrypted in Redis until shortly before it expires.
 	"""
 	cache_key = f"{ACCESS_PREFIX}:{sid}"
-	lock = _lock_key(sid)
 	deadline = time.monotonic() + RENEWAL_WAIT_SECONDS
 	while True:
 		cached = decrypt_token(frappe.cache.get_value(cache_key, expires=True, use_local_cache=False))
 		if cached:
 			return cached
-		if frappe.cache.set(lock, 1, nx=True, ex=REFRESH_LOCK_SECONDS):
+		if owner := _take_lock(sid):
 			break
 		if time.monotonic() >= deadline:
 			raise KeycloakUnreachableError("renewal lock is busy")
@@ -246,9 +278,12 @@ def access_token(sid: str, session_data: dict) -> str:
 			frappe.cache.set_value(
 				cache_key, encrypt_token(access), expires_in_sec=lifetime - ACCESS_MARGIN_SECONDS
 			)
+			if _is_closed(sid):
+				frappe.cache.delete_value(cache_key)
+				raise AccessTokenError("session closed")
 		return access
 	finally:
-		frappe.cache.delete(lock)
+		_release_lock(sid, owner)
 
 
 def forget_access_token(sid: str) -> None:
@@ -300,15 +335,15 @@ def _renew_if_expiring(sid: str, session_data: dict, token: str, introspection: 
 	expires_at = introspection.get("exp")
 	if type(expires_at) is not int or expires_at - now > REFRESH_BEFORE_EXPIRY_SECONDS:
 		return
-	lock = _lock_key(sid)
-	if not frappe.cache.set(lock, 1, nx=True, ex=REFRESH_LOCK_SECONDS):
+	owner = _take_lock(sid)
+	if not owner:
 		return
 	try:
 		# `access_token` may have rotated the token meanwhile. A used token must never go out again.
 		if _current_token(sid, session_data) == token and (renewed := _renew(token)):
 			_store_token(sid, renewed)
 	finally:
-		frappe.cache.delete(lock)
+		_release_lock(sid, owner)
 
 
 def _grant(token: str) -> tuple[int, dict]:

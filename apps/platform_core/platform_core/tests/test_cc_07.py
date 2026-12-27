@@ -256,7 +256,8 @@ SETTINGS = _Dict(
 	client_id="sirket-sitesi",
 	panel_url="https://birinci-sirket.example.test/panel",
 	issuer=ISSUER,
-	jwks_url="https://kimlik.example.test/realms/platform/protocol/openid-connect/certs",
+	internal_url="https://kimlik.example.test",
+	other_provider=False,
 )
 
 

@@ -376,6 +376,39 @@ class TestIdentityConsole(ConsoleCase):
 		for prefix in (keycloak_session.ACCESS_PREFIX, keycloak_session.TOKEN_PREFIX):
 			self.assertIsNone(frappe.cache.get_value(f"{prefix}:{sid}", use_local_cache=False))
 
+	def test_a_sign_out_during_the_write_leaves_nothing_behind(self):
+		self.sign_in()
+		sid = self.client.get_cookie("sid", frappe.local.site).value
+		with patch.object(keycloak_session, "_is_closed", side_effect=[False, True]):
+			self.assertFalse(keycloak_session._store_token(sid, "late-token"))
+		self.assertIsNone(
+			frappe.cache.get_value(f"{keycloak_session.TOKEN_PREFIX}:{sid}", use_local_cache=False)
+		)
+		self.assertIsNone(frappe.cache.hget("session", sid))
+
+	def test_a_slow_request_does_not_remove_the_lock_of_the_next_one(self):
+		first = keycloak_session._take_lock("TEST-ONLY-sid")
+		self.assertIsNone(keycloak_session._take_lock("TEST-ONLY-sid"))
+		frappe.cache.delete(keycloak_session._lock_key("TEST-ONLY-sid"))
+		second = keycloak_session._take_lock("TEST-ONLY-sid")
+		self.addCleanup(keycloak_session._release_lock, "TEST-ONLY-sid", second)
+		keycloak_session._release_lock("TEST-ONLY-sid", first)
+		self.assertTrue(frappe.cache.get(keycloak_session._lock_key("TEST-ONLY-sid")))
+
+	def test_a_renewal_that_is_still_running_does_not_end_the_session(self):
+		self.sign_in()
+		sid = self.client.get_cookie("sid", frappe.local.site).value
+		stored = {
+			keycloak_session.SESSION_TOKEN_FIELD: keycloak_session.encrypt_token("used-token"),
+			keycloak_session.SESSION_CHECKED_FIELD: int(time.time()),
+			"keycloak_sub": "sub-ayse",
+		}
+		keycloak_session.forget(sid)
+		owner = keycloak_session._take_lock(sid)
+		self.addCleanup(keycloak_session._release_lock, sid, owner)
+		with patch.object(keycloak_session, "RENEWAL_WAIT_SECONDS", 0):
+			self.assertTrue(keycloak_session.ensure_active(sid, stored))
+
 	def test_a_renewal_never_sends_a_token_that_was_already_used(self):
 		self.sign_in()
 		sid = self.client.get_cookie("sid", frappe.local.site).value

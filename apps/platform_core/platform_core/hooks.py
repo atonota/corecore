@@ -40,7 +40,9 @@ on_logout = ["platform_core.identity.session_policy.on_logout"]
 persistent_cache_keys = [
 	"kimlik_activity:",
 	"kimlik_kc_check:",
+	"kimlik_kc_closed:",
 	"kimlik_kc_refresh:",
+	"kimlik_kc_refresh_lock:",
 	"plt_support_approval:",
 	"plt_support_impersonation:",
 	"plt_support_open:record:",

@@ -51,6 +51,19 @@ class IdentityConsoleContractTest(unittest.TestCase):
             },
         )
 
+    def test_the_contract_names_every_error_type_of_the_section(self):
+        contract = CONTRACT.read_text(encoding="utf-8")
+        tree = ast.parse((IDENTITY / "exceptions.py").read_text(encoding="utf-8"))
+        names = {
+            node.name
+            for node in tree.body
+            if isinstance(node, ast.ClassDef)
+            and node.name.startswith("IdentityConsole")
+        }
+        self.assertTrue(names)
+        for name in names | {"ReauthenticationRequired"}:
+            self.assertIn(f'"{name}"', contract)
+
     def test_every_operation_is_open_to_a_panel_account(self):
         hooks = (IDENTITY.parent / "hooks.py").read_text(encoding="utf-8")
         for name in operations():
