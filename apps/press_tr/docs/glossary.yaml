@@ -58,6 +58,10 @@
   code: ptr_ecb_rate
   doctype: PTR ECB Rate
   definition_tr: Bu kayıt bir para biriminin avroya karşı günlük ECB kurunu saklar.
+- term_tr: Press gelir satırı
+  code: ptr_revenue_line
+  doctype: PTR Revenue Line
+  definition_tr: Bu kayıt ödenmiş bir abonelik faturasının bir aylık gelirini saklar.
 - term_tr: Press MCP
   code: press_tr_mcp
   scope: press_tr module

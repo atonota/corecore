@@ -207,6 +207,7 @@ EXPECTED = {
     # CC-P252: a System Manager runs the disk quota check by hand.
     "press_tr.api.disk_quota.check_disk_quota": ADMIN,
     "press_tr.ecb_rates.refresh_rates": ADMIN,
+    "press_tr.revenue_schedule.export_revenue_schedule": ADMIN,
     # CC-P330: a System Manager calculates a team's support response time and service credit.
     "press_tr.api.support_sla.response_time": ADMIN,
     "press_tr.api.support_sla.service_credit": ADMIN,

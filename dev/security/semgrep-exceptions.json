@@ -50,6 +50,7 @@
     "apps/press_tr/press_tr/press_identity/trial_signup.py",
     "apps/press_tr/press_tr/pricing.py",
     "apps/press_tr/press_tr/renewal.py",
+    "apps/press_tr/press_tr/revenue_schedule.py",
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/support/__init__.py",
     "apps/press_tr/press_tr/support/policy.py",
@@ -296,6 +297,12 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/ecb_rates.py",
+      "line": 228,
+      "reason": "Requires the System Manager role before fetching and recording ECB rates."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/ecb_rates.py",
       "line": 270,
       "reason": "Requires the System Manager role before fetching and recording ECB or CBR rates."
     },
@@ -496,6 +503,18 @@
       "path": "apps/press_tr/press_tr/renewal.py",
       "line": 33,
       "reason": "CC-20. The private tenant endpoint rejects empty keys and extra fields. Press DeveloperApiHandler resolves an enabled subscription by its secret key. Only that subscription supplies the plan and deadline. The customer edge exposes no route to this method. CC-P174: the team of that subscription then gives its paid PTR Subscription Period, read by press_tr.entitlement.current. The caller supplies no team, plan or date."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/revenue_schedule.py",
+      "line": 242,
+      "reason": "No role may create PTR Revenue Line records. Only the System Manager revenue export and the Administrator bench command write them (CC-P350)."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/revenue_schedule.py",
+      "line": 318,
+      "reason": "Requires the System Manager role before building and exporting the revenue table (CC-P350)."
     },
     {
       "rule": "frappe-ignore-permissions",

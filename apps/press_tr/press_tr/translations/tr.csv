@@ -1292,3 +1292,46 @@ iyzico invoice cannot be charged,iyzico faturası tahsil edilemiyor,press_tr
 iyzico invoice charge answer is not clear,iyzico fatura tahsilatının yanıtı belirsiz,press_tr
 iyzico second successful payment,iyzico ikinci başarılı ödeme,press_tr
 Organization closure backup failed,Kurum kapatma yedeği alınamadı,press_tr
+ECB publishes no rate for the {0} ({1}). The invoice was not issued. The product owner must choose a source for this currency.,"ECB, {0} ({1}) için kur yayımlamıyor. Fatura kesilmedi. Bu para biriminin kur kaynağını proje sahibi seçmeli.",press_tr
+The first invoice {0} has no ECB rate. The invoice was not issued.,İlk fatura {0} için ECB kuru yok. Fatura kesilmedi.,press_tr
+You cannot change the ECB rate of the invoice.,Faturanın ECB kurunu değiştiremezsiniz.,press_tr
+Invoice has no ECB rate,Faturada ECB kuru yok,press_tr
+Fetch and record today's ECB reference rates.,Bugünün ECB referans kurlarını alın ve kaydedin.,press_tr.openapi
+A System Manager starts this update by hand (CC-P337). Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.,"Bu güncellemeyi bir sistem yöneticisi elle başlatır (CC-P337). Press, ECB günlük dosyasını sabit adresinden indirir. Dosyadaki her para birimini bir avro karşılığı olarak kaydeder. Kayıtlı bir gün yeniden yazılmaz. Türk lirası dışındaki faturalar taslaktan çıkınca kayıtlı en yeni kuru alır. Fatura bu kuru sonra da korur. Bu güncellemeyi zamanlanmış bir iş çalıştırmaz. Aynı işi update-ecb-rates bench komutu da yapar.",press_tr.openapi
+The ECB file date and the recorded currency codes.,ECB dosyasının tarihi ve kaydedilen para birimi kodları.,press_tr.openapi
+ECB did not answer with a usable file. The old rates stay in use.,ECB kullanılabilir bir dosya göndermedi. Eski kurlar kullanılmaya devam ediyor.,press_tr.openapi
+"One month of revenue of a paid subscription invoice, spread evenly over its service period (IFRS 15).",Ödenmiş bir abonelik faturasının bir aylık geliri. Gelir hizmet dönemine eşit yayılır (IFRS 15).,PTR Revenue Line
+Invoice,Fatura,PTR Revenue Line
+Paid invoice whose revenue this line spreads.,Geliri bu satıra yayılan ödenmiş fatura.,PTR Revenue Line
+Team,Takım,PTR Revenue Line
+Team of the invoice.,Faturanın takımı.,PTR Revenue Line
+Line Number,Satır Numarası,PTR Revenue Line
+"Number of this service month, starting at 1.",Bu hizmet ayının sırası. Sıra 1'den başlar.,PTR Revenue Line
+Line Count,Satır Sayısı,PTR Revenue Line
+Number of service months of the invoice.,Faturanın hizmet ayı sayısı.,PTR Revenue Line
+Month Start,Ay Başı,PTR Revenue Line
+First day of this service month.,Bu hizmet ayının ilk günü.,PTR Revenue Line
+Month End,Ay Sonu,PTR Revenue Line
+Last day of this service month.,Bu hizmet ayının son günü.,PTR Revenue Line
+Currency,Para Birimi,PTR Revenue Line
+"Currency of the invoice, for example SEK.","Faturanın para birimi, örneğin SEK.",PTR Revenue Line
+Amount,Tutar,PTR Revenue Line
+Revenue of this month in the invoice currency. All lines add up to the invoice total.,"Bu ayın geliri, fatura para birimiyle. Bütün satırların toplamı fatura toplamına eşittir.",PTR Revenue Line
+ECB Rate,ECB Kuru,PTR Revenue Line
+ECB rate frozen on the invoice: invoice currency for one euro. Empty for a Turkish lira invoice.,Faturada sabitlenen ECB kuru. Bir avro karşılığı fatura para birimidir. Türk lirası faturasında boş kalır.,PTR Revenue Line
+ECB Rate Date,ECB Kur Tarihi,PTR Revenue Line
+Date ECB published the rate of the invoice.,ECB'nin faturadaki kuru yayımladığı tarih.,PTR Revenue Line
+Turkish Lira Rate,Türk Lirası Kuru,PTR Revenue Line
+"Turkish lira for one unit of the invoice currency, from the same ECB day. It never changes.",Fatura para biriminin bir birimi kaç Türk lirası eder. Kur aynı ECB gününden gelir ve hiç değişmez.,PTR Revenue Line
+Turkish Lira Amount,Türk Lirası Tutarı,PTR Revenue Line
+Revenue of this month in Turkish lira.,"Bu ayın geliri, Türk lirasıyla.",PTR Revenue Line
+Status,Durum,PTR Revenue Line
+"Active, or Cancelled after a refund ended the subscription before this month.",Satır etkin olur. Bir iade aboneliği bu aydan önce bitirdiyse satır iptal olur.,PTR Revenue Line
+Cancelled By,İptal Eden,PTR Revenue Line
+Refund invoice or iyzico refund that cancelled this line.,Bu satırı iptal eden iade faturası ya da iyzico iadesi.,PTR Revenue Line
+Build and export the monthly revenue table.,Aylık gelir tablosunu oluşturun ve dışa aktarın.,press_tr.openapi
+"A System Manager starts this export by hand (CC-P350). Press spreads each paid subscription invoice evenly over its service months (IFRS 15) and writes one line for each month that has no line yet. Each line keeps the invoice currency, the ECB rate frozen on the invoice and the Turkish lira amount. The lira rate comes from the same ECB day and never changes. An accepted refund cancels the lines of the months after it. Nothing is written to a general ledger. No scheduled job runs this export. The bench command export-revenue-schedule does the same work.","Bu dışa aktarmayı bir sistem yöneticisi elle başlatır (CC-P350). Press, ödenmiş her abonelik faturasını hizmet aylarına eşit yayar (IFRS 15). Satırı olmayan her ay için bir satır yazar. Her satır faturanın para birimini, faturada sabitlenen ECB kurunu ve Türk lirası tutarını taşır. Lira kuru aynı ECB gününden gelir ve hiç değişmez. Kabul edilen bir iade, iadeden sonraki ayların satırlarını iptal eder. Muhasebe defterine kayıt yazılmaz. Bu dışa aktarmayı zamanlanmış bir iş çalıştırmaz. Aynı işi export-revenue-schedule bench komutu da yapar.",press_tr.openapi
+Export only the lines of this invoice.,Yalnız bu faturanın satırlarını dışa aktarır.,press_tr.openapi
+Export only the lines of this team.,Yalnız bu takımın satırlarını dışa aktarır.,press_tr.openapi
+"Counts of written and cancelled lines, skipped invoices and the table rows.","Yazılan ve iptal edilen satır sayıları, atlanan faturalar ve tablo satırları.",press_tr.openapi
+The caller is not a System Manager. Press writes and exports nothing.,İsteği gönderen kişi sistem yöneticisi değil. Press hiçbir satır yazmaz ve dışa aktarmaz.,press_tr.openapi

@@ -2974,6 +2974,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.revenue_schedule.export_revenue_schedule",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/revenue_schedule.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.support_sla.response_time",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/support_sla.py",
