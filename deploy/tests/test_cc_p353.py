@@ -36,7 +36,6 @@ import shlex
 import shutil
 import socket
 import ssl
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -51,8 +50,13 @@ IDENTITY_DOCKERFILE = REPO / "identity" / "identity_sync" / "Dockerfile"
 TENANT_DOCKERFILE = DEPLOY / "images" / "tenant.Dockerfile"
 
 sys.dont_write_bytecode = True
-if str(PLATFORM_APP) not in sys.path:
-    sys.path.insert(0, str(PLATFORM_APP))
+for extra_path in (str(DEPLOY), str(DEPLOY / "remote"), str(Path(__file__).resolve().parent), str(PLATFORM_APP)):
+    if extra_path not in sys.path:
+        sys.path.insert(0, extra_path)
+
+import test_remote  # noqa: E402
+
+RUN_COMMAND = test_remote.RemoteScripts.run_script
 
 
 def pinned_image(path: Path, pattern: str) -> str:
@@ -412,6 +416,13 @@ class OnDemandTlsEdgeConfigTest(unittest.TestCase):
 class OnDemandTlsComposeStackTest(unittest.TestCase):
     """End-to-end Docker Compose stack trial (fs-cc-p353-*) with fake ACME and real platform_core."""
 
+    def setUp(self) -> None:
+        self.environment = dict(os.environ)
+
+    def run_cli(self, command: list[str], extra_env: dict[str, str] | None = None):
+        env_overrides = extra_env or {}
+        return RUN_COMMAND(self, command[0], *command[1:], **env_overrides)
+
     def find_docker_cli(self) -> list[str] | None:
         configured = os.environ.get("EDGE_TEST_DOCKER")
         if configured:
@@ -429,19 +440,9 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
             if not cli:
                 continue
             try:
-                version_check = subprocess.run(
-                    [*cli, "compose", "version"],
-                    capture_output=True,
-                    text=True,
-                    timeout=15,
-                )
-                daemon_check = subprocess.run(
-                    [*cli, "info", "--format", "{{.ServerVersion}}"],
-                    capture_output=True,
-                    text=True,
-                    timeout=15,
-                )
-            except (OSError, subprocess.TimeoutExpired):
+                version_check = self.run_cli([*cli, "compose", "version"])
+                daemon_check = self.run_cli([*cli, "info", "--format", "{{.ServerVersion}}"])
+            except OSError:
                 continue
             if version_check.returncode == 0 and daemon_check.returncode == 0:
                 return cli
@@ -449,53 +450,18 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
 
     def ensure_trial_images(self, docker_cli: list[str]) -> tuple[str, str] | None:
         """Return (tenant_image, python_executable) once Caddy and Python images are available."""
-        caddy_present = (
-            subprocess.run(
-                [*docker_cli, "image", "inspect", CADDY_IMAGE],
-                capture_output=True,
-                timeout=30,
-            ).returncode
-            == 0
-        )
+        caddy_present = self.run_cli([*docker_cli, "image", "inspect", CADDY_IMAGE]).returncode == 0
         if not caddy_present:
-            caddy_present = (
-                subprocess.run(
-                    [*docker_cli, "pull", CADDY_IMAGE],
-                    capture_output=True,
-                    timeout=300,
-                ).returncode
-                == 0
-            )
+            caddy_present = self.run_cli([*docker_cli, "pull", CADDY_IMAGE]).returncode == 0
         if not caddy_present:
             return None
 
-        if (
-            subprocess.run(
-                [*docker_cli, "image", "inspect", TENANT_BASE_IMAGE],
-                capture_output=True,
-                timeout=30,
-            ).returncode
-            == 0
-        ):
+        if self.run_cli([*docker_cli, "image", "inspect", TENANT_BASE_IMAGE]).returncode == 0:
             return TENANT_BASE_IMAGE, "/home/frappe/frappe-bench/env/bin/python"
 
-        slim_present = (
-            subprocess.run(
-                [*docker_cli, "image", "inspect", PYTHON_SLIM_IMAGE],
-                capture_output=True,
-                timeout=30,
-            ).returncode
-            == 0
-        )
+        slim_present = self.run_cli([*docker_cli, "image", "inspect", PYTHON_SLIM_IMAGE]).returncode == 0
         if not slim_present:
-            slim_present = (
-                subprocess.run(
-                    [*docker_cli, "pull", PYTHON_SLIM_IMAGE],
-                    capture_output=True,
-                    timeout=300,
-                ).returncode
-                == 0
-            )
+            slim_present = self.run_cli([*docker_cli, "pull", PYTHON_SLIM_IMAGE]).returncode == 0
         if slim_present:
             return PYTHON_SLIM_IMAGE, "python3"
         return None
@@ -660,7 +626,6 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
         )
 
         compose_env = {
-            **os.environ,
             "CCP353_FAKE_ACME_CADDY": fake_acme_caddy,
             "CCP353_FAKE_ACME_START": fake_acme_start,
             "CCP353_TENANT_SERVER": TENANT_SERVER_SCRIPT,
@@ -672,39 +637,19 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
 
         compose_cmd = [*docker_cli, "compose", "-p", project_name, "-f", str(compose_file)]
         self.addCleanup(
-            lambda: subprocess.run(
-                [*compose_cmd, "down", "--volumes", "--remove-orphans"],
-                env=compose_env,
-                capture_output=True,
-                timeout=60,
-            )
+            lambda: self.run_cli([*compose_cmd, "down", "--volumes", "--remove-orphans"], compose_env)
         )
-        started = subprocess.run(
-            [*compose_cmd, "up", "-d", "--wait", "--wait-timeout", "60"],
-            env=compose_env,
-            capture_output=True,
-            text=True,
-            timeout=90,
-        )
+        started = self.run_cli([*compose_cmd, "up", "-d", "--wait", "--wait-timeout", "60"], compose_env)
         if started.returncode != 0:
-            logs = subprocess.run(
-                [*compose_cmd, "logs"],
-                env=compose_env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            logs = self.run_cli([*compose_cmd, "logs"], compose_env)
             self.fail(
                 f"Compose stack {project_name} failed to start:\n"
                 f"{started.stdout}\n{started.stderr}\n{logs.stdout}\n{logs.stderr}"
             )
 
-        root_ca_read = subprocess.run(
+        root_ca_read = self.run_cli(
             [*compose_cmd, "exec", "-T", "fake-acme", "cat", "/shared/fake-acme-root.crt"],
-            env=compose_env,
-            capture_output=True,
-            text=True,
-            timeout=15,
+            compose_env,
         )
         self.assertEqual(root_ca_read.returncode, 0, root_ca_read.stderr)
         root_ca_file = work_dir / "fake-acme-root.crt"
@@ -721,25 +666,16 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
         )
         deadline = time.monotonic() + 30.0
         while time.monotonic() < deadline:
-            listed = subprocess.run(
+            listed = self.run_cli(
                 [*compose_cmd, "exec", "-T", "caddy", "find", "/data/caddy/certificates", "-name", "*.crt"],
-                env=compose_env,
-                capture_output=True,
-                text=True,
-                timeout=15,
+                compose_env,
             )
             cert_listing = listed.stdout
             if all(f"/{static_host}.crt" in cert_listing for static_host in static_hosts):
                 break
             time.sleep(0.25)
         else:
-            logs = subprocess.run(
-                [*compose_cmd, "logs"],
-                env=compose_env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            logs = self.run_cli([*compose_cmd, "logs"], compose_env)
             self.fail(f"Static host certificates were not issued in time:\n{logs.stdout}\n{logs.stderr}")
 
         return {
@@ -749,14 +685,10 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
             "root_ca": root_ca_file,
         }
 
-    @staticmethod
-    def read_shared_jsonl(compose_cmd: list[str], compose_env: dict[str, str], container_path: str) -> list[dict]:
-        completed = subprocess.run(
+    def read_shared_jsonl(self, compose_cmd: list[str], compose_env: dict[str, str], container_path: str) -> list[dict]:
+        completed = self.run_cli(
             [*compose_cmd, "exec", "-T", "fake-acme", "sh", "-c", f"cat {shlex.quote(container_path)} 2>/dev/null || true"],
-            env=compose_env,
-            capture_output=True,
-            text=True,
-            timeout=15,
+            compose_env,
         )
         entries = []
         for raw_line in completed.stdout.splitlines():
@@ -765,9 +697,8 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
                 entries.append(json.loads(stripped))
         return entries
 
-    @classmethod
-    def count_acme_new_orders(cls, compose_cmd: list[str], compose_env: dict[str, str]) -> int:
-        entries = cls.read_shared_jsonl(compose_cmd, compose_env, "/shared/acme-access.jsonl")
+    def count_acme_new_orders(self, compose_cmd: list[str], compose_env: dict[str, str]) -> int:
+        entries = self.read_shared_jsonl(compose_cmd, compose_env, "/shared/acme-access.jsonl")
         return sum(
             1
             for entry in entries
@@ -790,14 +721,10 @@ class OnDemandTlsComposeStackTest(unittest.TestCase):
                 resp_headers = {key.lower(): header_val for key, header_val in resp.getheaders()}
                 return resp.status, resp_headers, body_text, peer_cert
 
-    @staticmethod
-    def stored_certificates(compose_cmd: list[str], compose_env: dict[str, str]) -> str:
-        completed = subprocess.run(
+    def stored_certificates(self, compose_cmd: list[str], compose_env: dict[str, str]) -> str:
+        completed = self.run_cli(
             [*compose_cmd, "exec", "-T", "caddy", "find", "/data/caddy/certificates", "-type", "f"],
-            env=compose_env,
-            capture_output=True,
-            text=True,
-            timeout=15,
+            compose_env,
         )
         return completed.stdout
 
