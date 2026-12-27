@@ -162,7 +162,7 @@ def bump_bootstrap_generation(user: str) -> str | None:
 		with suppress(RedisConnectionError, RedisTimeoutError):
 			frappe.cache.delete_value([key], make_keys=False)
 		frappe.log_error(
-			title="Panel cache generation update failed",
+			title=frappe._("Panel cache generation update failed", context="platform_core.shell"),
 			message="Redis could not store the new panel cache generation.",
 		)
 		return None

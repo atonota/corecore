@@ -699,7 +699,7 @@ def settle_payment(token, conversation_id, reference=None, cards: StoredCards | 
 			or payment_answer.get("currency") != CURRENCY
 			or (plan and not answer_matches_plan(payment_answer, name, plan))
 		):
-			frappe.log_error(title="iyzico payment amount mismatch", message=name)
+			frappe.log_error(title=frappe._("iyzico payment amount mismatch", context="press_tr"), message=name)
 			payment.status = "Review"
 			# ignore-permissions: the locked record moves to Review after iyzico's server side answer had another amount or currency.
 			payment.save(ignore_permissions=True)
@@ -729,7 +729,7 @@ def settle_payment(token, conversation_id, reference=None, cards: StoredCards | 
 				# CC-P174: no right, no charge. The payment stays open for the next notice.
 				frappe.db.rollback()
 				frappe.log_error(
-					title="Plan right could not be opened",
+					title=frappe._("Plan right could not be opened", context="press_tr"),
 					message=name,
 					reference_doctype=PAYMENT_DOCTYPE,
 					reference_name=name,
@@ -861,7 +861,7 @@ def open_second_payment(name, token, answer, reference):
 		frappe.db.rollback()
 		return None
 	mark_processed(reference)
-	frappe.log_error(title="iyzico second successful payment", message=f"{record.name} {name}")
+	frappe.log_error(title=frappe._("iyzico second successful payment", context="press_tr"), message=f"{record.name} {name}")
 	notify_operators(record.name, name)
 	frappe.db.commit()
 	return record.name

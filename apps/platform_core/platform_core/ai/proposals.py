@@ -677,7 +677,7 @@ def _error_text(tool: registry.AiTool, error: Exception) -> str:
 		return "validation_error"
 	# The traceback names the place of the failure. The error's own text is left out.
 	frappe.log_error(
-		title=f"AI tool {tool.name} failed during execution",
+		title=_("AI tool {0} failed during execution", context="platform_core.ai").format(tool.name),
 		message=traceback_without_text(error),
 	)
 	return "internal_error"

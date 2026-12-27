@@ -47,11 +47,11 @@ class StoredCardCharge:
 			mark_paid(invoice, settled)
 			return "paid"
 		if self.open_attempt(invoice.name):
-			frappe.log_error(title="iyzico invoice charge has no answer", message=invoice.name)
+			frappe.log_error(title=_("iyzico invoice charge has no answer", context="press_tr"), message=invoice.name)
 			return "pending"
 		card = self.card(invoice.team)
 		if card is None or invoice.currency != iyzico.CURRENCY:
-			frappe.log_error(title="iyzico invoice cannot be charged", message=invoice.name)
+			frappe.log_error(title=_("iyzico invoice cannot be charged", context="press_tr"), message=invoice.name)
 			return "not-charged"
 		record = self.open_record(invoice)
 		if record is None:
@@ -122,7 +122,7 @@ class StoredCardCharge:
 			or iyzico.money(answer.get("paidPrice")) != amount
 			or answer.get("currency") != iyzico.CURRENCY
 		):
-			frappe.log_error(title="iyzico invoice charge answer is not clear", message=record.name)
+			frappe.log_error(title=_("iyzico invoice charge answer is not clear", context="press_tr"), message=record.name)
 			return "pending"
 		mark_paid(invoice, self.settle(record, answer, amount))
 		return "paid"

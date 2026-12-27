@@ -929,13 +929,15 @@ class ModuleEventBus:
 		try:
 			subscription.record_module_event(event)
 		except Exception:
-			frappe.log_error(title=f"Module event quota failed: {event.key}")
+			frappe.log_error(title=_("Module event quota failed: {0}", context="platform_core.shell").format(event.key))
 		for listener in self.listeners(event):
 			try:
 				listener(event)
 			except Exception:
 				# The record is already committed. The error is logged and the next listener runs.
-				frappe.log_error(title=f"Module event listener failed: {event.key}")
+				frappe.log_error(
+					title=_("Module event listener failed: {0}", context="platform_core.shell").format(event.key)
+				)
 
 
 def publish_module_event(name: str, payload: Mapping[str, object] | None = None) -> ModuleEvent:
