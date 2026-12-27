@@ -17,7 +17,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
 | `contracts/press_tr_finance.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
-| `contracts/account_api.openapi.json` | hesap-api | Etkin |
+| `contracts/account_api.openapi.json` | hesap-api | Dağıtımda yok |
 | `contracts/login_audit.openapi.json` | kimlik-realm | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
@@ -50,7 +50,9 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
-“Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
+“Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. “Dağıtımda yok” durumu başka bir şey gösterir. Uçlar kodda vardır ve testleri geçer. Ancak hiçbir compose dosyası bu hizmeti başlatmaz. Kullanıcı bu uçlara ulaşamaz. Örneğin hesap geçidi `identity/account_api` klasöründedir. Kenar vekili `__ID_API_HOST__` adresindeki her yola 404 döndürür.
+
+Bazı sözleşmeler ayrı bir hizmette çalışır. Bu sözleşme ancak hizmeti compose dosyasında varsa “Etkin” olur. Örneğin `identity_sync` sözleşmesi `identity-sync` hizmetine bağlıdır. Eşleme `deploy/contract_deployment.py` dosyasındadır. `deploy/tests/test_cc_p200.py` testi bu kuralı denetler. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
 Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
 
