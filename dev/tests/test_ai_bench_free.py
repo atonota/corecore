@@ -23,6 +23,7 @@ BENCH_FREE_TESTS = (
     "model_gateway/tests/test_trace_storage.py",
     "test_subscription.py",
     "tests/test_cc_p355.py",
+    "tests/test_cc_p363.py",
 )
 
 if str(APP) not in sys.path:

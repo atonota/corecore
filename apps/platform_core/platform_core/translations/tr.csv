@@ -2106,3 +2106,10 @@ Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
 An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
 The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
 No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention
+"Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
+Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
+Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
+Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
+Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
