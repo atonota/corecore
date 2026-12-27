@@ -16,9 +16,13 @@
 			"name": "GDPR (Regulation (EU) 2016/679)",
 			"countries": ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK"],
 			"retention": {"days_after_account_closure": 730},
-			"consent": {"minimum_age": 16, "by_country": {"DE": 16, "ES": 14, "FI": 13, "FR": 15, "NO": 13, "SE": 13}},
+			"consent": {"minimum_age": 16, "by_country": {"DE": 16, "ES": 14, "FI": 13, "FR": 15, "NO": 13, "SE": 13, "CY": 14, "IT": 14}},
 			"portability": {"right": true, "response_days": 30},
 			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "consent", "url": "https://www.garanteprivacy.it/temi/minori", "article": "IT: Codice privacy Art. 2-quinquies"},
+				{"field": "consent", "url": "https://www.mof.gov.cy/mof/customs/customs.nsf/All/AA10F5D22FF2D69BC22584A9004496E8/$file/%CE%9D%CF%8C%CE%BC%CE%BF%CF%82%20125(%CE%99)_2018.pdf", "article": "CY: Law 125(I)/2018", "secondary": true}
+			],
 			"review": "pending_legal_review"
 		},
 		{
@@ -108,6 +112,7 @@
 			"sources": [
 				{"field": "name", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "title"},
 				{"field": "consent", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "LGPD Art. 14 par. 1; Child and Adolescent Statute (Law 8,069/1990) Art. 2"},
+				{"field": "consent", "url": "https://www.planalto.gov.br/ccivil_03/leis/l8069.htm", "article": "Law 8,069/1990 Art. 2"},
 				{"field": "portability", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "Art. 18(V)"},
 				{"field": "data_location", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "Art. 33"}
 			],
@@ -134,9 +139,9 @@
 			"name": "DPDP Act, 2023",
 			"countries": ["IN"],
 			"retention": {"days_after_account_closure": 730},
-			"consent": {"minimum_age": 18},
+			"consent": {"minimum_age": 18, "applies_from": "2027-05-13"},
 			"portability": {"right": false, "response_days": null},
-			"data_location": {"in_country_storage": false},
+			"data_location": {"in_country_storage": false, "condition": "The government may order a significant data fiduciary to keep listed data in India."},
 			"sources": [
 				{"field": "name", "url": "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf", "article": "s. 1; Rules r. 1"},
 				{"field": "consent", "url": "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf", "article": "s. 2(f), s. 9(1)"},
@@ -150,12 +155,12 @@
 			"name": "PDP Law (Law No. 27 of 2022)",
 			"countries": ["ID"],
 			"retention": {"days_after_account_closure": 730},
-			"consent": {"minimum_age": 18},
+			"consent": {"minimum_age": 18, "applies_from": "2027-01-16"},
 			"portability": {"right": true, "response_days": null},
 			"data_location": {"in_country_storage": false},
 			"sources": [
 				{"field": "name", "url": "https://s.mkri.id/public/content/infoumum/undang/pdf/Anotasi_151_UU%20No.%2027%20thn%202022%20PDP%20-hype.pdf", "article": "title"},
-				{"field": "consent", "url": "https://justisio.com/regulation/indonesia/dbwgcly3epltypka7sebq61yx", "article": "Gov. Regulation 33/2026 Art. 1(21); Law Art. 25"},
+				{"field": "consent", "url": "https://justisio.com/regulation/indonesia/dbwgcly3epltypka7sebq61yx", "article": "Gov. Regulation 33/2026 Art. 1(21); Law Art. 25", "secondary": true},
 				{"field": "portability", "url": "https://s.mkri.id/public/content/infoumum/undang/pdf/Anotasi_151_UU%20No.%2027%20thn%202022%20PDP%20-hype.pdf", "article": "Art. 13"},
 				{"field": "data_location", "url": "https://s.mkri.id/public/content/infoumum/undang/pdf/Anotasi_151_UU%20No.%2027%20thn%202022%20PDP%20-hype.pdf", "article": "Art. 56"}
 			],
@@ -232,7 +237,7 @@
 			"retention": {"days_after_account_closure": 730},
 			"consent": {"minimum_age": 14},
 			"portability": {"right": true, "response_days": null},
-			"data_location": {"in_country_storage": false},
+			"data_location": {"in_country_storage": false, "condition": "Transfer abroad needs a legal ground, such as consent or disclosed outsourcing."},
 			"sources": [
 				{"field": "name", "url": "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=283839", "article": "header"},
 				{"field": "consent", "url": "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=283839", "article": "Art. 22-2(1)"},
@@ -248,7 +253,7 @@
 			"retention": {"days_after_account_closure": 730},
 			"consent": {"minimum_age": null},
 			"portability": {"right": false, "response_days": null},
-			"data_location": {"in_country_storage": false},
+			"data_location": {"in_country_storage": false, "condition": "Every transfer to another country, Turkey included, needs a paid licence from the Personal Data Protection Board."},
 			"sources": [
 				{"field": "name", "url": "https://kvkk.gov.ct.tr/Portals/24/89-2007%20Kisisel%20Verilerin%20Korunmas%20Yasasi.pdf", "article": "title"},
 				{"field": "consent", "url": "https://kvkk.gov.ct.tr/Portals/24/89-2007%20Kisisel%20Verilerin%20Korunmas%20Yasasi.pdf", "article": "whole law read"},

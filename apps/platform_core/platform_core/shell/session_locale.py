@@ -105,6 +105,8 @@ COMMA_DECIMAL_REGIONS = frozenset(
 )
 # Country names that a site may store instead of the two-letter code (CC-162).
 COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
+# Phone numbers in Northern Cyprus are +90 numbers. The private code has no numbering plan (D-20).
+PHONE_REGIONS = {"QN": "TR"}
 MAX_CURRENCY_MINOR_UNITS = 4
 UNDETERMINED_LANGUAGES = frozenset({"und", "root", "mul", "zxx", "mis"})
 BCP47_VARIANT = re.compile(r"^(?:[0-9][0-9a-z]{3}|[0-9a-z]{5,8})$")
@@ -978,6 +980,10 @@ class SessionRegionReader:
 	"""Read the active phone region from user and tenant settings without coupling to UI language."""
 
 	def region_for(self, user: str | None = None) -> str | None:
+		region = self._stored_region(user)
+		return PHONE_REGIONS.get(region, region)
+
+	def _stored_region(self, user: str | None) -> str | None:
 		active_user = user or getattr(getattr(frappe, "session", None), "user", None)
 		db = getattr(frappe, "db", None)
 		if db is not None and hasattr(db, "get_default"):
@@ -1391,6 +1397,24 @@ def locale_format_table() -> tuple[Mapping[str, str], Mapping[str, Mapping[str, 
 	return dict(table["language_defaults"]), {tag: dict(row) for tag, row in table["locales"].items()}
 
 
+def formats_tag(user: str, language_tag: str) -> str:
+	"""Tag that gives the regional formats: the interface language, or a closed stored language.
+
+	A user or a company may have stored German before it closed (D-19). The texts then come from an
+	open language. The dates and numbers stay German, so 1.234,56 never turns into 1,234.56.
+	"""
+	language_defaults, _locales = locale_format_table()
+	for stored in (
+		frappe.db.get_value("User", user, "language"),
+		frappe.db.get_single_value("System Settings", "language"),
+	):
+		if parsed := parse_language_tag(stored):
+			known = parsed[1] in language_defaults or parsed[2] in country_format_table()
+			keeps_formats = known and not is_open_language(parsed[0])
+			return parsed[0] if keeps_formats else language_tag
+	return language_tag
+
+
 def regional_formats(language_tag) -> dict[str, str]:
 	"""Default formats of a locale (CC-P334). Reads only.
 
@@ -1433,17 +1457,19 @@ def country_formats(country: str | None, language_tag: str) -> dict[str, str] | 
 
 
 def user_formats(user: str, language_tag: str) -> dict[str, str]:
-	"""Formats of a user: the user's country, then the region of a closed stored language.
+	"""Formats of a user (D-20): the user's country first.
 
-	A user with the closed language ko-KR reads the screen in an open language and keeps the Korean
-	formats. A user without a known country gets the formats of the interface language.
+	Without a known country the region of a closed stored language decides, such as KR for ko-KR.
+	Then the language of `formats_tag` decides, so a user with the stored language de keeps the
+	German formats and a user without any setting gets the formats of the interface language.
 	"""
-	country = user_country(user)
-	if country is None:
-		stored = parse_language_tag(frappe.db.get_value("User", user, "language"))
-		if stored and not is_open_language(stored[0]):
-			country = _code(stored[2], COUNTRY)
-	return country_formats(country, language_tag) or regional_formats(language_tag)
+	if formats := country_formats(user_country(user), language_tag):
+		return formats
+	tag = formats_tag(user, language_tag)
+	parsed = parse_language_tag(tag)
+	if parsed and not is_open_language(tag) and (formats := country_formats(parsed[2], tag)):
+		return formats
+	return regional_formats(tag)
 
 
 class MeasurementSystemResolver:
@@ -2172,7 +2198,7 @@ def _resolve_phone_region(region: object) -> str | None:
 	if not isinstance(region, str) or not region.strip():
 		raise ValueError("Invalid phone region.")
 	if country := _code(region, COUNTRY):
-		return country
+		return PHONE_REGIONS.get(country, country)
 	if (parsed := parse_language_tag(region)) and parsed[2]:
 		return parsed[2]
 	raise ValueError("Invalid phone region.")

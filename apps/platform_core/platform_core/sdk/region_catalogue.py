@@ -142,7 +142,11 @@ class RegionCatalogue:
 		"""The whole catalogue as flat lists, sorted by code."""
 		return {
 			"countries": [
-				{"code": code, **{key: record[key] for key in ("alpha3", "numeric", "name", "region")}}
+				{
+					"code": code,
+					**{key: record[key] for key in ("alpha3", "numeric", "name", "region")},
+					"user_assigned": bool(record.get("user_assigned")),
+				}
 				for code, record in sorted(self._countries.items())
 			],
 			"subdivisions": [

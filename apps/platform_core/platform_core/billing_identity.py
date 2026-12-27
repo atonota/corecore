@@ -34,7 +34,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from platform_core.private_countries import is_private_country
+from platform_core.private_countries import is_private_country, refuse_private_country
 from platform_core.sdk.genui import ComponentCatalog
 
 CONTRACT_NAME = "billing_identity.schema.json"
@@ -432,7 +432,7 @@ class BillingAddressValidator:
 			if not isinstance(raw_postal, str) or CONTROL_CHARACTER.search(raw_postal):
 				errors.append(_error("billing_address.postal_code", "invalid"))
 			else:
-				postal_text = raw_postal.strip()
+				postal_text = raw_postal.strip().upper()
 				if postal_text and not spec.matches_postal_code(postal_text):
 					errors.append(_error("billing_address.postal_code", "invalid"))
 
@@ -462,7 +462,7 @@ class BillingAddressValidator:
 			frappe.local.response["billing_errors"] = errors
 			frappe.throw(errors[0]["message"], BillingIdentityError)
 		if isinstance(address.get("postal_code"), str):
-			cleaned_postal = address["postal_code"].strip()
+			cleaned_postal = address["postal_code"].strip().upper()
 			address["postal_code"] = cleaned_postal or None
 		return {**billing, "party": party, "billing_address": address}
 
@@ -527,6 +527,7 @@ def check_tax_id(country: str, tax_id: str, checker: TaxIdChecker | None) -> dic
 	A silent or missing service gives `unavailable`, never `invalid`. When no checker is given,
 	the checker of the rule is used, for example the VIES checker for an EU country.
 	"""
+	refuse_private_country(country)
 	rule = tax_id_rules().rule_for(country)
 	if rule is not None and not rule.is_well_formed(tax_id):
 		return {"result": "invalid", "checked_at": now_datetime().isoformat(), "billing_country": country}

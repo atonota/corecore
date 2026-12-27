@@ -47,7 +47,7 @@
     "AR": {
       "fields": ["line1", "line2", "postal_code", "city", "region"],
       "required": ["line1", "city"],
-      "postal_code_pattern": "^[A-HJ-NP-Z][0-9]{4}[A-Z]{3}$"
+      "postal_code_pattern": "^(?:[0-9]{4}|[A-HJ-NP-Z][0-9]{4}[A-Z]{3})$"
     },
     "AU": {
       "fields": ["line1", "line2", "city", "region", "postal_code"],
@@ -263,14 +263,14 @@
           }
         },
         {
-          "description": "Enforces AR required fields and postal code rule from libaddressinput.",
+          "description": "Enforces AR required fields. The postal code is the full code of libaddressinput or its older four digits.",
           "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "AR"}}},
           "then": {
             "required": ["line1", "city"],
             "properties": {
               "line1": {"type": "string", "minLength": 1},
               "city": {"type": "string", "minLength": 1},
-              "postal_code": {"type": ["string", "null"], "pattern": "^[A-HJ-NP-Z][0-9]{4}[A-Z]{3}$"}
+              "postal_code": {"type": ["string", "null"], "pattern": "^(?:[0-9]{4}|[A-HJ-NP-Z][0-9]{4}[A-Z]{3})$"}
             }
           }
         },

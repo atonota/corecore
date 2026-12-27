@@ -4,11 +4,12 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from platform_core import billing_identity, tax_quote
+from platform_core import billing_identity, market_gate, sanctions_screening, tax_invoice, tax_quote
 from platform_core.config import pdf_locale
+from platform_core.identity import parental_consent
 from platform_core.privacy import data_protection
 from platform_core.sdk.region_catalogue import site_catalogue
-from platform_core.shell.session_locale import country_format_table, get_locale
+from platform_core.shell.session_locale import SessionRegionReader, country_format_table, get_locale
 
 SCOPE = "AR AU BR CA CN CY DE FR GB ID IN IT JP KR MX QN RU SA TR US ZA".split()
 
@@ -55,6 +56,18 @@ class TestCountryScope(IntegrationTestCase):
 		locale = self.formats("ko-KR", None)
 		self.assertIn(locale["language"], ("en", "tr"))
 		self.assertEqual(locale["formats"]["currency"], "KRW")
+		for stored, expected in (
+			("de", "de-DE"),
+			("de-CH", "de-CH"),
+			("sv-SE", "sv-SE"),
+			("fr-CA", "fr-CA"),
+			("de-AT", "de-DE"),
+		):
+			with self.subTest(stored):
+				self.assertEqual(self.formats(stored, None)["formats"]["locale"], expected)
+
+	def test_known_country_wins_over_a_closed_language(self):
+		self.assertEqual(self.formats("de", "US")["formats"]["currency"], "USD")
 
 	def test_unknown_country_uses_the_language(self):
 		self.assertEqual(self.formats("tr", None)["formats"]["locale"], "tr-TR")
@@ -79,6 +92,46 @@ class TestCountryScope(IntegrationTestCase):
 			billing_identity.AddressFormatReadService().read_format("QN")
 		with self.assertRaisesRegex(ValueError, "private country code"):
 			tax_quote.quote([], billing_country="qn", currency="TRY", discount=None, rules=None)
+
+	def test_every_way_out_refuses_the_private_code(self):
+		calls = []
+		with self.assertRaisesRegex(ValueError, "private country code"):
+			billing_identity.check_tax_id("QN", "123", lambda *args: calls.append(args))
+		with self.assertRaisesRegex(ValueError, "private country code"):
+			market_gate.create_in_open_market("ToDo", {"description": "x"}, "TR", billing_country="QN")
+		for billing, payment in (("QN", "TR"), ("TR", "QN")):
+			with self.subTest(billing=billing, payment=payment):
+				with self.assertRaisesRegex(ValueError, "private country code"):
+					tax_invoice.purchase(
+						[],
+						billing_country=billing,
+						payment_country=payment,
+						currency="TRY",
+						discount=None,
+						rules=None,
+						idempotency_key="5f0c1f0e-6a55-4a7e-9d7c-3f1f6d0c2a11",
+						invoice_number="T-1",
+						issued_on=frappe.utils.getdate(),
+					)
+				gate = sanctions_screening.SanctionsScreeningGate.from_settings()
+				with self.assertRaises(sanctions_screening.ScreeningInputError):
+					gate.require_clear(
+						sanctions_screening.SanctionsScreeningInput(
+							billing_country=billing, organization_name="Example", payment_country=payment
+						)
+					)
+		self.assertEqual(calls, [])
+
+	def test_phone_numbers_of_northern_cyprus_are_plus_90_numbers(self):
+		frappe.db.set_default("country", "QN", self.user)
+		self.assertEqual(SessionRegionReader().region_for(self.user), "TR")
+
+	def test_enforced_consent_age_is_never_below_the_law(self):
+		policy = parental_consent.DigitalConsentAgePolicy()
+		for country in SCOPE:
+			with self.subTest(country):
+				law_age = data_protection.rule_for_country(country)["consent_age"]
+				self.assertGreaterEqual(policy.rule_for(country).minimum_age, law_age or 0)
 
 	def test_every_country_has_a_data_protection_rule(self):
 		for country in SCOPE:

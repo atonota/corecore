@@ -22,3 +22,10 @@ def private_countries() -> frozenset[str]:
 
 def is_private_country(country: object) -> bool:
 	return isinstance(country, str) and country.strip().upper() in private_countries()
+
+
+def refuse_private_country(*countries: object) -> None:
+	"""Raise ValueError when a country code of a call to an outside service is private."""
+	for country in countries:
+		if is_private_country(country):
+			raise ValueError("a private country code cannot leave this system")

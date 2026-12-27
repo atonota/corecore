@@ -1,5 +1,5 @@
 {
-  "info": {"title": "Data protection rules and sub-processor list", "version": "0.1.0"},
+  "info": {"title": "Data protection rules and sub-processor list", "version": "0.2.0"},
   "paths": {},
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "data_protection.schema.json",
@@ -40,7 +40,8 @@
           "additionalProperties": false,
           "required": ["minimum_age"],
           "properties": {
-            "minimum_age": {"type": ["integer", "null"], "minimum": 1, "maximum": 21, "description": "Below this age a guardian must give the consent. null when the law sets no age. Then the consent age rule of config/digital_consent_ages.json decides."},
+            "minimum_age": {"type": ["integer", "null"], "minimum": 1, "maximum": 21, "description": "Below this age a guardian must give the consent. null when the law sets no age. The age that the product enforces is in config/digital_consent_ages.json. It is never below this value."},
+            "applies_from": {"type": "string", "format": "date", "description": "Day from which the age rule of the law applies, when it is later than the law itself."},
             "by_country": {"type": "object", "propertyNames": {"pattern": "^[A-Z]{2}$"}, "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 21}, "description": "Country values that replace minimum_age. GDPR lets each member state choose an age from 13 to 16."}
           }
         },
@@ -66,7 +67,7 @@
         "sources": {
           "type": "array",
           "minItems": 1,
-          "description": "Official text of each value. The retention period is a product default and has no source.",
+          "description": "Text of each value. It is official unless secondary is true. The retention period is a product default and has no source.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -74,7 +75,8 @@
             "properties": {
               "field": {"type": "string", "enum": ["name", "consent", "portability", "data_location"]},
               "url": {"type": "string", "pattern": "^https://"},
-              "article": {"type": "string"}
+              "article": {"type": "string"},
+              "secondary": {"type": "boolean", "description": "true: the official text was not read for this value. A lawyer checks it first."}
             }
           }
         },
