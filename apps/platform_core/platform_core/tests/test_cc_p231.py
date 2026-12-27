@@ -94,7 +94,8 @@ class _TrialTransaction:
 	"""Redis transaction stand-in: nothing is stored before ``execute``."""
 
 	def __init__(self, cache: "_TrialCache", transaction: bool) -> None:
-		assert transaction, "The two commands must be one transaction."
+		if not transaction:
+			raise AssertionError("The two commands must be one transaction.")
 		self._cache = cache
 		self._steps: list[tuple[str, str, object]] = []
 
