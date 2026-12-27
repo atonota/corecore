@@ -776,6 +776,13 @@ def send_status_announcement(
 ) -> tuple[AnnouncementDelivery, ...]:
 	"""Operational entry point: require System Manager before queueing announcements."""
 	frappe.only_for(OPERATOR_ROLE)
+	# CW-P47: the panel shows the same announcement as a band, so it is stored before the emails.
+	from press_tr import service_announcements
+
+	service_announcements.record(
+		announcement,
+		event_key or announcement.event_key or StatusAnnouncementService._default_event_key(announcement),
+	)
 	return default_announcement_service(frappe).send_announcement(
 		recipients,
 		announcement,

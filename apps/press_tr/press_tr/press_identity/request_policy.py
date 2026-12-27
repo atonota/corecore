@@ -110,6 +110,12 @@ ADMIN_METHOD = (
 	# CC-P349: a registered Press Ops Billing operator refunds unused credit and exports credit accounting rows.
 	"press_tr.api.ops.refund_credit",
 	"press_tr.api.ops.export_credit_accounting",
+	# CW-P37, CW-P38, CW-P39: the same operator searches customers and reads one customer, its open
+	# invoices and the waiting bank transfers. These methods change nothing.
+	"press_tr.api.ops.search_customers",
+	"press_tr.api.ops.customer_overview",
+	"press_tr.api.ops.customer_billing",
+	"press_tr.api.ops.list_pending_transfers",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
@@ -147,6 +153,10 @@ CUSTOMER_METHODS = (
 	"press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team owner or admin reads the installment terms of a plan.
 	"press_tr.api.billing.get_installment_options",
+	# CW-P40: a team owner lists the pending and active support requests of the own teams.
+	"press_tr.api.support_requests.list_open_requests",
+	# CW-P47: a signed-in customer reads the service announcements for the panel band.
+	"press_tr.api.announcements.list_service_announcements",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -185,6 +195,9 @@ PUBLIC_NAMES = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: in CUSTOMER_METHODS.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CW-P40 and CW-P47: both are in CUSTOMER_METHODS.
+	"support.list_access": "press_tr.api.support_requests.list_open_requests",
+	"service.announcements": "press_tr.api.announcements.list_service_announcements",
 }
 
 

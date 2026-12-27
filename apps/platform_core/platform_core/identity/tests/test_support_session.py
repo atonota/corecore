@@ -230,6 +230,18 @@ class TenantSupportSessionTest(unittest.TestCase):
 			self.next_request()
 		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent expired")
 
+	def test_the_open_session_key_is_found_by_record_until_the_session_ends(self):
+		# CW-P42: a customer write names the session, and only the server can find its key.
+		self.start()
+		(record_name,) = self.session_records
+		self.assertEqual(self.module.open_session_key(record_name), SESSION_KEY)
+		self.assertIsNone(self.module.open_session_key("plt-sup-unknown"))
+		self.deny("check_tenant_session", {"X-Support-Consent": "revoked"})
+		with self.assertRaises(PermissionError):
+			self.next_request()
+		self.assertIsNone(self.module.open_session_key(record_name))
+		self.assertNotIn(f"plt_support_open:record:{record_name}", self.framework.cache.values)
+
 	# 1: a valid consent opens a limited session for this site.
 	def test_valid_ticket_opens_a_session_for_the_support_user(self):
 		started = self.start()

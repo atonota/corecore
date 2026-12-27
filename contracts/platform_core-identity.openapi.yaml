@@ -712,6 +712,16 @@ paths:
         An open realtime socket would keep receiving events after the consent ends.
         An administrator role given to the user later also ends the session.
         A signed-in user cannot call this endpoint. At most 20 requests per minute are accepted.
+
+        **Link a customer write to the session (CW-P42).** A write request of a signed-in customer may carry
+        the `X-Support-Session` header. Its value is the `name` from the customer's support list on Press.
+        The server never trusts the value. It needs an open `PLT Support Session` of that request on this site.
+        Then Press checks the consent, the site, the owner team, the expiry and the revocation again.
+        If a check fails, the request gets 403 and no endpoint runs. A guest and the support user also get 403.
+        After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
+        row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
+        the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.
+        The header gives no permission. A GET, HEAD or OPTIONS request ignores it.
       x-yikici: false
       x-site-settings: [support_press_url, support_session_user]
       security: []

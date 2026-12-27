@@ -52,6 +52,8 @@ auth_hooks = [
 	"platform_core.ai.oauth.authenticate_request",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
 	"platform_core.identity.support_session.check_request",
+	# CW-P42: verify the support session that a customer write names, before any endpoint runs.
+	"platform_core.identity.support_link.check_request",
 	# CC-176: a listed service account runs only the allowlisted operations of its own site.
 	"platform_core.access.service_scope.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
@@ -513,8 +515,14 @@ doc_events = {
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
-		"after_rename": ["platform_core.identity.impersonation.audit_impersonated_rename"],
-		"on_change": ["platform_core.identity.impersonation.audit_impersonated_write"],
+		"after_rename": [
+			"platform_core.identity.impersonation.audit_impersonated_rename",
+			"platform_core.identity.support_link.audit_rename",
+		],
+		"on_change": [
+			"platform_core.identity.impersonation.audit_impersonated_write",
+			"platform_core.identity.support_link.audit_write",
+		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
@@ -522,6 +530,7 @@ doc_events = {
 			# CC-P323: a record under legal hold is never deleted.
 			"platform_core.privacy.legal_hold.guard_trash",
 			"platform_core.identity.impersonation.audit_impersonated_delete",
+			"platform_core.identity.support_link.audit_delete",
 		],
 	},
 	"User": {

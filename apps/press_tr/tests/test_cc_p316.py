@@ -88,6 +88,7 @@ class CCP316TrialSite:
 		self.users: dict[str, dict[str, object]] = {}
 		self.blocked_addresses: set[str] = set()
 		self.queued_messages: list[dict[str, object]] = []
+		self.stored_announcements: dict[str, dict[str, object]] = {}
 		self.translations = self._read_catalog(APP_DIR / "translations" / "tr.csv")
 
 	@staticmethod
@@ -160,11 +161,21 @@ class CCP316TrialSite:
 					for addr in self.blocked_addresses
 				}
 				return filters in blocked_keys
+			if doctype == "PTR Status Announcement":
+				return filters in self.stored_announcements
 			return False
+
+		def get_doc(payload: dict[str, object]):
+			def insert() -> None:
+				self.stored_announcements[str(payload["announcement_key"])] = payload
+
+			return SimpleNamespace(insert=insert)
 
 		def sendmail(**kwargs) -> None:
 			self.queued_messages.append(kwargs)
 
+		framework.get_doc = get_doc
+		framework.get_all = lambda *_args, **_kwargs: []
 		framework.only_for = only_for
 		framework.sendmail = sendmail
 		framework.db = SimpleNamespace(
@@ -460,6 +471,9 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 		self.assertEqual([row.delivered for row in first_batch], [True, True, False])
 		self.assertEqual([row.delivered for row in second_batch], [False])
 		self.assertEqual(len(site.queued_messages), 2)
+		# CW-P47: the panel band reads one stored record of the same event.
+		stored = list(site.stored_announcements.values())
+		self.assertEqual([(row["kind"], row["service"]) for row in stored], [("maintenance", unsafe_service)])
 
 		for queued in site.queued_messages:
 			self.assertEqual(queued["email_headers"]["Content-Language"], "tr")
@@ -489,6 +503,7 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 				),
 			)
 		self.assertEqual(non_operator_site.queued_messages, [])
+		self.assertEqual(non_operator_site.stored_announcements, {})
 
 	def test_rendered_announcements_contain_no_banned_white_label_words(self):
 		status_page_tests = _load_module("cc_p316_status_scan", TESTS_DIR / "test_status_pages.py")

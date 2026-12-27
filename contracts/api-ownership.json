@@ -3752,6 +3752,78 @@
         "GET"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.ops.search_customers",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.ops.customer_overview",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.ops.customer_billing",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.ops.list_pending_transfers",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.support_requests.list_open_requests",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/support_requests.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.announcements.list_service_announcements",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/announcements.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [
@@ -4161,6 +4233,22 @@
       "app": "platform_core",
       "owner_team": "platform-core-kimlik",
       "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "support.list_access",
+      "target": "press_tr.api.support_requests.list_open_requests",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "service.announcements",
+      "target": "press_tr.api.announcements.list_service_announcements",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
       "version": "0.1.0"
     }
   ]

@@ -191,6 +191,10 @@ EXPECTED = {
     "press_tr.api.billing.delete_stored_card": PANEL,
     # CC-P209: a team owner or admin reads the installment terms of a plan.
     "press_tr.api.billing.get_installment_options": PANEL,
+    # CW-P40: a team owner lists the open support requests of the own teams.
+    "press_tr.api.support_requests.list_open_requests": PANEL,
+    # CW-P47: a signed-in customer reads the service announcements.
+    "press_tr.api.announcements.list_service_announcements": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
@@ -229,6 +233,11 @@ EXPECTED = {
     # CC-P349: a registered Press Ops Billing operator refunds unused credit and exports credit accounting rows.
     "press_tr.api.ops.refund_credit": ADMIN,
     "press_tr.api.ops.export_credit_accounting": ADMIN,
+    # CW-P37, CW-P38, CW-P39: the same operator reads customers and waiting bank transfers.
+    "press_tr.api.ops.search_customers": ADMIN,
+    "press_tr.api.ops.customer_overview": ADMIN,
+    "press_tr.api.ops.customer_billing": ADMIN,
+    "press_tr.api.ops.list_pending_transfers": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,

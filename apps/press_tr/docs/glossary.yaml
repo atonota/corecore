@@ -114,6 +114,10 @@
   code: iyzico
   scope: press_tr module
   definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
+- term_tr: hizmet duyurusu
+  code: ptr_status_announcement
+  doctype: PTR Status Announcement
+  definition_tr: Bu kayıt kesinti, bakım veya düzelme duyurusunu tutar. Panel açık duyuruları üstte bir şeritte gösterir.
 - term_tr: e-posta engeli
   code: ptr_email_suppression
   doctype: PTR Email Suppression
