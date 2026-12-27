@@ -13,7 +13,7 @@ Translators and translation tools exchange XLIFF instead. This tool converts bot
   XLIFF 2.1 does not use a DTD, so an external entity is never resolved.
 
 The tool uses only the Python standard library. It is a repository command, not a site command.
-Decision note 0042 explains why it has no HTTP endpoint.
+Decision note 0043 explains why it has no HTTP endpoint.
 
 Usage::
 
