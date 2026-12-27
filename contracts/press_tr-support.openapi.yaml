@@ -44,7 +44,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ConsentResponse'}
-        '403': {description: Guest, missing support role or invalid consent scope.}
+        '403': {description: "Guest, missing support role or invalid consent scope."}
         '404': {description: The site does not exist.}
         '417': {description: Native document validation rejected the request.}
   /api/method/press_tr.api.support.request_access:
@@ -75,7 +75,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ConsentResponse'}
-        '403': {description: Guest, missing support role or invalid consent scope.}
+        '403': {description: "Guest, missing support role or invalid consent scope."}
         '404': {description: The site does not exist.}
         '417': {description: Native document validation rejected the request.}
   /api/method/press_tr.api.support.approve_access:
@@ -105,7 +105,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ConsentResponse'}
-        '403': {description: Customer authority, state or duration check failed.}
+        '403': {description: "Customer authority, state or duration check failed."}
         '404': {description: The support request does not exist.}
         '417': {description: Native document validation rejected the update.}
   /api/method/press_tr.api.support.revoke_access:
@@ -156,7 +156,7 @@ paths:
                     properties:
                       site: {type: string}
                       status: {type: string}
-        '403': {description: Approval is absent, expired, revoked or out of scope.}
+        '403': {description: "Approval is absent, expired, revoked or out of scope."}
         '404': {description: The support request or site does not exist.}
   /api/method/press_tr.api.support.open_tenant_session:
     post:
@@ -187,7 +187,7 @@ paths:
                       site: {type: string}
                       ticket: {type: string}
                       expires_in: {type: integer, const: 60}
-        '403': {description: Approval is absent, expired, revoked, administrative or out of scope.}
+        '403': {description: "Approval is absent, expired, revoked, administrative or out of scope."}
   /api/method/press_tr.api.support.redeem_tenant_session:
     post:
       operationId: redeemTenantSupportTicket
@@ -238,7 +238,7 @@ paths:
                       site: {type: string}
                       expires_in: {type: integer, minimum: 1}
                       session_key: {type: string}
-        '403': {description: Unknown, used or foreign ticket, or consent no longer valid.}
+        '403': {description: "Unknown, used or foreign ticket, or consent no longer valid."}
   /api/method/press_tr.api.support.check_tenant_session:
     post:
       operationId: checkTenantSupportSession
