@@ -57,19 +57,19 @@ class CxmlAdapter:
 		orders = root.findall("Request/OrderRequest")
 		if root.tag != "cXML" or len(orders) != 1:
 			raise ValueError("Expected one cXML purchase order")
-		items = orders[0].findall("ItemOut")
-		if not items:
+		line_nodes = orders[0].findall("ItemOut")
+		if not line_nodes:
 			raise ValueError("Missing order lines")
-		return tuple(self._line(item) for item in items)
+		return tuple(self._line(line_node) for line_node in line_nodes)
 
 	@staticmethod
-	def _line(item) -> OrderLine:
-		part = item.findtext("ItemID/SupplierPartID", "").strip()
-		codes = item.findall("ItemDetail/Classification")
+	def _line(line_node) -> OrderLine:
+		part = line_node.findtext("ItemID/SupplierPartID", "").strip()
+		codes = line_node.findall("ItemDetail/Classification")
 		if not part or len(codes) != 1:
 			raise ValueError("Expected a supplier part and one classification per line")
 		try:
-			quantity = Decimal(item.get("quantity", ""))
+			quantity = Decimal(line_node.get("quantity", ""))
 		except InvalidOperation as exc:
 			raise ValueError("Invalid order quantity") from exc
 		if not quantity.is_finite() or quantity <= 0:
