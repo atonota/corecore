@@ -366,10 +366,10 @@ class _Renderer:
 		return self._drawers[kind](node, depth)
 
 	def _number(self, node: dict, _depth: int) -> tuple[str, int]:
-		value = node["value"]
-		if not isinstance(value, str) or not _STORED_NUMBER.fullmatch(value):
+		digits = node["value"]
+		if not isinstance(digits, str) or not _STORED_NUMBER.fullmatch(digits):
 			raise FormulaError("invalid_tree", "The stored formula has an invalid number.")
-		return value.replace(".", self._language.decimal_separator), ATOM_PRECEDENCE
+		return digits.replace(".", self._language.decimal_separator), ATOM_PRECEDENCE
 
 	def _string(self, node: dict, _depth: int) -> tuple[str, int]:
 		if not isinstance(node["value"], str):

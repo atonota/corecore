@@ -55,8 +55,8 @@ class TurkishFormulaTest(unittest.TestCase):
 		self.assertEqual(parse_formula(render_formula(tree, "en"), "en"), tree)
 
 	def test_stored_trees_get_the_parentheses_they_need(self):
-		def number(value):
-			return {"type": "number", "value": value}
+		def number(digits):
+			return {"type": "number", "value": digits}
 
 		def binary(operator, left, right):
 			return {"type": "binary", "operator": operator, "left": left, "right": right}
