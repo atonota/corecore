@@ -115,6 +115,7 @@ MAX_WAITING_WRITES = 64
 READ_ROUTES = frozenset(
     {
         "/healthz",
+        "/metrics",
         "/v1/login-providers",
         "/v1/linked-accounts",
         "/v1/dead-letters",

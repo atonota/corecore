@@ -506,6 +506,16 @@ class InvoiceTerms:
 		return fields
 
 
+def _check_purchase_request(idempotency_key: Any, invoice_number: Any, issued_on: Any) -> None:
+	"""Refuse a purchase whose key, invoice number or date is not usable."""
+	if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
+		raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
+	if not isinstance(invoice_number, str) or not invoice_number:
+		raise ValueError("a purchase needs an invoice number as text")
+	if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
+		raise TypeError("issued_on must be a date")
+
+
 class InvoiceIssuer:
 	"""Issue frozen tax invoices with constructor-injected persistence and reporting valuation."""
 
@@ -547,12 +557,7 @@ class InvoiceIssuer:
 		rules_timed_out: bool = False,
 		reporting_currency: str | None = None,
 	) -> dict[str, Any]:
-		if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
-			raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
-		if not isinstance(invoice_number, str) or not invoice_number:
-			raise ValueError("a purchase needs an invoice number as text")
-		if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
-			raise TypeError("issued_on must be a date")
+		_check_purchase_request(idempotency_key, invoice_number, issued_on)
 
 		priced = quote(
 			lines,
