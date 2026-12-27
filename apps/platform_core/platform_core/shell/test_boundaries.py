@@ -5,7 +5,8 @@ from pathlib import Path
 # The shell reads the open markets from the same single setting as the purchase gate (AJA-1932).
 # `market_gate` is an app-level module, not another layer, and imports no layer itself (AJA-7149).
 # `locale_chain` holds the one locale rule of labels, bootstrap and notification emails (CC-P268).
-SHARED_MODULES = {"shell", "market_gate", "locale_chain"}
+# `time_values` holds calendar days, instants and the TZDB source. It uses only the standard library.
+SHARED_MODULES = {"shell", "market_gate", "locale_chain", "time_values"}
 
 
 class TestShellBoundary(unittest.TestCase):

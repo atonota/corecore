@@ -96,10 +96,43 @@ Kabul ölçütü şudur:
 - Misafir `/api/method/upload_file` isteği reddedilir.
 - `.svg` ve `.html` uzantılı dosya reddedilir.
 
+## Panel yüklemesi ve virüs taraması
+
+Panel hesabı Frappe'de Website User türündedir. Bu hesap önce dosya yükleyemiyordu. Taranmamış dosya risk taşıyordu. 27 Aralık 2026 Pazar günü taramalı bir uç eklendi (CC-P354).
+
+Uç `platform_core.api.panel_upload.upload_scanned_file` adını taşır. Kuralları `platform_core/access/upload_scan.py` dosyası uygular. Uç şu sırayla çalışır:
+
+1. Uç erişim, boyut ve içerik denetimlerini yapar. Bu denetimler öteki yüklemelerle aynıdır.
+2. Uç dosyayı karantina klasörüne yazar. Klasör `private/upload_quarantine` yolundadır.
+3. Tarayıcı dosyayı okur.
+4. Tarayıcı temiz derse uç `File` kaydını yazar.
+5. Uç her durumda karantinadaki kopyayı siler.
+
+Karantinadaki dosyayı kimse indiremez. Klasör indirme yollarının dışındadır. Tarama sürerken dosyanın `File` kaydı da yoktur.
+
+Tarayıcı zararlı derse uç dosyayı siler. Sonra bir `PLT Upload Incident` kaydı açar. Kayıtta yükleyen, dosya adı, boyut, SHA-256 özeti ve tehdit adı bulunur. Kaydı yalnız sistem yazar. Kayıt değiştirilemez ve silinemez. System Manager kaydı okuyabilir. Kullanıcı 422 yanıtı alır.
+
+Tarayıcı yanıt vermezse uç dosyayı siler ve yüklemeyi reddeder. Kullanıcı 503 yanıtı alır. Bu kural şu durumlarda geçerlidir:
+
+- Sitede tarayıcı adresi yoktur.
+- Tarayıcıya bağlanılamaz.
+- Tarayıcı süre dolmadan yanıt vermez.
+- Tarayıcı bilinmeyen bir yanıt verir.
+
+Tarayıcı ClamAV hizmetidir. Uç bu hizmete TCP üzerinden `INSTREAM` komutuyla bağlanır. Site ayarları şunlardır:
+
+- `upload_scanner_host` ayarı tarayıcının adresini tutar. Ayar boşsa her yükleme reddedilir.
+- `upload_scanner_port` ayarı tarayıcının portunu tutar. Varsayılan değer 3310'dur.
+- `upload_scanner_timeout` ayarı bekleme süresini saniye olarak tutar. Varsayılan değer 10'dur. En büyük değer 60'tır.
+
+Bu iş sunucuya tarayıcı kurmadı. Tarayıcıyı DevOps sorumlusu kurar. Sonra site ayarlarını yazar.
+
+Gerçek site testi `platform_core/tests/test_cc_p354.py` dosyasındadır. Test sahte bir ClamAV hizmeti açar. Bu hizmet gerçek `INSTREAM` dilini konuşur. 27 Aralık 2026 Pazar günü 6 testin 6'sı geçti. Komut `dev/bin/test platform_core --module platform_core.tests.test_cc_p354` idi.
+
 ## Bilinen sınırlar
 
 - İçerik denetimi ZIP arşivinin içine bakmaz. Arşivdeki program reddedilmez.
-- Virüs taraması yoktur. Denetim yalnız dosyanın ilk baytlarına bakar.
+- `upload_file` ucunda virüs taraması yoktur. Bu uçtaki denetim yalnız dosyanın ilk baytlarına bakar. Panel ucu dosyayı tarar. Ayrıntı “Panel yüklemesi ve virüs taraması” bölümündedir.
 - HTML dışa aktarımı olan `.xls` dosyası reddedilir. Bazı bankalar bu biçimi verir. Kullanıcı dosyayı gerçek Excel biçiminde kaydetmelidir.
 - HTML biçimindeki `.doc` dosyası da reddedilir.
 - İlk satırı `#!` olan `.txt` ya da `.csv` dosyası reddedilir. Bu satır betik işaretidir.

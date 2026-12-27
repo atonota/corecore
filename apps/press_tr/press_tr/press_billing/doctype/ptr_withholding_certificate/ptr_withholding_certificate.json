@@ -1,0 +1,151 @@
+{
+ "autoname": "hash",
+ "description": "One withholding tax certificate that settles the rest of a short-paid invoice.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "invoice",
+  "bank_transfer",
+  "bank_description",
+  "certificate_number",
+  "certificate_amount",
+  "certificate_file",
+  "paid_amount",
+  "invoice_amount",
+  "currency",
+  "balance_transaction",
+  "reason"
+ ],
+ "fields": [
+  {
+   "description": "Team of the bank transfer and the settled invoice.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Unpaid Press invoice that this certificate and transfer settle. Unique, so an invoice is settled once.",
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Invoice",
+   "options": "Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Recorded bank transfer that paid part of the invoice. Unique, so a transfer settles one invoice.",
+   "fieldname": "bank_transfer",
+   "fieldtype": "Link",
+   "label": "Bank Transfer",
+   "options": "PTR Bank Transfer",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Bank description of the transfer that names the invoice number.",
+   "fieldname": "bank_description",
+   "fieldtype": "Small Text",
+   "label": "Bank Description",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Number of the withholding tax certificate. Unique together with the team.",
+   "fieldname": "certificate_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Certificate Number",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Tax amount on the withholding tax certificate.",
+   "fieldname": "certificate_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Certificate Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Private uploaded file of the withholding tax certificate.",
+   "fieldname": "certificate_file",
+   "fieldtype": "Attach",
+   "label": "Certificate File",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Amount of the bank transfer used for the invoice.",
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Paid Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Invoice amount with tax. It equals the paid amount plus the certificate amount.",
+   "fieldname": "invoice_amount",
+   "fieldtype": "Currency",
+   "label": "Invoice Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "TRY",
+   "description": "Currency of the invoice, the transfer and the certificate.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "length": 3,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Submitted negative Balance Transaction that used the transfer credit for the invoice.",
+   "fieldname": "balance_transaction",
+   "fieldtype": "Link",
+   "label": "Balance Transaction",
+   "options": "Balance Transaction",
+   "read_only": 1
+  },
+  {
+   "description": "Reason recorded by the billing operator.",
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR Withholding Certificate",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Press Ops Billing",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

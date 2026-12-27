@@ -54,6 +54,10 @@
   code: ptr_vat_rate
   doctype: PTR VAT Rate
   definition_tr: Bu kayıt bir ülkenin KDV oranını başlangıç tarihiyle saklar.
+- term_tr: Press ECB kuru
+  code: ptr_ecb_rate
+  doctype: PTR ECB Rate
+  definition_tr: Bu kayıt bir para biriminin avroya karşı günlük ECB kurunu saklar.
 - term_tr: Press MCP
   code: press_tr_mcp
   scope: press_tr module
@@ -82,6 +86,10 @@
   code: ptr_iyzico_refund
   doctype: PTR Iyzico Refund
   definition_tr: Bu kayıt bir faturanın iyzico ile yapılan tek bir iadesini tutar. İş anahtarı tekildir.
+- term_tr: stopaj belgesi kaydı
+  code: ptr_withholding_certificate
+  doctype: PTR Withholding Certificate
+  definition_tr: Bu kayıt eksik ödenen bir faturayı kapatan stopaj belgesini tutar. Belge numarası takım içinde tekildir.
 - term_tr: iyzico ödeme kaydı
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record
@@ -110,3 +118,11 @@
   code: ptr_email_suppression
   doctype: PTR Email Suppression
   definition_tr: Bu kayıt, kalıcı geri dönüş veya şikâyet nedeniyle bir adrese e-posta gönderimini engeller.
+- term_tr: kredi muhasebe sınıfı
+  code: ptr_accounting_class
+  scope: Balance Transaction Custom Field
+  definition_tr: Bu alan her kredi hareketinde Press Settings üzerinden okunan muhasebe sınıfını veya hesap kodunu tutar.
+- term_tr: ülkeye göre plan fiyatı
+  code: ptr_plan_price
+  doctype: PTR Plan Price
+  definition_tr: Bu kayıt bir planın ülkeye ve para birimine göre fiyatını saklar.

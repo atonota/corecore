@@ -67,6 +67,15 @@
       "evidence": "CC-P242 service key management for tenant administrators (contracts/platform_core-access.openapi.yaml). No panel in this repository."
     },
     {
+      "route": "/api/method/platform_core.activity_feed.list_events",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P280 record activity (contracts/platform_core-access.openapi.yaml). No frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_record_link",
       "methods": [
         "POST"
@@ -319,6 +328,33 @@
       "evidence": "In website_user_allowed_methods; only the frontend contract lists it (contracts/openapi/platform_core-app-modules.openapi.yaml). No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.get_marketplace_app_plans",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P360). Verifies session cookie, active company membership and System Manager or Tenant Admin role before reading enabled Press Marketplace plans. Contract: contracts/platform_core-app-modules.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.install_marketplace_app",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P360). Verifies session cookie, CSRF token, active company membership and System Manager or Tenant Admin role; pins target site to frappe.local.site and returns a read-only preview unless confirm is boolean true. Contract: contracts/platform_core-app-modules.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.list_marketplace_apps",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P360). Verifies session cookie, active company membership and System Manager or Tenant Admin role before reading the published Press Marketplace catalog. Contract: contracts/platform_core-app-modules.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.call",
       "methods": [
         "POST"
@@ -409,6 +445,24 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.auth.grant_impersonation_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P231 target-user impersonation consent (contracts/platform_core-identity.openapi.yaml). No frontend call in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.auth.impersonate",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "override",
+      "evidence": "Target of override_whitelisted_methods in hooks.py for frappe.core.doctype.user.user.impersonate (CC-P231). Requires PLT Support Session role, user_impersonate permission, an active scoped support session and target user consent."
+    },
+    {
       "route": "/api/method/platform_core.api.auth.keycloak_callback",
       "methods": [
         "GET"
@@ -443,6 +497,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/auth/auth.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.auth.revoke_impersonation_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P231 target-user impersonation consent withdrawal (contracts/platform_core-identity.openapi.yaml). No frontend call in this repository."
     },
     {
       "route": "/api/method/platform_core.api.auth.setup_keycloak_login",
@@ -634,6 +697,15 @@
       "evidence": "In website_user_allowed_methods (G-138). Listed in contracts/platform_core-help.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.help.get_release_notes",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P314). Listed in contracts/platform_core-help.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.help.get_help_coverage",
       "methods": [
         "GET"
@@ -641,6 +713,33 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "System Manager only (docstring)."
+    },
+    {
+      "route": "/api/method/platform_core.api.help.report_translation",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P312). Listed in contracts/platform_core-help.openapi.yaml. The panel button belongs to the frontend repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.help.review_translation_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Write right on PLT Translation Report (CC-P312)."
+    },
+    {
+      "route": "/api/method/platform_core.api.help.get_translation_quality",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Read right on PLT Translation Report (CC-P312)."
     },
     {
       "route": "/api/method/platform_core.api.identity.anonymize_user",
@@ -815,6 +914,15 @@
     },
     {
       "route": "/api/method/platform_core.api.mobile.v1_cleanup",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "mobile",
+      "evidence": "Offline sync of the phone app and the PWA (contracts/platform_core-mobile.openapi.yaml, e2e/mobile-pkce.spec.ts)."
+    },
+    {
+      "route": "/api/method/platform_core.api.mobile.v1_language_pack",
       "methods": [
         "POST"
       ],
@@ -1093,6 +1201,42 @@
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.data_protection.country_rule",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P338: the sign-up screen reads the data protection rule of the chosen country before the account exists. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.data_protection.subprocessors",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P338: public legal text pages read the published sub-processor list. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.erase_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. Needs the delete permission on the record. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.place_legal_hold",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.privacy.request_personal_data",
       "methods": [
         "POST"
@@ -1138,6 +1282,33 @@
       "evidence": "CC-P245 (G-99) own profile endpoint, contracts/platform_core-identity.openapi.yaml. No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.region_catalogue.get_boundary_view",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P282 boundary view chosen by the BoundaryPolicy for the reader's country (contracts/platform_core-region-catalogue.openapi.yaml). Read-only call for signed-in desk users. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.region_catalogue.get_region_catalogue",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P282 country and region catalogue read (contracts/platform_core-region-catalogue.openapi.yaml). Read-only call for signed-in desk users. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.release_legal_hold",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
@@ -1156,6 +1327,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/reseller-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.reseller.list_commissions",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P340). Requires Reseller Admin role and scopes commission rows to the serving reseller site. Contract: contracts/platform_core-reseller.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.list_customers",
       "methods": [
         "GET"
@@ -1163,6 +1343,24 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/reseller-client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.reseller.record_invoice_refund",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Platform Operator in Desk only (CC-P340). Claws back earned commission at the invoice's frozen rate. Contract: contracts/platform_core-reseller.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.reseller.record_paid_invoice",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Platform Operator in Desk only (CC-P340). Writes an earned commission entry for a linked customer's paid tax-exclusive invoice. Contract: contracts/platform_core-reseller.openapi.yaml."
     },
     {
       "route": "/api/method/platform_core.api.reseller.request_customer",
@@ -1174,6 +1372,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/reseller-client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.reseller.set_commission_rate",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Platform Operator in Desk only (CC-P340). Records a new dated reseller commission percentage without altering earlier rows. Contract: contracts/platform_core-reseller.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.shell.get_bootstrap",
       "methods": [
         "GET"
@@ -1181,6 +1388,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.locale.suggest_locale",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P272 guest language and region suggestion. No page calls it yet. It never redirects (apps/platform_core/platform_core/api/locale.py)."
     },
     {
       "route": "/api/method/platform_core.api.shell.record_preview_image",
@@ -1217,6 +1433,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "CC-P221: a System Manager deletes the expired idempotency key rows by hand. Contract: contracts/platform_core-idempotency.openapi.yaml. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.wall_clock.recalculate_wall_clock_events",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P260: System Manager starts the recalculation of future wall-time events by hand. The bench command recalculate-wall-clock-events does the same work. Contract: contracts/platform_core-shell.openapi.yaml. No panel client."
     },
     {
       "route": "/api/method/platform_core.identity.enterprise_membership.approve_exception",
@@ -1562,6 +1787,24 @@
       "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, stores private-only chunks via ResumableUploadService and verifies content with upload_guard. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.billing.get_address_format",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P265). Verifies the signed-in user and active site company membership before returning the billing country address form format. Contract: contracts/platform_core-invoices.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.panel_upload.upload_scanned_file",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P354, G-48). Runs the FrappeUploadAccessGateway access, size and upload_guard content checks, holds the bytes in a quarantine folder outside every download path, and saves the File record only after the ClamAV scanner answers clean. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.subscription.renew_subscription",
       "methods": [
         "POST"
@@ -1623,6 +1866,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-P201 bulk table import retry of failed rows (contracts/platform_core-table-import.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.preview_market_closures",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P271). Lists the open modules whose market rule no longer allows the tenant. Writes nothing. No panel call."
     },
     {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
@@ -1796,6 +2048,15 @@
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.closed_language.retire_language",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P332. Only a System Manager can report or confirm a closed language migration on the current site."
+    },
+    {
       "route": "/api/method/platform_core.commercial_consent.sync_commercial_consents",
       "methods": [
         "POST"
@@ -1803,6 +2064,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "Manual System Manager sync on the current site. Contract: contracts/platform_core-notifications.openapi.yaml. No frontend call."
+    },
+    {
+      "route": "/api/method/platform_core.data_region.region_mismatches",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P270: System Manager lists targets outside data_region. Contract: contracts/platform_core-data-region.openapi.yaml. No frontend call found."
     },
     {
       "route": "/api/method/platform_core.notification_inbox.mark_as_read",
@@ -1830,6 +2100,33 @@
       "access": "authenticated",
       "source": "override",
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
+    },
+    {
+      "route": "/api/method/platform_core.api.web_push.delete_web_push_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P362: in website_user_allowed_methods. Deletes only the signed-in member's own browser web push subscriptions (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.web_push.get_web_push_status",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P362: in website_user_allowed_methods. Reads only the signed-in member's own browser web push status without returning keys (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.web_push.save_web_push_subscription",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P362: in website_user_allowed_methods. Enables web push and stores only the signed-in member's browser subscription after checking public HTTPS address and site membership (contracts/platform_core-notifications.openapi.yaml). No frontend call found yet."
     },
     {
       "route": "/api/method/platform_core.notification_inbox.unread_count",
@@ -1902,6 +2199,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "CC-P261 work calendar import. A desk user with create and write permission on PLT Work Calendar starts it by hand. The bench command import-work-calendar does the same. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.signature_verification.verify_file_signature",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P320). Checks read permission on the File record and its attached target record before reading stored bytes or calling the site's SignatureVerifier. Contract: contracts/platform_core-signature-verification.openapi.yaml."
     }
   ],
   "desk": [
@@ -1973,6 +2279,14 @@
       ],
       "handler": null,
       "reason": "Desk report views run reports through it. The Report class guard of platform_core applies the access rules."
+    },
+    {
+      "route": "/api/method/frappe.core.doctype.user.user.impersonate",
+      "methods": [
+        "POST"
+      ],
+      "handler": "platform_core.api.auth.impersonate",
+      "reason": "Frappe's user impersonation endpoint (CC-P231). platform_core replaces it so impersonation opens only inside an active scoped support session with target user consent and never targets System Manager."
     }
   ]
 }

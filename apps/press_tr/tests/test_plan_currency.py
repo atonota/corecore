@@ -102,10 +102,19 @@ class InvoiceSchemaTest(unittest.TestCase):
 		self.assertEqual(
 			names,
 			[
+				"gib_state",
+				"gib_number",
+				"gib_ettn",
+				"gib_response",
+				"gib_xml",
 				"try_exchange_rate",
 				"try_exchange_rate_date",
 				"try_exchange_rate_source",
 				"try_total",
+				"ecb_rate",
+				"ecb_rate_date",
+				"ecb_rate_source",
+				"ecb_first_invoice",
 				# CC-P212: the e-invoice result of the invoice.
 				"e_invoice_type",
 				"ettn",
@@ -117,6 +126,10 @@ class InvoiceSchemaTest(unittest.TestCase):
 				"vat_country",
 				"vat_reverse_charge",
 				"vat_note",
+				# CC-P336: the sales tax lines and their source.
+				"sales_tax_amount",
+				"sales_tax_lines",
+				"sales_tax_source",
 			],
 		)
 		for field in fields["Invoice"]:

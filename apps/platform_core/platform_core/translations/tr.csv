@@ -1096,6 +1096,7 @@ You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
+This module is not available in the market of this company.,Bu modül bu şirketin pazarında kullanılamaz.,platform_core.market_gate
 The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,
 The RUM beacon has a field that is not allowed.,Ölçüm kaydında izin verilmeyen bir alan var.,
 "The route must be a route template, such as /panel/leave-application/:name.","Sayfa yolu bir şablon olmalı. Örneğin /panel/leave-application/:name yazın.",
@@ -1574,6 +1575,37 @@ A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.bi
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
+Only a legal hold manager can change a legal hold.,Yasal bekletmeyi yalnız yasal bekletme yöneticisi değiştirebilir.,platform_core.privacy
+This record is under legal hold and cannot be deleted.,Bu kayıt yasal bekletmede. Kayıt silinemez.,platform_core.privacy
+You are not allowed to erase this record.,Bu kaydı silme yetkiniz yok.,platform_core.privacy
+Name the document type and the record.,Belge türünü ve kaydı yazın.,platform_core.privacy
+Choose the scope of the legal hold.,Yasal bekletmenin kapsamını seçin.,platform_core.privacy
+Write the reason of the legal hold.,Yasal bekletmenin nedenini yazın.,platform_core.privacy
+Choose the person under legal hold.,Yasal bekletmedeki kişiyi seçin.,platform_core.privacy
+Choose the document type under legal hold.,Yasal bekletmedeki belge türünü seçin.,platform_core.privacy
+Choose the record under legal hold.,Yasal bekletmedeki kaydı seçin.,platform_core.privacy
+Write why the legal hold is released.,Yasal bekletmenin neden kaldırıldığını yazın.,platform_core.privacy
+"A legal hold is released, never deleted.","Yasal bekletme kaldırılır, silinmez.",platform_core.privacy
+Only the release of an active legal hold can change it.,Etkin yasal bekletmede yalnız kaldırma işlemi yapılabilir.,platform_core.privacy
+PLT Legal Hold,Yasal Bekletme,
+PLT Legal Hold Manager,Yasal Bekletme Yöneticisi,
+Scope,Kapsam,PLT Legal Hold
+Status,Durum,PLT Legal Hold
+User,Kullanıcı,PLT Legal Hold
+Reference Document Type,Başvuru Belge Türü,PLT Legal Hold
+Reference Name,Başvuru Adı,PLT Legal Hold
+Reason,Neden,PLT Legal Hold
+Started At,Başlangıç Zamanı,PLT Legal Hold
+Started By,Başlatan,PLT Legal Hold
+Released At,Kaldırılma Zamanı,PLT Legal Hold
+Released By,Kaldıran,PLT Legal Hold
+Release Reason,Kaldırma Nedeni,PLT Legal Hold
+Person,Kişi,PLT Legal Hold
+Document Type,Belge Türü,PLT Legal Hold
+Record,Kayıt,PLT Legal Hold
+Active,Etkin,PLT Legal Hold
+Released,Kaldırıldı,PLT Legal Hold
+You are not allowed to do this.,Bu işlem için yetkiniz yok.,platform_core.privacy
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
 PLT Consent Preference,Ölçüm İzni Kaydı,
 Consent ID,İzin Kimliği,PLT Consent Preference
@@ -1722,6 +1754,21 @@ Enter a valid exception date.,Geçerli bir istisna tarihi girin.,platform_core.s
 Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,{0} alanında bir sözcük Latin harfleriyle Kiril ya da Yunan harflerini karıştırıyor.,platform_core.identity
 Another user of this site has a name that looks the same.,Bu sitede adı aynı görünen başka bir kullanıcı var.,platform_core.identity
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
+Choose a valid country.,Geçerli bir ülke seçin.,platform_core.privacy
+No data protection rule is recorded for this country.,Bu ülke için kayıtlı bir veri koruma kuralı yok.,platform_core.privacy
+The law of this country asks that personal data is first stored in the country.,Bu ülkenin yasası kişisel verinin önce bu ülkede saklanmasını ister.,platform_core.privacy
+The sub-processor entry has unknown fields.,Alt işleyen kaydında bilinmeyen alanlar var.,platform_core.privacy
+The sub-processor entry is not valid.,Alt işleyen kaydı geçerli değil.,platform_core.privacy
+Enter the name of the sub-processor.,Alt işleyenin adını girin.,platform_core.privacy
+No sub-processor list is published.,Yayımlanmış bir alt işleyen listesi yok.,platform_core.privacy
+This sub-processor list version does not exist.,Alt işleyen listesinin bu sürümü yok.,platform_core.privacy
+This sub-processor is already on the list.,Bu alt işleyen listede zaten var.,platform_core.privacy
+A published sub-processor list cannot be changed.,Yayımlanmış alt işleyen listesi değiştirilemez.,platform_core.privacy
+A published sub-processor list cannot be deleted.,Yayımlanmış alt işleyen listesi silinemez.,platform_core.privacy
+PLT Subprocessor List,Alt İşleyen Listesi,
+List Version,Liste Sürümü,PLT Subprocessor List
+Published At,Yayım Zamanı,PLT Subprocessor List
+Sub-processors,Alt İşleyenler,PLT Subprocessor List
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
 Locale,Dil Etiketi,PLT AI Prompt Template
@@ -1796,3 +1843,194 @@ Speech Locales,Konuşma bölgeleri,PLT AI Model
 "JSON array of speech locales the model hears and speaks, each a language and a region such as de-CH or ar-SA. A speech request with a locale goes only to a model that lists it.","Modelin anladığı ve konuştuğu dil ve bölgeleri JSON listesi olarak yazın. Örneğin de-CH ya da ar-SA yazın. Bölgesi belli bir ses isteği yalnız bu bölgeyi yazan modele gider.",
 "{0} must contain only a language and a region, such as de-CH.","{0} listesinde her öğe bir dil ve bir bölge olmalı. Örneğin de-CH yazın.",
 {0} contains duplicate locales.,{0} listesinde her bölge bir kez yer alabilir.,
+Enter a valid postal code for the selected billing country.,Seçilen fatura ülkesi için geçerli bir posta kodu yazın.,platform_core.billing_identity
+Select a province and district from the installed district catalogue.,Yüklü listeden bir il ve ilçe seçin.,platform_core.billing_identity
+Unsupported request parameters.,Desteklenmeyen istek alanları gönderildi.,platform_core.billing_identity
+Record {0} was approved.,{0} kaydı onaylandı.,platform_core.activity
+Link {0} was created.,{0} bağlantısı oluşturuldu.,platform_core.activity
+Link {0} was revoked.,{0} bağlantısı iptal edildi.,platform_core.activity
+Access request {0} was submitted.,{0} erişim isteği gönderildi.,platform_core.activity
+Approval step {1} for record {0} was completed.,{0} kaydının {1}. onay adımı tamamlandı.,platform_core.activity
+"There is no data region for market {0}. The registration was stopped. The tenant's data may not be stored outside the allowed regions.","{0} pazarı için veri bölgesi yok. Kayıt durduruldu. Kiracının verisi izin verilen bölgelerin dışında saklanamaz.",platform_core.data_region
+The data region list is not valid: {0},Veri bölgesi listesi geçerli değil: {0},platform_core.data_region
+Market,Pazar,
+Data Region,Veri Bölgesi,
+Data Provider,Sunucu Sağlayıcısı,
+No permission to verify this file.,Bu dosyayı doğrulama izniniz yok.,platform_core.signature_verification
+Enter the file record to verify.,Doğrulanacak dosya kaydını girin.,platform_core.signature_verification
+Only files stored on this site can be verified.,Yalnız bu sitede saklanan dosyalar doğrulanabilir.,platform_core.signature_verification
+The stored file could not be read.,Saklanan dosya okunamadı.,platform_core.signature_verification
+The site has no signature verifier.,Sitede imza doğrulayıcısı yok.,platform_core.signature_verification
+The signature verifier of this site is not set up correctly.,Bu sitenin imza doğrulayıcısı doğru ayarlanmamış.,platform_core.signature_verification
+PLT Support Session,Destek Oturumu,
+The impersonation session could not be opened.,Temsil oturumu açılamadı.,platform_core.identity
+Support session {0} started an impersonation session on your account.,{0} destek oturumu hesabınızda bir temsil oturumu başlattı.,platform_core.identity
+This user account cannot be impersonated.,Bu kullanıcı hesabı temsil edilemez.,platform_core.identity
+A System Manager account cannot be impersonated.,Sistem yöneticisi hesabı temsil edilemez.,platform_core.identity
+Impersonation consent requires a direct user session.,Temsil rızası için doğrudan kullanıcı oturumu gerekir.,platform_core.identity
+An active support session with impersonation scope is required.,Temsil kapsamı taşıyan etkin bir destek oturumu gerekir.,platform_core.identity
+Impersonation consent duration is not valid.,Temsil rızası süresi geçerli değil.,platform_core.identity
+No active impersonation consent was found.,Etkin bir temsil rızası bulunamadı.,platform_core.identity
+Enter a valid reason for impersonation.,Temsil için geçerli bir gerekçe girin.,platform_core.identity
+Target user consent is required for impersonation.,Temsil işlemi için hedef kullanıcının rızası gerekir.,platform_core.identity
+The impersonation session has ended.,Temsil oturumu sona erdi.,platform_core.identity
+This operation is not permitted during impersonation.,Temsil sırasında bu işleme izin verilmez.,platform_core.identity
+This record type cannot be modified during impersonation.,Temsil sırasında bu kayıt türü değiştirilemez.,platform_core.identity
+PLT Upload Incident,Yükleme güvenlik kaydı,PLT Upload Incident
+One panel upload that the virus scanner found infected (CC-P354). The file was deleted before it was saved. The system writes this record. Nobody edits or deletes it.,Virüs tarayıcısının zararlı bulduğu bir panel yüklemesi (CC-P354). Dosya kaydedilmeden silindi. Bu kaydı sistem yazar. Kimse bu kaydı değiştirmez ve silmez.,PLT Upload Incident
+Site,Site,PLT Upload Incident
+Name of the Frappe site that received the upload.,Yüklemeyi alan Frappe sitesinin adı.,PLT Upload Incident
+Uploaded By,Yükleyen,PLT Upload Incident
+The panel account that sent the file.,Dosyayı gönderen panel hesabı.,PLT Upload Incident
+Detected At,Bulunma zamanı,PLT Upload Incident
+Date and time when the virus scanner found the threat.,Virüs tarayıcısının tehdidi bulduğu tarih ve saat.,PLT Upload Incident
+File Name,Dosya adı,PLT Upload Incident
+Name of the deleted file as the uploader sent it.,Silinen dosyanın yükleyenin verdiği adı.,PLT Upload Incident
+File Size,Dosya boyutu,PLT Upload Incident
+Size of the deleted file in bytes.,Silinen dosyanın bayt cinsinden boyutu.,PLT Upload Incident
+Content Hash,İçerik özeti,PLT Upload Incident
+SHA-256 digest of the deleted file. It identifies the same file again without keeping it.,Silinen dosyanın SHA-256 özeti. Bu özet dosyayı saklamadan aynı dosyayı yeniden tanır.,PLT Upload Incident
+Threat Name,Tehdit adı,PLT Upload Incident
+Name of the threat that the virus scanner reported. Empty when the scanner gave no name.,Virüs tarayıcısının bildirdiği tehdidin adı. Tarayıcı ad vermezse alan boş kalır.,PLT Upload Incident
+Attached To Document Type,Bağlı belge türü,PLT Upload Incident
+Document type of the record that the file was meant for. Empty when the file had no record.,Dosyanın eklenmek istendiği kaydın belge türü. Dosyanın kaydı yoksa alan boş kalır.,PLT Upload Incident
+Attached To Name,Bağlı kayıt,PLT Upload Incident
+Record that the file was meant for. Empty when the file had no record.,Dosyanın eklenmek istendiği kayıt. Dosyanın kaydı yoksa alan boş kalır.,PLT Upload Incident
+Upload incident records cannot be changed or deleted.,Yükleme güvenlik kayıtları değiştirilemez ve silinemez.,platform_core.access
+The file contains a virus. It was deleted and a security record was opened.,Dosyada virüs var. Dosya silindi ve bir güvenlik kaydı açıldı.,platform_core.access
+"The virus scanner did not answer, so the file was not saved. Try again later.","Virüs tarayıcısı yanıt vermedi. Bu yüzden dosya kaydedilmedi. Daha sonra yeniden deneyin.",platform_core.access
+Attach one file in the file field.,Dosya alanına bir dosya ekleyin.,platform_core.access
+Only a company administrator may manage marketplace applications.,Uygulama mağazasını yalnız şirket yöneticisi yönetebilir.,platform_core.marketplace
+The marketplace service is temporarily unavailable.,Uygulama mağazası hizmeti geçici olarak kullanılamıyor.,platform_core.marketplace
+Enter a valid application name.,Geçerli bir uygulama adı girin.,platform_core.marketplace
+Enter a valid plan name.,Geçerli bir plan adı girin.,platform_core.marketplace
+The limit must be a whole number between 1 and 100.,Sınır 1 ile 100 arasında bir tam sayı olmalıdır.,platform_core.marketplace
+The confirm flag must be true or false.,Onay alanı doğru ya da yanlış olmalıdır.,platform_core.marketplace
+The requested application is not available in the marketplace.,İstenen uygulama mağazada kullanılamıyor.,platform_core.marketplace
+The selected plan is not available for this application.,Seçilen plan bu uygulama için kullanılamıyor.,platform_core.marketplace
+PLT Release Note,Sürüm Notu,PLT Release Note
+Release note of one product version in one language. Signed-in users read the latest notes in their language. A version without a note in that language shows its en-GB note.,Bir ürün sürümünün tek dildeki notu. Oturum açan kullanıcı son notları kendi dilinde okur. Sürümün o dilde notu yoksa en-GB notu görünür.,PLT Release Note
+Version,Sürüm,PLT Release Note
+"Product version the note describes, for example 1.10.0. Newer versions are shown first.","Notun anlattığı ürün sürümü. Örneğin 1.10.0 yazın. Yeni sürümler önce görünür.",PLT Release Note
+Language,Dil,PLT Release Note
+"Language of the note. Each version has at most one note per language. Write an en-GB note for every version: it is shown when the reader's language has no note.",Notun dili. Bir sürümün her dilde en çok bir notu olur. Her sürüm için en-GB notu yazın. Okurun dilinde not yoksa bu not görünür.,PLT Release Note
+Content,İçerik,PLT Release Note
+"Release note in plain text. Do not write record data, personal data or secrets here.","Sürüm notunu düz metin olarak yazın. Buraya kayıt verisi, kişisel veri ya da gizli bilgi yazmayın.",PLT Release Note
+Version {0} already has a note in {1}. Edit that note instead.,{0} sürümünün {1} dilinde notu zaten var. Bunun yerine o notu düzenleyin.,
+The note count must be a whole number from 1 to 50.,Not sayısı 1 ile 50 arasında bir tam sayı olmalı.,shell.help
+A valid language code is required.,Geçerli bir dil kodu gerekir.,shell.help
+PLT Translation Report,Çeviri Hatası Bildirimi,
+PLT Translation Error,Çeviri Hatası,
+Source Text,Kaynak Metin,PLT Translation Report
+Language,Dil,PLT Translation Report
+Context,Bağlam,PLT Translation Report
+Suggestion,Öneri,PLT Translation Report
+Status,Durum,PLT Translation Report
+Reported By,Bildiren,PLT Translation Report
+Report Key,Bildirim Anahtarı,PLT Translation Report
+MQM Errors,MQM Hataları,PLT Translation Report
+Open,Açık,PLT Translation Report
+Reviewed,Gözden Geçirildi,PLT Translation Report
+Error Type,Hata Türü,PLT Translation Error
+Severity,Ağırlık Düzeyi,PLT Translation Error
+Weight,Ağırlık,PLT Translation Error
+Accuracy,Doğruluk,PLT Translation Error
+Fluency,Akıcılık,PLT Translation Error
+Terminology,Terim,PLT Translation Error
+Style,Üslup,PLT Translation Error
+Design,Tasarım,PLT Translation Error
+Minor,Küçük,PLT Translation Error
+Major,Büyük,PLT Translation Error
+Critical,Kritik,PLT Translation Error
+Enter the text as plain text.,Metni düz metin olarak yazın.,shell.translation_report
+"Enter the source text, the language and your suggestion.","Kaynak metni, dili ve önerinizi yazın.",shell.translation_report
+The text is too long.,Metin çok uzun.,shell.translation_report
+Enter a valid language code. For example: tr.,Geçerli bir dil kodu yazın. Örneğin: tr.,shell.translation_report
+Send the errors as a list.,Hataları liste olarak gönderin.,shell.translation_report
+Send the errors as a list of at most 50 items.,Hataları en çok 50 öğelik bir liste olarak gönderin.,shell.translation_report
+Select a valid MQM error type.,Geçerli bir MQM hata türü seçin.,shell.translation_report
+Select a valid MQM severity.,Geçerli bir MQM ağırlık düzeyi seçin.,shell.translation_report
+Select a translation report.,Bir çeviri hatası bildirimi seçin.,shell.translation_report
+Select a valid MQM error type and severity.,Geçerli bir MQM hata türü ve ağırlık düzeyi seçin.,shell.translation_report
+Country / Region,Ülke / Bölge,
+"Enter an ISO 3166-1, ISO 3166-2 or UN M.49 code.","ISO 3166-1, ISO 3166-2 ya da UN M.49 kodu girin.",
+The Country / Region catalogue has no such code.,Ülke / Bölge kataloğunda bu kod yok.,
+The site's boundary policy is not set up correctly.,Sitenin sınır politikası doğru kurulmamış.,
+World,Dünya,
+Africa,Afrika,
+Americas,Amerika,
+Asia,Asya,
+Europe,Avrupa,
+Oceania,Okyanusya,
+Northern Africa,Kuzey Afrika,
+Northern America,Kuzey Amerika,
+Central Asia,Orta Asya,
+Western Asia,Batı Asya,
+Eastern Europe,Doğu Avrupa,
+Northern Europe,Kuzey Avrupa,
+Southern Europe,Güney Avrupa,
+Western Europe,Batı Avrupa,
+Enter a lowercase language code.,Dil kodunu küçük harflerle girin.,
+No permission to read user records.,Kullanıcı kayıtlarını okuma izniniz yok.,
+PLT Wall Clock Event,Duvar Saati Etkinliği,PLT Wall Clock Event
+"One future event kept as the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB rule change the command recalculate-wall-clock-events calculates the UTC instant again from the wall time (CC-P260).","Kullanıcının seçtiği duvar saatiyle tutulan ileri tarihli bir etkinlik. Kayıt duvar saatini, IANA saat dilimini ve bunlardan hesaplanan UTC anını tutar. Saat dilimi kuralı değişince recalculate-wall-clock-events komutu UTC anını duvar saatinden yeniden hesaplar (CC-P260).",PLT Wall Clock Event
+Wall Time,Duvar Saati,PLT Wall Clock Event
+Repeated Hour,Tekrarlanan Saat,PLT Wall Clock Event
+UTC Instant,UTC Anı,PLT Wall Clock Event
+"Short name of the event, such as Weekly team meeting.",Etkinliğin kısa adı. Örnek: Haftalık ekip toplantısı.,PLT Wall Clock Event
+"Local date and time the user chose, without a time zone, in the form 2027-10-25T09:00:00. It never changes when the time zone rules change.",Kullanıcının seçtiği yerel tarih ve saat. Saat dilimi bilgisi taşımaz. Biçim 2027-10-25T09:00:00 şeklindedir. Saat dilimi kuralı değişince bu değer değişmez.,PLT Wall Clock Event
+"IANA time zone name of the wall time, such as Europe/London.",Duvar saatinin IANA saat dilimi adı. Örnek: Europe/London.,PLT Wall Clock Event
+"Which of two instants a wall time means when the clocks go back and the hour happens twice. 0 is the first, 1 is the second. Empty when the wall time happens once.","Saatler geri alınınca aynı saat iki kez yaşanır. Bu alan hangi anın seçildiğini gösterir. 0 ilk anı, 1 ikinci anı gösterir. Saat bir kez yaşanıyorsa alan boş kalır.",PLT Wall Clock Event
+Repeat rule. Empty for a one-off event. Weekly: each occurrence is on the same weekday at the same wall time.,Tekrar kuralı. Tek seferlik etkinlikte alan boş kalır. Haftalık seçilirse etkinlik her hafta aynı gün ve aynı duvar saatinde olur.,PLT Wall Clock Event
+"UTC instant calculated from the wall time and the time zone, in the form 2027-10-25T08:00:00+00:00. It is written on save and by the recalculation command only.",Duvar saati ve saat diliminden hesaplanan UTC anı. Biçim 2027-10-25T08:00:00+00:00 şeklindedir. Bu değeri yalnız kaydetme işlemi ve yeniden hesaplama komutu yazar.,PLT Wall Clock Event
+Pass apply as 0 for a preview or 1 to write.,"Önizleme için apply değerini 0, yazmak için 1 gönderin.",platform_core.wall_clock
+Choose a wall time that happens once in {0}: {1},{0} saat diliminde bir kez yaşanan bir duvar saati seçin: {1},platform_core.wall_clock
+You may not recalculate wall-time events.,Duvar saati etkinliklerini yeniden hesaplama yetkiniz yok.,platform_core.wall_clock
+PLT Reseller Commission Rate,Bayi Komisyon Oranı,DocType
+Effective From,Geçerlilik Başlangıcı,PLT Reseller Commission Rate
+Commission Rate,Komisyon Oranı,PLT Reseller Commission Rate
+Decision Note,Karar Notu,PLT Reseller Commission Rate
+PLT Reseller Commission Entry,Bayi Hakediş Satırı,DocType
+Entry Key,Satır Anahtarı,PLT Reseller Commission Entry
+Reseller Tenant,Bayi Sitesi,PLT Reseller Commission Entry
+Customer Tenant,Müşteri Sitesi,PLT Reseller Commission Entry
+Invoice Number,Fatura Numarası,PLT Reseller Commission Entry
+Entry Type,Satır Türü,PLT Reseller Commission Entry
+Earned,Kazanılan,PLT Reseller Commission Entry
+Reversal,Geri Alma,PLT Reseller Commission Entry
+Currency,Para Birimi,PLT Reseller Commission Entry
+Net Amount,Vergisiz Net Tutar,PLT Reseller Commission Entry
+Commission Rate,Komisyon Oranı,PLT Reseller Commission Entry
+Commission Amount,Hakediş Tutarı,PLT Reseller Commission Entry
+Occurred On,İşlem Tarihi,PLT Reseller Commission Entry
+Payment Reference,Ödeme Referansı,PLT Reseller Commission Entry
+A recorded commission rate cannot be modified.,Kaydedilen komisyon oranı değiştirilemez.,platform_core.reseller
+A recorded commission rate cannot be renamed.,Kaydedilen komisyon oranı yeniden adlandırılamaz.,platform_core.reseller
+A recorded commission rate cannot be deleted.,Kaydedilen komisyon oranı silinemez.,platform_core.reseller
+A recorded commission entry cannot be modified.,Kaydedilen hakediş satırı değiştirilemez.,platform_core.reseller
+A recorded commission entry cannot be renamed.,Kaydedilen hakediş satırı yeniden adlandırılamaz.,platform_core.reseller
+A recorded commission entry cannot be deleted.,Kaydedilen hakediş satırı silinemez.,platform_core.reseller
+No earned commission entry exists for this invoice.,Bu fatura için kazanılmış bir hakediş satırı bulunmuyor.,platform_core.reseller
+No reseller commission rate is configured for the payment date.,Ödeme tarihi için tanımlı bir bayi komisyon oranı bulunmuyor.,platform_core.reseller
+This invoice commission has already been reversed.,Bu faturanın hakedişi zaten geri alındı.,platform_core.reseller
+Commission rate must be between 0.00 and 100.00.,Komisyon oranı 0.00 ile 100.00 arasında olmalıdır.,platform_core.reseller
+Invoice net amount must be greater than zero.,Faturanın vergisiz net tutarı sıfırdan büyük olmalıdır.,platform_core.reseller
+Invoice number is already recorded with different payment values.,Bu fatura numarası farklı ödeme bilgileriyle zaten kaydedilmiş.,platform_core.reseller
+Refund net amount must be greater than zero.,İade edilen vergisiz net tutar sıfırdan büyük olmalıdır.,platform_core.reseller
+Refund net amount exceeds the remaining unreversed invoice net amount.,İade edilen net tutar faturanın kalan tutarını aşıyor.,platform_core.reseller
+Refund reference was already used with a different refund amount.,Bu iade referansı daha önce farklı bir tutarla kullanıldı.,platform_core.reseller
+Sign in to manage push notifications.,Anlık bildirimleri yönetmek için giriş yapın.,platform_core.notification
+You can manage only your own push notifications.,Yalnız kendi anlık bildirim ayarınızı değiştirebilirsiniz.,platform_core.notification
+You have no active membership on this site.,Bu sitede etkin üyeliğiniz yok.,platform_core.notification
+The push endpoint must be a public HTTPS address.,Bildirim adresi herkese açık bir HTTPS adresi olmalıdır.,platform_core.notification
+The push subscription keys are invalid.,Bildirim aboneliğinin anahtarları geçersiz.,platform_core.notification
+The push expiration time must be a whole number.,Abonelik bitiş zamanı tam sayı olmalıdır.,platform_core.notification
+"Unknown push subscription field: {0}.","Bilinmeyen bildirim alanı: {0}.",platform_core.notification
+You have reached the maximum number of push subscriptions.,En çok izin verilen bildirim aboneliği sayısına ulaştınız.,platform_core.notification
+The data region of this organization is not set up correctly.,Bu kurumun veri bölgesi doğru kurulmamış.,platform_core.data_region
+The target {0} is outside the data region {1} of this organization. Nothing was written.,{0} hedefi bu kurumun {1} veri bölgesinin dışında. Hiçbir şey yazılmadı.,platform_core.data_region
+The backup target of this organization is not set up correctly.,Bu kurumun yedek hedefi doğru kurulmamış.,platform_core.backup_target
+The backup target of this organization has no connection.,Bu kurumun yedek hedefine bağlantı yok.,platform_core.backup_target
+This organization has selected no backup target.,Bu kurum bir yedek hedefi seçmedi.,platform_core.backup_target
+Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target
+You cannot read the settings of this site.,Bu sitenin ayarlarını okuyamazsınız.,platform_core.data_region

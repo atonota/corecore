@@ -1,7 +1,10 @@
 """Public functions of the mobile module for other platform_core modules."""
 
+from .language_pack import LanguagePack, LanguagePackService
 from .sessions import revoke_after_commit, valid_keycloak_id
 from .store import MobileStore
+
+__all__ = ["LanguagePack", "LanguagePackService", "close_keycloak_session"]
 
 
 def close_keycloak_session(sid, subject=None):

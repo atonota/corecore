@@ -1716,6 +1716,21 @@ components:
         last_name:
           type: string
           maxLength: 150
+        second_last_name:
+          type: string
+          maxLength: 150
+        pronunciation:
+          type: string
+          maxLength: 150
+        title:
+          type: string
+          maxLength: 150
+        language:
+          type: string
+          maxLength: 150
+        name_order:
+          type: string
+          enum: [auto, given_first, family_first]
         organization_id:
           $ref: "#/components/schemas/ResourceId"
         dry_run:
@@ -1736,6 +1751,21 @@ components:
         last_name:
           type: string
           maxLength: 150
+        second_last_name:
+          type: string
+          maxLength: 150
+        pronunciation:
+          type: string
+          maxLength: 150
+        title:
+          type: string
+          maxLength: 150
+        language:
+          type: string
+          maxLength: 150
+        name_order:
+          type: string
+          enum: [auto, given_first, family_first]
         organization_id:
           $ref: "#/components/schemas/ResourceId"
         dry_run:

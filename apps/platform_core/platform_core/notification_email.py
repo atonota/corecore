@@ -21,11 +21,15 @@ recipient give a fixed Message-Id. When the Email Queue already holds that Messa
 
 import hashlib
 import inspect
+import html
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
-import frappe
+try:
+	import frappe
+except ModuleNotFoundError:  # Stand-in unit tests may import choose_locale without a bench.
+	frappe = None  # type: ignore[assignment]
 
 from platform_core.locale_chain import resolve_locale_chain
 from platform_core.text_direction import with_root_direction
@@ -74,7 +78,8 @@ GENDER_NEUTRAL_KEY = "gender_neutral_language"
 
 IN_APP_CHANNEL = "in_app"
 EMAIL_CHANNEL = "email"
-CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL)
+WEB_PUSH_CHANNEL = "web_push"
+CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL, WEB_PUSH_CHANNEL)
 MAX_SUBJECT_LENGTH = 140
 MAX_PREVIEW_LENGTH = 200
 
@@ -264,11 +269,12 @@ def _accepts_preview_keyword(deliver_callable) -> bool:
 
 
 class ChannelPreferences:
-	"""Read the channels a recipient enabled in Notification Settings."""
+	"""Read the channels a recipient enabled in Notification Settings or Web Push."""
 
-	def __init__(self, db, email_blocked=None):
+	def __init__(self, db, email_blocked=None, web_push_enabled=None):
 		self._db = db
 		self._email_blocked = email_blocked
+		self._web_push_enabled = web_push_enabled
 
 	def allowed_channels(self, recipient: str, event_type: str | None = None) -> tuple[str, ...]:
 		if not isinstance(recipient, str) or not recipient.strip() or recipient == "Guest":
@@ -282,6 +288,8 @@ class ChannelPreferences:
 			permitted.append(IN_APP_CHANNEL)
 		if self._allows_email(user, event_type) and not (self._email_blocked and self._email_blocked(user)):
 			permitted.append(EMAIL_CHANNEL)
+		if self._web_push_enabled is not None and self._web_push_enabled(user):
+			permitted.append(WEB_PUSH_CHANNEL)
 		return tuple(permitted)
 
 	def allows(self, recipient: str, channel: str, event_type: str | None = None) -> bool:
@@ -469,6 +477,7 @@ class NotificationDispatcher:
 		queue_selector: EventQueueSelector,
 		in_app_channel,
 		email_channel,
+		web_push_channel=None,
 		access_policy: NotificationAccessPolicy | None = None,
 		job_queue: FrappeJobQueue | None = None,
 		locale_resolver=None,
@@ -484,11 +493,16 @@ class NotificationDispatcher:
 		self._queue_selector = queue_selector
 		self._in_app_channel = in_app_channel
 		self._email_channel = email_channel
+		self._web_push_channel = web_push_channel
 		self._access_policy = access_policy
 		self._job_queue = job_queue
 		self._locale_resolver = locale_resolver or recipient_locale
-		self._translate = translate or frappe._
-		self._escape_html = escape_html or frappe.utils.escape_html
+		self._translate = translate or (
+			frappe._ if frappe is not None else (lambda message, **_kwargs: message)
+		)
+		self._escape_html = escape_html or (
+			frappe.utils.escape_html if frappe is not None else html.escape
+		)
 		self._id_builder = id_builder or message_id
 		self._gender_neutral = gender_neutral or site_gender_neutral
 		self._text_formatter = NotificationTextFormatter() if text_formatter is None else text_formatter
@@ -566,7 +580,16 @@ class NotificationDispatcher:
 		delivery_id = self._id_builder(clean_key, recipient)
 		delivered: list[str] = []
 		for channel in target_channels:
-			sink = self._in_app_channel if channel == IN_APP_CHANNEL else self._email_channel
+			if channel == IN_APP_CHANNEL:
+				sink = self._in_app_channel
+			elif channel == EMAIL_CHANNEL:
+				sink = self._email_channel
+			elif channel == WEB_PUSH_CHANNEL:
+				sink = self._web_push_channel
+			else:
+				sink = None
+			if sink is None:
+				continue
 			sink_kwargs: dict[str, object] = {
 				"recipient": recipient,
 				"delivery_id": delivery_id,
@@ -674,11 +697,20 @@ def _default_dispatcher() -> NotificationDispatcher:
 	site_conf = getattr(frappe, "conf", None) or {}
 	has_perm = getattr(frappe, "has_permission", lambda *_args, **_kwargs: True)
 	enqueue_fn = getattr(frappe, "enqueue", None)
+	push_channel = None
+	push_enabled_fn = None
+	if hasattr(frappe.db, "count") and hasattr(frappe, "get_all") and hasattr(frappe, "new_doc"):
+		from platform_core.web_push import WebPushChannel, default_web_push_service
+
+		push_service = default_web_push_service()
+		push_channel = WebPushChannel(push_service)
+		push_enabled_fn = push_service.is_enabled
 	return NotificationDispatcher(
-		preferences=ChannelPreferences(frappe.db, _email_blocked),
+		preferences=ChannelPreferences(frappe.db, _email_blocked, push_enabled_fn),
 		queue_selector=EventQueueSelector(),
 		in_app_channel=FrappeInAppChannel(frappe.db),
 		email_channel=FrappeEmailChannel(frappe.db, frappe.sendmail),
+		web_push_channel=push_channel,
 		access_policy=NotificationAccessPolicy(frappe.db, site_conf, has_perm),
 		job_queue=FrappeJobQueue(enqueue_fn) if enqueue_fn is not None else None,
 	)

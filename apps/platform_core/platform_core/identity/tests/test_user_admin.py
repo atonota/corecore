@@ -428,6 +428,7 @@ class TestTenantUsers(TenantUsersCase):
 		self.assertEqual(
 			response.json["message"],
 			{
+				"display_name": "Deniz",
 				"dry_run": True,
 				"subject": None,
 				"previews": PREVIEWS,
@@ -450,7 +451,13 @@ class TestTenantUsers(TenantUsersCase):
 		self.assertEqual(response.status_code, 200, response.data[:500])
 		self.assertEqual(
 			response.json["message"],
-			{"dry_run": False, "subject": "kc-sub-1", "previews": PREVIEWS, "warnings": []},
+			{
+				"display_name": "Deniz",
+				"dry_run": False,
+				"subject": "kc-sub-1",
+				"previews": PREVIEWS,
+				"warnings": [],
+			},
 		)
 		payload = fake.calls[0][2]
 		self.assertIs(payload["dry_run"], False)

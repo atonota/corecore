@@ -282,6 +282,33 @@
           }
         }
       ]
+    },
+    {
+      "name": "payments",
+      "rules": [
+        {
+          "alert": "PendingPaymentsTooMany",
+          "expr": "press_tr_pending_payments > press_tr_pending_payments_alert_threshold",
+          "for": "5m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "{{ $value }} iyzico payments wait longer than the set age on {{ $labels.instance }}.",
+            "description": "More Pending PTR Iyzico Payment Record rows than the press_pending_payment_alert_count site setting are older than press_pending_payment_alert_minutes. The metric names no team or payment (CC-P352).",
+            "runbook_url": "deploy/runbooks/alerts.md#pendingpaymentstoomany"
+          }
+        },
+        {
+          "alert": "PendingPaymentMetricsMissing",
+          "expr": "absent(press_tr_pending_payments)",
+          "for": "15m",
+          "labels": {"severity": "warning"},
+          "annotations": {
+            "summary": "Prometheus reads no waiting payment metrics from Press.",
+            "description": "The scrape of press_tr.api.billing.pending_payment_metrics fails, so payments that stopped midway stay unseen (CC-P352).",
+            "runbook_url": "deploy/runbooks/alerts.md#pendingpaymentmetricsmissing"
+          }
+        }
+      ]
     }
   ]
 }
