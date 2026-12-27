@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Operator support requests through the public Press endpoints, using synthetic data."""
 
 import html
