@@ -81,7 +81,7 @@ class FormulaLanguage:
 	decimal_separator: str
 
 	def upper(self, text: str) -> str:
-		"""Turkish writes the capital of i as İ. Python's upper() alone would write I."""
+		"""Turkish writes the capital of a dotted i with a dot. Python's upper() alone drops the dot."""
 		rule = CASE_RULES.get(self.code)
 		if rule:
 			text = unicodedata.normalize("NFC", text).translate(str.maketrans(rule))
@@ -429,7 +429,7 @@ def parse_formula(text: object, language: str, table: FunctionTable | None = Non
 		raise FormulaError("syntax", "A formula must be text.")
 	if len(text) > MAX_LENGTH:
 		raise FormulaError("too_long", f"A formula may have at most {MAX_LENGTH} characters.")
-	# Pasted text may write ğ as g and a combining breve. Error positions refer to the joined text.
+	# Pasted text may write a letter and its accent as two characters. Error positions refer to the joined text.
 	text = unicodedata.normalize("NFC", text)
 	start = len(text) - len(text.lstrip())
 	if text.startswith("=", start):
