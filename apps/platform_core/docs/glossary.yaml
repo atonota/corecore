@@ -159,6 +159,10 @@
   code: plt_role_change
   doctype: PLT Role Change
   definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
+- term_tr: Yükleme güvenlik kaydı
+  code: plt_upload_incident
+  doctype: PLT Upload Incident
+  definition_tr: Bu kayıt virüs tarayıcısının zararlı bulduğu bir panel yüklemesini saklar.
 - term_tr: Şirket adresi
   code: plt_company_address
   doctype: PLT Company Address

@@ -1844,3 +1844,27 @@ Target user consent is required for impersonation.,Temsil işlemi için hedef ku
 The impersonation session has ended.,Temsil oturumu sona erdi.,platform_core.identity
 This operation is not permitted during impersonation.,Temsil sırasında bu işleme izin verilmez.,platform_core.identity
 This record type cannot be modified during impersonation.,Temsil sırasında bu kayıt türü değiştirilemez.,platform_core.identity
+PLT Upload Incident,Yükleme güvenlik kaydı,PLT Upload Incident
+One panel upload that the virus scanner found infected (CC-P354). The file was deleted before it was saved. The system writes this record. Nobody edits or deletes it.,Virüs tarayıcısının zararlı bulduğu bir panel yüklemesi (CC-P354). Dosya kaydedilmeden silindi. Bu kaydı sistem yazar. Kimse bu kaydı değiştirmez ve silmez.,PLT Upload Incident
+Site,Site,PLT Upload Incident
+Name of the Frappe site that received the upload.,Yüklemeyi alan Frappe sitesinin adı.,PLT Upload Incident
+Uploaded By,Yükleyen,PLT Upload Incident
+The panel account that sent the file.,Dosyayı gönderen panel hesabı.,PLT Upload Incident
+Detected At,Bulunma zamanı,PLT Upload Incident
+Date and time when the virus scanner found the threat.,Virüs tarayıcısının tehdidi bulduğu tarih ve saat.,PLT Upload Incident
+File Name,Dosya adı,PLT Upload Incident
+Name of the deleted file as the uploader sent it.,Silinen dosyanın yükleyenin verdiği adı.,PLT Upload Incident
+File Size,Dosya boyutu,PLT Upload Incident
+Size of the deleted file in bytes.,Silinen dosyanın bayt cinsinden boyutu.,PLT Upload Incident
+Content Hash,İçerik özeti,PLT Upload Incident
+SHA-256 digest of the deleted file. It identifies the same file again without keeping it.,Silinen dosyanın SHA-256 özeti. Bu özet dosyayı saklamadan aynı dosyayı yeniden tanır.,PLT Upload Incident
+Threat Name,Tehdit adı,PLT Upload Incident
+Name of the threat that the virus scanner reported. Empty when the scanner gave no name.,Virüs tarayıcısının bildirdiği tehdidin adı. Tarayıcı ad vermezse alan boş kalır.,PLT Upload Incident
+Attached To Document Type,Bağlı belge türü,PLT Upload Incident
+Document type of the record that the file was meant for. Empty when the file had no record.,Dosyanın eklenmek istendiği kaydın belge türü. Dosyanın kaydı yoksa alan boş kalır.,PLT Upload Incident
+Attached To Name,Bağlı kayıt,PLT Upload Incident
+Record that the file was meant for. Empty when the file had no record.,Dosyanın eklenmek istendiği kayıt. Dosyanın kaydı yoksa alan boş kalır.,PLT Upload Incident
+Upload incident records cannot be changed or deleted.,Yükleme güvenlik kayıtları değiştirilemez ve silinemez.,platform_core.access
+The file contains a virus. It was deleted and a security record was opened.,Dosyada virüs var. Dosya silindi ve bir güvenlik kaydı açıldı.,platform_core.access
+"The virus scanner did not answer, so the file was not saved. Try again later.","Virüs tarayıcısı yanıt vermedi. Bu yüzden dosya kaydedilmedi. Daha sonra yeniden deneyin.",platform_core.access
+Attach one file in the file field.,Dosya alanına bir dosya ekleyin.,platform_core.access
