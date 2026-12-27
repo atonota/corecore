@@ -13,7 +13,7 @@
     "laws": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/law"}}
   },
   "$defs": {
-    "country": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2 country code."},
+    "country": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2 country code, or a private code listed in contracts/locales.json."},
     "review": {
       "type": "string",
       "enum": ["pending_legal_review", "approved"],
@@ -24,7 +24,7 @@
       "additionalProperties": false,
       "required": ["law_id", "name", "countries", "retention", "consent", "portability", "data_location", "review"],
       "properties": {
-        "law_id": {"type": "string", "enum": ["KVKK", "GDPR", "UK_GDPR", "CH_NFADP", "US_CCPA_CPRA", "CA_PIPEDA", "AU_PRIVACY_ACT", "RU_152_FZ"]},
+        "law_id": {"type": "string", "enum": ["KVKK", "GDPR", "UK_GDPR", "CH_NFADP", "US_CCPA_CPRA", "CA_PIPEDA", "AU_PRIVACY_ACT", "RU_152_FZ", "AR_LAW_25326", "BR_LGPD", "CN_PIPL", "IN_DPDPA", "ID_PDP_LAW", "JP_APPI", "MX_LFPDPPP", "SA_PDPL", "ZA_POPIA", "KR_PIPA", "TRNC_89_2007"]},
         "name": {"type": "string", "minLength": 1, "description": "Short official name of the law."},
         "countries": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/country"}, "description": "Countries of the users that this law covers. A country is listed under one law only."},
         "retention": {
@@ -40,7 +40,7 @@
           "additionalProperties": false,
           "required": ["minimum_age"],
           "properties": {
-            "minimum_age": {"type": "integer", "minimum": 1, "maximum": 21, "description": "Below this age a guardian must give the consent."},
+            "minimum_age": {"type": ["integer", "null"], "minimum": 1, "maximum": 21, "description": "Below this age a guardian must give the consent. null when the law sets no age. Then the consent age rule of config/digital_consent_ages.json decides."},
             "by_country": {"type": "object", "propertyNames": {"pattern": "^[A-Z]{2}$"}, "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 21}, "description": "Country values that replace minimum_age. GDPR lets each member state choose an age from 13 to 16."}
           }
         },
@@ -50,7 +50,7 @@
           "required": ["right", "response_days"],
           "properties": {
             "right": {"type": "boolean", "description": "true: the user may take a copy of the data in a machine readable format."},
-            "response_days": {"type": ["integer", "null"], "minimum": 1, "description": "Days to answer a portability request. null when the law has no portability right."}
+            "response_days": {"type": ["integer", "null"], "minimum": 1, "description": "Days to answer a portability request. null when the law has no portability right or sets no number of days for it."}
           }
         },
         "data_location": {
@@ -59,7 +59,23 @@
           "required": ["in_country_storage"],
           "properties": {
             "in_country_storage": {"type": "boolean", "description": "true: the law asks that the first copy of the personal data is kept in the country."},
-            "warning_code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]+$", "description": "Machine readable code of the data location warning. Present when in_country_storage is true."}
+            "warning_code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]+$", "description": "Machine readable code of the data location warning. Present when in_country_storage is true."},
+            "condition": {"type": "string", "minLength": 1, "description": "The case in which the law asks for storage in the country, when it does not ask it from everyone."}
+          }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Official text of each value. The retention period is a product default and has no source.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "url", "article"],
+            "properties": {
+              "field": {"type": "string", "enum": ["name", "consent", "portability", "data_location"]},
+              "url": {"type": "string", "pattern": "^https://"},
+              "article": {"type": "string"}
+            }
           }
         },
         "review": {"$ref": "#/$defs/review"}
@@ -75,7 +91,7 @@
         "law_id": {"type": "string"},
         "name": {"type": "string"},
         "retention_days": {"type": "integer", "minimum": 1},
-        "consent_age": {"type": "integer", "minimum": 1},
+        "consent_age": {"type": ["integer", "null"], "minimum": 1, "description": "null when the law of the country sets no age."},
         "portability": {"type": "object"},
         "data_location": {"type": "object"},
         "review": {"$ref": "#/$defs/review"},

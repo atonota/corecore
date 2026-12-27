@@ -34,6 +34,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from platform_core.private_countries import is_private_country
 from platform_core.sdk.genui import ComponentCatalog
 
 CONTRACT_NAME = "billing_identity.schema.json"
@@ -414,6 +415,10 @@ class BillingAddressValidator:
 		if not isinstance(country, str) or not COUNTRY_CODE.fullmatch(country):
 			errors.append(_error("billing_address.billing_country", "invalid"))
 			return errors
+		if is_private_country(country):
+			# An invoice leaves the system, so a private code cannot be its country (D-20).
+			errors.append(_error("billing_address.billing_country", "invalid"))
+			return errors
 
 		spec = self._format_repository.resolve(country)
 		missing_fields: set[str] = set()
@@ -480,7 +485,11 @@ class AddressFormatReadService:
 		self._component_catalog = ComponentCatalog() if component_catalog is None else component_catalog
 
 	def read_format(self, billing_country: object) -> dict[str, Any]:
-		if not isinstance(billing_country, str) or not COUNTRY_CODE.fullmatch(billing_country):
+		if (
+			not isinstance(billing_country, str)
+			or not COUNTRY_CODE.fullmatch(billing_country)
+			or is_private_country(billing_country)
+		):
 			errors = [_error("billing_address.billing_country", "invalid")]
 			frappe.local.response["billing_errors"] = errors
 			frappe.throw(errors[0]["message"], BillingIdentityError)

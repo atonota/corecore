@@ -181,7 +181,7 @@ class CCP338Test(unittest.TestCase):
 		self.assertEqual(endpoint.country_rule("IT")["consent_age"], 16)
 
 	def test_unknown_or_bad_country_is_refused(self):
-		for country in ("JP", "", None, "GBR", "1A"):
+		for country in ("TH", "", None, "GBR", "1A"):
 			with self.subTest(country=country), self.assertRaises(data_protection.NoDataProtectionRuleError):
 				endpoint.country_rule(country)
 

@@ -137,7 +137,7 @@ components:
         alpha3: {type: string, pattern: "^[A-Z]{3}$", description: "ISO 3166-1 alpha-3 code."}
         numeric: {type: string, pattern: "^[0-9]{3}$", description: "ISO 3166-1 numeric code."}
         name: {type: string, description: "Country name in the user's language."}
-        standard: {const: ISO 3166-1, description: "The code system."}
+        standard: {enum: [ISO 3166-1, ISO 3166-1 user-assigned], description: "The code system. A user-assigned code is private to this system. Never send it to another service."}
         macro_region: {$ref: "#/components/schemas/Region"}
         regions:
           type: array

@@ -44,6 +44,81 @@
       "required": ["postal_code", "region", "line1"],
       "postal_code_pattern": "^[0-9]{3}-[0-9]{4}$"
     },
+    "AR": {
+      "fields": ["line1", "line2", "postal_code", "city", "region"],
+      "required": ["line1", "city"],
+      "postal_code_pattern": "^[A-HJ-NP-Z][0-9]{4}[A-Z]{3}$"
+    },
+    "AU": {
+      "fields": ["line1", "line2", "city", "region", "postal_code"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{4}$"
+    },
+    "BR": {
+      "fields": ["line1", "line2", "district", "city", "region", "postal_code"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{5}-?[0-9]{3}$"
+    },
+    "CA": {
+      "fields": ["line1", "line2", "city", "region", "postal_code"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[ABCEGHJKLMNPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z] ?[0-9][ABCEGHJ-NPRSTV-Z][0-9]$"
+    },
+    "CN": {
+      "fields": ["postal_code", "region", "city", "district", "line1", "line2"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{6}$"
+    },
+    "CY": {
+      "fields": ["line1", "line2", "postal_code", "city"],
+      "required": ["line1", "city"],
+      "postal_code_pattern": "^[0-9]{4}$"
+    },
+    "FR": {
+      "fields": ["line1", "line2", "postal_code", "city"],
+      "required": ["line1", "postal_code", "city"],
+      "postal_code_pattern": "^[0-9]{2} ?[0-9]{3}$"
+    },
+    "ID": {
+      "fields": ["line1", "line2", "city", "region", "postal_code"],
+      "required": ["line1", "region"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "IN": {
+      "fields": ["line1", "line2", "city", "postal_code", "region"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{6}$"
+    },
+    "IT": {
+      "fields": ["line1", "line2", "postal_code", "city", "region"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "KR": {
+      "fields": ["region", "city", "district", "line1", "line2", "postal_code"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "MX": {
+      "fields": ["line1", "line2", "district", "postal_code", "city", "region"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "RU": {
+      "fields": ["line1", "line2", "city", "region", "postal_code"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{6}$"
+    },
+    "SA": {
+      "fields": ["line1", "line2", "city", "postal_code"],
+      "required": ["line1", "city"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "ZA": {
+      "fields": ["line1", "line2", "district", "city", "postal_code"],
+      "required": ["line1", "city", "postal_code"],
+      "postal_code_pattern": "^[0-9]{4}$"
+    },
     "default": {
       "fields": ["line1", "line2", "city", "region", "postal_code"],
       "required": ["line1", "city"],
@@ -111,7 +186,7 @@
       "additionalProperties": false,
       "required": ["billing_country", "line1"],
       "properties": {
-        "billing_country": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "Two letter country code. It selects the format in x-address-formats. Unknown countries use default."},
+        "billing_country": {"type": "string", "pattern": "^[A-Z]{2}$", "not": {"enum": ["QN"]}, "description": "Two letter ISO 3166-1 country code. A private code of this system, such as QN, is refused, because an invoice leaves the system (D-20). It selects the format in x-address-formats. Unknown countries use default."},
         "line1": {"type": "string", "minLength": 1},
         "line2": {"type": ["string", "null"]},
         "district": {"type": ["string", "null"]},
@@ -188,10 +263,199 @@
           }
         },
         {
+          "description": "Enforces AR required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "AR"}}},
+          "then": {
+            "required": ["line1", "city"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "postal_code": {"type": ["string", "null"], "pattern": "^[A-HJ-NP-Z][0-9]{4}[A-Z]{3}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces AU required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "AU"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{4}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces BR required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "BR"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{5}-?[0-9]{3}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces CA required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "CA"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[ABCEGHJKLMNPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z] ?[0-9][ABCEGHJ-NPRSTV-Z][0-9]$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces CN required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "CN"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{6}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces CY required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "CY"}}},
+          "then": {
+            "required": ["line1", "city"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "postal_code": {"type": ["string", "null"], "pattern": "^[0-9]{4}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces FR required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "FR"}}},
+          "then": {
+            "required": ["line1", "postal_code", "city"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{2} ?[0-9]{3}$"},
+              "city": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        {
+          "description": "Enforces ID required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "ID"}}},
+          "then": {
+            "required": ["line1", "region"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": ["string", "null"], "pattern": "^[0-9]{5}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces IN required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "IN"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{6}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces IT required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "IT"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{5}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces KR required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "KR"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{5}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces MX required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "MX"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{5}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces RU required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "RU"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{6}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces SA required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "SA"}}},
+          "then": {
+            "required": ["line1", "city"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "postal_code": {"type": ["string", "null"], "pattern": "^[0-9]{5}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces ZA required fields and postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "ZA"}}},
+          "then": {
+            "required": ["line1", "city", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{4}$"}
+            }
+          }
+        },
+        {
           "description": "Countries outside x-address-formats use the default required fields.",
           "if": {
             "required": ["billing_country"],
-            "properties": {"billing_country": {"not": {"enum": ["TR", "DE", "GB", "US", "JP"]}}}
+            "properties": {"billing_country": {"not": {"enum": ["TR", "DE", "GB", "US", "JP", "AR", "AU", "BR", "CA", "CN", "CY", "FR", "ID", "IN", "IT", "KR", "MX", "RU", "SA", "ZA"]}}}
           },
           "then": {
             "required": ["line1", "city"],

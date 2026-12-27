@@ -23,9 +23,11 @@ Settings live in Frappe defaults. They need no new DocType field:
 The script of the language gives `text_direction` (CC-P275). The user's country, then the language
 region, gives `trend_colors` and the default `density_hint`.
 
-The chosen locale gives `formats`: date, time, number, currency, first day of the week and paper
-size from the one table in `config/locale_formats.json`, a copy of `contracts/locales.json`
-(CC-P334). A locale without a row uses the default locale of its language, then en-GB.
+The user's country gives `formats`: date, time, number, currency, first day of the week and paper
+size (D-20). The language never decides them when the country is known. The rows are in
+`config/country_formats.json`. Without a known country the chosen locale gives the formats from
+`config/locale_formats.json` (CC-P334). A locale without a row uses the default locale of its
+language, then en-GB. Both files are copies of `contracts/locales.json`.
 
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
@@ -47,13 +49,6 @@ from zoneinfo import ZoneInfo
 
 import frappe
 
-from platform_core.locale_chain import (
-	DEFAULT_LANGUAGE_TAG,
-	fallback_chain,
-	parse_language_tag,
-	resolve_locale_chain,
-	unicode_keywords,
-)
 from platform_core.collation import (
 	ALPHABET_RANKS,
 	DOTTED_I_CASE,
@@ -62,9 +57,17 @@ from platform_core.collation import (
 	TURKISH_CIRCUMFLEX,
 	TURKISH_LETTER_RANK,
 )
+from platform_core.locale_chain import (
+	DEFAULT_LANGUAGE_TAG,
+	fallback_chain,
+	is_open_language,
+	parse_language_tag,
+	resolve_locale_chain,
+	unicode_keywords,
+)
 from platform_core.market_gate import open_markets
-from platform_core.text_direction import text_direction
 from platform_core.sdk.search import SearchAnalyzer, TurkishStemmer, WordSegmenter
+from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
 
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
@@ -85,6 +88,8 @@ MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "mea
 CURRENCIES_FILE = Path(__file__).resolve().parents[1] / "config" / "currencies.json"
 # Copy of `locale_formats` in contracts/locales.json (CC-P334). One row per market locale.
 LOCALE_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "locale_formats.json"
+# Copy of `country_formats` in contracts/locales.json (D-20). One row per country in scope.
+COUNTRY_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "country_formats.json"
 
 TENANT = "__default"
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
@@ -94,7 +99,7 @@ COUNTRY = re.compile(r"^[A-Z]{2}$")
 COMMA_DECIMAL_REGIONS = frozenset(
 	(
 		"AD AL AM AO AR AT AZ BA BE BG BO BR BY CL CM CO CR CV CY CZ DE DK DZ EC EE ES "
-		"FI FO FR GE GL GR HR HU ID IS IT KZ LT LU LV MA MD ME MK MZ NL NO PL PT PY RO "
+		"FI FO FR GE GL GR HR HU ID IS IT KZ LT LU LV MA MD ME MK MZ NL NO PL PT PY QN RO "
 		"RS RU SE SI SK SM SN TN TR UA UY UZ VE VN XK ZA"
 	).split()
 )
@@ -1368,7 +1373,7 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 		"fallback_chain": list(chain.fallback_chain),
-		"formats": regional_formats(language_tag),
+		"formats": user_formats(user, language_tag),
 	}
 
 
@@ -1401,6 +1406,44 @@ def regional_formats(language_tag) -> dict[str, str]:
 	candidates.append(DEFAULT_LANGUAGE_TAG)
 	tag = next(candidate for candidate in candidates if candidate in locales)
 	return {"locale": tag, **locales[tag]}
+
+
+@cache
+def country_format_table() -> Mapping[str, Mapping[str, str]]:
+	"""Formats of each country in scope, as in contracts/locales.json."""
+	table = json.loads(COUNTRY_FORMATS_FILE.read_text(encoding="utf-8"))
+	return {country: dict(row) for country, row in table["countries"].items()}
+
+
+def country_formats(country: str | None, language_tag: str) -> dict[str, str] | None:
+	"""Formats of a country (D-20), or None when no table has the country.
+
+	A country with several languages has a row for each in the locale table: Canada gives fr-CA to a
+	French reader and en-CA to everyone else.
+	"""
+	if not country:
+		return None
+	parsed = parse_language_tag(language_tag)
+	_defaults, locales = locale_format_table()
+	tag = f"{parsed[1]}-{country}" if parsed else ""
+	if tag in locales:
+		return {"locale": tag, **locales[tag]}
+	row = country_format_table().get(country)
+	return dict(row) if row else None
+
+
+def user_formats(user: str, language_tag: str) -> dict[str, str]:
+	"""Formats of a user: the user's country, then the region of a closed stored language.
+
+	A user with the closed language ko-KR reads the screen in an open language and keeps the Korean
+	formats. A user without a known country gets the formats of the interface language.
+	"""
+	country = user_country(user)
+	if country is None:
+		stored = parse_language_tag(frappe.db.get_value("User", user, "language"))
+		if stored and not is_open_language(stored[0]):
+			country = _code(stored[2], COUNTRY)
+	return country_formats(country, language_tag) or regional_formats(language_tag)
 
 
 class MeasurementSystemResolver:

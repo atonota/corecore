@@ -1080,7 +1080,7 @@
           "first_day_of_the_week": "Monday",
           "paper_size": "A4"
         },
-        "description": "Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.",
+        "description": "Default regional formats of the user (CC-P334, D-20). The user's country decides, from country_formats in contracts/locales.json. A country with a locale_formats row for the interface language uses that row, such as fr-CA. When the country is unknown, language_tag decides from locale_formats. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.",
         "properties": {
           "locale": {
             "type": "string",
