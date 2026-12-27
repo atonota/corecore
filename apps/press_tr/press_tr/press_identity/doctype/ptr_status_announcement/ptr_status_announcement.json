@@ -1,0 +1,84 @@
+{
+ "autoname": "field:announcement_key",
+ "description": "One service announcement that operations sent and that the panel shows as a band.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "announcement_key",
+  "kind",
+  "service",
+  "starts_at",
+  "ends_at",
+  "shown_until"
+ ],
+ "fields": [
+  {
+   "description": "SHA-256 digest of the event key. The same announcement is stored once.",
+   "fieldname": "announcement_key",
+   "fieldtype": "Data",
+   "label": "Announcement Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "What the announcement reports: an outage, planned maintenance or a recovery.",
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Kind",
+   "options": "outage\nmaintenance\nrecovery",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Name of the affected service, as the announcement email writes it.",
+   "fieldname": "service",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Service",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Start of the outage or maintenance, or the time of the recovery.",
+   "fieldname": "starts_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Starts At",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Planned end of the maintenance. Empty for an outage and a recovery.",
+   "fieldname": "ends_at",
+   "fieldtype": "Datetime",
+   "label": "Ends At",
+   "read_only": 1
+  },
+  {
+   "description": "The panel shows the announcement until this time. Empty while an outage continues.",
+   "fieldname": "shown_until",
+   "fieldtype": "Datetime",
+   "label": "Shown Until",
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Status Announcement",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Press User"
+  }
+ ],
+ "sort_field": "starts_at",
+ "sort_order": "DESC"
+}

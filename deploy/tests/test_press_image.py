@@ -415,6 +415,10 @@ class StackServesPress(unittest.TestCase):
         "/api/method/billing.delete_stored_card",
         # CC-P209: a team admin reads the installment terms of a plan.
         "/api/method/billing.installment_options",
+        # CW-P40: a team owner lists the open support requests of the own teams.
+        "/api/method/support.list_access",
+        # CW-P47: the panel band reads the service announcements.
+        "/api/method/service.announcements",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",

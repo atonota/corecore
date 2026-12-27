@@ -798,6 +798,7 @@ class FrappeImpersonationSessionGateway:
 			session_record.update(force=True)
 
 		if previous_sid and previous_sid not in {"Guest", new_sid}:
+			self._move_open_support_key(support_session, previous_sid, new_sid)
 			active.cache.delete_value(f"plt_support_session:sid:{previous_sid}")
 			active.cache.delete_value(f"plt_support_deadline:sid:{previous_sid}")
 			active.cache.delete_value(f"plt_support_record:sid:{previous_sid}")
@@ -844,6 +845,52 @@ class FrappeImpersonationSessionGateway:
 			finally:
 				_recording_impersonation_audit.reset(token)
 
+	def _move_open_support_key(self, record_name: str, previous_sid: str, new_sid: str) -> None:
+		"""CW-P42: the open support session continues under the impersonation session id.
+
+		Only the session that holds the key and the binding of this record can pass it on.
+		"""
+		from platform_core.identity import support_session
+
+		cache = self._active_runtime().cache
+		open_key = support_session.OPEN_PREFIX + record_name
+		support_binding = cache.get_value(support_session.CACHE_PREFIX + previous_sid)
+		if (
+			not isinstance(support_binding, Mapping)
+			or support_binding.get("record_name") != record_name
+			or cache.get_value(open_key) != previous_sid
+		):
+			return
+		ends_at = _finite_timestamp(support_binding.get("ends_at"))
+		remaining = 0 if ends_at is None else math.ceil(ends_at - time.time())
+		if remaining > 0:
+			cache.set_value(open_key, new_sid, expires_in_sec=remaining)
+
+	def forget_closed_session(self, sid: str) -> None:
+		"""Delete what a closed support or impersonation session leaves in the cache (CW-P42)."""
+		from platform_core.identity import support_session
+
+		cache = self._active_runtime().cache
+		support_key = support_session.CACHE_PREFIX + sid
+		support_binding = cache.get_value(support_key)
+		if isinstance(support_binding, Mapping):
+			self._release_open_support_key(support_binding.get("record_name"), sid)
+			cache.delete_value(support_key)
+		impersonation_binding = self.get_impersonation_binding(sid)
+		if impersonation_binding is not None:
+			self._release_open_support_key(impersonation_binding.support_session, sid)
+			cache.delete_value(f"{BINDING_SID_PREFIX}{sid}")
+
+	def _release_open_support_key(self, record_name: object, sid: str) -> None:
+		from platform_core.identity import support_session
+
+		if not isinstance(record_name, str):
+			return
+		cache = self._active_runtime().cache
+		open_key = support_session.OPEN_PREFIX + record_name
+		if cache.get_value(open_key) == sid:
+			cache.delete_value(open_key)
+
 	def terminate_impersonated_session(
 		self,
 		sid: str,
@@ -864,6 +911,7 @@ class FrappeImpersonationSessionGateway:
 				stamp_support_session_end,
 				end_moment,
 			)
+		self.forget_closed_session(sid)
 		active.cache.delete_value(f"{BINDING_SID_PREFIX}{sid}")
 		active.cache.set_value(
 			f"{REVOKED_SID_PREFIX}{sid}",
@@ -1099,9 +1147,18 @@ class SupportImpersonationService:
 			if not cleaned_session_id:
 				self._gateway.deny("No active impersonation consent was found.")
 				return {}
-			found = self._consents.get_for_pair(site_name, cleaned_session_id, actor)
-			if found is not None:
-				candidates.append(found)
+			# The user can give one support session a second consent while a session still runs
+			# under the first one. Revoking must end all of them.
+			candidates.extend(
+				consent
+				for consent in self._consents.list_for_user(site_name, actor)
+				if consent.support_session == cleaned_session_id
+			)
+			# Two grants at the same moment can lose an entry of the user list. Impersonation reads the
+			# pair, so the consent of the pair must be revoked too.
+			paired = self._consents.get_for_pair(site_name, cleaned_session_id, actor)
+			if paired is not None and all(paired.consent_id != consent.consent_id for consent in candidates):
+				candidates.append(paired)
 		else:
 			candidates.extend(self._consents.list_for_user(site_name, actor))
 
