@@ -12,7 +12,7 @@ dependencies = [
     "oidc_verify==0.1.0",
     "packaging>=24",
     "redis~=7.1.0",
-    "requests~=2.33.0",
+    "requests>=2.33,<2.35",
     "urllib3>=2.2.0,<3",
     "Werkzeug~=3.1.9",
     "wrapt~=1.15.0",
