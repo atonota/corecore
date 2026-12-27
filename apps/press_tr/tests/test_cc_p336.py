@@ -139,15 +139,14 @@ class SalesTaxRulesTest(SalesTaxCase):
 		with self.assertRaises(Rejected):
 			self.finalized("team-us-nowhere-cc-p336")
 
-	def test_us_invoice_without_provider_keeps_press_tax(self):
+	def test_us_invoice_without_provider_stops(self):
 		sys.modules["frappe"].conf = SimpleNamespace()
-		invoice = self.finalized("team-us-cc-p336")
-		self.assertEqual((invoice.sales_tax_amount, invoice.sales_tax_lines), (0, None))
-		self.assertEqual(invoice.amount_due_with_tax, 100.0)
+		with self.assertRaisesRegex(Rejected, "no tax rate"):
+			self.finalized("team-us-cc-p336")
 
 	def test_other_countries_and_credit_invoices_get_no_sales_tax(self):
 		invoice = self.invoice("team-de-cc-p208", "EUR")
-		invoice.finalize_invoice()
+		invoice.save()
 		self.assertEqual((invoice.sales_tax_amount, invoice.sales_tax_lines), (0, None))
 		credit = self.invoice("team-on-cc-p336", "USD", "100.00", payment_mode="Prepaid Credits")
 		credit.finalize_invoice()

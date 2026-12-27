@@ -377,6 +377,8 @@ extend_doctype_class = {
 		"press_tr.invoice_tax.InvoiceVat",
 		"press_tr.sales_tax.InvoiceSalesTax",
 		"press_tr.invoice_charge.InvoiceCardCharge",
+		# The outermost step: no country is invoiced with a silent zero tax.
+		"press_tr.country_tax.InvoiceCountryTaxCheck",
 	],
 }
 

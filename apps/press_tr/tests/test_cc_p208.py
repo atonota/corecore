@@ -174,10 +174,14 @@ class CcP208Test(InvoiceVatCase):
 
 	def test_cc_p208_b_team_outside_the_vat_markets_has_no_vat(self):
 		# CC-P335 gave Germany its own VAT rule, so a country without a VAT rule is used here.
+		# The draft has no VAT. The final invoice stops, because no rule covers the country.
 		for team, currency in (("team-us-cc-p208", "USD"), ("team-us-try-cc-p208", "TRY")):
 			with self.subTest(team=team):
 				invoice = self.invoice(team, currency)
-				invoice.finalize_invoice()
+				invoice.save()
+				with self.assertRaisesRegex(Rejected, "no tax rate"):
+					invoice.finalize_invoice()
+				self.assertEqual(invoice.status, "Draft")
 				self.assertEqual(invoice.vat_amount, 0)
 				self.assertEqual(invoice.vat_rate, 0)
 				self.assertEqual(invoice.amount_due_with_tax, 1000.0)

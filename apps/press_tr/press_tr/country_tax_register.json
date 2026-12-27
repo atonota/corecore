@@ -1,0 +1,189 @@
+{
+	"description": "Sales tax rates that were read from official sources but are not approved. No invoice uses them. The invoice of a country without an approved tax rule stops (press_tr.country_tax). Canada and Australia are in sales_tax_rates.json. QN is the private code of Northern Cyprus, not an ISO code.",
+	"rates": [
+		{
+			"country": "AR",
+			"tax": "IVA",
+			"rate": "21",
+			"valid_from": "2003-01-18",
+			"source_url": "https://servicios.infoleg.gob.ar/infolegInternet/anexos/40000-44999/42701/texact.htm",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review"
+		},
+		{
+			"country": "BR",
+			"tax": "several taxes",
+			"rate": null,
+			"valid_from": null,
+			"source_url": "https://www.gov.br/planalto/pt-br/acompanhe-o-planalto/noticias/2026/04/publicado-decreto-que-regulamenta-a-contribuicao-social-sobre-bens-e-servicos",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"missing_reason": "No single rate. The older taxes (PIS, COFINS, ICMS, ISS) are being merged into new ones during 2026 and 2027."
+		},
+		{
+			"country": "CN",
+			"tax": "VAT",
+			"rate": null,
+			"valid_from": null,
+			"source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100009/c5237365/content.html",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"missing_reason": "The rate depends on the product: 13, 9 or 6 percent. No official ruling was found that puts this product in one group."
+		},
+		{
+			"country": "CY",
+			"tax": "VAT",
+			"rate": "19",
+			"valid_from": "2014-01-13",
+			"source_url": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "Applies in the area under the control of the government of the Republic."
+		},
+		{
+			"country": "DE",
+			"tax": "MwSt/USt",
+			"rate": "19",
+			"valid_from": "2021-01-01",
+			"source_url": "https://www.bundesregierung.de/breg-de/suche/mehrwertsteuer-1764364",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "For reference. German invoices use the PTR VAT Rate table."
+		},
+		{
+			"country": "FR",
+			"tax": "TVA",
+			"rate": "20",
+			"valid_from": "2014-01-01",
+			"source_url": "https://bofip.impots.gouv.fr/bofip/9226-PGP.html/identifiant=BOI-TVA-LIQ-50-20140721",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "Mainland rate. Overseas departments have other rates. French invoices use the PTR VAT Rate table."
+		},
+		{
+			"country": "GB",
+			"tax": "VAT",
+			"rate": "20",
+			"valid_from": "2011-01-04",
+			"source_url": "https://www.legislation.gov.uk/ukpga/2010/31/section/3/notes",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "For reference. British invoices use the PTR VAT Rate table."
+		},
+		{
+			"country": "ID",
+			"tax": "PPN",
+			"rate": null,
+			"valid_from": null,
+			"source_url": "https://peraturan.bpk.go.id/Download/411661/2024pmkeuangan024.pdf?embed=True",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"missing_reason": "The law sets 12 percent on 11/12 of the price for most goods and services. One rate cannot say that. The official text of the start date could not be opened."
+		},
+		{
+			"country": "IN",
+			"tax": "GST",
+			"rate": null,
+			"valid_from": null,
+			"source_url": "https://gstcouncil.gov.in/sites/default/files/2024-02/11-rate_notification-cgst-01.04.2019.pdf",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"missing_reason": "The rate depends on the product. The official rate schedule for 2026 could not be opened, and the opened one ends in April 2019."
+		},
+		{
+			"country": "IT",
+			"tax": "IVA",
+			"rate": "22",
+			"valid_from": "2013-10-01",
+			"source_url": "https://www.agenziaentrate.gov.it/portale/web/guest/iva-regole-generali-aliquote-esenzioni-pagamento/norme-generali-e-aliquote",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review"
+		},
+		{
+			"country": "JP",
+			"tax": "Consumption tax",
+			"rate": "10",
+			"valid_from": "2019-10-01",
+			"source_url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6303.htm",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "A reduced rate of 8 percent exists for some goods."
+		},
+		{
+			"country": "KR",
+			"tax": "VAT",
+			"rate": "10",
+			"valid_from": "1977-07-01",
+			"source_url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2275&cntntsId=7696",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review"
+		},
+		{
+			"country": "MX",
+			"tax": "IVA",
+			"rate": "16",
+			"valid_from": "2010-01-01",
+			"source_url": "https://wwwmat.sat.gob.mx/cs/Satellite?blobcol=urldata&blobkey=id&blobtable=MungoBlobs&blobwhere=1461172451746&ssbinary=true",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "General rate. Qualifying suppliers in border regions get a tax credit that lowers it to 8 percent. That decree ends on 2026-12-31."
+		},
+		{
+			"country": "QN",
+			"tax": "KDV",
+			"rate": "16",
+			"valid_from": "2025-01-01",
+			"source_url": "https://mevzuat.gov.ct.tr/Portals/48/2025%20Yl%20Katma%20Deger%20Vergisi%20Oranlar%20Tuzugu%2029_04_2026.pdf",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "Rate of the local administration for everything that its other lists do not name. No entry for software was found."
+		},
+		{
+			"country": "RU",
+			"tax": "NDS (VAT)",
+			"rate": "22",
+			"valid_from": "2026-01-01",
+			"source_url": "https://www.nalog.gov.ru/rn26/news/smi/16596761/",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review"
+		},
+		{
+			"country": "SA",
+			"tax": "VAT",
+			"rate": "15",
+			"valid_from": "2020-07-01",
+			"source_url": "https://zatca.gov.sa/en/RulesRegulations/VAT/Pages/About-Vat.aspx",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review"
+		},
+		{
+			"country": "TR",
+			"tax": "KDV",
+			"rate": "20",
+			"valid_from": "2023-07-10",
+			"source_url": "https://cdn.gib.gov.tr/api/gibportal-file/file/getFileResources?objectKey=arsiv%2Ffileadmin%2Fmevzuatek%2Fmevzuatbilginotu%2F7346_abn.pdf",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"note": "For reference. Turkish invoices use the VAT percentage of Press Settings."
+		},
+		{
+			"country": "US",
+			"tax": "sales tax",
+			"rate": null,
+			"valid_from": null,
+			"source_url": "https://www.irs.gov/taxtopics/tc503",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review",
+			"missing_reason": "No single rate. Sales tax is set by states and local areas, and software is taxed in some of them only. A provider is needed."
+		},
+		{
+			"country": "ZA",
+			"tax": "VAT",
+			"rate": "15",
+			"valid_from": "2018-04-01",
+			"source_url": "https://www.sars.gov.za/wp-content/uploads/Ops/Guides/Legal-Pub-Guide-VAT404-VAT-404-Guide-for-Vendors.pdf",
+			"checked_on": "2026-12-27",
+			"review": "pending_legal_review"
+		}
+	]
+}
