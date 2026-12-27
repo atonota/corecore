@@ -11,8 +11,9 @@ info:
 
     When the period is over, the cleanup writes an anonymous address into `user`, empties `added_by`,
     writes `Administrator` into `owner` and `modified_by`, sets `anonymized_on` and deletes the
-    record's change history. The organisation and the status stay. A member with an active
-    "PLT Legal Hold" record is skipped, so none of the member's records change.
+    record's change history. The organisation and the status stay. A membership under an
+    active "PLT Legal Hold" record is skipped. The hold may cover the member, every membership record
+    or one membership record.
 
     The bench command `anonymize-ended-memberships` does the same cleanup. No scheduled job runs it.
     The rules are in `apps/platform_core/platform_core/identity/membership_retention.py`.

@@ -11,7 +11,8 @@ address, empties `added_by`, writes `Administrator` into `owner` and `modified_b
 `anonymized_on` and deletes the record's change history (`Version`), because the history repeats
 the e-mail addresses. The organisation and the status stay, so membership counts still add up.
 
-A member with an active `PLT Legal Hold` record is skipped: none of the member's records change.
+A membership under an active `PLT Legal Hold` record is skipped (CC-P323). The hold may cover the member,
+every membership record or one membership record.
 
 No scheduled job runs the cleanup. A person starts it with the bench command
 `anonymize-ended-memberships` or the HTTP endpoint
@@ -23,8 +24,8 @@ from frappe import _
 from frappe.utils import add_months, get_datetime, now_datetime
 
 from platform_core.identity.site_membership import ENDED, MEMBERSHIP_DOCTYPE
+from platform_core.privacy import legal_hold
 
-LEGAL_HOLD_DOCTYPE = "PLT Legal Hold"
 RETENTION_SETTING = "ended_membership_retention_months"
 DEFAULT_RETENTION_MONTHS = 24
 ANONYMOUS_DOMAIN = "deleted.invalid"
@@ -48,10 +49,24 @@ def retention_months() -> int:
 	return configured
 
 
-def held_users() -> set[str]:
-	"""Users who have an active legal hold record."""
-	# list-limit: every active hold must be read. A cut list would anonymize a held member.
-	return set(frappe.get_all(LEGAL_HOLD_DOCTYPE, filters={"active": 1}, pluck="user", limit_page_length=0))
+class MembershipHolds:
+	"""The active legal holds that cover membership records (CC-P323)."""
+
+	def __init__(self) -> None:
+		# list-limit: every active hold must be read. A cut list would anonymize a held member.
+		holds = frappe.get_all(
+			legal_hold.LEGAL_HOLD,
+			filters={"status": legal_hold.ACTIVE},
+			fields=legal_hold.HOLD_FIELDS,
+			limit_page_length=0,
+		)
+		self._users = {hold.user for hold in holds if hold.scope == legal_hold.PERSON}
+		on_memberships = [hold for hold in holds if hold.reference_doctype == MEMBERSHIP_DOCTYPE]
+		self._every_record = any(hold.scope == legal_hold.DOCUMENT_TYPE for hold in on_memberships)
+		self._records = {hold.reference_name for hold in on_memberships if hold.scope == legal_hold.RECORD}
+
+	def cover(self, row) -> bool:
+		return self._every_record or row.user in self._users or row.name in self._records
 
 
 def anonymous_user(record_name: str) -> str:
@@ -64,7 +79,7 @@ def anonymize_expired_memberships(now=None) -> dict:
 	now = get_datetime(now) if now else now_datetime()
 	months = retention_months()
 	cutoff = add_months(now, -months)
-	held = held_users()
+	holds = MembershipHolds()
 	anonymized = skipped = 0
 	last_name = ""
 	while True:
@@ -84,7 +99,7 @@ def anonymize_expired_memberships(now=None) -> dict:
 		if not page:
 			break
 		for row in page:
-			if row.user in held:
+			if holds.cover(row):
 				skipped += 1
 				continue
 			_anonymize(row.name, now)

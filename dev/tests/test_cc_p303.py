@@ -131,7 +131,7 @@ class TestCcP303(unittest.TestCase):
         self.assertEqual(CHECKER.violations(webhooks), [])
         translated, _texts = CHECKER.python_texts(webhooks)
         self.assertIn("Review the webhook delivery", translated)
-        rows = {row[0]: row[1] for _line, row in CHECKER.catalog_rows(catalog)}
+        rows = {row[0]: row[1] for _line, row in CHECKER.csv_rows(catalog)}
         self.assertEqual(rows["Review the webhook delivery"], "Bildirim teslimini inceleyin")
 
     def test_repository_catalogs_have_no_orphan_rows(self):

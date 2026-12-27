@@ -259,7 +259,7 @@ def anonymize_ended_memberships(context):
 	"""Anonymize ended memberships whose retention period is over (CC-P348).
 
 	The HTTP endpoint `platform_core.api.membership_retention.anonymize_ended_memberships` does the
-	same cleanup. Members with an active "PLT Legal Hold" record stay as they are.
+	same cleanup. A membership under an active "PLT Legal Hold" record stays as it is.
 	"""
 	from platform_core.identity import membership_retention
 

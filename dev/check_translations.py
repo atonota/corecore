@@ -366,6 +366,10 @@ def word_pattern(phrase: str, flags: int = 0) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w-]){body}(?![\w-])", flags)
 
 
+def turkish_catalogs(root: Path = ROOT) -> list[Path]:
+    return [path for path in catalog_files(root) if path.stem == "tr"]
+
+
 def catalog_rows(path: Path) -> list[tuple[int, str, str]]:
     """Return the first line, the source and the translation of each catalog row."""
     return [(line, row[0], row[1]) for line, row in csv_rows(path) if len(row) >= 2]

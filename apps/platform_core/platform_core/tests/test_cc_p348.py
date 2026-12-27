@@ -108,9 +108,17 @@ class Site:
 			"data": f'{{"changed": [["status", "active", "ended"], ["user", "", "{user}"]]}}',
 		}
 
-	def add_legal_hold(self, user, active=1):
+	def add_legal_hold(self, user=None, status="Active", scope="Person", doctype=None, record=None):
 		name = f"hold-{len(self.tables[LEGAL_HOLD]) + 1}"
-		self.tables[LEGAL_HOLD][name] = {"name": name, "user": user, "active": active, "reason": "Court case"}
+		self.tables[LEGAL_HOLD][name] = {
+			"name": name,
+			"scope": scope,
+			"status": status,
+			"user": user,
+			"reference_doctype": doctype,
+			"reference_name": record,
+			"reason": "Court case",
+		}
 
 	def get_all(
 		self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit_page_length=None, **_kw
@@ -238,6 +246,19 @@ class LegalHoldTest(CCP348Sandbox):
 		self.assertIn('"held": 1', output)
 		self.assertIn('"anonymized": 0', output)
 
+	def test_hold_on_one_record_or_on_the_document_type(self):
+		"""A CC-P323 hold may name one membership record or the whole DocType."""
+		self.site.add_membership("m-1", "a@cc-p348.test", _months_back(25))
+		self.site.add_membership("m-2", "b@cc-p348.test", _months_back(25))
+		self.site.add_legal_hold(scope="Record", doctype=MEMBERSHIP, record="m-1")
+		self.site.add_legal_hold(scope="Document Type", doctype="Sales Invoice")
+		summary = self.api.anonymize_ended_memberships()
+		self.assertEqual((summary["anonymized"], summary["held"]), (1, 1))
+		self.assertEqual(self.membership("m-1")["user"], "a@cc-p348.test")
+		self.site.add_membership("m-3", "c@cc-p348.test", _months_back(25))
+		self.site.add_legal_hold(scope="Document Type", doctype=MEMBERSHIP)
+		self.assertEqual(self.api.anonymize_ended_memberships()["anonymized"], 0)
+
 
 class RetentionRulesTest(CCP348Sandbox):
 	def test_default_period_is_two_years(self):
@@ -262,7 +283,7 @@ class RetentionRulesTest(CCP348Sandbox):
 	def test_active_membership_and_released_hold(self):
 		self.site.add_membership("m-active", "c@cc-p348.test", None, status="active")
 		self.site.add_membership("m-released", "d@cc-p348.test", _months_back(30))
-		self.site.add_legal_hold("d@cc-p348.test", active=0)
+		self.site.add_legal_hold("d@cc-p348.test", status="Released")
 		summary = self.api.anonymize_ended_memberships()
 		self.assertEqual(summary["anonymized"], 1)
 		self.assertEqual(self.membership("m-active")["user"], "c@cc-p348.test")
