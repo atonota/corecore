@@ -267,6 +267,7 @@ shellcheck -x -P deploy/bin:deploy/remote deploy/bin/* deploy/remote/*
 - Veritabanı değişikliğini "genişlet, sonra daralt" kuralıyla yazın.
 - Depoya zamanlanmış iş eklemeyin. Geliştirme Mac'inde zamanlanmış iş kurulmaz.
 - Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır (D-16, 26 Kasım 2026). İkisini DevOps sorumlusu sunucuda kurar.
+- Weblate kendi iç bakım işlerini sunucuda zamanlayabilir (D-18, 27 Aralık 2026). Depoya gönderim elle başlar.
 - Her ortam kendi SSH anahtarını ve kendi sunucu kullanıcısını kullanır. Kullanıcı `deploy-<ortam>` adını taşır.
 - Uzak komutu `bin/lib.sh` içindeki `remote` işleviyle çalıştırın. İşlev her sözcüğü tırnaklar.
 - Otomatik geri dönüşe başarısız paketin kimliğini verin: `--failed <paket kimliği>`. Sağlıklı paket geri alınmaz.
