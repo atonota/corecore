@@ -240,6 +240,16 @@ def cmd_call(args) -> int:
     return 0
 
 
+def cmd_scaffold_app(args) -> int:
+    """Hand-started: writes a complete app skeleton into a new directory under --dest (CC-P249)."""
+    from .app_scaffold import write_scaffold
+    _print(write_scaffold(args.dest, {"app_name": args.app_name, "app_title": args.title,
+                                      "publisher": args.publisher, "email": args.email,
+                                      "description": args.description, "license": args.license,
+                                      "target_frappe": args.target_frappe}))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="press-ai", description=DESCRIPTION)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -268,6 +278,16 @@ def build_parser() -> argparse.ArgumentParser:
     add("schemas", cmd_schemas, "print the runtime params schemas of implemented operations", config=False)
     p = add("coverage-markdown", cmd_coverage_markdown, "print or check the documentation coverage block")
     p.add_argument("--check", help="markdown file whose coverage block must match")
+    p = add("scaffold-app", cmd_scaffold_app, "write a new app skeleton (pyproject, hooks, CI, pre-commit, tests)",
+            config=False)
+    p.add_argument("--dest", required=True, help="existing directory; the app is written to <dest>/<app-name>")
+    p.add_argument("--app-name", required=True)
+    p.add_argument("--title", required=True)
+    p.add_argument("--publisher", required=True)
+    p.add_argument("--email", required=True)
+    p.add_argument("--description", required=True)
+    p.add_argument("--license", required=True, help="SPDX identifier, for example MIT")
+    p.add_argument("--target-frappe", choices=("v15", "v16"), default="v16")
     p = add("call", cmd_call, "call one tool locally through the same dispatcher (no approval bypass)")
     p.add_argument("tool")
     p.add_argument("--args", help="tool arguments as JSON")

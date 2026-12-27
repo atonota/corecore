@@ -48,6 +48,30 @@ insan ayrı terminalde `APPROVE <digest12>` ile `CORE <uygulama>` yazarak onayla
 akıştadır: özel DocType izinleri ve izin/rol fixture'ları engellenmez, özel koddaki resmi modül yaması (EXT001) da
 engellenmez; ikisi de önizlemede not/uyarı olarak görünür. Secret, `.git` ve gizli yol sınırı mutlaktır.
 
+## Yeni uygulama iskeleti
+
+Yeni bir kiracı uygulamasının iskeletini geliştirici elle başlatır.
+Komut iskeleti var olan bir klasörün içine yazar.
+
+```bash
+python3 -I tools/press-ai/server.py scaffold-app --dest /tmp/deneme \
+  --app-name ornek_app --title "Ornek App" --publisher "Example" \
+  --email dev@example.test --description "Example app" --license MIT
+```
+
+Komut şu dosyaları üretir:
+
+- paket bilgisini, Frappe sürüm aralığını ve ruff ayarını taşıyan `pyproject.toml`
+- `hooks.py`, `modules.txt`, `patches.txt` ve modül klasörü
+- `install.py`: kurulum kancası (`after_install`)
+- `translations/tr.csv`: Türkçe çeviriler
+- `tests/` klasörü ve kurulum testi
+- `CHANGELOG.md`, `.gitignore`, `.pre-commit-config.yaml` ve `.github/workflows/ci.yml`
+
+Kurulum kancası her adımda önce siteye bakar. Bu yüzden kanca ikinci kez çalışınca hata vermez.
+Hedef klasör varsa komut hiçbir dosya yazmaz.
+MCP önerisi (`app.scaffold`) gizli dosyaları yazamaz. Bu dosyaları yalnız bu komut yazar.
+
 ## Kurulum
 
 1. Yapılandırmayı repo dışına kopyalayın: `config/press-ai.example.json` → örneğin `~/.config/press-ai/press-ai.json`.
