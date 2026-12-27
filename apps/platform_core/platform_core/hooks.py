@@ -106,7 +106,10 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
+after_app_install = ["platform_core.setup.support.ensure_fields"]
+
 after_install = [
+	"platform_core.setup.support.ensure_fields",
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
@@ -133,6 +136,7 @@ before_migrate = [
 	"platform_core.shell.approved_extensions.keep_approved_versions",
 ]
 after_migrate = [
+	"platform_core.setup.support.ensure_fields",
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
 	"platform_core.access.reports.switch_off_governed_auto_email_reports",
@@ -265,7 +269,8 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
-	# CC-P234: active company members reply, attach private verified chunks and edit tickets by version.
+	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
+	"platform_core.api.support.create_ticket",
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
 	"platform_core.api.support.update_ticket",

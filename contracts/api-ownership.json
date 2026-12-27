@@ -983,6 +983,30 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.meta.read_translation",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/meta.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.meta.write_translation",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/meta.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.meta.get_doctype",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/meta.py",
@@ -1579,6 +1603,18 @@
       "version": "0.1.0",
       "methods": [
         "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.support.create_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
       ],
       "access": "authenticated"
     },
@@ -2434,6 +2470,18 @@
     },
     {
       "endpoint": "press_tr.api.ops.refund_invoice",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/ops.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.ops.create_support_access_on_behalf",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/ops.py",
       "owner_team": "press-tr",

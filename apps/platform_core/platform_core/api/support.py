@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""HTTP entry points for customer support ticket replies, attachments and edits (CC-P234, SA-30).
+"""HTTP entry points for customer support ticket creation, replies, attachments and edits (CC-P234, CC-P315, SA-30).
 
 Domain rules, tenant scoping, chunked upload verification and version checks live in
 `platform_core.customer_support`. Contract: `contracts/platform_core-support.openapi.yaml`.
@@ -95,6 +95,33 @@ def _read_chunk_bytes(encoded_content: str | None) -> bytes:
 			context=TRANSLATION_CONTEXT,
 		),
 		frappe.ValidationError,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_ticket(
+	subject: str,
+	description: str,
+) -> dict[str, object]:
+	"""Open an idempotent company support ticket carrying customer locale and follow-the-sun queue."""
+	user = _require_authenticated_user()
+	if not frappe.has_permission(TICKET_DOCTYPE, "create", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	payload = write_guard.merged_request_payload(
+		{
+			"subject": subject,
+			"description": description,
+		}
+	)
+	return customer_support_service().create_ticket(
+		subject=subject,
+		description=description,
+		idempotency_key=write_guard.read_idempotency_header(),
+		request_payload=payload,
 	)
 
 

@@ -4,8 +4,8 @@
 #   1. module-boundaries  dev/bin/module-boundaries
 #   2. security           dev/bin/security-audit and the security tool tests
 #   3. ai-readiness       dev/bin/ai-readiness
-#   4. dev-tests          dev/tests, dev/api_ownership and the G-38 bench config check
-#                         (dev/bin/verify-config-layers)
+#   4. dev-tests          dev/tests, dev/api_ownership, the AI tool choice tests (CC-P248) and the
+#                         G-38 bench config check (dev/bin/verify-config-layers)
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
@@ -141,6 +141,10 @@ jobs:
       # dev/tests runs the registry check. These tests guard the check itself (AJA-6753).
       - name: API ownership tests
         run: python3.14 -B -m unittest discover -s dev/api_ownership
+      # CC-P248 (G-91): Turkish sample conversations check the tool choice with a fake model. The other
+      # files of ai/tests need a Frappe bench, so this step runs only this file.
+      - name: AI tool choice tests
+        run: python3.14 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p248.py -v
       # G-38 acceptance: two existing sites show the new shared value through `bench show-config`.
       # The script runs the pinned tenant base image with "--pull never", so the runner pulls it first.
       - name: Bench config layers (G-38)

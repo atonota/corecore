@@ -14,7 +14,19 @@ MARK_AS_UNCOLLECTIBLE_ROUTE = "/api/method/press_tr.api.ops.mark_as_uncollectibl
 REFUND_INVOICE_ROUTE = "/api/method/press_tr.api.ops.refund_invoice?invoice=INV-company-a"
 
 
+SUPPORT_REQUEST_ROUTE = (
+	"/api/method/press_tr.api.ops.create_support_access_on_behalf?site=foreign.example.test&reason=backup"
+)
+
+
 class OpsAccessTests:
+	def test_create_support_access_on_behalf_guest_denied(self):
+		self.assertEqual(self.exchange("POST", SUPPORT_REQUEST_ROUTE)[0], 403)
+
+	def test_create_support_access_on_behalf_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", SUPPORT_REQUEST_ROUTE, headers)[0], 403)
+
 	def _customer_csrf_headers_for_ops(self):
 		subject = uuid4().hex
 		session = self.sign_in(subject, f"{subject}@example.test", uuid4().hex)

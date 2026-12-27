@@ -216,6 +216,7 @@ EXPECTED = {
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
     "press_tr.pricing.get_panel_plans": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
+    "press_tr.api.ops.create_support_access_on_behalf": SUPPORT,
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
     "press_tr.api.support.revoke_access": SUPPORT,
@@ -303,7 +304,8 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
-    # CC-P234 customer support replies, private verified chunk attachments and versioned ticket edits.
+    # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
+    "platform_core.api.support.create_ticket": PANEL,
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,

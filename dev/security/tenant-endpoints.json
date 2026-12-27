@@ -760,6 +760,24 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/views/record/adapter.ts"
     },
     {
+      "route": "/api/method/platform_core.api.meta.read_translation",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P267 field translations (contracts/platform_core-shell.openapi.yaml). No panel caller in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.meta.write_translation",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P267 field translations (contracts/platform_core-shell.openapi.yaml). No panel caller in this repository."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.get_schema",
       "methods": [
         "GET"
@@ -1515,6 +1533,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission before recording an idempotent customer reply. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.create_ticket",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P315). Verifies active site, company membership and Helpdesk create permission, reads customer language and time zone from user settings, and routes the ticket to a follow-the-sun support queue from configuration with Idempotency-Key deduplication. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
       "route": "/api/method/platform_core.api.support.update_ticket",

@@ -61,6 +61,8 @@ GATES = {
     "dev-tests": (
         "python3.14 -B -m unittest discover -s dev/tests",
         "python3.14 -B -m unittest discover -s dev/api_ownership",
+        # CC-P248: the Turkish tool choice set runs with a fake model and needs no bench.
+        "python3.14 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p248.py -v",
         BENCH_PULL_COMMAND,
         BENCH_CONFIG_COMMAND,
     ),
