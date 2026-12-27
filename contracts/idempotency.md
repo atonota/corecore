@@ -339,6 +339,12 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: ödeme durumunu görme | `press_tr.api.billing.get_checkout_status` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: saklı kartları görme | `press_tr.api.billing.list_stored_cards` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: saklı kartı silme | `press_tr.api.billing.delete_stored_card` | hedef durum | hayır | gerekmez | gerekmez | var |
+| Destek: açık istekleri görme | `press_tr.api.support_requests.list_open_requests` | okuma | hayır | gerekmez | gerekmez | var |
+| Panel: hizmet duyurularını görme | `press_tr.api.announcements.list_service_announcements` | okuma | hayır | gerekmez | gerekmez | var |
+| Yönetim: müşteri arama | `press_tr.api.ops.search_customers` | okuma | hayır | gerekmez | gerekmez | var |
+| Yönetim: müşteri özeti | `press_tr.api.ops.customer_overview` | okuma | hayır | gerekmez | gerekmez | var |
+| Yönetim: müşteri bakiyesi ve açık faturalar | `press_tr.api.ops.customer_billing` | okuma | hayır | gerekmez | gerekmez | var |
+| Yönetim: bekleyen banka transferleri | `press_tr.api.ops.list_pending_transfers` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: taksit seçeneklerini görme | `press_tr.api.billing.get_installment_options` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |

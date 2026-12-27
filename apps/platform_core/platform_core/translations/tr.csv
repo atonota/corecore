@@ -1575,6 +1575,7 @@ Identity provider keys unavailable,Kimlik sağlayıcısının anahtarları alın
 Enterprise network setting is invalid,Kurumsal ağ ayarı geçersiz,platform_core.identity.network_policy
 Identity endpoint failed: {0},Kimlik ucu hata verdi: {0},platform_core.identity
 Session activity key cleanup failed,Oturum etkinlik anahtarı silinemedi,platform_core.identity
+Support session key cleanup failed,Destek oturumu anahtarı silinemedi,platform_core.identity
 Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,platform_core.identity
 Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
 Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell

@@ -10,6 +10,7 @@ from decimal import Decimal
 import frappe
 from frappe import _
 
+from press_tr.press_billing import operator_reads
 from press_tr.press_billing.credit_accounting import (
 	CreditAccountingService,
 	CreditMovementClassifier,
@@ -55,12 +56,16 @@ __all__ = [
 	"PaymentDueExtensionConflictError",
 	"allocate_credit",
 	"create_support_access_on_behalf",
+	"customer_billing",
+	"customer_overview",
 	"export_credit_accounting",
 	"extend_payment_due",
+	"list_pending_transfers",
 	"mark_as_uncollectible",
 	"record_bank_transfer",
 	"refund_credit",
 	"refund_invoice",
+	"search_customers",
 	"settle_withholding",
 	"suspend_team",
 	"unsuspend_team",
@@ -366,3 +371,55 @@ def export_credit_accounting(
 		file_format=file_format,
 		limit=limit,
 	)
+
+
+def _deny_operator_read() -> None:
+	frappe.throw(_("Operator access is denied.", context="press_tr"), frappe.PermissionError)
+
+
+@frappe.whitelist(methods=["POST"])
+def search_customers(query: str | None = None, limit: int = 20, start: int = 0) -> dict:
+	"""CW-P37: find customer teams by name, with the number of their sites."""
+	OperatorAuthorizer(frappe, operators).require_billing_operator()
+	if not frappe.has_permission("Team", "read"):
+		frappe.throw(_("Operator access is denied.", context="press_tr"), frappe.PermissionError)
+	return operator_reads.search_customers(query, limit=limit, start=start)
+
+
+@frappe.whitelist(methods=["POST"])
+def customer_overview(team: str | None = None) -> dict:
+	"""CW-P37: read one customer: team, sites, subscription, modules, collection stage and support."""
+	OperatorAuthorizer(frappe, operators).require_billing_operator()
+	team_document = frappe.get_doc("Team", _customer_team(team))
+	team_document.check_permission("read")
+	return operator_reads.customer_overview(team_document)
+
+
+@frappe.whitelist(methods=["POST"])
+def customer_billing(team: str | None = None) -> dict:
+	"""CW-P38: read the balance, open invoices and collection stage of one customer."""
+	OperatorAuthorizer(frappe, operators).require_billing_operator()
+	team_document = frappe.get_doc("Team", _customer_team(team))
+	team_document.check_permission("read")
+	if not frappe.has_permission(INVOICE_DOCTYPE, "read") or not frappe.has_permission(
+		BALANCE_TRANSACTION_DOCTYPE, "read"
+	):
+		_deny_operator_read()
+	return operator_reads.customer_billing(team_document)
+
+
+@frappe.whitelist(methods=["POST"])
+def list_pending_transfers(limit: int = 20, after: str | None = None) -> dict:
+	"""CW-P39: list recorded bank transfers that still wait for an invoice, and the receipt limit."""
+	OperatorAuthorizer(frappe, operators).require_billing_operator()
+	if not frappe.has_permission(BANK_TRANSFER_DOCTYPE, "read"):
+		frappe.throw(_("Operator access is denied.", context="press_tr"), frappe.PermissionError)
+	if not frappe.has_permission(INVOICE_DOCTYPE, "read") or not frappe.has_permission(
+		BALANCE_TRANSACTION_DOCTYPE, "read"
+	):
+		_deny_operator_read()
+	return operator_reads.list_pending_transfers(limit=limit, after=after)
+
+
+def _customer_team(team: str | None) -> str:
+	return require_document_name(team, _("Choose the customer team.", context="press_tr"))

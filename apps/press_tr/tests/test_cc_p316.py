@@ -19,8 +19,10 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_cc_p316.
 
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
+import importlib
 import importlib.util
 import json
 import re
@@ -88,6 +90,11 @@ class CCP316TrialSite:
 		self.users: dict[str, dict[str, object]] = {}
 		self.blocked_addresses: set[str] = set()
 		self.queued_messages: list[dict[str, object]] = []
+		self.stored_announcements: dict[str, dict[str, object]] = {}
+		self.failing: set[str] = set()
+		self.steps: list[str] = []
+		self.jobs: list[tuple[str, dict[str, object]]] = []
+		self.logged_errors: list[dict[str, str]] = []
 		self.translations = self._read_catalog(APP_DIR / "translations" / "tr.csv")
 
 	@staticmethod
@@ -113,6 +120,17 @@ class CCP316TrialSite:
 			"enabled": enabled,
 		}
 
+	def fail_if_asked(self, step: str) -> None:
+		if step in self.failing:
+			raise RuntimeError(f"{step} failed for {BRITISH_USER}")
+
+	def run_jobs(self) -> None:
+		"""Run the queued background jobs, as a worker does after the commit."""
+		while self.jobs:
+			method, arguments = self.jobs.pop(0)
+			module_name, _dot, function = method.rpartition(".")
+			getattr(importlib.import_module(module_name), function)(**arguments)
+
 	def translate(self, source_text: str, lang: str | None = None, context: str | None = None) -> str:
 		chosen_lang = (lang or self.operator_lang or "en").split("-", 1)[0].lower()
 		if chosen_lang == "tr":
@@ -124,6 +142,8 @@ class CCP316TrialSite:
 		framework.__path__ = []
 		framework.PermissionError = PermissionDenied
 		framework._ = self.translate
+		framework.QueryDeadlockError = type("QueryDeadlockError", (Exception,), {})
+		framework.QueryTimeoutError = type("QueryTimeoutError", (Exception,), {})
 		framework._dict = lambda **fields: SimpleNamespace(**fields)
 		framework.local = SimpleNamespace(
 			site=self.site,
@@ -160,18 +180,46 @@ class CCP316TrialSite:
 					for addr in self.blocked_addresses
 				}
 				return filters in blocked_keys
+			if doctype == "PTR Status Announcement":
+				return filters in self.stored_announcements
 			return False
 
+		def get_doc(payload: dict[str, object]):
+			def insert() -> None:
+				self.fail_if_asked("insert")
+				self.stored_announcements[str(payload["announcement_key"])] = payload
+
+			return SimpleNamespace(insert=insert)
+
 		def sendmail(**kwargs) -> None:
+			self.steps.append("mail")
 			self.queued_messages.append(kwargs)
 
+		framework.get_doc = get_doc
+		framework.get_all = lambda *_args, **_kwargs: []
 		framework.only_for = only_for
 		framework.sendmail = sendmail
 		framework.db = SimpleNamespace(
 			get_value=get_value,
 			get_single_value=get_single_value,
 			exists=exists,
+			rollback=lambda: self.fail_if_asked("rollback"),
 		)
+
+		def log_error(**fields) -> None:
+			self.fail_if_asked("log")
+			self.logged_errors.append(fields)
+
+		def enqueue(method: str, *, queue: str, enqueue_after_commit: bool, **arguments) -> None:
+			self.fail_if_asked("enqueue")
+			if not enqueue_after_commit:
+				raise AssertionError("The panel job must wait for the commit of the mails.")
+			self.steps.append("job")
+			self.jobs.append((method, copy.deepcopy(arguments)))
+
+		framework.log_error = log_error
+		framework.logger = lambda *_args, **_kwargs: SimpleNamespace(error=lambda *_fields: None)
+		framework.enqueue = enqueue
 
 		framework_utils = ModuleType("frappe.utils")
 		framework_utils.strip_html_tags = lambda raw: re.sub(r"<[^>]+>", "", raw or "")
@@ -339,6 +387,9 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 		active_patch = patch.dict(sys.modules, modules)
 		active_patch.start()
 		self.addCleanup(active_patch.stop)
+		# Each site needs its own copy of the modules that keep a reference to the framework.
+		for loaded in ("press_tr.service_announcements", "press_tr.panel_values"):
+			sys.modules.pop(loaded, None)
 		status_pages = _load_module("press_tr.status_pages", APP_DIR / "status_pages.py")
 		package = ModuleType("press_tr")
 		package.__path__ = [str(APP_DIR)]
@@ -451,15 +502,21 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 		first_batch = status_pages.send_status_announcement(
 			[TENANT_FALLBACK_USER, CLOSED_LOCALE_USER, SUPPRESSED_USER],
 			maintenance,
+			show_in_panel=True,
 		)
 		second_batch = status_pages.send_status_announcement(
 			[TENANT_FALLBACK_USER],
 			maintenance,
+			show_in_panel=True,
 		)
 
 		self.assertEqual([row.delivered for row in first_batch], [True, True, False])
 		self.assertEqual([row.delivered for row in second_batch], [False])
 		self.assertEqual(len(site.queued_messages), 2)
+		site.run_jobs()
+		# CW-P47: the panel band reads one stored record of the same event.
+		stored = list(site.stored_announcements.values())
+		self.assertEqual([(row["kind"], row["service"]) for row in stored], [("maintenance", unsafe_service)])
 
 		for queued in site.queued_messages:
 			self.assertEqual(queued["email_headers"]["Content-Language"], "tr")
@@ -489,6 +546,58 @@ class CCP316AnnouncementDeliveryTest(unittest.TestCase):
 				),
 			)
 		self.assertEqual(non_operator_site.queued_messages, [])
+		self.assertEqual(non_operator_site.stored_announcements, {})
+
+	def test_an_announcement_reaches_the_panel_only_when_the_operator_asks(self):
+		site = CCP316TrialSite()
+		site.add_user(BRITISH_USER, language="en-GB", time_zone="Europe/London")
+		status_pages = self._load_status_pages(site)
+		outage = status_pages.OutageAnnouncement(
+			service=SERVICE_NAME, started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+		)
+		status_pages.send_status_announcement([BRITISH_USER], outage)
+		self.assertEqual(len(site.queued_messages), 1)
+		self.assertEqual((site.jobs, site.stored_announcements), ([], {}))
+		status_pages.send_status_announcement([BRITISH_USER], outage, show_in_panel=True)
+		site.run_jobs()
+		self.assertEqual(len(site.stored_announcements), 1)
+
+	def test_a_failed_panel_step_never_stops_or_undoes_the_mails(self):
+		"""The mails are queued first. The panel record is written later in its own transaction."""
+		for failing in ("enqueue", "insert", "rollback", "log"):
+			with self.subTest(failing=failing):
+				site = CCP316TrialSite()
+				site.add_user(BRITISH_USER, language="en-GB", time_zone="Europe/London")
+				site.failing = {failing} if failing in ("enqueue", "insert") else {"insert", failing}
+				status_pages = self._load_status_pages(site)
+				outage = status_pages.OutageAnnouncement(
+					service="x" * 141, started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+				)
+				sent = status_pages.send_status_announcement([BRITISH_USER], outage, show_in_panel=True)
+				self.assertEqual([row.delivered for row in sent], [True])
+				self.assertEqual(site.steps[0], "mail")
+				self.assertEqual(site.stored_announcements, {})
+				site.run_jobs()
+				self.assertEqual(len(site.queued_messages), 1)
+				self.assertEqual(site.stored_announcements, {})
+				self.assertNotIn(BRITISH_USER, str(site.logged_errors))
+				if failing in ("enqueue", "insert"):
+					self.assertEqual([row["message"] for row in site.logged_errors], ["RuntimeError"])
+
+	def test_the_worker_can_retry_the_panel_job_after_a_deadlock_or_lock_timeout(self):
+		for error_name in ("QueryDeadlockError", "QueryTimeoutError"):
+			with self.subTest(error=error_name):
+				site = CCP316TrialSite()
+				site.add_user(BRITISH_USER, language="en-GB", time_zone="Europe/London")
+				status_pages = self._load_status_pages(site)
+				outage = status_pages.OutageAnnouncement(
+					service=SERVICE_NAME, started_at=datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+				)
+				status_pages.send_status_announcement([BRITISH_USER], outage, show_in_panel=True)
+				error = getattr(sys.modules["frappe"], error_name)
+				with patch("press_tr.service_announcements.record", side_effect=error), self.assertRaises(error):
+					site.run_jobs()
+				self.assertEqual(site.logged_errors, [])
 
 	def test_rendered_announcements_contain_no_banned_white_label_words(self):
 		status_page_tests = _load_module("cc_p316_status_scan", TESTS_DIR / "test_status_pages.py")

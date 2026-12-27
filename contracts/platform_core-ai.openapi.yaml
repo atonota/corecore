@@ -321,6 +321,14 @@ paths:
         If the application tool raises an error, the result still stays `unknown`. The tool may have touched an external system.
         No blind retry is made on the same target. The human closes the state with `resolve_proposal`.
       security: [{humanSession: []}]
+      parameters:
+        - name: X-Support-Session
+          in: header
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 140}
+          description: |
+            Name of the approved support request that this decision belongs to (CW-P42).
+            The rules are in `start_support_session` of the identity contract.
       requestBody:
         required: true
         content:
@@ -346,7 +354,7 @@ paths:
                 properties:
                   message: {$ref: "#/components/schemas/ApprovalOutcome"}
         "401": {description: "The request carries an agent token. The token is valid only on the MCP endpoint. The denial is written to the log with the code `token_out_of_scope`."}
-        "403": {description: "The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response."}
+        "403": {description: "`X-Support-Session` names no open approved session of this site. The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response."}
         "404": {description: The proposal does not exist.}
 
   /platform_core.api.ai.reject_proposal:
@@ -356,6 +364,14 @@ paths:
       summary: Rejects a pending proposal.
       description: Nothing is written to the document. A rejected proposal cannot be approved later. The owner can also reject an R3 proposal that waits for its second approval. If the proposal is not `pending` or `awaiting_second_approval`, 417 is returned.
       security: [{humanSession: []}]
+      parameters:
+        - name: X-Support-Session
+          in: header
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 140}
+          description: |
+            Name of the approved support request that this decision belongs to (CW-P42).
+            The rules are in `start_support_session` of the identity contract.
       requestBody:
         required: true
         content:
