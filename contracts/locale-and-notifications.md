@@ -62,6 +62,10 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 
 `auth.account_locked` iletisi `auth.sign_in_failed` iletisiyle aynı metni taşır. Bu bilinçli bir karardır. Böylece ileti hesabın var olup olmadığını söylemez.
 
+### Kesinti, bakım ve düzelme duyuruları
+
+Operasyon ekibi kesinti, planlı bakım ve düzelme duyurusunu üç şablonla gönderir (`status.outage_announcement`, `status.maintenance_announcement`, `status.recovery_announcement`). Şablonlar her açık dilde bulunur. Bir dilde şablon metni eksikse sözleşme testi düşer. Tarih ve saat alıcının dilinde ve saat diliminde yazılır.
+
 ## 3. Bildirim dili
 
 Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `notification_locale_order` alanındadır:

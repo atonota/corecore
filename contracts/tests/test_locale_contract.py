@@ -39,6 +39,12 @@ PROCESS_MODULES = {"subprocess", "os", "pty", "multiprocessing"}
 LANGUAGE = re.compile(r"^[a-z]{2}$")
 LOCALE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
 CRITICAL_KEY = re.compile(r"^[a-z]+(\.[a-z_]+)+$")
+TEMPLATE_MESSAGE = re.compile(
+    r"""_\(\s*(["'])(?P<source>.*?)\1(?:\s*,\s*context\s*=\s*(["'])(?P<context>.*?)\3)?\s*\)""",
+    re.DOTALL,
+)
+NAMED_PLACEHOLDER = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
+PRESS_STATUS_PAGES = ROOT / "apps" / "press_tr" / "press_tr" / "status_pages.py"
 
 
 def load(path: Path) -> dict:
@@ -174,6 +180,9 @@ class CriticalMessagesTest(unittest.TestCase):
                     elif place["surface"] == "backend":
                         self.assertTrue((ROOT / place["app"]).is_dir(), place["app"])
                         self.assertTrue(place["source"].strip())
+                        if "template" in place:
+                            template_file = ROOT / place["app"] / place["template"]
+                            self.assertTrue(template_file.is_file(), place["template"])
                     else:
                         self.assertEqual(place["repo"], "atonota-web")
                         self.assertTrue(place["message_key"])
@@ -228,20 +237,67 @@ class CriticalMessagesTest(unittest.TestCase):
                 if place["surface"] != "backend":
                     continue
                 app_dir = ROOT / place["app"]
-                source = place["source"]
+                required_texts = [(place["source"], place.get("context"))]
+                template_rel = place.get("template")
+                if template_rel:
+                    template_file = app_dir / template_rel
+                    self.assertTrue(template_file.is_file(), f"{template_file} is missing")
+                    template_source = template_file.read_text(encoding="utf-8")
+                    extracted = [
+                        (match.group("source"), match.group("context"))
+                        for match in TEMPLATE_MESSAGE.finditer(template_source)
+                    ]
+                    self.assertTrue(extracted, f"{template_rel} holds no translated text")
+                    self.assertIn((place["source"], place.get("context")), extracted)
+                    required_texts = extracted
                 for language in open_languages():
                     with self.subTest(key=message["key"], language=language):
                         if language == "en":
-                            # English is the Frappe source text. It must be in the code.
-                            found = any(source in path.read_text(encoding="utf-8") for path in source_files(app_dir))
-                            self.assertTrue(found, f"English source text is not in {place['app']}")
+                            # English is the Frappe source text. It must be in the template or app code.
+                            if template_rel:
+                                self.assertTrue((app_dir / template_rel).is_file())
+                            else:
+                                found = any(
+                                    place["source"] in path.read_text(encoding="utf-8")
+                                    for path in source_files(app_dir)
+                                )
+                                self.assertTrue(found, f"English source text is not in {place['app']}")
                             continue
                         path = app_dir / "translations" / f"{language}.csv"
                         self.assertTrue(path.is_file(), f"{path} is missing")
-                        rows = [row for row in read_frappe_csv(path) if row[0] == source]
-                        if place.get("context"):
-                            rows = [row for row in rows if len(row) > 2 and row[2] == place["context"]]
-                        self.assertTrue(rows and rows[0][1].strip(), f"no {language} text for {message['key']}")
+                        csv_rows = read_frappe_csv(path)
+                        for source, context in required_texts:
+                            rows = [row for row in csv_rows if row[0] == source]
+                            if context:
+                                rows = [row for row in rows if len(row) > 2 and row[2] == context]
+                            self.assertTrue(
+                                rows and rows[0][1].strip(),
+                                f"no {language} text for {message['key']}: {source}",
+                            )
+                            self.assertEqual(
+                                NAMED_PLACEHOLDER.findall(source),
+                                NAMED_PLACEHOLDER.findall(rows[0][1]),
+                                f"placeholder mismatch in {language} for {message['key']}",
+                            )
+
+    def test_press_status_announcement_locales_match_contract(self):
+        locales = load(LOCALES)
+        constants = {}
+        for node in ast.parse(PRESS_STATUS_PAGES.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                try:
+                    constants[node.targets[0].id] = ast.literal_eval(node.value)
+                except ValueError:
+                    continue
+        self.assertEqual(list(constants["OPEN_LANGUAGES"]), locales["open_languages"])
+        self.assertEqual(constants["DEFAULT_LOCALE"], locales["default_locale"])
+        self.assertEqual(list(constants["LOCALE_ORDER"]), locales["notification_locale_order"])
+        months_table = constants["MONTHS"]
+        for language in locales["open_languages"]:
+            with self.subTest(language=language):
+                self.assertIn(language, months_table)
+                self.assertEqual(len(months_table[language]), 12)
+                self.assertTrue(all(isinstance(name, str) and name.strip() for name in months_table[language]))
 
     def test_file_does_not_hold_a_language_list(self):
         critical = load(CRITICAL)

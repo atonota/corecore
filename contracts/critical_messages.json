@@ -71,6 +71,45 @@
         {"surface": "keycloak", "theme": "email", "message_key": "emailVerificationSubject"},
         {"surface": "keycloak", "theme": "email", "message_key": "atVerifyIntro"}
       ]
+    },
+    {
+      "key": "status.outage_announcement",
+      "purpose": "Operations informs users that a service outage is under way, with the start date and time in the recipient's language and time zone.",
+      "used_in": [
+        {
+          "surface": "backend",
+          "app": "apps/press_tr/press_tr",
+          "template": "templates/announcements/outage.html",
+          "source": "Service outage: {service}",
+          "context": "press_tr.announcement"
+        }
+      ]
+    },
+    {
+      "key": "status.maintenance_announcement",
+      "purpose": "Operations informs users of a scheduled maintenance window, with the start and end dates and times in the recipient's language and time zone.",
+      "used_in": [
+        {
+          "surface": "backend",
+          "app": "apps/press_tr/press_tr",
+          "template": "templates/announcements/maintenance.html",
+          "source": "Scheduled maintenance: {service}",
+          "context": "press_tr.announcement"
+        }
+      ]
+    },
+    {
+      "key": "status.recovery_announcement",
+      "purpose": "Operations informs users that a service issue is resolved, with the resolution date and time in the recipient's language and time zone.",
+      "used_in": [
+        {
+          "surface": "backend",
+          "app": "apps/press_tr/press_tr",
+          "template": "templates/announcements/recovery.html",
+          "source": "Service restored: {service}",
+          "context": "press_tr.announcement"
+        }
+      ]
     }
   ]
 }
