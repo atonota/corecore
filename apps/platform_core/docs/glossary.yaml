@@ -315,3 +315,7 @@
   code: plt_country_review
   doctype: PLT Country Review
   definition_tr: Bu kayıt fatura ülkesi kart ülkesine uymayan satın almayı incelemeye ayırır.
+- term_tr: Yasal bekletme
+  code: plt_legal_hold
+  doctype: PLT Legal Hold
+  definition_tr: Bu kayıt bir kullanıcının kişisel kayıtlarının hukuki nedenle değişmemesini sağlar.

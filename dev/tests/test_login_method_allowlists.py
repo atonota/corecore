@@ -400,6 +400,9 @@ EXPECTED = {
     # They stay off the Website User list.
     "platform_core.api.region_catalogue.get_region_catalogue": ADMIN,
     "platform_core.api.region_catalogue.get_boundary_view": ADMIN,
+    # CC-P348 ended membership anonymization. A System Manager starts it by hand.
+    # It stays off the Website User list.
+    "platform_core.api.membership_retention.anonymize_ended_memberships": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

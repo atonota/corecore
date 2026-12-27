@@ -2272,6 +2272,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-P320). Checks read permission on the File record and its attached target record before reading stored bytes or calling the site's SignatureVerifier. Contract: contracts/platform_core-signature-verification.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.membership_retention.anonymize_ended_memberships",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P348 ended membership anonymization. A System Manager with write permission on PLT Organization Membership starts it by hand. The bench command anonymize-ended-memberships does the same. Contract: contracts/platform_core-membership-retention.openapi.yaml. No panel call."
     }
   ],
   "desk": [

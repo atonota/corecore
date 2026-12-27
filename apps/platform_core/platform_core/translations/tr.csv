@@ -2098,3 +2098,10 @@ Mismatched,Uyuşmayan,PLT Country Review
 Status,Durum,PLT Country Review
 Open,Açık,PLT Country Review
 Closed,Kapalı,PLT Country Review
+Ended On,Bitiş Zamanı,PLT Organization Membership
+"The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",Üyeliğin bittiği zaman. Bu alanı sistem yazar. Biten kaydın saklama süresi bu zamandan başlar (CC-P348).,PLT Organization Membership
+Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
+"The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",Saklama temizliğinin kaydı anonim yaptığı zaman. Bu alanı sistem yazar. Anonim kayıt değiştirilemez (CC-P348).,PLT Organization Membership
+An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
+The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
+No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention

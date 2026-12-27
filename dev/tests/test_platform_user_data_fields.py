@@ -44,6 +44,9 @@ LEFT_OUT = {
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
     "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
     "PLT Translation Job": "translation approval record; the person is only reviewer or approver",
+    "PLT Legal Hold": (
+        "CC-P348 legal hold; account deletion must not change it and its legal reason stays with the company"
+    ),
 }
 
 # Fields that must never reach a download file.
