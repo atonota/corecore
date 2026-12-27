@@ -106,12 +106,12 @@ def compare_countries(
 		else:
 			mismatched.append(side)
 	if mismatched:
-		result = MISMATCH
+		verdict = MISMATCH
 	elif cross_border:
-		result = EU_CROSS_BORDER
+		verdict = EU_CROSS_BORDER
 	else:
-		result = MATCH
-	return CountryCheck(result, billing, card, usage, tuple(mismatched))
+		verdict = MATCH
+	return CountryCheck(verdict, billing, card, usage, tuple(mismatched))
 
 
 def card_country_from_answer(payment_answer: Mapping[str, Any] | None) -> str | None:
