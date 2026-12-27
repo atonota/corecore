@@ -24,7 +24,8 @@
     ],
     "platform_core.access": [
       "platform_core.identity",
-      "platform_core.idempotency"
+      "platform_core.idempotency",
+      "platform_core.privacy"
     ],
     "platform_core.mobile": [
       "platform_core.identity",

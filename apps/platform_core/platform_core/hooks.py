@@ -370,6 +370,8 @@ website_user_allowed_methods = [
 	# CC-P228: the panel's audit records and their CSV export. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_audit_records",
 	"platform_core.api.access.export_audit_records",
+	# CC-P361: the operator's access audit report. The endpoint refuses everyone but an approved support operator.
+	"platform_core.api.access.list_operator_audit_records",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",

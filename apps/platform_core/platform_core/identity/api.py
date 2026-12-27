@@ -234,6 +234,18 @@ def open_support_record(
 		_deny_support_access()
 
 
+def support_approval_id(*, doctype: str, record_name: str) -> str | None:
+	"""The ID of the signed-in operator's active approval that covers `(doctype, record_name)`.
+
+	None when the caller is not an eligible support operator of this site, or when no active approval
+	of this institution and this site names the record. Used by reports opened to the operator (CC-P361).
+	"""
+	try:
+		return support_access_service().require_approval(doctype=doctype, record_name=record_name).approval_id
+	except support_access.SupportAccessDeniedError:
+		return None
+
+
 def support_record_allowed(doc: object, ptype: str | None = None, user: str | None = None) -> bool:
 	"""True only when support operator `user` holds an active institution approval to read `doc`."""
 	if ptype not in SUPPORT_READ_PTYPES:
