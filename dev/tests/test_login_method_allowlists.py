@@ -307,6 +307,8 @@ EXPECTED = {
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,
+    # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
+    "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,
     "platform_core.api.reports.download_pdf": PANEL,
     # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record

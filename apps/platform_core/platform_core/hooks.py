@@ -269,6 +269,8 @@ website_user_allowed_methods = [
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
 	"platform_core.api.support.update_ticket",
+	# CC-P354: a panel account uploads a file. Only a clean virus scan saves it (G-48).
+	"platform_core.api.panel_upload.upload_scanned_file",
 	# CC-P246: the report run asks the GuardedReport gate. The PDF checks the record and the print format.
 	"platform_core.api.reports.run_report",
 	"platform_core.api.reports.download_pdf",

@@ -32,6 +32,7 @@ LEFT_OUT = {
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
+    "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
 }
 
 # Fields that must never reach a download file.
