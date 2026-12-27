@@ -1,0 +1,6 @@
+{
+	"note": "Sample quiet hours (CC-P308). Legal counsel sets the real hours. Times are local wall times. A start later than the end crosses midnight.",
+	"countries": {
+		"TR": {"start": "21:00", "end": "08:00"}
+	}
+}
