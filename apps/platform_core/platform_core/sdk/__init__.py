@@ -666,4 +666,20 @@ def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> d
 	return outcome.to_dict()
 
 
+from platform_core.sdk.name_match import (  # noqa: E402,F401
+	IcaoNameMatchKey,
+	MissingTransliterationProviderError,
+	NameMatchError,
+	NameMatchKey,
+	NamePhoneticIndex,
+	NameVariationDictionary,
+	ScriptTransliterationProvider,
+	SiteNameVariationDictionary,
+	SiteScriptTransliterationProvider,
+	StaticNameVariationDictionary,
+	UnsupportedScriptError,
+	icao_mrz,
+	name_match_key,
+	site_name_match_key,
+)
 from platform_core.sdk.work_calendar import add_business_days, is_business_day  # noqa: E402,F401
