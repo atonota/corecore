@@ -3082,6 +3082,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.closed_language.retire_language",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/closed_language.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.commercial_consent.sync_commercial_consents",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/commercial_consent.py",

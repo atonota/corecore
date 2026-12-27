@@ -164,6 +164,27 @@ def import_work_calendar(context, country, year):
 	)
 
 
+@COMMAND_OUTPUT.bind_command
+@click.command("retire-language")
+@click.option("--language", required=True, help="Closed language code, for example de.")
+@click.option("--confirm", is_flag=True, help="Move the matching users and record each change.")
+@pass_context
+@COMMAND_OUTPUT.wrap
+def retire_language(context, language, confirm):
+	"""Report users of a closed language on one site. Use --confirm to migrate them."""
+	from platform_core.closed_language import retire_language as run_retirement
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = run_retirement(language, confirm=confirm)
+		if report["moved"]:
+			frappe.db.commit()
+	finally:
+		frappe.destroy()
+	COMMAND_OUTPUT.write_json(report)
+
+
 commands = [
 	export_organization_memberships,
 	deliver_audit_events,
@@ -171,4 +192,5 @@ commands = [
 	sync_commercial_consents,
 	count_unnormalized_text,
 	import_work_calendar,
+	retire_language,
 ]
