@@ -70,6 +70,7 @@ class TestAppModules(TestCase):
 							"tools": [{"name": "sample_list"}],
 						},
 					],
+					"closed_apps": [],
 				},
 			)
 

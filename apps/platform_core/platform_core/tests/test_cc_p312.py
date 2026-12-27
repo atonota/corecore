@@ -116,6 +116,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			get_component_help=None,
 			get_field_help=None,
 			get_help_coverage=None,
+			get_release_notes=None,
 			get_route_help=None,
 		),
 	}
