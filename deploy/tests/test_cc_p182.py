@@ -161,10 +161,15 @@ class CcP182IdentityBackupEncryption(unittest.TestCase):
         backup = self.backup()
 
         names = sorted(path.name for path in backup.iterdir())
-        self.assertEqual(names, ["SHA256SUMS", "identity-sync.sqlite3.gpg", "keycloak.dump.gpg", "release-id"])
+        self.assertEqual(names, ["SHA256SUMS", "created-at", "identity-sync.sqlite3.gpg", "keycloak.dump.gpg", "release-id"])
         offsite = self.offsite / "bucket" / "prod" / backup.name
         self.assertEqual(sorted(path.name for path in offsite.iterdir()), names)
-        self.assertEqual(self.rclone_log.read_text().split()[0::4], ["copy", "check"])
+        # The encrypted deletion ledger goes after the backup, to its own folder (CC-P187).
+        calls = [line.split()[0] for line in self.rclone_log.read_text().splitlines()]
+        self.assertEqual(calls, ["copy", "check", "copy", "check"])
+        ledger = sorted(path.name for path in (self.offsite / "bucket" / "prod" / "deletion-ledger").iterdir())
+        cipher = f"{backup.name}-deletion-ledger.jsonl.gpg"
+        self.assertEqual(ledger, [cipher, f"{cipher}.sha256"])
         # The data that went offsite opens only with the trial key and holds the identity data.
         for name, plain in (("keycloak.dump.gpg", KEYCLOAK_DATA), ("identity-sync.sqlite3.gpg", SYNC_DATA)):
             opened = self.gpg("--decrypt", str(offsite / name))
@@ -172,7 +177,7 @@ class CcP182IdentityBackupEncryption(unittest.TestCase):
             self.assertEqual(opened.stdout, plain.decode())
         # SHA256SUMS lists the encrypted files, and they pass the check.
         listed = sorted(line.split()[1] for line in (backup / "SHA256SUMS").read_text().splitlines())
-        self.assertEqual(listed, ["./identity-sync.sqlite3.gpg", "./keycloak.dump.gpg", "./release-id"])
+        self.assertEqual(listed, ["./created-at", "./identity-sync.sqlite3.gpg", "./keycloak.dump.gpg", "./release-id"])
         for line in (offsite / "SHA256SUMS").read_text().splitlines():
             digest, name = line.split()
             self.assertEqual(hashlib.sha256((offsite / name).read_bytes()).hexdigest(), digest, name)
