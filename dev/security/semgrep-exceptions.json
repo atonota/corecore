@@ -62,8 +62,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "bf8c8b8591fb8434f53545752468d8aa9452c125188182fbb55d7af4f02e9b8c",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
+  "sha256": "ad43fd3d31dd9eb1d7822d989b91035da4b2e24d87c9b2c9be7d59406fe6cca7",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. Bu özet insan onayını bekler.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -507,8 +507,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "30e13548632a745a84fdd15bab229f1e8eb462c397fa98f34455648c34f5b042",
-      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal.",
+      "sha256": "1e498462817ab28addab6b44987d094d3fbf99408fce88a41ee62d7a63d914c5",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. İstisna eklenmedi, satırlar değişmedi. Bu özet insan onayını bekler.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
