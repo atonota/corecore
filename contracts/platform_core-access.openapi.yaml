@@ -1717,6 +1717,22 @@ paths:
           description: Guest request, cross-site request, unauthorized public upload or missing permission on the target record.
         "417":
           description: Invalid file name, chunk count or total byte size.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.start_file_upload`: the default company limit is 120 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.upload_file_chunk:
     post:
@@ -1782,6 +1798,22 @@ paths:
           description: Guest request, upload belongs to another company site or user, or target record access was lost.
         "417":
           description: Invalid chunk index, malformed chunk payload, byte size overflow or the upload has expired.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.upload_file_chunk`: the default company limit is 2400 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.get_file_upload_status:
     get:
@@ -1818,6 +1850,22 @@ paths:
           description: Guest request, unknown upload identifier, foreign company site or unauthorized user.
         "417":
           description: The upload has expired.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.get_file_upload_status`: the default company limit is 600 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.complete_file_upload:
     post:
@@ -1859,6 +1907,22 @@ paths:
           description: Guest request, upload belongs to another company site or user, or target record access was lost.
         "417":
           description: One or more chunks are still missing, total byte length mismatches, content type check failed or the upload has expired.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.complete_file_upload`: the default company limit is 120 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.purge_expired_file_uploads:
     post:
