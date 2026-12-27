@@ -6,6 +6,9 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, grapheme_truncate
+
+from platform_core.sdk.person_name import PersonName as PersonName
 
 @dataclass(frozen=True, slots=True)
 class Extension:
@@ -297,7 +300,12 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		raise PermissionError("Field is closed to option suggestions")
 	if keys == {"field", "text"}:
 		text = reply["text"]
-		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
+		if (
+			not isinstance(text, str)
+			or not text.strip()
+			or len(text) > 32_768
+			or grapheme_length(text) > 4096
+		):
 			raise ValueError("Geçersiz metin")
 		fieldname = reply["field"]
 		_check_text_field(doc, fieldname)
@@ -666,4 +674,20 @@ def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> d
 	return outcome.to_dict()
 
 
+from platform_core.sdk.name_match import (  # noqa: E402,F401
+	IcaoNameMatchKey,
+	MissingTransliterationProviderError,
+	NameMatchError,
+	NameMatchKey,
+	NamePhoneticIndex,
+	NameVariationDictionary,
+	ScriptTransliterationProvider,
+	SiteNameVariationDictionary,
+	SiteScriptTransliterationProvider,
+	StaticNameVariationDictionary,
+	UnsupportedScriptError,
+	icao_mrz,
+	name_match_key,
+	site_name_match_key,
+)
 from platform_core.sdk.work_calendar import add_business_days, is_business_day  # noqa: E402,F401

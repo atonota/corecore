@@ -35,7 +35,7 @@ from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
 from platform_core.shell.session_locale import (
 	IdentityViewMasker,
 	decimal_separator_for_region,
-	user_region,
+	user_language_region,
 )
 
 MAX_ROWS = 5000
@@ -205,7 +205,7 @@ def export_list(
 	region_reader: Callable[[str], str | None] | None = None,
 ) -> None:
 	"""Put the CSV file of the readable rows into the Frappe response."""
-	layout = csv_layout(query, (user_region if region_reader is None else region_reader)(user))
+	layout = csv_layout(query, (user_language_region if region_reader is None else region_reader)(user))
 	schema = get_doctype(
 		query.doctype,
 		user,

@@ -9,6 +9,9 @@
   "reseller_tenant",
   "customer_name",
   "contact_email",
+  "market",
+  "data_region",
+  "data_provider",
   "status",
   "requested_by",
   "approved_by",
@@ -43,6 +46,31 @@
    "length": 140,
    "options": "Email",
    "reqd": 1
+  },
+  {
+   "description": "Two letter country code of the customer's market. The endpoint fills it from the request.",
+   "fieldname": "market",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Market",
+   "length": 2,
+   "read_only": 1
+  },
+  {
+   "description": "Code of the data region where the tenant's data is stored, for example aws:eu-central-1. The server chooses it from config/data_regions.json.",
+   "fieldname": "data_region",
+   "fieldtype": "Data",
+   "label": "Data Region",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "description": "Server provider of the data region: hetzner or aws.",
+   "fieldname": "data_provider",
+   "fieldtype": "Data",
+   "label": "Data Provider",
+   "length": 32,
+   "read_only": 1
   },
   {
    "default": "Pending",
@@ -81,7 +109,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 18:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reseller",
  "name": "PLT Reseller Customer Request",

@@ -463,7 +463,7 @@ def read_list(
 	if query.limit_start == 0 and not rows and (bool(trimmed_search) or has_list_search_filter(conditions)):
 		default_list_search_tracker().record_zero_result(user=user)
 	if text_fields and rows:
-		language = session_locale._language(user)[0]
+		language = session_locale.resolve_locale_chain(user, site=frappe).language_tag
 		for field, direction in reversed(explicit):
 
 			def sort_key(row, field=field):

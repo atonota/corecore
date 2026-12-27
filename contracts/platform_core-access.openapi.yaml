@@ -154,6 +154,51 @@ paths:
         "401": {$ref: '#/components/responses/SessionExpired'}
         "403": {description: Manager permission required.}
         "404": {description: Unknown key on this site.}
+  /platform_core.activity_feed.list_events:
+    get:
+      tags: [explanation]
+      operationId: listActivityEvents
+      summary: Read up to 100 events for one permitted record, newest first.
+      description: The session language selects the message. Missing translations use English.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: reference_doctype
+          in: query
+          required: true
+          schema: {type: string, maxLength: 140}
+        - name: reference_name
+          in: query
+          required: true
+          schema: {type: string, maxLength: 140}
+        - name: start
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        "200":
+          description: Events from this site only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [event_code, message, recorded_at]
+                      properties:
+                        event_code: {type: string}
+                        message: {type: string}
+                        recorded_at: {type: string}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The session cannot read this record.
+        "404":
+          description: The record does not exist.
   /platform_core.api.access.explain_permission:
     get:
       tags: [explanation]
@@ -1717,6 +1762,22 @@ paths:
           description: Guest request, cross-site request, unauthorized public upload or missing permission on the target record.
         "417":
           description: Invalid file name, chunk count or total byte size.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.start_file_upload`: the default company limit is 120 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.upload_file_chunk:
     post:
@@ -1782,6 +1843,22 @@ paths:
           description: Guest request, upload belongs to another company site or user, or target record access was lost.
         "417":
           description: Invalid chunk index, malformed chunk payload, byte size overflow or the upload has expired.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.upload_file_chunk`: the default company limit is 2400 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.get_file_upload_status:
     get:
@@ -1818,6 +1895,22 @@ paths:
           description: Guest request, unknown upload identifier, foreign company site or unauthorized user.
         "417":
           description: The upload has expired.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.get_file_upload_status`: the default company limit is 600 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.complete_file_upload:
     post:
@@ -1859,6 +1952,22 @@ paths:
           description: Guest request, upload belongs to another company site or user, or target record access was lost.
         "417":
           description: One or more chunks are still missing, total byte length mismatches, content type check failed or the upload has expired.
+        "429":
+          description: |
+            Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+            CC-P199 adds a company limit that all users of the company share.
+            `platform_core.api.file_upload.complete_file_upload`: the default company limit is 120 requests per 60 seconds.
+            The counter key is the company site that the site guard verified, never a client field.
+            Each company has its own counter, so one company never uses up another company's share.
+            site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+            Otherwise `company_request_limit` may change every company limit at once.
+            A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+          headers:
+            Retry-After:
+              description: Seconds until the company may send again.
+              schema:
+                type: integer
+                minimum: 1
 
   /platform_core.api.file_upload.purge_expired_file_uploads:
     post:
@@ -1888,6 +1997,66 @@ paths:
           $ref: "#/components/responses/SessionExpired"
         "403":
           description: Guest request, cross-site request or caller without the “System Manager” role.
+
+  /platform_core.api.panel_upload.upload_scanned_file:
+    post:
+      operationId: uploadScannedFile
+      summary: Save one panel upload only after the virus scanner reports it clean (CC-P354).
+      description: |
+        A signed-in panel account (Website User) or desk user sends one file. The server runs the same
+        access, size and content type checks as every other upload. The bytes then wait in a quarantine
+        folder outside every download path, and no `File` record exists while the scan runs, so nobody
+        can download the file. The site's virus scanner (a ClamAV daemon, `INSTREAM` over TCP) reads the
+        held file. Only a clean answer saves the `File` record. An infected file is deleted and one
+        `PLT Upload Incident` record is opened for the System Manager. When no scanner is configured,
+        the scanner cannot be reached, does not answer within `upload_scanner_timeout` seconds or gives
+        an unknown answer, the file is deleted and the upload is refused with 503.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The file to scan and save.
+                is_private:
+                  type: integer
+                  enum: [0, 1]
+                  default: 1
+                  description: 1 saves a private file. Only a System Manager may send 0.
+                attached_to_doctype:
+                  type: string
+                  description: Document type of the record that receives the file. Send it together with `attached_to_name`.
+                attached_to_name:
+                  type: string
+                  description: Name of the record that receives the file. The caller needs read and write access to it.
+      responses:
+        "200":
+          description: The scanner reported the file clean and the `File` record was saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/CompletedResumableUpload"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request, cross-site request, public file by a non System Manager or no write access to the target record.
+        "417":
+          description: Missing file, invalid file name, size outside the limit or content that does not match the file type.
+        "422":
+          description: The scanner found a virus. The file was deleted and a `PLT Upload Incident` record was opened.
+        "503":
+          description: No scanner is configured, or the scanner did not answer. The file was deleted and not saved.
 
 x-replaced-endpoints:
   description: |

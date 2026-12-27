@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: platform_core reseller customers
-  version: 0.1.0
-  summary: Endpoints for the customer list, the customer site status and new customer requests.
+  title: platform_core reseller customers and commissions
+  version: 0.2.0
+  summary: Endpoints for the customer list, customer site status, new customer requests and reseller commissions.
   description: |
-    This contract describes the endpoints of the `platform_core.reseller` module (G-169, G-170).
+    This contract describes the endpoints of the `platform_core.reseller` module (G-169, G-170, CC-P340).
 
     A reseller sells the platform to customers. A tenant is its own Frappe site.
     The reseller tenant of a call is always the site that serves it. The request body cannot change it.
@@ -15,16 +15,27 @@ info:
     endpoint: `/api/v2/document/PLT Reseller Customer Link`. A reseller role gets 403 there.
 
     A reseller never reads the business data of a customer tenant. For example a leave record
-    request is refused. The endpoints return the link fields only.
-    No endpoint carries a price, a discount or a commission rate. These terms stay with the project owner.
+    request is refused. The customer endpoints return the link fields only.
+
+    On 26 December 2026 the project owner decided that resellers may sell the platform with an
+    initial commission rate of 20%. Commission rates are never hardcoded in source code; they are
+    stored in dated “PLT Reseller Commission Rate” records, starting with `20.00` effective
+    `2026-12-26`. For every paid invoice of a linked customer, one immutable “PLT Reseller
+    Commission Entry” row is written from the tax-exclusive net amount using the commission rate in
+    effect on the payment date. Changing the rate later leaves earlier commission entries at their
+    original frozen rate. When a paid invoice is refunded, a reversal commission entry claws back
+    the commission at the invoice's original frozen rate. No endpoint carries a customer plan price
+    or a reseller discount, and sending real payouts to resellers is out of scope.
 
     Roles:
 
-    - “Reseller Admin” calls `list_customers`, `customer_status` and `request_customer`.
-    - “Reseller Assistant” calls `list_customers` and `customer_status`. It only reads.
-    - “Platform Operator” calls `approve_customer_request`. It works in Desk.
+    - “Reseller Admin” calls `list_customers`, `customer_status`, `request_customer` and `list_commissions`.
+    - “Reseller Assistant” calls `list_customers` and `customer_status`. It only reads customer links.
+    - “Platform Operator” calls `approve_customer_request`, `set_commission_rate`,
+      `record_paid_invoice` and `record_invoice_refund`. It works in Desk.
 
-    The three reseller endpoints are on the shell's Website User allow-list (`website_user_allowed_methods`).
+    The four reseller endpoints (`list_customers`, `customer_status`, `request_customer` and
+    `list_commissions`) are on the shell's Website User allow-list (`website_user_allowed_methods`).
 
     Identity: the Frappe session cookie. A POST request needs the `X-Frappe-CSRF-Token` header.
     A guest without a session receives 403. A missing or expired session referenced by a cookie
@@ -40,6 +51,8 @@ tags:
     description: Read-only endpoints for the reseller roles.
   - name: requests
     description: New customer requests and their approval.
+  - name: commissions
+    description: Reseller commission ledger listing and operator billing events.
 paths:
   /platform_core.api.reseller.list_customers:
     get:
@@ -153,6 +166,13 @@ paths:
         The request belongs to the serving site. A `reseller_tenant` value in the body is ignored.
         The request does not create a site. A Platform Operator approves it later.
 
+        With `market`, the server first chooses the tenant's data region (CC-P339). The list is
+        `apps/platform_core/platform_core/config/data_regions.json`. It holds Hetzner and AWS regions.
+        Each region lists the markets it may serve. A region in the market's own country comes first.
+        When no region may serve the market, the request is not stored and the response is 422.
+        Russia (`RU`) has no region, so a Russian tenant is refused this way.
+        Without `market`, the request is stored without a data region, as before.
+
         Only “Reseller Admin” can call it. “Reseller Assistant” and every other role get 403.
       security:
         - frappeSession: []
@@ -174,11 +194,20 @@ paths:
                   format: email
                   maxLength: 140
                   description: E-mail address of the contact person at the customer.
+                market:
+                  type: string
+                  pattern: "^[A-Za-z]{2}$"
+                  description: Two letter country code of the customer's market, for example `DE`. Optional.
             examples:
               newCustomer:
                 value:
                   customer_name: Yeni Örnek Müşteri
                   contact_email: yeni.musteri@example.test
+              germanCustomer:
+                value:
+                  customer_name: Örnek Alman Müşteri
+                  contact_email: alman.musteri@example.test
+                  market: DE
       responses:
         "200":
           description: The request was opened.
@@ -193,12 +222,48 @@ paths:
                 pending:
                   value:
                     message: {name: 8f3a2c1b7d, status: Pending}
+                placed:
+                  value:
+                    message:
+                      name: 8f3a2c1b7d
+                      status: Pending
+                      market: DE
+                      data_region: hetzner:fsn1
+                      data_zone: EU
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
           description: A guest request, or the caller does not hold “Reseller Admin”.
         "417":
           description: The customer name is empty or too long, or the e-mail address is not valid.
+        "422":
+          description: |
+            No data region may serve the market. The request was not stored.
+            `exc_type` is `DataRegionUnavailableError`. `data_region_error` carries `code`, `market` and `message`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exc_type, data_region_error]
+                properties:
+                  exc_type: {type: string, enum: [DataRegionUnavailableError]}
+                  data_region_error:
+                    type: object
+                    required: [code, market, message]
+                    properties:
+                      code: {type: string, enum: [DataRegionUnavailableError]}
+                      market: {type: string, nullable: true, description: The market code of the request.}
+                      message: {type: string, description: The data location warning shown to the user.}
+              examples:
+                russia:
+                  value:
+                    exc_type: DataRegionUnavailableError
+                    data_region_error:
+                      code: DataRegionUnavailableError
+                      market: RU
+                      message: There is no data region for market RU. The registration was stopped. The tenant's data may not be stored outside the allowed regions.
+        "503":
+          description: The data region list is not valid. `exc_type` is `DataRegionSettingError`. Nothing was stored.
 
   /platform_core.api.reseller.approve_customer_request:
     post:
@@ -247,6 +312,269 @@ paths:
           description: The request does not exist.
         "417":
           description: The request is not pending. For example it was approved before.
+
+  /platform_core.api.reseller.list_commissions:
+    get:
+      tags: [commissions]
+      operationId: listResellerCommissions
+      summary: Returns the commission ledger entries of the serving reseller tenant.
+      description: |
+        The list holds only the commission entries (`Earned` and `Reversal`) belonging to the
+        serving reseller site. Another reseller's entries are never returned, and any
+        `reseller_tenant` parameter is ignored. The endpoint does not change records.
+
+        Entries are sorted chronologically. Each entry carries the frozen `commission_rate` and
+        `commission_amount` recorded when the invoice was paid or refunded, so a later rate change
+        never alters earlier entries.
+
+        The server pages the list (G-150). One response holds at most `page_length` entries.
+
+        Only “Reseller Admin” can call it. “Reseller Assistant” and every other role get 403.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: start
+          in: query
+          required: false
+          description: Number of commission entries to skip. The first page starts at 0.
+          schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+        - name: page_length
+          in: query
+          required: false
+          description: Largest number of commission entries in the response.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 100}
+      responses:
+        "200":
+          description: Commission ledger entries of the serving reseller tenant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: array
+                    items: {$ref: "#/components/schemas/CommissionEntry"}
+              examples:
+                earnedAndReversed:
+                  summary: A paid 1000 TRY tax-exclusive invoice earning 200 TRY at 20 percent.
+                  value:
+                    message:
+                      - entry_id: 9b1f4c2e8a
+                        customer_tenant: musteri-a.example.test
+                        invoice_number: INV-2026-0001
+                        entry_type: Earned
+                        currency: TRY
+                        net_amount: "1000.00"
+                        commission_rate: "20.00"
+                        commission_amount: "200.00"
+                        occurred_on: "2026-12-26"
+        "400":
+          description: "`start` or `page_length` is not a whole number in its range."
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller does not hold “Reseller Admin”.
+
+  /platform_core.api.reseller.set_commission_rate:
+    post:
+      tags: [commissions]
+      operationId: setResellerCommissionRate
+      summary: Records a dated reseller commission percentage setting.
+      description: |
+        Inserts a new dated “PLT Reseller Commission Rate” record. Newly paid customer invoices on
+        or after `effective_from` use the latest applicable rate. Existing commission entries stay
+        frozen at their original rate.
+
+        Only “Platform Operator” can call it. Every reseller role gets 403.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commission_rate]
+              properties:
+                commission_rate:
+                  type: string
+                  description: Commission percentage between 0.00 and 100.00 as decimal text.
+                effective_from:
+                  type: string
+                  format: date
+                  description: ISO-8601 start date (`YYYY-MM-DD`). Defaults to today when omitted.
+                decision_note:
+                  type: string
+                  maxLength: 280
+                  description: Optional reference note for the rate decision.
+            examples:
+              raiseToTwentyFive:
+                value:
+                  commission_rate: "25.00"
+                  effective_from: "2026-12-27"
+                  decision_note: "Rate updated to 25 percent."
+      responses:
+        "200":
+          description: The dated commission rate setting was recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/CommissionRate"}
+              examples:
+                savedRate:
+                  value:
+                    message:
+                      name: 4d7a1e9c2b
+                      effective_from: "2026-12-27"
+                      commission_rate: "25.00"
+                      decision_note: "Rate updated to 25 percent."
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller does not hold “Platform Operator”.
+        "417":
+          description: The commission rate or effective date is not valid.
+
+  /platform_core.api.reseller.record_paid_invoice:
+    post:
+      tags: [commissions]
+      operationId: recordResellerPaidInvoice
+      summary: Records earned reseller commission for a linked customer's paid invoice.
+      description: |
+        Resolves the reseller linked to `customer_tenant` in “PLT Reseller Customer Link”. When the
+        customer belongs to a reseller, reads the active dated rate from “PLT Reseller Commission
+        Rate” for `paid_on` and writes one immutable `Earned` entry calculated on the tax-exclusive
+        `net_amount`. When the customer is not linked to any reseller, returns `null` and writes no
+        entry.
+
+        Only “Platform Operator” can call it. Every reseller role gets 403.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_tenant, invoice_number, net_amount]
+              properties:
+                customer_tenant:
+                  type: string
+                  maxLength: 140
+                  description: Site name of the customer tenant that paid the invoice.
+                invoice_number:
+                  type: string
+                  maxLength: 140
+                  description: Unique identifier of the paid customer invoice.
+                net_amount:
+                  type: string
+                  description: Tax-exclusive invoice net amount above zero as decimal text.
+                currency:
+                  type: string
+                  default: TRY
+                  minLength: 3
+                  maxLength: 3
+                  description: Three-letter uppercase ISO-4217 currency code.
+                paid_on:
+                  type: string
+                  format: date
+                  description: ISO-8601 payment date (`YYYY-MM-DD`). Defaults to today when omitted.
+                payment_reference:
+                  type: string
+                  maxLength: 140
+                  description: Optional payment transaction identifier.
+            examples:
+              paidThousandTry:
+                value:
+                  customer_tenant: musteri-a.example.test
+                  invoice_number: INV-2026-0001
+                  net_amount: "1000.00"
+                  currency: TRY
+                  paid_on: "2026-12-26"
+      responses:
+        "200":
+          description: The earned commission entry, or `null` when the customer has no reseller link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    anyOf:
+                      - $ref: "#/components/schemas/CommissionEntry"
+                      - type: "null"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller does not hold “Platform Operator”.
+        "417":
+          description: Input fields are invalid, no rate applies to `paid_on`, or `invoice_number` conflicts.
+
+  /platform_core.api.reseller.record_invoice_refund:
+    post:
+      tags: [commissions]
+      operationId: recordResellerInvoiceRefund
+      summary: Claws back earned reseller commission for a refunded customer invoice.
+      description: |
+        Writes one immutable `Reversal` commission entry for `invoice_number` using the frozen
+        `commission_rate` of the original `Earned` entry. When `net_amount` is omitted, reverses
+        the entire remaining unreversed net amount and commission of that invoice.
+
+        Only “Platform Operator” can call it. Every reseller role gets 403.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_number]
+              properties:
+                invoice_number:
+                  type: string
+                  maxLength: 140
+                  description: Identifier of the previously paid customer invoice.
+                refund_reference:
+                  type: string
+                  maxLength: 140
+                  description: Optional unique identifier of the refund document for idempotency.
+                refunded_on:
+                  type: string
+                  format: date
+                  description: ISO-8601 refund date (`YYYY-MM-DD`). Defaults to today when omitted.
+                net_amount:
+                  type: [string, "null"]
+                  description: Optional partial refunded tax-exclusive net amount; omit for a full refund.
+            examples:
+              fullRefund:
+                value:
+                  invoice_number: INV-2026-0001
+                  refund_reference: CRN-2026-0001
+                  refunded_on: "2026-12-27"
+      responses:
+        "200":
+          description: The reversal commission entry was recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/CommissionEntry"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller does not hold “Platform Operator”.
+        "404":
+          description: No earned reseller commission entry exists for `invoice_number`.
+        "417":
+          description: Refund parameters are invalid or exceed the remaining earned commission.
 
 components:
   responses:
@@ -302,3 +630,77 @@ components:
           type: string
           enum: [Pending, Approved]
           description: Status of the request.
+        market:
+          type: string
+          description: Market of the request. Only when the request sent a market.
+        data_region:
+          type: string
+          description: Code of the chosen data region, for example `hetzner:fsn1`. Only when the request sent a market.
+        data_zone:
+          type: string
+          description: Zone of the chosen data region, for example `EU`. Only when the request sent a market.
+    CommissionRate:
+      type: object
+      required: [name, effective_from, commission_rate, decision_note]
+      description: One dated reseller commission rate setting record.
+      properties:
+        name:
+          type: string
+          description: Name of the “PLT Reseller Commission Rate” record.
+        effective_from:
+          type: string
+          format: date
+          description: ISO-8601 date (`YYYY-MM-DD`) from which this commission rate takes effect.
+        commission_rate:
+          type: string
+          description: Commission percentage as two-decimal text, for example `"20.00"`.
+        decision_note:
+          type: [string, "null"]
+          description: Optional reference note for the rate decision.
+    CommissionEntry:
+      type: object
+      required:
+        - entry_id
+        - customer_tenant
+        - invoice_number
+        - entry_type
+        - currency
+        - net_amount
+        - commission_rate
+        - commission_amount
+        - occurred_on
+      description: |
+        One immutable commission ledger row belonging to the reseller. Carries no business data of
+        the customer tenant.
+      properties:
+        entry_id:
+          type: string
+          description: Name of the “PLT Reseller Commission Entry” record.
+        customer_tenant:
+          type: string
+          description: Site name of the linked customer tenant.
+        invoice_number:
+          type: string
+          description: Identifier of the customer invoice.
+        entry_type:
+          type: string
+          enum: [Earned, Reversal]
+          description: "`Earned` for a paid invoice; `Reversal` for a refunded invoice clawback."
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: Three-letter uppercase ISO-4217 currency code.
+        net_amount:
+          type: string
+          description: Signed tax-exclusive net amount as two-decimal text, for example `"1000.00"` or `"-1000.00"`.
+        commission_rate:
+          type: string
+          description: Frozen commission percentage applied to this entry as two-decimal text, for example `"20.00"`.
+        commission_amount:
+          type: string
+          description: Signed earned or clawed-back commission as two-decimal text, for example `"200.00"` or `"-200.00"`.
+        occurred_on:
+          type: string
+          format: date
+          description: ISO-8601 date (`YYYY-MM-DD`) of the payment or refund.

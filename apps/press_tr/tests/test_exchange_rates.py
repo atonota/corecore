@@ -351,8 +351,8 @@ class RateCheckTest(RateCase):
 
 
 class SafetyTest(RateCase):
-	def test_only_two_fixed_addresses_are_called(self):
-		self.assertEqual(self.rates.SOURCE_URLS, {"TCMB": TCMB, "ECB": ECB})
+	def test_only_three_fixed_addresses_are_called(self):
+		self.assertEqual(self.rates.SOURCE_URLS, {"TCMB": TCMB, "ECB": ECB, "CBR": "https://www.cbr.ru/scripts/XML_daily.asp"})
 		with self.assertRaises(ValueError):
 			self.rates.download("https://example.test/today.xml")
 		self.assertEqual(self.requests.calls, [])
@@ -494,7 +494,9 @@ class RateRecordTest(unittest.TestCase):
 
 	def test_issued_invoice_keeps_its_rate(self):
 		(hooks,) = load(self, FakeFrappe(self), "press_tr.hooks")
-		self.assertEqual(hooks.doc_events["Invoice"]["validate"], "press_tr.exchange_rates.set_invoice_rate")
+		self.assertEqual(
+			hooks.doc_events["Invoice"]["validate"][0], "press_tr.exchange_rates.set_invoice_rate"
+		)
 
 
 if __name__ == "__main__":

@@ -5,8 +5,12 @@
 The rule is in contracts/locale-and-notifications.md, section 3 (AJA-1776):
 
 1. The recipient's own language (`User.language`).
-2. The tenant language (`System Settings.language`) when the recipient has none.
-3. en-GB when both are empty (Decision 44).
+2. The department language from the `locale_layer_resolvers` hook (CC-P268).
+3. The tenant language (`System Settings.language`).
+4. The system language (`default_language` in the site configuration).
+5. en-GB when all are empty (Decision 44).
+
+`platform_core.locale_chain.resolve_locale_chain` applies this order for labels too.
 
 A value counts only when its language is open. For example `de` is skipped.
 The sender's language never chooses the email language.
@@ -16,19 +20,36 @@ recipient give a fixed Message-Id. When the Email Queue already holds that Messa
 """
 
 import hashlib
+import inspect
+import html
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
-import frappe
+try:
+	import frappe
+except ModuleNotFoundError:  # Stand-in unit tests may import choose_locale without a bench.
+	frappe = None  # type: ignore[assignment]
 
+from platform_core.locale_chain import resolve_locale_chain
+from platform_core.quiet_hours import (
+	COMMERCIAL,
+	QUIET_HOURS_REASON,
+	TRANSACTIONAL,
+	QuietHoursGuard,
+	require_message_class,
+)
 from platform_core.text_direction import with_root_direction
+
+from platform_core.sdk.message_format import format_message
+
+from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_truncate
 
 # Copy of contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
 OPEN_LANGUAGES = ("en", "tr")
 DEFAULT_LOCALE = "en-GB"
-LOCALE_ORDER = ("recipient", "tenant", "default")
+LOCALE_ORDER = ("recipient", "department", "tenant", "system", "default")
 
 MONTHS = {
 	"en": (
@@ -49,10 +70,25 @@ TASK_ASSIGNED = {
 	"subject": "New task: {title}",
 	"message": "You have a new task: {title}. Due date: {due_date}.",
 }
+# ICU MessageFormat texts (CC-P259). `count` picks the plural form. `titles` is a list.
+# `assigner_gender` may be empty: then, and on gender-neutral sites, the `other` form is used.
+TASKS_ASSIGNED = {
+	"subject": "{count, plural, one {# new task} other {# new tasks}}",
+	"message": (
+		"{assigner} gave you {count, plural, one {# task} other {# tasks}}: {titles}."
+		" {assigner_gender, select, female {She waits for your answer.} male {He waits for your answer.}"
+		" other {They wait for your answer.}}"
+	),
+}
+# Site config key. When it is true, every select message uses its `other` form.
+GENDER_NEUTRAL_KEY = "gender_neutral_language"
 
 IN_APP_CHANNEL = "in_app"
 EMAIL_CHANNEL = "email"
-CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL)
+WEB_PUSH_CHANNEL = "web_push"
+CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL, WEB_PUSH_CHANNEL)
+MAX_SUBJECT_LENGTH = 140
+MAX_PREVIEW_LENGTH = 200
 
 SHORT_QUEUE = "short"
 DEFAULT_QUEUE = "default"
@@ -78,6 +114,9 @@ EVENT_QUEUES = {
 	"report": LONG_QUEUE,
 	"summary": LONG_QUEUE,
 }
+
+# Event types that always carry a commercial message. `message_class="commercial"` marks others.
+COMMERCIAL_EVENT_TYPES = frozenset({"commercial", "marketing", "promotional"})
 
 EMAIL_FEATURE_FIELDS = {
 	"assignment": "enable_email_assignment",
@@ -115,12 +154,20 @@ def format_date(day: date, locale: str) -> str:
 	return f"{day.day} {month} {day.year}"
 
 
+def site_gender_neutral() -> bool:
+	"""True when this site's organisation asks for gender-neutral language."""
+	return (frappe.conf or {}).get(GENDER_NEUTRAL_KEY) in (True, 1, "1", "true")
+
+
 def recipient_locale(recipient: str) -> str:
-	"""The email language of a user, chosen by the contract order."""
-	return choose_locale(
-		frappe.db.get_value("User", recipient, "language"),
-		frappe.db.get_single_value("System Settings", "language"),
-	)
+	"""The email language of a user, chosen by the contract order (CC-P268).
+
+	It is the same chain as the labels: recipient, department, tenant, system, en-GB. The sender's
+	session is not a layer here. A closed language in any layer is skipped.
+	The -u- part only sets screen formats, so the email uses the tag without it.
+	"""
+	chain = resolve_locale_chain(recipient, site=frappe, with_session=False, check_all=True)
+	return chain.fallback_chain[0]
 
 
 def message_id(event_key: str, recipient: str) -> str:
@@ -170,14 +217,81 @@ class NotificationDelivery:
 	delivered_channels: tuple[str, ...]
 	locale: str
 	reason_code: str | None = None
+	subject: str = ""
+	preview: str = ""
+	# CC-P308: details of a quiet hours refusal, such as the first allowed instant in UTC.
+	refusal: Mapping[str, str] | None = None
+
+	@property
+	def retry_at(self) -> str | None:
+		"""First allowed instant in UTC, such as 2027-01-15T05:00:00Z. The caller retries then."""
+		return self.refusal["retry_at"] if self.refusal else None
+
+
+class NotificationTextFormatter:
+	"""Truncate notification subjects and preview snippets on UAX #29 grapheme cluster boundaries."""
+
+	def __init__(
+		self,
+		*,
+		subject_limit: int = MAX_SUBJECT_LENGTH,
+		preview_limit: int = MAX_PREVIEW_LENGTH,
+		segmenter: GraphemeSegmenter | None = None,
+	):
+		if type(subject_limit) is not int or subject_limit < 1:
+			raise ValueError("subject_limit must be a positive integer.")
+		if type(preview_limit) is not int or preview_limit < 1:
+			raise ValueError("preview_limit must be a positive integer.")
+		if segmenter is not None and not callable(getattr(segmenter, "truncate", None)):
+			raise TypeError("NotificationTextFormatter requires a segmenter with truncate().")
+		self._subject_limit = subject_limit
+		self._preview_limit = preview_limit
+		self._segmenter = GraphemeSegmenter() if segmenter is None else segmenter
+
+	def format_subject(self, raw_subject: str) -> str:
+		single_line = (
+			" ".join(line.strip() for line in raw_subject.splitlines() if line.strip())
+			if ("\n" in raw_subject or "\r" in raw_subject)
+			else raw_subject
+		)
+		return self._segmenter.truncate(single_line, self._subject_limit)
+
+	def format_preview(self, raw_preview: str) -> str:
+		single_line = (
+			" ".join(line.strip() for line in raw_preview.splitlines() if line.strip())
+			if ("\n" in raw_preview or "\r" in raw_preview)
+			else raw_preview
+		)
+		return self._segmenter.truncate(single_line, self._preview_limit)
+
+
+def truncate_subject(raw_subject: str, max_length: int = MAX_SUBJECT_LENGTH) -> str:
+	"""Truncate a notification subject to `max_length` perceived characters."""
+	return grapheme_truncate(raw_subject, max_length)
+
+
+def truncate_preview(raw_preview: str, max_length: int = MAX_PREVIEW_LENGTH) -> str:
+	"""Truncate a notification preview text to `max_length` perceived characters."""
+	return grapheme_truncate(raw_preview, max_length)
+
+
+def _accepts_preview_keyword(deliver_callable) -> bool:
+	try:
+		parameters = inspect.signature(deliver_callable).parameters
+	except (TypeError, ValueError):
+		return False
+	if "preview" in parameters:
+		return True
+	return any(param.kind == inspect.Parameter.VAR_KEYWORD for param in parameters.values())
 
 
 class ChannelPreferences:
-	"""Read the channels a recipient enabled in Notification Settings."""
+	"""Read the channels a recipient enabled in Notification Settings or Web Push."""
 
-	def __init__(self, db, email_blocked=None):
+	def __init__(self, db, email_blocked=None, web_push_enabled=None):
 		self._db = db
 		self._email_blocked = email_blocked
+		self._web_push_enabled = web_push_enabled
 
 	def allowed_channels(self, recipient: str, event_type: str | None = None) -> tuple[str, ...]:
 		if not isinstance(recipient, str) or not recipient.strip() or recipient == "Guest":
@@ -191,6 +305,8 @@ class ChannelPreferences:
 			permitted.append(IN_APP_CHANNEL)
 		if self._allows_email(user, event_type) and not (self._email_blocked and self._email_blocked(user)):
 			permitted.append(EMAIL_CHANNEL)
+		if self._web_push_enabled is not None and self._web_push_enabled(user):
+			permitted.append(WEB_PUSH_CHANNEL)
 		return tuple(permitted)
 
 	def allows(self, recipient: str, channel: str, event_type: str | None = None) -> bool:
@@ -292,6 +408,7 @@ class FrappeInAppChannel:
 		subject: str,
 		message: str,
 		locale: str,
+		preview: str | None = None,
 		record: tuple[str, str] | None = None,
 	) -> bool:
 		if self._db.exists("Notification Log", {"for_user": recipient, "email_header": delivery_id}):
@@ -301,11 +418,12 @@ class FrappeInAppChannel:
 			from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 
 			create_logs = make_notification_logs
+		preview_content = message if preview is None else preview
 		entry: dict[str, object] = {
 			"type": "Alert",
 			"title": subject,
 			"subject": subject,
-			"description": message,
+			"description": preview_content,
 			"email_content": message,
 			"email_header": delivery_id,
 			"dedupe_on": ["email_header"],
@@ -333,6 +451,7 @@ class FrappeEmailChannel:
 		subject: str,
 		message: str,
 		locale: str,
+		preview: str | None = None,
 		record: tuple[str, str] | None = None,
 	) -> bool:
 		if self._db.exists("Email Queue", {"message_id": delivery_id}):
@@ -375,6 +494,7 @@ class NotificationDispatcher:
 		queue_selector: EventQueueSelector,
 		in_app_channel,
 		email_channel,
+		web_push_channel=None,
 		access_policy: NotificationAccessPolicy | None = None,
 		job_queue: FrappeJobQueue | None = None,
 		locale_resolver=None,
@@ -382,23 +502,34 @@ class NotificationDispatcher:
 		escape_html=None,
 		id_builder=None,
 		consent=None,
+		gender_neutral=None,
+		text_formatter: NotificationTextFormatter | None = None,
+		quiet_hours: QuietHoursGuard | None = None,
 	):
 		self._consent = consent
+		self._quiet_hours = quiet_hours
 		self._preferences = preferences
 		self._queue_selector = queue_selector
 		self._in_app_channel = in_app_channel
 		self._email_channel = email_channel
+		self._web_push_channel = web_push_channel
 		self._access_policy = access_policy
 		self._job_queue = job_queue
 		self._locale_resolver = locale_resolver or recipient_locale
-		self._translate = translate or frappe._
-		self._escape_html = escape_html or frappe.utils.escape_html
+		self._translate = translate or (
+			frappe._ if frappe is not None else (lambda message, **_kwargs: message)
+		)
+		self._escape_html = escape_html or (
+			frappe.utils.escape_html if frappe is not None else html.escape
+		)
 		self._id_builder = id_builder or message_id
+		self._gender_neutral = gender_neutral or site_gender_neutral
+		self._text_formatter = NotificationTextFormatter() if text_formatter is None else text_formatter
 
-	def _blocked_reason(self, recipient, record, event_kind):
+	def _blocked_reason(self, recipient, record, commercial: bool):
 		if self._access_policy is not None and not self._access_policy.allows(recipient, record):
 			return "ACCESS_DENIED"
-		if event_kind in {"commercial", "marketing", "promotional"}:
+		if commercial:
 			if self._consent is None:
 				from platform_core.commercial_consent import CommercialConsent, provider
 
@@ -417,11 +548,14 @@ class NotificationDispatcher:
 		event_type: str | None = None,
 		record: tuple[str, str] | None = None,
 		channels: Iterable[str] | None = None,
+		message_class: str = TRANSACTIONAL,
 	) -> NotificationDelivery:
+		require_message_class(message_class)
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
-		if reason := self._blocked_reason(recipient, record, event_kind):
+		commercial = message_class == COMMERCIAL or event_kind in COMMERCIAL_EVENT_TYPES
+		if reason := self._blocked_reason(recipient, record, commercial):
 			if reason == "IYS_CONSENT_REQUIRED":
 				frappe.logger().info(reason)
 			return NotificationDelivery(
@@ -446,26 +580,53 @@ class NotificationDispatcher:
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
+		if refused := self._quiet_hours_refusal(
+			recipient, clean_key, event_kind, selected_queue, permitted, commercial
+		):
+			return refused
 		locale = self._locale_resolver(recipient)
 		formatted_args = {
 			key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()
 		}
 		subject_template = self._translate(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 		message_template = self._translate(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)
-		rendered_subject = subject_template.format(**formatted_args)
-		rendered_message = self._escape_html(message_template.format(**formatted_args))
+		neutral = self._gender_neutral() is True
+		raw_subject = format_message(subject_template, formatted_args, locale, gender_neutral=neutral)
+		raw_message = format_message(message_template, formatted_args, locale, gender_neutral=neutral)
+		preview_source = notification.get("preview")
+		if isinstance(preview_source, str) and preview_source:
+			preview_template = self._translate(preview_source, lang=locale, context=TRANSLATION_CONTEXT)
+			raw_preview = format_message(preview_template, formatted_args, locale, gender_neutral=neutral)
+		else:
+			raw_preview = raw_message
+		rendered_subject = self._text_formatter.format_subject(raw_subject)
+		plain_preview = self._text_formatter.format_preview(raw_preview)
+		rendered_preview = self._escape_html(plain_preview)
+		rendered_message = self._escape_html(raw_message)
 		delivery_id = self._id_builder(clean_key, recipient)
 		delivered: list[str] = []
 		for channel in target_channels:
-			sink = self._in_app_channel if channel == IN_APP_CHANNEL else self._email_channel
-			if sink.deliver(
-				recipient=recipient,
-				delivery_id=delivery_id,
-				subject=rendered_subject,
-				message=rendered_message,
-				locale=locale,
-				record=record,
-			):
+			if channel == IN_APP_CHANNEL:
+				sink = self._in_app_channel
+			elif channel == EMAIL_CHANNEL:
+				sink = self._email_channel
+			elif channel == WEB_PUSH_CHANNEL:
+				sink = self._web_push_channel
+			else:
+				sink = None
+			if sink is None:
+				continue
+			sink_kwargs: dict[str, object] = {
+				"recipient": recipient,
+				"delivery_id": delivery_id,
+				"subject": rendered_subject,
+				"message": rendered_message,
+				"locale": locale,
+				"record": record,
+			}
+			if _accepts_preview_keyword(sink.deliver):
+				sink_kwargs["preview"] = rendered_preview
+			if sink.deliver(**sink_kwargs):
 				delivered.append(channel)
 		return NotificationDelivery(
 			recipient=recipient,
@@ -475,6 +636,8 @@ class NotificationDispatcher:
 			allowed_channels=permitted,
 			delivered_channels=tuple(delivered),
 			locale=locale,
+			subject=rendered_subject,
+			preview=plain_preview,
 		)
 
 	def enqueue(
@@ -488,13 +651,16 @@ class NotificationDispatcher:
 		record: tuple[str, str] | None = None,
 		channels: Iterable[str] | None = None,
 		enqueue_after_commit: bool = True,
+		message_class: str = TRANSACTIONAL,
 	) -> NotificationDelivery:
 		if self._job_queue is None:
 			raise RuntimeError("A job queue service is required to enqueue notifications.")
+		require_message_class(message_class)
 		clean_key = _require_event_key(event_key)
 		event_kind = normalize_event_type(event_type) or DEFAULT_QUEUE
 		selected_queue = self._queue_selector.select(event_kind)
-		if reason := self._blocked_reason(recipient, record, event_kind):
+		commercial = message_class == COMMERCIAL or event_kind in COMMERCIAL_EVENT_TYPES
+		if reason := self._blocked_reason(recipient, record, commercial):
 			if reason == "IYS_CONSENT_REQUIRED":
 				frappe.logger().info(reason)
 			return NotificationDelivery(
@@ -519,6 +685,10 @@ class NotificationDispatcher:
 				delivered_channels=(),
 				locale=DEFAULT_LOCALE,
 			)
+		if refused := self._quiet_hours_refusal(
+			recipient, clean_key, event_kind, selected_queue, permitted, commercial
+		):
+			return refused
 		delivery_id = self._id_builder(clean_key, recipient)
 		self._job_queue.submit(
 			"platform_core.notification_email.deliver_notification",
@@ -532,6 +702,7 @@ class NotificationDispatcher:
 			event_type=event_kind,
 			record=record,
 			channels=target_channels,
+			message_class=COMMERCIAL if commercial else TRANSACTIONAL,
 		)
 		return NotificationDelivery(
 			recipient=recipient,
@@ -541,6 +712,38 @@ class NotificationDispatcher:
 			allowed_channels=permitted,
 			delivered_channels=(),
 			locale=self._locale_resolver(recipient),
+		)
+
+	def _quiet_hours_refusal(
+		self,
+		recipient: str,
+		event_key: str,
+		event_kind: str,
+		queue: str,
+		permitted: tuple[str, ...],
+		commercial: bool,
+	) -> NotificationDelivery | None:
+		"""Refuse a commercial message in the recipient's local quiet hours (CC-P308).
+
+		Nothing is scheduled. The refusal carries `retry_at` and the caller sends again then.
+		"""
+		if not commercial:
+			return None
+		if self._quiet_hours is None:
+			self._quiet_hours = QuietHoursGuard()
+		refusal = self._quiet_hours.check(recipient)
+		if refusal is None:
+			return None
+		return NotificationDelivery(
+			recipient=recipient,
+			event_key=event_key,
+			event_type=event_kind,
+			queue=queue,
+			allowed_channels=permitted,
+			delivered_channels=(),
+			locale=DEFAULT_LOCALE,
+			reason_code=QUIET_HOURS_REASON,
+			refusal=refusal.to_dict(),
 		)
 
 	@staticmethod
@@ -560,13 +763,23 @@ def _default_dispatcher() -> NotificationDispatcher:
 	site_conf = getattr(frappe, "conf", None) or {}
 	has_perm = getattr(frappe, "has_permission", lambda *_args, **_kwargs: True)
 	enqueue_fn = getattr(frappe, "enqueue", None)
+	push_channel = None
+	push_enabled_fn = None
+	if hasattr(frappe.db, "count") and hasattr(frappe, "get_all") and hasattr(frappe, "new_doc"):
+		from platform_core.web_push import WebPushChannel, default_web_push_service
+
+		push_service = default_web_push_service()
+		push_channel = WebPushChannel(push_service)
+		push_enabled_fn = push_service.is_enabled
 	return NotificationDispatcher(
-		preferences=ChannelPreferences(frappe.db, _email_blocked),
+		preferences=ChannelPreferences(frappe.db, _email_blocked, push_enabled_fn),
 		queue_selector=EventQueueSelector(),
 		in_app_channel=FrappeInAppChannel(frappe.db),
 		email_channel=FrappeEmailChannel(frappe.db, frappe.sendmail),
+		web_push_channel=push_channel,
 		access_policy=NotificationAccessPolicy(frappe.db, site_conf, has_perm),
 		job_queue=FrappeJobQueue(enqueue_fn) if enqueue_fn is not None else None,
+		quiet_hours=QuietHoursGuard(),
 	)
 
 
@@ -584,8 +797,13 @@ def deliver_notification(
 	event_type: str | None = None,
 	record: tuple[str, str] | None = None,
 	channels: Iterable[str] | None = None,
+	message_class: str = TRANSACTIONAL,
 ) -> NotificationDelivery:
-	"""Deliver a localized notification across the channels permitted by the recipient."""
+	"""Deliver a localized notification across the channels permitted by the recipient.
+
+	A commercial message (`message_class="commercial"` or a commercial event type) is refused in the recipient's local quiet
+	hours. The refusal carries `retry_at` in UTC (CC-P308).
+	"""
 	return _default_dispatcher().deliver(
 		recipient=recipient,
 		event_key=event_key,
@@ -594,6 +812,7 @@ def deliver_notification(
 		event_type=event_type,
 		record=record,
 		channels=channels,
+		message_class=message_class,
 	)
 
 
@@ -607,6 +826,7 @@ def enqueue_notification(
 	record: tuple[str, str] | None = None,
 	channels: Iterable[str] | None = None,
 	enqueue_after_commit: bool = True,
+	message_class: str = TRANSACTIONAL,
 ) -> NotificationDelivery:
 	"""Queue a localized notification onto the worker queue suited to `event_type`."""
 	return _default_dispatcher().enqueue(
@@ -618,6 +838,7 @@ def enqueue_notification(
 		record=record,
 		channels=channels,
 		enqueue_after_commit=enqueue_after_commit,
+		message_class=message_class,
 	)
 
 
@@ -641,6 +862,33 @@ def send_notification(
 		channels=(EMAIL_CHANNEL,),
 	)
 	return EMAIL_CHANNEL in delivery.delivered_channels
+
+
+def send_commercial_notification(
+	*,
+	recipient: str,
+	event_key: str,
+	notification: dict,
+	args: dict,
+	event_type: str | None = None,
+	record: tuple[str, str] | None = None,
+) -> NotificationDelivery:
+	"""Queue a commercial email unless the recipient's local quiet hours forbid it (CC-P308).
+
+	The commercial consent check of the dispatcher runs first. A send in the quiet hours has
+	`reason_code` "QUIET_HOURS" and `retry_at`, the first allowed instant in UTC. Nothing is
+	scheduled. The caller sends again at or after `retry_at`.
+	"""
+	return deliver_notification(
+		recipient=recipient,
+		event_key=event_key,
+		notification=notification,
+		args=args,
+		event_type=event_type or COMMERCIAL,
+		record=record,
+		channels=(EMAIL_CHANNEL,),
+		message_class=COMMERCIAL,
+	)
 
 
 def send_event_notifications(

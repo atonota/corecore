@@ -383,7 +383,7 @@ Arguments,Аргументы,PTR MCP Call,needs_review
 Error,Ошибка,PTR MCP Call,needs_review
 Error or refusal reason. Empty when the call succeeded.,"Ошибка или причина отказа. Пусто, если вызов выполнен успешно.",PTR MCP Call,needs_review
 Commercial MCP server of press_tr.,Коммерческий сервер MCP press_tr.,press_tr.openapi,needs_review
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Сервер MCP со Streamable HTTP и восемью инструментами для приложений, тарифов, счетов и заданий агента. Вызывать его может только настроенная служебная учётная запись и только из разрешённой сети. Инструмент, изменяющий сайт или биллинг, возвращает только предварительный просмотр, если confirm не равно true. Каждый вызов и каждый отклонённый запрос записываются в историю PTR MCP Call.",press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Сервер MCP со Streamable HTTP и одиннадцатью инструментами для приложений, тарифов, счетов и заданий агента. Вызывать его может только настроенная служебная учётная запись и только из разрешённой сети. Инструмент, изменяющий сайт или биллинг, возвращает только предварительный просмотр, если confirm не равно true. Каждый вызов и каждый отклонённый запрос записываются в историю PTR MCP Call.",press_tr.openapi,needs_review
 A JSON-RPC 2.0 MCP request.,Запрос MCP JSON-RPC 2.0.,press_tr.openapi,needs_review
 The JSON-RPC result of the MCP request.,Результат JSON-RPC запроса MCP.,press_tr.openapi,needs_review
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP выключен, вызывающий не является служебной учётной записью, или сеть не разрешена.",press_tr.openapi,needs_review
@@ -626,7 +626,6 @@ The company name is missing or blank.,Название компании отсу
 VAT,НДС,Invoice,needs_review
 VAT Rate,Ставка НДС,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,"Процент НДС, использованный в этом счёте. Ноль, если НДС не применяется.",Invoice,needs_review
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,"НДС, добавленный к сумме к оплате счёта в турецких лирах для турецкой команды.",Invoice,needs_review
 VAT Percentage,Процент НДС,Press Settings,needs_review
 VAT percentage for Turkish lira invoices of teams in Türkiye.,Процент НДС для счетов в турецких лирах команд в Турции.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Задайте процент НДС в Press Settings.,press_tr,needs_review

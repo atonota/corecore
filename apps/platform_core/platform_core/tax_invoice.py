@@ -26,6 +26,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
 
+from platform_core.sanctions_screening import (
+	SanctionsScreeningGate,
+	SanctionsScreeningInput,
+	has_configured_screening_provider,
+)
 from platform_core.sdk.foreign_amount import (
 	CurrencyExchangeRates,
 	MissingExchangeRateError,
@@ -171,9 +176,7 @@ class DatabaseInvoiceStore:
 			try:
 				import frappe as active
 			except ModuleNotFoundError as exc:
-				raise RuntimeError(
-					"DatabaseInvoiceStore requires an active Frappe site database."
-				) from exc
+				raise RuntimeError("DatabaseInvoiceStore requires an active Frappe site database.") from exc
 		database = getattr(active, "db", None)
 		if (
 			database is None
@@ -503,6 +506,16 @@ class InvoiceTerms:
 		return fields
 
 
+def _check_purchase_request(idempotency_key: Any, invoice_number: Any, issued_on: Any) -> None:
+	"""Refuse a purchase whose key, invoice number or date is not usable."""
+	if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
+		raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
+	if not isinstance(invoice_number, str) or not invoice_number:
+		raise ValueError("a purchase needs an invoice number as text")
+	if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
+		raise TypeError("issued_on must be a date")
+
+
 class InvoiceIssuer:
 	"""Issue frozen tax invoices with constructor-injected persistence and reporting valuation."""
 
@@ -544,12 +557,7 @@ class InvoiceIssuer:
 		rules_timed_out: bool = False,
 		reporting_currency: str | None = None,
 	) -> dict[str, Any]:
-		if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
-			raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
-		if not isinstance(invoice_number, str) or not invoice_number:
-			raise ValueError("a purchase needs an invoice number as text")
-		if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
-			raise TypeError("issued_on must be a date")
+		_check_purchase_request(idempotency_key, invoice_number, issued_on)
 
 		priced = quote(
 			lines,
@@ -619,10 +627,33 @@ def purchase(
 	reporting_currency: str | None = None,
 	rate_provider: RateProvider | None = None,
 	reporting_converter: InvoiceReportingConverter | None = None,
+	organization_name: str | None = None,
+	payment_country: str | None = None,
+	screening_gate: SanctionsScreeningGate | None = None,
 ) -> dict[str, Any]:
 	"""Price the lines, then issue the invoice. Raises PurchaseBlockedError when the tax is unknown."""
 	if reporting_converter is not None and rate_provider is not None:
 		raise ValueError("pass either reporting_converter or rate_provider, not both")
+	_check_purchase_request(idempotency_key, invoice_number, issued_on)
+	if (
+		screening_gate is not None
+		or organization_name is not None
+		or payment_country is not None
+		or has_configured_screening_provider()
+	):
+		active_screening = (
+			SanctionsScreeningGate.from_settings() if screening_gate is None else screening_gate
+		)
+		active_screening.require_clear(
+			SanctionsScreeningInput(
+				billing_country=billing_country,
+				organization_name=organization_name or "",
+				payment_country=billing_country if payment_country is None else payment_country,
+			),
+			reference_doctype=INVOICE_DOCTYPE,
+			reference_name=idempotency_key,
+		)
+
 	active_converter = (
 		reporting_converter
 		if reporting_converter is not None

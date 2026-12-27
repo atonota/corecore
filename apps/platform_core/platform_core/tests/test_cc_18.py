@@ -56,11 +56,13 @@ class MembershipLimitTest(unittest.TestCase):
 		for name in tuple(sys.modules):
 			if name == "platform_core" or name.startswith("platform_core."):
 				del sys.modules[name]
+		from platform_core.identity import enterprise_membership
 		from platform_core.identity.doctype.plt_organization_membership.plt_organization_membership import (
 			PLTOrganizationMembership,
 		)
 
 		self.controller = PLTOrganizationMembership
+		self.enterprise_membership = enterprise_membership
 
 	def throw(self, message, exc):
 		raise exc(message)
@@ -84,7 +86,8 @@ class MembershipLimitTest(unittest.TestCase):
 		)
 		self.start.wait()
 		try:
-			doc.validate()
+			with self.enterprise_membership.identity_sync_write():
+				doc.validate()
 			self.members.append(user)
 			return "accepted"
 		except ValueError as error:

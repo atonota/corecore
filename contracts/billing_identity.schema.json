@@ -1,10 +1,10 @@
 {
-  "info": {"title": "Billing party, address and tax number check", "version": "0.1.0"},
+  "info": {"title": "Billing party, address and tax number check", "version": "0.2.0"},
   "paths": {},
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "billing_identity.schema.json",
   "title": "Billing party, address and tax number check",
-  "description": "Billing data of a person or a company (AJA-1776). The billing country chooses the address format. The screen language never chooses it.",
+  "description": "Billing data of a person or a company (AJA-1776, CC-P265, CC-P291). The billing country chooses the address format and postal code rule. The screen language never chooses it.",
   "type": "object",
   "additionalProperties": false,
   "required": ["party", "billing_address"],
@@ -13,14 +13,41 @@
     "billing_address": {"$ref": "#/$defs/address"},
     "tax_id_check": {"$ref": "#/$defs/tax_id_check"}
   },
+  "x-address-formats-source": {
+    "name": "google/libaddressinput",
+    "url": "https://github.com/google/libaddressinput",
+    "license": "Apache-2.0"
+  },
   "x-address-formats": {
     "TR": {
       "fields": ["line1", "line2", "district", "province", "postal_code"],
-      "required": ["line1", "district", "province"]
+      "required": ["line1", "district", "province"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "DE": {
+      "fields": ["line1", "line2", "postal_code", "city"],
+      "required": ["line1", "postal_code", "city"],
+      "postal_code_pattern": "^[0-9]{5}$"
+    },
+    "GB": {
+      "fields": ["line1", "line2", "city", "postal_code"],
+      "required": ["line1", "city", "postal_code"],
+      "postal_code_pattern": "^(?:GIR ?0AA|(?:(?:AB|AL|B|BA|BB|BD|BH|BL|BN|BR|BS|BT|BX|CA|CB|CF|CH|CM|CO|CR|CT|CV|CW|DA|DD|DE|DG|DH|DL|DN|DT|DY|E|EC|EH|EN|EX|FK|FY|G|GL|GY|GU|HA|HD|HG|HP|HR|HS|HU|HX|IG|IM|IP|IV|JE|KA|KT|KW|KY|L|LA|LD|LE|LL|LN|LS|LU|M|ME|MK|ML|N|NE|NG|NN|NP|NR|NW|OL|OX|PA|PE|PH|PL|PO|PR|RG|RH|RM|S|SA|SE|SG|SK|SL|SM|SN|SO|SP|SR|SS|ST|SW|SY|TA|TD|TF|TN|TQ|TR|TS|TW|UB|W|WA|WC|WD|WF|WN|WR|WS|WV|YO|ZE)(?:[0-9][0-9A-Z]? ?[0-9][ABD-HJLN-UW-Z]{2}))|BFPO ?[0-9]{1,4})$"
+    },
+    "US": {
+      "fields": ["line1", "line2", "city", "region", "postal_code"],
+      "required": ["line1", "city", "region", "postal_code"],
+      "postal_code_pattern": "^[0-9]{5}(?:[ -][0-9]{4})?$"
+    },
+    "JP": {
+      "fields": ["postal_code", "region", "line1", "line2"],
+      "required": ["postal_code", "region", "line1"],
+      "postal_code_pattern": "^[0-9]{3}-[0-9]{4}$"
     },
     "default": {
       "fields": ["line1", "line2", "city", "region", "postal_code"],
-      "required": ["line1", "city"]
+      "required": ["line1", "city"],
+      "postal_code_pattern": null
     }
   },
   "x-tax-id-rules": {
@@ -95,15 +122,83 @@
       },
       "allOf": [
         {
-          "description": "Enforces x-address-formats. TR uses the TR list. Every other country uses the default list.",
+          "description": "Enforces TR required fields and 5-digit postal code rule when present.",
           "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "TR"}}},
           "then": {
             "required": ["line1", "district", "province"],
-            "properties": {"line1": {"type": "string", "minLength": 1}, "district": {"type": "string", "minLength": 1}, "province": {"type": "string", "minLength": 1}}
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "district": {"type": "string", "minLength": 1},
+              "province": {"type": "string", "minLength": 1},
+              "postal_code": {"type": ["string", "null"], "pattern": "^[0-9]{5}$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces DE required fields and 5-digit postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "DE"}}},
+          "then": {
+            "required": ["line1", "postal_code", "city"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{5}$"},
+              "city": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        {
+          "description": "Enforces GB required fields and UK postcode rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "GB"}}},
+          "then": {
+            "required": ["line1", "city", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^(?:GIR ?0AA|(?:(?:AB|AL|B|BA|BB|BD|BH|BL|BN|BR|BS|BT|BX|CA|CB|CF|CH|CM|CO|CR|CT|CV|CW|DA|DD|DE|DG|DH|DL|DN|DT|DY|E|EC|EH|EN|EX|FK|FY|G|GL|GY|GU|HA|HD|HG|HP|HR|HS|HU|HX|IG|IM|IP|IV|JE|KA|KT|KW|KY|L|LA|LD|LE|LL|LN|LS|LU|M|ME|MK|ML|N|NE|NG|NN|NP|NR|NW|OL|OX|PA|PE|PH|PL|PO|PR|RG|RH|RM|S|SA|SE|SG|SK|SL|SM|SN|SO|SP|SR|SS|ST|SW|SY|TA|TD|TF|TN|TQ|TR|TS|TW|UB|W|WA|WC|WD|WF|WN|WR|WS|WV|YO|ZE)(?:[0-9][0-9A-Z]? ?[0-9][ABD-HJLN-UW-Z]{2}))|BFPO ?[0-9]{1,4})$"
+              }
+            }
+          }
+        },
+        {
+          "description": "Enforces US required fields and ZIP or ZIP+4 rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "US"}}},
+          "then": {
+            "required": ["line1", "city", "region", "postal_code"],
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1},
+              "region": {"type": "string", "minLength": 1},
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{5}(?:[ -][0-9]{4})?$"}
+            }
+          }
+        },
+        {
+          "description": "Enforces JP required fields and 3-4 hyphenated postal code rule from libaddressinput.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "JP"}}},
+          "then": {
+            "required": ["postal_code", "region", "line1"],
+            "properties": {
+              "postal_code": {"type": "string", "minLength": 1, "pattern": "^[0-9]{3}-[0-9]{4}$"},
+              "region": {"type": "string", "minLength": 1},
+              "line1": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        {
+          "description": "Countries outside x-address-formats use the default required fields.",
+          "if": {
+            "required": ["billing_country"],
+            "properties": {"billing_country": {"not": {"enum": ["TR", "DE", "GB", "US", "JP"]}}}
           },
-          "else": {
+          "then": {
             "required": ["line1", "city"],
-            "properties": {"line1": {"type": "string", "minLength": 1}, "city": {"type": "string", "minLength": 1}}
+            "properties": {
+              "line1": {"type": "string", "minLength": 1},
+              "city": {"type": "string", "minLength": 1}
+            }
           }
         }
       ]

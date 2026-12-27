@@ -383,7 +383,7 @@ Arguments,Argument,PTR MCP Call,needs_review
 Error,Fel,PTR MCP Call,needs_review
 Error or refusal reason. Empty when the call succeeded.,Fel eller orsak till nekande. Tomt när anropet lyckades.,PTR MCP Call,needs_review
 Commercial MCP server of press_tr.,Kommersiell MCP-server för press_tr.,press_tr.openapi,needs_review
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP-server med åtta verktyg för appar, planer, fakturor och agentjobb. Bara det konfigurerade tjänstekontot får anropa den, och bara från ett tillåtet nätverk. Ett verktyg som ändrar en webbplats eller fakturering returnerar bara en förhandsvisning om inte confirm är true. Varje anrop och varje nekad begäran skrivs till historiken PTR MCP Call.",press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP-server med elva verktyg för appar, planer, fakturor och agentjobb. Bara det konfigurerade tjänstekontot får anropa den, och bara från ett tillåtet nätverk. Ett verktyg som ändrar en webbplats eller fakturering returnerar bara en förhandsvisning om inte confirm är true. Varje anrop och varje nekad begäran skrivs till historiken PTR MCP Call.",press_tr.openapi,needs_review
 A JSON-RPC 2.0 MCP request.,En JSON-RPC 2.0 MCP-begäran.,press_tr.openapi,needs_review
 The JSON-RPC result of the MCP request.,JSON-RPC-resultatet av MCP-begäran.,press_tr.openapi,needs_review
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP är avstängd, anroparen är inte tjänstekontot eller nätverket är inte tillåtet.",press_tr.openapi,needs_review
@@ -626,7 +626,6 @@ The company name is missing or blank.,Företagsnamnet saknas eller är tomt.,pre
 VAT,Moms,Invoice,needs_review
 VAT Rate,Momssats,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,Momsprocent som används på den här fakturan. Noll när ingen moms gäller.,Invoice,needs_review
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,Moms som läggs till belopp att betala på ett turkiskt teams faktura i turkiska lira.,Invoice,needs_review
 VAT Percentage,Momsprocent,Press Settings,needs_review
 VAT percentage for Turkish lira invoices of teams in Türkiye.,Momsprocent för fakturor i turkiska lira för team i Türkiye.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Ange momsprocenten i Press-inställningar.,press_tr,needs_review

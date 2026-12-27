@@ -187,6 +187,8 @@ class GatewayContractTests(unittest.TestCase):
             200,
             {
                 "message": {
+                    "ai_generated": True,
+                    "disclosure_key": "ai_generated",
                     "text": "Fixture response.",
                     "tool_calls": [],
                     "usage": {"input": 16, "output": 6},
@@ -198,3 +200,41 @@ class GatewayContractTests(unittest.TestCase):
                 }
             },
         )
+
+    def test_translation_task_requests_and_responses_match_the_contract(self):
+        path = "/api/method/platform_core.api.model.complete"
+        request_payload = {
+            "route": "fixture-translation-route",
+            "messages": [{"role": "user", "content": "Order confirmed."}],
+            "task": "translation",
+            "source_language": "en-GB",
+            "target_language": "tr-TR",
+            "limit": 128,
+        }
+        self.contract.validate_request(path, "post", request_payload)
+        draft_reply = {
+            "ai_generated": True,
+            "disclosure_key": "ai_generated",
+            "text": "Siparis onaylandi.",
+            "tool_calls": [],
+            "usage": {"input": 10, "output": 8},
+            "model": "fixture-model",
+            "api": "fixture-api",
+            "task": "translation",
+            "job": "fixture-translation-job",
+            "status": "Draft",
+            "review_required": True,
+            "quality_score": 0.62,
+            "quality_threshold": 0.85,
+            "source_language": "en-GB",
+            "target_language": "tr-TR",
+        }
+        self.contract.validate_response(path, "post", 200, {"message": draft_reply})
+        self.contract.validate_response(path, "post", 400, {"message": {"error": "unsafe_translation"}})
+        with self.assertRaises(ValidationError):
+            self.contract.validate_response(
+                path,
+                "post",
+                200,
+                {"message": {**draft_reply, "quality_score": 1.5}},
+            )

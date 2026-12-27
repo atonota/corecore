@@ -97,11 +97,7 @@ def _can_share(doc, user):
 def _audit(event, reference_type, reference_name, user):
 	# The event contains only the internal link or request ID and appends through AuditHistory.
 	append_audit_event(
-		AuditEvent(
-			subject=event,
-			reference_doctype=reference_type,
-			reference_name=reference_name,
-		),
+		AuditEvent.activity(event, reference_type, reference_name),
 		actor=user,
 		runtime=frappe,
 	)
@@ -120,7 +116,7 @@ def _insert_link(target, user: str) -> dict:
 		target_created_at=target.creation,
 		expires_at=now_datetime() + LIFETIME,
 	).db_insert()
-	_audit("Record link created", LINK, link_id, user)
+	_audit("record.link_created", LINK, link_id, user)
 	return _reply(200, id=link_id, path=f"/panel/share#{token}")
 
 
@@ -192,7 +188,7 @@ def revoke(link_id):
 	if not link.revoked_at:
 		# Only the creator or a current sharer can revoke. The row stays locked through the audit insert.
 		frappe.db.set_value(LINK, link_id, "revoked_at", now_datetime())
-		_audit("Record link revoked", LINK, link_id, user)
+		_audit("record.link_revoked", LINK, link_id, user)
 	frappe.clear_document_cache(LINK, link_id)
 	return _reply(200, status="revoked")
 
@@ -220,5 +216,5 @@ def request_access(token, doctype, name):
 				target_type=target.doctype,
 				target_name=target.name,
 			).db_insert()
-			_audit("Record access requested", REQUEST, request_id, user)
+			_audit("record.access_requested", REQUEST, request_id, user)
 	return _reply(202, status="received")

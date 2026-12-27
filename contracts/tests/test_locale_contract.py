@@ -19,15 +19,19 @@ import csv
 import json
 import re
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 CONTRACTS = Path(__file__).resolve().parents[1]
 ROOT = CONTRACTS.parent
 LOCALES = CONTRACTS / "locales.json"
+CURRENCIES = CONTRACTS / "currencies.json"
 MEASUREMENT_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "measurement_systems.json"
+CURRENCIES_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "currencies.json"
 CRITICAL = CONTRACTS / "critical_messages.json"
 TERMS = CONTRACTS / "terms_acceptance.schema.json"
 BILLING = CONTRACTS / "billing_identity.schema.json"
+BILLING_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "billing_identity.schema.json"
 DOC = CONTRACTS / "locale-and-notifications.md"
 CONTRACTS_DOC = ROOT / "docs" / "contracts.md"
 KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "identity"
@@ -89,13 +93,21 @@ def source_files(app_dir: Path) -> list[Path]:
     return files
 
 
-def resolve_notification_locale(recipient: str | None, tenant: str | None) -> str:
+def resolve_notification_locale(
+    recipient: str | None, tenant: str | None, *, department: str | None = None, system: str | None = None
+) -> str:
     """Executable form of the notification language rule in the contract.
 
     The order comes from locales.json. A value counts only when its language is open.
     """
     locales = load(LOCALES)
-    values = {"recipient": recipient, "tenant": tenant, "default": locales["default_locale"]}
+    values = {
+        "recipient": recipient,
+        "department": department,
+        "tenant": tenant,
+        "system": system,
+        "default": locales["default_locale"],
+    }
     for source in locales["notification_locale_order"]:
         candidate = values[source]
         if candidate and candidate.split("-")[0] in locales["open_languages"]:
@@ -153,6 +165,37 @@ class MeasurementSystemsTest(unittest.TestCase):
         copy = load(MEASUREMENT_COPY)
         self.assertEqual(copy["default"], self.table["default"])
         self.assertEqual(copy["countries"], self.table["countries"])
+
+
+class CurrenciesContractTest(unittest.TestCase):
+    """ISO 4217 minor-unit digits and cash increments live in contracts/currencies.json (CC-P262)."""
+
+    def setUp(self):
+        self.contract = load(CURRENCIES)
+
+    def test_required_iso_4217_minor_units_and_cash_increments(self):
+        minor_units = self.contract["minor_units"]
+        self.assertEqual(minor_units["JPY"], 0)
+        self.assertEqual(minor_units["TRY"], 2)
+        self.assertEqual(minor_units["KWD"], 3)
+        self.assertEqual(minor_units["CHF"], 2)
+        self.assertEqual(self.contract["cash_increments"]["CHF"], "0.05")
+        for code, minor_digits in minor_units.items():
+            with self.subTest(code=code):
+                self.assertRegex(code, r"^[A-Z]{3}$")
+                self.assertIn(minor_digits, {0, 2, 3, 4})
+        for code, raw_step in self.contract["cash_increments"].items():
+            with self.subTest(cash_code=code):
+                self.assertIn(code, minor_units)
+                step = Decimal(raw_step)
+                minor = Decimal(1).scaleb(-minor_units[code])
+                self.assertGreater(step, 0)
+                self.assertEqual(step.quantize(minor), step)
+
+    def test_app_copy_matches_the_contract(self):
+        copy = load(CURRENCIES_COPY)
+        self.assertEqual(copy["minor_units"], self.contract["minor_units"])
+        self.assertEqual(copy["cash_increments"], self.contract["cash_increments"])
 
 
 class CriticalMessagesTest(unittest.TestCase):
@@ -306,7 +349,9 @@ class CriticalMessagesTest(unittest.TestCase):
 
 class NotificationLocaleTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual(load(LOCALES)["notification_locale_order"], ["recipient", "tenant", "default"])
+        self.assertEqual(
+            load(LOCALES)["notification_locale_order"], ["recipient", "department", "tenant", "system", "default"]
+        )
 
     def test_recipient_language_wins(self):
         self.assertEqual(resolve_notification_locale("tr", "en-GB"), "tr")
@@ -321,6 +366,10 @@ class NotificationLocaleTest(unittest.TestCase):
     def test_closed_language_is_skipped(self):
         self.assertEqual(resolve_notification_locale("de", "tr"), "tr")
         self.assertEqual(resolve_notification_locale("de", "fr"), "en-GB")
+
+    def test_department_comes_before_tenant_and_system_before_default(self):
+        self.assertEqual(resolve_notification_locale(None, "en-GB", department="tr-TR"), "tr-TR")
+        self.assertEqual(resolve_notification_locale(None, None, system="tr"), "tr")
 
 
 class TermsAcceptanceTest(unittest.TestCase):
@@ -372,18 +421,58 @@ class BillingIdentityTest(unittest.TestCase):
         self.assertIn("province", self.schema["x-address-formats"]["TR"]["required"])
         self.assertNotIn("province", self.schema["x-address-formats"]["default"]["required"])
 
-    def test_address_schema_enforces_country_required_fields(self):
-        # A schema validator must reject a TR address without province.
+    def test_priority_markets_and_libaddressinput_source(self):
+        source_meta = self.schema["x-address-formats-source"]
+        self.assertEqual(source_meta["name"], "google/libaddressinput")
+        self.assertEqual(source_meta["license"], "Apache-2.0")
         formats = self.schema["x-address-formats"]
+        for market in ("TR", "DE", "GB", "US", "JP", "default"):
+            with self.subTest(market=market):
+                self.assertIn(market, formats)
+                entry = formats[market]
+                self.assertEqual(set(entry), {"fields", "required", "postal_code_pattern"})
+                self.assertTrue(entry["fields"])
+                self.assertTrue(set(entry["required"]).issubset(entry["fields"]))
+                for field_name in entry["fields"]:
+                    self.assertIn(field_name, self.schema["$defs"]["address"]["properties"])
+        self.assertIsNone(formats["default"]["postal_code_pattern"])
+        self.assertIsNone(re.fullmatch(formats["DE"]["postal_code_pattern"], "1011", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["DE"]["postal_code_pattern"], "10115", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["GB"]["postal_code_pattern"], "SW1A 1AA", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["US"]["postal_code_pattern"], "94043-1351", re.ASCII))
+        self.assertIsNotNone(re.fullmatch(formats["JP"]["postal_code_pattern"], "100-0001", re.ASCII))
+        self.assertEqual(formats["JP"]["fields"], ["postal_code", "region", "line1", "line2"])
+
+    def test_address_schema_enforces_country_required_fields(self):
+        # A schema validator must enforce each listed country rule and fall back to default.
+        formats = self.schema["x-address-formats"]
+        countries = [code for code in formats if code != "default"]
         rules = self.schema["$defs"]["address"].get("allOf", [])
-        self.assertEqual(len(rules), 1, "the address needs one if/then/else rule for the billing country")
-        rule = rules[0]
-        self.assertEqual(rule["if"]["properties"]["billing_country"]["const"], "TR")
-        self.assertIn("billing_country", rule["if"]["required"])
-        self.assertEqual(set(rule["then"]["required"]), set(formats["TR"]["required"]))
-        self.assertEqual(set(rule["else"]["required"]), set(formats["default"]["required"]))
-        for field in formats["TR"]["required"] + formats["default"]["required"]:
-            self.assertIn(field, self.schema["$defs"]["address"]["properties"])
+        self.assertEqual(len(rules), len(countries) + 1)
+        by_country = {
+            rule["if"]["properties"]["billing_country"]["const"]: rule
+            for rule in rules
+            if "const" in rule["if"]["properties"]["billing_country"]
+        }
+        self.assertEqual(set(by_country), set(countries))
+        for code, rule in by_country.items():
+            with self.subTest(country=code):
+                self.assertIn("billing_country", rule["if"]["required"])
+                self.assertEqual(set(rule["then"]["required"]), set(formats[code]["required"]))
+                postal_prop = rule["then"]["properties"]["postal_code"]
+                self.assertEqual(postal_prop["pattern"], formats[code]["postal_code_pattern"])
+        fallback_rules = [
+            rule for rule in rules if "not" in rule["if"]["properties"]["billing_country"]
+        ]
+        self.assertEqual(len(fallback_rules), 1)
+        self.assertEqual(
+            set(fallback_rules[0]["if"]["properties"]["billing_country"]["not"]["enum"]),
+            set(countries),
+        )
+        self.assertEqual(set(fallback_rules[0]["then"]["required"]), set(formats["default"]["required"]))
+
+    def test_app_copy_matches_the_billing_contract(self):
+        self.assertEqual(load(BILLING_COPY), self.schema)
 
     def test_single_part_name_is_allowed(self):
         name = self.schema["$defs"]["party"]["properties"]["name"]

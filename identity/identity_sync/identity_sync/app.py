@@ -118,6 +118,8 @@ class App:
             results = self.processor.run_actions(plan.actions)
             # Each deleted account: the remaining deletion steps, in order.
             results += [self.processor.run_removal(subject) for subject in plan.deleted]
+            if all(action_row["status"] == "done" for action_row in results) and (results or not plan.differences):
+                self.store.record_reconcile_success()
         return {
             "count": len(plan.differences),
             "differences": list(plan.shown),

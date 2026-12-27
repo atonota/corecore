@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: platform_core Country / Region catalogue
+  version: 0.1.0
+  summary: Read country, subdivision and macro region codes and the reader's boundary view (CC-P282).
+  description: |
+    The catalogue table is `contracts/region_catalogue.json`. The app reads its copy in
+    `apps/platform_core/platform_core/config/region_catalogue.json`. It carries three code systems:
+    ISO 3166-1 country codes, ISO 3166-2 subdivision codes and UN M.49 region codes. A country's
+    macro region is its smallest M.49 region. For example TR is in 145 Western Asia.
+
+    A map shows disputed borders differently in different countries. The core ships no map data and
+    calls no map service. The site's `BoundaryPolicy` chooses the boundary view from the reader's own
+    country. An installed app lists its policy in the `boundary_policies` hook. The site picks one with
+    the `boundary_policy` setting. A site without a policy gives every reader the `neutral` view.
+    The rules are in `apps/platform_core/platform_core/sdk/region_catalogue.py`.
+servers:
+  - url: /api/method
+paths:
+  /platform_core.api.region_catalogue.get_region_catalogue:
+    get:
+      operationId: getRegionCatalogue
+      summary: Read the Country / Region catalogue or one code (CC-P282).
+      description: |
+        Without `code` the answer lists every country, subdivision and region. With `code` the answer
+        holds one entry. The code may be an ISO 3166-1 alpha-2 country code, an ISO 3166-2
+        subdivision code or a three digit UN M.49 region code. Letter case does not matter. Only
+        signed in users may call it. Each user may call it 120 times in 60 seconds.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: One code to look up, for example TR, TR-34 or 145.
+          schema: {type: string, maxLength: 6}
+      responses:
+        "200":
+          description: The catalogue or one entry. `label` is "Country / Region" in the user's language.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    oneOf:
+                      - $ref: "#/components/schemas/Listing"
+                      - $ref: "#/components/schemas/OneEntry"
+              examples:
+                subdivision:
+                  summary: The code TR-34
+                  value:
+                    message:
+                      label: Country / Region
+                      entry:
+                        kind: subdivision
+                        code: TR-34
+                        name: İstanbul
+                        type: province
+                        standard: ISO 3166-2
+                        country:
+                          kind: country
+                          code: TR
+                          alpha3: TUR
+                          numeric: "792"
+                          name: Türkiye
+                          standard: ISO 3166-1
+                          macro_region: {kind: region, code: "145", name: Western Asia, parent: "142", standard: UN M.49}
+                          regions:
+                            - {kind: region, code: "145", name: Western Asia, parent: "142", standard: UN M.49}
+                            - {kind: region, code: "142", name: Asia, parent: "001", standard: UN M.49}
+                            - {kind: region, code: "001", name: World, parent: null, standard: UN M.49}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not signed in.
+        "404":
+          description: The code is well formed, but the catalogue does not have it.
+        "417":
+          description: The code is not an ISO 3166-1, ISO 3166-2 or UN M.49 code.
+  /platform_core.api.region_catalogue.get_boundary_view:
+    get:
+      operationId: getBoundaryView
+      summary: Read the boundary view the site's policy chooses for the current user (CC-P282).
+      description: |
+        Reads the current user's own country setting as an ISO 3166-1 alpha-2 code. Then it asks the
+        site's boundary policy for a view name. The answer holds no map data. Only signed in users may
+        call it. Each user may call it 120 times in 60 seconds.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The view name for the current reader.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [label, reader_country, view, policy]
+                    properties:
+                      label: {type: string, description: "\"Country / Region\" in the user's language."}
+                      reader_country: {type: [string, "null"], pattern: "^[A-Z]{2}$", description: "The reader's ISO 3166-1 alpha-2 country, or null when it is unknown."}
+                      view: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$", description: "Name of the boundary view the map shows. neutral without a site policy."}
+                      policy: {type: string, description: "Path of the site's policy, or default when the site has none."}
+              example:
+                message: {label: Country / Region, reader_country: TR, view: neutral, policy: default}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not signed in.
+        "417":
+          description: The site's boundary policy is not listed by an installed app or returned a view name that is not allowed.
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+  schemas:
+    Region:
+      type: object
+      required: [kind, code, name, parent, standard]
+      properties:
+        kind: {const: region, description: "The entry is a UN M.49 region."}
+        code: {type: string, pattern: "^[0-9]{3}$", description: "UN M.49 code."}
+        name: {type: string, description: "Region name in the user's language."}
+        parent: {type: [string, "null"], description: "The larger region. null for 001 World."}
+        standard: {const: UN M.49, description: "The code system."}
+    Country:
+      type: object
+      required: [kind, code, alpha3, numeric, name, standard, macro_region, regions]
+      properties:
+        kind: {const: country, description: "The entry is a country."}
+        code: {type: string, pattern: "^[A-Z]{2}$", description: "ISO 3166-1 alpha-2 code."}
+        alpha3: {type: string, pattern: "^[A-Z]{3}$", description: "ISO 3166-1 alpha-3 code."}
+        numeric: {type: string, pattern: "^[0-9]{3}$", description: "ISO 3166-1 numeric code."}
+        name: {type: string, description: "Country name in the user's language."}
+        standard: {const: ISO 3166-1, description: "The code system."}
+        macro_region: {$ref: "#/components/schemas/Region"}
+        regions:
+          type: array
+          description: The macro region and its parents, smallest first, up to 001 World.
+          items: {$ref: "#/components/schemas/Region"}
+    Subdivision:
+      type: object
+      required: [kind, code, name, type, standard, country]
+      properties:
+        kind: {const: subdivision, description: "The entry is a subdivision."}
+        code: {type: string, pattern: "^[A-Z]{2}-[A-Z0-9]{1,3}$", description: "ISO 3166-2 code."}
+        name: {type: string, description: "Local name of the subdivision."}
+        type: {type: string, description: "Kind of subdivision, for example province."}
+        standard: {const: ISO 3166-2, description: "The code system."}
+        country: {$ref: "#/components/schemas/Country"}
+    OneEntry:
+      type: object
+      required: [label, entry]
+      properties:
+        label: {type: string, description: "\"Country / Region\" in the user's language."}
+        entry:
+          oneOf:
+            - $ref: "#/components/schemas/Country"
+            - $ref: "#/components/schemas/Subdivision"
+            - $ref: "#/components/schemas/Region"
+    Listing:
+      type: object
+      required: [label, countries, subdivisions, regions]
+      properties:
+        label: {type: string, description: "\"Country / Region\" in the user's language."}
+        countries:
+          type: array
+          description: Every country, sorted by code.
+          items:
+            type: object
+            required: [code, alpha3, numeric, name, region]
+            properties:
+              code: {type: string, description: "ISO 3166-1 alpha-2 code."}
+              alpha3: {type: string, description: "ISO 3166-1 alpha-3 code."}
+              numeric: {type: string, description: "ISO 3166-1 numeric code."}
+              name: {type: string, description: "Country name in the user's language."}
+              region: {type: string, description: "UN M.49 code of the macro region."}
+        subdivisions:
+          type: array
+          description: Every subdivision, sorted by code.
+          items:
+            type: object
+            required: [code, name, type, country]
+            properties:
+              code: {type: string, description: "ISO 3166-2 code."}
+              name: {type: string, description: "Local name."}
+              type: {type: string, description: "Kind of subdivision."}
+              country: {type: string, description: "ISO 3166-1 alpha-2 code of the country."}
+        regions:
+          type: array
+          description: Every UN M.49 region, sorted by code.
+          items:
+            type: object
+            required: [code, name, parent]
+            properties:
+              code: {type: string, description: "UN M.49 code."}
+              name: {type: string, description: "Region name in the user's language."}
+              parent: {type: [string, "null"], description: "The larger region."}
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: The Frappe session cookie.

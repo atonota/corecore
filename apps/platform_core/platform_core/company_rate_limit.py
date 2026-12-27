@@ -19,8 +19,12 @@ import frappe
 
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
-# A site may set its own limit in site_config, for example {"company_request_limit": 3}.
+# A site may set one limit for every limited endpoint in site_config,
+# for example {"company_request_limit": 3}.
 LIMIT_CONFIG_KEY = "company_request_limit"
+# A site may also set the limit of one endpoint. The endpoint key wins over the general key,
+# for example {"company_request_limits": {"platform_core.api.collection.export_list": 30}}.
+ENDPOINT_LIMITS_CONFIG_KEY = "company_request_limits"
 KEY_PREFIX = "company-rate"
 TRANSLATION_CONTEXT = "platform_core.company_rate_limit"
 
@@ -77,16 +81,28 @@ def default_limiter() -> CompanyRateLimiter:
 	return CompanyRateLimiter(FrappeCacheCounterStore())
 
 
-def configured_limit(default: int) -> int:
-	"""The site_config value wins when it is a positive whole number."""
-	configured = frappe.conf.get(LIMIT_CONFIG_KEY)
+def _positive_count(configured: object) -> int | None:
 	if isinstance(configured, bool):
-		return default
+		return None
 	try:
 		configured_count = int(configured)
 	except (TypeError, ValueError):
-		return default
-	return configured_count if configured_count > 0 else default
+		return None
+	return configured_count if configured_count > 0 else None
+
+
+def configured_limit(default: int, scope: str | None = None) -> int:
+	"""Return the limit for `scope`. A positive whole number in site_config wins.
+
+	The endpoint key in `company_request_limits` comes first, then `company_request_limit`.
+	"""
+	endpoint_limits = frappe.conf.get(ENDPOINT_LIMITS_CONFIG_KEY)
+	if scope and isinstance(endpoint_limits, dict):
+		endpoint_count = _positive_count(endpoint_limits.get(scope))
+		if endpoint_count is not None:
+			return endpoint_count
+	general_count = _positive_count(frappe.conf.get(LIMIT_CONFIG_KEY))
+	return default if general_count is None else general_count
 
 
 def verified_company() -> str:
@@ -104,7 +120,7 @@ def verified_company() -> str:
 def enforce(scope: str, limit: int, seconds: int, limiter: CompanyRateLimiter | None = None) -> None:
 	"""Count one request for the verified company. Refuse it with 429 once the limit is passed."""
 	company = verified_company()
-	decision = (limiter or default_limiter()).hit(company, scope, configured_limit(limit), seconds)
+	decision = (limiter or default_limiter()).hit(company, scope, configured_limit(limit, scope), seconds)
 	if decision.allowed:
 		return
 	frappe.local.response_headers["Retry-After"] = str(decision.retry_after)
@@ -128,6 +144,8 @@ def company_rate_limit(*, limit: int, seconds: int) -> Callable:
 			enforce(scope, limit, seconds)
 			return function(*args, **kwargs)
 
+		# The default limit and window, so a contract test can compare them with the contract.
+		wrapper.company_limit = (limit, seconds)
 		return wrapper
 
 	return decorator

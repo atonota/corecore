@@ -470,6 +470,7 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST /v1/reconcile`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/reconcile`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |
+| `GET /metrics` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `GET /v1/dead-letters` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/dead-letters/replay`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/dead-letters/replay`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |

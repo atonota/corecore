@@ -26,6 +26,8 @@ ending the A membership leaves the B site and its data open. Administrator is ne
 
 from __future__ import annotations
 
+import contextlib
+from contextvars import ContextVar
 from uuid import uuid4
 
 import frappe
@@ -40,6 +42,20 @@ SESSION_FIELD = "platform_membership"
 EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
 # CC-200: Redis key of a member's membership version. The value is an opaque random text.
 VERSION_KEY = "platform_core:identity:membership_version"
+_deferred_session_clears: ContextVar[list[str] | None] = ContextVar(
+	"deferred_membership_session_clears", default=None
+)
+
+
+@contextlib.contextmanager
+def defer_session_clears():
+	"""Defer `clear_sessions` (which commits midway in Frappe) until all transaction writes succeed."""
+	queued_users: list[str] = []
+	context_token = _deferred_session_clears.set(queued_users)
+	try:
+		yield queued_users
+	finally:
+		_deferred_session_clears.reset(context_token)
 
 
 def _version_key(user: str) -> str:
@@ -157,6 +173,14 @@ def membership_ended(user: str | None, session_data) -> bool:
 	"""True when `user` lost the membership of the site's company. Read again on every request."""
 	if not user or user in EXEMPT_USERS:
 		return False
+	configured_support = frappe.conf.get("support_session_user")
+	if isinstance(configured_support, str) and configured_support and user == configured_support:
+		session = getattr(frappe, "session", None)
+		active_sid = getattr(session, "sid", None) if session is not None else None
+		if isinstance(active_sid, str) and active_sid and isinstance(
+			frappe.cache.get_value(f"plt_support_session:sid:{active_sid}"), dict
+		):
+			return False
 	organization = site_organization()
 	if _membership_skipped(organization):
 		return False
@@ -184,9 +208,14 @@ def close_membership(doc) -> None:
 	organization = doc.get("organization")
 	if organization and organization == site_organization():
 		if not active_membership(user, organization, exclude=doc.get("name")):
-			from frappe.sessions import clear_sessions
+			deferred = _deferred_session_clears.get()
+			if deferred is not None:
+				if user not in deferred:
+					deferred.append(user)
+			else:
+				from frappe.sessions import clear_sessions
 
-			clear_sessions(user=user, keep_current=False, force=True)
+				clear_sessions(user=user, keep_current=False, force=True)
 
 
 def membership_deleted(doc) -> None:

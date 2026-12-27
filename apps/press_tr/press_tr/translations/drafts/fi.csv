@@ -383,7 +383,7 @@ Arguments,Argumentit,PTR MCP Call,needs_review
 Error,Virhe,PTR MCP Call,needs_review
 Error or refusal reason. Empty when the call succeeded.,"Virhe tai hylkäyksen syy. Tyhjä, kun kutsu onnistui.",PTR MCP Call,needs_review
 Commercial MCP server of press_tr.,press_tr:n kaupallinen MCP-palvelin.,press_tr.openapi,needs_review
-"Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP -palvelin, jossa on kahdeksan työkalua sovelluksille, paketeille, laskuille ja agenttitöille. Vain määritetty palvelutili saa kutsua sitä, ja vain sallitusta verkosta. Työkalu, joka muuttaa sivustoa tai laskutusta, palauttaa vain esikatselun, ellei confirm ole true. Jokainen kutsu ja jokainen hylätty pyyntö kirjoitetaan PTR MCP Call -historiaan.",press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP -palvelin, jossa on yksitoista työkalua sovelluksille, paketeille, laskuille ja agenttitöille. Vain määritetty palvelutili saa kutsua sitä, ja vain sallitusta verkosta. Työkalu, joka muuttaa sivustoa tai laskutusta, palauttaa vain esikatselun, ellei confirm ole true. Jokainen kutsu ja jokainen hylätty pyyntö kirjoitetaan PTR MCP Call -historiaan.",press_tr.openapi,needs_review
 A JSON-RPC 2.0 MCP request.,JSON-RPC 2.0 MCP -pyyntö.,press_tr.openapi,needs_review
 The JSON-RPC result of the MCP request.,MCP-pyynnön JSON-RPC-tulos.,press_tr.openapi,needs_review
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP on pois päältä, kutsuja ei ole palvelutili tai verkko ei ole sallittu.",press_tr.openapi,needs_review
@@ -626,7 +626,6 @@ The company name is missing or blank.,Yhtiön nimi puuttuu tai on tyhjä.,press_
 VAT,ALV,Invoice,needs_review
 VAT Rate,ALV-kanta,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,"Tässä laskussa käytetty ALV-prosentti. Nolla, kun ALV:tä ei sovelleta.",Invoice,needs_review
-VAT added to the amount due of a Turkish team's Turkish lira invoice.,"ALV, joka lisätään turkkilaisen tiimin Turkin liiran laskun maksettavaan määrään.",Invoice,needs_review
 VAT Percentage,ALV-prosentti,Press Settings,needs_review
 VAT percentage for Turkish lira invoices of teams in Türkiye.,ALV-prosentti Turkissa sijaitsevien tiimien Turkin liiran laskuille.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Aseta ALV-prosentti Press Settingsissä.,press_tr,needs_review

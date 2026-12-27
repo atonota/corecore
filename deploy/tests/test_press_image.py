@@ -413,6 +413,8 @@ class StackServesPress(unittest.TestCase):
         # CC-P206: a team admin lists and removes the team's stored cards.
         "/api/method/billing.list_stored_cards",
         "/api/method/billing.delete_stored_card",
+        # CC-P209: a team admin reads the installment terms of a plan.
+        "/api/method/billing.installment_options",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",

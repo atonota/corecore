@@ -71,10 +71,16 @@ Operasyon ekibi kesinti, planlı bakım ve düzelme duyurusunu üç şablonla g�
 Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `notification_locale_order` alanındadır:
 
 1. Önce alıcının kendi dili seçilir. Alanın adı `recipient` olur.
-2. Alıcının dili boşsa kiracının dili seçilir. Alanın adı `tenant` olur.
-3. İkisi de boşsa `en-GB` seçilir.
+2. Alıcının dili boşsa bölümün dili seçilir. Alanın adı `department` olur. Bu dili bir uygulama `locale_layer_resolvers` kancasıyla verir. Çekirdek bu katmanı boş bırakır.
+3. Bölümün dili de boşsa kiracının dili seçilir. Alanın adı `tenant` olur. Kiracının dili `System Settings.language` alanındadır.
+4. Kiracının dili de boşsa sistemin dili seçilir. Alanın adı `system` olur. Sistemin dili site ayarındaki `default_language` anahtarındadır.
+5. Hepsi boşsa `en-GB` seçilir.
 
 Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `de` ise bu adım atlanır. Sonra kiracının dili denenir.
+
+Gönderenin oturumundaki dil e-postanın dilini seçmez.
+
+Seçilen dilden bir yedek dil zinciri çıkar. Zincir CLDR üst dil kuralını izler. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur. Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
 
 Bu kural e-postaya ve uygulama bildirimine uygulanır. Tarih ve sayı da seçilen dilin biçimiyle yazılır. Örneğin Türkçe kullanıcıya giden e-postada tarih Türkçe yazılır.
 
@@ -107,8 +113,11 @@ Adres şemasını fatura ülkesi belirler. Alanın adı `billing_country` olur. 
 
 Arayüz dili adres şemasını belirlemez. Örneğin İngilizce ekranı açan kullanıcı Türkiye adresi girebilir.
 
-- Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar.
-- Başka ülkeler şimdilik `default` biçimini kullanır. Bu biçimde il alanı yoktur.
+- Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar. Posta kodu girildiyse 5 rakam (`^[0-9]{5}$`) olur. Sitede `trl_address_catalogue_ready` açıksa il ve ilçe eşlemesi `TRL District` kataloğundan doğrulanır.
+- Öncelikli pazarların (`DE`, `GB`, `US`, `JP` ve `TR`) alan sırası, zorunlu alanları ve posta kodu deseni `google/libaddressinput` (Apache-2.0) verisinden alınır.
+- `DE`, `GB`, `US` ve `JP` adreslerinde posta kodu zorunludur ve ülkenin `postal_code_pattern` desenine uymayan adres HTTP 422 ile reddedilir.
+- Tabloda olmayan ülkeler `default` biçimini kullanır ve hata dönmez.
+- Adres formu biçimini `platform_core.api.billing.get_address_format` okuma ucu verir. Dış adres doğrulama servisine istek atılmaz.
 
 ### Ad ve unvan
 
