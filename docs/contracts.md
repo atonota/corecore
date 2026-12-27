@@ -11,6 +11,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | Dosya | Sahip iş | Durum |
 | --- | --- | --- |
 | `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik | Etkin |
+| `contracts/platform_core-identity-console.openapi.json` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
@@ -859,6 +860,9 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
+| `identity_oidc_issuer` | Boş | Boşsa giriş idpass iledir. Doluysa giriş bu OIDC sağlayıcısı iledir. Yalnız HTTPS adresi yazılır (karar 0046). |
+| `identity_oidc_extra_hosts` | `["keys.example.test"]` | Sağlayıcı belirteç ya da anahtar için başka sunucu kullanıyorsa o sunucuların adları |
+| `identity_console_url` | Boş | Panelin Kimlik bölümünün sorduğu idpass sitesi. Boşsa bölüm kapalıdır (karar 0046). |
 
 ### Parola ve oturum ayarları (G-43)
 

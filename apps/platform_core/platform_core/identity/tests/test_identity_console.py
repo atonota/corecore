@@ -304,6 +304,7 @@ class TestIdentityConsole(ConsoleCase):
 		frappe.db.commit()  # nosemgrep
 		try:
 			# Losing the role closed the session. The new session of a plain member is still refused.
+			self.client = h.new_client()
 			self.sign_in()
 			self.assertEqual(self.get("list_organizations").status_code, 403)
 		finally:

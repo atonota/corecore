@@ -10,6 +10,8 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 | `site_settings.py` | Site ayarlarını okur. Eksik ayarı açık hatayla bildirir. |
 | `provider_setup.py` | Keycloak için “Social Login Key” kaydını kurar. İki kez çalışınca zarar vermez. |
 | `identity_provider.py` | Kimlik sağlayıcısının arayüzü (CC-198). Giriş yalnız doğrulanmış kimlik nesnesiyle oturum açar. Kimlik bu sitenin sağlayıcısından gelmelidir. |
+| `oidc_endpoints.py` | Giriş sağlayıcısının adreslerini verir. Varsayılan sağlayıcı idpass'tir. Başka OIDC sağlayıcısı ayarla seçilir (karar 0046). |
+| `console.py` | Panelin Kimlik bölümü için idpass'e soru sorar. Kişinin kendi kısa ömürlü belirtecini kullanır (karar 0046). |
 | `sign_in.py` | Kendi dönüş ucu: giriş adresi, tarayıcı çerezi, PKCE, `nonce`, kullanıcı eşleme. |
 | `sign_out.py` | Çıkış ve Keycloak arka kanal çıkışı. Tekrar koruması vardır. |
 | `service_token.py` | `auth_hooks` kancası. Servis belirtecini `oidc_verify` ile doğrular. |
@@ -102,6 +104,9 @@ Ayarlar `site_config.json` dosyasında durur. Sır depoya girmez.
 | `keycloak_organization_id` | Kullanıcı davetinde | Kiracının Keycloak kuruluş kimliği. Davet ucu bu değeri identity-sync servisine gönderir. Değer istekten gelmez. Değer boşsa davet ucu 503 döner. Değer, oturumdaki şirket üyeliği denetiminde de kullanılır (CC-10). Değer boşsa üyelik denetlenmez. |
 | `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
 | `platform_panel_url` | Evet | Girişten ve çıkıştan sonra dönülen adres |
+| `identity_oidc_issuer` | Hayır | Boşsa giriş idpass iledir. Doluysa giriş bu OIDC sağlayıcısı iledir. O zaman `keycloak_public_url` gerekmez. `keycloak_client_id` ve `keycloak_client_secret` o sağlayıcının istemcisini gösterir. |
+| `identity_oidc_extra_hosts` | Hayır | Sağlayıcının kullandığı öteki sunucuların adları. Örnek `["keys.example.test"]`. |
+| `identity_console_url` | Hayır | Panelin Kimlik bölümünün sorduğu idpass sitesi. Boşsa bölüm kapalıdır. Önce Keycloak kapsamı kurulur (karar 0046, 3. bölüm). |
 | `identity_keycloak_only` | Hayır | `1` ise Frappe'nin yerel giriş yolları kapanır |
 | `identity_service_azp` | Hayır | Servis belirtecinde izinli `azp` listesi. Varsayılan `["identity-sync"]`. Prometheus ölçüm ucu için `platform-metrics` eklenir (CC-P193). |
 | `atonota_verification_secret` | Hayır | Dış doğrulama bildiriminin imza sırrı. En az 32 bayt olur. Yalnız site ayarında saklanır. Yoksa bildirim 503 alır. |
@@ -196,6 +201,8 @@ DevOps sorumlusu şu adımları sırayla uygular:
 
 7. `/login` sayfasını yeniden açın. Sayfada yalnız marka düğmesi görünmelidir.
 8. Ne yaptığınızı ve ayarı ne zaman `1` yaptığınızı kayda yazın. Kayda parola, token ya da anahtar yazmayın.
+
+Aynı yol başka OIDC sağlayıcısında da geçerlidir. idpass'e uzun süre ulaşılamazsa DevOps sorumlusu `identity_oidc_issuer` ayarıyla başka sağlayıcı da seçebilir. Bu seçim yeni hesap açmaz.
 
 İş bitince ayarı hemen `1` yapın. Ayarı `0` olarak bırakmayın. Ayar `0` iken herkes parolayla girmeyi deneyebilir.
 

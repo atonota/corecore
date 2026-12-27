@@ -157,6 +157,18 @@ x-site-settings:
       example: platform
       required: false
       note: The default is `platform`.
+    - key: identity_oidc_issuer
+      example: ""
+      required: false
+      note: Empty means idpass, the default provider. Otherwise the exact HTTPS issuer of another standard OpenID Connect provider (decision 0046).
+    - key: identity_oidc_extra_hosts
+      example: ["keys.example.test"]
+      required: false
+      note: Host names besides the issuer's own that the server may call for the token and the signing keys.
+    - key: identity_console_url
+      example: ""
+      required: false
+      note: HTTPS root address of the identity service behind the panel's identity section. Empty closes the section (decision 0046).
     - key: atonota_verification_secret
       required: false
       note: |

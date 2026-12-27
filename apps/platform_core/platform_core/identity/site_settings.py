@@ -14,8 +14,8 @@ REQUIRED = (
 	"identity_brand_name",
 	"platform_panel_url",
 )
-# Another standard OIDC provider signs in with the same client settings (decision 0046).
-OTHER_PROVIDER_REQUIRED = tuple(key for key in REQUIRED if key != "keycloak_public_url")
+# Another standard OIDC provider signs in without this one (decision 0046).
+IDPASS_ONLY = "keycloak_public_url"
 OIDC_ISSUER_KEY = "identity_oidc_issuer"
 DEFAULT_REALM = "platform"
 DEFAULT_SERVICE_AZP = ("identity-sync",)
@@ -70,7 +70,7 @@ def get() -> frappe._dict:
 	"""All identity settings, validated."""
 	conf = frappe.conf
 	other = other_issuer()
-	missing = [key for key in (OTHER_PROVIDER_REQUIRED if other else REQUIRED) if not conf.get(key)]
+	missing = [key for key in REQUIRED if not conf.get(key) and not (other and key == IDPASS_ONLY)]
 	if missing:
 		frappe.throw(
 			_("Keycloak settings are missing: {0}", context="platform_core.identity").format(
