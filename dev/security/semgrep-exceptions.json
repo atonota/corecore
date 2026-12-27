@@ -488,7 +488,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "8f7ad7c43505c80a1bdbac1f52d136f268867fa2a94880dddc2d4f61f978d084",
+      "sha256": "33c5aa4e2ef6c59a53e3b9e805c5616d0bacb79ddd7d33e5196bbdd597bcfce8",
       "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi.",
       "findings": [
         {
@@ -787,6 +787,12 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/country_check.py",
+          "line": 143,
+          "reason": "CC-P329. review_purchase opens one PLT Country Review for the purchase that create_in_open_market has just inserted after the market gate. The record holds only the purchase link and three country codes from the server side comparison; no caller value chooses its doctype or name. The buyer gets no permission on this internal review record; only System Manager reads and closes it."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/atonota/decision_api.py",
           "line": 115,
           "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105. Re-reviewed on 29 November 2026 (AJA-2208): the G-166 plan gate moved this call from line 105 to line 114, where the matched call starts; the call is unchanged. Re-reviewed on 30 November 2026 (AJA-4043): main was merged again; the call still starts on line 114 and is unchanged."
@@ -983,6 +989,7 @@
         "apps/platform_core/platform_core/api/test_reseller.py",
         "apps/platform_core/platform_core/api/test_tour.py",
         "apps/platform_core/platform_core/api/webhooks.py",
+        "apps/platform_core/platform_core/country_check.py",
         "apps/platform_core/platform_core/hooks.py",
         "apps/platform_core/platform_core/identity/atonota/decision_api.py",
         "apps/platform_core/platform_core/identity/atonota/verification_api.py",

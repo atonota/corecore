@@ -49,7 +49,7 @@ __all__ = [
 class CountryCheck:
 	"""The result of one comparison. `mismatched` names the sides that differ: card, usage."""
 
-	result: str
+	outcome: str
 	billing_country: str | None
 	card_country: str | None
 	usage_country: str | None
@@ -57,11 +57,11 @@ class CountryCheck:
 
 	@property
 	def review(self) -> bool:
-		return self.result == MISMATCH
+		return self.outcome == MISMATCH
 
 	def as_dict(self) -> dict[str, Any]:
 		return {
-			"result": self.result,
+			"result": self.outcome,
 			"billing_country": self.billing_country,
 			"card_country": self.card_country,
 			"usage_country": self.usage_country,

@@ -61,7 +61,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			1
 			for doc in saved
 			if doc["doctype"] == doctype
-			and all(doc.get(key) == value for key, value in (filters or {}).items())
+			and all(doc.get(field) == wanted for field, wanted in (filters or {}).items())
 		)
 
 	frappe_mod = types.ModuleType("frappe")
@@ -219,12 +219,12 @@ class CompareCountriesTest(unittest.TestCase):
 			(("TR", None, "US"), "unknown", ()),
 			((None, "US", None), "unknown", ()),
 		]
-		for (billing, card, usage), result, mismatched in cases:
+		for (billing, card, usage), outcome, mismatched in cases:
 			with self.subTest(billing=billing, card=card, usage=usage):
 				check = self.compare(billing, card, usage)
-				self.assertEqual(check.result, result)
+				self.assertEqual(check.outcome, outcome)
 				self.assertEqual(check.mismatched, mismatched)
-				self.assertEqual(check.review, result == "mismatch")
+				self.assertEqual(check.review, outcome == "mismatch")
 
 	def test_card_country_comes_from_the_provider_answer(self):
 		self.assertEqual(country_check.card_country_from_answer({"cardCountry": " us "}), "US")
