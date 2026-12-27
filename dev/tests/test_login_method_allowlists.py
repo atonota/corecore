@@ -341,6 +341,11 @@ EXPECTED = {
     "platform_core.api.web_push.get_web_push_status": PANEL,
     "platform_core.api.web_push.save_web_push_subscription": PANEL,
     "platform_core.api.web_push.delete_web_push_subscription": PANEL,
+    # CC-P323 legal hold. Only the legal hold manager places or releases a hold. Erasure needs the
+    # delete permission on the record. They are not on the Website User list.
+    "platform_core.api.privacy.place_legal_hold": ADMIN,
+    "platform_core.api.privacy.release_legal_hold": ADMIN,
+    "platform_core.api.privacy.erase_record": ADMIN,
     # G-140 discovery. A signed-in panel account reads and dismisses only its own suggestions.
     "platform_core.api.discovery.list_suggestions": PANEL,
     "platform_core.api.discovery.dismiss_suggestion": PANEL,

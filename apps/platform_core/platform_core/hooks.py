@@ -168,8 +168,9 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 
 # The panel roles and profiles are not fixtures: Frappe rewrites every fixture on each migrate,
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
+# CC-P323: only the legal hold manager places or releases a legal hold.
 fixtures = [
-	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session"]]]},
+	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]]},
 	{
 		"dt": "Custom DocPerm",
 		"filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]],
@@ -180,6 +181,8 @@ fixtures = [
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
 ai_write_closed_doctypes = [
 	"PLT Identity Link",
+	# CC-P323: a legal hold changes only through the legal hold manager's endpoints.
+	"PLT Legal Hold",
 	"PLT Identity Deletion",
 	"PLT AI API",
 	"PLT AI Account",

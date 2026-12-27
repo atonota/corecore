@@ -1219,6 +1219,24 @@
       "evidence": "CC-P338: public legal text pages read the published sub-processor list. No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.privacy.erase_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. Needs the delete permission on the record. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.place_legal_hold",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.privacy.request_personal_data",
       "methods": [
         "POST"
@@ -1280,6 +1298,15 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "CC-P282 country and region catalogue read (contracts/platform_core-region-catalogue.openapi.yaml). Read-only call for signed-in desk users. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.release_legal_hold",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
     },
     {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
