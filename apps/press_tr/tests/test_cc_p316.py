@@ -19,12 +19,12 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_cc_p316.
 
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import importlib
 import importlib.util
 import json
-import pickle
 import re
 import shutil
 import sys
@@ -213,7 +213,7 @@ class CCP316TrialSite:
 			if not enqueue_after_commit:
 				raise AssertionError("The panel job must wait for the commit of the mails.")
 			self.steps.append("job")
-			self.jobs.append((method, pickle.loads(pickle.dumps(arguments))))
+			self.jobs.append((method, copy.deepcopy(arguments)))
 
 		framework.log_error = log_error
 		framework.logger = lambda *_args, **_kwargs: SimpleNamespace(error=lambda *_fields: None)

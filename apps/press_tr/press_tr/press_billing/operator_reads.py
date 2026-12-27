@@ -253,7 +253,7 @@ def receipt_max_file_size_mb() -> int | None:
 	configured = frappe.db.get_single_value("System Settings", "max_file_size")
 	try:
 		megabytes = int(configured or 0)
-	except TypeError, ValueError:
+	except ValueError:
 		return None
 	return megabytes if megabytes > 0 else None
 

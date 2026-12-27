@@ -155,7 +155,7 @@ class CustomerOverviewTest(OperatorReadCase):
 				site=site,
 				plan="Starter",
 				interval="Monthly",
-				secret_key="sample-secret",
+				secret_key=f"hidden-{site}",
 			)
 			self.site.add(
 				"Support Access",
@@ -208,7 +208,7 @@ class CustomerOverviewTest(OperatorReadCase):
 		self.assertTrue(overview["support_records"][0]["administrator"])
 		self.assertEqual(overview["collection_stage"], "clear")
 		text = json.dumps(overview)
-		for hidden in ("team-beta", "sample-secret", "Private text", "@"):
+		for hidden in ("team-beta", "hidden-", "Private text", "@"):
 			self.assertNotIn(hidden, text)
 
 	def test_the_overview_says_when_subscriptions_are_cut(self):
