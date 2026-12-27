@@ -8,7 +8,7 @@ cannot learn their values from the row order or the row count.
 Text that starts like a formula gets a leading apostrophe, so a spreadsheet shows the text and
 does not run it (CC-194). Numbers stay numbers, and text stays text.
 The file is written by the CSV writer of the invoice export. The delimiter and the decimal mark
-follow the region of the user's language tag unless the request names them. With `bom` the file
+follow the `locale.formats` of the user unless the request names them. With `bom` the file
 starts with the UTF-8 byte order mark, so a spreadsheet reads Turkish letters (CC-P276).
 Frappe's `build_csv_response` takes neither a delimiter nor a byte order mark, so the file is sent
 as a download response instead.
