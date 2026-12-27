@@ -12,9 +12,8 @@ from platform_core.sdk.region_catalogue import site_catalogue
 from platform_core.shell.session_locale import (
 	SessionRegionReader,
 	country_format_table,
-	decimal_separator_for_region,
 	get_locale,
-	user_language_region,
+	user_decimal_mark,
 )
 
 SCOPE = "AR AU BR CA CN CY DE FR GB ID IN IT JP KR MX QN RU SA TR US ZA".split()
@@ -59,8 +58,14 @@ class TestCountryScope(IntegrationTestCase):
 		for country, row in country_format_table().items():
 			with self.subTest(country):
 				self.formats("tr-TR", country)
-				mark = decimal_separator_for_region(user_language_region(self.user))
+				mark = user_decimal_mark(self.user)
 				self.assertIn(f"{mark}##", row["number_format"][-3:])
+
+	def test_exported_file_follows_a_closed_language_with_a_region(self):
+		for stored in ("pt-BR", "id-ID", "it-IT", "fr-CA", "fr-CH", "es-MX"):
+			with self.subTest(stored):
+				number_format = self.formats(stored, None)["formats"]["number_format"]
+				self.assertIn(f"{user_decimal_mark(self.user)}##", number_format[-3:])
 
 	def test_country_name_of_frappe_works_too(self):
 		self.assertEqual(self.formats("en", "Japan")["formats"]["currency"], "JPY")
