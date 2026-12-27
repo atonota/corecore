@@ -40,6 +40,7 @@ class CompletionResult(TypedDict):
 	api: str
 	template_id: NotRequired[str]
 	template_version: NotRequired[int]
+	template_locale: NotRequired[str]
 
 
 class ResolvedUsage(TypedDict):
@@ -177,7 +178,7 @@ def _respond(call, *args, allow_api_key=False):
 
 @frappe.whitelist(methods=["POST"])
 def usage_summary() -> usage.UsageSummary | ErrorResponse:
-	"""Read this tenant's monthly usage by user, account and currency."""
+	"""Read this tenant's monthly usage by user, account, locale and currency."""
 	frappe.only_for(sorted(policy.MANAGERS))
 	if not frappe.has_permission("PLT AI Usage Log", "read"):
 		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)

@@ -1723,3 +1723,10 @@ Another user of this site has a name that looks the same.,Bu sitede adı aynı g
 Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Locale,Dil Etiketi,PLT AI Prompt Template
+"BCP 47 locale tag of this prompt template, such as en-GB, tr, or tr-TR.","Bu istem şablonunun en-GB, tr veya tr-TR gibi BCP 47 dil etiketi.",PLT AI Prompt Template
+Enter a valid prompt template locale.,Geçerli bir istem şablonu dil etiketi girin.,PLT AI Prompt Template
+Locale,Dil Etiketi,PLT AI Usage Log
+BCP 47 locale tag active for the calling user during this attempt.,Bu deneme sırasında çağıran kullanıcı için etkin BCP 47 dil etiketi.,PLT AI Usage Log
+Template Locale,Şablon Dil Etiketi,PLT AI Usage Log
+"BCP 47 locale tag of the published prompt template pinned for this attempt, if any.",Varsa bu deneme için sabitlenen yayınlanmış istem şablonunun BCP 47 dil etiketi.,PLT AI Usage Log
