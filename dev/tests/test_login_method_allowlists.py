@@ -317,6 +317,8 @@ EXPECTED = {
     "platform_core.api.reports.download_pdf": PANEL,
     # CC-P265 billing address format read endpoint. A signed-in company member reads country form rules.
     "platform_core.api.billing.get_address_format": PANEL,
+    # CC-P320 electronic signature verification. A user who can read the stored file verifies it.
+    "platform_core.api.signature_verification.verify_file_signature": PANEL,
     # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
     # they can write; Website Users stay off direct file upload endpoints (G-48).
     "platform_core.api.file_upload.start_file_upload": ADMIN,

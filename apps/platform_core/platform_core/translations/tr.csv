@@ -1824,3 +1824,9 @@ The data region list is not valid: {0},Veri bölgesi listesi geçerli değil: {0
 Market,Pazar,
 Data Region,Veri Bölgesi,
 Data Provider,Sunucu Sağlayıcısı,
+No permission to verify this file.,Bu dosyayı doğrulama izniniz yok.,platform_core.signature_verification
+Enter the file record to verify.,Doğrulanacak dosya kaydını girin.,platform_core.signature_verification
+Only files stored on this site can be verified.,Yalnız bu sitede saklanan dosyalar doğrulanabilir.,platform_core.signature_verification
+The stored file could not be read.,Saklanan dosya okunamadı.,platform_core.signature_verification
+The site has no signature verifier.,Sitede imza doğrulayıcısı yok.,platform_core.signature_verification
+The signature verifier of this site is not set up correctly.,Bu sitenin imza doğrulayıcısı doğru ayarlanmamış.,platform_core.signature_verification
