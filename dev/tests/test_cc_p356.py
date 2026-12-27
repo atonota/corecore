@@ -45,8 +45,8 @@ class TerminologyCheckTests(unittest.TestCase):
         files = check_terminology.translation_files()
         self.assertTrue(any(path.suffix == ".csv" for path in files))
         self.assertTrue(any(path.suffix == ".po" for path in files))
-        result = self.run_checker()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        checked = self.run_checker()
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 
     def test_glossary_keeps_approved_forms_and_untranslated_names_apart(self):
         glossary = check_terminology.load_glossary()
@@ -58,20 +58,20 @@ class TerminologyCheckTests(unittest.TestCase):
 
     def test_cc_p356_a_unapproved_term_fails(self):
         csv_file = self.write("tr.csv", "Customer Name,Alıcı Adı,\n")
-        result = self.run_checker(csv_file)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("tr.csv:1: term 'Customer' needs an approved tr form: müşteri", result.stdout)
+        checked = self.run_checker(csv_file)
+        self.assertEqual(checked.returncode, 1, checked.stdout + checked.stderr)
+        self.assertIn("tr.csv:1: term 'Customer' needs an approved tr form: müşteri", checked.stdout)
 
         rejected = self.write("tr.po", 'msgid "Email Address"\nmsgstr "Eposta adresi"\n')
-        result = self.run_checker(rejected)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("uses the rejected form 'eposta'", result.stdout)
+        checked = self.run_checker(rejected)
+        self.assertEqual(checked.returncode, 1, checked.stdout + checked.stderr)
+        self.assertIn("uses the rejected form 'eposta'", checked.stdout)
 
     def test_cc_p356_b_translated_brand_fails(self):
         csv_file = self.write("tr.csv", "Sign in with Keycloak,Anahtar Pelerini ile giriş yapın,\n")
-        result = self.run_checker(csv_file)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("tr.csv:1: 'Keycloak' must not be translated", result.stdout)
+        checked = self.run_checker(csv_file)
+        self.assertEqual(checked.returncode, 1, checked.stdout + checked.stderr)
+        self.assertIn("tr.csv:1: 'Keycloak' must not be translated", checked.stdout)
 
         po_file = self.write(
             "tr.po",
@@ -84,9 +84,9 @@ class TerminologyCheckTests(unittest.TestCase):
             msgstr "Çekirdekçekirdek hesabınız var."
             """,
         )
-        result = self.run_checker(po_file)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("tr.po:4: 'corecore' must not be translated", result.stdout)
+        checked = self.run_checker(po_file)
+        self.assertEqual(checked.returncode, 1, checked.stdout + checked.stderr)
+        self.assertIn("tr.po:4: 'corecore' must not be translated", checked.stdout)
 
     def test_approved_forms_with_turkish_suffixes_pass(self):
         csv_file = self.write(
@@ -99,8 +99,8 @@ class TerminologyCheckTests(unittest.TestCase):
             Read outbound_email_secret.,outbound_email_secret değerini okuyun.,
             """,
         )
-        result = self.run_checker(csv_file)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        checked = self.run_checker(csv_file)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Translation glossary (CC-P356). CI checks every translation file against this list.
-# Bu dosya çevirilerde kullanılacak onaylı terimleri tutar.
-# Ayrı bir çeviri yönetim sistemi yoktur. Sözlük depoda kalır.
+# The file holds the approved terms for translations.
+# There is no separate translation management system. The glossary stays in the repository.
 #
 # Checker: dev/check_terminology.py. Test: dev/tests/test_cc_p356.py.
 # Translation files: apps/*/*/translations/<lang>.csv and apps/*/*/locale/<lang>.po.
@@ -9,7 +9,7 @@
 #   source      English words in the source text. A trailing plural "s" also matches.
 #   approved    Approved translations for each language.
 #               The translation must contain one approved form at the start of a word.
-#               Turkish suffixes after the form are allowed. Example: "e-posta" matches "e-postayı".
+#               Suffixes after the form are allowed, so a longer inflected word also matches.
 #   rejected    Optional wrong forms. The translation must not contain them.
 #
 # do_not_translate:

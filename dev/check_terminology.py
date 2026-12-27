@@ -51,38 +51,38 @@ def turkish_lower(text: str) -> str:
     return text.replace("I", "ı").replace("İ", "i").lower()
 
 
-def _forms(value, where: str) -> dict[str, tuple[str, ...]]:
-    if value is None:
+def _forms(by_language, where: str) -> dict[str, tuple[str, ...]]:
+    if by_language is None:
         return {}
-    if not isinstance(value, dict):
+    if not isinstance(by_language, dict):
         raise ValueError(f"{where} must map a language code to a list of forms.")
-    result = {}
-    for language, forms in value.items():
+    forms_by_language = {}
+    for language, forms in by_language.items():
         valid = isinstance(forms, list) and all(isinstance(f, str) and f.strip() for f in forms)
         if not valid or not forms:
             raise ValueError(f"{where}.{language} must be a list of non-empty strings.")
-        result[str(language)] = tuple(forms)
-    return result
+        forms_by_language[str(language)] = tuple(forms)
+    return forms_by_language
 
 
 def load_glossary(path: Path = GLOSSARY) -> Glossary:
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if not isinstance(data, dict):
+    glossary = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(glossary, dict):
         raise ValueError(f"{path}: the glossary must be a mapping.")
     terms = []
-    for number, item in enumerate(data.get("terms") or [], 1):
+    for number, term in enumerate(glossary.get("terms") or [], 1):
         where = f"{path.name} terms[{number}]"
-        sources = item.get("source") if isinstance(item, dict) else None
+        sources = term.get("source") if isinstance(term, dict) else None
         if not isinstance(sources, list) or not sources or not all(isinstance(s, str) and s for s in sources):
             raise ValueError(f"{where}.source must be a list of English words.")
-        approved = _forms(item.get("approved"), f"{where}.approved")
+        approved = _forms(term.get("approved"), f"{where}.approved")
         if not approved:
             raise ValueError(f"{where}.approved needs at least one language.")
-        terms.append(Term(tuple(sources), approved, _forms(item.get("rejected"), f"{where}.rejected")))
+        terms.append(Term(tuple(sources), approved, _forms(term.get("rejected"), f"{where}.rejected")))
     protected = []
-    for number, item in enumerate(data.get("do_not_translate") or [], 1):
-        name = item.get("name") if isinstance(item, dict) else None
-        if not isinstance(name, str) or not name.strip() or not item.get("kind"):
+    for number, untranslated in enumerate(glossary.get("do_not_translate") or [], 1):
+        name = untranslated.get("name") if isinstance(untranslated, dict) else None
+        if not isinstance(name, str) or not name.strip() or not untranslated.get("kind"):
             raise ValueError(f"{path.name} do_not_translate[{number}] needs a name and a kind.")
         protected.append(name)
     return Glossary(tuple(terms), tuple(protected))
