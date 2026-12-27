@@ -41,15 +41,14 @@ No scheduled job runs these exports.
 
 from __future__ import annotations
 
-import json
-import os
-
 import frappe
 from frappe import _
 
+from platform_core.command_output import Utf8FileWriter
 from platform_core.identity import enterprise_membership, enterprise_rules, site_settings
 
 LINK = "PLT Identity Link"
+_PRIVATE_FILE_WRITER = Utf8FileWriter()
 
 
 def current_grants() -> list[dict]:
@@ -73,11 +72,7 @@ def current_grants() -> list[dict]:
 
 
 def _write_private(path: str, content) -> None:
-	descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-	with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-		os.fchmod(handle.fileno(), 0o600)
-		json.dump(content, handle, indent=2, sort_keys=True)
-		handle.write("\n")
+	_PRIVATE_FILE_WRITER.write_json(path, content, mode=0o600, indent=2, sort_keys=True)
 
 
 def export_exceptions(path: str) -> int:
