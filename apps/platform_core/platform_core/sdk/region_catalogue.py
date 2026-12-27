@@ -5,7 +5,7 @@ The catalogue table is `contracts/region_catalogue.json`. The app reads its copy
 `config/region_catalogue.json`. It carries three code systems:
 
 - ISO 3166-1 country codes: alpha-2, alpha-3 and numeric.
-- ISO 3166-2 subdivision codes, for example TR-34 for İstanbul.
+- ISO 3166-2 subdivision codes, for example TR-34 for Istanbul.
 - UN M.49 region codes. A country's macro region is its smallest M.49 region, for example 145
   Western Asia for TR. `parent` links lead up to 001 World.
 
