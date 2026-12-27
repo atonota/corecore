@@ -1730,3 +1730,5 @@ Locale,Dil Etiketi,PLT AI Usage Log
 BCP 47 locale tag active for the calling user during this attempt.,Bu deneme sırasında çağıran kullanıcı için etkin BCP 47 dil etiketi.,PLT AI Usage Log
 Template Locale,Şablon Dil Etiketi,PLT AI Usage Log
 "BCP 47 locale tag of the published prompt template pinned for this attempt, if any.",Varsa bu deneme için sabitlenen yayınlanmış istem şablonunun BCP 47 dil etiketi.,PLT AI Usage Log
+The RUM locale is not open.,Ölçüm kaydındaki dil açık değil.,
+The RUM market is not open.,Ölçüm kaydındaki pazar açık değil.,
