@@ -66,6 +66,7 @@ class FakeHebrewProvider:
 		self._entries = {
 			("hebrew", "דוד"): "David",
 			("hebrew", "כהן"): "Cohen",
+			("hebrew", "ג׳ורג׳"): "George",
 		}
 
 	def transliterate(self, text: str, script: str) -> str | None:
@@ -205,6 +206,8 @@ class TestCCP283BuiltinIcaoScripts(unittest.TestCase):
 		self.assertEqual(matcher.mrz("Große"), "GROSSE")
 		self.assertEqual(matcher.mrz("Søren Ægir"), "SOEREN<AEGIR")
 		self.assertEqual(matcher.mrz("Łukasz Đorđe"), "LUKASZ<DORDE")
+		self.assertEqual(matcher.mrz("Əliyev Əhməd"), "ELIYEV<EHMED")
+		self.assertEqual(matcher.mrz("ǈubomir Ǌegoš"), "LJUBOMIR<NJEGOS")
 		self.assertEqual(matcher.mrz("Jean-Luc O'Connor"), "JEAN<LUC<OCONNOR")
 		# German locale option expands umlauts per ICAO Doc 9303 Table A.
 		german_matcher = self.name_match.IcaoNameMatchKey(
@@ -225,6 +228,7 @@ class TestCCP283BuiltinIcaoScripts(unittest.TestCase):
 		self.assertEqual(matcher.mrz("Юрий Ярослав"), "IURII<IAROSLAV")
 		self.assertEqual(matcher.mrz("Євген Їжак"), "YEVGEN<YIZHAK")
 		self.assertEqual(matcher.mrz("Ђорђе Љубица"), "DJORDJE<LJUBITSA")
+		self.assertEqual(matcher.mrz("Ҳасан Ҷамшед"), "HASAN<JAMSHED")
 		ukrainian_matcher = self.name_match.IcaoNameMatchKey(
 			variation_dictionary=self.name_match.StaticNameVariationDictionary(),
 			transliteration_provider=None,
@@ -241,6 +245,7 @@ class TestCCP283BuiltinIcaoScripts(unittest.TestCase):
 		self.assertEqual(matcher.mrz("Νικόλαος"), "NIKOLAOS")
 		self.assertEqual(matcher.mrz("Αλέξανδρος Γεώργιος"), "ALEXANDROS<GEORGIOS")
 		self.assertEqual(matcher.mrz("Παύλος Ευστάθιος"), "PAVLOS<EFSTATHIOS")
+		self.assertEqual(matcher.mrz("Ηύρα Ηύξησα"), "IVRA<IFXISA")
 		self.assertEqual(matcher.mrz("Άγγελος"), "ANGELOS")
 		self.assertTrue(matcher.matches("Νικόλαος", "Nikolaos"))
 
@@ -261,9 +266,11 @@ class TestCCP283TrialSiteIsolationAndProviders(unittest.TestCase):
 			name_match = importlib.import_module("platform_core.sdk.name_match")
 			matcher = sdk.site_name_match_key()
 
-			# Arabic "محمد" goes through FakeArabicChineseProvider -> "Mohammed" -> dictionary "MUHAMMAD".
+			# Arabic "محمد" (and tatweel-stretched "محمـد") goes through FakeArabicChineseProvider.
 			self.assertEqual(matcher.mrz("محمد علي"), "MOHAMMED<ALI")
 			self.assertEqual(matcher.key("محمد"), matcher.key("Muhammad"))
+			self.assertEqual(matcher.key("محمـد"), matcher.key("Muhammad"))
+			self.assertEqual(matcher.mrz("ـ"), "")
 			self.assertEqual(matcher.key("محمد علي"), matcher.key("Muhammad Ali"))
 			self.assertTrue(matcher.matches("طارق", "Tarik"))
 
@@ -298,8 +305,13 @@ class TestCCP283TrialSiteIsolationAndProviders(unittest.TestCase):
 			matcher = sdk.site_name_match_key()
 
 			self.assertEqual(matcher.mrz("דוד כהן"), "DAVID<COHEN")
-			self.assertEqual(trial_site.hebrew_provider.calls, [("hebrew", "דוד"), ("hebrew", "כהן")])
+			self.assertEqual(matcher.mrz("ג׳ורג׳ כהן"), "GEORGE<COHEN")
+			self.assertEqual(
+				trial_site.hebrew_provider.calls,
+				[("hebrew", "דוד"), ("hebrew", "כהן"), ("hebrew", "ג׳ורג׳"), ("hebrew", "כהן")],
+			)
 			self.assertTrue(matcher.matches("דוד כהן", "David Cohen"))
+			self.assertTrue(matcher.matches("ג׳ורג׳ כהן", "George Cohen"))
 
 	def test_unapproved_or_missing_provider_is_refused(self) -> None:
 		unapproved_site = CCP283TrialSite(
@@ -347,6 +359,27 @@ class TestCCP283TrialSiteIsolationAndProviders(unittest.TestCase):
 		with patch.dict(sys.modules, site_without_dict.frappe_modules()):
 			matcher_b = sdk_a.site_name_match_key()
 			self.assertNotEqual(matcher_b.key("Mohammed"), matcher_b.key("Muhammad"))
+
+	def test_compound_multi_token_variations_and_tenant_default_json_dictionary(self) -> None:
+		trial_site = CCP283TrialSite("cc-p283-compound.test", variations=None)
+		frappe_env = trial_site.frappe_modules()
+		frappe_env["frappe"].db = types.SimpleNamespace(
+			get_default=lambda setting_key: (
+				'{"Abdul Rahman": ["Abdurrahman", "Abd al-Rahman"]}'
+				if setting_key == "name_variation_dictionary"
+				else None
+			)
+		)
+		with patch.dict(sys.modules, frappe_env):
+			for mod_name in PRODUCT_MODULES:
+				sys.modules.pop(mod_name, None)
+			sdk = importlib.import_module("platform_core.sdk")
+			matcher = sdk.site_name_match_key()
+
+			expected_key = matcher.key("Abdul Rahman Yılmaz")
+			self.assertEqual(expected_key, "ABDUL RAHMAN YILMAZ")
+			self.assertEqual(matcher.key("Abdurrahman Yılmaz"), expected_key)
+			self.assertEqual(matcher.key("Abd al-Rahman Yılmaz"), expected_key)
 
 	def test_phonetic_index_matches_across_scripts_and_phonetic_variants(self) -> None:
 		trial_site = CCP283TrialSite(

@@ -16,6 +16,7 @@ Zone (MRZ) format and computing cross-script search keys.
 Error messages never include raw person names so personal data does not leak into logs.
 """
 
+import json
 import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
@@ -72,6 +73,7 @@ _LATIN_FIXED_MAP: dict[str, str] = {
 	"\u0140": "L",  # LATIN SMALL LETTER L WITH MIDDLE DOT
 	"\u0141": "L",  # LATIN CAPITAL LETTER L WITH STROKE
 	"\u0142": "L",  # LATIN SMALL LETTER L WITH STROKE
+	"\u0149": "N",  # LATIN SMALL LETTER N PRECEDED BY APOSTROPHE
 	"\u014a": "N",  # LATIN CAPITAL LETTER ENG
 	"\u014b": "N",  # LATIN SMALL LETTER ENG
 	"\u0152": "OE",  # LATIN CAPITAL LIGATURE OE
@@ -79,6 +81,44 @@ _LATIN_FIXED_MAP: dict[str, str] = {
 	"\u0166": "T",  # LATIN CAPITAL LETTER T WITH STROKE
 	"\u0167": "T",  # LATIN SMALL LETTER T WITH STROKE
 	"\u017f": "S",  # LATIN SMALL LETTER LONG S
+	"\u0180": "B",  # LATIN SMALL LETTER B WITH STROKE
+	"\u0181": "B",  # LATIN CAPITAL LETTER B WITH HOOK
+	"\u0253": "B",  # LATIN SMALL LETTER B WITH HOOK
+	"\u0187": "C",  # LATIN CAPITAL LETTER C WITH HOOK
+	"\u0188": "C",  # LATIN SMALL LETTER C WITH HOOK
+	"\u0189": "D",  # LATIN CAPITAL LETTER AFRICAN D
+	"\u018a": "D",  # LATIN CAPITAL LETTER D WITH HOOK
+	"\u0257": "D",  # LATIN SMALL LETTER D WITH HOOK
+	"\u018f": "E",  # LATIN CAPITAL LETTER SCHWA (Azerbaijani)
+	"\u0259": "E",  # LATIN SMALL LETTER SCHWA (Azerbaijani)
+	"\u0191": "F",  # LATIN CAPITAL LETTER F WITH HOOK
+	"\u0192": "F",  # LATIN SMALL LETTER F WITH HOOK
+	"\u0193": "G",  # LATIN CAPITAL LETTER G WITH HOOK
+	"\u0260": "G",  # LATIN SMALL LETTER G WITH HOOK
+	"\u0197": "I",  # LATIN CAPITAL LETTER I WITH STROKE
+	"\u0268": "I",  # LATIN SMALL LETTER I WITH STROKE
+	"\u0198": "K",  # LATIN CAPITAL LETTER K WITH HOOK
+	"\u0199": "K",  # LATIN SMALL LETTER K WITH HOOK
+	"\u019a": "L",  # LATIN SMALL LETTER L WITH BAR
+	"\u019d": "N",  # LATIN CAPITAL LETTER N WITH LEFT HOOK
+	"\u019e": "N",  # LATIN SMALL LETTER N WITH LONG RIGHT LEG
+	"\u0272": "N",  # LATIN SMALL LETTER N WITH LEFT HOOK
+	"\u019f": "O",  # LATIN CAPITAL LETTER O WITH MIDDLE TILDE
+	"\u01a2": "OI",  # LATIN CAPITAL LETTER OI
+	"\u01a3": "OI",  # LATIN SMALL LETTER OI
+	"\u01a4": "P",  # LATIN CAPITAL LETTER P WITH HOOK
+	"\u01a5": "P",  # LATIN SMALL LETTER P WITH HOOK
+	"\u01ab": "T",  # LATIN SMALL LETTER T WITH PALATAL HOOK
+	"\u01ac": "T",  # LATIN CAPITAL LETTER T WITH HOOK
+	"\u01ad": "T",  # LATIN SMALL LETTER T WITH HOOK
+	"\u01ae": "T",  # LATIN CAPITAL LETTER T WITH RETROFLEX HOOK
+	"\u0288": "T",  # LATIN SMALL LETTER T WITH RETROFLEX HOOK
+	"\u01b2": "V",  # LATIN CAPITAL LETTER V WITH HOOK
+	"\u028b": "V",  # LATIN SMALL LETTER V WITH HOOK
+	"\u01b3": "Y",  # LATIN CAPITAL LETTER Y WITH HOOK
+	"\u01b4": "Y",  # LATIN SMALL LETTER Y WITH HOOK
+	"\u01b5": "Z",  # LATIN CAPITAL LETTER Z WITH STROKE
+	"\u01b6": "Z",  # LATIN SMALL LETTER Z WITH STROKE
 }
 
 _GERMAN_UMLAUT_MAP: dict[str, str] = {
@@ -153,6 +193,18 @@ _CYRILLIC_MAP: dict[str, str] = {
 	"\u0496": "ZH",  # CYRILLIC CAPITAL LETTER ZHE WITH DESCENDER
 	"\u04aa": "S",  # CYRILLIC CAPITAL LETTER ES WITH DESCENDER
 	"\u0498": "Z",  # CYRILLIC CAPITAL LETTER ZE WITH DESCENDER
+	"\u0462": "E",  # CYRILLIC CAPITAL LETTER YAT
+	"\u0472": "F",  # CYRILLIC CAPITAL LETTER FITA
+	"\u0474": "I",  # CYRILLIC CAPITAL LETTER IZHITSA
+	"\u0494": "GH",  # CYRILLIC CAPITAL LETTER GHE WITH MIDDLE HOOK
+	"\u049c": "K",  # CYRILLIC CAPITAL LETTER KA WITH VERTICAL STROKE
+	"\u04a0": "K",  # CYRILLIC CAPITAL LETTER BASHKIR KA
+	"\u04a4": "NG",  # CYRILLIC CAPITAL LETTER LIGATURE EN GHE
+	"\u04ac": "T",  # CYRILLIC CAPITAL LETTER TE WITH DESCENDER
+	"\u04b2": "H",  # CYRILLIC CAPITAL LETTER HA WITH DESCENDER (Tajik)
+	"\u04b4": "TS",  # CYRILLIC CAPITAL LETTER LIGATURE TE TSE
+	"\u04b6": "J",  # CYRILLIC CAPITAL LETTER CHE WITH DESCENDER (Tajik)
+	"\u04b8": "CH",  # CYRILLIC CAPITAL LETTER CHE WITH VERTICAL STROKE
 }
 
 # ELOT 743 / ISO 843 Type 1 Greek travel document transliteration used with ICAO Doc 9303 MRZs.
@@ -209,9 +261,16 @@ _GREEK_GAMMA_DIGRAPHS: dict[str, str] = {
 	"\u03a7": "NCH",  # GAMMA + CHI
 }
 
+_GREEK_DIPHTHONG_PREFIXES: dict[str, str] = {
+	"\u0391": "A",  # ALPHA + UPSILON
+	"\u0395": "E",  # EPSILON + UPSILON
+	"\u0397": "I",  # ETA + UPSILON
+}
+
 _GREEK_ACCENTS = frozenset({"\u0300", "\u0301", "\u0342"})
 _COMBINING_DIAERESIS = "\u0308"
 _ARABIC_TATWEEL = "\u0640"
+_HEBREW_PUNCTUATION_MARKS = frozenset({"\u05f3", "\u05f4"})
 
 
 class NameMatchError(ValueError):
@@ -279,7 +338,7 @@ def _clean_name_input(raw_name: object) -> str:
 	normalized = unicodedata.normalize("NFC", raw_name)
 	cleaned_chars: list[str] = []
 	for character in normalized:
-		if ord(character) in _IGNORABLE_CODES:
+		if character == _ARABIC_TATWEEL or ord(character) in _IGNORABLE_CODES:
 			continue
 		if unicodedata.category(character) == "Cc" and not character.isspace():
 			raise NameMatchError("The name contains unsupported control characters.")
@@ -290,29 +349,39 @@ def _clean_name_input(raw_name: object) -> str:
 def _split_raw_tokens(cleaned: str) -> list[str]:
 	tokens: list[str] = []
 	current: list[str] = []
+	has_letter = False
 	for character in cleaned:
 		category = unicodedata.category(character)
 		if character.isspace() or character in _SEPARATOR_CHARACTERS or category == "Pd":
-			if current:
+			if current and has_letter:
 				tokens.append("".join(current))
-				current = []
+			current = []
+			has_letter = False
 			continue
 		if character in _OMITTED_APOSTROPHES:
 			continue
+		if character in _HEBREW_PUNCTUATION_MARKS:
+			if has_letter:
+				current.append(character)
+			continue
 		if category == "Lm" and unicodedata.name(character, "").startswith("MODIFIER LETTER"):
 			continue
-		if character == _ARABIC_TATWEEL or category[0] in ("L", "M"):
+		if category[0] == "L":
+			current.append(character)
+			has_letter = True
+			continue
+		if category[0] == "M":
 			current.append(character)
 			continue
 		# Other punctuation, symbols or digits are omitted per ICAO Doc 9303 name field rules.
-	if current:
+	if current and has_letter:
 		tokens.append("".join(current))
 	return tokens
 
 
 def _classify_letter_script(character: str) -> str:
-	if character == _ARABIC_TATWEEL:
-		return SCRIPT_ARABIC
+	if character in _HEBREW_PUNCTUATION_MARKS:
+		return SCRIPT_HEBREW
 	unicode_name = unicodedata.name(character, "")
 	if unicode_name.startswith("LATIN"):
 		return SCRIPT_LATIN
@@ -324,7 +393,14 @@ def _classify_letter_script(character: str) -> str:
 		return SCRIPT_ARABIC
 	if unicode_name.startswith("HEBREW"):
 		return SCRIPT_HEBREW
-	if unicode_name.startswith(("CJK UNIFIED IDEOGRAPH", "CJK COMPATIBILITY IDEOGRAPH")):
+	if unicode_name.startswith(
+		(
+			"CJK UNIFIED IDEOGRAPH",
+			"CJK COMPATIBILITY IDEOGRAPH",
+			"IDEOGRAPHIC ITERATION MARK",
+			"IDEOGRAPHIC NUMBER ZERO",
+		)
+	):
 		return SCRIPT_CHINESE
 	script_prefix = unicode_name.split(" ", 1)[0].lower() if unicode_name else "unknown"
 	raise UnsupportedScriptError(script_prefix)
@@ -363,7 +439,7 @@ def _transliterate_latin_run(text: str, base_lang: str) -> str:
 		if character in _LATIN_FIXED_MAP:
 			pieces.append(_LATIN_FIXED_MAP[character])
 			continue
-		decomposed = unicodedata.normalize("NFD", character)
+		decomposed = unicodedata.normalize("NFKD", character)
 		for subchar in decomposed:
 			if unicodedata.combining(subchar):
 				continue
@@ -447,12 +523,12 @@ def _transliterate_greek_run(text: str) -> str:
 				index += 2
 				continue
 			if (
-				base_char in ("\u0391", "\u0395")
+				base_char in _GREEK_DIPHTHONG_PREFIXES
 				and not has_accent
 				and next_base == "\u03a5"
 				and not next_diaeresis
 			):
-				prefix = "A" if base_char == "\u0391" else "E"
+				prefix = _GREEK_DIPHTHONG_PREFIXES[base_char]
 				follower = clusters[index + 2][0] if index + 2 < count else ""
 				pieces.append(prefix + ("V" if follower in _GREEK_VOICED_FOLLOWERS else "F"))
 				index += 2
@@ -549,8 +625,14 @@ class _EquivalenceDisjointSet:
 	def __init__(self) -> None:
 		self._parent: dict[tuple[str, ...], tuple[str, ...]] = {}
 		self._preferred: set[tuple[str, ...]] = set()
+		self.max_phrase_length: int = 1
+
+	def has_phrase(self, phrase: tuple[str, ...]) -> bool:
+		return phrase in self._parent
 
 	def ensure(self, phrase: tuple[str, ...], *, preferred: bool = False) -> None:
+		if len(phrase) > self.max_phrase_length:
+			self.max_phrase_length = len(phrase)
 		if phrase not in self._parent:
 			self._parent[phrase] = phrase
 		if preferred:
@@ -659,9 +741,23 @@ class StaticNameVariationDictionary:
 		if whole_phrase != tokens:
 			return whole_phrase
 		expanded: list[str] = []
-		for single in tokens:
-			canonical_single = self._disjoint.find((single,))
-			expanded.extend(canonical_single)
+		total_tokens = len(tokens)
+		max_span = self._disjoint.max_phrase_length
+		cursor = 0
+		while cursor < total_tokens:
+			matched_span = 0
+			upper_span = min(max_span, total_tokens - cursor)
+			for span_length in range(upper_span, 0, -1):
+				candidate = tokens[cursor : cursor + span_length]
+				if self._disjoint.has_phrase(candidate):
+					expanded.extend(self._disjoint.find(candidate))
+					matched_span = span_length
+					break
+			if matched_span:
+				cursor += matched_span
+			else:
+				expanded.append(tokens[cursor])
+				cursor += 1
 		rebuilt = tuple(expanded)
 		return self._disjoint.find(rebuilt)
 
@@ -695,9 +791,29 @@ class SiteNameVariationDictionary:
 
 	def _read_raw_variations(self) -> Any:
 		if self._config_reader is not None:
-			return self._config_reader()
-		site_conf = _active_site_conf()
-		return site_conf.get(VARIATION_DICTIONARY_SETTING) if site_conf is not None else None
+			raw_setting = self._config_reader()
+		else:
+			site_conf = _active_site_conf()
+			raw_setting = (
+				site_conf.get(VARIATION_DICTIONARY_SETTING) if site_conf is not None else None
+			)
+			if raw_setting is None:
+				import frappe
+
+				database = getattr(frappe, "db", None)
+				if database is not None and callable(getattr(database, "get_default", None)):
+					raw_setting = database.get_default(VARIATION_DICTIONARY_SETTING)
+		if isinstance(raw_setting, str):
+			stripped = raw_setting.strip()
+			if not stripped:
+				return None
+			try:
+				return json.loads(stripped)
+			except json.JSONDecodeError as exc:
+				raise NameMatchError(
+					"Name variation dictionary JSON setting could not be parsed."
+				) from exc
+		return raw_setting
 
 	def canonicalize(self, tokens: tuple[str, ...]) -> tuple[str, ...]:
 		if not tokens:
