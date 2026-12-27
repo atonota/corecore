@@ -1662,6 +1662,7 @@ Enter a valid ticket description.,Geçerli bir kayıt açıklaması girin.,platf
 Ticket status must be Open or Closed.,Kayıt durumu Open veya Closed olmalıdır.,platform_core.support
 The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüyle uyuşmuyor.,platform_core.support
 The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,platform_core.support
+Unexpected ticket fields are not allowed.,Beklenmeyen destek kaydı alanlarına izin verilmiyor.,platform_core.support
 The requested DocType does not exist.,İstenen belge türü bulunamadı.,shell.text_normalization
 {0} is not valid.,{0} geçerli değil.,platform_core.panel_reports
 The report filters are too large.,Rapor süzgeçleri çok büyük.,platform_core.panel_reports
