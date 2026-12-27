@@ -2041,3 +2041,7 @@ This organization has selected no backup target.,Bu kurum bir yedek hedefi seçm
 Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target
 You cannot read the settings of this site.,Bu sitenin ayarlarını okuyamazsınız.,platform_core.data_region
 AI generated this response.,Bu yanıtı yapay zekâ oluşturdu.,
+PLT AI Action Count,Yapay zekâ çağrı sayacı,
+Calls,Çağrı sayısı,PLT AI Action Count
+Number of human AI calls allowed for monitoring by the location rule.,Konum kuralının izlemeye izin verdiği kullanıcı çağrılarının sayısı.,PLT AI Action Count
+Site-local count of human AI calls. The name is a keyed digest. No event details are retained.,Site kullanıcıların yapay zekâ çağrılarını sayar. Sayaç adı gizli anahtarla üretilir. Sayaç işlem ayrıntılarını saklamaz.,PLT AI Action Count
