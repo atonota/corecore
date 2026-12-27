@@ -1747,3 +1747,6 @@ Translated Value,Çeviri,PLT Content Translation
 Text to return for this field in the selected language.,Sistem seçilen dilde bu metni gösterir.,PLT Content Translation
 Source Hash,Kaynak özeti,PLT Content Translation
 Digest of the original text when the translation was saved.,Sistem çeviriyi kaydederken özgün metnin özetini hesaplar.,PLT Content Translation
+The archive is too large when unpacked or cannot be read.,Arşiv açılınca çok büyüyor ya da okunamıyor.,
+The virus scan found harmful content in the file.,Virüs taraması dosyada zararlı içerik buldu.,
+The virus scan is not available. The file was not saved.,Virüs taraması şu an çalışmıyor. Dosya kaydedilmedi.,
