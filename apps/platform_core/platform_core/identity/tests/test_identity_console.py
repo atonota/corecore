@@ -96,7 +96,8 @@ class FakeService:
 				"console.organizations": {
 					"organizations": [
 						{"organization": own, "organization_name": "Örnek A", "can_manage": True, "x": 1}
-					]
+					],
+					"invitation_path": "/invitations",
 				},
 				"organizations.create_organization": {
 					"name": "ORG-NEW",
@@ -224,6 +225,7 @@ class TestIdentityConsole(ConsoleCase):
 			{
 				"account_ready": True,
 				"service_url": SERVICE,
+				"invitation_url": SERVICE + "/invitations",
 				"organizations": [
 					{"organization": "ORG-A", "organization_name": "Örnek A", "can_manage": True}
 				],
@@ -335,8 +337,29 @@ class TestIdentityConsole(ConsoleCase):
 		self.service = FakeService((403, {"idpass_error": "account_missing"}))
 		self.assertEqual(
 			self.get("list_organizations").json["message"],
-			{"account_ready": False, "service_url": SERVICE, "organizations": []},
+			{"account_ready": False, "service_url": SERVICE, "invitation_url": None, "organizations": []},
 		)
+
+	def test_the_page_for_accepting_stays_on_the_service_of_the_site_setting(self):
+		self.sign_in()
+		for path, expected in (
+			("/invitations", SERVICE + "/invitations"),
+			("/team/invitations", SERVICE + "/team/invitations"),
+			# An older service sends no path.
+			(None, None),
+			("//evil.test", None),
+			("@evil.test/x", None),
+			(".evil.test/x", None),
+			("/x?next=https://evil.test", None),
+			("/../x", None),
+			("/x\n", None),
+			(["/x"], None),
+		):
+			with self.subTest(path=path):
+				message = {"organizations": []} | ({} if path is None else {"invitation_path": path})
+				self.service = FakeService((200, {"message": message}))
+				reply = self.get("list_organizations").json["message"]
+				self.assertEqual(reply["invitation_url"], expected)
 
 	def test_a_session_without_the_audience_signs_in_again(self):
 		self.sign_in()
