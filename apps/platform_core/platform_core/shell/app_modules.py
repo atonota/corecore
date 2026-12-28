@@ -1,6 +1,9 @@
 """Build the application manifest from the current site's installed apps."""
 
+import hashlib
+import logging
 import math
+import os
 import re
 import sys
 import time
@@ -25,6 +28,8 @@ from platform_core.shell.error_response import ErrorResponseService, error_respo
 from platform_core import subscription
 from platform_core.market_gate import ModuleMarketGate, module_market_gate
 from platform_core.shell.native_metadata import website_method_allowed
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_entry_id(entry_id: str) -> str:
@@ -55,7 +60,13 @@ class MissingClockError(TypeError):
 
 def _public_entries(app: str, hook: str) -> list[dict[str, str]]:
 	"""Return valid declarations. A later id that conflicts with an earlier one is rejected."""
-	entries = []
+	return [
+		{"id": entry_id, "title": declaration["title"]} for entry_id, declaration in _declarations(app, hook)
+	]
+
+
+def _declarations(app: str, hook: str) -> Iterator[tuple[str, dict]]:
+	"""Yield each declaration with an id and a title once, under its normalized id."""
 	seen: set[str] = set()
 	for declaration in frappe.get_hooks(hook, app_name=app):
 		if not isinstance(declaration, dict):
@@ -68,18 +79,145 @@ def _public_entries(app: str, hook: str) -> list[dict[str, str]]:
 		if not entry_id or entry_id in seen:
 			continue
 		seen.add(entry_id)
-		entries.append({"id": entry_id, "title": title})
-	return entries
+		yield entry_id, declaration
+
+
+# CC-P404: a screen declaration may name its route, file, version, file digest and permission.
+# A declaration with only `id` and `title` keeps the old form. The file must be a script in the
+# declaring app's own public folder, served by this site under /assets/<app>/.
+SCREEN_KEYS = ("route", "file", "version", "sha256", "permission")
+MAX_SCREEN_FILE_BYTES = 5_242_880
+_SCREEN_ROUTE = re.compile(r"/[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*)*")
+_SCREEN_FILE_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_SCREEN_FILE_SUFFIXES = (".js", ".mjs")
+_SCREEN_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_ASSET_APP = re.compile(r"/assets/([^/]+)/")
+
+
+class ScreenDeclarationError(ValueError):
+	"""A versioned screen declaration is refused. `reason` is a stable machine-readable code."""
+
+	def __init__(self, reason: str) -> None:
+		super().__init__(reason)
+		self.reason = reason
+
+
+class ScreenFiles(Protocol):
+	"""Reads a file of an installed app's public folder. Returns its SHA-256 digest in hex."""
+
+	def digest(self, app: str, parts: tuple[str, ...]) -> str: ...
+
+
+class AppPublicFiles:
+	"""Production reader. The file must stay inside `<app>/public` after links are resolved."""
+
+	def digest(self, app: str, parts: tuple[str, ...]) -> str:
+		root = os.path.realpath(frappe.get_app_path(app, "public"))
+		path = os.path.realpath(os.path.join(root, *parts))
+		if os.path.commonpath([root, path]) != root:
+			raise ScreenDeclarationError("file_outside_app")
+		if not os.path.isfile(path):
+			raise ScreenDeclarationError("missing_file")
+		if os.path.getsize(path) > MAX_SCREEN_FILE_BYTES:
+			raise ScreenDeclarationError("file_too_large")
+		with open(path, "rb") as stream:
+			return hashlib.sha256(stream.read()).hexdigest()
+
+
+def _screen_file_parts(app: str, file) -> tuple[str, ...]:
+	"""Return the path inside the app's public folder. Any other address is refused."""
+	if not isinstance(file, str) or not file:
+		raise ScreenDeclarationError("invalid_file")
+	if ":" in file or file.startswith("//") or "\\" in file:
+		raise ScreenDeclarationError("external_file")
+	owner = _ASSET_APP.match(file)
+	if owner and owner.group(1) != app:
+		raise ScreenDeclarationError("foreign_app_file")
+	prefix = f"/assets/{app}/"
+	if not file.startswith(prefix):
+		raise ScreenDeclarationError("invalid_file")
+	parts = tuple(file[len(prefix) :].split("/"))
+	if not all(_SCREEN_FILE_PART.fullmatch(part) and ".." not in part for part in parts):
+		raise ScreenDeclarationError("invalid_file")
+	if not parts[-1].endswith(_SCREEN_FILE_SUFFIXES):
+		raise ScreenDeclarationError("invalid_file")
+	return parts
+
+
+class ScreenCatalog:
+	"""Build the screen list of one app for the session user (CC-P404)."""
+
+	def __init__(self, files: ScreenFiles) -> None:
+		self._files = files
+
+	def read(self, app: str) -> tuple[list[dict], list[dict[str, str]]]:
+		"""Return the visible screens and the refused declarations with their reasons."""
+		screens: list[dict] = []
+		rejected: list[dict[str, str]] = []
+		roles: set[str] | None = None
+		for entry_id, declaration in _declarations(app, "app_module_screens"):
+			if not any(key in declaration for key in SCREEN_KEYS):
+				screens.append({"id": entry_id, "title": declaration["title"]})
+				continue
+			try:
+				screen = self._versioned(app, entry_id, declaration)
+			except ScreenDeclarationError as error:
+				logger.warning("Screen %r of app %r is refused: %s", entry_id, app, error.reason)
+				rejected.append({"id": entry_id, "reason": error.reason})
+				continue
+			if screen["permission"] is not None:
+				if roles is None:
+					roles = set(frappe.get_roles(frappe.session.user))
+				if screen["permission"] not in roles:
+					continue
+			screens.append(screen)
+		return screens, rejected
+
+	def _versioned(self, app: str, entry_id: str, declaration: dict) -> dict:
+		route = declaration.get("route")
+		if not isinstance(route, str) or not _SCREEN_ROUTE.fullmatch(route):
+			raise ScreenDeclarationError("invalid_route")
+		file = declaration.get("file")
+		parts = _screen_file_parts(app, file)
+		version = declaration.get("version")
+		if not isinstance(version, str) or not _SCREEN_VERSION.fullmatch(version):
+			raise ScreenDeclarationError("invalid_version")
+		digest = declaration.get("sha256")
+		if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
+			raise ScreenDeclarationError("invalid_digest")
+		permission = None
+		if declaration.get("permission") is not None:
+			permission = qualified_permission(app, declaration["permission"])
+			if permission is None:
+				raise ScreenDeclarationError("invalid_permission")
+		if self._files.digest(app, parts) != digest:
+			raise ScreenDeclarationError("digest_mismatch")
+		return {
+			"id": entry_id,
+			"title": declaration["title"],
+			"route": route,
+			"file": file,
+			"version": version,
+			"sha256": digest,
+			"permission": permission,
+		}
 
 
 class AppManifestService:
 	"""Read the module manifest of the current site. The clock comes through the constructor."""
 
-	def __init__(self, clock: Clock, market_gate: ModuleMarketGate | None = None) -> None:
+	def __init__(
+		self,
+		clock: Clock,
+		market_gate: ModuleMarketGate | None = None,
+		screen_files: ScreenFiles | None = None,
+	) -> None:
 		if clock is None or not callable(getattr(clock, "now", None)):
 			raise MissingClockError("AppManifestService needs a clock with a now() method.")
 		self._clock = clock
 		self._market_gate = market_gate
+		self._screens = ScreenCatalog(screen_files or AppPublicFiles())
 
 	def _generated_at(self) -> str:
 		instant = self._clock.now()
@@ -97,18 +235,25 @@ class AppManifestService:
 			"version": 1,
 			"generated_at": generated_at,
 			"apps": [
-				{
-					"name": app,
-					"screens": _public_entries(app, "app_module_screens"),
-					"help_topics": _public_entries(app, "app_module_help_topics"),
-					"tools": tools_by_app.get(app, []),
-				}
+				self._app_entry(app, tools_by_app)
 				for app in sorted(installed - closed)
 				if _workspace_visible(app)
 			],
 			# CC-P271: the opening data tells why each closed module is missing.
 			"closed_apps": [{"name": app, "reason": self._closed_reason(app)} for app in sorted(closed)],
 		}
+
+	def _app_entry(self, app: str, tools_by_app: dict[str, list[dict[str, str]]]) -> dict:
+		screens, rejected = self._screens.read(app)
+		entry = {
+			"name": app,
+			"screens": screens,
+			"help_topics": _public_entries(app, "app_module_help_topics"),
+			"tools": tools_by_app.get(app, []),
+		}
+		if rejected:
+			entry["rejected_screens"] = rejected
+		return entry
 
 	def _closed_reason(self, app: str) -> str:
 		gate = self._market_gate or module_market_gate()

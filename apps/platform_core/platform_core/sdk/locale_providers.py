@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Country-specific service providers chosen by the company's data region (CC-P274).
 
-Some services differ by country: e-signature, shipping, accounting, messaging, national identity
-and maps. An app registers each provider in its `hooks.py` under `locale_providers`:
+Some services differ by country: e-signature, shipping, accounting, messaging, national identity,
+maps and payment (CC-P419). An app registers each provider in its `hooks.py` under `locale_providers`:
 
 ```python
 locale_providers = [
@@ -101,6 +101,40 @@ class MapsProvider(LocaleProvider):
 		raise NotImplementedError
 
 
+class PaymentProvider(LocaleProvider):
+	"""A payment service for modules (CC-P419). `platform_core.sdk.payments` is its only caller.
+
+	The provider hosts the card form itself. The module and the SDK never receive card data: they
+	get a `payment_url` to send the payer to. Every method answers a dict.
+
+	- `start_payment` opens one payment for `idempotency_key`. A second call with the same key
+	  answers the payment the first call opened and opens no other one. The answer holds
+	  `payment_id`, `payment_url` (https) and `status`.
+	- `payment_status` answers `payment_id` and `status`.
+	- `refund` returns `amount` of the payment once for `idempotency_key` and answers `status`.
+	"""
+
+	kind = "payment"
+
+	def start_payment(
+		self,
+		*,
+		idempotency_key: str,
+		amount: str,
+		currency: str,
+		reference: str,
+		return_url: str,
+		metadata: dict,
+	) -> dict:
+		raise NotImplementedError
+
+	def payment_status(self, payment_id: str) -> dict:
+		raise NotImplementedError
+
+	def refund(self, payment_id: str, *, amount: str, currency: str, idempotency_key: str) -> dict:
+		raise NotImplementedError
+
+
 BASES: dict[str, type[LocaleProvider]] = {
 	base.kind: base
 	for base in (
@@ -110,6 +144,7 @@ BASES: dict[str, type[LocaleProvider]] = {
 		MessagingProvider,
 		NationalIdentityProvider,
 		MapsProvider,
+		PaymentProvider,
 	)
 }
 KINDS = frozenset(BASES)
