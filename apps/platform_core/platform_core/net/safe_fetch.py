@@ -4,11 +4,16 @@ The DNS answer is checked once and the socket connects to that checked IP.
 urllib3 keeps the DNS name for TLS verification and SNI. Redirects are off by
 default. When a caller enables them, each new target is checked again.
 
+When TENANT_EGRESS_PROXY is set, the checked connection goes through that egress
+proxy (CC-P351). The tenant firewall blocks a direct connection there. The proxy
+applies its own allowlist and checks the address again.
+
 Identity services with server-pinned hosts keep their own clients (O-58).
 They are listed in PINNED_IDENTITY_CLIENTS. Their redirects stay off.
 """
 
 import math
+import os
 import re
 import socket
 import sys
@@ -22,6 +27,10 @@ from urllib3.connectionpool import HTTPSConnectionPool
 from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 
 MAX_REDIRECTS = 3
+# "host:port" of the tenant egress proxy. The deployment sets it. A site or a user cannot change it.
+EGRESS_PROXY_SETTING = "TENANT_EGRESS_PROXY"
+_PROXY_HEAD_LIMIT = 65536
+_TUNNEL_OPEN = re.compile(rb"HTTP/1\.[01] 200(?: [^\r\n]*)?\r\n")
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _UNSAFE_URL_CHARACTERS = re.compile(r"[\x00-\x20\x7f\\]")
 
@@ -111,6 +120,20 @@ def resolve_addresses(host, port, *, addresses=(), secure=True):
 	return resolved
 
 
+def egress_proxy():
+	"""Return (host, port) of the egress proxy, or None when the deployment has none.
+
+	An invalid setting is an error. It never turns into a direct connection.
+	"""
+	setting = (os.environ.get(EGRESS_PROXY_SETTING) or "").strip()
+	if not setting:
+		return None
+	match = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9.-]*):([0-9]{1,5})", setting)
+	if not match or not 1 <= int(match.group(2)) <= 65535:
+		raise FetchError("Egress proxy setting is not valid")
+	return match.group(1), int(match.group(2))
+
+
 class SafeConnection:
 	"""urllib3 connection mixin that connects only to checked addresses."""
 
@@ -126,7 +149,55 @@ class SafeConnection:
 		# Keep the DNS name on the connection for TLS verification and SNI.
 		# Connect the socket to the approved sockaddr without resolving it again.
 		deadline = self._connect_deadline()
-		for family, kind, proto, _canonical, address in self._approved_addresses():
+		addresses = self._approved_addresses()
+		# Only HTTPS uses the proxy. Plain HTTP without pins was refused above.
+		proxy = egress_proxy() if isinstance(self, SafeHTTPSConnection) else None
+		if proxy is None:
+			return self._connect_to(addresses, deadline)
+		try:
+			addresses = socket.getaddrinfo(*proxy, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)
+		except OSError:
+			raise NewConnectionError(self, "Egress proxy is not available") from None
+		sock = self._connect_to(addresses, deadline)
+		try:
+			self._open_tunnel(sock, deadline)
+		except BaseException:
+			sock.close()
+			raise
+		return sock
+
+	def _open_tunnel(self, sock, deadline):
+		"""Ask the proxy for the target by name. The proxy checks the name on its allowlist."""
+		host = f"[{self._dns_host}]" if ":" in self._dns_host else self._dns_host
+		target = f"{host}:{self.port}"
+		head = b""
+		try:
+			sock.sendall(f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n".encode("ascii"))
+			while b"\r\n\r\n" not in head:
+				remaining = deadline - monotonic() if deadline is not None else None
+				if remaining is not None and remaining <= 0:
+					raise ConnectTimeoutError(self, "Connection timed out")
+				sock.settimeout(remaining)
+				chunk = sock.recv(4096)
+				if not chunk or len(head) > _PROXY_HEAD_LIMIT:
+					break
+				head += chunk
+		except TimeoutError:
+			raise ConnectTimeoutError(self, "Connection timed out") from None
+		except (OSError, UnicodeError):
+			raise NewConnectionError(self, "Egress proxy connection failed") from None
+		# The server speaks only after the TLS greeting, so nothing may follow the proxy's answer.
+		if not _TUNNEL_OPEN.match(head) or not head.endswith(b"\r\n\r\n") or head.count(b"\r\n\r\n") != 1:
+			raise NewConnectionError(self, "Egress proxy refused the connection")
+		# The TLS handshake gets only the time that the proxy left over.
+		if deadline is not None:
+			remaining = deadline - monotonic()
+			if remaining <= 0:
+				raise ConnectTimeoutError(self, "Connection timed out")
+			sock.settimeout(remaining)
+
+	def _connect_to(self, addresses, deadline):
+		for family, kind, proto, _canonical, address in addresses:
 			remaining = deadline - monotonic() if deadline is not None else None
 			if remaining is not None and remaining <= 0:
 				raise ConnectTimeoutError(self, "Connection timed out")
@@ -179,7 +250,10 @@ class _RefusingAdapter(requests.adapters.BaseAdapter):
 
 
 class SafeSession(requests.Session):
-	"""Session for user-supplied HTTPS addresses. No proxy, netrc or redirect follow."""
+	"""Session for user-supplied HTTPS addresses. No proxy variables, netrc or redirect follow.
+
+	Only the egress proxy of the deployment is used. See SafeConnection.
+	"""
 
 	def __init__(self):
 		super().__init__()
