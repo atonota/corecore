@@ -1604,11 +1604,11 @@ SHA-256 digest of the random secret. The original secret is never stored.,Rastge
 Revoked at,İptal zamanı,PLT Service Key
 The time the key was revoked. An empty value means it has not been revoked.,Anahtarın iptal edildiği zaman. Boşsa anahtar iptal edilmemiştir.,PLT Service Key
 PLT Subscription Period,Abonelik Dönemi,PLT Subscription Period
-One renewal confirmed by Press for this site's application. Repeated deliveries share a primary key.,Bu sitenin uygulaması için sağlayıcının onayladığı bir yenileme. Yinelenen bildirimler aynı ana anahtarı kullanır.,PLT Subscription Period
+One renewal confirmed by Press for this site's application. Repeated deliveries share a primary key.,Bu sitenin uygulaması için Press'in onayladığı bir yenileme. Yinelenen bildirimler aynı ana anahtarı kullanır.,PLT Subscription Period
 Subscription Key,Abonelik Anahtarı,PLT Subscription Period
 "Digest of the application name and its configured initial expiry, scoped to this site.",Uygulama adının ve ayarlanan ilk bitiş zamanının özeti. Özet yalnız bu site için geçerlidir.,PLT Subscription Period
 Provider Period ID,Sağlayıcı Dönem Kimliği,PLT Subscription Period
-Identifier returned by Press for the renewed period.,Yenilenen dönem için sağlayıcının verdiği kimlik.,PLT Subscription Period
+Identifier returned by Press for the renewed period.,Yenilenen dönem için Press'in verdiği kimlik.,PLT Subscription Period
 Period End (Unix Seconds),Dönem Sonu (Unix Saniyesi),PLT Subscription Period
 Exclusive end of the confirmed period in Unix seconds.,"Onaylanan dönemin bittiği an, Unix saniyesi olarak. Bu an döneme dahil değildir.",PLT Subscription Period
 PLT Subscription Refund,Abonelik İadesi,PLT Subscription Refund
