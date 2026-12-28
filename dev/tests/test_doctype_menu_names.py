@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""Every document type of the tenant apps has a Turkish name that the menu can find.
+"""Every document type of the tenant apps has a Turkish and an English name that the menu can find.
 
 Frappe translates sidebar labels without a context. A row that only has a context is not used there,
 and the menu then shows the English source name.
 These checks read the source only, so GitHub CI runs them without a Frappe bench. A new document type
-without a Turkish name fails here.
+without a Turkish or an English name fails here.
+
+The source name carries a technical prefix, such as "PLT AI Account". Frappe shows the source when the
+English catalog has no row, so the English names need rows too.
 """
 
 import ast
@@ -22,6 +25,8 @@ CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
 # "ERPNext Bridge" is a product name.
 UNLISTED_MODULES = {"ERPNext Bridge", "Mobile", "Reseller", "SDK"}
 TECHNICAL_PREFIXES = ("ERB ", "PLT ", "TRL ")
+# ERPNext has its own document type with this name, so an app cannot use the bare name.
+TAKEN_ENGLISH_NAMES = {"Operation"}
 
 # Frappe and ERPNext leave these menu names without Turkish text. platform_core is installed last, so
 # its rows are used for them. "Flow ..." and "Studio ..." names are product names and are not listed.
@@ -44,25 +49,27 @@ def is_turkish_name(source, text):
     return bool(text) and text not in copies and not text.startswith(TECHNICAL_PREFIXES)
 
 
-def csv_names(app):
-    """Sources of the translated rows without a context in the CSV catalog."""
-    path = APPS / app / app / "translations/tr.csv"
+def is_english_name(source, text):
+    """The name is readable: it has no technical prefix and is not the name of another app's type."""
+    text = text.strip()
+    return bool(text) and not text.startswith(TECHNICAL_PREFIXES) and text not in TAKEN_ENGLISH_NAMES
+
+
+def csv_rows(app, language):
+    """Source and text of the rows without a context in the CSV catalog."""
+    path = APPS / app / app / f"translations/{language}.csv"
     if not path.is_file():
         return []
     with path.open(encoding="utf-8", newline="") as handle:
-        return [
-            row[0]
-            for row in csv.reader(handle)
-            if len(row) > 1 and is_turkish_name(row[0], row[1]) and not any(row[2:])
-        ]
+        return [(row[0], row[1]) for row in csv.reader(handle) if len(row) > 1 and not any(row[2:])]
 
 
-def po_names(app):
-    """Sources of the translated one-line entries without a context in the PO catalog."""
-    path = APPS / app / app / "locale/tr.po"
+def po_rows(app, language):
+    """Source and text of the reviewed one-line entries without a context in the PO catalog."""
+    path = APPS / app / app / f"locale/{language}.po"
     if not path.is_file():
         return []
-    names = []
+    rows = []
     for entry in path.read_text(encoding="utf-8").split("\n\n"):
         values = {}
         for line in entry.splitlines():
@@ -70,10 +77,25 @@ def po_names(app):
             if keyword in ("msgctxt", "msgid", "msgstr"):
                 values[keyword] = ast.literal_eval(text)
         source = values.get("msgid")
-        reviewed = "#, fuzzy" not in entry and "msgctxt" not in values
-        if source and reviewed and is_turkish_name(source, values.get("msgstr", "")):
-            names.append(source)
-    return names
+        if source and "#, fuzzy" not in entry and "msgctxt" not in values:
+            rows.append((source, values.get("msgstr", "")))
+    return rows
+
+
+def csv_names(app):
+    """Sources of the CSV rows with a Turkish name."""
+    return [source for source, text in csv_rows(app, "tr") if is_turkish_name(source, text)]
+
+
+def po_names(app):
+    """Sources of the PO entries with a Turkish name."""
+    return [source for source, text in po_rows(app, "tr") if is_turkish_name(source, text)]
+
+
+def english_names(app):
+    """Source and text of the rows with a readable English name."""
+    rows = csv_rows(app, "en") + po_rows(app, "en")
+    return [(source, text) for source, text in rows if is_english_name(source, text)]
 
 
 class TestDoctypeMenuNames(unittest.TestCase):
@@ -94,6 +116,21 @@ class TestDoctypeMenuNames(unittest.TestCase):
                 self.assertTrue(doctypes)
                 self.assertEqual(sorted(name for name in doctypes if not rows[name]), [])
                 self.assertEqual(sorted(name for name in doctypes if rows[name] > 1), [])
+
+    def test_a_technical_prefix_or_a_taken_name_is_not_an_english_name(self):
+        for text in ("", " ", "PLT New Thing", "Operation"):
+            self.assertFalse(is_english_name("PLT New Thing", text), text)
+        self.assertTrue(is_english_name("PLT New Thing", "New Thing"))
+
+    def test_every_doctype_has_one_english_name_without_a_context(self):
+        for app in TENANT_APPS:
+            with self.subTest(app=app):
+                rows = Counter(source for source, _text in english_names(app))
+                self.assertEqual({name: rows[name] for name in doctype_names(app) if rows[name] != 1}, {})
+
+    def test_two_doctypes_never_share_an_english_name(self):
+        names = Counter(text for app in TENANT_APPS for _source, text in english_names(app))
+        self.assertEqual([name for name, count in names.items() if count > 1], [])
 
     def test_every_module_has_one_turkish_name(self):
         for app in TENANT_APPS:
