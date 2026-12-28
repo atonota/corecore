@@ -63,8 +63,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "a00c3e362858317dadc125aa95275436f6992e1ced1d45e9b1f8cb50facf8f91",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi.",
+  "sha256": "911f840862182b576f16da4850c0fdd015c8b902f33247dfc34004f9b3e1cd09",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, vergi oranı kaydı: hooks.py faturaya press_tr.country_tax.InvoiceCountryTaxCheck adımını ekler. Bu adım yalnız faturayı durdurur, izin atlamaz ve uç açmaz. İstisna eklenmedi, satırlar değişmedi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
