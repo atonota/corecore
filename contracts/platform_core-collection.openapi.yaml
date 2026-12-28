@@ -493,21 +493,31 @@ paths:
   /platform_core.api.collection.save_record:
     post:
       operationId: saveCollectionRecord
-      summary: Save a form only at the latest record version
+      summary: Save a new record or update a record at its latest version
       description: |
-        Saves the changed fields of one record. The form sends the record's `modified`
-        value as `version`; the form read returns it with the record (contracts/idempotency.md,
-        section 7). The server locks the record, checks the write right and compares the
-        versions. When another member saved the record after the form was opened, nothing
-        changes. The reply is 409 with `VersionConflictError`, a message that tells the
-        member to open the latest version, and the `conflict` object. Changes are never
-        merged. Only plain fields that the member may write are accepted; child table,
-        layout and higher permission level fields answer 400 or 403. A role whose view of a
-        sensitive field is masked cannot overwrite that field, and masked display text is
-        rejected (CC-164).
-        The server resolves the writable field list for the member. A masked field
-        that the member cannot unmask is not on that list. When any request key is
-        outside the list, the reply is 403 and no field of the record changes (CC-83).
+        Saves a new record when `name` and `version` are omitted (or `null`), or saves the
+        changed fields of one existing record when both `name` and `version` are supplied.
+        Sending only one of `name` and `version` answers 400. A new record checks the `create`
+        right on the DocType and record; an update locks the record, checks the `write` right
+        and compares `version` (the `modified` timestamp read with the form,
+        contracts/idempotency.md, section 7) across the parent record and its child rows.
+        When another member saved the record or its child rows after the form was opened,
+        nothing changes. The reply is 409 with `VersionConflictError`, a message that tells the
+        member to open the latest version, and the `conflict` object. Changes are never merged.
+        Plain fields and child table fields (`Table` and `Table MultiSelect`) that the member
+        may write are accepted; layout and higher permission level fields answer 400 or 403.
+        Each child table entry in `values` is an array of row objects in display order
+        (CC-P378). Row additions (rows without `name`), row updates (rows whose `name` belongs
+        to this parent record and table field, updating only the submitted writable fields) and
+        row deletions (existing rows of this parent record and table field omitted from the
+        array) are separated on the server. A row `name` on a new record, a repeated row `name`,
+        or a row `name` from another record or table answers 400 and changes nothing.
+        A role whose view of a sensitive parent or child field is masked cannot overwrite that
+        field, and masked display text is rejected (CC-164, CC-P378).
+        The server resolves the writable field list for the member on the parent DocType and on
+        each touched child DocType under that parent. A masked field that the member cannot
+        unmask is not on that list. When any parent or child request key is outside the list,
+        the reply is 403 and no field or row of the record changes (CC-83, CC-P378).
         The form may also send `schema_version`, the value that getSharedSchema returned
         when the form was built (CC-85). The server compares it with the current field
         definition before any other check of the values. When the definition changed, nothing
@@ -881,9 +891,18 @@ components:
         aggregate:
           type: [number, 'null']
           description: Sum or mean of non-null values, present only when requested.
+    ChildRowValues:
+      type: object
+      minProperties: 1
+      maxProperties: 100
+      description: One child table row (CC-P378). Omit `name` (or send `null`) to add a row. Send the existing row `name` of this parent record and table to update that row; a row `name` of another record or table is refused. Existing rows of the table omitted from the array are deleted. Optional `idx` echoes the 1-based row position and optional `version` checks the row's `modified` timestamp.
+      propertyNames:
+        $ref: '#/components/schemas/FieldName'
+      additionalProperties:
+        type: [string, number, boolean, 'null']
     SaveRequest:
       type: object
-      required: [doctype, name, version, values]
+      required: [doctype, values]
       additionalProperties: false
       properties:
         doctype:
@@ -892,15 +911,15 @@ components:
           maxLength: 140
           description: Exact DocType name. Child DocTypes are refused.
         name:
-          type: string
+          type: [string, 'null']
           minLength: 1
           maxLength: 140
-          description: Record name.
+          description: Record name for an update. Omit (or send `null`) together with `version` to create a new record.
         version:
-          type: string
+          type: [string, 'null']
           minLength: 1
           maxLength: 32
-          description: The record's `modified` value read with the form.
+          description: The record's `modified` value read with the form for an update. Omit (or send `null`) together with `name` to create a new record.
         schema_version:
           type: string
           pattern: '^[0-9a-f]{64}$'
@@ -909,11 +928,16 @@ components:
           type: object
           minProperties: 1
           maxProperties: 100
-          description: Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161). Phone fields are stored in canonical E.164 format for the session region across supported countries; incomplete phone numbers answer 400 without adding digits (CC-162, CC-P266).
+          description: Changed plain fields and child table row lists. Keys are field names; plain values are text, numbers, booleans or null, and child table values are arrays of row objects stored in sequence (CC-P378). When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161). Phone fields are stored in canonical E.164 format for the session region across supported countries; incomplete phone numbers answer 400 without adding digits (CC-162, CC-P266).
           propertyNames:
             $ref: '#/components/schemas/FieldName'
           additionalProperties:
-            type: [string, number, boolean, 'null']
+            oneOf:
+              - type: [string, number, boolean, 'null']
+              - type: array
+                maxItems: 500
+                items:
+                  $ref: '#/components/schemas/ChildRowValues'
     ReorderRequest:
       type: object
       required: [doctype, name, version, table, rows]
