@@ -1,4 +1,4 @@
-"""No app may use the UUID column type: the shared database server of Press runs MariaDB 10.6."""
+"""No DocType may use the UUID naming rule: the shared database server of Press runs MariaDB 10.6."""
 
 import json
 import unittest

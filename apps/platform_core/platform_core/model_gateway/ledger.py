@@ -143,7 +143,7 @@ def begin(
 	log = frappe.get_doc(
 		{
 			"doctype": "PLT AI Usage Log",
-			"name": uuid4().hex,
+			"name": str(uuid4()),
 			"attempted_at": now_datetime(),
 			"user": frappe.session.user,
 			"session_id": reference,

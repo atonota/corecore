@@ -28,3 +28,10 @@ class TestUUIDNames(IntegrationTestCase):
 		for doctype in NAMED:
 			with self.subTest(doctype=doctype):
 				self.assertEqual(frappe.db.get_column_type(doctype, "name"), "varchar(140)")
+
+	def test_no_gateway_table_has_a_uuid_column(self):
+		columns = frappe.db.sql(
+			"""select table_name, column_name from information_schema.columns
+			where table_schema = database() and data_type = 'uuid'"""
+		)
+		self.assertEqual(columns, ())
