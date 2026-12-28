@@ -1730,6 +1730,7 @@ The receiver address is not allowed. Use a public HTTPS address.,Alıcı adresin
 "Event name, company and receiver address are required.","Olay adı, şirket ve alıcı adresi zorunludur.",platform_core.webhooks
 The undelivered notification was not found.,Teslim edilemeyen bildirim bulunamadı.,platform_core.webhooks
 This notification is already queued or already redelivered.,Bu bildirim zaten sırada ya da yeniden gönderildi.,platform_core.webhooks
+No permission to receive the events of this company.,Bu şirketin olaylarını alma izniniz yok.,platform_core.webhooks
 Event Name,Olay Adı,PLT Event Subscription
 Company,Şirket,PLT Event Subscription
 Receiver URL,Alıcı Adresi,PLT Event Subscription

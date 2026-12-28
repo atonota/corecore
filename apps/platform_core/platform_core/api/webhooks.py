@@ -4,6 +4,9 @@
 The rules are in `platform_core.sdk.webhooks`. Only a “System Manager” or a “Tenant Admin” of the
 site calls these endpoints. The role check comes before the field check: a caller without the role
 gets 403, never 417.
+
+A subscription delivers the events of one company, so its caller must belong to that company (TEN-06).
+The companies of a user come from Frappe through `platform_core.access.panel_reports.user_companies`.
 """
 
 import frappe
@@ -28,13 +31,28 @@ def _require_admin() -> None:
 		)
 
 
+def _require_company_member(company: object) -> None:
+	"""Refuse a company that Frappe does not give the caller. A missing company stays a field error."""
+	if frappe.session.user == "Administrator" or not isinstance(company, str) or not company.strip():
+		return
+	from platform_core.access.panel_reports import user_companies
+
+	if company.strip() not in user_companies(frappe.session.user):
+		frappe.throw(
+			frappe._("No permission to receive the events of this company.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+
+
 @frappe.whitelist(methods=["POST"])
 def create_event_subscription(event: object = None, company: object = None, url: object = None) -> dict:
 	"""Stores an event subscription after the address passes the request forgery guard.
 
 	The answer holds the signing secret once. An internal network address is refused.
+	A company outside the caller's companies is refused with 403.
 	"""
 	_require_admin()
+	_require_company_member(company)
 	try:
 		return webhooks.for_current_site().subscribe(event, company, url)
 	except webhooks.TargetRefusedError:
