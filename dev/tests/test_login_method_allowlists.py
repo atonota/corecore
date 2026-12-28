@@ -119,6 +119,7 @@ EXPECTED = {
     # The company administrator proves and binds a custom domain in the panel (CC-74).
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
+    "platform_core.api.notification_deliveries.list_notification_deliveries": PANEL,
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,

@@ -520,8 +520,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "a0816f2492358260cc9b4367c43fd2490d03218dafb67939f058ceaa4b748bb3",
-      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, ana dal alındı ve oturum yarışları kapatıldı. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı. market_languages.py kaydetme satırının gerekçesine kapatma işi de yazıldı. 27 Aralık 2026 Pazar günü, D-20: data_protection.py rıza yaşı belirtmeyen yasa kaydında boş yaşı kabul eder. Bu değişiklik uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P364: hooks.py yeni ask_conductor ucunu panel izin listesine ekler. Uç insan oturumunu access.require_human ile denetler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P406: hooks.py before_app_install listesine SDK aralığı denetimini ekler. Bu satır uç açmaz ve izin atlamaz. hooks.py için kayıtlı bulgu yoktur. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P419: sdk/payments.py modül ödemesini ekler. Kaydı sunucu kodu db_insert ile yazar. Bu çağrı izin denetlemez. Hizmetin HTTP ucu yoktur. Yeni uç ve yeni istisna yoktur. hooks.py içindeki iki yeni satır incelenen bir satırı kaydırmaz. 28 Aralık 2026 Pazartesi günü, CC-P379: sdk/business_documents.py iş kaydı sözleşmesini ekler. Bu dosya uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P589: hooks.py, kişi kaydının doğrulama adımına party.py içindeki SDK ad denetimini bağlar. Bu değişiklik uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi.",
+      "sha256": "c8bdaeb1e735c576252867130a252fbfd8a2c14de2e9366f9e7a333ccd97e59e",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, ana dal alındı ve oturum yarışları kapatıldı. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı. market_languages.py kaydetme satırının gerekçesine kapatma işi de yazıldı. 27 Aralık 2026 Pazar günü, D-20: data_protection.py rıza yaşı belirtmeyen yasa kaydında boş yaşı kabul eder. Bu değişiklik uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P364: hooks.py yeni ask_conductor ucunu panel izin listesine ekler. Uç insan oturumunu access.require_human ile denetler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P406: hooks.py before_app_install listesine SDK aralığı denetimini ekler. Bu satır uç açmaz ve izin atlamaz. hooks.py için kayıtlı bulgu yoktur. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P419: sdk/payments.py modül ödemesini ekler. Kaydı sunucu kodu db_insert ile yazar. Bu çağrı izin denetlemez. Hizmetin HTTP ucu yoktur. Yeni uç ve yeni istisna yoktur. hooks.py içindeki iki yeni satır incelenen bir satırı kaydırmaz. 28 Aralık 2026 Pazartesi günü, CC-P379: sdk/business_documents.py iş kaydı sözleşmesini ekler. Bu dosya uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P589: hooks.py, kişi kaydının doğrulama adımına party.py içindeki SDK ad denetimini bağlar. Bu değişiklik uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P433: notification_deliveries.py bildirimin kanal sonucunu PLT Notification Delivery kaydına yazar. Kaydı yalnız bildirim kanalları yazar. DocType'ın oluşturma izni yoktur. Yeni list_notification_deliveries ucu rolü ve şirketi kendisi denetler. İki istisna eklendi, öteki satırlar değişmedi.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -765,6 +765,12 @@
         },
         {
           "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/notification_deliveries.py",
+          "line": 28,
+          "reason": "CC-P433. list_notification_deliveries only reads. NotificationDeliveryReader refuses every caller but Administrator, System Manager and Tenant Admin before it reads a row, and keeps only the rows of the caller's own companies or of the whole site."
+        },
+        {
+          "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/region_catalogue.py",
           "line": 33,
           "reason": "CC-P282 get_region_catalogue. Guests are refused by the whitelist. It reads only the bundled public ISO 3166 and UN M.49 code table, takes no user, company or record argument and touches no DocType, so there is no document permission to check."
@@ -969,6 +975,12 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/notification_deliveries.py",
+          "line": 195,
+          "reason": "CC-P433. FrappeDeliveryStore.insert writes one PLT Notification Delivery row with the result of a notification channel. Only NotificationDispatcher and SmsDispatcher call it after a channel try; no endpoint writes here. The DocType gives no create right to any role, and the row holds no message text."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/notification_inbox.py",
           "line": 52,
           "reason": "Server-side delivery helper, not an endpoint. It writes one Notification Log row for the named member (CC-191)."
@@ -1091,6 +1103,7 @@
         "apps/platform_core/platform_core/api/domains.py",
         "apps/platform_core/platform_core/api/help.py",
         "apps/platform_core/platform_core/api/identity.py",
+        "apps/platform_core/platform_core/api/notification_deliveries.py",
         "apps/platform_core/platform_core/api/region_catalogue.py",
         "apps/platform_core/platform_core/api/reseller.py",
         "apps/platform_core/platform_core/api/test_reseller.py",
@@ -1107,6 +1120,7 @@
         "apps/platform_core/platform_core/identity/terms_acceptance.py",
         "apps/platform_core/platform_core/identity/user_admin.py",
         "apps/platform_core/platform_core/model_gateway/large_file.py",
+        "apps/platform_core/platform_core/notification_deliveries.py",
         "apps/platform_core/platform_core/notification_inbox.py",
         "apps/platform_core/platform_core/privacy/data_protection.py",
         "apps/platform_core/platform_core/reseller/customers.py",

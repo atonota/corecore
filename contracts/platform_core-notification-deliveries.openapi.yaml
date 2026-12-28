@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: platform_core notification delivery results
+  version: 0.1.0
+  summary: The result of each notification on each channel (CC-P433).
+  description: |
+    Every channel (`in_app`, `email`, `web_push`, `sms`) of a notification writes one
+    `PLT Notification Delivery` record with the event key, the delivery id, the recipient, the
+    company, the status, the reason code and the times. It never keeps the subject or the text.
+    A repeat on the same channel writes no second record. Read state is not tracked.
+
+    `Delivered`: the message reached the recipient, as an in-app row in the inbox or with a delivery
+    receipt of the provider. `Sent`: the provider accepted it and no receipt came. `Failed`: it did
+    not leave and `reason_code` says why. `Unknown`: no answer, `reason_code` is `CHANNEL_NO_ANSWER`.
+
+    The retention rule `notification_delivery` of the tenant's billing country sets `expires_on`.
+    An expired record is not listed. Frappe's Log Settings clean-up removes it.
+    The rules are in `apps/platform_core/platform_core/notification_deliveries.py`.
+servers:
+  - url: /api/method
+paths:
+  /platform_core.api.notification_deliveries.list_notification_deliveries:
+    get:
+      operationId: listNotificationDeliveries
+      summary: A page of notification delivery results, the newest first (CC-P433).
+      description: |
+        Only Administrator, a “System Manager” or a “Tenant Admin” of the site may call the endpoint.
+        The role check comes before the filter check. A record of a company shows only to an
+        administrator of that company. The companies of a caller are their “Company” user
+        permissions and their default company. A record without a company belongs to the whole site.
+        Administrator reads every record.
+      security:
+        - frappeSession: []
+      parameters:
+        - {name: event_key, in: query, description: Only this notification event. Its channels share the key., schema: {type: string, maxLength: 140}}
+        - {name: channel, in: query, description: Only this channel., schema: {type: string, enum: [in_app, email, web_push, sms]}}
+        - {name: status, in: query, description: Only this status., schema: {type: string, enum: [Delivered, Sent, Failed, Unknown]}}
+        - {name: start, in: query, description: Number of records to skip., schema: {type: integer, minimum: 0, default: 0}}
+        - {name: page_length, in: query, description: Number of records on the page., schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        "200":
+          description: >-
+            One page of records in `message`: `deliveries` (the newest first), `start`,
+            `page_length` and `has_more`. `has_more` is true when a next page exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [deliveries, start, page_length, has_more]
+                    properties:
+                      deliveries: {type: array, items: {$ref: "#/components/schemas/NotificationDelivery"}}
+                      start: {type: integer, description: Number of skipped records.}
+                      page_length: {type: integer, description: Page length that was used.}
+                      has_more: {type: boolean, description: True when a next page exists.}
+        "403":
+          description: The caller is not a company administrator of the site.
+        "417":
+          description: A filter or a page value is not valid.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe site session.
+  schemas:
+    NotificationDelivery:
+      type: object
+      description: The result of one channel of one notification. The text of the notification is never part of it.
+      required: [name, event_key, delivery_id, channel, status, sent_at, expires_on]
+      properties:
+        name: {type: string, description: Record name.}
+        event_key: {type: string, description: Key of the notification event.}
+        delivery_id: {type: string, description: Fixed id of the notification for one recipient.}
+        channel: {type: string, enum: [in_app, email, web_push, sms], description: Channel that carried the notification.}
+        recipient: {type: [string, "null"], description: User who should receive the notification.}
+        company: {type: [string, "null"], description: Company of the notification. Null means the whole site.}
+        status: {type: string, enum: [Delivered, Sent, Failed, Unknown], description: Delivery status.}
+        reason_code: {type: [string, "null"], description: Code of the failure or of the missing answer.}
+        sent_at: {type: string, description: "Time of the delivery try, such as 2026-12-28 09:30:00."}
+        status_at: {type: [string, "null"], description: Time of the last status change.}
+        expires_on: {type: string, format: date, description: Last day of the record by the retention rule.}
