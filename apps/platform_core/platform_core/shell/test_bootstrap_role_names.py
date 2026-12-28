@@ -30,8 +30,12 @@ class TestBootstrapRoleNames(IntegrationTestCase):
 		names = role_names(["System Manager"])
 		self.assertEqual(len(set(names.values())), len(names))
 
-	def test_other_users_get_no_role_names(self):
-		self.assertEqual(role_names(["Employee"]), {})
+	def test_other_users_get_only_the_names_of_their_own_roles(self):
+		frappe.local.lang = "en"
+		self.assertEqual(
+			role_names(["Employee", "PLT AI Manager"]),
+			{"Employee": "Employee", "PLT AI Manager": "AI Manager"},
+		)
 
 	def test_the_bootstrap_carries_the_names_and_the_short_response_does_not(self):
 		frappe.local.lang = "en"

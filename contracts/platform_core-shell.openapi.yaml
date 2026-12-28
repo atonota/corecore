@@ -1870,7 +1870,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Display names of the roles, in the profile language. The key is the Role name. Only a user who manages permissions gets them. For other users it is empty. Older servers and the short response do not send it."
+            "description": "Display names of the roles, in the profile language. The key is the Role name. A user who manages permissions gets every role. Other users get only their own roles. Older servers and the short response do not send it."
           },
           "environment": {
             "type": "string",

@@ -277,13 +277,13 @@ def doctype_names(sidebars: list[dict], readable, roles: list[str]) -> dict[str,
 
 
 def role_names(roles: list[str]) -> dict[str, str]:
-	"""Display names of the roles, for the users who manage permissions. Other users get none.
+	"""Display names of the roles for a user who manages permissions. Other users get only their own roles.
 
 	Every role is sent, also one whose name equals its source. The panel then sees when two roles share
 	a name and shows the technical name next to it, so nobody gives a right to the wrong role.
 	"""
 	if not PERMISSION_ADMINS.intersection(roles):
-		return {}
+		return {name: frappe._(name) for name in roles}
 	# list-limit: every role of the site, so no role is shown without its name.
 	return {name: frappe._(name) for name in frappe.get_all("Role", pluck="name", order_by="name asc")}
 
