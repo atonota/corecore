@@ -34,6 +34,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.parse import unquote
 
 APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
@@ -143,23 +144,22 @@ def _render_panel_markup(context: dict[str, object], language: str = "en") -> tu
 
 	def include_style(bundle_name: str) -> str:
 		included.append(("style", bundle_name))
-		return f'<link rel="stylesheet" href="/assets/platform_core/dist/css/{bundle_name}">'
+		return ""
 
 	def include_script(bundle_name: str) -> str:
 		included.append(("script", bundle_name))
-		return f'<script src="/assets/platform_core/dist/js/{bundle_name}"></script>'
+		return ""
 
 	template_source = PANEL_HTML.read_text(encoding="utf-8")
 	if importlib.util.find_spec("jinja2") is not None:
 		from jinja2 import StrictUndefined
 		from jinja2.sandbox import SandboxedEnvironment
-		from markupsafe import Markup
 
 		environment = SandboxedEnvironment(autoescape=True, undefined=StrictUndefined)
 		environment.globals.update(
 			_=translate,
-			include_style=lambda bundle_name: Markup(include_style(bundle_name)),  # nosec B704
-			include_script=lambda bundle_name: Markup(include_script(bundle_name)),  # nosec B704
+			include_style=include_style,
+			include_script=include_script,
 		)
 		return environment.from_string(template_source).render(**context), included
 
@@ -358,7 +358,8 @@ class TestCcP402PanelStartupContract(unittest.TestCase):
 		signed_in: bool = True,
 	) -> tuple[dict[str, object], dict[str, str], str, list[tuple[str, str]]]:
 		response_headers: dict[str, str] = {}
-		request_path = "/" + route_path.lstrip("/") if not route_path.startswith("/") else route_path
+		raw_route = "/" + route_path.lstrip("/") if not route_path.startswith("/") else route_path
+		request_path = unquote(raw_route) if not raw_route.startswith("//") and "://" not in raw_route else raw_route
 		fake_request = SimpleNamespace(
 			path=request_path,
 			query_string=query_string,
@@ -438,6 +439,7 @@ class TestCcP402PanelStartupContract(unittest.TestCase):
 					self.assertEqual(parsed.inline_scripts, 0)
 					self.assertEqual(parsed.inline_styles, 0)
 					self.assertTrue(parsed.has_attr("data-panel-state", "error"))
+					self.assertTrue(parsed.has_attr("data-panel-loading"))
 					self.assertIn("/panel/invoices/INV-402?tab=lines", parsed.links)
 					self.assertIn("/", parsed.links)
 					self.assertIn(("style", "panel.bundle.css"), included)
@@ -501,6 +503,17 @@ class TestCcP402PanelStartupContract(unittest.TestCase):
 
 		plain_markup = unescape(markup)
 		self.assertEqual(context.get("panel_retry_url"), "/panel/customers/Acme%20Ltd?filter=active&page=3")
+		reserved_context, _res_headers, reserved_markup, _res_inc = self._evaluate_panel(
+			manifest_setting=str(manifest_file),
+			route_path="panel/invoices/FAT%23402%3Frev",
+			query_string=b"tab=lines",
+			language="tr",
+		)
+		self.assertEqual(
+			reserved_context.get("panel_retry_url"),
+			"/panel/invoices/FAT%23402%3Frev?tab=lines",
+		)
+		self.assertIn('href="/panel/invoices/FAT%23402%3Frev?tab=lines"', reserved_markup)
 		self.assertIn("Paneli kullanmak için JavaScript'i açın.", plain_markup)
 		self.assertIn(
 			"Tarayıcı ayarlarından JavaScript'i açtıktan sonra bu sayfayı yeniden deneyin.",
@@ -606,7 +619,7 @@ if REAL_FRAPPE:
 			with patch.object(panel_assets, "manifest_path", return_value=str(unreadable)):
 				reply = _make_request(
 					target=client.get,
-					args=("/panel/orders/ORD-402?tab=items&_lang=tr",),
+					args=("/panel/orders/ORD%23402?tab=items&_lang=tr",),
 					kwargs={"base_url": base_url},
 				)
 			body = reply.get_data(as_text=True)
@@ -615,7 +628,7 @@ if REAL_FRAPPE:
 			for phrase in FORBIDDEN_CAUSE_PHRASES:
 				self.assertNotIn(phrase.lower(), body.lower())
 			self.assertNotIn(str(unreadable), body)
-			self.assertIn("/panel/orders/ORD-402?tab=items", body)
+			self.assertIn("/panel/orders/ORD%23402?tab=items", body)
 			self.assertIn("Tekrar deneyin", body)
 
 			valid_manifest = Path(self.scratch.name) / "valid-manifest.json"

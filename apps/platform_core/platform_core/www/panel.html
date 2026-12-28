@@ -61,15 +61,17 @@
 				aria-live="polite"
 				aria-atomic="true"
 			>
-				{%- if panel_assets is defined and panel_assets %}
-				<div class="panel-startup__loading" data-panel-loading>
+				<div
+					class="panel-startup__loading"
+					data-panel-loading
+					{%- if panel_assets is defined and panel_assets %}{% else %} hidden{% endif %}
+				>
 					<span class="panel-startup__marker" aria-hidden="true"></span>
 					<div class="panel-startup__copy">
 						<p class="panel-startup__lead">{{ _("The admin panel is loading.", context="shell.panel") | e }}</p>
 						<p class="panel-startup__hint">{{ _("Please wait a moment.", context="shell.panel") | e }}</p>
 					</div>
 				</div>
-				{%- endif %}
 				<div
 					class="panel-startup__error"
 					data-panel-error

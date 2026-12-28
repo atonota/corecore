@@ -30,6 +30,7 @@ def _panel_retry_url() -> str:
 	):
 		return "/panel"
 
+	encoded_path = quote(raw_path, safe="/")
 	raw_query = getattr(request, "query_string", b"")
 	if isinstance(raw_query, bytes):
 		query_text = raw_query.decode("utf-8", errors="replace")
@@ -38,7 +39,7 @@ def _panel_retry_url() -> str:
 	else:
 		query_text = ""
 	query_text = query_text.replace("\r", "").replace("\n", "").replace("\x00", "")
-	return f"{raw_path}?{query_text}" if query_text else raw_path
+	return f"{encoded_path}?{query_text}" if query_text else encoded_path
 
 
 def get_context(context):

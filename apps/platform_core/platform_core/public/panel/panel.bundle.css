@@ -102,6 +102,7 @@ html:where(.platform-shell-panel):root {
   --panel-focus-underline-width: calc(var(--panel-link-underline-width) + var(--panel-focus-width));
   --panel-underline-offset: 0.22em;
   --panel-marker-size: 0.625rem;
+  --panel-marker-offset: 0.45em;
 }
 
 @media (min-width: 30rem) {
@@ -111,11 +112,11 @@ html:where(.platform-shell-panel):root {
   }
 }
 
-html:where(.platform-shell-panel):not([data-panel-ready]) {
+html:where(.platform-shell-panel):where(:not([data-panel-ready]):not(:has(#root:not(:empty)))) {
   color-scheme: light dark;
 }
 
-html:where(.platform-shell-panel):not([data-panel-ready]) body {
+html:where(.platform-shell-panel):where(:not([data-panel-ready]):not(:has(#root:not(:empty)))) body {
   margin: 0;
   color: var(--panel-ink);
   background: var(--panel-surface);
@@ -177,7 +178,7 @@ html:where(.platform-shell-panel) .panel-startup__marker {
   flex: none;
   inline-size: var(--panel-marker-size);
   block-size: var(--panel-marker-size);
-  margin-block-start: 0.45em;
+  margin-block-start: var(--panel-marker-offset);
   border-radius: var(--panel-radius);
   background: var(--panel-link);
 }
@@ -327,7 +328,7 @@ html:where(.platform-shell-panel) .panel-startup .skip-link:is(:focus-visible, [
 }
 
 /* Only when JavaScript is genuinely off in the browser does HTML parse noscript children as elements. */
-html:where(.platform-shell-panel) .panel-startup:has(noscript > .panel-noscript) [data-panel-loading] {
+html:where(.platform-shell-panel) .panel-startup:has(noscript > .panel-noscript) :where(.panel-startup__live, [data-panel-loading]) {
   display: none;
 }
 
@@ -336,8 +337,8 @@ html:where(.platform-shell-panel) .panel-startup [hidden] {
 }
 
 /* Non-enclosing keyboard focus indicator: active in keyboard mode, or via :focus-visible if the focus script did not run. */
-html:where(.platform-shell-panel) .panel-startup :where(a, button, main):focus,
-html:where(.platform-shell-panel) .panel-startup :where(a, button, main):focus-visible {
+html:where(.platform-shell-panel) .panel-startup :where(a, main):focus,
+html:where(.platform-shell-panel) .panel-startup :where(a, main):focus-visible {
   outline: none;
 }
 
@@ -352,8 +353,8 @@ html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup main:focus
 }
 
 @media (forced-colors: active) {
-  html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup :where(a, button, main):is(:focus-visible, [data-focus-preserved]:focus),
-  html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup :where(a, button, main):focus-visible {
+  html:where(.platform-shell-panel)[data-keyboard-focus] .panel-startup :where(a, main):is(:focus-visible, [data-focus-preserved]:focus),
+  html:where(.platform-shell-panel):not([data-panel-js]) .panel-startup :where(a, main):focus-visible {
     outline: 2px solid CanvasText;
   }
 

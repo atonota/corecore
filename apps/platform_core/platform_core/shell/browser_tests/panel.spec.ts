@@ -679,6 +679,7 @@ async function expectNoScriptGuidance(browser: Browser, browserName: string, rou
     await expect(noScriptCard).toBeVisible();
     await expect(noScriptCard.locator('h2')).toHaveText('JavaScript kapalı');
     await expect(noScriptCard.locator('.panel-startup__lead')).toHaveText("Paneli kullanmak için JavaScript'i açın.");
+    await expect(noJsPage.locator('#panel-status')).toBeHidden();
     await expect(noJsPage.locator('[data-panel-loading]')).toBeHidden();
     const noJsSkip = noJsPage.locator('.skip-link');
     const noJsRetry = noScriptCard.locator('.panel-startup__button');

@@ -81,6 +81,9 @@ function initPanelStartup() {
     }
     window.removeEventListener('error', onWindowError, true);
     window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    window.removeEventListener('pageshow', resetRetryState);
+    window.removeEventListener('hashchange', syncRetryHash);
+    document.removeEventListener('keydown', onEscapeKey);
     docRoot.setAttribute('data-panel-ready', '');
     startup.remove();
   }
@@ -145,10 +148,21 @@ function initPanelStartup() {
     }
   }
 
-  if (retryControl) {
-    if (retryControl instanceof HTMLAnchorElement && window.location.hash) {
+  function syncRetryHash() {
+    if (retryControl instanceof HTMLAnchorElement) {
       retryControl.href = window.location.pathname + window.location.search + window.location.hash;
     }
+  }
+
+  function onEscapeKey(event) {
+    if (event.key === 'Escape') resetRetryState();
+  }
+
+  if (retryControl) {
+    if (window.location.hash) {
+      syncRetryHash();
+    }
+    window.addEventListener('hashchange', syncRetryHash);
     retryControl.addEventListener('click', (event) => {
       if (
         event.button !== 0 ||
@@ -170,15 +184,14 @@ function initPanelStartup() {
     });
   }
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') resetRetryState();
-  });
+  window.addEventListener('pageshow', resetRetryState);
+  document.addEventListener('keydown', onEscapeKey);
 
   if (actionsBox) {
     actionsBox.addEventListener('keydown', (event) => {
       if (!docRoot.hasAttribute('data-keyboard-focus')) return;
       if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-      const controls = Array.from(actionsBox.querySelectorAll('a[href], button:not(:disabled)')).filter(
+      const controls = Array.from(actionsBox.querySelectorAll('a[href]')).filter(
         (control) => control instanceof HTMLElement && !control.hidden,
       );
       if (controls.length < 2) return;
