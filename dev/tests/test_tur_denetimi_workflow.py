@@ -1,4 +1,4 @@
-
+# SPDX-License-Identifier: MIT
 """Check that the shared pull request type check is called safely at one fixed commit."""
 
 from pathlib import Path
