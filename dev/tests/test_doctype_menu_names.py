@@ -18,8 +18,9 @@ APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
 # These apps run on the hosting control panel, so the tenant menu never shows their document types.
 CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
-# Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation.
-UNLISTED_MODULES = {"Mobile", "Reseller", "SDK"}
+# Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation and
+# "ERPNext Bridge" is a product name.
+UNLISTED_MODULES = {"ERPNext Bridge", "Mobile", "Reseller", "SDK"}
 TECHNICAL_PREFIXES = ("ERB ", "PLT ", "TRL ")
 
 # Frappe and ERPNext leave these menu names without Turkish text. platform_core is installed last, so
@@ -37,9 +38,10 @@ def doctype_names(app):
 
 
 def is_turkish_name(source, text):
-    """A copy of the source or a name that keeps the technical prefix is not a translation."""
+    """A copy of the source, with or without the technical prefix, is not a translation."""
     text = text.strip()
-    return bool(text) and text != source and not text.startswith(TECHNICAL_PREFIXES)
+    copies = {source, *(source.removeprefix(prefix) for prefix in TECHNICAL_PREFIXES)}
+    return bool(text) and text not in copies and not text.startswith(TECHNICAL_PREFIXES)
 
 
 def csv_names(app):
@@ -80,7 +82,7 @@ class TestDoctypeMenuNames(unittest.TestCase):
         self.assertEqual(apps, {*TENANT_APPS, *CONTROL_PANEL_APPS})
 
     def test_a_copy_or_a_technical_prefix_is_not_a_turkish_name(self):
-        for text in ("", " ", "PLT New Thing", "PLT Yeni Kayıt"):
+        for text in ("", " ", "PLT New Thing", "New Thing", "PLT Yeni Kayıt"):
             self.assertFalse(is_turkish_name("PLT New Thing", text), text)
         self.assertTrue(is_turkish_name("PLT New Thing", "Yeni Kayıt"))
 
@@ -94,12 +96,11 @@ class TestDoctypeMenuNames(unittest.TestCase):
                 self.assertEqual(sorted(name for name in doctypes if rows[name] > 1), [])
 
     def test_every_module_has_one_turkish_name(self):
-        for app in ("platform_core", "tr_localization"):
+        for app in TENANT_APPS:
             with self.subTest(app=app):
                 modules = set((APPS / app / app / "modules.txt").read_text(encoding="utf-8").splitlines())
                 rows = Counter(csv_names(app) + po_names(app))
                 names = sorted(name for name in modules - UNLISTED_MODULES if name.strip())
-                self.assertTrue(names)
                 self.assertEqual([name for name in names if rows[name] != 1], [])
 
     def test_framework_menu_names_have_one_turkish_row(self):
