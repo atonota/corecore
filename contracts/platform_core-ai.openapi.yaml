@@ -749,6 +749,7 @@ components:
         - protected_role
         - not_found
         - not_human_session
+        - agent_context
         - token_out_of_scope
         - credential_not_accepted
         - session_ended
@@ -1646,6 +1647,11 @@ x-ai-tools-hook:
         description: |
           Optional. Marks the `ai_tools` declaration as an AI specialist managed by the orchestrator (CC-P363).
           Any declaration that carries specialist fields is registered in the unified `ai_tools` registry.
+          A specialist never writes a record itself. Its write request only opens a proposal through the layer's
+          proposal path (CC-P369). The preview of a write specialist must list `changes`. Each change names a `fieldname`
+          and carries `new`. The layer reads `old` itself from the target record and replaces the value the specialist sent.
+          A field that is not on the target DocType gives `invalid_preview`. Only a human session approves the proposal.
+          An approval, rejection or resolution asked while a specialist or the conductor runs is refused with `agent_context`.
       non_goals:
         type: array
         items: {type: string}

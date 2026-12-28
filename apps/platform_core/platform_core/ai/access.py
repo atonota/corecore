@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 
 from platform_core import conversation
-from platform_core.ai import store
+from platform_core.ai import specialist_writes, store
 from platform_core.ai.errors import CONTEXT
 
 HUMAN = "human_session"
@@ -39,7 +39,14 @@ def principal() -> str:
 
 
 def require_human(stage: str, *, tool: str | None = None) -> None:
-	"""If the request is not from a human session, log the denial and answer 403."""
+	"""If the request is not from a human session, log the denial and answer 403.
+
+	While a specialist or the conductor runs inside the human's request, the action is not the
+	human's own. So an approval asked then is refused too (CC-P369).
+	"""
+	if specialist_writes.running_agent() is not None:
+		record_denial(stage, specialist_writes.AGENT_CONTEXT, tool=tool)
+		raise frappe.PermissionError(_("This action needs a human session.", context=CONTEXT))
 	if principal() == HUMAN and _csrf_checked():
 		return
 	record_denial(stage, "not_human_session", tool=tool)

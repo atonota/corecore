@@ -22,7 +22,7 @@ from pydantic import BaseModel, ValidationError
 
 from platform_core.model_gateway.api import require_enabled
 
-from . import injection, instruction_guard, policy, risk, schema_check
+from . import injection, instruction_guard, policy, risk, schema_check, specialist_writes
 from .errors import CONTEXT, ToolDenied
 from .tools import results
 
@@ -509,8 +509,18 @@ class SpecialistOrchestrator:
 		"""Validate and run one specialist call.
 
 		`use_fallback=False` lets a caller such as the conductor (CC-P364) own the retry and
-		fallback order itself.
+		fallback order itself. While the specialist runs, no approval is accepted (CC-P369).
 		"""
+		with specialist_writes.running(specialist_name):
+			return self._delegate(specialist_name, raw_arguments, use_fallback=use_fallback)
+
+	def _delegate(
+		self,
+		specialist_name: str,
+		raw_arguments: Mapping[str, Any] | None,
+		*,
+		use_fallback: bool,
+	) -> dict[str, Any]:
 		tool = self._registry.find_specialist_tool(specialist_name)
 		if tool is None:
 			raise ToolDenied(
@@ -561,6 +571,16 @@ class SpecialistOrchestrator:
 		use_fallback: bool = True,
 	) -> Any:
 		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
+		with specialist_writes.running(tool.name):
+			return self._execute_read_tool(tool, validated_arguments, use_fallback=use_fallback)
+
+	def _execute_read_tool(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		*,
+		use_fallback: bool,
+	) -> Any:
 		inactive = self._registry.inactive_status(tool)
 		if inactive is not None:
 			raise ToolDenied(inactive[0], inactive[1])
