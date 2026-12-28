@@ -22,6 +22,7 @@ builds its own sites, so the cases share no state. The sample providers never ca
 import copy
 import socket
 import unittest
+import uuid
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -29,8 +30,9 @@ from unittest.mock import patch
 from platform_core.sdk import fake_providers, locale_providers, payments
 
 FAKE = "platform_core.sdk.fake_providers"
-KEY_ONE = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
-KEY_TWO = "8a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+# Fixed sample idempotency keys in the lowercase UUID 4 form.
+KEY_ONE = str(uuid.UUID(int=1, version=4))
+KEY_TWO = str(uuid.UUID(int=2, version=4))
 RETURN_URL = "https://trial-cc-p419.example.invalid/orders/SAMPLE-1"
 
 PAYMENT_HOOKS = [
