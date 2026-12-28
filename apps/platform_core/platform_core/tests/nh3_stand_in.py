@@ -60,9 +60,9 @@ class _AllowlistWriter(HTMLParser):
 		elif tag in self._options["tags"] and tag not in VOID_TAGS:
 			self.parts.append(f"</{tag}>")
 
-	def handle_data(self, data):
+	def handle_data(self, page_text):
 		if not self._dropped_depth:
-			self.parts.append(escape(data, quote=False))
+			self.parts.append(escape(page_text, quote=False))
 
 
 def clean(markup: str, **options: object) -> str:

@@ -78,7 +78,7 @@ MAX_DECODE_ROUNDS = 5
 def points_to_private_file(address: str) -> bool:
 	"""Return True when `address` reaches `/private/`, also through encoding, `..` or a query."""
 	decoded = address
-	for _ in range(MAX_DECODE_ROUNDS):
+	for _round in range(MAX_DECODE_ROUNDS):
 		previous, decoded = decoded, unquote(decoded)
 		if decoded == previous:
 			break

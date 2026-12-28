@@ -355,7 +355,7 @@ class TestBoundedScan(ApprovalCase):
 	"""Security finding M5: one request checks a bounded number of open rows."""
 
 	def _add_requests(self, count: int, *, readable: bool) -> None:
-		for _ in range(count):
+		for _row in range(count):
 			name = f"SLR-{len(self.site.actions) + 1:04d}"
 			self.site.request(LEAVE, name, self.LEAVE_REQUESTER, "Waiting Manager", 1, [LEAVE_ROLE])
 			if not readable:
@@ -363,7 +363,7 @@ class TestBoundedScan(ApprovalCase):
 
 	def _walk(self, **arguments) -> list[str]:
 		names, cursor = [], None
-		for _ in range(50):
+		for _page in range(50):
 			page = self.pending(self.APPROVER, cursor=cursor, **arguments)
 			names += [approval["reference_name"] for approval in page["approvals"]]
 			self.assertEqual(page["has_more"], page["next_cursor"] is not None)
