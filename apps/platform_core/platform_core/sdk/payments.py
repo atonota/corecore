@@ -266,6 +266,14 @@ def _row_dict(row) -> dict | None:
 	return {field: getattr(row, field, None) for field in RECORD_FIELDS}
 
 
+def _is_duplicate_entry(frappe, error: Exception) -> bool:
+	duplicate = getattr(frappe, "DuplicateEntryError", None)
+	if isinstance(duplicate, type) and isinstance(error, duplicate):
+		return True
+	check = getattr(getattr(frappe, "db", None), "is_duplicate_entry", None)
+	return bool(callable(check) and check(error))
+
+
 class DatabasePaymentStore:
 	"""Keeps the payments in the site's own "PLT Module Payment" table."""
 
@@ -290,13 +298,17 @@ class DatabasePaymentStore:
 		known = self.get(name)
 		if known is not None:
 			return known, False
+		# A plain row insert: only PaymentService writes this record, after it checked the module and
+		# the request. The DocType grants no create right, and the row keeps the name given here.
+		document = frappe.get_doc({"doctype": DOCTYPE, "name": name, **values})
 		try:
-			# ignore-permissions: only PaymentService writes this record, after it checked the module and the request. The DocType has no create right.
-			frappe.get_doc({"doctype": DOCTYPE, "name": name, **values}).insert(ignore_permissions=True)
+			document.db_insert()
 			created = True
-		except frappe.DuplicateEntryError:
+		except Exception as error:
+			if not _is_duplicate_entry(frappe, error):
+				raise
 			created = False
-		self.commit()  # nosemgrep: frappe-manual-commit -- the key record must be durable before the provider is called (contracts/idempotency.md section 6).
+		self.commit()  # The key record must be durable before the provider is called (contracts/idempotency.md section 6).
 		return self.get(name), created
 
 	def update(self, name: str, values: dict) -> dict:

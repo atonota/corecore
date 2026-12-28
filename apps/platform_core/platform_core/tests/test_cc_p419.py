@@ -51,16 +51,21 @@ class RecordTable:
 		self.commits = 0
 
 	def get_value(self, doctype, name, fieldname=None, as_dict=False, for_update=False):
-		assert doctype == payments.DOCTYPE
+		self._check(doctype)
 		row = self.rows.get(name)
 		return SimpleNamespace(**copy.deepcopy(row)) if row else None
 
 	def set_value(self, doctype, name, values, update_modified=True):
-		assert doctype == payments.DOCTYPE and name in self.rows
+		self._check(doctype)
 		self.rows[name].update(copy.deepcopy(values))
 
 	def commit(self):
 		self.commits += 1
+
+	@staticmethod
+	def _check(doctype):
+		if doctype != payments.DOCTYPE:
+			raise AssertionError(f"Unexpected DocType {doctype}.")
 
 
 class SiteFrappe:
@@ -87,7 +92,7 @@ class SiteFrappe:
 		table = self.db
 
 		class Doc:
-			def insert(self, ignore_permissions=False):
+			def db_insert(self):
 				name = values["name"]
 				if name in table.rows:
 					raise DuplicateEntryError(name)
@@ -262,6 +267,21 @@ class TestPaymentRules(PaymentCase):
 
 		with self.assertRaises(payments.PaymentProviderChangedError):
 			self.call(site, payments.payment_status, module="sample_shop", payment=payment["payment"])
+
+	def test_a_parallel_request_that_loses_the_insert_reuses_the_first_record(self):
+		site = self.site("TR")
+		first = self.start(site)
+		store = payments.DatabasePaymentStore(site)
+		original_get = store.get
+		answers = iter([None])
+		# The parallel request read before the first one wrote, so its own insert meets the row.
+		store.get = lambda name, for_update=False: next(answers, None) or original_get(name, for_update=for_update)
+
+		row, created = store.reserve(first["payment"], {"module": "sample_shop"})
+
+		self.assertFalse(created)
+		self.assertEqual(row["provider_payment_id"], first["provider_reference"])
+		self.assertEqual(len(site.db.rows), 1)
 
 	def test_invalid_requests_are_refused(self):
 		site = self.site("TR")
