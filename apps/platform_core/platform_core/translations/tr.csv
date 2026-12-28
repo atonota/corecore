@@ -2115,3 +2115,10 @@ This record already exists.,Bu kayıt zaten var.,platform_core.identity
 The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
 Fill in every field.,Bütün alanları doldurun.,platform_core.identity
 The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
+"Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
+Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
+Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
+Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
+Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai

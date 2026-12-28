@@ -831,6 +831,40 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/hooks.py", 'ai_tools = ["sample_app.declarations.tools"]\n')
         self.scan("sql")
 
+    def test_specialist_tool_declaration_fields_pass_static_gate(self):
+        self.write(f"{APP}/hooks.py", 'ai_tools = ["sample_app.tools.declare"]')
+        self.write(
+            f"{APP}/tools.py",
+            """
+            def declare():
+                "Register a specialist."
+                return [{
+                    "name": "clause_specialist",
+                    "description": "Review contract clauses.",
+                    "non_goals": ["Does not file taxes."],
+                    "connection_type": "mcp",
+                    "arguments": "sample_app.tools.Arguments",
+                    "output_schema": "sample_app.tools.Output",
+                    "kind": "read",
+                    "roles": ["Accounts User"],
+                    "max_risk_level": "R0",
+                    "identity_propagation": "agent_token",
+                    "license": "MIT",
+                    "version": "1.0.0",
+                    "data_destination": "https://specialist.example.test/mcp",
+                    "timeout_seconds": 10,
+                    "max_cost": "0.02",
+                    "fallback_specialist": None,
+                    "enabled": True,
+                    "handler": "sample_app.tools.run",
+                }]
+
+            def run():
+                return {"status": "ok"}
+            """,
+        )
+        self.scan()
+
     def test_computed_tool_declarations(self):
         self.write(f"{APP}/hooks.py", 'ai_tools = ["sample_app.tools.declare"]')
         self.write(
