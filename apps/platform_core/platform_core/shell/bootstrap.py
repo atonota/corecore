@@ -130,6 +130,16 @@ def get_bootstrap(user: str) -> dict:
 	return payload
 
 
+def site_environment() -> str:
+	"""Tell the panel whether this site is live or a trial (site config `site_environment`).
+
+	A site without the setting is live. The names of the live environment are read in any letter case, so a
+	live site never calls its real data a trial. Every other name, such as "alpha" or "beta", is a trial site.
+	"""
+	name = str(frappe.conf.get("site_environment") or "").strip().lower()
+	return "live" if name in {"", "live", "prod", "production"} else "test"
+
+
 def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: dict) -> str:
 	scope = digest(
 		[
@@ -140,6 +150,7 @@ def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: 
 			frappe.conf.get("shell_navigation_hosts"),
 			# A new TZDB release on the server must not be hidden behind a cached response (CC-P260).
 			default_tzdb().version(),
+			site_environment(),
 		]
 	)
 	return f"{BOOTSTRAP_KEY_PREFIX}{version}:{scope}"
@@ -198,6 +209,7 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 			"roles": roles,
 		},
 		"installed_apps": apps,
+		"environment": site_environment(),
 		"formatting": {
 			"time_zone": get_system_timezone(),
 			"currency": frappe.get_system_settings("currency") or None,
@@ -264,9 +276,10 @@ def workspace_target_allowed(page: dict, context) -> bool:
 
 
 def compact_bootstrap(payload: dict) -> dict:
-	"""Keep identity, formatting, locale, languages, brand and terms without a broken navigation tree."""
+	"""Keep every field the panel needs to open, without a broken navigation tree."""
 	summary = {
 		"user": {**payload["user"], "roles": []},
+		"environment": payload["environment"],
 		"formatting": payload["formatting"],
 		"locale": payload["locale"],
 		"languages": payload["languages"],

@@ -591,6 +591,7 @@
                     ],
                     "workspaces": [],
                     "sidebars": [],
+                    "environment": "live",
                     "formatting": {
                       "time_zone": "Europe/Istanbul",
                       "currency": "TRY",
@@ -1856,6 +1857,11 @@
           "perm_version": {
             "type": "string",
             "description": "Opaque permission generation. Changes on permission/cache invalidation."
+          },
+          "environment": {
+            "type": "string",
+            "enum": ["live", "test"],
+            "description": "Whether this site is live or a trial site, from the site config `site_environment`. Older servers do not send it."
           },
           "formatting": {
             "$ref": "#/components/schemas/Formatting"
