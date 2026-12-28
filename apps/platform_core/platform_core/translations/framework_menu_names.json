@@ -1,0 +1,12 @@
+{
+ "description": "Menu names of Frappe and ERPNext that their own catalogs leave without Turkish text. The rows are in tr.csv.",
+ "names": [
+  "Automation Flow",
+  "Automation Trigger Queue",
+  "Background Task",
+  "Company",
+  "DuckDB Sync",
+  "RQ Worker",
+  "Workflow State"
+ ]
+}

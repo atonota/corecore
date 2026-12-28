@@ -34,6 +34,9 @@ msgstr "Kur kaydı oluşturma izni gerekir."
 msgid "An existing exchange rate conflicts with the bulletin."
 msgstr "Mevcut kur kaydı bültenle uyuşmuyor."
 
+msgid "TRL District"
+msgstr "İlçe"
+
 msgid "District"
 msgstr "İlçe"
 
