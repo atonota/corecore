@@ -377,7 +377,15 @@ paths:
         The answer is written in the language of the user's message.
         The model is reached only through the model gateway, on the route named by the `ai_conductor_route` site setting.
         Without a route the status is `unavailable`, and no specialist is called.
+        Every request binds one lowercase SHA-256 conversation digest (`conversation_id`) across the conductor step, every specialist step, every tool or proposal step and every model gateway call (CC-P366).
+        When a specialist reports a model call that is not recorded in the model gateway ledger for that conversation and user, the specialist is switched off on the site and the denial is logged with `unrecorded_model_call`.
       security: [{humanSession: []}]
+      parameters:
+        - name: Mcp-Conversation-Id
+          in: header
+          required: false
+          description: "Optional client conversation identifier. Its SHA-256 digest links the conductor, specialist, tool, proposal and model cost records for 90 days. Without the header the conductor generates a fresh digest. Raw values are never stored."
+          schema: {type: string, maxLength: 140}
       requestBody:
         required: true
         content:
@@ -791,12 +799,17 @@ components:
         - specialist_timeout
         - specialist_cost_limit
         - invalid_specialist_output
+        - unrecorded_model_call
 
     ConductorAnswer:
       type: object
       additionalProperties: false
-      required: [status, language, answer, steps, specialists, missing, proposals]
+      required: [conversation_id, status, language, answer, steps, specialists, missing, proposals]
       properties:
+        conversation_id:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Lowercase SHA-256 conversation digest shared by every step and model call of the request.
         status: {type: string, enum: [answered, partial, clarification_needed, unavailable]}
         language: {type: string, description: "Language code of the user's message and of the answer, such as tr or en."}
         answer: {type: string, description: "The single answer, or the one clarifying question. Missing work is named at its end."}

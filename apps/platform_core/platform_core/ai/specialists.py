@@ -24,6 +24,13 @@ from platform_core.model_gateway.api import require_enabled
 
 from . import injection, instruction_guard, policy, risk, schema_check
 from .errors import CONTEXT, ToolDenied
+from .specialist_gateway import (
+	UNRECORDED_MODEL_CALL_CODE,
+	RegisteredToolRunner,
+	SpecialistGatewayGuard,
+	record_action,
+	target_fields,
+)
 from .tools import results
 
 if TYPE_CHECKING:
@@ -38,6 +45,7 @@ USER_IDENTITY_MODES_BY_CONNECTION: dict[str, frozenset[str]] = {
 VERSION_PATTERN = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
 SHORT_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 SPECIALIST_SWITCH_CONFIG_KEY = "ai_specialist_switches"
+SPECIALIST_DISABLE_REASON_CONFIG_KEY = "ai_specialist_disable_reasons"
 MAX_TIMEOUT_SECONDS = 600.0
 MAX_ALLOWED_COST = Decimal("1000000")
 MAX_DESTINATION_CHARS = 255
@@ -137,6 +145,30 @@ class SiteConfigSpecialistSwitchStore:
 		updated = dict(existing) if isinstance(existing, Mapping) else {}
 		updated[specialist_name] = enabled
 		site_config[SPECIALIST_SWITCH_CONFIG_KEY] = updated
+		if self._cache_reset is not None:
+			self._cache_reset()
+
+	def get_disable_reason(self, specialist_name: str) -> str | None:
+		site_config = self._config_reader()
+		reasons = (
+			site_config.get(SPECIALIST_DISABLE_REASON_CONFIG_KEY)
+			if isinstance(site_config, Mapping)
+			else None
+		)
+		if not isinstance(reasons, Mapping):
+			return None
+		stored_code = reasons.get(specialist_name)
+		return stored_code if isinstance(stored_code, str) and stored_code else None
+
+	def set_disable_reason(self, specialist_name: str, reason_code: str | None) -> None:
+		site_config = self._config_reader()
+		existing = site_config.get(SPECIALIST_DISABLE_REASON_CONFIG_KEY)
+		updated = dict(existing) if isinstance(existing, Mapping) else {}
+		if reason_code:
+			updated[specialist_name] = reason_code
+		else:
+			updated.pop(specialist_name, None)
+		site_config[SPECIALIST_DISABLE_REASON_CONFIG_KEY] = updated
 		if self._cache_reset is not None:
 			self._cache_reset()
 
@@ -359,6 +391,9 @@ class SpecialistRegistry:
 		self._switch_store = switch_store or SiteConfigSpecialistSwitchStore()
 		self._identity_policy = identity_policy or SessionIdentityPropagationPolicy()
 
+	def active_user(self) -> str | None:
+		return self._user_reader()
+
 	def find_tool(self, specialist_name: str) -> AiTool | None:
 		return next((tool for tool in self._tools_loader() if tool.name == specialist_name), None)
 
@@ -397,6 +432,16 @@ class SpecialistRegistry:
 				).format(tool.name),
 			)
 		if not self.is_switch_enabled(tool):
+			reason_getter = getattr(self._switch_store, "get_disable_reason", None)
+			stored_reason = reason_getter(tool.name) if callable(reason_getter) else None
+			if stored_reason == UNRECORDED_MODEL_CALL_CODE:
+				return (
+					UNRECORDED_MODEL_CALL_CODE,
+					_(
+						"Specialist {0} was closed because it reported a model call outside the model gateway.",
+						context=CONTEXT,
+					).format(tool.name),
+				)
 			return (
 				"specialist_disabled",
 				_("Specialist {0} is switched off.", context=CONTEXT).format(tool.name),
@@ -463,6 +508,21 @@ class SpecialistRegistry:
 		if tool is None:
 			raise frappe.DoesNotExistError(_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name))
 		self._switch_store.set_override(tool.name, enabled)
+		reason_setter = getattr(self._switch_store, "set_disable_reason", None)
+		if callable(reason_setter):
+			reason_setter(tool.name, None)
+		refreshed = self.find_specialist_tool(specialist_name) or tool
+		return self.describe(refreshed)
+
+	def close_for_reason(self, specialist_name: str, reason_code: str) -> dict[str, Any]:
+		"""Switch off a specialist and persist the fixed closure reason code on the site."""
+		tool = self.find_specialist_tool(specialist_name)
+		if tool is None:
+			raise frappe.DoesNotExistError(_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name))
+		self._switch_store.set_override(tool.name, False)
+		reason_setter = getattr(self._switch_store, "set_disable_reason", None)
+		if callable(reason_setter):
+			reason_setter(tool.name, reason_code)
 		refreshed = self.find_specialist_tool(specialist_name) or tool
 		return self.describe(refreshed)
 
@@ -484,11 +544,23 @@ class SpecialistOrchestrator:
 		site_ai_guard: Callable[[], None] = require_enabled,
 		clock: Callable[[], float] = time.monotonic,
 		proposal_opener: Callable[..., tuple[dict[str, Any], Any]] | None = None,
+		gateway_call_verifier: Callable[..., bool] | None = None,
+		conversation_reader: Callable[[], str | None] | None = None,
 	) -> None:
 		self._registry = specialist_registry
 		self._site_ai_guard = site_ai_guard
 		self._clock = clock
 		self._proposal_opener = proposal_opener
+		self._gateway_guard = SpecialistGatewayGuard(
+			specialist_registry,
+			gateway_call_verifier=gateway_call_verifier,
+			conversation_reader=conversation_reader,
+		)
+		self._tool_runner = RegisteredToolRunner(
+			specialist_registry,
+			site_ai_guard=site_ai_guard,
+			proposal_opener=proposal_opener,
+		)
 
 	def list_specialists(self, *, include_inactive: bool = False) -> list[dict[str, Any]]:
 		return self._registry.list_specialists(include_inactive=include_inactive)
@@ -499,6 +571,14 @@ class SpecialistOrchestrator:
 	def set_specialist_enabled(self, specialist_name: str, enabled: bool) -> dict[str, Any]:
 		return self._registry.set_enabled(specialist_name, enabled)
 
+	def call_tool(
+		self,
+		tool_name: str,
+		raw_arguments: Mapping[str, Any] | None = None,
+	) -> Any:
+		"""Run a registered non-specialist AI tool and record its step in the active conversation."""
+		return self._tool_runner.run(tool_name, raw_arguments)
+
 	def delegate(
 		self,
 		specialist_name: str,
@@ -506,52 +586,136 @@ class SpecialistOrchestrator:
 		*,
 		use_fallback: bool = True,
 	) -> dict[str, Any]:
-		"""Validate and run one specialist call.
-
-		`use_fallback=False` lets a caller such as the conductor (CC-P364) own the retry and
-		fallback order itself.
-		"""
+		"""Validate, run and record one specialist call under the active conversation."""
+		wall_started = time.monotonic()
+		had_prior_writes = bool(getattr(getattr(frappe, "db", None), "transaction_writes", 0))
 		tool = self._registry.find_specialist_tool(specialist_name)
 		if tool is None:
+			record_action(
+				"call",
+				decision="denied",
+				deny_reason="unknown_tool",
+				started=wall_started,
+				commit=not had_prior_writes,
+			)
 			raise ToolDenied(
 				"unknown_tool",
 				_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name),
 			)
-		inactive = self._registry.inactive_status(tool)
-		if inactive is not None:
-			raise ToolDenied(inactive[0], inactive[1])
-		if not self._registry.has_required_role(tool):
-			raise ToolDenied(
-				"role_required",
-				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
-			)
-		self._site_ai_guard()
+		stage = "preview" if tool.kind == "write" else "call"
+		validated_arguments: dict[str, Any] | None = None
+		targets = target_fields(raw_arguments)
 		try:
-			validated_arguments = tool.arguments.model_validate(dict(raw_arguments or {})).model_dump()
-		except ValidationError as validation_error:
-			raise ToolDenied("invalid_arguments", str(validation_error)) from None
-		if instruction_guard.blocks_call(
-			validated_arguments,
-			destructive=tool.destructive,
-			billable=tool.billable,
-		):
-			raise ToolDenied(
-				"suspicious_instruction",
-				_(
-					"A suspicious instruction was found in the tool arguments. The call was stopped.",
-					context=CONTEXT,
-				),
-			)
-		if tool.kind == "write":
-			injection.require_clean(validated_arguments)
-			opener = self._proposal_opener
-			if opener is None:
-				from . import proposals
+			inactive = self._registry.inactive_status(tool)
+			if inactive is not None:
+				raise ToolDenied(inactive[0], inactive[1])
+			if not self._registry.has_required_role(tool):
+				raise ToolDenied(
+					"role_required",
+					_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
+				)
+			try:
+				self._site_ai_guard()
+			except frappe.PermissionError:
+				record_action(
+					stage,
+					decision="denied",
+					deny_reason="ai_disabled",
+					tool=tool.name,
+					tool_class=tool.tool_class,
+					started=wall_started,
+					commit=not had_prior_writes,
+				)
+				raise
+			try:
+				validated_arguments = tool.arguments.model_validate(dict(raw_arguments or {})).model_dump()
+			except ValidationError as validation_error:
+				raise ToolDenied("invalid_arguments", str(validation_error)) from None
+			if instruction_guard.blocks_call(
+				validated_arguments,
+				destructive=tool.destructive,
+				billable=tool.billable,
+			):
+				targets = {"target_doctype": None, "target_name": None}
+				raise ToolDenied(
+					"suspicious_instruction",
+					_(
+						"A suspicious instruction was found in the tool arguments. The call was stopped.",
+						context=CONTEXT,
+					),
+				)
+			if tool.kind == "write":
+				injection.require_clean(validated_arguments)
+				opener = self._proposal_opener
+				if opener is None:
+					from . import proposals
 
-				opener = proposals.open_proposal
-			preview_reply, _proposal_doc = opener(tool, validated_arguments)
-			return preview_reply
-		return self.execute_read_tool(tool, validated_arguments, use_fallback=use_fallback)
+					opener = proposals.open_proposal
+				preview_reply, proposal_doc = opener(tool, validated_arguments)
+				record_action(
+					"preview",
+					decision="allowed",
+					tool=tool.name,
+					tool_class=tool.tool_class,
+					arguments=validated_arguments,
+					proposal=getattr(proposal_doc, "name", None),
+					approval_state=getattr(proposal_doc, "status", None),
+					target_doctype=getattr(proposal_doc, "target_doctype", None),
+					target_name=getattr(proposal_doc, "target_name", None),
+					started=wall_started,
+					commit=not had_prior_writes,
+				)
+				return preview_reply
+			specialist_output, executed_tool = self._execute_read_with_tool(
+				tool, validated_arguments, use_fallback=use_fallback
+			)
+			if not had_prior_writes:
+				frappe.db.rollback()
+			record_action(
+				"call",
+				decision="allowed",
+				tool=executed_tool.name,
+				tool_class=executed_tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			return specialist_output
+		except ToolDenied as denied:
+			if not had_prior_writes:
+				frappe.db.rollback()
+				frappe.clear_messages()
+			record_action(
+				stage,
+				decision="denied",
+				deny_reason=denied.code,
+				tool=tool.name,
+				tool_class=tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			raise
+		except frappe.PermissionError:
+			raise
+		except Exception:
+			if not had_prior_writes:
+				frappe.db.rollback()
+				frappe.clear_messages()
+			record_action(
+				stage,
+				decision="error",
+				deny_reason="internal_error",
+				tool=tool.name,
+				tool_class=tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			raise
 
 	def execute_read_tool(
 		self,
@@ -561,6 +725,18 @@ class SpecialistOrchestrator:
 		use_fallback: bool = True,
 	) -> Any:
 		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
+		specialist_output, _executed_tool = self._execute_read_with_tool(
+			tool, validated_arguments, use_fallback=use_fallback
+		)
+		return specialist_output
+
+	def _execute_read_with_tool(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		*,
+		use_fallback: bool = True,
+	) -> tuple[Any, AiTool]:
 		inactive = self._registry.inactive_status(tool)
 		if inactive is not None:
 			raise ToolDenied(inactive[0], inactive[1])
@@ -570,7 +746,7 @@ class SpecialistOrchestrator:
 				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
 			)
 		try:
-			return self._run_single_read(tool, validated_arguments)
+			return self._run_single_read(tool, validated_arguments), tool
 		except _SpecialistLimitExceeded as primary_failure:
 			fallback_tool = self._eligible_fallback(tool) if use_fallback else None
 			if fallback_tool is None:
@@ -580,7 +756,7 @@ class SpecialistOrchestrator:
 			except ValidationError:
 				raise ToolDenied(primary_failure.code, primary_failure.message) from None
 			try:
-				return self._run_single_read(fallback_tool, fallback_arguments)
+				return self._run_single_read(fallback_tool, fallback_arguments), fallback_tool
 			except _SpecialistLimitExceeded as fallback_failure:
 				raise ToolDenied(fallback_failure.code, fallback_failure.message) from None
 
@@ -615,7 +791,8 @@ class SpecialistOrchestrator:
 				"specialist_timeout",
 				_("Specialist {0} exceeded its time limit.", context=CONTEXT).format(tool.name),
 			)
-		cleaned_output = self._check_and_strip_cost(tool, raw_output)
+		verified_output = self._gateway_guard.verify_and_strip(tool, raw_output)
+		cleaned_output = self._check_and_strip_cost(tool, verified_output)
 		if tool.output_schema is not None:
 			structured = cleaned_output if isinstance(cleaned_output, dict) else {"result": cleaned_output}
 			if schema_check.problems(structured, tool.output_schema, "output"):
