@@ -1,5 +1,5 @@
 # Regenerate with dev/security/compile-lock.
-# Manifest SHA256: 0814219c5c0e9563e02a8ac54fa6c3326ace39d9a8bde51f70d46e6ec21a6e1a
+# Manifest SHA256: b14fd20baa43487281f51bc65d448a5fa81d4f00528a1c5ce9025939ab9745e8
 annotated-types==0.8.0
 certifi==2026.11.20
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
@@ -16,7 +16,7 @@ pyjwt==2.15.1
 pypdf==6.21.4
 pypika @ git+https://github.com/frappe/pypika@7ef6e40215d46cd531e8c4e58650b84c11abbd04
 redis==7.1.1
-requests==2.34.2
+requests==2.33.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
