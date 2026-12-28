@@ -11,7 +11,7 @@ import frappe
 from frappe.sessions import delete_session
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import keycloak_session, provider_setup, session_policy, sign_out
+from platform_core.identity import keycloak_session, provider_setup, session_policy, sign_in, sign_out
 from platform_core.identity.tests import helpers as h
 from platform_core.shell.api import BOOTSTRAP_KEY_PREFIX, get_bootstrap
 
@@ -140,6 +140,28 @@ class TestSessionCleanup(FrappeAPITestCase):
 				close()
 				self.assertEqual(h.session_count(h.AYSE), 0)
 				self.assert_no_tokens(frappe_sid)
+
+	def test_an_open_session_closes_when_the_cleanup_of_a_gone_session_fails(self):
+		gone_sid = self.sign_in(self.client)
+		h.refresh()
+		delete_session(gone_sid, user=h.AYSE, reason="Test")
+		open_sid = self.sign_in(h.new_client())
+		self.store_tokens(open_sid)
+		forget = keycloak_session.forget
+
+		def fail_for_the_gone_session(sid, **kwargs):
+			if sid == gone_sid:
+				raise ConnectionError("cache")
+			return forget(sid, **kwargs)
+
+		with (
+			patch.object(sign_in, "frappe_sids_for", return_value=[gone_sid, open_sid]),
+			patch.object(keycloak_session, "forget", side_effect=fail_for_the_gone_session),
+		):
+			self.back_channel(h.logout_payload(sub="sub-ayse", sid=SID))
+		h.refresh()
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.assert_no_tokens(open_sid)
 
 	def test_native_logout_closes_the_session_when_the_token_cleanup_fails(self):
 		self.sign_in(self.client)

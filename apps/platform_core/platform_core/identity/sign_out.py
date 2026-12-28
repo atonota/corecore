@@ -112,14 +112,17 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 	sid = claims.get("sid")
 	if helpers.is_session_id(sid):
 		owned = []
+		gone = []
 		for frappe_sid in sign_in.frappe_sids_for(sid):
 			owner = _session_owner(frappe_sid)
 			if owner:
 				owned.append((frappe_sid, owner))
 			else:
-				# Another path deleted the row. Its tokens must not outlive it.
-				keycloak_session.forget(frappe_sid)
+				gone.append(frappe_sid)
 		closed += _close_sessions(owned)
+		for frappe_sid in gone:
+			# Another path deleted the row. Its tokens must not outlive it. The open sessions close first.
+			keycloak_session.forget(frappe_sid)
 		sign_in.forget_keycloak_session(sid)
 
 	subject = claims.get("sub")
