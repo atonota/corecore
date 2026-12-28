@@ -133,9 +133,11 @@ def get_bootstrap(user: str) -> dict:
 def site_environment() -> str:
 	"""Tell the panel whether this site is live or a trial (site config `site_environment`).
 
-	A site without the setting is live. Every other name, such as "alpha" or "beta", is a trial site.
+	A site without the setting is live. The names of the live environment are read in any letter case, so a
+	live site never calls its real data a trial. Every other name, such as "alpha" or "beta", is a trial site.
 	"""
-	return "live" if frappe.conf.get("site_environment") in (None, "", "live") else "test"
+	name = str(frappe.conf.get("site_environment") or "").strip().lower()
+	return "live" if name in {"", "live", "prod", "production"} else "test"
 
 
 def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: dict) -> str:

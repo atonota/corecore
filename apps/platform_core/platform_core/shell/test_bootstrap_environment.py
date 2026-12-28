@@ -19,8 +19,8 @@ class TestBootstrapEnvironment(IntegrationTestCase):
 		with patch.dict(frappe.local.conf, {"site_environment": configured}):
 			return get_bootstrap(frappe.session.user)["environment"]
 
-	def test_a_site_without_the_setting_is_live(self):
-		for configured in (None, "", "live"):
+	def test_no_setting_and_the_names_of_the_live_environment_are_live(self):
+		for configured in (None, "", " ", "live", "Live", "prod", "PROD", "production"):
 			with self.subTest(configured=configured):
 				self.assertEqual(self.environment(configured), "live")
 
