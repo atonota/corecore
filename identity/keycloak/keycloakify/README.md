@@ -6,7 +6,7 @@ Giriş ekranlarından altısı yazıldı (G-80, AJA-6228). Tasarım AJA-6227 iş
 
 Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](https://github.com/karacaismail/frappesetup/blob/main/backend/docs/decisions/0021-keycloakify-login-screens.md). Bu depodaki `docs/decisions/0021-g43-settings-floor.md` dosyası başka bir karardır.
 
-- `keycloakify` sürümü tam `11.16.7` olur. Başında `^` veya `~` olmaz.
+- `keycloakify` sürümü tam `11.16.4` olur. Başında `^` veya `~` olmaz.
 - Tema adı `atonota` kalır.
 - Derleme yalnız `all-other-versions` arşivini üretir. Bu arşiv Keycloak 26 içindir.
 - Sürüm değişince bütün tema testleri koşar. Bir PR Keycloak ya da Keycloakify sürüm satırını değiştirebilir. Bu PR'da CI'daki `theme-tests` işi tam takımı koşar. Karar `identity/keycloak/bin/theme_version_change.py` dosyasındadır (AJA-4514).

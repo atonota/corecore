@@ -122,8 +122,8 @@ class RealTreeTest(unittest.TestCase):
             sys.path.pop(0)
         versions = module.read_versions(lambda path: (ROOT / path).read_text(encoding="utf-8"))
         self.assertEqual(versions["keycloak"], "26.8.2")
-        self.assertEqual(versions["keycloakify"], "11.16.7")
-        self.assertEqual(versions["keycloakify-lock"], "11.16.7")
+        self.assertEqual(versions["keycloakify"], "11.16.4")
+        self.assertEqual(versions["keycloakify-lock"], "11.16.4")
         self.assertRegex(versions["theme-test-image"], r"^26\.8\.2@sha256:[0-9a-f]{64}$")
 
 
