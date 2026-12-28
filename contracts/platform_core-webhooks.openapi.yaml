@@ -35,6 +35,9 @@ paths:
         The answer holds the signing secret once. The secret is stored encrypted and is never
         returned again. The receiver checks the `webhook-signature` header with this secret.
         Only a “System Manager” or a “Tenant Admin” of the site may call the endpoint.
+        The caller must also belong to the company (TEN-06). The companies of a user are its
+        Frappe “Company” user permissions and its default company. The site “Administrator” may
+        name any company. A subscriber never receives the events of another company or site.
       security:
         - frappeSession: []
       requestBody:
@@ -72,7 +75,9 @@ paths:
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
-          description: The caller is not a “System Manager” or a “Tenant Admin” of the site.
+          description: |
+            The caller is not a “System Manager” or a “Tenant Admin” of the site, or the company
+            is not one of the caller's companies. No subscription is stored.
         "417":
           description: |
             A field is missing, or the receiver address is refused by the request forgery guard.

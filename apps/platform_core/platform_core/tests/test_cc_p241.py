@@ -33,6 +33,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
+from platform_core.access import panel_reports
 from platform_core.net.safe_fetch import FetchError
 from platform_core.sdk import webhooks
 
@@ -187,6 +188,18 @@ class FrappeStandIn(types.ModuleType):
 		self.session = types.SimpleNamespace(user=user)
 		self.local = types.SimpleNamespace(site="cc-p241.localhost")
 		self._roles = list(roles)
+		# The "Company" user permissions and the user default companies, as Frappe keeps them.
+		self.company_permissions = {}
+		self.default_companies = {}
+		self.defaults = types.SimpleNamespace(get_user_default=self.get_user_default)
+		self.permissions_module = types.ModuleType("frappe.permissions")
+		self.permissions_module.get_user_permissions = self.get_user_permissions
+
+	def get_user_permissions(self, user=None):
+		return {"Company": [{"doc": name} for name in self.company_permissions.get(user, [])]}
+
+	def get_user_default(self, key, user=None):
+		return self.default_companies.get(user) if key == "Company" else None
 
 	def whitelist(self, methods=None, **unused_options):
 		def mark(function):
@@ -206,7 +219,7 @@ class FrappeStandIn(types.ModuleType):
 
 
 class WebhookCase(unittest.TestCase):
-	"""One site with its own store, queue and receiver. The caller is a company administrator."""
+	"""One site with its own store, queue and receiver. The caller is an administrator of `company`."""
 
 	company = "CC-P241 Example Co"
 	roles = ("Tenant Admin",)
@@ -216,12 +229,20 @@ class WebhookCase(unittest.TestCase):
 		self.queue = RecordedQueue()
 		self.receiver = Receiver(200)
 		self.clock = Clock()
-		self.frappe = FrappeStandIn("admin@cc-p241.example.invalid", self.roles)
 		stack = ExitStack()
 		self.addCleanup(stack.close)
 		stack.enter_context(patch.object(socket, "getaddrinfo", dns_answer(PUBLIC_ADDRESS)))
 		stack.enter_context(patch.object(webhooks, "for_current_site", self.service))
-		stack.enter_context(patch.dict(sys.modules, {"frappe": self.frappe}))
+		self.use_frappe(FrappeStandIn("admin@cc-p241.example.invalid", self.roles))
+
+	def use_frappe(self, stand_in):
+		"""Open the stand-in as the `frappe` module. Its user belongs to `company` and loads the endpoints."""
+		self.frappe = stand_in
+		stand_in.company_permissions[stand_in.session.user] = [self.company]
+		modules = {"frappe": stand_in, "frappe.permissions": stand_in.permissions_module}
+		for patcher in (patch.dict(sys.modules, modules), patch.object(panel_reports, "frappe", stand_in)):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 		self.api = load_endpoints()
 
 	def service(self):
