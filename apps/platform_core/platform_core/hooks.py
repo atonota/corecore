@@ -42,9 +42,12 @@ on_logout = ["platform_core.identity.session_policy.on_logout"]
 persistent_cache_keys = [
 	"kimlik_activity:",
 	"kimlik_kc_check:",
+	"kimlik_kc_closed:",
 	"kimlik_kc_refresh:",
+	"kimlik_kc_refresh_lock:",
 	"plt_support_approval:",
 	"plt_support_impersonation:",
+	"plt_support_open:record:",
 ]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
@@ -56,6 +59,8 @@ auth_hooks = [
 	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
 	"platform_core.identity.support_session.check_request",
+	# CW-P42: verify the support session that a customer write names, before any endpoint runs.
+	"platform_core.identity.support_link.check_request",
 	# CC-176: a listed service account runs only the allowlisted operations of its own site.
 	"platform_core.access.service_scope.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
@@ -141,7 +146,7 @@ after_install = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	# CC-P340: seed the initial dated reseller commission rate when none exists yet.
 	"platform_core.reseller.commissions.ensure_commission_rates",
-	# CC-P334: the market languages and their regional formats, only missing values.
+	# CC-P334: the market languages and their regional formats. Closes the other languages once.
 	"platform_core.config.market_languages.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
@@ -311,6 +316,16 @@ website_user_allowed_methods = [
 	# CC-P231: a signed-in member grants and withdraws explicit impersonation consent for own account only.
 	"platform_core.api.auth.grant_impersonation_consent",
 	"platform_core.api.auth.revoke_impersonation_consent",
+	# Decision 0046: the “Identity” section. The service checks the role, the session person and the organization.
+	"platform_core.api.identity_console.list_organizations",
+	"platform_core.api.identity_console.create_organization",
+	"platform_core.api.identity_console.list_applications",
+	"platform_core.api.identity_console.get_application",
+	"platform_core.api.identity_console.register_application",
+	"platform_core.api.identity_console.add_return_address",
+	"platform_core.api.identity_console.list_invitations",
+	"platform_core.api.identity_console.invite_member",
+	"platform_core.api.identity_console.get_usage",
 	"platform_core.api.shell.get_bootstrap",
 	# CC-P272: the reply holds only a language and region suggestion built from request headers.
 	"platform_core.api.locale.suggest_locale",
@@ -545,8 +560,14 @@ doc_events = {
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
-		"after_rename": ["platform_core.identity.impersonation.audit_impersonated_rename"],
-		"on_change": ["platform_core.identity.impersonation.audit_impersonated_write"],
+		"after_rename": [
+			"platform_core.identity.impersonation.audit_impersonated_rename",
+			"platform_core.identity.support_link.audit_rename",
+		],
+		"on_change": [
+			"platform_core.identity.impersonation.audit_impersonated_write",
+			"platform_core.identity.support_link.audit_write",
+		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
@@ -554,6 +575,7 @@ doc_events = {
 			# CC-P323: a record under legal hold is never deleted.
 			"platform_core.privacy.legal_hold.guard_trash",
 			"platform_core.identity.impersonation.audit_impersonated_delete",
+			"platform_core.identity.support_link.audit_delete",
 		],
 	},
 	"User": {

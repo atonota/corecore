@@ -1282,11 +1282,111 @@ List panel plan prices by POST.,Paneldeki plan fiyatlarını POST isteğiyle lis
 The Press plan list with the selected prices. The shape is the same as the GET response.,Press planları seçilen fiyatlarla listeler. Yanıtın biçimi GET yanıtıyla aynıdır.,press_tr.openapi
 Currency of the returned price.,Bu alan fiyatın para birimini gösterir.,press_tr.openapi
 Amount when both codes were supplied.,Bu alan iki kod da gönderildiğinde tutarı gösterir.,press_tr.openapi
+Stage computed from stored invoices and sites. Press stores no stage. clear has no open invoice. open has an unpaid invoice that is not late. overdue has a late invoice. suspended has a late invoice and a suspended site. uncollectible has only invoices that were closed as uncollectible.,Press bu aşamayı kayıtlı fatura ve sitelerden hesaplar. Press aşamayı saklamaz. clear değerinde açık fatura yoktur. open değerinde ödenmemiş fatura vardır ve ödeme günü geçmemiştir. overdue değerinde geciken fatura vardır. suspended değerinde geciken fatura ve durdurulan site vardır. uncollectible değerinde yalnız tahsil edilemez olarak kapanan faturalar vardır.,press_tr.openapi
+Name of the customer team.,Bu alan müşteri takımının adını gösterir.,press_tr.openapi
+Part of the team name with at least two letters or digits. The percent sign and backslash are ignored.,Bu alan takım adının bir parçasını taşır. Metinde en az iki harf veya rakam olmalıdır. Sunucu yüzde işaretini ve ters eğik çizgiyi siler.,press_tr.openapi
+Rows in one page.,Bu alan bir sayfadaki satır sayısını gösterir.,press_tr.openapi
+Number of rows to skip.,Bu alan atlanacak satır sayısını gösterir.,press_tr.openapi
+"Company name, or the team title.",Bu alan şirket adını gösterir. Şirket adı yoksa takım başlığını gösterir.,press_tr.openapi
+True when the team is active.,Takım etkinse bu alan doğru olur.,press_tr.openapi
+Number of sites that are not archived.,Bu alan arşivlenmemiş site sayısını gösterir.,press_tr.openapi
+True when another page exists.,Başka sayfa varsa bu alan doğru olur.,press_tr.openapi
+Find customer teams by name.,Müşteri takımlarını adına göre bulur.,press_tr.openapi
+"A registered human billing operator searches the record name, title and company name of the teams (CW-P37). Each row has the number of sites that are not archived. The endpoint changes nothing.","Kayıtlı bir insan faturalama yetkilisi takımın kayıt adında, başlığında ve şirket adında arama yapar (CW-P37). Her satır arşivlenmemiş site sayısını gösterir. Uç hiçbir kaydı değiştirmez.",press_tr.openapi
+"Matching customer teams, ordered by name.",Eşleşen müşteri takımları ada göre sıralanır.,press_tr.openapi
+"A registered human billing operator, CSRF header or document permission is missing.","Kayıtlı insan faturalama yetkilisi, CSRF başlığı veya kayıt izni eksik.",press_tr.openapi
+The search text or page is not valid.,Arama metni veya sayfa geçerli değil.,press_tr.openapi
+Country of the team.,Bu alan takımın ülkesini gösterir.,press_tr.openapi
+Billing currency of the team.,Bu alan takımın fatura para birimini gösterir.,press_tr.openapi
+Name of the site.,Bu alan sitenin adını gösterir.,press_tr.openapi
+Site status in Press.,Bu alan sitenin Press durumunu gösterir.,press_tr.openapi
+"Site plan, or null.",Bu alan site planını gösterir. Plan yoksa değer null olur.,press_tr.openapi
+"Last day of the trial, or null.",Bu alan denemenin son gününü gösterir. Deneme yoksa değer null olur.,press_tr.openapi
+True when the team has more than 100 sites.,Takımın 100 siteden çok sitesi varsa bu alan doğru olur.,press_tr.openapi
+True when the team has more than 200 enabled subscriptions.,Takımın 200 abonelikten çok etkin aboneliği varsa bu alan doğru olur.,press_tr.openapi
+Plan of the paid period that covers today.,Bu alan bugünü kapsayan ödenmiş dönemin planını gösterir.,press_tr.openapi
+Last paid day.,Bu alan ödenmiş son günü gösterir.,press_tr.openapi
+Name of the Subscription record.,Bu alan Subscription kaydının adını gösterir.,press_tr.openapi
+"Type of the subscribed record, such as Site or Marketplace App.",Bu alan abone olunan kaydın türünü gösterir. Örneğin Site veya Marketplace App.,press_tr.openapi
+Name of the subscribed record.,Bu alan abone olunan kaydın adını gösterir.,press_tr.openapi
+"Site of the subscription, or null.",Bu alan aboneliğin sitesini gösterir. Site yoksa değer null olur.,press_tr.openapi
+"Plan of the subscription, or null.",Bu alan aboneliğin planını gösterir. Plan yoksa değer null olur.,press_tr.openapi
+"Billing interval, or null.",Bu alan faturalama aralığını gösterir. Aralık yoksa değer null olur.,press_tr.openapi
+Name of the Support Access record.,Bu alan Support Access kaydının adını gösterir.,press_tr.openapi
+Status of the support request.,Bu alan destek isteğinin durumunu gösterir.,press_tr.openapi
+True for a request with administrator access.,İstek yönetici erişimi istiyorsa bu alan doğru olur.,press_tr.openapi
+Request time in UTC.,Bu alan istek zamanını UTC ile gösterir.,press_tr.openapi
+"Approval time in UTC, or null.",Bu alan onay zamanını UTC ile gösterir. Onay yoksa değer null olur.,press_tr.openapi
+"End of the access in UTC, or null.",Bu alan erişimin bitiş zamanını UTC ile gösterir. Bitiş yoksa değer null olur.,press_tr.openapi
+Read one customer in one view.,Bir müşterinin bilgilerini tek görünümde okur.,press_tr.openapi
+"A registered human billing operator reads one team, its sites and modules, subscriptions, collection stage and last 20 support requests (CW-P37). The response has no email address, support reason or secret key. It shows at most 100 sites and 200 enabled subscriptions. The endpoint changes nothing.","Kayıtlı bir insan faturalama yetkilisi bir takımı okur (CW-P37). Yanıt siteleri, modülleri, abonelikleri, tahsilat aşamasını ve son 20 destek isteğini gösterir. Yanıtta e-posta adresi, destek nedeni ve gizli anahtar yoktur. Yanıt en çok 100 site ve 200 etkin abonelik gösterir. Uç hiçbir kaydı değiştirmez.",press_tr.openapi
+The chosen customer.,Seçilen müşteri.,press_tr.openapi
+Team is missing.,Takım adı eksik.,press_tr.openapi
+Team balance in the billing currency.,Bu alan takım bakiyesini fatura para birimiyle gösterir.,press_tr.openapi
+Name of the unpaid invoice.,Bu alan ödenmemiş faturanın adını gösterir.,press_tr.openapi
+Currency of the invoice.,Bu alan faturanın para birimini gösterir.,press_tr.openapi
+Amount due with tax.,Bu alan vergi dahil ödenecek tutarı gösterir.,press_tr.openapi
+Last day of payment.,Bu alan son ödeme gününü gösterir.,press_tr.openapi
+First day of the invoice period.,Bu alan fatura döneminin ilk gününü gösterir.,press_tr.openapi
+Last day of the invoice period.,Bu alan fatura döneminin son gününü gösterir.,press_tr.openapi
+True when the last day of payment has passed.,Son ödeme günü geçtiyse bu alan doğru olur.,press_tr.openapi
+True when the team has more than 100 unpaid invoices.,Takımın 100 faturadan çok ödenmemiş faturası varsa bu alan doğru olur.,press_tr.openapi
+Read the balance and open invoices of one customer.,Bir müşterinin bakiyesini ve açık faturalarını okur.,press_tr.openapi
+"A registered human billing operator reads the balance, the unpaid invoices and the collection stage of one team before a credit, due date, suspension or refund action (CW-P38). The invoice with the earliest due date comes first. The endpoint changes nothing.","Kayıtlı bir insan faturalama yetkilisi bir takımın bakiyesini, ödenmemiş faturalarını ve tahsilat aşamasını okur (CW-P38). Yetkili bunları kredi, vade, durdurma veya iade işleminden önce görür. Vadesi en yakın fatura başta gelir. Uç hiçbir kaydı değiştirmez.",press_tr.openapi
+"Balance, open invoices and collection stage.","Bakiye, açık faturalar ve tahsilat aşaması.",press_tr.openapi
+The next_cursor of the previous page. Leave it out for the first page.,Bu alan önceki sayfanın next_cursor değerini taşır. İlk sayfada bu alanı göndermeyin.,press_tr.openapi
+Last four characters of the receiving account.,Bu alan parayı alan hesabın son dört karakterini gösterir.,press_tr.openapi
+Reference number of the bank transfer.,Bu alan banka transferinin referans numarasını gösterir.,press_tr.openapi
+"Time when the operator recorded the transfer, in UTC.",Bu alan yetkilinin transferi kaydettiği zamanı UTC ile gösterir.,press_tr.openapi
+Currency of the transfer.,Bu alan transferin para birimini gösterir.,press_tr.openapi
+Amount of the bank transfer.,Bu alan banka transferinin tutarını gösterir.,press_tr.openapi
+Part of the credit that no invoice has used.,Bu alan hiçbir faturanın kullanmadığı kredi tutarını gösterir.,press_tr.openapi
+Number of open invoices in the same currency.,Bu alan aynı para birimindeki açık fatura sayısını gösterir.,press_tr.openapi
+Total due of these invoices.,Bu alan bu faturaların toplam borcunu gösterir.,press_tr.openapi
+Unused credit minus the total due. A negative amount means that money is missing.,Bu alan kalan krediden toplam borcu çıkarır. Eksi tutar paranın yetmediğini gösterir.,press_tr.openapi
+"Cursor of the next page, or null at the end. A page can have fewer rows than the limit.",Bu alan sonraki sayfanın imlecini gösterir. Liste bitince değer null olur. Bir sayfada sınırdan az satır olabilir.,press_tr.openapi
+"Largest receipt file in megabytes, read from max_file_size of System Settings (G-48). Null when the setting is empty.",Bu alan en büyük dekont dosyasını megabayt ile gösterir (G-48). Değer System Settings içindeki max_file_size ayarından gelir. Ayar boşsa değer null olur.,press_tr.openapi
+List recorded bank transfers that still wait for an invoice.,Fatura bekleyen kayıtlı banka transferlerini listeler.,press_tr.openapi
+A registered human billing operator lists the PTR Bank Transfer records whose credit is not fully used (CW-P39). Each row compares the unused credit with the open invoices of the same team and currency. Press uses the oldest credit of a team first. Money from an unknown sender is not in the list because Press has no record of it. The oldest transfer comes first. The endpoint changes nothing.,Kayıtlı bir insan faturalama yetkilisi kredisi tam kullanılmamış PTR Bank Transfer kayıtlarını listeler (CW-P39). Her satır kalan krediyi aynı takımın aynı para birimindeki açık faturalarıyla karşılaştırır. Press önce takımın en eski kredisini kullanır. Göndereni bilinmeyen para listede yoktur. Press bu para için kayıt tutmaz. En eski transfer başta gelir. Uç hiçbir kaydı değiştirmez.,press_tr.openapi
+Waiting transfers and the receipt limit.,Bekleyen transferler ve dekont sınırı.,press_tr.openapi
+The page is not valid.,Sayfa geçerli değil.,press_tr.openapi
+Identifier of the announcement.,Bu alan duyurunun kimliğini gösterir.,press_tr.openapi
+Kind of the announcement.,Bu alan duyurunun türünü gösterir.,press_tr.openapi
+Name of the affected service.,Bu alan etkilenen hizmetin adını gösterir.,press_tr.openapi
+"Start of the outage or maintenance, or the time of the recovery, in UTC.",Bu alan kesintinin veya bakımın başlangıcını UTC ile gösterir. Düzelme duyurusunda düzelme zamanını gösterir.,press_tr.openapi
+Planned end of the maintenance in UTC. Null for an outage and a recovery.,Bu alan bakımın planlanan bitişini UTC ile gösterir. Kesinti ve düzelme duyurusunda değer null olur.,press_tr.openapi
+"Public status page from the press_status_page_url site setting, or null.",Bu alan herkese açık durum sayfasını gösterir. Adres press_status_page_url site ayarından gelir. Ayar yoksa değer null olur.,press_tr.openapi
+List active and upcoming service announcements.,Süren ve yaklaşan hizmet duyurularını listeler.,press_tr.openapi
+"A signed-in customer reads the outage, maintenance and recovery announcements that operations published in the panel (CW-P47). An announcement that operations only e-mailed is not in the list. An outage stays until its recovery is published. The recovery must have exactly the same service name as the outage. A maintenance stays until its end. A recovery stays for 24 hours. The list has at most 20 rows. Open outages come first, then other active announcements, then the next planned maintenance. One user may read it 120 times in 3600 seconds.","Oturum açmış müşteri kesinti, bakım ve düzelme duyurularını okur (CW-P47). Listede yalnız işletim ekibinin panelde yayımladığı duyurular vardır. Yalnız e-postayla gönderilen duyuru listede yer almaz. Kesinti duyurusu düzelme duyurusu yayımlanana kadar kalır. Düzelme duyurusundaki hizmet adı kesintideki adla aynı olmalıdır. Bakım duyurusu bakım bitene kadar kalır. Düzelme duyurusu 24 saat kalır. Liste en çok 20 satır gösterir. Önce açık kesintiler gelir. Sonra süren diğer duyurular ve yaklaşan bakımlar gelir. Bir kullanıcı listeyi 3600 saniyede 120 kez okuyabilir.",press_tr.openapi
+"Announcements, open outages first and planned maintenance last.","Duyuruları gösterir. Açık kesintiler başta, planlı bakımlar sonda yer alır.",press_tr.openapi
+A human Press session or CSRF header is missing.,İnsan Press oturumu veya CSRF başlığı eksik.,press_tr.openapi
+The user reached the announcement list limit.,Kullanıcı duyuru listesi sınırına ulaştı.,press_tr.openapi
+One service announcement that operations sent and that the panel shows as a band.,Bu kayıt ekibin gönderdiği bir hizmet duyurusunu tutar. Panel duyuruyu üstte bir şeritte gösterir.,PTR Status Announcement
+Announcement Key,Duyuru anahtarı,PTR Status Announcement
+SHA-256 digest of the event key. The same announcement is stored once.,Bu alan olay anahtarının SHA-256 özetini tutar. Press aynı duyuruyu bir kez saklar.,PTR Status Announcement
+Kind,Tür,PTR Status Announcement
+"What the announcement reports: an outage, planned maintenance or a recovery.","Bu alan duyurunun konusunu gösterir. Konu kesinti, planlı bakım veya düzelmedir.",PTR Status Announcement
+Service,Hizmet,PTR Status Announcement
+"Name of the affected service, as the announcement email writes it.",Bu alan etkilenen hizmetin adını gösterir. Duyuru e-postası aynı adı yazar.,PTR Status Announcement
+Starts At,Başlangıç zamanı,PTR Status Announcement
+"Start of the outage or maintenance, or the time of the recovery.",Bu alan kesintinin veya bakımın başlangıcını gösterir. Düzelme duyurusunda düzelme zamanını gösterir.,PTR Status Announcement
+Ends At,Bitiş zamanı,PTR Status Announcement
+Planned end of the maintenance. Empty for an outage and a recovery.,Bu alan bakımın planlanan bitişini gösterir. Kesinti ve düzelme duyurusunda alan boş kalır.,PTR Status Announcement
+Shown Until,Gösterim bitişi,PTR Status Announcement
+The panel shows the announcement until this time. Empty while an outage continues.,Panel duyuruyu bu zamana kadar gösterir. Kesinti sürerken alan boş kalır.,PTR Status Announcement
+outage,kesinti,PTR Status Announcement
+maintenance,bakım,PTR Status Announcement
+recovery,düzelme,PTR Status Announcement
+Enter at least two letters of the team name.,Takım adının en az iki harfini yazın.,press_tr
+The page of the list is not valid.,Listenin sayfası geçerli değil. Sayfayı yenileyin.,press_tr
+Choose the customer team.,Müşteri takımını seçin.,press_tr
+"The operator panel reads and writes in press_tr.api.ops with this one session. No second approval exists for these writes. One registered operator completes a credit, due date, suspension or refund action alone, and the server never answers that a second approver is required.","Yönetim paneli press_tr.api.ops okuma ve yazma işlemlerinde bu tek oturumu kullanır. Bu yazma işlemlerinde ikinci onay yoktur. Kayıtlı bir yetkili kredi, vade, durdurma ve iade işlemini tek başına bitirir. Sunucu ikinci onay istemez.",press_tr.openapi
 iyzico invoice charge has no answer,iyzico fatura tahsilatı yanıt vermedi,press_tr
 iyzico invoice cannot be charged,iyzico faturası tahsil edilemiyor,press_tr
 iyzico invoice charge answer is not clear,iyzico fatura tahsilatının yanıtı belirsiz,press_tr
 iyzico second successful payment,iyzico ikinci başarılı ödeme,press_tr
 Organization closure backup failed,Kurum kapatma yedeği alınamadı,press_tr
+Panel announcement was not stored,Panel duyurusu kaydedilemedi,press_tr
 Fetch and record today's ECB reference rates.,Bugünün ECB referans kurlarını alın ve kaydedin.,press_tr.openapi
 "One month of revenue of a paid subscription invoice, spread evenly over its service period (IFRS 15).",Ödenmiş bir abonelik faturasının bir aylık geliri. Gelir hizmet dönemine eşit yayılır (IFRS 15).,PTR Revenue Line
 Invoice,Fatura,PTR Revenue Line

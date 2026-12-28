@@ -419,6 +419,10 @@ override_whitelisted_methods = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team admin reads the installment terms of a plan for a card prefix.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CW-P40: a team owner lists the open support requests of the own teams.
+	"support.list_access": "press_tr.api.support_requests.list_open_requests",
+	# CW-P47: the panel band reads the service announcements.
+	"service.announcements": "press_tr.api.announcements.list_service_announcements",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -440,6 +444,7 @@ ai_write_closed_doctypes = [
 	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
+	"PTR Status Announcement",
 	"PTR Subscription Period",
 	"PTR Withholding Certificate",
 ]
@@ -459,7 +464,10 @@ fixtures = [
 					"encryption_key",
 					"host_name",
 					"identity_brand_name",
+					"identity_console_url",
 					"identity_keycloak_only",
+					"identity_oidc_extra_hosts",
+					"identity_oidc_issuer",
 					"identity_service_azp",
 					"keycloak_client_id",
 					"keycloak_client_secret",

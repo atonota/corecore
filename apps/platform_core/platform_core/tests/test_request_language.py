@@ -1,15 +1,21 @@
 # SPDX-License-Identifier: MIT
 """A user who picked a language before it closed gets one language on the whole answer (D-19)."""
 
+import csv
+import io
+from decimal import Decimal
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.background_jobs import execute_job
 
 from platform_core.config.market_languages import CLOSED_KEY, MarketLanguageSetup
+from platform_core.invoice_export import CsvTableWriter
 from platform_core.request_language import keep_open_language
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import bump_permission_version
-from platform_core.shell.session_locale import user_decimal_mark
+from platform_core.shell.list_export import ExportQuery, csv_layout
+from platform_core.shell.session_locale import locale_format_table, user_decimal_mark
 
 
 def translated_text():
@@ -83,6 +89,20 @@ class TestRequestLanguage(IntegrationTestCase):
 				self.assertEqual(user_decimal_mark(frappe.session.user), mark)
 				formats = get_bootstrap(frappe.session.user)["locale"]["formats"]
 				self.assertIn(f"{mark}##", formats["number_format"][-3:])
+
+	def test_exported_numbers_read_back_unchanged_in_every_region(self):
+		number = Decimal("1234.567")
+		_defaults, locales = locale_format_table()
+		for language_tag in sorted({*locales, "en-US", "de-DE", "hi-IN", "tr-TR"}):
+			with self.subTest(language=language_tag):
+				self.choose(language_tag, "en-GB")
+				mark = user_decimal_mark(frappe.session.user)
+				layout = csv_layout(ExportQuery(doctype="User"), mark)
+				# A spreadsheet of the region expects ";" next to a comma mark, and "," next to a point.
+				self.assertIn((layout.delimiter, layout.decimal_separator), {(";", ","), (",", ".")})
+				text = CsvTableWriter(layout).text([["a", number, "b"]])
+				cells = next(csv.reader(io.StringIO(text), delimiter=layout.delimiter))
+				self.assertEqual(cells, ["a", f"1234{mark}567", "b"])
 
 	def test_open_language_stays_as_frappe_chose_it(self):
 		for language in ("en", "tr", "en-US"):

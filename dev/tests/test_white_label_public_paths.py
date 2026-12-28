@@ -75,6 +75,10 @@ PRESS_ALIASES = {
     "billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
     # CC-P209: a team admin reads the installment terms of a plan.
     "billing.installment_options": "press_tr.api.billing.get_installment_options",
+    # CW-P40: a team owner lists the open support requests of the own teams.
+    "support.list_access": "press_tr.api.support_requests.list_open_requests",
+    # CW-P47: the panel band reads the service announcements.
+    "service.announcements": "press_tr.api.announcements.list_service_announcements",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {
@@ -302,7 +306,11 @@ class ContractTests(unittest.TestCase):
     """`x-frappe-original` names the address a client calls for the operation's method."""
 
     def test_press_contract_names_the_public_paths(self):
-        contract = (BACKEND / "contracts/press_tr.openapi.yaml").read_text(encoding="utf-8")
+        # The support endpoints of the Press host have their own contract file.
+        contract = "".join(
+            (BACKEND / "contracts" / name).read_text(encoding="utf-8")
+            for name in ("press_tr.openapi.yaml", "press_tr-support.openapi.yaml")
+        )
         for alias, method in PRESS_ALIASES.items():
             with self.subTest(alias=alias):
                 block = contract.split(f"  /api/method/{method}:\n", 1)[1].split("\n  /", 1)[0]

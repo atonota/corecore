@@ -10,8 +10,8 @@ falls back to. A closed language gets no record. `locale_chain.OPEN_LANGUAGES` i
 A missing record is created and enabled. The first run on a site also enables the existing
 records, then writes the site default `plt_market_languages_opened`. Later runs never enable a
 record again, so a language an administrator turned off stays off. A format field is written
-only while it is empty, so a format an administrator changed stays. A record is never deleted or
-disabled, so other languages keep their current state.
+only while it is empty, so a format an administrator changed stays. A record is never deleted.
+A closed language is disabled once per site, later choices of an administrator stay.
 """
 
 from collections.abc import Mapping
@@ -62,7 +62,7 @@ CLOSED_KEY = "plt_closed_languages_disabled"
 
 
 class MarketLanguageSetup:
-	"""Create or enable the Language records of the market locales. Writes only missing values."""
+	"""Create or enable the Language records of the market locales. Closes the others once."""
 
 	def __init__(self, site=None, locales: Mapping[str, Mapping[str, str]] | None = None) -> None:
 		self._site = site or frappe
@@ -98,9 +98,7 @@ class MarketLanguageSetup:
 		for code in closed:
 			record = self._site.get_doc("Language", code)
 			record.enabled = 0
-			# A save runs Language.on_update, which clears the language caches.
-			# ignore-permissions: install and migrate step, not a request path; turns off a closed Language record.
-			record.save(ignore_permissions=True)
+			self._save(record)
 		self._site.db.set_default(CLOSED_KEY, "1")
 		return closed
 
@@ -119,10 +117,15 @@ class MarketLanguageSetup:
 		if not missing:
 			return False
 		record.update(missing)
-		# A save runs Language.on_update: it clears the language caches and updates user defaults.
-		# ignore-permissions: install and migrate step, not a request path; fills only empty format fields.
-		record.save(ignore_permissions=True)
+		self._save(record)
 		return True
+
+	@staticmethod
+	def _save(record) -> None:
+		# A save runs Language.on_update: it clears the language caches and updates user defaults.
+		# ignore-permissions: install and migrate step, not a request path; fills empty format fields or
+		# turns a Language record on or off once.
+		record.save(ignore_permissions=True)
 
 
 def ensure(*_args) -> None:

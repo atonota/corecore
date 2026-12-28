@@ -82,10 +82,14 @@ class TestSensitiveOperationContract(FrappeAPITestCase):
 		for operation in operations:
 			self.assertEqual(sorted(operation), ["max_age_seconds", "method", "min_acr"], operation)
 			# Review finding (AJA-405): end users approve their own AI proposals and have no strong key.
-			# Approval needs a fresh sign-in at their own level; every other listed method needs `admin`.
-			expected = (
-				"employee" if operation["method"] == "platform_core.api.ai.approve_proposal" else "admin"
-			)
+			# Approval needs a fresh sign-in at their own level. Decision 0046: a Tenant Admin may have no
+			# strong key either. Every other listed method needs `admin`.
+			own_level = {
+				"platform_core.api.ai.approve_proposal",
+				"platform_core.api.identity_console.add_return_address",
+				"platform_core.api.identity_console.invite_member",
+			}
+			expected = "employee" if operation["method"] in own_level else "admin"
 			self.assertEqual(operation["min_acr"], expected, operation)
 			self.assertEqual(operation["max_age_seconds"], 300, operation)
 

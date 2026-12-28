@@ -51,6 +51,8 @@ IMPERSONATE_METHODS = frozenset(
 CACHE_PREFIX = "plt_support_session:sid:"
 DEADLINE_PREFIX = "plt_support_deadline:sid:"
 RECORD_PREFIX = "plt_support_record:sid:"
+# CW-P42: the open browser session of one "PLT Support Session" record.
+OPEN_PREFIX = "plt_support_open:record:"
 HISTORY_WINDOW = 86400
 REDEEM_METHOD = "press_tr.api.support.redeem_tenant_session"
 CHECK_METHOD = "press_tr.api.support.check_tenant_session"
@@ -445,6 +447,7 @@ class SupportSessionService:
 			},
 			expires_in_sec=seconds,
 		)
+		frappe.cache.set_value(OPEN_PREFIX + record_name, frappe.session.sid, expires_in_sec=seconds)
 		return {"user": user, "expires_in": seconds}
 
 	def _end(self, sid: str, reason: str, *, record_name: str | None = None) -> None:
@@ -457,6 +460,8 @@ class SupportSessionService:
 		frappe.cache.delete_value(DEADLINE_PREFIX + sid)
 		frappe.cache.delete_value(RECORD_PREFIX + sid)
 		frappe.cache.delete_value(CACHE_PREFIX + sid)
+		if isinstance(resolved_record, str) and resolved_record:
+			frappe.cache.delete_value(OPEN_PREFIX + resolved_record)
 		from frappe.sessions import delete_session
 
 		frappe.logger("support_session", allow_site=True).info("%s for %s", reason, frappe.session.user)
@@ -520,6 +525,48 @@ class SupportSessionService:
 		raw_scopes = record.get("scopes")
 		scopes = tuple(s for s in raw_scopes if isinstance(s, str)) if isinstance(raw_scopes, list | tuple) else ()
 		_check_record(record["consent"], scopes=scopes)
+
+
+def open_session_key(record_name: str) -> str | None:
+	"""Return the Press session key of one open support session record, or None after it ended."""
+	sid = frappe.cache.get_value(OPEN_PREFIX + record_name)
+	if not isinstance(sid, str) or not sid:
+		return None
+	# Every close path deletes the session row, also one that leaves the cache keys until they expire.
+	# `Sessions` has no `name` column, so `frappe.db.exists` never finds a row there.
+	if not frappe.db.get_value("Sessions", {"sid": sid}, "user", order_by=None):
+		return None
+	binding = frappe.cache.get_value(CACHE_PREFIX + sid)
+	if binding is None:
+		return _impersonation_session_key(sid, record_name)
+	if not isinstance(binding, dict) or binding.get("record_name") != record_name:
+		return None
+	session_key = binding.get("session_key")
+	return session_key if isinstance(session_key, str) and session_key else None
+
+
+def _impersonation_session_key(sid: str, record_name: str) -> str | None:
+	"""Return the key after the operator switched this support session to a consented impersonation."""
+	from platform_core.identity import impersonation
+
+	binding = impersonation.FrappeImpersonationSessionGateway().get_impersonation_binding(sid)
+	if (
+		binding is None
+		or binding.support_session != record_name
+		or binding.site != frappe.local.site
+		or time.time() >= binding.ends_at
+	):
+		return None
+	consent = impersonation.FrappeImpersonationConsentStore().get_by_id(binding.user_consent_id)
+	if (
+		consent is None
+		or consent.site != binding.site
+		or consent.support_session != record_name
+		or consent.target_user != binding.target_user
+		or not consent.is_active_at(time.time())
+	):
+		return None
+	return binding.session_key
 
 
 def _is_impersonate_request(request: Any) -> bool:

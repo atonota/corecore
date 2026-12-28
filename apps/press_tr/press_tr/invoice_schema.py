@@ -215,23 +215,6 @@ def sync_invoice_fields():
 					"insert_after": "vat_reverse_charge",
 					"description": "Legal VAT note printed on the invoice, such as the reverse charge note.",
 				},
-			],
-			"Team": [
-				{
-					"fieldname": "ptr_vat_number",
-					"fieldtype": "Data",
-					"label": "VAT Number",
-					"insert_after": "country",
-					"description": "VAT number of a business team, with its country prefix.",
-				},
-				{
-					"fieldname": "ptr_vat_number_valid",
-					"fieldtype": "Check",
-					"label": "VAT Number Confirmed",
-					"read_only": 1,
-					"insert_after": "ptr_vat_number",
-					"description": "Set by an operator after the VAT number is checked. Only a confirmed number gives reverse charge.",
-				},
 				{
 					"fieldname": "sales_tax_amount",
 					"fieldtype": "Currency",
@@ -261,6 +244,32 @@ def sync_invoice_fields():
 					"description": "Where the sales tax came from: the dated rate table or the US tax provider.",
 				},
 			],
+			"Team": [
+				{
+					"fieldname": "ptr_vat_number",
+					"fieldtype": "Data",
+					"label": "VAT Number",
+					"insert_after": "country",
+					"description": "VAT number of a business team, with its country prefix.",
+				},
+				{
+					"fieldname": "ptr_vat_number_valid",
+					"fieldtype": "Check",
+					"label": "VAT Number Confirmed",
+					"read_only": 1,
+					"insert_after": "ptr_vat_number",
+					"description": "Set by an operator after the VAT number is checked. Only a confirmed number gives reverse charge.",
+				},
+				{
+					"fieldname": "budget_alert_threshold_try",
+					"fieldtype": "Currency",
+					"label": "Monthly Alert Limit (TRY)",
+					"options": "TRY",
+					"insert_after": "monthly_alert_threshold",
+					"description": "Monthly budget alert amount in Turkish lira. "
+					"Monthly Alert Limit gets its US dollar value at the rate of the day.",
+				},
+			],
 			"Press Settings": [
 				{
 					"fieldname": "vat_percentage",
@@ -288,20 +297,8 @@ def sync_invoice_fields():
 					"The team gets its US dollar value at the rate of the day.",
 				},
 			],
-			"Team": [
-				{
-					"fieldname": "budget_alert_threshold_try",
-					"fieldtype": "Currency",
-					"label": "Monthly Alert Limit (TRY)",
-					"options": "TRY",
-					"insert_after": "monthly_alert_threshold",
-					"description": "Monthly budget alert amount in Turkish lira. "
-					"Monthly Alert Limit gets its US dollar value at the rate of the day.",
-				},
-			],
 		}
 	)
-
 
 
 def sync_billing_fields():

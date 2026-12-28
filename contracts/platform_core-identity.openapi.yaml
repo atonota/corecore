@@ -157,6 +157,18 @@ x-site-settings:
       example: platform
       required: false
       note: The default is `platform`.
+    - key: identity_oidc_issuer
+      example: ""
+      required: false
+      note: Empty means idpass, the default provider. Otherwise the exact HTTPS issuer of another standard OpenID Connect provider (decision 0046).
+    - key: identity_oidc_extra_hosts
+      example: ["keys.example.test"]
+      required: false
+      note: Host names besides the issuer's own that the server may call for the token and the signing keys.
+    - key: identity_console_url
+      example: ""
+      required: false
+      note: HTTPS root address of the identity service behind the panel's identity section. Empty closes the section (decision 0046).
     - key: atonota_verification_secret
       required: false
       note: |
@@ -253,6 +265,7 @@ x-sensitive-operations:
     Requests with a token (an `Authorization` header) carry no session record. They cannot call these methods. They get the same 403.
     The default limit is 300 seconds. It equals `REAUTHENTICATION_TTL` of the press_tr account deletion.
     `approve_proposal` needs only `employee`. End users approve their own AI proposals and have no strong key.
+    `add_return_address` and `invite_member` also need only `employee`: a Tenant Admin may have no strong key (decision 0046).
     They still need a sign-in made in the last 300 seconds. A System Manager always has `admin`, which is higher.
     Known limit: the check guards these methods only. Standard Frappe endpoints can still change the same records.
     For example, a System Manager can write `Custom DocPerm` or `Property Setter` through `frappe.client.save`.
@@ -270,6 +283,12 @@ x-sensitive-operations:
       max_age_seconds: 300
     - method: platform_core.api.ai.purge_logs
       min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.identity_console.add_return_address
+      min_acr: employee
+      max_age_seconds: 300
+    - method: platform_core.api.identity_console.invite_member
+      min_acr: employee
       max_age_seconds: 300
     - method: platform_core.api.model.save_connection
       min_acr: admin
@@ -712,6 +731,20 @@ paths:
         An open realtime socket would keep receiving events after the consent ends.
         An administrator role given to the user later also ends the session.
         A signed-in user cannot call this endpoint. At most 20 requests per minute are accepted.
+
+        **Link a customer write to the session (CW-P42).** A write request of a signed-in customer may carry
+        the `X-Support-Session` header. Its value is the `name` from the customer's support list on Press.
+        The server never trusts the value. It needs an open `PLT Support Session` of that request on this site.
+        Then Press checks the consent, the site, the owner team, the expiry and the revocation again.
+        If a check fails, the request gets 403 and no endpoint runs. A guest and the support user also get 403.
+        A request with an `Authorization` header, an agent token or a service token gets 403 too.
+        The link stays valid when the operator switches the session to a consented impersonation.
+        It ends when that impersonation closes, expires or loses its consent.
+        It also ends when the operator signs out or the operator session is closed for another reason.
+        After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
+        row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
+        the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.
+        The header gives no permission. A GET, HEAD or OPTIONS request ignores it.
       x-yikici: false
       x-site-settings: [support_press_url, support_session_user]
       security: []

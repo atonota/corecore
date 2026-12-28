@@ -24,6 +24,11 @@ SUPPORT_REQUEST_ROUTE = (
 )
 REFUND_CREDIT_ROUTE = "/api/method/press_tr.api.ops.refund_credit?team=company-a&amount=10.00&reason=r"
 EXPORT_CREDIT_ACCOUNTING_ROUTE = "/api/method/press_tr.api.ops.export_credit_accounting?team=company-a"
+# CW-P37, CW-P38, CW-P39: the operator reads are denied before any record is read.
+SEARCH_CUSTOMERS_ROUTE = "/api/method/press_tr.api.ops.search_customers?query=company"
+CUSTOMER_OVERVIEW_ROUTE = "/api/method/press_tr.api.ops.customer_overview?team=company-a"
+CUSTOMER_BILLING_ROUTE = "/api/method/press_tr.api.ops.customer_billing?team=company-a"
+LIST_PENDING_TRANSFERS_ROUTE = "/api/method/press_tr.api.ops.list_pending_transfers"
 
 
 class OpsAccessTests:
@@ -111,3 +116,31 @@ class OpsAccessTests:
 	def test_export_credit_accounting_foreign_data_denied(self):
 		headers = self._customer_csrf_headers_for_ops()
 		self.assertEqual(self.exchange("POST", EXPORT_CREDIT_ACCOUNTING_ROUTE, headers)[0], 403)
+
+	def test_search_customers_guest_denied(self):
+		self.assertEqual(self.exchange("POST", SEARCH_CUSTOMERS_ROUTE)[0], 403)
+
+	def test_search_customers_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", SEARCH_CUSTOMERS_ROUTE, headers)[0], 403)
+
+	def test_customer_overview_guest_denied(self):
+		self.assertEqual(self.exchange("POST", CUSTOMER_OVERVIEW_ROUTE)[0], 403)
+
+	def test_customer_overview_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", CUSTOMER_OVERVIEW_ROUTE, headers)[0], 403)
+
+	def test_customer_billing_guest_denied(self):
+		self.assertEqual(self.exchange("POST", CUSTOMER_BILLING_ROUTE)[0], 403)
+
+	def test_customer_billing_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", CUSTOMER_BILLING_ROUTE, headers)[0], 403)
+
+	def test_list_pending_transfers_guest_denied(self):
+		self.assertEqual(self.exchange("POST", LIST_PENDING_TRANSFERS_ROUTE)[0], 403)
+
+	def test_list_pending_transfers_foreign_data_denied(self):
+		headers = self._customer_csrf_headers_for_ops()
+		self.assertEqual(self.exchange("POST", LIST_PENDING_TRANSFERS_ROUTE, headers)[0], 403)

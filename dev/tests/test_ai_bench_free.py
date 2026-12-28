@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 BENCH_FREE_TESTS = (
+    "identity/tests/test_support_link.py",
     "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",
     "model_gateway/tests/test_metadata.py",
@@ -22,6 +23,7 @@ BENCH_FREE_TESTS = (
     "model_gateway/tests/test_trace_storage.py",
     "test_subscription.py",
     "tests/test_cc_p355.py",
+    "tests/test_cc_p363.py",
 )
 
 if str(APP) not in sys.path:
