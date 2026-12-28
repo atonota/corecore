@@ -283,7 +283,7 @@ def _invitation_url(reply: dict) -> str | None:
 	An older service sends no path. The panel then shows no address instead of a broken one.
 	"""
 	path = reply.get("invitation_path")
-	if not isinstance(path, str) or not _PAGE_PATH.fullmatch(path):
+	if not isinstance(path, str) or len(path) > _MAX_VALUE_LENGTH or not _PAGE_PATH.fullmatch(path):
 		return None
 	return f"{service_url()}{path}"
 

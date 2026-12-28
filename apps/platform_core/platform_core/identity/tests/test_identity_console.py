@@ -354,6 +354,7 @@ class TestIdentityConsole(ConsoleCase):
 			("/../x", None),
 			("/x\n", None),
 			(["/x"], None),
+			("/" + "x" * 2048, None),
 		):
 			with self.subTest(path=path):
 				message = {"organizations": []} | ({} if path is None else {"invitation_path": path})
