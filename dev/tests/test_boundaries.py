@@ -1,13 +1,15 @@
 """Contract examples from docs/isler/dev-ortam.md and D-11."""
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 DEV = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("check_boundaries", DEV / "check_boundaries.py")
@@ -383,22 +385,12 @@ frappe.db.set_value("Contact", "demo", "first_name", "Deleted")""",
                 self.add_domains()
                 change()
                 policy_path.write_text(json.dumps(self.policy))
-                completed = subprocess.run(
-                    [
-                        sys.executable,
-                        "-B",
-                        str(DEV / "check_boundaries.py"),
-                        "--root",
-                        str(self.root),
-                        "--policy",
-                        str(policy_path),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(completed.returncode, 1, completed.stdout)
-                self.assertIn(expected, completed.stdout)
+                arguments = ["check_boundaries.py", "--root", str(self.root), "--policy", str(policy_path)]
+                output = io.StringIO()
+                with mock.patch.object(sys, "argv", arguments), contextlib.redirect_stdout(output):
+                    exit_code = CHECKER.main()
+                self.assertEqual(exit_code, 1, output.getvalue())
+                self.assertIn(expected, output.getvalue())
 
     def test_test_fixtures_may_seed_upstream_records(self):
         self.add_domains()
