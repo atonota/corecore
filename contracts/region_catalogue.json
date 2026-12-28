@@ -1,5 +1,5 @@
 {
-	"$comment": "Only country and region catalogue (CC-P282). countries use ISO 3166-1 alpha-2 keys with the alpha-3 and numeric codes. subdivisions use ISO 3166-2 keys. regions use UN M.49 codes. A country's region is its smallest M.49 region. parent leads up to 001 World. A new country or subdivision is added here first. apps/platform_core/platform_core/config/region_catalogue.json is a copy, because the app is installed without contracts/.",
+	"$comment": "Only country and region catalogue (CC-P282). countries use ISO 3166-1 alpha-2 keys with the alpha-3 and numeric codes. A country with user_assigned has no ISO code: its three codes come from the ranges that ISO leaves to users, and they stay inside this system (D-20). subdivisions use ISO 3166-2 keys. regions use UN M.49 codes. A country's region is its smallest M.49 region. parent leads up to 001 World. A new country or subdivision is added here first. apps/platform_core/platform_core/config/region_catalogue.json is a copy, because the app is installed without contracts/.",
 	"label": "Country / Region",
 	"standards": {
 		"country": "ISO 3166-1 alpha-2, alpha-3 and numeric",
@@ -62,6 +62,42 @@
 		"155": {
 			"name": "Western Europe",
 			"parent": "150"
+		},
+		"419": {
+			"name": "Latin America and the Caribbean",
+			"parent": "019"
+		},
+		"005": {
+			"name": "South America",
+			"parent": "419"
+		},
+		"013": {
+			"name": "Central America",
+			"parent": "419"
+		},
+		"202": {
+			"name": "Sub-Saharan Africa",
+			"parent": "002"
+		},
+		"018": {
+			"name": "Southern Africa",
+			"parent": "202"
+		},
+		"030": {
+			"name": "Eastern Asia",
+			"parent": "142"
+		},
+		"034": {
+			"name": "Southern Asia",
+			"parent": "142"
+		},
+		"035": {
+			"name": "South-eastern Asia",
+			"parent": "142"
+		},
+		"053": {
+			"name": "Australia and New Zealand",
+			"parent": "009"
 		}
 	},
 	"countries": {
@@ -154,6 +190,97 @@
 			"alpha3": "USA",
 			"numeric": "840",
 			"region": "021"
+		},
+		"AR": {
+			"name": "Argentina",
+			"alpha3": "ARG",
+			"numeric": "032",
+			"region": "005"
+		},
+		"AU": {
+			"name": "Australia",
+			"alpha3": "AUS",
+			"numeric": "036",
+			"region": "053"
+		},
+		"BR": {
+			"name": "Brazil",
+			"alpha3": "BRA",
+			"numeric": "076",
+			"region": "005"
+		},
+		"CA": {
+			"name": "Canada",
+			"alpha3": "CAN",
+			"numeric": "124",
+			"region": "021"
+		},
+		"CN": {
+			"name": "China",
+			"alpha3": "CHN",
+			"numeric": "156",
+			"region": "030"
+		},
+		"IN": {
+			"name": "India",
+			"alpha3": "IND",
+			"numeric": "356",
+			"region": "034"
+		},
+		"ID": {
+			"name": "Indonesia",
+			"alpha3": "IDN",
+			"numeric": "360",
+			"region": "035"
+		},
+		"IT": {
+			"name": "Italy",
+			"alpha3": "ITA",
+			"numeric": "380",
+			"region": "039"
+		},
+		"JP": {
+			"name": "Japan",
+			"alpha3": "JPN",
+			"numeric": "392",
+			"region": "030"
+		},
+		"MX": {
+			"name": "Mexico",
+			"alpha3": "MEX",
+			"numeric": "484",
+			"region": "013"
+		},
+		"RU": {
+			"name": "Russia",
+			"alpha3": "RUS",
+			"numeric": "643",
+			"region": "151"
+		},
+		"SA": {
+			"name": "Saudi Arabia",
+			"alpha3": "SAU",
+			"numeric": "682",
+			"region": "145"
+		},
+		"ZA": {
+			"name": "South Africa",
+			"alpha3": "ZAF",
+			"numeric": "710",
+			"region": "018"
+		},
+		"KR": {
+			"name": "South Korea",
+			"alpha3": "KOR",
+			"numeric": "410",
+			"region": "030"
+		},
+		"QN": {
+			"name": "Northern Cyprus",
+			"alpha3": "QNC",
+			"numeric": "990",
+			"region": "145",
+			"user_assigned": true
 		}
 	},
 	"subdivisions": {

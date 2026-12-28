@@ -161,6 +161,14 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   3. Kapalı bir dil seçmiş kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür.
   - Kuralın yeri `apps/platform_core/platform_core/locale_chain.py` dosyasıdır.
 
+- **D-20. Ülke kapsamı G20 ülkeleri, Güney Kıbrıs ve Kuzey Kıbrıs'tır.** Proje sahibi bu kararı 27 Aralık 2026 Pazar günü verdi.
+  1. Kapsamdaki her ülkenin biçim, ölçü, adres ve veri koruma kaydı vardır. Kuzey Kıbrıs'ın fatura adresi kaydı yoktur.
+  2. Tarih, saat, sayı ve kağıt biçimi kullanıcının ülkesinden gelir. Dil bu biçimi belirlemez.
+  3. Kapsamda olmak satışa açık olmak değildir. Satışa açık ülke yalnız Türkiye'dir.
+  4. Kuzey Kıbrıs için ISO kodu yoktur. Sistem `QN` kodunu kullanır. ISO bu kodu kullanıcılara bırakır. Kod ödeme, fatura ve vergi servisine gönderilmez.
+  5. Yeni veri koruma kayıtları hukuk onayı bekler.
+  - Kuralın testi `contracts/tests/test_country_scope.py` dosyasıdır.
+
 ## Orkestratörün seçtiği varsayılanlar
 
 Proje sahibi bu konularda karar vermedi. Orkestratör şu varsayılanları seçti. Proje sahibi bunları değiştirebilir.
