@@ -6,6 +6,7 @@
   "Background Task",
   "Company",
   "DuckDB Sync",
+  "Geo",
   "RQ Worker",
   "Workflow State"
  ]

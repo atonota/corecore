@@ -16,6 +16,11 @@ from pathlib import Path
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
+# These apps run on the hosting control panel, so the tenant menu never shows their document types.
+CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
+# Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation.
+UNLISTED_MODULES = {"Mobile", "Reseller", "SDK"}
+TECHNICAL_PREFIXES = ("ERB ", "PLT ", "TRL ")
 
 # Frappe and ERPNext leave these menu names without Turkish text. platform_core is installed last, so
 # its rows are used for them. "Flow ..." and "Studio ..." names are product names and are not listed.
@@ -31,17 +36,27 @@ def doctype_names(app):
     return names
 
 
+def is_turkish_name(source, text):
+    """A copy of the source or a name that keeps the technical prefix is not a translation."""
+    text = text.strip()
+    return bool(text) and text != source and not text.startswith(TECHNICAL_PREFIXES)
+
+
 def csv_names(app):
-    """Sources of the filled rows without a context in the CSV catalog."""
+    """Sources of the translated rows without a context in the CSV catalog."""
     path = APPS / app / app / "translations/tr.csv"
     if not path.is_file():
         return []
     with path.open(encoding="utf-8", newline="") as handle:
-        return [row[0] for row in csv.reader(handle) if len(row) > 1 and row[1].strip() and not any(row[2:])]
+        return [
+            row[0]
+            for row in csv.reader(handle)
+            if len(row) > 1 and is_turkish_name(row[0], row[1]) and not any(row[2:])
+        ]
 
 
 def po_names(app):
-    """Sources of the filled one-line entries without a context in the PO catalog."""
+    """Sources of the translated one-line entries without a context in the PO catalog."""
     path = APPS / app / app / "locale/tr.po"
     if not path.is_file():
         return []
@@ -52,12 +67,23 @@ def po_names(app):
             keyword, _, text = line.partition(" ")
             if keyword in ("msgctxt", "msgid", "msgstr"):
                 values[keyword] = ast.literal_eval(text)
-        if "msgctxt" not in values and values.get("msgid") and values.get("msgstr"):
-            names.append(values["msgid"])
+        source = values.get("msgid")
+        reviewed = "#, fuzzy" not in entry and "msgctxt" not in values
+        if source and reviewed and is_turkish_name(source, values.get("msgstr", "")):
+            names.append(source)
     return names
 
 
 class TestDoctypeMenuNames(unittest.TestCase):
+    def test_every_app_is_listed(self):
+        apps = {path.name for path in APPS.iterdir() if (path / path.name / "hooks.py").is_file()}
+        self.assertEqual(apps, {*TENANT_APPS, *CONTROL_PANEL_APPS})
+
+    def test_a_copy_or_a_technical_prefix_is_not_a_turkish_name(self):
+        for text in ("", " ", "PLT New Thing", "PLT Yeni Kayıt"):
+            self.assertFalse(is_turkish_name("PLT New Thing", text), text)
+        self.assertTrue(is_turkish_name("PLT New Thing", "Yeni Kayıt"))
+
     def test_every_doctype_has_one_turkish_name_without_a_context(self):
         for app in TENANT_APPS:
             with self.subTest(app=app):
@@ -66,6 +92,15 @@ class TestDoctypeMenuNames(unittest.TestCase):
                 self.assertTrue(doctypes)
                 self.assertEqual(sorted(name for name in doctypes if not rows[name]), [])
                 self.assertEqual(sorted(name for name in doctypes if rows[name] > 1), [])
+
+    def test_every_module_has_one_turkish_name(self):
+        for app in ("platform_core", "tr_localization"):
+            with self.subTest(app=app):
+                modules = set((APPS / app / app / "modules.txt").read_text(encoding="utf-8").splitlines())
+                rows = Counter(csv_names(app) + po_names(app))
+                names = sorted(name for name in modules - UNLISTED_MODULES if name.strip())
+                self.assertTrue(names)
+                self.assertEqual([name for name in names if rows[name] != 1], [])
 
     def test_framework_menu_names_have_one_turkish_row(self):
         names = json.loads(FRAMEWORK_NAMES.read_text(encoding="utf-8"))["names"]
