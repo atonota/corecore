@@ -1337,6 +1337,15 @@ Hizmet bu durumda sistem saatine kendiliğinden geçmez.
 - Sunucu her `id` değerini tek biçime getirir. Baştaki ve sondaki boşluğu siler, harfleri küçültür. Örneğin " Etiket " ve "ETİKET" değerleri "etiket" olur.
 - Sunucu aynı listede aynı `id` değerini ikinci kez kabul etmez. İlk tanım kalır, sonraki tanım listeye girmez.
 - Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
+- Ekran bildirimi sürümlü de olabilir (CC-P404). Bu bildirim `route`, `file`, `version` ve `sha256` alanlarını taşır. İsterse `permission` alanını da taşır.
+- `route` ekranın panel yoludur. `file` ekranın betik dosyasıdır. `version` anlamsal sürümdür, örneğin `1.2.0`. `sha256` dosya özetidir.
+- `file` yalnız bildiren uygulamanın kendi `public` klasöründeki `.js` ya da `.mjs` dosyası olur. Biçimi `/assets/<uygulama>/<yol>` olur.
+- Sunucu dosyayı bu sitede okur ve özetini `sha256` ile karşılaştırır.
+- Sunucu tam adresi, başka sitenin adresini, başka uygulamanın dosyasını ve klasör dışına çıkan bağlantıyı reddeder.
+- Reddedilen ekran `screens` listesine girmez. `rejected_screens` listesinde nedeniyle görünür. Örneğin dış adresin nedeni `external_file` olur.
+- `permission` uygulamanın kısa izin adıdır. Sunucu tam adı döndürür, örneğin `sample.read`. Kullanıcıda bu rol yoksa ekran listede görünmez.
+- Yalnız `id` ve `title` taşıyan eski bildirim aynı biçimde çalışmaya devam eder.
+- Kapalı modülün ekranı listede görünmez.
 - Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
 - Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.
 - Veri okuma ve araç çalıştırma izinlerini ilgili sunucu uçları denetler.
