@@ -12,6 +12,37 @@ sdk_modules = [{"name": "notes", "version": "1.0.0", "actions": ["list"]}]
 
 Site yapılandırmasındaki `sdk_enabled_apps` listesine uygulamanın teknik adı eklenir. Her istekte sunucu `Registry.current()` ile yalnız o site için kayıtları toplar. `catalog()` kurulu ve açık modülleri sıralar. Sürüm üç sayıyla yazılır. Sürümsüz ve tekrarlı kayıtlar reddedilir. `resolve("demo.notes", "list", permitted)` çağrısına kullanıcının yetkisini sınayan bir sunucu fonksiyonu verilir. Dönen değer yalnızca işlem tanımıdır. İşlemi uygulayan kod ayrıca belge izinlerini denetler. Uygulamayı listeden çıkarmak bir sonraki istekte kaydını kapatır, verisini silmez.
 
+## Yetenek için sağlayıcı seçimi
+
+Bir özellik bazen başka bir uygulamanın işlemine ihtiyaç duyar. Bu işlemi sunan uygulamaya sağlayıcı denir. Sağlayıcı kendini yeni bir kayıtla bildirmez. Var olan `sdk_modules` bildirimi yeterlidir. Bildirimde modülün sürümü ve sunduğu işlemler yazar.
+
+Özellik sağlayıcıyı şöyle ister:
+
+```python
+from platform_core.sdk.capabilities import provider_for
+
+choice = provider_for("sign_document", ">=1.2.0,<2.0.0")
+```
+
+Sunucu yalnız `Registry.current()` kayıtlarına bakar. Bu yüzden yalnız kurulu ve sitede açık uygulamalar sayılır. Sağlayıcı işlemi sunmalı ve sürümü aralığa uymalıdır. Aralık virgülle ayrılmış koşullardan oluşur. Koşullar `>=`, `>`, `<=`, `<`, `==` ve `!=` ile yazılır. Boş ya da geçersiz aralık `ValueError` hatası verir.
+
+Uyan tek sağlayıcı varsa o seçilir. Birden çok sağlayıcı uyarsa şirketin site ayarı karar verir:
+
+```json
+"sdk_providers": {"sign_document": "acme_sign.signer"}
+```
+
+Sağlayıcı seçilemezse özellik kapalı kalır. Sonuçta `available` değeri `false` olur. `reason` alanı nedeni verir:
+
+- `no_provider`: işlemi sunan açık bir modül yok.
+- `no_compatible_version`: işlemi sunan modül var, ama sürümü aralığa uymuyor.
+- `provider_not_chosen`: birden çok sağlayıcı uyuyor ve site ayarı yok.
+- `chosen_provider_unavailable`: site ayarındaki sağlayıcı kapalı ya da uymuyor.
+
+Sunucu başka bir sağlayıcıya sessizce geçmez. `choice.require()` kapalı özellikte `ProviderUnavailableError` hatası verir. Seçim yalnız modülü bulur. İşlemi çalıştırmadan önce `Registry.check_permission(choice.module, işlem)` kullanıcının iznini yine denetler. Çekirdek hiçbir sağlayıcı uygulamasına bağlı değildir.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p664` çalıştırın.
+
 ## Modülün açık işlemleri
 
 Modül, işlemlerini bir sınıfta toplar. Sınıf `platform_core.sdk.Module` sınıfından türer. Dışarı açılan işlemler sınıfın `actions` listesinde yazılır. Örnek:
