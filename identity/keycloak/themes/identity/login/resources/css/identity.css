@@ -553,6 +553,14 @@
   gap: 0;
 }
 
+/*
+ * The field may become narrower than the browser's own input width. Without this rule the password
+ * field is wider than the page in WebKit 27 when the user enlarges the root font size.
+ */
+.at-html .at-c-input-group > .at-c-input-group__item.at-m-fill {
+  min-inline-size: 0;
+}
+
 /* Text does not run under the button. The error icon also stays to the left of the button. */
 .at-html .at-c-input-group:has(> .at-c-input-group__item > [data-password-toggle]) .at-c-form-control > input {
   padding-inline-end: calc(var(--at-hit-target) + var(--at-space-xs));

@@ -162,13 +162,11 @@ Create a model provider account.,Opprett en konto hos en modellleverandør.,,nee
 Update model provider account settings.,Oppdater kontoinnstillingene for modellleverandøren.,,needs_review
 Clear the affected API credentials before changing the provider destination.,Fjern legitimasjonen for de berørte API-ene før du endrer leverandørens destinasjon.,,needs_review
 Admin panel,Adminpanel,shell.panel,needs_review
-The panel is not available yet.,Panelet er ikke tilgjengelig ennå.,shell.panel,needs_review
 Log in to access this resource.,Logg inn for å få tilgang til denne ressursen.,shell.session,needs_review
 A valid DocType name is required.,Et gyldig DocType-navn er påkrevd.,shell.metadata,needs_review
 You cannot read this DocType.,Du kan ikke lese denne DocType-en.,shell.metadata,needs_review
 Skip to main content,Hopp til hovedinnholdet,shell.panel,needs_review
 Go to site home,Gå til sidens startside,shell.panel,needs_review
-The panel files are not installed on this site.,Panelfilene er ikke installert på dette nettstedet.,shell.panel,needs_review
 Turn on JavaScript to use the panel.,Slå på JavaScript for å bruke panelet.,shell.panel,needs_review
 A valid metadata surface is required.,En gyldig metadataflate er påkrevd.,shell.metadata,needs_review
 {0} is required.,{0} er påkrevd.,shell.metadata,needs_review

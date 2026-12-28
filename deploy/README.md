@@ -236,6 +236,7 @@ Bu testler `caddy` ve `wget` programlarını ya da kap aracını ister. CI'da bi
 | `compose/` | Bir ortamın servisleri ve ön vekil |
 | `images/` | Üretim imajlarının derleme dosyaları |
 | `environments/` | Dört ortamın sır içermeyen ayarı |
+| `press/` | Press'in kuracağı uygulama paketlerini üreten betik. Betik `platform_core` ve `tr_localization` uygulamalarını paketler |
 | `parity/` | Canlıya eş yerel ortam. Ayrıntı `parity/README.md` dosyasındadır |
 | `settings/` | Sunucudaki sır dosyalarının anahtar listeleri. Değer yoktur |
 | `tests/` | Paket kuralı, sunucu betiği ve Jenkins tarafı testleri |
