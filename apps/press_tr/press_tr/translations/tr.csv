@@ -1118,6 +1118,8 @@ Sales Tax Lines,Satış vergisi satırları,Invoice
 Sales Tax Source,Satış vergisi kaynağı,Invoice
 "Where the sales tax came from: the dated rate table or the US tax provider.","Satış vergisinin kaynağıdır. Kaynak tarihli oran tablosu ya da ABD vergi sağlayıcısıdır.",Invoice
 The sales tax of this invoice cannot be worked out. Check the billing address.,Bu faturanın satış vergisi hesaplanamadı. Fatura adresini kontrol edin.,press_tr
+The tax rate of this country waits for approval. The invoice cannot be issued: {0},Bu ülkenin vergi oranı onay bekliyor. Fatura kesilemez: {0},press_tr
+There is no tax rate for this country. The invoice cannot be issued: {0},Bu ülkenin vergi oranı yok. Fatura kesilemez: {0},press_tr
 One withholding tax certificate that settles the rest of a short-paid invoice.,Eksik ödenen bir faturanın kalanını kapatan tek bir stopaj vergisi belgesi.,PTR Withholding Certificate
 Team,Takım,PTR Withholding Certificate
 Team of the bank transfer and the settled invoice.,Havalenin ve kapatılan faturanın takımı.,PTR Withholding Certificate

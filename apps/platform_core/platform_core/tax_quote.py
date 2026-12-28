@@ -24,6 +24,8 @@ from collections.abc import Mapping, Sequence
 from decimal import ROUND_DOWN, ROUND_HALF_EVEN, Decimal
 from typing import Any
 
+from platform_core.private_countries import is_private_country
+
 CENT = Decimal("0.01")
 
 KNOWN_TAX = {"calculated", "zero_rated", "exempt", "reverse_charge"}
@@ -165,6 +167,9 @@ def quote(
 	if not (country.isascii() and country.isalpha() and len(country) == 2):
 		# The contract needs two capital ASCII letters on every result.
 		raise ValueError("billing country must be two capital ASCII letters")
+	if is_private_country(country):
+		# A tax service would read the private code as another place (D-20).
+		raise ValueError("a private country code cannot be a billing country")
 	if not (
 		isinstance(currency, str)
 		and currency.isascii()
