@@ -1473,6 +1473,24 @@
       "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
     },
     {
+      "route": "/api/method/platform_core.api.shell.create_page_preview_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) issues a signed time-limited preview address for a draft page or snapshot. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.open_page_preview",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) opens a signed draft or snapshot preview isolated from live publication and public caches. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",
       "methods": [
         "GET"

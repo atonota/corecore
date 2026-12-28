@@ -274,6 +274,230 @@
         }
       }
     },
+    "/api/method/platform_core.api.shell.create_page_preview_link": {
+      "post": {
+        "operationId": "createPagePreviewLink",
+        "summary": "Create a signed time-limited preview address for a draft page or snapshot",
+        "description": "CC-P623 (PUBLIC-06). Issues a stateless HMAC-signed preview address for a page record (such as Builder Page or Web Page) or a saved snapshot that the signed-in company member may read. Requires an active IDPass company membership on configured sites and read permission on the page record. Writes no record, publishes nothing, emits no secret field and never touches the public page cache. Responses carry Cache-Control: private, no-store.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Page document type, such as Builder Page or Web Page."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Identifier of the page record on the active company site."
+                  },
+                  "snapshot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Optional snapshot record identifier (such as a Builder Snapshot) belonging to the page."
+                  },
+                  "expires_in": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 3600,
+                    "default": 300,
+                    "description": "Preview address lifetime in seconds (30 to 3600, default 300)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed time-limited preview address.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store. Preview addresses are never stored in shared caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PagePreviewLink"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest, cross-company or unauthorized caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid page identifier, snapshot parameter or lifetime.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many preview link requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.open_page_preview": {
+      "get": {
+        "operationId": "openPagePreview",
+        "summary": "Open a signed draft or snapshot page preview",
+        "description": "CC-P623 (PUBLIC-06). Verifies the site-scoped HMAC signature, expiry instant, active company site, IDPass company membership and read permission on the page record, then returns the draft or snapshot preview isolated from live publication. Expired or tampered addresses are refused. Responses carry Cache-Control: private, no-store, omit secret fields and never write to the public page cache.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "description": "HMAC-signed preview token issued by create_page_preview_link.",
+            "schema": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Isolated draft or snapshot preview.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store. Draft previews never enter shared or browser caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "description": "Prevents leaking the signed preview query string in Referer headers.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Blocks search indexing of draft previews.",
+                "schema": {
+                  "type": "string",
+                  "const": "noindex, nofollow"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PagePreview"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Expired, tampered, guest, cross-company or unauthorized preview request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many preview requests from this account."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.locale.suggest_locale": {
       "get": {
         "operationId": "suggestLocale",
@@ -3214,6 +3438,125 @@
         "type": "string",
         "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])$",
         "description": "Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid."
+      },
+      "PagePreviewLink": {
+        "type": "object",
+        "description": "Signed time-limited preview address for one draft page or snapshot (CC-P623).",
+        "required": [
+          "path",
+          "token",
+          "doctype",
+          "name",
+          "snapshot",
+          "expires_at",
+          "expires_in"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/api/method/platform_core\\.api\\.shell\\.open_page_preview\\?token=[A-Za-z0-9_.%-]+$",
+            "description": "Same-origin preview path carrying the URL-encoded signed token."
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,1024}\\.[A-Za-z0-9_-]{43}$",
+            "description": "Site-scoped HMAC-SHA256 signed preview token."
+          },
+          "doctype": {
+            "type": "string",
+            "description": "Page document type bound into the signed token."
+          },
+          "name": {
+            "type": "string",
+            "description": "Page record identifier bound into the signed token."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bound snapshot identifier, or null when previewing the working draft."
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix epoch second at which the preview address closes."
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 30,
+            "description": "Issued lifetime of the preview address in seconds."
+          }
+        }
+      },
+      "PagePreview": {
+        "type": "object",
+        "description": "Rendered draft or snapshot preview isolated from live publication and public caches (CC-P623).",
+        "required": [
+          "doctype",
+          "name",
+          "route",
+          "title",
+          "html",
+          "snapshot",
+          "source_state",
+          "published",
+          "is_preview",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "doctype": {
+            "type": "string",
+            "description": "Page document type."
+          },
+          "name": {
+            "type": "string",
+            "description": "Page record identifier."
+          },
+          "route": {
+            "type": "string",
+            "description": "Public route configured on the page record."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title of the previewed draft or snapshot."
+          },
+          "html": {
+            "type": "string",
+            "description": "Sanitized draft or snapshot HTML output with secret fields excluded."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Snapshot identifier when previewing a snapshot, otherwise null."
+          },
+          "source_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "snapshot"
+            ],
+            "description": "Whether the preview rendered the working draft or a saved snapshot."
+          },
+          "published": {
+            "type": "boolean",
+            "description": "Whether the page record currently has a separate live published state."
+          },
+          "is_preview": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true on preview responses."
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix epoch second at which this signed preview token expires."
+          }
+        }
       }
     }
   }

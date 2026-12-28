@@ -335,6 +335,9 @@ website_user_allowed_methods = [
 	"platform_core.api.locale.suggest_locale",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
+	# CC-P623 (PUBLIC-06): signed time-limited draft and snapshot page previews isolated from live pages.
+	"platform_core.api.shell.create_page_preview_link",
+	"platform_core.api.shell.open_page_preview",
 	"platform_core.activity_feed.list_events",
 	"platform_core.api.access.create_record_link",
 	"platform_core.api.access.open_record_link",
@@ -518,6 +521,8 @@ ai_tools = [
 	"platform_core.mobile.ai_tools.declarations",
 	# AI tools of the access rule engine (D-9).
 	"platform_core.access.ai_tools.declare",
+	# CC-P623 (PUBLIC-06): read tool issuing signed time-limited draft page preview links.
+	"platform_core.shell.ai_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
