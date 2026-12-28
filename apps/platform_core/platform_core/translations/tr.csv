@@ -2168,3 +2168,5 @@ Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,p
 Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
 Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
 Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
+"The DocType is not valid.","Kayıt türü geçerli değil.",
+"The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",

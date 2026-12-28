@@ -370,6 +370,8 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.export_list",
 	# O-85: one list page holds at most 20 rows; a child table is read within one readable parent.
 	"platform_core.api.collection.list_records",
+	# CC-P411: module views open only with existing fields the user may read.
+	"platform_core.api.collection.list_views",
 	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
 	"platform_core.api.collection.save_record",
 	# CC-82: a child table order names every row once. The record lock checks the write right first.
