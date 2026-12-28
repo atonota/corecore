@@ -18,6 +18,8 @@ before_request = [
 	"platform_core.net.site_routing.pin_request_site",
 	# CC-P196: keep the edge's X-Request-Id for logs, error tracking and outbound calls.
 	"platform_core.observability.request_id.remember_request_id",
+	# D-19: a closed language never reaches the texts, formats or errors of the later hooks.
+	"platform_core.request_language.keep_open_language",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -40,7 +42,9 @@ on_logout = ["platform_core.identity.session_policy.on_logout"]
 persistent_cache_keys = [
 	"kimlik_activity:",
 	"kimlik_kc_check:",
+	"kimlik_kc_closed:",
 	"kimlik_kc_refresh:",
+	"kimlik_kc_refresh_lock:",
 	"plt_support_approval:",
 	"plt_support_impersonation:",
 	"plt_support_open:record:",
@@ -51,6 +55,8 @@ auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
+	# D-19: the language check again, after a credential hook named the user.
+	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
 	"platform_core.identity.support_session.check_request",
 	# CW-P42: verify the support session that a customer write names, before any endpoint runs.
@@ -140,7 +146,7 @@ after_install = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	# CC-P340: seed the initial dated reseller commission rate when none exists yet.
 	"platform_core.reseller.commissions.ensure_commission_rates",
-	# CC-P334: the market languages and their regional formats, only missing values.
+	# CC-P334: the market languages and their regional formats. Closes the other languages once.
 	"platform_core.config.market_languages.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
@@ -310,6 +316,16 @@ website_user_allowed_methods = [
 	# CC-P231: a signed-in member grants and withdraws explicit impersonation consent for own account only.
 	"platform_core.api.auth.grant_impersonation_consent",
 	"platform_core.api.auth.revoke_impersonation_consent",
+	# Decision 0046: the “Identity” section. The service checks the role, the session person and the organization.
+	"platform_core.api.identity_console.list_organizations",
+	"platform_core.api.identity_console.create_organization",
+	"platform_core.api.identity_console.list_applications",
+	"platform_core.api.identity_console.get_application",
+	"platform_core.api.identity_console.register_application",
+	"platform_core.api.identity_console.add_return_address",
+	"platform_core.api.identity_console.list_invitations",
+	"platform_core.api.identity_console.invite_member",
+	"platform_core.api.identity_console.get_usage",
 	"platform_core.api.shell.get_bootstrap",
 	# CC-P272: the reply holds only a language and region suggestion built from request headers.
 	"platform_core.api.locale.suggest_locale",
@@ -812,6 +828,8 @@ extend_doctype_class = {
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
 	"platform_core.access.reports.refuse_prepared_report_job",
+	# D-19: a job of a user with a closed language writes its texts in the open language.
+	"platform_core.request_language.keep_open_job_language",
 	# G-146: webhooks and thumbnails also run in background jobs.
 	"platform_core.net.frappe_egress.install",
 	# G-51: queued print jobs make PDFs too.

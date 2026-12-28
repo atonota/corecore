@@ -26,6 +26,12 @@ class KeycloakLoginNotConfigured(frappe.ValidationError):
 	http_status_code = 503
 
 
+class IdentityProviderUnavailable(KeycloakLoginNotConfigured):
+	"""Another OIDC provider did not publish usable addresses. No session opens (decision 0046)."""
+
+	skip_error_log = True
+
+
 class KeycloakKeysUnavailable(frappe.ValidationError):
 	"""Expected outage of the identity provider. Frappe snapshots 5xx errors together with the request
 	body (frappe/app.py:428); `skip_error_log` keeps personal data of identity requests out of Error Log.
@@ -138,4 +144,34 @@ class CompanyAddressTaken(frappe.ValidationError):
 class CompanyClosed(frappe.ValidationError):
 	"""The company of this site is closed permanently (CC-75). Only a suspended company opens again."""
 
+	http_status_code = 409
+
+
+class IdentityConsoleNotConfigured(frappe.ValidationError):
+	"""This site has no address of the identity service, or signs in with another provider (decision 0046)."""
+
+	http_status_code = 503
+	skip_error_log = True
+	expected_outage = True
+
+
+class IdentityConsoleSignInAgain(frappe.ValidationError):
+	"""The session has no token for the identity service. A new sign-in brings one."""
+
+	http_status_code = 409
+
+
+class IdentityConsoleNoAccount(frappe.ValidationError):
+	"""The person has no account in the identity service yet."""
+
+	http_status_code = 409
+
+
+class IdentityConsoleForbidden(frappe.PermissionError):
+	"""The identity service refused the organization or the application. Foreign and missing look the same."""
+
+	http_status_code = 403
+
+
+class IdentityConsoleConflict(frappe.ValidationError):
 	http_status_code = 409

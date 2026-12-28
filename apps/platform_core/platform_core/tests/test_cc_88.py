@@ -644,7 +644,7 @@ class _CC88SiteSandbox:
 			)
 		)
 		# The region of the file layout has its own test (CC-P276).
-		stack.enter_context(patch.object(list_export_mod, "user_language_region", lambda account: None))
+		stack.enter_context(patch.object(list_export_mod, "user_decimal_mark", lambda account: "."))
 		return stack
 
 

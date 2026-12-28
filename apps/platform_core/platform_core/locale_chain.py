@@ -6,9 +6,10 @@ The first layer with a language wins: the session (`_lang` of the request), the 
 (`default_language` in the site configuration) and en-GB. Apps add the department layer with the
 `locale_layer_resolvers` hook. The core declares no entry, so the layer stays empty.
 
-The session language is a request value, so it counts only when its language is open. A closed
-session language is skipped and the next layer is used. The chosen tag, its CLDR parent locales
-and en-GB form the fallback chain. Example: de-AT gives de-AT, de and en-GB.
+A language counts only when it is open. A closed language is skipped in every layer and the next
+layer is used, so a user who picked a language before it closed sees the company language. The
+chosen tag, its CLDR parent locales and en-GB form the fallback chain. Example: tr-TR gives
+tr-TR, tr and en-GB.
 
 This module imports only Frappe, so the notification email code can use it without the shell.
 """
@@ -24,7 +25,7 @@ import frappe
 DEFAULT_LANGUAGE_TAG = "en-GB"
 # Copy of open_languages in contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
-OPEN_LANGUAGES = ("en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es")
+OPEN_LANGUAGES = ("en", "tr")
 # Apps add the department layer with this hook. Each entry is a function path. The function
 # takes the user and returns a language tag or None. The core declares no entry (CC-P268).
 LOCALE_LAYER_HOOK = "locale_layer_resolvers"
@@ -89,42 +90,30 @@ LocaleLayer = tuple[str, Callable[[str], Any]]
 
 
 class LocaleChainResolver:
-	"""Choose a locale from ordered layers. The first layer with an open, valid tag wins (CC-P268).
-
-	`checked_layers` names the layers whose language must be open. The session layer is a request
-	value, so its language must always be open. `check_all` applies the rule to every layer.
-	"""
+	"""Choose a locale from ordered layers. The first layer with an open, valid tag wins (CC-P268)."""
 
 	def __init__(
 		self,
 		layers: Sequence[LocaleLayer],
 		*,
-		open_languages: Iterable[str] = OPEN_LANGUAGES,
-		checked_layers: Iterable[str] = ("session",),
-		check_all: bool = False,
+		open_languages: Iterable[str] | None = None,
 	):
 		self._layers = tuple(layers)
 		if not all(isinstance(name, str) and callable(read) for name, read in self._layers):
 			raise TypeError("Each locale layer needs a name and a reader.")
-		self._open = frozenset(open_languages)
-		self._checked = frozenset(checked_layers)
-		self._check_all = check_all
+		self._open = frozenset(OPEN_LANGUAGES if open_languages is None else open_languages)
 
 	def resolve(self, user: str) -> LocaleChain:
 		for name, read in self._layers:
 			parsed = parse_language_tag(read(user))
-			if parsed is None:
-				continue
-			if (self._check_all or name in self._checked) and parsed[1] not in self._open:
+			if parsed is None or parsed[1] not in self._open:
 				continue
 			return LocaleChain(*parsed, layer=name, fallback_chain=tuple(fallback_chain(parsed[0])))
 		tag, language, region = parse_language_tag(DEFAULT_LANGUAGE_TAG)
 		return LocaleChain(tag, language, region, "default", tuple(fallback_chain(tag)))
 
 	@classmethod
-	def for_site(
-		cls, site=None, *, with_session: bool = True, check_all: bool = False
-	) -> "LocaleChainResolver":
+	def for_site(cls, site=None, *, with_session: bool = True) -> "LocaleChainResolver":
 		"""Layers of a Frappe site: session, user, department, tenant and system.
 
 		`site` is the caller's `frappe` module. The default is the module imported here.
@@ -137,19 +126,22 @@ class LocaleChainResolver:
 		layers.extend(("department", resolver) for resolver in _department_resolvers(site))
 		layers.append(("tenant", lambda _user: site.db.get_single_value("System Settings", "language")))
 		layers.append(("system", lambda _user: _site_config(site).get(SYSTEM_LANGUAGE_CONFIG_KEY)))
-		return cls(layers, check_all=check_all)
+		return cls(layers)
 
 
-def resolve_locale_chain(
-	user: str, *, site=None, with_session: bool = True, check_all: bool = False
-) -> LocaleChain:
+def resolve_locale_chain(user: str, *, site=None, with_session: bool = True) -> LocaleChain:
 	"""The one locale rule of the site (CC-P268).
 
 	Order: session, user, department, tenant, system, en-GB. A notification email passes
-	`with_session=False`, so the sender's request never picks the recipient's language, and
-	`check_all=True`, so a closed language in any layer is skipped.
+	`with_session=False`, so the sender's request never picks the recipient's language.
 	"""
-	return LocaleChainResolver.for_site(site, with_session=with_session, check_all=check_all).resolve(user)
+	return LocaleChainResolver.for_site(site, with_session=with_session).resolve(user)
+
+
+def is_open_language(raw_tag) -> bool:
+	"""True when the language of the tag is open. Example: en-US is open, de-CH is closed."""
+	parsed = parse_language_tag(raw_tag)
+	return parsed is not None and parsed[1] in OPEN_LANGUAGES
 
 
 def fallback_chain(language_tag: str) -> list[str]:

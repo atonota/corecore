@@ -178,10 +178,11 @@ class CCP338Test(unittest.TestCase):
 				self.assertGreater(rule["consent_age"], 0)
 		# A member state age replaces the GDPR default.
 		self.assertEqual(endpoint.country_rule("FR")["consent_age"], 15)
-		self.assertEqual(endpoint.country_rule("IT")["consent_age"], 16)
+		self.assertEqual(endpoint.country_rule("IT")["consent_age"], 14)
+		self.assertEqual(endpoint.country_rule("PL")["consent_age"], 16)
 
 	def test_unknown_or_bad_country_is_refused(self):
-		for country in ("JP", "", None, "GBR", "1A"):
+		for country in ("TH", "", None, "GBR", "1A"):
 			with self.subTest(country=country), self.assertRaises(data_protection.NoDataProtectionRuleError):
 				endpoint.country_rule(country)
 

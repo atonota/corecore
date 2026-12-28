@@ -43,6 +43,9 @@ SENSITIVE_OPERATIONS: dict[str, Rule] = {
 	# End users approve their own AI proposals and have no strong key: a fresh sign-in at their level.
 	"platform_core.api.ai.approve_proposal": Rule(helpers.EMPLOYEE_ACR),
 	"platform_core.api.ai.purge_logs": Rule(helpers.ADMIN_ACR),
+	# A “Tenant Admin” may have no strong key. A stolen old session must not redirect sign-ins or invite people.
+	"platform_core.api.identity_console.add_return_address": Rule(helpers.EMPLOYEE_ACR),
+	"platform_core.api.identity_console.invite_member": Rule(helpers.EMPLOYEE_ACR),
 	"platform_core.api.model.save_connection": Rule(helpers.ADMIN_ACR),
 	"platform_core.api.model.clear_api_credential": Rule(helpers.ADMIN_ACR),
 	"platform_core.api.model.purge_usage": Rule(helpers.ADMIN_ACR),

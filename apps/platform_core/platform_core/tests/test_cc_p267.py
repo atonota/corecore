@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from platform_core import locale_chain
 from platform_core.api import meta
 
 
@@ -28,6 +29,8 @@ class TestContentTranslation(IntegrationTestCase):
 		super().setUp()
 		self.enterContext(patch.object(meta, "require_session", side_effect=lambda: frappe.session.user))
 		self.addCleanup(frappe.set_user, frappe.session.user)
+		# German and French are closed for users. The tests open them to keep the translation rules checked.
+		self.enterContext(patch.object(locale_chain, "OPEN_LANGUAGES", ("en", "tr", "de", "fr")))
 		self.note = frappe.get_doc(doctype="Note", title="Desk", public=0).insert()
 		self.key = ("Note", self.note.name, "title")
 		write_translation(*self.key, "tr", "Masa")

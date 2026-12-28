@@ -1,0 +1,222 @@
+{
+	"$comment": "Copy of country_formats and of private_countries in contracts/locales.json. The app is installed without that folder. contracts/tests/test_country_scope.py fails when the copy differs.",
+	"private_countries": {
+		"QN": {
+			"name": "Northern Cyprus",
+			"reason": "ISO 3166-1 has no code for Northern Cyprus. The project owner decided on 27 December 2026 that TR and CY must not be used for it. QN is in the range QM to QZ, which ISO leaves to users. The code is for this system only. Never send it to a payment, invoice, tax or shipping service.",
+			"source": "https://www.iso.org/glossary-for-iso-3166.html"
+		}
+	},
+	"countries": {
+		"AR": {
+			"locale": "es-AR",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "ARS",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"AU": {
+			"locale": "en-AU",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "AUD",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"BR": {
+			"locale": "pt-BR",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "BRL",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		},
+		"CA": {
+			"locale": "en-CA",
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "CAD",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "Letter"
+		},
+		"CN": {
+			"locale": "zh-CN",
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#,###.##",
+			"currency": "CNY",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"CY": {
+			"locale": "el-CY",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#.###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"DE": {
+			"locale": "de-DE",
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"FR": {
+			"locale": "fr-FR",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"GB": {
+			"locale": "en-GB",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#,###.##",
+			"currency": "GBP",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"ID": {
+			"locale": "id-ID",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "IDR",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		},
+		"IN": {
+			"locale": "en-IN",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,##,###.##",
+			"currency": "INR",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		},
+		"IT": {
+			"locale": "it-IT",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "EUR",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"JP": {
+			"locale": "ja-JP",
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#,###.##",
+			"currency": "JPY",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		},
+		"KR": {
+			"locale": "ko-KR",
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "KRW",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		},
+		"MX": {
+			"locale": "es-MX",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "MXN",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "Letter"
+		},
+		"QN": {
+			"locale": "tr-CY",
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#.###,##",
+			"currency": "TRY",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"RU": {
+			"locale": "ru-RU",
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "RUB",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"SA": {
+			"locale": "ar-SA",
+			"date_format": "dd/mm/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "SAR",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		},
+		"TR": {
+			"locale": "tr-TR",
+			"date_format": "dd.mm.yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "#.###,##",
+			"currency": "TRY",
+			"first_day_of_the_week": "Monday",
+			"paper_size": "A4"
+		},
+		"US": {
+			"locale": "en-US",
+			"date_format": "mm/dd/yyyy",
+			"time_format": "HH:mm",
+			"hour_cycle": "h12",
+			"number_format": "#,###.##",
+			"currency": "USD",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "Letter"
+		},
+		"ZA": {
+			"locale": "en-ZA",
+			"date_format": "yyyy-mm-dd",
+			"time_format": "HH:mm",
+			"hour_cycle": "h23",
+			"number_format": "# ###,##",
+			"currency": "ZAR",
+			"first_day_of_the_week": "Sunday",
+			"paper_size": "A4"
+		}
+	}
+}

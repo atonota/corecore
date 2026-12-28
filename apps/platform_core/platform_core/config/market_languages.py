@@ -1,22 +1,24 @@
 # SPDX-License-Identifier: MIT
-"""Offer the market languages on the site with their regional formats (CC-P334).
+"""Offer the open languages on the site with their regional formats (CC-P334).
 
 Frappe lists a language for a user only when its Language record exists and is enabled. A
 Language record also holds the date, time and number format and the first day of the week that
-`frappe/locale.py` reads for its users. This setup opens a record for each market locale of
-`config/locale_formats.json`, and for the base language that the locale falls back to.
+`frappe/locale.py` reads for its users. This setup opens a record for each locale of
+`config/locale_formats.json` whose language is open, and for the base language that the locale
+falls back to. A closed language gets no record. `locale_chain.OPEN_LANGUAGES` is the list.
 
 A missing record is created and enabled. The first run on a site also enables the existing
 records, then writes the site default `plt_market_languages_opened`. Later runs never enable a
 record again, so a language an administrator turned off stays off. A format field is written
-only while it is empty, so a format an administrator changed stays. A record is never deleted or
-disabled, so other languages keep their current state.
+only while it is empty, so a format an administrator changed stays. A record is never deleted.
+A closed language is disabled once per site, later choices of an administrator stay.
 """
 
 from collections.abc import Mapping
 
 import frappe
 
+from platform_core.locale_chain import is_open_language
 from platform_core.shell.session_locale import locale_format_table
 
 # Name of each locale in its own language, as a language menu shows it. The table test checks
@@ -55,14 +57,17 @@ BASE_LANGUAGE_NAMES = {
 LANGUAGE_FORMAT_FIELDS = ("date_format", "time_format", "number_format", "first_day_of_the_week")
 # Site default written after the first run. It keeps an administrator's later choices.
 OPENED_KEY = "plt_market_languages_opened"
+# Site default written after the closed languages were disabled once (D-19).
+CLOSED_KEY = "plt_closed_languages_disabled"
 
 
 class MarketLanguageSetup:
-	"""Create or enable the Language records of the market locales. Writes only missing values."""
+	"""Create or enable the Language records of the market locales. Closes the others once."""
 
 	def __init__(self, site=None, locales: Mapping[str, Mapping[str, str]] | None = None) -> None:
 		self._site = site or frappe
-		self._locales = locale_format_table()[1] if locales is None else locales
+		table = locale_format_table()[1] if locales is None else locales
+		self._locales = {tag: row for tag, row in table.items() if is_open_language(tag)}
 
 	def ensure(self) -> list[str]:
 		"""Return the Language records that were created or changed."""
@@ -80,6 +85,23 @@ class MarketLanguageSetup:
 			self._site.db.set_default(OPENED_KEY, "1")
 		return changed
 
+	def close_once(self) -> list[str]:
+		"""Disable the records of every closed language once per site (D-19). Nothing is deleted.
+
+		An earlier release enabled them and Frappe ships some enabled, so the native language
+		lists still offered them. A user's stored language stays as it is.
+		"""
+		if self._site.db.get_default(CLOSED_KEY):
+			return []
+		enabled = self._site.get_all("Language", filters={"enabled": 1}, pluck="name")
+		closed = sorted(code for code in enabled if not is_open_language(code))
+		for code in closed:
+			record = self._site.get_doc("Language", code)
+			record.enabled = 0
+			self._save(record)
+		self._site.db.set_default(CLOSED_KEY, "1")
+		return closed
+
 	def _write(self, code: str, values: Mapping[str, str], *, enable: bool) -> bool:
 		site = self._site
 		if not site.db.exists("Language", code):
@@ -95,12 +117,19 @@ class MarketLanguageSetup:
 		if not missing:
 			return False
 		record.update(missing)
-		# A save runs Language.on_update: it clears the language caches and updates user defaults.
-		# ignore-permissions: install and migrate step, not a request path; fills only empty format fields.
-		record.save(ignore_permissions=True)
+		self._save(record)
 		return True
+
+	@staticmethod
+	def _save(record) -> None:
+		# A save runs Language.on_update: it clears the language caches and updates user defaults.
+		# ignore-permissions: install and migrate step, not a request path; fills empty format fields or
+		# turns a Language record on or off once.
+		record.save(ignore_permissions=True)
 
 
 def ensure(*_args) -> None:
 	"""Hook entry for after_install and after_migrate."""
-	MarketLanguageSetup().ensure()
+	setup = MarketLanguageSetup()
+	setup.ensure()
+	setup.close_once()

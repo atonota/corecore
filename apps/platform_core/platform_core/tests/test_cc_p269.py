@@ -31,7 +31,7 @@ class TestLocalePreferences(unittest.TestCase):
 		self.assertEqual(after["billing_country"], "TR")
 
 	def test_calendar_changes_display_only(self):
-		locale = self.site("ar-SA-u-ca-islamic").open_panel()["locale"]
+		locale = self.site("en-SA-u-ca-islamic").open_panel()["locale"]
 		self.assertEqual(locale["formatting_preferences"]["ca"], "islamic")
 		self.assertEqual(locale["region"], "SA")
 		self.assertEqual(CalendarDay.parse("2024-02-29").to_api(), "2024-02-29")

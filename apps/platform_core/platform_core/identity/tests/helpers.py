@@ -19,6 +19,8 @@ from frappe.tests.test_api import make_request
 from frappe.utils import cint, get_test_client
 from jwt.algorithms import RSAAlgorithm
 
+from platform_core.session_storage import stored_sid, stored_sid_argument
+
 # Expected values come from docs/sozlesmeler.md sections 2 and 8 (D-1).
 TEST_SETTINGS = {
 	"keycloak_public_url": "http://identity.localhost:8660",
@@ -135,7 +137,7 @@ def clear_sessions_of(*users: str) -> None:
 		for sid in (
 			frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user == user).run(pluck=True)
 		):
-			delete_session(sid, user=user, reason="Test cleanup")
+			delete_session(user=user, reason="Test cleanup", **stored_sid_argument(sid))
 
 
 def reset_rate_limits() -> None:
@@ -298,7 +300,8 @@ def csrf_token_of(client) -> str | None:
 	if not cookie:
 		return None
 	sessions = frappe.qb.DocType("Sessions")
-	rows = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == cookie.value).run()
+	sid = stored_sid(cookie.value)
+	rows = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()
 	if not rows:
 		return None
 	return frappe.parse_json(rows[0][0] or "{}").get("csrf_token")

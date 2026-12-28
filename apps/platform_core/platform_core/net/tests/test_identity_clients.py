@@ -71,7 +71,9 @@ class IdentityClientTests(unittest.TestCase):
 		with patch.dict(sys.modules), patch.object(sys, "meta_path", [_StubFrappe(), *sys.meta_path]):
 			from platform_core.identity import sign_in
 
-			settings = MagicMock(internal_url="https://identity.fixture.test", realm="platform")
+			settings = MagicMock(
+				internal_url="https://identity.fixture.test", realm="platform", other_provider=False
+			)
 			with patch("requests.post") as post:
 				post.return_value.status_code = 307
 				with self.assertRaises(sign_in.ExchangeFailedError):

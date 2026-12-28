@@ -10,7 +10,7 @@ the provider with the ``press_us_sales_tax_provider`` key of its configuration:
 
 - ``"fake"`` selects ``FakeSalesTaxProvider``. Its rates are invented. Use it only on test sites.
 - A dotted path selects a provider class from an installed app. The class needs no arguments.
-- No key keeps Press's own tax step for US invoices. No US line is added.
+- No key adds no US line. ``press_tr.country_tax`` then stops the final invoice.
 
 Each invoice line names its source, so the reader sees where the tax came from. A tax that cannot
 be worked out stops the invoice. It is never written as zero. US threshold (nexus) tracking is out

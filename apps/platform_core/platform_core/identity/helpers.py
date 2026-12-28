@@ -135,13 +135,33 @@ def authorize_url(
 	acr_values: str | None = None,
 	max_age: int | None = None,
 	extra: dict[str, str] | None = None,
+	scope: str = "openid",
 ) -> str:
 	"""`extra` carries Keycloak's own parameters, such as `kc_idp_hint` and `kc_action` (AJA-473)."""
+	params = authorize_params(
+		client_id, redirect_uri, state, nonce, challenge, prompt, acr_values, max_age, extra, scope
+	)
+	return realm_url(public_url, realm) + "/protocol/openid-connect/auth?" + urlencode(params)
+
+
+def authorize_params(
+	client_id: str,
+	redirect_uri: str,
+	state: str,
+	nonce: str,
+	challenge: str,
+	prompt: str | None = None,
+	acr_values: str | None = None,
+	max_age: int | None = None,
+	extra: dict[str, str] | None = None,
+	scope: str = "openid",
+) -> dict[str, str]:
+	"""Query of a standard authorization code request with PKCE."""
 	params = {
 		"client_id": client_id,
 		"redirect_uri": redirect_uri,
 		"response_type": "code",
-		"scope": "openid",
+		"scope": scope,
 		"state": state,
 		"nonce": nonce,
 		"code_challenge": challenge,
@@ -154,7 +174,7 @@ def authorize_url(
 	if acr_values:
 		params["acr_values"] = acr_values
 	params.update(extra or {})
-	return realm_url(public_url, realm) + "/protocol/openid-connect/auth?" + urlencode(params)
+	return params
 
 
 def token_url(base_url: str, realm: str) -> str:

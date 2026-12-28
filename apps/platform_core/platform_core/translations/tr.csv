@@ -1575,6 +1575,7 @@ Identity provider keys unavailable,Kimlik sağlayıcısının anahtarları alın
 Enterprise network setting is invalid,Kurumsal ağ ayarı geçersiz,platform_core.identity.network_policy
 Identity endpoint failed: {0},Kimlik ucu hata verdi: {0},platform_core.identity
 Session activity key cleanup failed,Oturum etkinlik anahtarı silinemedi,platform_core.identity
+Session token cleanup failed,Oturumun giriş anahtarları silinemedi,platform_core.identity
 Support session key cleanup failed,Destek oturumu anahtarı silinemedi,platform_core.identity
 Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,platform_core.identity
 Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
@@ -1943,6 +1944,44 @@ Northern Africa,Kuzey Afrika,
 Northern America,Kuzey Amerika,
 Central Asia,Orta Asya,
 Western Asia,Batı Asya,
+Azerbaijan,Azerbaycan,
+Bulgaria,Bulgaristan,
+Cyprus,Kıbrıs,
+Germany,Almanya,
+Egypt,Mısır,
+France,Fransa,
+United Kingdom of Great Britain and Northern Ireland,Birleşik Krallık,
+Georgia,Gürcistan,
+Greece,Yunanistan,
+Iraq,Irak,
+Kazakhstan,Kazakistan,
+Netherlands,Hollanda,
+Syrian Arab Republic,Suriye,
+United States of America,Amerika Birleşik Devletleri,
+Argentina,Arjantin,
+Australia,Avustralya,
+Brazil,Brezilya,
+Canada,Kanada,
+China,Çin,
+India,Hindistan,
+Indonesia,Endonezya,
+Italy,İtalya,
+Japan,Japonya,
+Mexico,Meksika,
+Russia,Rusya,
+Saudi Arabia,Suudi Arabistan,
+South Africa,Güney Afrika,
+South Korea,Güney Kore,
+Northern Cyprus,Kuzey Kıbrıs,
+Latin America and the Caribbean,Latin Amerika ve Karayipler,
+South America,Güney Amerika,
+Central America,Orta Amerika,
+Sub-Saharan Africa,Sahra Altı Afrika,
+Southern Africa,Güney Afrika Bölgesi,
+Eastern Asia,Doğu Asya,
+Southern Asia,Güney Asya,
+South-eastern Asia,Güneydoğu Asya,
+Australia and New Zealand,Avustralya ve Yeni Zelanda,
 Eastern Europe,Doğu Avrupa,
 Northern Europe,Kuzey Avrupa,
 Southern Europe,Güney Avrupa,
@@ -2107,6 +2146,14 @@ Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
 An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
 The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
 No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention
+The identity service is not available. Try again later.,Kimlik hizmetine şu anda ulaşılamıyor. Daha sonra yeniden deneyin.,platform_core.identity
+Sign in again to open the identity section.,Kimlik bölümünü açmak için yeniden giriş yapın.,platform_core.identity
+You have no account in the identity service yet.,Kimlik hizmetinde henüz hesabınız yok.,platform_core.identity
+You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
+This record already exists.,Bu kayıt zaten var.,platform_core.identity
+The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
+Fill in every field.,Bütün alanları doldurun.,platform_core.identity
+The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
 "Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
 "User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
