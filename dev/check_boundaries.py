@@ -393,9 +393,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         policy = json.loads(args.policy.read_text())
         if args.report:
-            result = report(args.root.resolve(), policy)
-            print(json.dumps(result, indent=2, sort_keys=True))
-            return 1 if result["violations"] else 0
+            boundary_report = report(args.root.resolve(), policy)
+            print(json.dumps(boundary_report, indent=2, sort_keys=True))
+            return 1 if boundary_report["violations"] else 0
         violations = check(args.root.resolve(), policy)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
