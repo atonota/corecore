@@ -2355,3 +2355,8 @@ Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+The Builder assistant is closed on this site. Edit the page by hand.,Builder yardımcısı bu sitede kapalı. Sayfayı elle düzenleyin.,platform_core.ai
+You cannot create pages.,Sayfa oluşturamazsınız.,platform_core.ai
+The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
+You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
+You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
