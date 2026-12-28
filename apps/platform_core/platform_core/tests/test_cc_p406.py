@@ -157,7 +157,7 @@ class TestServiceObject(TestCase):
 		with self.assertRaises(IncompatibleSdkError):
 			service.ensure("any_app")
 
-	def test_legacy_rule_ends_with_sdk_2(self):
+	def test_undeclared_range_is_refused_from_the_next_major_sdk(self):
 		legacy = compatibility.SdkCompatibility("2.0.0", lambda app: compatibility.NOT_DECLARED)
 		answer = legacy.check("old_app")
 		self.assertFalse(answer["compatible"])
