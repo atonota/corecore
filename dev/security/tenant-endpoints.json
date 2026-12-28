@@ -220,6 +220,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.ai.ask_conductor",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P364 conductor, the single AI assistant (contracts/platform_core-ai.openapi.yaml). In website_user_allowed_methods; no panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.ai.get_proposal",
       "methods": [
         "GET"
