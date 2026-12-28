@@ -8,6 +8,7 @@ The contract is `contracts/data_protection.schema.json`.
   `retention_days`. A country with no law record is refused, so no market runs without a rule.
 - `SubprocessorRegistry` keeps the sub-processor list in versions. Adding a sub-processor opens a
   new version. An old version is never changed, so a legal text page can still show it.
+- A law that sets no consent age has `null`. The caller then uses its own age rule.
 - The values are product defaults. Each record has a review state. This module makes no legal
   decision and holds no legal text.
 """
@@ -56,8 +57,10 @@ def _check_law(law: dict[str, Any]) -> None:
 	"""Refuse a registry that breaks the contract. A broken record must not reach a user."""
 	retention = law["retention"]["days_after_account_closure"]
 	age = law["consent"]["minimum_age"]
-	if not isinstance(retention, int) or retention < 1 or not isinstance(age, int) or age < 1:
-		raise ValueError(f"{law['law_id']}: retention and consent age must be positive integers")
+	if not isinstance(retention, int) or retention < 1 or (
+		age is not None and (not isinstance(age, int) or age < 1)
+	):
+		raise ValueError(f"{law['law_id']}: retention must be a positive integer and so must a set consent age")
 	if law["review"] not in REVIEW_STATES:
 		raise ValueError(f"{law['law_id']}: unknown review state")
 	location = law["data_location"]

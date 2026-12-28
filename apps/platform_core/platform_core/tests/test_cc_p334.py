@@ -84,7 +84,7 @@ class TestCCP334(harness.LocaleSandbox):
 	def test_closed_languages_everywhere_give_english(self):
 		locale = self.locale(
 			user="ccp334-d@example.test",
-			user_language="fr-FR",
+			user_language="fr",
 			department_language="de-DE",
 			tenant_language="es-ES",
 			system_language="ru",

@@ -140,8 +140,9 @@ Arayüz dili adres şemasını belirlemez. Örneğin İngilizce ekranı açan ku
 
 - Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar. Posta kodu girildiyse 5 rakam (`^[0-9]{5}$`) olur. Sitede `trl_address_catalogue_ready` açıksa il ve ilçe eşlemesi `TRL District` kataloğundan doğrulanır.
 - Öncelikli pazarların (`DE`, `GB`, `US`, `JP` ve `TR`) alan sırası, zorunlu alanları ve posta kodu deseni `google/libaddressinput` (Apache-2.0) verisinden alınır.
-- `DE`, `GB`, `US` ve `JP` adreslerinde posta kodu zorunludur ve ülkenin `postal_code_pattern` desenine uymayan adres HTTP 422 ile reddedilir.
+- Posta kodunun zorunlu olduğu ülkeler şemadaki `required` listesindedir. Örneğin `DE`, `GB`, `US` ve `JP` bu ülkelerdendir. Posta kodu ülkenin `postal_code_pattern` desenine uymazsa sunucu adresi HTTP 422 ile reddeder.
 - Tabloda olmayan ülkeler `default` biçimini kullanır ve hata dönmez.
+- Kuzey Kıbrıs kodu `QN` fatura ülkesi olamaz. Bu kod yalnız bu sistemin içindedir. Sunucu bu ülkeyle gelen adresi HTTP 422 ile reddeder (D-20).
 - Adres formu biçimini `platform_core.api.billing.get_address_format` okuma ucu verir. Dış adres doğrulama servisine istek atılmaz.
 
 ### Ad ve unvan

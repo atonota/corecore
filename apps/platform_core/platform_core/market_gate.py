@@ -26,6 +26,7 @@ import frappe
 from frappe import _
 
 from platform_core import country_check
+from platform_core.private_countries import refuse_private_country
 
 SETTING_FILE = Path(__file__).parent / "config" / "open_markets.json"
 
@@ -99,6 +100,7 @@ def create_in_open_market(
 	purchase. `country_check` in the response carries the result.
 	"""
 	require_open_market(market)
+	refuse_private_country(billing_country)
 	if screening_gate is not None:
 		screening_gate.require_clear(screening_input, reference_doctype=doctype)
 	doc = frappe.get_doc({**values, "doctype": doctype}).insert()
