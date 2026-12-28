@@ -6,7 +6,7 @@
   right of its own there, so the service decides on every call which organization the person may see.
 - `OPERATIONS` is a fixed list. The request cannot name a path, a host or a person.
 - The replies are built again from an allow list. The service's own error text is not shown.
-- Site setting `identity_console_url`: HTTPS address of the service. Empty means the section is closed.
+- The address and the sign-in scope are in `console_address.py`. Sign-in must not import this file (0047).
 """
 
 import base64
@@ -14,13 +14,14 @@ import json
 import re
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import frappe
 from frappe import _
 
 from platform_core.identity import keycloak_session, login_accounts, site_settings
+from platform_core.identity.console_address import service_url
 from platform_core.identity.exceptions import (
 	IdentityConsoleConflict,
 	IdentityConsoleForbidden,
@@ -33,10 +34,7 @@ from platform_core.identity.exceptions import (
 from platform_core.identity.user_admin import require_manager
 from platform_core.shell.request_header import outbound_headers
 
-URL_KEY = "identity_console_url"
 AUDIENCE = "identity-console"
-# Optional client scope of the site's sign-in client. It adds only the audience above.
-SCOPE = "aud-identity-console"
 RATE_LIMIT = 60
 # operation: (HTTP method, path in the service, parameters)
 OPERATIONS = {
@@ -73,33 +71,6 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 _OPENER = build_opener(_NoRedirect())
-
-
-def service_url() -> str | None:
-	"""The checked root address of the service, or None. A broken value closes the section."""
-	root_url = frappe.conf.get(URL_KEY)
-	if not isinstance(root_url, str) or any(ord(char) <= 32 or ord(char) == 127 for char in root_url):
-		return None
-	try:
-		address = urlsplit(root_url)
-		_port = address.port
-	except ValueError:
-		return None
-	if (
-		address.scheme != "https"
-		or not address.hostname
-		or address.username is not None
-		or address.query
-		or address.fragment
-		or address.path not in ("", "/")
-	):
-		return None
-	return root_url.rstrip("/")
-
-
-def sign_in_scopes() -> tuple[str, ...]:
-	"""Extra sign-in scope. Only a site with the section asks for it: the realm must know the scope first."""
-	return (SCOPE,) if service_url() and not site_settings.other_issuer() else ()
 
 
 def _unavailable(operation: str, reason: str) -> IdentityServiceUnavailable:
