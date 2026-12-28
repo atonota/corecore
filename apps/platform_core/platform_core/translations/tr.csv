@@ -2368,3 +2368,5 @@ The configured public page source is not valid.,Yapılandırılan herkese açık
 "A specialist must run as the signed-in user, not a shared account.",Uzman ortak bir hesapla değil oturum açmış kullanıcıyla çalışmalıdır.,platform_core.ai
 The specialist tried to act as another user. The call was stopped.,Uzman başka bir kullanıcı olarak çalışmayı denedi. Çağrı durduruldu.,platform_core.ai
 Task {0} found no record.,{0} görevi kayıt bulamadı.,platform_core.ai
+"The DocType is not valid.","Kayıt türü geçerli değil.",
+"The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",
