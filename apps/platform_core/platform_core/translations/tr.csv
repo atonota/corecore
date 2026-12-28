@@ -2226,46 +2226,6 @@ Consent Status,Onay Durumu,PLT Age Consent Status
 Pending Guardian E-mail,Bekleyen Veli E-postası,PLT Age Consent Status
 Pending Verification Digest,Bekleyen Doğrulama Özeti,PLT Age Consent Status
 Verification Expires At (UTC),Doğrulama Bitiş Zamanı (UTC),PLT Age Consent Status
-Parental Consent Record,Veli Onayı Kaydı,PLT Age Consent Status
-Updated At (UTC),Güncellenme Zamanı (UTC),PLT Age Consent Status
-Age Class,Yaş Sınıfı,PLT Parental Consent
-Rule Source,Kural Kaynağı,PLT Parental Consent
-Guardian E-mail,Veli E-postası,PLT Parental Consent
-Verified Via,Doğrulama Yolu,PLT Parental Consent
-Approved At (UTC),Onaylanma Zamanı (UTC),PLT Parental Consent
-PLT Country Review,Ülke İncelemesi,
-Purchase Type,Satın Alma Türü,PLT Country Review
-Purchase,Satın Alma,PLT Country Review
-Billing Country,Fatura Ülkesi,PLT Country Review
-Card Country,Kart Ülkesi,PLT Country Review
-Usage Country,Kullanım Ülkesi,PLT Country Review
-Mismatched,Uyuşmayan,PLT Country Review
-Status,Durum,PLT Country Review
-Open,Açık,PLT Country Review
-Closed,Kapalı,PLT Country Review
-Ended On,Bitiş Zamanı,PLT Organization Membership
-"The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",Üyeliğin bittiği zaman. Bu alanı sistem yazar. Biten kaydın saklama süresi bu zamandan başlar (CC-P348).,PLT Organization Membership
-Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
-"The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",Saklama temizliğinin kaydı anonim yaptığı zaman. Bu alanı sistem yazar. Anonim kayıt değiştirilemez (CC-P348).,PLT Organization Membership
-An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
-The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
-No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention
-The identity service is not available. Try again later.,Kimlik hizmetine şu anda ulaşılamıyor. Daha sonra yeniden deneyin.,platform_core.identity
-Sign in again to open the identity section.,Kimlik bölümünü açmak için yeniden giriş yapın.,platform_core.identity
-You have no account in the identity service yet.,Kimlik hizmetinde henüz hesabınız yok.,platform_core.identity
-You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
-This record already exists.,Bu kayıt zaten var.,platform_core.identity
-The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
-Fill in every field.,Bütün alanları doldurun.,platform_core.identity
-The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
-Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
-"Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
-"User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
-Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
-Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
-Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
-Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
-Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
 PLT Activity Event,Etkinlik kaydı,
 PLT Age Consent Status,Yaş rıza durumu,
 PLT Commercial Consent,Ticari ileti onayı,
@@ -2310,3 +2270,43 @@ PLT Wall Clock Event,Duvar Saati Etkinliği,
 PLT Web Push Subscription,Tarayıcı anlık bildirim aboneliği,
 PLT Work Calendar,İş Takvimi,
 PLT Work Calendar Exception,İş Takvimi İstisna Günü,
+Parental Consent Record,Veli Onayı Kaydı,PLT Age Consent Status
+Updated At (UTC),Güncellenme Zamanı (UTC),PLT Age Consent Status
+Age Class,Yaş Sınıfı,PLT Parental Consent
+Rule Source,Kural Kaynağı,PLT Parental Consent
+Guardian E-mail,Veli E-postası,PLT Parental Consent
+Verified Via,Doğrulama Yolu,PLT Parental Consent
+Approved At (UTC),Onaylanma Zamanı (UTC),PLT Parental Consent
+PLT Country Review,Ülke İncelemesi,
+Purchase Type,Satın Alma Türü,PLT Country Review
+Purchase,Satın Alma,PLT Country Review
+Billing Country,Fatura Ülkesi,PLT Country Review
+Card Country,Kart Ülkesi,PLT Country Review
+Usage Country,Kullanım Ülkesi,PLT Country Review
+Mismatched,Uyuşmayan,PLT Country Review
+Status,Durum,PLT Country Review
+Open,Açık,PLT Country Review
+Closed,Kapalı,PLT Country Review
+Ended On,Bitiş Zamanı,PLT Organization Membership
+"The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",Üyeliğin bittiği zaman. Bu alanı sistem yazar. Biten kaydın saklama süresi bu zamandan başlar (CC-P348).,PLT Organization Membership
+Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
+"The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",Saklama temizliğinin kaydı anonim yaptığı zaman. Bu alanı sistem yazar. Anonim kayıt değiştirilemez (CC-P348).,PLT Organization Membership
+An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
+The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
+No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention
+The identity service is not available. Try again later.,Kimlik hizmetine şu anda ulaşılamıyor. Daha sonra yeniden deneyin.,platform_core.identity
+Sign in again to open the identity section.,Kimlik bölümünü açmak için yeniden giriş yapın.,platform_core.identity
+You have no account in the identity service yet.,Kimlik hizmetinde henüz hesabınız yok.,platform_core.identity
+You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
+This record already exists.,Bu kayıt zaten var.,platform_core.identity
+The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
+Fill in every field.,Bütün alanları doldurun.,platform_core.identity
+The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
+Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
+"Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
+Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
+Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
+Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
+Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
