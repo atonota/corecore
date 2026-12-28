@@ -329,7 +329,7 @@ class TestSessionCleanup(FrappeAPITestCase):
 		cleanup.assert_any_call(h.AYSE)
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assertEqual(h.session_count(h.AYSE), 0)
-		self.client.set_cookie("sid", frappe_sid)
+		self.client.set_cookie("sid", frappe_sid, domain=frappe.local.site)
 		self.assertEqual(h.logged_user(self.client), "Guest")
 
 	def test_idle_logout_closes_the_session_when_the_cache_cleanup_fails(self):
@@ -350,7 +350,7 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 401, response.data[:300])
 		self.assertEqual(response.json.get("exc_type"), "SessionExpired")
 		self.assertEqual(h.session_count(h.AYSE), 0)
-		self.client.set_cookie("sid", frappe_sid)
+		self.client.set_cookie("sid", frappe_sid, domain=frappe.local.site)
 		self.assertEqual(h.logged_user(self.client), "Guest")
 
 	def test_native_logout_closes_the_session_when_the_cache_cleanup_fails(self):
@@ -361,7 +361,7 @@ class TestSessionCleanup(FrappeAPITestCase):
 
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assertEqual(h.session_count(h.AYSE), 0)
-		self.client.set_cookie("sid", frappe_sid)
+		self.client.set_cookie("sid", frappe_sid, domain=frappe.local.site)
 		self.assertEqual(h.logged_user(self.client), "Guest")
 
 

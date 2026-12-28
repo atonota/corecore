@@ -192,7 +192,7 @@ class TestWebRules(FrappeAPITestCase):
 
 		path = "/platform_core.api.auth.setup_keycloak_login"
 		admin = h.new_client()
-		admin.set_cookie("sid", self.sid)
+		admin.set_cookie("sid", self.sid, domain=frappe.local.site)
 		setup = h.request(admin.post, "/api/method" + path, headers=h.csrf_headers(admin))
 		self.assertEqual(setup.status_code, 200)
 		check(path, "200", setup.json)
