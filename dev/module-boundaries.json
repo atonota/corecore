@@ -54,6 +54,7 @@
       "platform_core.identity",
       "platform_core.shell"
     ],
+    "erpnext_bridge.erpnext_bridge.doctype": [],
     "platform_core.privacy": [],
     "platform_core.sdk.doctype": [],
     "press_tr.press_billing.doctype": [],
