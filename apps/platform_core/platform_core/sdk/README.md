@@ -372,3 +372,41 @@ Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m
 Bazı adreslerde @ işaretinden önceki kısımda İngilizce dışı harf vardır. Bu adreslerde `smtputf8` alanı `True` olur. Bu adresler posta sunucusunun SMTPUTF8 desteğini ister.
 
 `smtp_mail_options` gönderimden önce sunucuyu denetler. Sunucu SMTPUTF8 desteklemiyorsa işlev `SmtpUtf8NotSupportedError` hatası verir. Gönderim bu hatayla durur.
+
+## Satış ve alış kayıtları
+
+Modül müşteri, tedarikçi, teklif, sipariş, fatura ve ödeme kaydını açık bir sözleşmeyle ister (CC-P379). Sözleşme `platform_core.sdk.business_documents` modülündedir. Çekirdek iş uygulamasını tanımaz. ERPNext bağlantısı ayrı `erpnext_bridge` uygulamasındadır.
+
+Modül hizmeti şöyle çağırır:
+
+```python
+from platform_core.sdk.business_documents import current_business_documents
+
+receipt = current_business_documents().create_draft(
+	"sales_invoice",
+	operation_key,
+	{"customer": "Demo AS", "items": [{"item_code": "SERVICE-001", "qty": "1", "rate": "100.00"}]},
+	module="sales_desk",
+)
+```
+
+- Kayıt türleri `customer`, `supplier`, `quotation`, `sales_order`, `purchase_order`, `sales_invoice`, `purchase_invoice` ve `payment` olur.
+- Her türün zorunlu ve seçimli alanları `KIND_FIELDS` içindedir. Sözleşme dışı alan reddedilir.
+- Tutar ve miktar metin olarak yazılır. Örneğin `"1250.50"` yazılır. Tarih ISO biçimindedir.
+- Her istek bir işlem anahtarı taşır. Anahtar küçük harfli bir UUID 4 değeridir. Modül anahtarı her kullanıcı işlemi için bir kez üretir.
+- Aynı anahtar ve aynı değerler yeniden gelirse ikinci kayıt açılmaz. İlk kaydın adı `replayed=True` ile döner.
+- Aynı anahtar başka değerlerle gelirse `OperationKeyReusedError` döner.
+- Kayıt yalnız taslak olarak açılır. Onay ve muhasebe kaydı iş uygulamasında kalır.
+- Kullanıcının oluşturma yetkisi yoksa kayıt açılmaz. Tekrarlanan istekte okuma yetkisi yeniden denetlenir.
+
+ERPNext kurulu değilse istek `BusinessBackendUnavailableError` ile reddedilir. Hatanın `reason` değeri `backend_not_installed` olur. HTTP durumu 503 olur. Site çalışmaya devam eder. Hizmet hazır mı diye `available` özelliğine bakılabilir.
+
+İş uygulaması bağlantısı kendi `hooks.py` dosyasına şu satırı yazar:
+
+```python
+business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
+```
+
+Bir sitede yalnız bir bağlantı kurulabilir. İki bağlantı varsa istek `backend_ambiguous` nedeniyle reddedilir. Sözleşmenin ayrıntısı `contracts/business-documents.md` dosyasındadır.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p379` şeklindedir.

@@ -1,0 +1,12 @@
+- term_tr: ERPNext köprü uygulaması
+  code: erpnext_bridge
+  scope: Frappe app
+  definition_tr: Bu uygulama modüllerin mali kayıt isteğini ERPNext taslağına çevirir.
+- term_tr: ERPNext köprü modülü
+  code: erpnext_bridge
+  scope: erpnext_bridge module
+  definition_tr: Bu modül işlem anahtarı kayıtlarını tutar.
+- term_tr: İşlem kaydı
+  code: erb_operation
+  doctype: ERB Operation
+  definition_tr: Bu kayıt bir işlem anahtarını açılan tek ERPNext belgesine bağlar.
