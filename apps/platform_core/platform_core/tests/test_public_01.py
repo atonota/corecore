@@ -1227,6 +1227,8 @@ class TestPublicHtmlSanitizer(Public01Case):
 			("css", "background:u\\72l(https://tracker.example.test/p.gif)"),
 			("background", "u\\72l(https://tracker.example.test/p.gif)"),
 			("note", "background:url&lpar;https://tracker.example.test/p.gif)"),
+			("primary_action", "//phish.example.test/a b"), ("note", "/private/backups/a.sql"),
+			("background", "/files/a.png url(https://tracker.example.test/p.gif)"),
 			("note", "/private&#47;files/board.pdf"), ("note", "/private%26%2347%3Bfiles/board.pdf"),
 			("srcset", "/files/a.png 1x, //tracker.example.test/b.png 2x"),
 			("heroSrcSet", "/files/a.png 1x, /%70rivate/files/b.png 2x"), ("apiToken", "synthetic"),
@@ -1238,8 +1240,23 @@ class TestPublicHtmlSanitizer(Public01Case):
 			"link": "mailto:sales@example.test", "ctaUrl": "/sign-in", "moreLink": "#pricing",
 			"heroImage": "/files/a.png", "srcset": "/files/a.png 1x, https://cdn.example.test/b.png 2x",
 			"css": "color: red", "css_class": "wide", "note": "Price: 5 / 6 & more",
+			"subtitle": "Enter your site URL (for example acme.example)", "help": "Paste the URL(s) here",
+			"heading": "Facial expression (beta)", "title": "Private/public cloud",
+			"background": "/files/hero-image.png",
 		}
 		self.assertEqual(self.public_page_mod.sanitize_block_properties(kept), kept)
+
+	def test_ordinary_text_is_not_taken_for_an_entity_or_template(self) -> None:
+		from platform_core.shell import public_html
+
+		for title in ("Terms&notices", "Fish & Chips", "R&D", "A < B"):
+			with self.subTest(title=title):
+				self.assertEqual(public_html.plain_public_text(title), title)
+		self.assertEqual(public_html.plain_public_text("Fish &amp; Chips"), "Fish & Chips")
+		self.assertFalse(public_html.holds_template_code("<style>@media print{#nav{display:none}}</style>"))
+		for source in ("{{ a }}", "{% if a %}", "{# note #}", "{#\nnote\n#}", "<!-- jinja -->"):
+			with self.subTest(source=source):
+				self.assertTrue(public_html.holds_template_code(source))
 
 	@requires_real_nh3
 	def test_data_attributes_carry_no_script_or_private_file(self) -> None:

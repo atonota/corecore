@@ -81,9 +81,13 @@ WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 LINK_NAMES = frozenset({"href", "link", "src", "uri", "url"})
 STYLE_NAMES = frozenset({"background", "css", "style", "styles"})
 # A whole value that starts like an absolute address is one, whatever its name is.
-ABSOLUTE_ADDRESS = re.compile(r"(?:[a-z][a-z0-9+.-]*:)?[/\\]{2}\S*", re.IGNORECASE)
-STYLE_REQUEST = re.compile(r"(?:\burl|\bimage-set|\bexpression)\s*\(|@import", re.IGNORECASE)
-TEMPLATE_MARKERS = ("{{", "{%", "{#", "<!-- jinja -->")
+ABSOLUTE_ADDRESS = re.compile(r"[a-z][a-z0-9+.-]*:[/\\]{2}\S*|[/\\]{2}\S.*", re.IGNORECASE | re.DOTALL)
+SITE_FILE = re.compile(r"/[^\s\"'()<>;\\/][^\s\"'()<>;\\]*")
+# CSS allows no space before the bracket, so "site URL (example)" and "URL(s)" are ordinary text.
+STYLE_REQUEST = re.compile(r"\burl\((?!s\))|\b(?:image-set|expression)\(|@import", re.IGNORECASE)
+# A Jinja comment needs its end: minified CSS such as `print{#nav{...}}` also has `{#`.
+TEMPLATE_CODE = re.compile(r"\{\{|\{%|\{#.*?#\}|<!-- jinja -->", re.DOTALL)
+ENTITY = re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)
 
 
 def _decode(text: str, step: Callable[[str], str]) -> str | None:
@@ -140,10 +144,16 @@ def snake_name(name: str) -> str:
 def is_safe_named_value(name: str, text: str) -> bool:
 	"""Check a block property or `data-*` value that a client may use as an address or a style."""
 	decoded = _decode(text, html.unescape)
-	if decoded is None or has_script_scheme(decoded) or points_to_private_file(decoded):
+	address = _decode_address(text)
+	if decoded is None or address is None or has_script_scheme(decoded) or _names_private_file(address):
+		return False
+	# "Private/public cloud" is a title. A value that starts like a path is an address.
+	if address.lstrip().startswith(("/", ".")) and points_to_private_file(decoded):
 		return False
 	last_word = snake_name(name).rsplit("_", 1)[-1]
-	if STYLE_REQUEST.search(decoded) or (last_word in STYLE_NAMES and UNSAFE_STYLE_TEXT.search(decoded)):
+	if STYLE_REQUEST.search(decoded):
+		return False
+	if last_word in STYLE_NAMES and UNSAFE_STYLE_TEXT.search(decoded) and not SITE_FILE.fullmatch(decoded):
 		return False
 	if last_word == "srcset":
 		return all(safe_link(candidate.split()[0]) is not None for candidate in decoded.split(",") if candidate.strip())
@@ -154,7 +164,7 @@ def is_safe_named_value(name: str, text: str) -> bool:
 
 def holds_template_code(text: str) -> bool:
 	"""Return True when `text` has a marker of Jinja source code."""
-	return any(marker in text for marker in TEMPLATE_MARKERS)
+	return bool(TEMPLATE_CODE.search(text))
 
 
 def safe_link(raw_address: str) -> str | None:
@@ -223,7 +233,8 @@ def sanitize_public_text(raw_text: str) -> str:
 
 
 def _strip_markup(text: str) -> str:
-	decoded = html.unescape(text)
+	# Only entities that end with `;`: `Terms&notices` is a title and has no entity.
+	decoded = ENTITY.sub(lambda entity: html.unescape(entity[0]), text)
 	if not MARKUP_START.search(decoded):
 		return decoded
 	return html.unescape(nh3.clean(decoded, tags=set(), clean_content_tags={"script", "style"}))
