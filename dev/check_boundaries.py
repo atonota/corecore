@@ -5,7 +5,23 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 from pathlib import Path
+
+# Frappe document events a domain may publish to other modules.
+DOC_EVENTS = {
+    "after_insert",
+    "on_update",
+    "on_submit",
+    "on_cancel",
+    "on_trash",
+    "after_delete",
+    "on_update_after_submit",
+    "on_change",
+    "after_rename",
+}
+REST_COMMAND = re.compile(r"^(POST|PUT|PATCH|DELETE) /api/resource/([^/]+)(/.*)?$")
+FIELD_CALLS = {"create_custom_fields", "create_custom_field", "make_property_setter"}
 
 
 def matches(name: str, prefix: str) -> bool:
@@ -45,6 +61,82 @@ def dotted(node: ast.AST) -> str:
     return ""
 
 
+def public_name(name: str, target: str, policy: dict) -> bool:
+    """True when `name` is a declared public path of `target` or a public function in one."""
+    public = policy.get("public_paths", {}).get(target, [])
+    return name in public or (
+        name.rpartition(".")[0] in public and not name.rsplit(".", 1)[-1].startswith("_")
+    )
+
+
+def domain_errors(policy: dict, doctypes: dict) -> list[str]:
+    """Check the business domains: one writer per record type, open commands and events.
+
+    `doctypes` maps a record type found in the repository to the module that owns its path.
+    """
+    errors, claimed = [], {}
+    modules, upstream = policy["modules"], set(policy.get("upstream_writers", []))
+    for name, domain in sorted(policy.get("domains", {}).items()):
+        writer = domain.get("writer")
+        names = domain.get("doctypes", [])
+
+        def fail(message: str, domain_name: str = name) -> None:
+            errors.append(f"dev/module-boundaries.json:1 DOMAIN {domain_name} {message}")
+
+        if not str(domain.get("term", "")).strip():
+            fail("needs a business term")
+        if writer not in modules and writer not in upstream:
+            fail(f"writer {writer} is neither a module nor an upstream writer")
+        for adapter in domain.get("erasure_adapters", []):
+            if adapter not in modules:
+                fail(f"erasure adapter {adapter} is not a module")
+        for doctype in names:
+            claimed.setdefault(doctype, []).append(name)
+            found = doctypes.get(doctype)
+            if found and found != writer:
+                errors.append(
+                    f"dev/module-boundaries.json:1 OWNER {doctype} is written by {writer} "
+                    f"in domain {name} but its record type belongs to {found}"
+                )
+        for command in domain.get("commands", []):
+            rest = REST_COMMAND.match(command)
+            if rest:
+                if rest.group(2) not in names:
+                    fail(f"command {command} targets a record type outside the domain")
+            elif writer in upstream:
+                if not command.startswith(writer + "."):
+                    fail(f"command {command} is not an API of {writer}")
+            elif owner(command, policy) != writer or not public_name(command, writer, policy):
+                fail(f"command {command} is not a declared public function of {writer}")
+        for event in domain.get("events", []):
+            doctype, _, hook = event.rpartition(".")
+            if doctype not in names or hook not in DOC_EVENTS:
+                fail(f"event {event} must be '<own record type>.<document event>'")
+    for doctype, owners in sorted(claimed.items()):
+        if len(owners) > 1:
+            errors.append(
+                f"dev/module-boundaries.json:1 OWNER {doctype} has conflicting writers in domains "
+                + ", ".join(owners)
+            )
+    return errors
+
+
+def custom_field_targets(document: object) -> list[str]:
+    """Record types that a Custom Field or Property Setter JSON file changes."""
+    rows = document if isinstance(document, list) else []
+    if isinstance(document, dict):
+        rows = [*document.get("custom_fields", []), *document.get("property_setters", [])]
+        if document.get("doctype") in {"Custom Field", "Property Setter"}:
+            rows.append(document)
+    return [
+        row["dt"]
+        for row in rows
+        if isinstance(row, dict)
+        and isinstance(row.get("dt"), str)
+        and (row.get("doctype") in {None, "Custom Field", "Property Setter"})
+    ]
+
+
 def literal(node: ast.AST | None) -> str | None:
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
@@ -65,6 +157,8 @@ class SourceCheck(ast.NodeVisitor):
         self.source = owner(self.module, policy)
         self.package = self.module if path.name == "__init__.py" else self.module.rpartition(".")[0]
         self.doctypes, self.graph = doctypes, graph
+        self.domains = domain_records(policy)
+        self.test_code = "tests" in path.parts or path.name.startswith("test_")
         self.aliases: dict[str, str] = {}
         self.documents: dict[str, str] = {}
         self.errors: list[str] = []
@@ -170,7 +264,22 @@ class SourceCheck(ast.NodeVisitor):
             self.module if self.module in self.policy.get("scoped_imports", {}) else None
         )
         if target and caller and target != self.source:
+            if self.source in self.domains.get(doctype, {}).get("erasure_adapters", []):
+                return
+            # Test fixtures stand in for the upstream app, for example a Company for a test site.
+            if target in self.policy.get("upstream_writers", []) and self.test_code:
+                return
             self.error(node, "WRITE", f"{caller} cannot write {doctype} owned by {target}")
+
+    def foreign_fields(self, node: ast.AST, doctype: str | None) -> None:
+        domain = self.domains.get(doctype)
+        if domain and domain["writer"] != self.source:
+            self.error(
+                node,
+                "FIELD",
+                f"{self.source or self.module} cannot add fields to {doctype} owned by "
+                f"domain {domain['name']}; keep them in its own record type",
+            )
 
     def visit_Call(self, node: ast.Call) -> None:
         name = self.resolve(node.func)
@@ -202,6 +311,12 @@ class SourceCheck(ast.NodeVisitor):
             "cancel",
         }:
             self.foreign_write(node, self.document_type(node.func.value))
+        short = name.rsplit(".", 1)[-1]
+        if short == "create_custom_fields" and node.args and isinstance(node.args[0], ast.Dict):
+            for key in node.args[0].keys:
+                self.foreign_fields(node, literal(key))
+        elif short in FIELD_CALLS:
+            self.foreign_fields(node, doctype_arg(node))
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
@@ -218,6 +333,15 @@ class SourceCheck(ast.NodeVisitor):
         if self.module in self.policy.get("scoped_imports", {}):
             self.dependency(self.resolve(node), node)
         self.generic_visit(node)
+
+
+def domain_records(policy: dict) -> dict:
+    """Map each domain record type to its domain name, writer and erasure adapters."""
+    return {
+        doctype: {"name": name, **domain}
+        for name, domain in policy.get("domains", {}).items()
+        for doctype in domain.get("doctypes", [])
+    }
 
 
 def cycles(graph: dict) -> list[str]:
@@ -257,15 +381,34 @@ def check(root: Path, policy: dict) -> list[str]:
                     for part in p.relative_to(directory).parts
                 )
             )
+    records = domain_records(policy)
     for path in sorted(paths):
-        if path.suffix == ".json" and "doctype" in path.parts:
-            try:
-                data = json.loads(path.read_text())
-                module = owner(source_name(path, root), policy)
-                if isinstance(data, dict) and data.get("name") and module:
-                    doctypes[data["name"]] = module
-            except (ValueError, OSError) as exc:
-                errors.append(f"{path.relative_to(root)}:1 JSON {exc}")
+        if path.suffix != ".json" or not {"doctype", "custom", "fixtures"} & set(path.parts):
+            continue
+        try:
+            data = json.loads(path.read_text())
+        except (ValueError, OSError) as exc:
+            errors.append(f"{path.relative_to(root)}:1 JSON {exc}")
+            continue
+        module = owner(source_name(path, root), policy)
+        if "doctype" in path.parts and isinstance(data, dict) and data.get("name"):
+            if module:
+                doctypes[data["name"]] = module
+            elif data.get("doctype") == "DocType":
+                errors.append(
+                    f"{path.relative_to(root)}:1 UNOWNED {data['name']} has no owner module "
+                    "in module-boundaries.json"
+                )
+        for target in custom_field_targets(data):
+            domain = records.get(target)
+            if domain and domain["writer"] != module:
+                errors.append(
+                    f"{path.relative_to(root)}:1 FIELD {module or source_name(path, root)} cannot add "
+                    f"fields to {target} owned by domain {domain['name']}"
+                )
+    errors.extend(domain_errors(policy, doctypes))
+    for doctype, domain in records.items():
+        doctypes.setdefault(doctype, domain["writer"])
     for path in sorted(paths):
         if path.suffix != ".py":
             continue

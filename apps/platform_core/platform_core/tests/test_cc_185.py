@@ -46,6 +46,9 @@ class LocalFrappe:
 	def connect(self):
 		self.events.append(("connect", self.local.site))
 
+	def set_user(self, user):
+		self.local.session = SimpleNamespace(user=user)
+
 	def destroy(self):
 		self.events.append(("destroy", getattr(self.local, "site", None)))
 		self.local = SimpleNamespace()
