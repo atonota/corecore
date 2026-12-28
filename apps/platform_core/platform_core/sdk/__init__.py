@@ -10,6 +10,11 @@ from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, graph
 
 from platform_core.sdk.person_name import PersonName as PersonName
 
+# CC-P406: the SDK carries its own version, separate from the platform_core package version.
+# A module states the SDK range it supports in `[tool.platform_core] sdk` of its `pyproject.toml`.
+# Raise the major number when a module written for the old SDK can break.
+SDK_VERSION = "1.0.0"
+
 @dataclass(frozen=True, slots=True)
 class Extension:
 	app: str
