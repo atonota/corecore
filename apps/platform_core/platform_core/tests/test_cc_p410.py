@@ -23,6 +23,7 @@ import sys
 import types
 import unittest
 from datetime import datetime, timedelta
+from operator import eq, ge, gt, le, lt
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -78,6 +79,7 @@ class TrialSite:
 		}
 		self.records: dict[tuple[str, str], dict] = {}
 		self.actions: list[dict] = []
+		self.opened_records = 0
 		# Records that the record rules hide from a user, as (user, doctype, name).
 		self.hidden: set[tuple[str, str, str]] = set()
 		self.frappe = self._build_frappe()
@@ -95,7 +97,7 @@ class TrialSite:
 		self.records[(doctype, name)] = {"doctype": doctype, "name": name, "owner": requester, "workflow_state": state}
 		self.actions.append(
 			{
-				"name": f"wa-{len(self.actions) + 1}",
+				"name": f"wa-{len(self.actions) + 1:05d}",
 				"reference_doctype": doctype,
 				"reference_name": name,
 				"workflow_state": state,
@@ -131,21 +133,33 @@ class TrialSite:
 		def get_roles(user=None):
 			return sorted(site.roles.get(user or frappe.session.user, set()))
 
-		def get_all(doctype, filters=None, fields=None, order_by=None, start=0, page_length=None, distinct=False):
+		def matches(row, condition):
+			field, operator, expected = condition
+			if operator == "in":
+				return row[field] in expected
+			if field == "creation" and isinstance(expected, str):
+				expected = datetime.fromisoformat(expected)
+			comparisons = {"=": eq, "<": lt, "<=": le, ">": gt, ">=": ge}
+			if operator not in comparisons:
+				raise AssertionError(f"Unexpected operator {operator}.")
+			return comparisons[operator](row[field], expected)
+
+		def get_all(
+			doctype, filters=None, fields=None, order_by=None, start=0, page_length=None, distinct=False, or_filters=None
+		):
 			if doctype != WORKFLOW_ACTION:
 				raise AssertionError(f"Unexpected DocType {doctype}.")
 			rows = list(site.actions)
 			for condition in filters or []:
 				if len(condition) == 3:
-					field, operator, expected = condition
-					if operator != "=":
-						raise AssertionError(f"Unexpected operator {operator}.")
-					rows = [row for row in rows if row[field] == expected]
+					rows = [row for row in rows if matches(row, condition)]
 				else:
 					child, field, operator, role_names = condition
 					if (child, field, operator) != (PERMITTED_ROLE, "role", "in"):
 						raise AssertionError(f"Unexpected child filter {condition}.")
 					rows = [row for row in rows if set(row["permitted_roles"]) & set(role_names)]
+			if or_filters:
+				rows = [row for row in rows if any(matches(row, condition) for condition in or_filters)]
 			if order_by != "creation asc, name asc":
 				raise AssertionError(f"Unexpected order {order_by}.")
 			rows.sort(key=lambda row: (row["creation"], row["name"]))
@@ -153,6 +167,7 @@ class TrialSite:
 			return [frappe._dict({field: row[field] for field in fields}) for row in rows]
 
 		def get_doc(doctype, name):
+			site.opened_records += 1
 			record = site.records.get((doctype, name))
 			if record is None:
 				raise _DoesNotExistError(name)
@@ -334,6 +349,68 @@ class TestCCP410BRoleLoss(ApprovalCase):
 		self.site.workflows[LEAVE] = []
 
 		self.assertEqual(self.pending(self.APPROVER)["approvals"], [])
+
+
+class TestBoundedScan(ApprovalCase):
+	"""Security finding M5: one request checks a bounded number of open rows."""
+
+	def _add_requests(self, count: int, *, readable: bool) -> None:
+		for _ in range(count):
+			name = f"SLR-{len(self.site.actions) + 1:04d}"
+			self.site.request(LEAVE, name, self.LEAVE_REQUESTER, "Waiting Manager", 1, [LEAVE_ROLE])
+			if not readable:
+				self.site.hidden.add((self.APPROVER, LEAVE, name))
+
+	def _walk(self, **arguments) -> list[str]:
+		names, cursor = [], None
+		for _ in range(50):
+			page = self.pending(self.APPROVER, cursor=cursor, **arguments)
+			names += [approval["reference_name"] for approval in page["approvals"]]
+			self.assertEqual(page["has_more"], page["next_cursor"] is not None)
+			cursor = page["next_cursor"]
+			if cursor is None:
+				return names
+		self.fail("The cursor did not reach the end.")
+
+	def test_rows_the_user_cannot_approve_do_not_make_one_request_unbounded(self):
+		limit = self.endpoint.MAX_SCANNED_ROWS
+		self._add_requests(2 * limit, readable=False)
+		self._add_requests(1, readable=True)
+
+		page = self.pending(self.APPROVER)
+
+		self.assertLessEqual(self.site.opened_records, limit)
+		self.assertEqual(page["approvals"], [])
+		self.assertTrue(page["has_more"])
+		self.assertEqual(self._walk(), [f"SLR-{2 * limit + 1:04d}"])
+
+	def test_cursor_pages_hold_every_item_once(self):
+		self._add_requests(7, readable=True)
+		expected = [f"SLR-{number:04d}" for number in range(1, 8)]
+		self.assertEqual(self._walk(page_length=3), expected)
+		# A second open row of a listed record does not list the record again.
+		self.site.request(LEAVE, "SLR-0001", self.LEAVE_REQUESTER, "Waiting Manager", 0, [LEAVE_ROLE])
+		self.assertEqual(self._walk(page_length=3), expected)
+
+	def test_cursor_does_not_skip_items_after_an_approval(self):
+		self._add_requests(4, readable=True)
+		first = self.pending(self.APPROVER, page_length=2)
+		self.site.actions[0]["status"] = "Completed"
+		second = self.pending(self.APPROVER, page_length=2, cursor=first["next_cursor"])
+		self.assertEqual([approval["reference_name"] for approval in second["approvals"]], ["SLR-0003", "SLR-0004"])
+
+	def test_start_continues_through_the_cursor(self):
+		limit = self.endpoint.MAX_SCANNED_ROWS
+		self._add_requests(limit + 5, readable=True)
+		self.assertEqual(self._walk(start=limit + 2), [f"SLR-{limit + number:04d}" for number in (3, 4, 5)])
+
+	def test_a_cursor_gives_no_right_and_a_broken_one_is_refused(self):
+		self._add_requests(2, readable=True)
+		cursor = self.pending(self.APPROVER, page_length=1)["next_cursor"]
+		self.assertEqual(self.pending(self.BUYER, cursor=cursor)["approvals"], [])
+		for broken in ("x", "!!", cursor[:-6], "W10", 5, "A" * 5000, "WyJ4IiwieSIsMF0"):
+			with self.subTest(cursor=str(broken)[:20]), self.assertRaises(_ValidationError):
+				self.pending(self.APPROVER, cursor=broken)
 
 
 if __name__ == "__main__":

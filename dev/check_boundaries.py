@@ -128,12 +128,13 @@ def custom_field_targets(document: object) -> list[str]:
         rows = [*document.get("custom_fields", []), *document.get("property_setters", [])]
         if document.get("doctype") in {"Custom Field", "Property Setter"}:
             rows.append(document)
+    # A Custom Field names its record type in `dt`, a Property Setter in `doc_type`.
     return [
-        row["dt"]
+        row[key]
         for row in rows
-        if isinstance(row, dict)
-        and isinstance(row.get("dt"), str)
-        and (row.get("doctype") in {None, "Custom Field", "Property Setter"})
+        if isinstance(row, dict) and row.get("doctype") in {None, "Custom Field", "Property Setter"}
+        for key in ("dt", "doc_type")
+        if isinstance(row.get(key), str)
     ]
 
 

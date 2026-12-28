@@ -35,13 +35,20 @@ import secrets
 import sys
 import types
 import unittest
+from dataclasses import replace
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
 APP_ROOT = PACKAGE.parent
+if str(APP_ROOT) not in sys.path:
+	sys.path.insert(0, str(APP_ROOT))
+
+from platform_core.tests.nh3_stand_in import missing_nh3_modules, requires_real_nh3
+
 REPO_ROOT = PACKAGE.parents[2]
 SHELL_CONTRACT = REPO_ROOT / "contracts" / "platform_core-shell.openapi.yaml"
 SCHEMA_SNAPSHOT = PACKAGE / "tests" / "shell_contract_components.json"
@@ -169,7 +176,7 @@ class Public01CompanySite:
 			self.metas["Web Page"] = self._meta_fields(
 				("route", "Data"), ("title", "Data"), ("language", "Data"), ("published", "Check"),
 				("start_date", "Datetime"), ("end_date", "Datetime"), ("is_private", "Check"),
-				("login_required", "Check"), ("content_type", "Select"), ("page_building_blocks", "Table"),
+				("login_required", "Check"), ("dynamic_template", "Check"), ("content_type", "Select"), ("page_blocks", "Table"),
 				("main_section", "Text Editor"), ("main_section_html", "HTML"),
 				("main_section_md", "Markdown Editor"), ("meta_title", "Data"),
 				("meta_description", "Small Text"), ("meta_image", "Attach Image"),
@@ -179,9 +186,10 @@ class Public01CompanySite:
 			self.records.setdefault("Builder Page", {})
 			self.metas["Builder Page"] = self._meta_fields(
 				("route", "Data"), ("page_title", "Data"), ("language", "Data"), ("published", "Check"),
-				("is_private", "Check"), ("blocks", "Code"), ("draft_blocks", "Code"),
+				("is_private", "Check"), ("authenticated_access", "Check"), ("blocks", "Code"), ("draft_blocks", "Code"),
 				("meta_title", "Data"), ("meta_description", "Small Text"), ("meta_image", "Attach Image"),
-				("client_scripts", "Table"), ("webhook_secret", "Password"),
+				("client_scripts", "Table"), ("page_data_script", "Code"), ("body_html", "Code"),
+				("webhook_secret", "Password"),
 			)
 
 	@staticmethod
@@ -248,7 +256,7 @@ class Public01CompanySite:
 				for k, expected in filters.items()
 			):
 				continue
-			matched.append({fname: row.get(fname) for fname in fields} if isinstance(fields, list | tuple) and fields != ["*"] else dict(row))
+			matched.append({fname: row.get(fname) for fname in fields} if isinstance(fields, list | tuple) and fields != ["*"] else {k: v for k, v in row.items() if k != "page_blocks"})
 		return matched[:limit] if isinstance(limit, int) and limit > 0 else matched
 
 	def get_value(self, doctype: str, filters, fieldname, as_dict: bool = False):
@@ -334,6 +342,20 @@ def build_external_catalog_provider() -> ExternalCatalogHookProviderStandIn:
 	return ExternalCatalogHookProviderStandIn()
 
 
+class UnsafeCatalogHookProviderStandIn(ExternalCatalogHookProviderStandIn):
+	"""An installed provider that returns raw HTML."""
+
+	def resolve_page(self, **query):
+		page = super().resolve_page(**query)
+		block = replace(page.blocks[0], values={"heading": "<img src=x onerror=alert(1)>"})
+		return replace(page, html="<h2>Vitrin</h2><svg/onload=alert(1)>", blocks=(block,))
+
+
+def build_unsafe_catalog_provider() -> UnsafeCatalogHookProviderStandIn:
+	"""Factory referenced by `public_page_providers` in the sanitizer tests."""
+	return UnsafeCatalogHookProviderStandIn()
+
+
 def _make_module(mod_name: str, *, is_pkg: bool = False, **attributes: object) -> types.ModuleType:
 	mod = types.ModuleType(mod_name)
 	if is_pkg:
@@ -393,6 +415,7 @@ def _stand_in_modules(runtime: Public01RuntimeHarness) -> dict[str, types.Module
 			md_to_html=lambda md_text: f"<p>{html.escape(str(md_text or ''))}</p>",
 			orjson_dumps=lambda payload, **_kw: json.dumps(payload).encode("utf-8"),
 		),
+		"frappe.utils.password": _make_module("frappe.utils.password", get_encryption_key=lambda: "synthetic-key"),
 		"frappe.utils.response": _make_module("frappe.utils.response", json_handler=str, make_logs=noop),
 		"frappe.utils.synchronization": _make_module(
 			"frappe.utils.synchronization", filelock=lambda *_a, **_k: passthrough_decorator()
@@ -455,6 +478,7 @@ def _stand_in_modules(runtime: Public01RuntimeHarness) -> dict[str, types.Module
 		"redis": _make_module("redis", is_pkg=True),
 		"redis.exceptions": _make_module("redis.exceptions", ConnectionError=ConnectionError, TimeoutError=TimeoutError),
 		"platform_core.api": api_pkg,
+		**missing_nh3_modules(),
 	}
 	if importlib.util.find_spec("requests") is None:
 		modules["requests"] = _make_module("requests", RequestException=OSError, Response=object, Session=object)
@@ -602,8 +626,8 @@ class Public01RuntimeHarness:
 		self.local.message_log, self.local.error_log, self.local.debug_log = [], [], []
 
 
-class TestPublic01PublicationContract(unittest.TestCase):
-	"""Acceptance A/B, single-source isolation, company/role/IDPass auth, AI contract & model outage."""
+class Public01Case(unittest.TestCase):
+	"""Two isolated companies with published, draft, private and scheduled pages."""
 
 	def setUp(self) -> None:
 		if str(APP_ROOT) not in sys.path:
@@ -620,7 +644,7 @@ class TestPublic01PublicationContract(unittest.TestCase):
 		self.harness.alpha.put_record(
 			"Web Page", "WP-PUBLIC-01-CLOUD-TR", route="solutions/cloud", title="Bulut Cozumleri",
 			language="tr", published=1, content_type="Page Builder",
-			page_building_blocks=[
+			page_blocks=[
 				{
 					"name": "BLK-HERO-TR", "web_template": "Hero", "hide_block": 0,
 					"web_template_values": json.dumps({
@@ -726,7 +750,7 @@ class TestPublic01PublicationContract(unittest.TestCase):
 
 		for mod_name in (
 			"platform_core.locale_chain", "platform_core.site_guard", "platform_core.shell.http",
-			"platform_core.shell.request_policy", "platform_core.shell.public_page",
+			"platform_core.shell.request_policy", "platform_core.shell.public_html", "platform_core.shell.public_page",
 			"platform_core.shell.public_page_ai_tools", "platform_core.shell.api", "platform_core.api.shell",
 		):
 			sys.modules.pop(mod_name, None)
@@ -763,6 +787,10 @@ class TestPublic01PublicationContract(unittest.TestCase):
 			path="/api/method/platform_core.api.shell.get_public_page_source", query=extra_query,
 		)
 		return inspect.unwrap(self.shell_http_api.get_public_page_source)(), dict(self.harness.local.response_headers)
+
+
+class TestPublic01PublicationContract(Public01Case):
+	"""Acceptance A/B, single-source isolation, company/role/IDPass auth, AI contract & model outage."""
 
 	def test_public_01_a_returns_only_published_page_for_matching_company_language_and_selected_source(self) -> None:
 		"""PUBLIC-01-A: returns only published, permitted fields of the right company, language & single source."""
@@ -980,6 +1008,272 @@ class TestPublic01PublicationContract(unittest.TestCase):
 		self.assertEqual(hook_page["source"], "partner_catalog")
 		self.assertIn("Partner Katalog Vitrin", str(hook_page["html"]))
 		self.assertTrue(matches(hook_page, snapshot_schemas["PublicPage"], snapshot_schemas))
+
+
+class ExecutableMarkupScan(HTMLParser):
+	"""Reads HTML the way a page does and records whatever could run code or load a refused address."""
+
+	ACTIVE_TAGS = frozenset(
+		{"applet", "base", "button", "embed", "form", "frame", "iframe", "input", "link", "math", "meta", "object",
+		"script", "style", "svg", "template"}
+	)
+	ADDRESS_ATTRIBUTES = frozenset({"action", "background", "cite", "data", "formaction", "href", "poster", "src", "srcset"})
+
+	def __init__(self, markup: str) -> None:
+		super().__init__(convert_charrefs=True)
+		self.active: list[str] = []
+		self.addresses: list[str] = []
+		self.feed(markup)
+		self.close()
+
+	def handle_starttag(self, tag, attrs):
+		if tag in self.ACTIVE_TAGS:
+			self.active.append(tag)
+		for attribute, content in attrs:
+			if attribute.startswith("on"):
+				self.active.append(attribute)
+			if attribute == "style" and "url" in (content or "").lower():
+				self.active.append(f"style={content}")
+			if attribute in self.ADDRESS_ATTRIBUTES:
+				self.addresses.append(content or "")
+
+
+class TestPublicHtmlSanitizer(Public01Case):
+	"""Security findings H1, H2, H4, M4 and L4 on the published projection."""
+
+	SCRIPT_VECTORS = (
+		"<svg/onload=alert(1)>",
+		'<img src="x"onerror=alert(1)>',
+		"<scr<script>ipt>alert(1)</scr</script>ipt>",
+		"<img/src=x/onerror=alert(1)>",
+		"<math><mtext><style><img src=x onerror=alert(1)></style></mtext></math>",
+		"<svg><style><!--</style><img src=x onerror=alert(1)>--></svg>",
+		"<noscript><p title=\"</noscript><img src=x onerror=alert(1)>\"></noscript>",
+		'<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+		'<form action="https://phish.example.test"><input name="otp"><button>Go</button></form>',
+		"<img src=x onerror=alert(1) ",
+		'<p style="background:url(https://tracker.example.test/p.gif)">x</p>',
+		'<p style="background-image:url(data:image/svg+xml;base64,AAAA)">x</p>',
+		'<meta http-equiv="refresh" content="0;url=https://phish.example.test">',
+	)
+	REFUSED_ADDRESSES = (
+		"java&#115;cript:alert(1)",
+		"JaVaScRiPt:alert(1)",
+		"java&#9;script:alert(1)",
+		"&#1;javascript:alert(1)",
+		"javascript&colon;alert(1)",
+		"vbscript:msgbox(1)",
+		"data:text/html;base64,PHNjcmlwdD4=",
+		"http://plain.example.test/a",
+		"ftp://files.example.test/a",
+		"//other.example.test/a",
+		"/\\other.example.test/a",
+		"https://user@other.example.test/a",
+		"/private/files/board.pdf",
+		"/%70rivate/files/board.pdf",
+		"/%2570rivate/files/board.pdf",
+		"/files/../private/files/board.pdf",
+		"/private//files/board.pdf",
+		"private/files/board.pdf",
+		"https://alpha.public-01.example.test/private/files/board.pdf",
+		"/api/method/download_file?file_url=/private/files/board.pdf",
+	)
+	KEPT_ADDRESSES = (
+		"https://partner.example.test/a?b=1",
+		"/files/brochure.pdf",
+		"/private-cloud",
+		"contact",
+		"#pricing",
+		"mailto:sales@example.test",
+		"tel:+902120000000",
+	)
+
+	def assert_inert(self, markup: str) -> None:
+		self.assertEqual(ExecutableMarkupScan(markup).active, [], markup)
+
+	@requires_real_nh3
+	def test_h1_script_vectors_do_not_survive(self) -> None:
+		for vector in self.SCRIPT_VECTORS:
+			with self.subTest(vector=vector):
+				self.assert_inert(self.public_page_mod.sanitize_public_html(f"<p>Before</p>{vector}"))
+
+	@requires_real_nh3
+	def test_h1_only_allowed_addresses_survive(self) -> None:
+		for address in self.REFUSED_ADDRESSES:
+			for markup in (f'<a href="{address}">x</a>', f"<img src='{address}'>"):
+				with self.subTest(markup=markup):
+					cleaned = self.public_page_mod.sanitize_public_html(markup)
+					self.assertEqual(ExecutableMarkupScan(cleaned).addresses, [], cleaned)
+		for address in self.KEPT_ADDRESSES:
+			with self.subTest(address=address):
+				cleaned = self.public_page_mod.sanitize_public_html(f'<a href="{address}">x</a>')
+				self.assertEqual(ExecutableMarkupScan(cleaned).addresses, [address])
+
+	@requires_real_nh3
+	def test_h1_ordinary_content_survives(self) -> None:
+		markup = (
+			'<section class="hero" data-block="hero"><h2 id="pricing">Fiyat &amp; Paket</h2>'
+			'<img src="/files/a.png" alt="Bulut"><table><tbody><tr><td colspan="2">1 &lt; 2</td></tr></tbody></table>'
+			'<p style="text-align: center">Orta</p></section>'
+		)
+		cleaned = self.public_page_mod.sanitize_public_html(markup)
+		for fragment in (
+			'class="hero"', 'data-block="hero"', 'id="pricing"', "Fiyat &amp; Paket", 'src="/files/a.png"',
+			'alt="Bulut"', 'colspan="2"', "1 &lt; 2", "text-align", "Orta",
+		):
+			self.assertIn(fragment, cleaned)
+
+	@requires_real_nh3
+	def test_h1_private_file_text_and_encoded_block_addresses_are_dropped(self) -> None:
+		self.assertNotIn(
+			"private/files", self.public_page_mod.sanitize_public_html("<p>See /private/files/board.pdf now</p>")
+		)
+		projected = self.public_page_mod.sanitize_block_properties(
+			{
+				"link": "java\tscript:alert(1)", "cta_url": "/%70rivate/files/board.pdf",
+				"note": "/files/%2e%2e/private/files/board.pdf", "body": "<img src=x onerror=alert(1) ",
+				"size": "a < b",
+			}
+		)
+		self.assertEqual(set(projected), {"body", "size"})
+		self.assert_inert(str(projected["body"]))
+		self.assertEqual(projected["size"], "a < b")
+
+	def _publish_builder_page(self, route: str, **fields: object) -> None:
+		self.harness.beta.put_record(
+			"Builder Page", f"BP-{route}", route=route, page_title="Synthetic", language="en", published=1, **fields
+		)
+
+	@requires_real_nh3
+	def test_h2_builder_block_text_is_sanitized(self) -> None:
+		self._publish_builder_page(
+			"offers/h2",
+			blocks=json.dumps([{
+				"element": "p",
+				"innerHTML": "<b>Offer</b><img src=x onerror=alert(1)> /private/files/board.pdf",
+				"children": [{"element": "span", "text": "<svg/onload=alert(2)>"}],
+			}]),
+		)
+		_status, page, _headers = self._call_get_public_page(self.harness.beta, route="offers/h2", language="en")
+		text = str(page["blocks"][0]["values"]["text"])
+		self.assertIn("Offer", text)
+		self.assertNotIn("private/files", json.dumps(page))
+		for block in page["blocks"]:
+			self.assert_inert(str(block["values"].get("text", "")))
+		self.assert_inert(str(page["html"]))
+
+	@requires_real_nh3
+	def test_h2_hook_provider_output_is_sanitized(self) -> None:
+		self.harness.custom_hooks["public_page_providers"] = {
+			"partner_catalog": "platform_core.tests.test_public_01.build_unsafe_catalog_provider"
+		}
+		self.harness.alpha.selected_source = "partner_catalog"
+		_status, page, _headers = self._call_get_public_page(self.harness.alpha, route="catalog/welcome", language="tr")
+		self.assertIn("Vitrin", str(page["html"]))
+		self.assert_inert(str(page["html"]))
+		self.assert_inert(str(page["blocks"][0]["values"]["heading"]))
+
+	def test_h4_builder_page_for_signed_in_users_is_not_public(self) -> None:
+		# `authenticated_access` is the field name in frappe/builder builder_page.json.
+		self._publish_builder_page(
+			"members/area", authenticated_access=1, blocks=json.dumps([{"element": "p", "innerHTML": "Members"}])
+		)
+		missing = self._call_get_public_page(self.harness.beta, route="missing/route", language="en")
+		self.assertEqual(
+			self._call_get_public_page(self.harness.beta, route="members/area", language="en"), missing
+		)
+
+	def test_m4_template_pages_return_the_uniform_404(self) -> None:
+		missing = self._call_get_public_page(self.harness.alpha, route="missing/route", language="tr")
+		cases = {
+			"flag": {"content_type": "HTML", "main_section_html": "<p>{% set a = 1 %}</p>", "dynamic_template": 1},
+			"braces": {"content_type": "Rich Text", "main_section": "<p>{{ frappe.session.user }}</p>"},
+			"marker": {"content_type": "Markdown", "main_section_md": "<!-- jinja -->\n{% if a %}x{% endif %}"},
+		}
+		for label, fields in cases.items():
+			with self.subTest(case=label):
+				self.harness.alpha.put_record(
+					"Web Page", f"WP-M4-{label}", route=f"dynamic/{label}", title="Dynamic", language="tr",
+					published=1, **fields,
+				)
+				self.assertEqual(
+					self._call_get_public_page(self.harness.alpha, route=f"dynamic/{label}", language="tr"), missing
+				)
+
+	def test_page_builder_page_ignores_a_template_left_in_the_unused_body(self) -> None:
+		# Frappe shows only `page_blocks` for this content type.
+		self.harness.alpha.put_record(
+			"Web Page", "WP-PB-STALE", route="solutions/stale", title="Stale", language="tr", published=1,
+			content_type="Page Builder", main_section="<p>{{ old }}</p>",
+			page_blocks=[{"name": "BLK-1", "web_template": "Hero", "web_template_values": '{"title": "Shown"}'}],
+		)
+		status, page, _headers = self._call_get_public_page(self.harness.alpha, route="solutions/stale", language="tr")
+		self.assertEqual(status, 200)
+		self.assertIn("Shown", str(page["html"]))
+		self.assertNotIn("old", json.dumps(page))
+
+	def test_builder_template_pages_return_the_uniform_404(self) -> None:
+		missing = self._call_get_public_page(self.harness.beta, route="missing/route", language="en")
+		cases = {
+			"braces": json.dumps([{"element": "p", "innerHTML": "{{ frappe.session.user }}"}]),
+			"statement": json.dumps([{"element": "div", "children": [{"element": "p", "text": "{% if a %}x{% endif %}"}]}]),
+			"comment": json.dumps([{"element": "p", "innerHTML": "{# internal note #}"}]),
+			"attribute": json.dumps([{"element": "a", "attributes": {"title": "{{ doc.title }}"}}]),
+			"escaped": '[{"element": "p", "innerHTML": "\\u007b\\u007b doc.title }}"}]',
+			"markup": "<p>{{ doc.title }}</p>",
+		}
+		for label, blocks in cases.items():
+			with self.subTest(case=label):
+				self._publish_builder_page(f"template/{label}", blocks=blocks)
+				self.assertEqual(
+					self._call_get_public_page(self.harness.beta, route=f"template/{label}", language="en"), missing
+				)
+
+	def test_only_listed_record_fields_reach_the_projection(self) -> None:
+		# Field names of frappe/builder `Builder Page` and Frappe 16 `Web Page` that hold code or internal data.
+		internal = (
+			"page_data_script", "body_html", "head_html", "draft_blocks", "client_scripts", "project_folder",
+			"context_script", "javascript", "css", "insert_code", "breadcrumbs", "owner", "a_future_field",
+		)
+		record = {"name": "BP-1", "page_title": "Shown", "blocks": "[]", **dict.fromkeys(internal, "internal-marker")}
+		self.assertEqual(
+			self.public_page_mod.strip_secret_document_fields(record),
+			{"name": "BP-1", "page_title": "Shown", "blocks": "[]"},
+		)
+		self._publish_builder_page(
+			"offers/fields", blocks=json.dumps([{"element": "p", "innerHTML": "Offer"}]),
+			**dict.fromkeys(internal, "internal-marker"),
+		)
+		status, page, _headers = self._call_get_public_page(self.harness.beta, route="offers/fields", language="en")
+		self.assertEqual(status, 200)
+		self.assertEqual(
+			set(page), {"source", "route", "language", "title", "html", "blocks", "seo", "published"}
+		)
+		self.assertNotIn("internal-marker", json.dumps(page))
+
+	def test_missing_page_changes_the_http_status_only_in_the_http_endpoint(self) -> None:
+		status, http_payload, _headers = self._call_get_public_page(self.harness.alpha, route="missing/route", language="tr")
+		self.assertEqual(status, 404)
+
+		self.harness.activate(self.harness.alpha, user=ALPHA_EDITOR, sid=self.alpha_editor_sid)
+		ai_payload = self.public_page_ai_tools.read_public_page(route="missing/route", language="tr")
+		self.assertEqual(ai_payload, http_payload)
+		self.assertNotIn("http_status_code", self.harness.response)
+
+	def test_l4_public_cache_header_is_only_for_guests_of_the_http_endpoint(self) -> None:
+		_status, _page, guest_headers = self._call_get_public_page(self.harness.alpha, route="about", language="tr")
+		self.assertEqual(guest_headers["Cache-Control"], "public, max-age=60, must-revalidate")
+
+		_status, _page, member_headers = self._call_get_public_page(
+			self.harness.alpha, route="about", language="tr", user=ALPHA_EDITOR, sid=self.alpha_editor_sid
+		)
+		self.assertEqual(member_headers["Cache-Control"], "private, no-store")
+		self.assertIn("Cookie", member_headers["Vary"])
+
+		self.harness.activate(self.harness.alpha, user=ALPHA_EDITOR, sid=self.alpha_editor_sid)
+		self.harness.local.response_headers["Cache-Control"] = "private, no-store"
+		self.public_page_ai_tools.read_public_page(route="about", language="tr")
+		self.assertEqual(self.harness.local.response_headers["Cache-Control"], "private, no-store")
 
 
 if __name__ == "__main__":

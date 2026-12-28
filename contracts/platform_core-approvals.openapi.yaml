@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Platform Core pending approvals API
-  version: 0.1.0
+  version: 0.2.0
   description: >-
     CC-P410 contract. Frappe Workflow opens one Workflow Action row when a
     record enters a step that waits for a role. This endpoint returns, from
@@ -27,17 +27,23 @@ paths:
       summary: One page of the records that the signed-in user can approve now
       description: >-
         Items come oldest request first. A page holds at most page_length
-        items. has_more is true when another page follows. The page is built
-        after the checks, so every item on it is approvable now. A caller
+        items. The page is built after the checks, so every item on it is
+        approvable now. One request checks at most 200 open rows. When rows
+        are left, has_more is true and next_cursor is set. Send next_cursor
+        as cursor to continue. A page may therefore hold fewer items than
+        page_length, or none, while has_more is true. To read the whole list,
+        follow next_cursor until it is null and do not add to start. A caller
         without a session receives 403. Start or page_length that is not a
-        whole number receives 417. Frappe gives the Workflow Action read
+        whole number, or a cursor that is not valid, receives 417. Frappe gives the Workflow Action read
         right to the Desk User role only, so a user without that right also
         receives 403.
       parameters:
         - name: start
           in: query
           required: false
-          description: Number of approvable items to skip. Negative values count as 0.
+          description: >-
+            Number of approvable items to skip on the first page. Negative
+            values count as 0. A request with a cursor does not use it.
           schema:
             type: integer
             minimum: 0
@@ -51,6 +57,16 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: >-
+            next_cursor of the previous page. The list continues after the
+            last checked row. The cursor gives no right. Every row is checked
+            for the signed-in user again.
+          schema:
+            type: string
+            maxLength: 512
       responses:
         '200':
           description: One page of pending approvals.
@@ -62,7 +78,7 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [approvals, start, page_length, has_more]
+                    required: [approvals, start, page_length, has_more, next_cursor]
                     properties:
                       approvals:
                         type: array
@@ -108,7 +124,7 @@ paths:
                       start:
                         type: integer
                         minimum: 0
-                        description: Number of items skipped.
+                        description: The start value of the request.
                       page_length:
                         type: integer
                         minimum: 1
@@ -116,10 +132,14 @@ paths:
                         description: Page size used.
                       has_more:
                         type: boolean
-                        description: True when another page follows.
+                        description: True when open rows are left to check. It is true exactly when next_cursor is set.
+                      next_cursor:
+                        type: [string, 'null']
+                        maxLength: 512
+                        description: Opaque cursor of the next page, or null at the end of the list.
         '403':
           description: No session, or no read right on Workflow Action.
         '417':
-          description: Start or page_length is not a whole number.
+          description: Start or page_length is not a whole number, or the cursor is not valid.
         '429':
           description: More than 120 requests of the user in 60 seconds.

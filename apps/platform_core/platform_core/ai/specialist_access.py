@@ -7,12 +7,14 @@
 - Every record and every company named in the arguments or in the output must be readable
   by the user. Otherwise the call is refused.
 - A record the user may not read is reported exactly like a record that does not exist.
-  The refusal never carries the record's name or any of its values.
+  The refusal never carries the record's name or any of its values. Frappe returns its
+  message log to the client too, so a refused call leaves no message there.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
 import frappe
@@ -36,12 +38,34 @@ def site_permission_checker(doctype: str, name: str, user: str) -> bool:
 
 	`frappe.has_permission` loads the document. A missing document raises
 	`DoesNotExistError`. It is turned into a refusal, so a missing and a forbidden record
-	give the same answer.
+	give the same answer. Messages are muted: Frappe prints one only for a missing record,
+	and the client would see the difference.
 	"""
+	previous = frappe.flags.mute_messages
+	frappe.flags.mute_messages = True
 	try:
 		return bool(frappe.has_permission(doctype, "read", doc=name, user=user))
-	except frappe.DoesNotExistError:
+	except (frappe.DoesNotExistError, frappe.PermissionError):
 		return False
+	finally:
+		frappe.flags.mute_messages = previous
+
+
+@contextmanager
+def _no_trace_on_failure() -> Iterator[None]:
+	"""Put Frappe's outgoing messages back to their earlier state when the block fails.
+
+	A copy is kept instead of a length, because Frappe may replace the log during the call.
+	`flags.error_message` names the refused record and is returned as `_error_message`.
+	"""
+	earlier_messages = list(frappe.local.message_log)
+	earlier_error = frappe.flags.error_message
+	try:
+		yield
+	except BaseException:
+		frappe.local.message_log = earlier_messages
+		frappe.flags.error_message = earlier_error
+		raise
 
 
 def _current_user() -> str | None:
@@ -88,22 +112,32 @@ class SpecialistAccessGuard:
 
 	def check_arguments(self, arguments: Any) -> None:
 		"""Refuse before the call when the arguments name a record or company the user cannot read."""
-		self._require_readable(arguments, self.acting_user())
+		with _no_trace_on_failure():
+			self._require_readable(arguments, self.acting_user())
+
+	def open_write(self, call: Callable[[], Any]) -> Any:
+		"""Open a write proposal. A preview that hits a hidden record is refused like a read."""
+		with _no_trace_on_failure():
+			try:
+				return call()
+			except (frappe.PermissionError, frappe.DoesNotExistError):
+				raise hidden_record() from None
 
 	def run(self, call: Callable[[], Any]) -> Any:
 		"""Run the specialist call as the acting user. Return its output only if the user may read it."""
 		user = self.acting_user()
-		try:
-			output = call()
-		except (frappe.PermissionError, frappe.DoesNotExistError):
+		with _no_trace_on_failure():
+			try:
+				output = call()
+			except (frappe.PermissionError, frappe.DoesNotExistError):
+				self._keep_user(user)
+				raise hidden_record() from None
+			except BaseException:
+				self._keep_user(user)
+				raise
 			self._keep_user(user)
-			raise hidden_record() from None
-		except BaseException:
-			self._keep_user(user)
-			raise
-		self._keep_user(user)
-		self._require_readable(output, user)
-		return output
+			self._require_readable(output, user)
+			return output
 
 	def _keep_user(self, user: str) -> None:
 		if self._user_reader() == user:

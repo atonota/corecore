@@ -611,7 +611,9 @@ class SpecialistOrchestrator:
 				from . import proposals
 
 				opener = proposals.open_proposal
-			preview_reply, _proposal_doc = opener(tool, validated_arguments)
+			preview_reply, _proposal_doc = self._access_guard.open_write(
+				lambda: opener(tool, validated_arguments)
+			)
 			return preview_reply
 		return self.execute_read_tool(
 			tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
@@ -673,8 +675,17 @@ class SpecialistOrchestrator:
 	) -> Any:
 		profile = tool.specialist
 		started_at = self._clock()
+
+		def call_handler() -> Any:
+			handler_output = tool.handler(**validated_arguments)
+			# The cost is spent now, also when a later time, access or cost check refuses the reply.
+			reported_cost = self._reported_cost(tool, handler_output)
+			if cost_sink is not None and reported_cost is not None:
+				cost_sink(reported_cost)
+			return handler_output
+
 		try:
-			raw_output = self._access_guard.run(lambda: tool.handler(**validated_arguments))
+			raw_output = self._access_guard.run(call_handler)
 		except TimeoutError:
 			raise _SpecialistLimitExceeded(
 				"specialist_timeout",
@@ -686,7 +697,7 @@ class SpecialistOrchestrator:
 				"specialist_timeout",
 				_("Specialist {0} exceeded its time limit.", context=CONTEXT).format(tool.name),
 			)
-		cleaned_output = self._check_and_strip_cost(tool, raw_output, cost_sink)
+		cleaned_output = self._check_and_strip_cost(tool, raw_output)
 		if tool.output_schema is not None:
 			structured = cleaned_output if isinstance(cleaned_output, dict) else {"result": cleaned_output}
 			if schema_check.problems(structured, tool.output_schema, "output"):
@@ -696,29 +707,29 @@ class SpecialistOrchestrator:
 				)
 		return cleaned_output
 
-	def _check_and_strip_cost(
-		self, tool: AiTool, raw_output: Any, cost_sink: Callable[[Decimal], None] | None = None
-	) -> Any:
+	@staticmethod
+	def _reported_cost(tool: AiTool, raw_output: Any) -> Decimal | None:
+		"""Return the valid `_cost` of a specialist reply. A missing or invalid cost gives None."""
+		if tool.specialist is None or not isinstance(raw_output, dict) or "_cost" not in raw_output:
+			return None
+		raw_cost = raw_output["_cost"]
+		try:
+			cost = raw_cost if isinstance(raw_cost, Decimal) else Decimal(str(raw_cost))
+		except InvalidOperation:
+			return None
+		return cost if cost.is_finite() and cost >= 0 else None
+
+	def _check_and_strip_cost(self, tool: AiTool, raw_output: Any) -> Any:
 		profile = tool.specialist
 		if profile is None or not isinstance(raw_output, dict) or "_cost" not in raw_output:
 			return raw_output
-		cleaned = dict(raw_output)
-		raw_cost = cleaned.pop("_cost")
-		try:
-			reported_cost = raw_cost if isinstance(raw_cost, Decimal) else Decimal(str(raw_cost))
-		except InvalidOperation:
-			raise ToolDenied(
-				"invalid_specialist_output",
-				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
-			) from None
-		if not reported_cost.is_finite() or reported_cost < Decimal("0"):
+		cleaned = {key: entry for key, entry in raw_output.items() if key != "_cost"}
+		reported_cost = self._reported_cost(tool, raw_output)
+		if reported_cost is None:
 			raise ToolDenied(
 				"invalid_specialist_output",
 				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
 			)
-		if cost_sink is not None:
-			# The cost was spent even when it passes the specialist's own limit.
-			cost_sink(reported_cost)
 		if reported_cost > profile.max_cost:
 			raise _SpecialistLimitExceeded(
 				"specialist_cost_limit",

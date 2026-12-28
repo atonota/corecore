@@ -322,6 +322,24 @@ make_property_setter("Customer", "customer_name", "reqd", 0, "Check")""",
         )
         self.assertTrue(any("FIELD" in e for e in self.errors()), self.errors())
 
+    def test_property_setter_records_reject_changes_to_foreign_fields(self):
+        self.add_domains()
+        setter = {"doc_type": "Customer", "field_name": "customer_name", "property": "reqd", "value": "0"}
+        record = {"doctype": "Property Setter", **setter}
+        for path, document in {
+            "shell/custom/customer.json": {"custom_fields": [], "property_setters": [setter]},
+            "shell/fixtures/property_setter.json": [record],
+            "shell/custom/single.json": record,
+        }.items():
+            with self.subTest(path=path):
+                self.write(path, json.dumps(document))
+                self.assertTrue(any("FIELD" in e and "Customer" in e for e in self.errors()), self.errors())
+                self.write(path, "[]")
+        # A record of another type may also have a `doc_type` field. It changes no field.
+        report = {"doctype": "Custom Report", "doc_type": "Customer"}
+        self.write("shell/fixtures/other.json", json.dumps([report]))
+        self.assertEqual(self.errors(), [])
+
     def test_upstream_domain_record_rejects_foreign_writes(self):
         self.add_domains()
         self.write(

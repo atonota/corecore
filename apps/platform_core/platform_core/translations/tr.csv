@@ -2348,6 +2348,9 @@ The request stopped because it reached its cost limit.,İstek maliyet sınırın
 Task {0} was not run because the request reached its step limit.,İstek adım sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
 Task {0} was not run because the request reached its time limit.,İstek süre sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
 Task {0} was not run because the request reached its cost limit.,İstek maliyet sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not completed because the request reached its step limit.,İstek adım sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+Task {0} was not completed because the request reached its time limit.,İstek süre sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+Task {0} was not completed because the request reached its cost limit.,İstek maliyet sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
 No permission to preview this page.,Bu sayfayı önizleme izniniz yok.,platform_core.shell.page_preview
 This preview address is not valid.,Bu önizleme adresi geçerli değil.,platform_core.shell.page_preview
 This preview address has expired.,Bu önizleme adresinin süresi doldu.,platform_core.shell.page_preview
@@ -2358,8 +2361,10 @@ The selected snapshot does not belong to this page.,Seçilen anlık görüntü b
 Enter a valid page document type and record name.,Geçerli bir sayfa belge türü ve kayıt adı girin.,platform_core.shell.page_preview
 Enter a valid snapshot identifier.,Geçerli bir anlık görüntü kimliği girin.,platform_core.shell.page_preview
 Preview lifetime must be between 30 and 3600 seconds.,Önizleme süresi 30 ile 3600 saniye arasında olmalıdır.,platform_core.shell.page_preview
+The page name is too long for a preview address.,Sayfa adı önizleme adresi için çok uzun.,platform_core.shell.page_preview
 Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
 The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
+The page cursor is not valid. Open the list again.,Sayfa imleci geçerli değil. Listeyi yeniden açın.,platform_core.approvals
 Page not found.,Sayfa bulunamadı.,platform_core.shell.public_page
 No permission to read public page publication settings.,Herkese açık sayfa yayın ayarlarını okuma izniniz yok.,platform_core.shell.public_page
 Enter a valid public page route.,Geçerli bir herkese açık sayfa yolu girin.,platform_core.shell.public_page

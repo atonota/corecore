@@ -57,6 +57,10 @@ RECORD_READER = "plt_record_reader"
 STRICT_READER = "plt_strict_record_reader"
 ELEVATING_READER = "plt_elevating_reader"
 COMPANY_TOTALS = "plt_company_totals"
+NUMBER_READER = "plt_number_reader"
+NUMBER_WRITER = "plt_number_writer"
+EARLIER_MESSAGE = {"message": "Your session was extended."}
+READER_MESSAGE = {"message": "The slip was read."}
 
 
 def _record(doctype: str, name: str) -> dict[str, str]:
@@ -85,6 +89,12 @@ PROBES: dict[str, dict[str, dict[str, str]]] = {
 		"other_company": {"company": COMPANY_B},
 		"forbidden": {"company": COMPANY_B},
 		"missing": {"company": "Company Z"},
+	},
+	# Its argument does not look like a record, so only the specialist itself can refuse.
+	NUMBER_READER: {
+		"other_company": {"number": OTHER_COMPANY_INVOICE},
+		"forbidden": {"number": FORBIDDEN_SLIP},
+		"missing": {"number": MISSING_NAME},
 	},
 }
 PRIVATE_VALUES = (OTHER_COMPANY_PARTY, FORBIDDEN_PARTY, "9100")
@@ -145,17 +155,33 @@ class CcP368TrialSite(conductor_base.CcP364TrialSite):
 			site.site_contexts.append(("set_user", user))
 			frappe.session.user = user
 
-		def has_permission(doctype=None, ptype="read", doc=None, user=None, **_kwargs):
+		def has_permission(doctype=None, ptype="read", doc=None, user=None, throw=False, **_kwargs):
+			"""Leave the same traces as Frappe 16: a missing record prints a message, a refusal with
+			`throw` fills `flags.error_message`."""
 			active = user or frappe.session.user
-			return site.data.can_read(
-				doctype, doc, active, site.user_roles.get(active, []), frappe.DoesNotExistError
-			)
+			try:
+				allowed = site.data.can_read(
+					doctype, doc, active, site.user_roles.get(active, []), frappe.DoesNotExistError
+				)
+			except frappe.DoesNotExistError as missing:
+				site.print_message(str(missing))
+				raise
+			if throw and not allowed:
+				frappe.flags.error_message = f"No permission for {doctype} {doc}"
+				site.print_message(f"User {active} does not have access to {doctype} - {doc}")
+				raise frappe.PermissionError
+			return allowed
 
 		frappe.set_user = set_user
 		frappe.has_permission = has_permission
 		self.register_declarations(*_declarations())
 		self.sign_in(USER_A)
 		return self
+
+	def print_message(self, text: str) -> None:
+		"""Stand-in for `frappe.msgprint`. Frappe returns this log as `_server_messages`."""
+		if not self.frappe.flags.mute_messages:
+			self.frappe.local.message_log.append({"message": text})
 
 	def plan_one(self, specialist: str, arguments: dict[str, str]) -> None:
 		self.model.plan = {
@@ -178,6 +204,10 @@ class CcP368TrialSite(conductor_base.CcP364TrialSite):
 		class CompanyArguments(pydantic_mod.BaseModel):
 			model_config = pydantic_mod.ConfigDict(extra="forbid")
 			company: str
+
+		class NumberArguments(pydantic_mod.BaseModel):
+			model_config = pydantic_mod.ConfigDict(extra="forbid")
+			number: str
 
 		site = self
 
@@ -202,6 +232,21 @@ class CcP368TrialSite(conductor_base.CcP364TrialSite):
 			row = site.data.raw(doctype, name, frappe_errors()[0])
 			return {"summary": row["party"], "amount": row["amount"]}
 
+		def read_number(number: str) -> dict[str, object]:
+			doctype = SALARY if number.startswith("SAL") else INVOICE
+			site.frappe.has_permission(doctype, "read", doc=number, throw=True)
+			return site.data.raw(doctype, number, frappe_errors()[0])
+
+		def number_reader(number: str) -> dict[str, object]:
+			site.handler_calls.append((NUMBER_READER, site.frappe.session.user))
+			row = read_number(number)
+			site.print_message(READER_MESSAGE["message"])
+			return {"amount": row["amount"]}
+
+		def number_preview(number: str) -> dict[str, object]:
+			read_number(number)
+			return {"summary": "Change the record"}
+
 		def company_totals(company: str) -> dict[str, object]:
 			site.handler_calls.append((COMPANY_TOTALS, site.frappe.session.user))
 			rows = [row for row in site.data.records.values() if row["company"] == company]
@@ -216,6 +261,11 @@ class CcP368TrialSite(conductor_base.CcP364TrialSite):
 			declare=lambda: list(self.declarations),
 			RecordArguments=RecordArguments,
 			CompanyArguments=CompanyArguments,
+			NumberArguments=NumberArguments,
+			number_reader=number_reader,
+			number_preview=number_preview,
+			record_preview=lambda doctype, name: {"summary": "Change the record"},
+			run_write=lambda **_arguments: {},
 			record_reader=record_reader,
 			strict_record_reader=strict_record_reader,
 			elevating_reader=elevating_reader,
@@ -235,12 +285,24 @@ def _declaration(short_name: str, handler_name: str, arguments: str) -> dict[str
 	)
 
 
+def _write_declaration(preview: str, arguments: str) -> dict[str, object]:
+	declaration = {
+		**_declaration("number_writer", "run_write", arguments),
+		"kind": "write",
+		"max_risk_level": "R2",
+		"preview": f"{FAKE_MODULE}.{preview}",
+	}
+	declaration.pop("output_schema")
+	return declaration
+
+
 def _declarations() -> list[dict[str, object]]:
 	return [
 		_declaration("record_reader", "record_reader", "RecordArguments"),
 		_declaration("strict_record_reader", "strict_record_reader", "RecordArguments"),
 		_declaration("elevating_reader", "elevating_reader", "RecordArguments"),
 		_declaration("company_totals", "company_totals", "CompanyArguments"),
+		_declaration("number_reader", "number_reader", "NumberArguments"),
 	]
 
 
@@ -298,6 +360,66 @@ class SharedSpecialistAccessTests(unittest.TestCase):
 				self.assertEqual(tool_replies[0]["structuredContent"]["error"]["code"], "not_found")
 				self.assertNotIn(FORBIDDEN_SLIP, json.dumps(tool_replies[0]))
 				self.assertNotIn(FORBIDDEN_PARTY, json.dumps(tool_replies[0]))
+
+
+class HiddenRecordMessageTests(unittest.TestCase):
+	"""CC-P368-B on the way out: Frappe returns `message_log` and `flags.error_message` too."""
+
+	def assert_no_trace(self, site: CcP368TrialSite) -> None:
+		self.assertEqual(site.frappe.local.message_log, [EARLIER_MESSAGE])
+		self.assertIsNone(site.frappe.flags.error_message)
+		self.assertFalse(site.frappe.flags.mute_messages)
+
+	def test_lone_read_refusal_leaves_only_earlier_messages(self) -> None:
+		for specialist, probe in PROBES.items():
+			for case in ("forbidden", "missing"):
+				with self.subTest(specialist=specialist, case=case), CcP368TrialSite() as site:
+					site.frappe.local.message_log.append(EARLIER_MESSAGE)
+					site.plan_one(specialist, probe[case])
+					reply = site.ask("Show me that record.")
+					self.assertEqual(reply["missing"][0]["reason_code"], "not_found")
+					self.assert_no_trace(site)
+
+	def test_lone_write_refusal_leaves_only_earlier_messages(self) -> None:
+		record_write = _write_declaration("record_preview", "RecordArguments")
+		number_write = _write_declaration("number_preview", "NumberArguments")
+		for label, declaration, probe in (
+			("record in the arguments", record_write, PROBES[RECORD_READER]),
+			("record found by the preview", number_write, PROBES[NUMBER_READER]),
+		):
+			replies = []
+			for case in ("forbidden", "missing"):
+				clock = "platform_core.ai.conductor_budget.monotonic"
+				with (
+					self.subTest(label, case=case),
+					CcP368TrialSite() as site,
+					patch(clock, lambda: 0.0),
+				):
+					site.register_declarations(declaration)
+					site.frappe.local.message_log.append(EARLIER_MESSAGE)
+					site.plan_one(NUMBER_WRITER, probe[case])
+					replies.append(site.ask("Change that record."))
+					self.assertEqual(replies[-1]["missing"][0]["reason_code"], "not_found")
+					self.assertEqual(replies[-1]["proposals"], [])
+					self.assert_no_trace(site)
+			self.assertEqual(replies[0], replies[-1])
+
+	def test_messages_of_a_successful_read_are_kept(self) -> None:
+		with CcP368TrialSite() as site:
+			site.frappe.local.message_log.append(EARLIER_MESSAGE)
+			site.plan_one(NUMBER_READER, {"number": OWN_INVOICE})
+			self.assertEqual(site.ask("Read my invoice.")["status"], "answered")
+			self.assertEqual(site.frappe.local.message_log, [EARLIER_MESSAGE, READER_MESSAGE])
+
+	def test_permission_error_of_the_record_check_reads_as_a_missing_record(self) -> None:
+		with CcP368TrialSite() as site:
+
+			def refuse(*_args, **_kwargs):
+				raise site.frappe.PermissionError("hidden")
+
+			site.frappe.has_permission = refuse
+			site.plan_one(RECORD_READER, PROBES[RECORD_READER]["forbidden"])
+			self.assertEqual(site.ask("Show it.")["missing"][0]["reason_code"], "not_found")
 
 
 class SpecialistIdentityTests(unittest.TestCase):

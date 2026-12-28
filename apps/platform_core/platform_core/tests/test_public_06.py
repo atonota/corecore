@@ -29,6 +29,7 @@ import secrets
 import sys
 import types
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -36,6 +37,11 @@ from urllib.parse import parse_qs, urlsplit
 
 PACKAGE = Path(__file__).resolve().parents[1]
 APP_ROOT = PACKAGE.parent
+if str(APP_ROOT) not in sys.path:
+	sys.path.insert(0, str(APP_ROOT))
+
+from platform_core.tests.nh3_stand_in import missing_nh3_modules, requires_real_nh3
+
 REPO_ROOT = PACKAGE.parents[2]
 SHELL_CONTRACT = REPO_ROOT / "contracts" / "platform_core-shell.openapi.yaml"
 SCHEMA_SNAPSHOT = PACKAGE / "tests" / "shell_contract_components.json"
@@ -50,6 +56,10 @@ ALPHA_REVIEWER = "reviewer@alpha.public-06.example.test"
 ALPHA_BILLING = "billing@alpha.public-06.example.test"
 BETA_EDITOR = "editor@beta.public-06.example.test"
 NOW = 1_800_100_000
+UNSAFE_MARKUP = (
+	"<p>Visible draft</p><script>alert(1)</script><svg/onload=alert(2)><img src=x onerror=alert(3)></svg>"
+	'<a href="java&#115;cript:alert(4)">a</a><img src="/private/files/board.pdf">'
+)
 
 
 class TrialPermissionError(PermissionError):
@@ -293,6 +303,17 @@ class ExternalBuilderHookStandIn:
 		)
 
 
+class UnsafePreviewHookStandIn(ExternalBuilderHookStandIn):
+	"""An installed provider that returns raw HTML."""
+
+	def render_preview(self, **query):
+		return replace(super().render_preview(**query), html=UNSAFE_MARKUP)
+
+
+def build_unsafe_preview_provider() -> UnsafePreviewHookStandIn:
+	return UnsafePreviewHookStandIn()
+
+
 def build_external_preview_provider() -> ExternalBuilderHookStandIn:
 	return ExternalBuilderHookStandIn()
 
@@ -458,6 +479,7 @@ def _stand_in_modules(runtime: SimpleNamespace) -> dict[str, types.ModuleType]:
 			"redis.exceptions", ConnectionError=ConnectionError, TimeoutError=TimeoutError
 		),
 		"platform_core.api": api_pkg,
+		**missing_nh3_modules(),
 	}
 	if importlib.util.find_spec("requests") is None:
 		modules["requests"] = _make_module(
@@ -698,6 +720,7 @@ class TestPublic06SignedPagePreview(unittest.TestCase):
 		for mod_name in (
 			"platform_core.site_guard",
 			"platform_core.shell.http",
+			"platform_core.shell.public_html",
 			"platform_core.shell.page_preview",
 			"platform_core.shell.ai_tools",
 			"platform_core.shell.api",
@@ -972,7 +995,7 @@ class TestPublic06SignedPagePreview(unittest.TestCase):
 		hooked_preview, _unused_hook_headers = self._open_preview(
 			self.harness.alpha, ALPHA_EDITOR, self.alpha_editor_sid, str(ai_link["token"])
 		)
-		self.assertIn("data-renderer='hook'", str(hooked_preview["html"]))
+		self.assertIn('data-renderer="hook"', str(hooked_preview["html"]))
 
 		# Invalid lifetime bounds and non-integer lifetimes are rejected.
 		for invalid_lifetime in (0, 29, 3601, True):
@@ -983,6 +1006,114 @@ class TestPublic06SignedPagePreview(unittest.TestCase):
 					self.alpha_editor_sid,
 					expires_in=invalid_lifetime,  # type: ignore[arg-type]
 				)
+
+	def _preview_of(self, doctype: str, name: str, snapshot: str | None = None) -> dict[str, object]:
+		link, _headers = self._create_link(
+			self.harness.alpha, ALPHA_EDITOR, self.alpha_editor_sid, doctype=doctype, name=name, snapshot=snapshot
+		)
+		preview, _headers = self._open_preview(
+			self.harness.alpha, ALPHA_EDITOR, self.alpha_editor_sid, str(link["token"])
+		)
+		return preview
+
+	def _assert_sanitized(self, preview: dict[str, object]) -> None:
+		markup = str(preview["html"])
+		self.assertIn("Visible draft", markup)
+		for forbidden in ("<script", "<svg", "onerror", "onload", "javascript:", "private/files"):
+			self.assertNotIn(forbidden, markup)
+
+	@requires_real_nh3
+	def test_h3_every_preview_branch_is_sanitized(self) -> None:
+		"""Security finding H3: Web Page, Builder draft, snapshot, own renderer and hook output."""
+		alpha = self.harness.alpha
+		web_pages = {
+			"HTML": {"main_section_html": UNSAFE_MARKUP},
+			"Markdown": {"main_section_md": UNSAFE_MARKUP},
+			"Rich Text": {"main_section": UNSAFE_MARKUP},
+		}
+		sys.modules["frappe"].utils = SimpleNamespace(md_to_html=lambda markdown: markdown)
+		for kind, fields in web_pages.items():
+			with self.subTest(web_page=kind):
+				alpha.put_record("Web Page", f"WP-{kind}", route="h3", title="H3", published=0, content_type=kind, **fields)
+				self._assert_sanitized(self._preview_of("Web Page", f"WP-{kind}"))
+
+		alpha.put_record("Builder Page", "BP-H3", route="h3", page_title="H3", published=0, draft_blocks=UNSAFE_MARKUP)
+		alpha.put_record("Builder Snapshot", "SNAP-H3", page="BP-H3", blocks=UNSAFE_MARKUP)
+		with self.subTest(builder="draft"):
+			self._assert_sanitized(self._preview_of("Builder Page", "BP-H3"))
+		with self.subTest(builder="snapshot"):
+			self._assert_sanitized(self._preview_of("Builder Page", "BP-H3", snapshot="SNAP-H3"))
+		with self.subTest(builder="render_preview_html"):
+			with patch.object(FakePageDocument, "render_preview_html", lambda _doc: UNSAFE_MARKUP, create=True):
+				self._assert_sanitized(self._preview_of("Builder Page", "BP-H3"))
+		with self.subTest(builder="hook"):
+			self.harness.custom_hooks["page_preview_providers"] = {
+				"Builder Page": "platform_core.tests.test_public_06.build_unsafe_preview_provider"
+			}
+			self._assert_sanitized(self._preview_of("Builder Page", "BP-H3"))
+
+	def _refusal(self, call) -> tuple[type, str, int, object]:
+		with self.assertRaises(Exception) as caught:
+			call()
+		error = caught.exception
+		# Frappe can return the traceback to a signed-in user, so its line and cause must not differ.
+		lines = []
+		step = error.__traceback__
+		while step:
+			lines.append(step.tb_lineno)
+			step = step.tb_next
+		return type(error), str(error), lines[2:], error.__context__
+
+	def test_m3_missing_and_forbidden_records_get_the_same_refusal(self) -> None:
+		"""Security finding M3: a refusal does not show whether the page exists."""
+		# Frappe raises DoesNotExistError when `doc` is the name of a missing record.
+		original = self.harness.active_site.__class__.has_permission
+
+		def has_permission(site, doctype, ptype="read", doc=None, user=None):
+			if isinstance(doc, str) and doc not in site.records.get(doctype, {}):
+				raise TrialDoesNotExistError(doctype, doc)
+			return original(site, doctype, ptype, doc=doc, user=user)
+
+		def create(name, **options):
+			return lambda: self._create_link(
+				self.harness.alpha, ALPHA_BILLING, self.alpha_billing_sid, name=name, **options
+			)
+
+		with patch.object(Public06CompanySite, "has_permission", has_permission):
+			forbidden = self._refusal(create("PAGE-PUBLIC-06-A"))
+			self.assertEqual(self._refusal(create("PAGE-MISSING")), forbidden)
+			self.assertEqual(self._refusal(create("X", doctype="Missing DocType")), forbidden)
+			self.assertIs(forbidden[0], TrialPermissionError)
+
+			# A signed link whose page was deleted or closed to the caller afterwards.
+			link, _headers = self._create_link(self.harness.alpha, ALPHA_EDITOR, self.alpha_editor_sid)
+			token = str(link["token"])
+			closed = self._refusal(
+				lambda: self._open_preview(self.harness.alpha, ALPHA_BILLING, self.alpha_billing_sid, token)
+			)
+			del self.harness.alpha.records["Builder Page"]["PAGE-PUBLIC-06-A"]
+			deleted = self._refusal(
+				lambda: self._open_preview(self.harness.alpha, ALPHA_EDITOR, self.alpha_editor_sid, token)
+			)
+			self.assertEqual(deleted, closed)
+
+	def test_l3_long_turkish_names_open_and_too_long_links_are_refused_at_issue_time(self) -> None:
+		"""Security finding L3: an issued link always opens."""
+		turkish_name = "ğüşıöçĞÜŞİÖÇ" * 9
+		self.harness.alpha.put_record(
+			"Builder Page", turkish_name, route="uzun", page_title="Uzun", published=0,
+			draft_blocks=json.dumps([{"element": "p", "innerHTML": "Uzun Taslak"}]),
+		)
+		self.assertIn("Uzun Taslak", str(self._preview_of("Builder Page", turkish_name)["html"]))
+
+		wide_name = "漢" * 140
+		wide_snapshot = "字" * 140
+		self.harness.alpha.put_record("Builder Page", wide_name, route="genis", page_title="G", published=0, draft_blocks="")
+		self.harness.alpha.put_record("Builder Snapshot", wide_snapshot, page=wide_name, blocks="")
+		with self.assertRaises(TrialValidationError):
+			self._create_link(
+				self.harness.alpha, ALPHA_EDITOR, self.alpha_editor_sid, name=wide_name, snapshot=wide_snapshot
+			)
 
 
 if __name__ == "__main__":

@@ -13,9 +13,15 @@ The stored roles are a snapshot. So the list checks each open row again on every
 - the user is not approving their own record, unless the step allows it (`has_approval_access`).
 
 A user who loses a role therefore loses the item on the next request. No row is changed.
+
+These checks open each record, so one request checks at most `MAX_SCANNED_ROWS` rows. When rows are
+left, the reply carries a cursor. The next request continues after the last checked row.
 """
 
+import base64
+import json
 from datetime import datetime
+from typing import NamedTuple
 
 import frappe
 from frappe.rate_limiter import rate_limit
@@ -25,11 +31,40 @@ PERMITTED_ROLE = "Workflow Action Permitted Role"
 TRANSLATION_CONTEXT = "platform_core.approvals"
 SIGN_IN_REQUIRED = "Sign in to see your pending approvals."
 INVALID_PAGE = "The page start and page length must be whole numbers."
+INVALID_CURSOR = "The page cursor is not valid. Open the list again."
 DEFAULT_PAGE_LENGTH = 20
 MAX_PAGE_LENGTH = 100
-# Open rows are read in batches, because some rows drop out after the checks above.
-BATCH_SIZE = 200
+MAX_SCANNED_ROWS = 200
+MAX_CURSOR_LENGTH = 512
+MAX_NAME_LENGTH = 140
 ACTION_FIELDS = ["name", "reference_doctype", "reference_name", "owner", "creation"]
+
+
+class Cursor(NamedTuple):
+	"""The last checked row, and how many approvable items the caller still wants to skip.
+
+	It grants nothing: every row after it is checked for the signed-in user again.
+	"""
+
+	creation: str
+	name: str
+	skip: int
+
+	def encode(self) -> str:
+		return base64.urlsafe_b64encode(json.dumps(self).encode()).rstrip(b"=").decode()
+
+	@classmethod
+	def decode(cls, encoded: object) -> Cursor:
+		if not isinstance(encoded, str) or len(encoded) > MAX_CURSOR_LENGTH:
+			raise ValueError("cursor")
+		padding = "=" * (-len(encoded) % 4)
+		creation, name, skip = json.loads(base64.b64decode(encoded + padding, altchars=b"-_", validate=True))
+		if not isinstance(creation, str) or not isinstance(name, str) or type(skip) is not int:
+			raise ValueError("cursor")
+		if not 0 < len(name) <= MAX_NAME_LENGTH or skip < 0:
+			raise ValueError("cursor")
+		name.encode()  # A lone surrogate raises ValueError here instead of failing in the database.
+		return cls(_stamp(creation), name, skip)
 
 
 class FrappeApprovalSource:
@@ -38,14 +73,33 @@ class FrappeApprovalSource:
 	def roles_of(self, user: str) -> list[str]:
 		return frappe.get_roles(user)
 
-	def open_actions(self, roles: list[str], start: int, limit: int) -> list:
-		"""Open Workflow Action rows that name one of the roles, oldest first."""
+	def open_actions(self, roles: list[str], after: Cursor | None, limit: int) -> list:
+		"""Open Workflow Action rows that name one of the roles, oldest first, after the cursor row."""
+		filters = self._open_for(roles)
+		following = None
+		if after:
+			filters.append(["creation", ">=", after.creation])
+			following = [["creation", ">", after.creation], ["name", ">", after.name]]
+		return self._rows(filters, following, limit)
+
+	def earlier_records(self, roles: list[str], until: Cursor, names: list[str]) -> set[tuple[str, str]]:
+		"""The named records that already had an open row at or before the cursor row."""
+		filters = [*self._open_for(roles), ["reference_name", "in", names], ["creation", "<=", until.creation]]
+		preceding = [["creation", "<", until.creation], ["name", "<=", until.name]]
+		return {(row.reference_doctype, row.reference_name) for row in self._rows(filters, preceding)}
+
+	@staticmethod
+	def _open_for(roles: list[str]) -> list[list]:
+		return [["status", "=", "Open"], [PERMITTED_ROLE, "role", "in", roles]]
+
+	@staticmethod
+	def _rows(filters: list[list], or_filters: list[list] | None, limit: int | None = None) -> list:
 		return frappe.get_all(
 			WORKFLOW_ACTION,
-			filters=[["status", "=", "Open"], [PERMITTED_ROLE, "role", "in", roles]],
+			filters=filters,
+			or_filters=or_filters,
 			fields=ACTION_FIELDS,
 			order_by="creation asc, name asc",
-			start=start,
 			page_length=limit,
 			distinct=True,
 		)
@@ -91,42 +145,54 @@ def _moment(stored_time) -> datetime:
 	return datetime.fromisoformat(str(stored_time)).replace(tzinfo=None)
 
 
+def _stamp(stored_time) -> str:
+	return _moment(stored_time).isoformat(sep=" ", timespec="microseconds")
+
+
 class PendingApprovals:
 	"""Builds one page of the user's pending approvals. The source comes through the constructor."""
 
 	def __init__(self, source):
 		self._source = source
 
-	def page(self, user: str, start: int, page_length: int) -> dict:
+	def page(self, user: str, start: int, page_length: int, cursor: Cursor | None = None) -> dict:
 		roles = sorted(set(self._source.roles_of(user)))
 		approvals: list[dict] = []
-		has_more = False
+		next_cursor: Cursor | None = None
 		if roles:
-			now = self._source.now()
+			# One extra row shows whether anything is left after the last checked row.
+			rows = self._source.open_actions(roles, cursor, MAX_SCANNED_ROWS + 1)
+			scanned = rows[:MAX_SCANNED_ROWS]
 			seen: set[tuple[str, str]] = set()
-			skipped = 0
-			offset = 0
-			while not has_more:
-				batch = self._source.open_actions(roles, offset, BATCH_SIZE)
-				for action in batch:
-					key = (action.reference_doctype, action.reference_name)
-					if key in seen:
-						continue
-					approval = self._approval(user, action, now)
-					if approval is None:
-						continue
-					seen.add(key)
-					if skipped < start:
-						skipped += 1
-					elif len(approvals) < page_length:
-						approvals.append(approval)
-					else:
-						has_more = True
+			if cursor and scanned:
+				names = sorted({action.reference_name for action in scanned})
+				seen = self._source.earlier_records(roles, cursor, names)
+			now = self._source.now()
+			skip = cursor.skip if cursor else start
+			last = cursor
+			for action in scanned:
+				key = (action.reference_doctype, action.reference_name)
+				approval = None if key in seen else self._approval(user, action, now)
+				if approval is not None:
+					if not skip and len(approvals) == page_length:
+						next_cursor = last
 						break
-				if len(batch) < BATCH_SIZE:
-					break
-				offset += BATCH_SIZE
-		return {"approvals": approvals, "start": start, "page_length": page_length, "has_more": has_more}
+					seen.add(key)
+					if skip:
+						skip -= 1
+					else:
+						approvals.append(approval)
+				last = Cursor(_stamp(action.creation), action.name, skip)
+			else:
+				if len(rows) > len(scanned):
+					next_cursor = last
+		return {
+			"approvals": approvals,
+			"start": start,
+			"page_length": page_length,
+			"has_more": next_cursor is not None,
+			"next_cursor": next_cursor.encode() if next_cursor else None,
+		}
 
 	def _approval(self, user: str, action, now: datetime) -> dict | None:
 		doc = self._source.record(action.reference_doctype, action.reference_name)
@@ -159,9 +225,18 @@ def _whole_number(requested, default: int) -> int:
 		frappe.throw(frappe._(INVALID_PAGE, context=TRANSLATION_CONTEXT), frappe.ValidationError)
 
 
+def _cursor(requested) -> Cursor | None:
+	if requested is None or requested == "":
+		return None
+	try:
+		return Cursor.decode(requested)
+	except (ValueError, TypeError, OverflowError, RecursionError):
+		frappe.throw(frappe._(INVALID_CURSOR, context=TRANSLATION_CONTEXT), frappe.ValidationError)
+
+
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
-def list_pending_approvals(start=0, page_length=DEFAULT_PAGE_LENGTH) -> dict:
+def list_pending_approvals(start=0, page_length=DEFAULT_PAGE_LENGTH, cursor=None) -> dict:
 	"""One page of the records that the signed-in user can approve now, oldest request first."""
 	user = frappe.session.user
 	if not user or user == "Guest":
@@ -171,4 +246,4 @@ def list_pending_approvals(start=0, page_length=DEFAULT_PAGE_LENGTH) -> dict:
 		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
 	first = max(0, _whole_number(start, 0))
 	size = max(1, min(_whole_number(page_length, DEFAULT_PAGE_LENGTH), MAX_PAGE_LENGTH))
-	return PendingApprovals(FrappeApprovalSource()).page(user, first, size)
+	return PendingApprovals(FrappeApprovalSource()).page(user, first, size, _cursor(cursor))

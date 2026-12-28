@@ -66,7 +66,8 @@ HIDDEN_RECORD_CODE = "not_found"
 STOP_DENY_CODES = frozenset(
 	{"suspicious_instruction", "invalid_arguments", HIDDEN_RECORD_CODE, "identity_changed"}
 )
-# A write is skipped with this code when a reply it depends on carried an instruction (CC-P367).
+# A write is skipped with this code when a reply it depends on, directly or through other tasks,
+# carried an instruction (CC-P367).
 REPLY_INSTRUCTION_CODE = "instruction_in_reply"
 
 MODE_DIRECT = "direct"
@@ -122,6 +123,12 @@ LIMIT_NOTES = {
 	STOP_STEPS: "Task {0} was not run because the request reached its step limit.",
 	STOP_TIME: "Task {0} was not run because the request reached its time limit.",
 	STOP_COST: "Task {0} was not run because the request reached its cost limit.",
+}
+# The limit stopped a retry or the fallback of a task that had already run once.
+UNFINISHED_LIMIT_NOTES = {
+	STOP_STEPS: "Task {0} was not completed because the request reached its step limit.",
+	STOP_TIME: "Task {0} was not completed because the request reached its time limit.",
+	STOP_COST: "Task {0} was not completed because the request reached its cost limit.",
 }
 ANSWER_SCHEMA: dict[str, Any] = {
 	"type": "object",
@@ -378,8 +385,10 @@ class Conductor:
 			selected[task.task_id] = task
 
 		# 4. run
-		for wave in self._waves(tasks):
-			self._run_wave([task for task in wave if task.task_id in selected], outcomes, budget)
+		waves = self._waves(tasks)
+		ancestors = self._ancestors(waves)
+		for wave in waves:
+			self._run_wave([task for task in wave if task.task_id in selected], ancestors, outcomes, budget)
 
 		# 5. verify
 		ordered = [outcomes[task.task_id] for task in tasks]
@@ -524,10 +533,24 @@ class Conductor:
 			remaining = [task for task in remaining if task.task_id not in finished]
 		return waves
 
+	@staticmethod
+	def _ancestors(waves: Sequence[Sequence[PlannedTask]]) -> dict[str, set[str]]:
+		"""Map every task to all the tasks it depends on, directly or through other tasks."""
+		ancestors: dict[str, set[str]] = {}
+		for task in (task for wave in waves for task in wave):
+			ancestors[task.task_id] = set(task.depends_on).union(
+				*(ancestors[dependency] for dependency in task.depends_on)
+			)
+		return ancestors
+
 	# --- running ------------------------------------------------------------------------
 
 	def _run_wave(
-		self, wave: list[PlannedTask], outcomes: dict[str, TaskOutcome], budget: RequestBudget
+		self,
+		wave: list[PlannedTask],
+		ancestors: Mapping[str, set[str]],
+		outcomes: dict[str, TaskOutcome],
+		budget: RequestBudget,
 	) -> None:
 		ready: list[PlannedTask] = []
 		for task in wave:
@@ -538,14 +561,18 @@ class Conductor:
 			]
 			if blocked:
 				outcomes[task.task_id] = TaskOutcome(
-					task.task_id, task.specialist, TASK_SKIPPED, reason_code="dependency_failed"
+					task.task_id,
+					task.specialist,
+					TASK_SKIPPED,
+					reason_code=self._blocked_reason([outcomes.get(dependency) for dependency in blocked]),
 				)
 				continue
 			ready.append(task)
-		# A command inside a specialist reply must not turn into a write (CC-P367).
+		# A command inside a specialist reply must not turn into a write (CC-P367). A clean reply in
+		# between does not clear it, because the later task was planned on top of the earlier reply.
 		for task in list(ready):
 			if self._kind_of(task.specialist) != "read" and any(
-				outcomes[dependency].instructions_found for dependency in task.depends_on
+				outcomes[dependency].instructions_found for dependency in ancestors[task.task_id]
 			):
 				ready.remove(task)
 				outcomes[task.task_id] = TaskOutcome(
@@ -578,6 +605,14 @@ class Conductor:
 		# A write opens a proposal. Writes run one by one in this request and never in parallel.
 		for task in writes:
 			outcomes[task.task_id] = self._propose_write(task, budget)
+
+	@staticmethod
+	def _blocked_reason(blocked: Sequence[TaskOutcome | None]) -> str:
+		"""Name the request limit when it alone stopped the earlier tasks, otherwise a failed step."""
+		reasons = [outcome.reason_code if outcome is not None else None for outcome in blocked]
+		if all(reason in STOP_CODES for reason in reasons):
+			return reasons[0]
+		return "dependency_failed"
 
 	def _declared_cost(self, specialist_name: str) -> Decimal:
 		profile = getattr(self._registry.find_specialist_tool(specialist_name), "specialist", None)
@@ -731,8 +766,9 @@ class Conductor:
 				"The result of the write for task {0} is unknown. It was not tried again. Please check the record.",
 				language,
 			).format(outcome.task_id)
-		if outcome.status == TASK_SKIPPED and outcome.reason_code in STOP_CODES:
-			return self._t(LIMIT_NOTES[outcome.reason_code], language).format(outcome.task_id)
+		if outcome.reason_code in STOP_CODES:
+			limit_notes = LIMIT_NOTES if outcome.status == TASK_SKIPPED else UNFINISHED_LIMIT_NOTES
+			return self._t(limit_notes[outcome.reason_code], language).format(outcome.task_id)
 		if outcome.reason_code == HIDDEN_RECORD_CODE:
 			# A forbidden record reads exactly like a missing one. The note names no record.
 			return self._t("Task {0} found no record.", language).format(outcome.task_id)

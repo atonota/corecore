@@ -19,15 +19,21 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import NoReturn, Protocol
-from urllib.parse import urlsplit
 
 import frappe
 
 from platform_core.locale_chain import DEFAULT_LANGUAGE_TAG, OPEN_LANGUAGES, parse_language_tag
 from platform_core.shell.http import no_store, require_session
+from platform_core.shell.public_html import (
+	has_script_scheme,
+	points_to_private_file,
+	sanitize_public_html,
+	sanitize_public_text,
+	sanitize_public_url,
+)
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
 TRANSLATION_CONTEXT = "platform_core.shell.public_page"
@@ -55,6 +61,17 @@ ALLOWED_BUILDER_TAGS: frozenset[str] = frozenset(
 	{"article", "aside", "div", "footer", "h1", "h2", "h3", "h4", "header", "main", "nav", "p", "section", "span"}
 )
 
+# `authenticated_access` is the frappe/builder field. Frappe 16 `Web Page` has no such field. The other
+# names cover custom fields of a site.
+PRIVATE_RECORD_FLAGS = ("authenticated_access", "is_private", "private", "login_required", "authenticated_only")
+
+# Only these record fields may reach the projection. New and custom fields stay out until they are listed.
+PROJECTED_RECORD_FIELDS = frozenset({
+	"name", "route", "language", "locale", "title", "page_title", "content_type", "dynamic_template", "page_blocks",
+	"main_section", "main_section_html", "main_section_md", "blocks", "meta_title", "meta_description", "meta_image",
+})
+JINJA_MARKERS = ("{{", "{%", "{#")
+
 MAX_ROUTE_LENGTH = 255
 MAX_BLOCK_ID_LENGTH = 140
 MAX_ROUTE_CANDIDATES = 50
@@ -67,21 +84,6 @@ SECRET_FIELD_PATTERN = re.compile(
 	r"(^|_|-)(password|passwd|pwd|passphrase|secret|secrets|secretkey|clientsecret|token|accesstoken"
 	r"|key|keys|apikey|credential|credentials|authorization|otp|signature|salt|cookie|sid|pem)($|_|-)"
 )
-DISALLOWED_HTML_BLOCKS = re.compile(
-	r"<(script|style|iframe|object|embed|form|applet|meta|base|link)\b[^>]*>.*?</\1\s*>",
-	re.IGNORECASE | re.DOTALL,
-)
-DISALLOWED_HTML_OPEN_TAGS = re.compile(
-	r"</?(script|style|iframe|object|embed|form|applet|meta|base|link)\b[^>]*>", re.IGNORECASE
-)
-INLINE_EVENT_ATTRIBUTE = re.compile(
-	r"""\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE
-)
-DANGEROUS_URL_ATTRIBUTE = re.compile(
-	r"""\s+(?:href|src|action|formaction|xlink:href|poster)\s*=\s*(?:"\s*(?:javascript:|vbscript:|data:|/private/)[^"]*"|'\s*(?:javascript:|vbscript:|data:|/private/)[^']*'|(?:javascript:|vbscript:|data:|/private/)[^\s>]+)""",
-	re.IGNORECASE,
-)
-PRIVATE_FILE_REFERENCE = re.compile(r"/private/files/[^\s\"'<>)*]+", re.IGNORECASE)
 
 PUBLIC_PAGE_CACHE_HEADERS: dict[str, str] = {
 	"Cache-Control": "public, max-age=60, must-revalidate",
@@ -114,10 +116,8 @@ def is_secret_public_field(fieldname: str, fieldtype: str | None = None) -> bool
 
 
 def strip_secret_document_fields(raw_fields: Mapping[str, object], meta: object = None) -> dict[str, object]:
-	"""Return a copy of `raw_fields` with `Password`, restricted, hidden-level and secret keys removed."""
-	excluded_names = {
-		"client_script", "client_scripts", "context_script", "javascript", "insert_style", "head_html", "draft_blocks",
-	}
+	"""Return the listed fields of `raw_fields` without `Password`, hidden-level and secret keys."""
+	excluded_names: set[str] = set()
 	fieldtypes: dict[str, str] = {}
 	for field_meta in getattr(meta, "fields", None) or ():
 		fname = getattr(field_meta, "fieldname", None)
@@ -129,40 +129,10 @@ def strip_secret_document_fields(raw_fields: Mapping[str, object], meta: object 
 	return {
 		field_key: field_entry
 		for field_key, field_entry in raw_fields.items()
-		if field_key not in excluded_names and not is_secret_public_field(field_key, fieldtypes.get(field_key))
+		if field_key in PROJECTED_RECORD_FIELDS
+		and field_key not in excluded_names
+		and not is_secret_public_field(field_key, fieldtypes.get(field_key))
 	}
-
-
-def sanitize_public_url(raw_address: object) -> str | None:
-	"""Return `raw_address` only when it is a safe site-relative public path or `https://` URL."""
-	if not isinstance(raw_address, str):
-		return None
-	candidate = raw_address.strip()
-	lowered = candidate.lower()
-	if (
-		not candidate
-		or any(ord(ch) < 32 or ord(ch) == 127 for ch in candidate)
-		or "\\" in candidate
-		or ".." in candidate
-		or any(enc in lowered for enc in ("%2e", "%2f", "%5c"))
-		or lowered.startswith(("javascript:", "vbscript:", "data:", "/private/", "private/"))
-	):
-		return None
-	if candidate.startswith("/"):
-		return None if candidate.startswith("//") else candidate
-	parsed = urlsplit(candidate)
-	return candidate if parsed.scheme.lower() == "https" and parsed.netloc and "@" not in parsed.netloc else None
-
-
-def sanitize_public_html(raw_html: object) -> str:
-	"""Remove scripts, active embeds, inline event handlers and private file references from HTML."""
-	if not isinstance(raw_html, str) or not raw_html.strip():
-		return ""
-	cleaned = DISALLOWED_HTML_BLOCKS.sub("", raw_html)
-	cleaned = DISALLOWED_HTML_OPEN_TAGS.sub("", cleaned)
-	cleaned = INLINE_EVENT_ATTRIBUTE.sub("", cleaned)
-	cleaned = DANGEROUS_URL_ATTRIBUTE.sub("", cleaned)
-	return PRIVATE_FILE_REFERENCE.sub("", cleaned).strip()
 
 
 def sanitize_block_properties(raw_properties: Mapping[str, object]) -> dict[str, PublicScalar]:
@@ -181,17 +151,14 @@ def sanitize_block_properties(raw_properties: Mapping[str, object]) -> dict[str,
 		elif isinstance(prop_entry, float) and math.isfinite(prop_entry):
 			projected[prop_name] = prop_entry
 		elif isinstance(prop_entry, str):
-			lowered_text = prop_entry.strip().lower()
-			if lowered_text.startswith(("javascript:", "vbscript:", "data:", "/private/", "private/files/")):
-				continue
-			if "/private/files/" in lowered_text:
+			if has_script_scheme(prop_entry) or points_to_private_file(prop_entry):
 				continue
 			if lowered_name.endswith(URL_PROPERTY_SUFFIXES) or lowered_name in URL_PROPERTY_NAMES:
 				safe_target = sanitize_public_url(prop_entry)
 				if safe_target is not None:
 					projected[prop_name] = safe_target
 			else:
-				projected[prop_name] = sanitize_public_html(prop_entry) if "<" in prop_entry else prop_entry
+				projected[prop_name] = sanitize_public_text(prop_entry)
 	return projected
 
 
@@ -246,10 +213,13 @@ def _source_digest(source_text: str) -> str:
 
 
 def apply_public_page_headers() -> None:
-	"""Attach public revalidation headers to a 200 published page projection reply."""
+	"""Let shared caches keep a 200 reply of the HTTP endpoint, but only when the caller is a guest."""
 	headers = getattr(getattr(frappe, "local", None), "response_headers", None)
-	if isinstance(headers, dict):
-		headers.update(PUBLIC_PAGE_CACHE_HEADERS)
+	if not isinstance(headers, dict):
+		return
+	headers.update(PUBLIC_PAGE_CACHE_HEADERS)
+	if frappe.session.user != "Guest":
+		no_store()
 
 
 def apply_not_found_headers() -> None:
@@ -503,7 +473,7 @@ class FrappePublicPageSiteGateway:
 			if not isinstance(row, Mapping):
 				continue
 			record_name = row.get("name")
-			if isinstance(record_name, str) and record_name and "page_building_blocks" not in row:
+			if isinstance(record_name, str) and record_name and "page_blocks" not in row:
 				try:
 					as_dict_fn = getattr(frappe.get_doc(doctype, record_name), "as_dict", None)
 					loaded.append(dict(as_dict_fn()) if callable(as_dict_fn) else dict(row))
@@ -613,7 +583,7 @@ def _is_public_published_record(
 	record_org = record.get("organization")
 	if isinstance(record_org, str) and record_org.strip() and active_org and record_org.strip() != active_org:
 		return False
-	if any(_truthy_flag(record.get(flag)) for flag in ("is_private", "private", "login_required", "authenticated_only")):
+	if any(_truthy_flag(record.get(flag)) for flag in PRIVATE_RECORD_FLAGS):
 		return False
 	if record.get("allow_guest") is not None and not _truthy_flag(record.get("allow_guest")):
 		return False
@@ -627,8 +597,37 @@ def _is_public_published_record(
 	return True
 
 
+def _web_page_body(record: Mapping[str, object]) -> object:
+	"""Return the stored body that Frappe renders for the content type of a `Web Page`."""
+	content_kind = str(record.get("content_type") or "Rich Text").strip()
+	if content_kind == "Page Builder":
+		return None
+	if content_kind == "HTML":
+		return record.get("main_section_html")
+	if content_kind == "Markdown":
+		return record.get("main_section_md")
+	return record.get("main_section") or record.get("main_section_html")
+
+
+def _is_template_page(record: Mapping[str, object]) -> bool:
+	"""Return True when Frappe renders the body with Jinja (`WebPage.render_dynamic`), so it is source code."""
+	body = str(_web_page_body(record) or "")
+	return _truthy_flag(record.get("dynamic_template")) or "{{" in body or "<!-- jinja -->" in body
+
+
+def _is_builder_template_page(record: Mapping[str, object]) -> bool:
+	"""Return True when `Builder Page` blocks hold Jinja. Builder renders all page content with Jinja."""
+	blocks = str(record.get("blocks") or "")
+	try:
+		# A JSON escape such as \u007b must not hide a marker.
+		blocks = json.dumps(json.loads(blocks))
+	except ValueError:
+		pass
+	return any(marker in blocks for marker in JINJA_MARKERS)
+
+
 def _compile_web_page_builder_blocks(raw_rows: object) -> tuple[tuple[PublicPageBlock, ...], str]:
-	"""Project Frappe `Web Page` -> `Page Builder` rows (`page_building_blocks`) into blocks and safe HTML."""
+	"""Project Frappe `Web Page` -> `Page Builder` rows (`page_blocks`) into blocks and safe HTML."""
 	if not isinstance(raw_rows, list | tuple):
 		return (), ""
 	projected_blocks: list[PublicPageBlock] = []
@@ -660,7 +659,7 @@ def _compile_web_page_builder_blocks(raw_rows: object) -> tuple[tuple[PublicPage
 			and prop_key.lower() not in URL_PROPERTY_NAMES
 		]
 		html_sections.append(f'<section data-block="{html.escape(kind)}">{"".join(text_parts)}</section>')
-	return tuple(projected_blocks), "".join(html_sections)
+	return tuple(projected_blocks), sanitize_public_html("".join(html_sections))
 
 
 def _compile_frappe_builder_blocks(raw_blocks: object) -> tuple[tuple[PublicPageBlock, ...], str]:
@@ -689,7 +688,7 @@ def _compile_frappe_builder_blocks(raw_blocks: object) -> tuple[tuple[PublicPage
 			block_props: dict[str, PublicScalar] = dict(sanitize_block_properties(raw_attrs) if isinstance(raw_attrs, Mapping) else {})
 			raw_text = node.get("innerHTML") if node.get("innerHTML") is not None else node.get("text")
 			if isinstance(raw_text, str) and raw_text.strip():
-				block_props["text"] = raw_text
+				block_props["text"] = sanitize_public_text(raw_text)
 			block_id = _clean_block_identifier(node.get("blockId") or node.get("id"), len(projected_blocks) + 1)
 			projected_blocks.append(PublicPageBlock(block_id=block_id, kind=tag, values=block_props))
 			children = node.get("children")
@@ -697,7 +696,8 @@ def _compile_frappe_builder_blocks(raw_blocks: object) -> tuple[tuple[PublicPage
 			fragments.append(f"<{tag}>{html.escape(str(raw_text or ''))}{child_html}</{tag}>")
 		return "".join(fragments)
 
-	return tuple(projected_blocks), render_nodes(nodes)
+	rendered_html = sanitize_public_html(render_nodes(nodes))
+	return tuple(projected_blocks), rendered_html
 
 
 class FrappePublicPageProvider:
@@ -740,9 +740,10 @@ class FrappePublicPageProvider:
 		if hooked is not None and callable(getattr(hooked, "resolve_page", None)):
 			if not self.is_source_installed(source_key, site_gateway):
 				return None
-			return hooked.resolve_page(
+			hooked_page = hooked.resolve_page(
 				route=route, requested_tag=requested_tag, requested_language=requested_language, site_gateway=site_gateway
 			)
+			return self._sanitize_hooked_page(hooked_page) if hooked_page is not None else None
 		if source_key not in {WEB_PAGE_SOURCE, BUILDER_PAGE_SOURCE}:
 			return None
 		doctype = self.doctype_for_source(source_key)
@@ -773,7 +774,18 @@ class FrappePublicPageProvider:
 			if apply_translations
 			else selected_record
 		)
+		is_template = _is_builder_template_page if source_key == BUILDER_PAGE_SOURCE else _is_template_page
+		if is_template(localized):
+			return None
 		return self._project_record(localized, source_key=source_key, route=route, language=requested_language)
+
+	@staticmethod
+	def _sanitize_hooked_page(page: PublicPage) -> PublicPage:
+		return replace(
+			page,
+			html=sanitize_public_html(page.html),
+			blocks=tuple(replace(block, values=sanitize_block_properties(block.values)) for block in page.blocks),
+		)
 
 	@staticmethod
 	def _translatable_fields(source_key_or_doctype: str) -> tuple[str, ...]:
@@ -863,18 +875,18 @@ class FrappePublicPageProvider:
 		title = str(safe_record.get("title") or route).strip()
 		content_kind = str(safe_record.get("content_type") or "Rich Text").strip()
 		if content_kind == "Page Builder":
-			blocks, rendered_html = _compile_web_page_builder_blocks(safe_record.get("page_building_blocks"))
+			blocks, rendered_html = _compile_web_page_builder_blocks(safe_record.get("page_blocks"))
 		elif content_kind == "HTML":
-			rendered_html = sanitize_public_html(safe_record.get("main_section_html"))
+			rendered_html = sanitize_public_html(_web_page_body(safe_record))
 			blocks = (PublicPageBlock(block_id="block-1", kind="html", values={}),) if rendered_html else ()
 		elif content_kind == "Markdown":
-			raw_md = str(safe_record.get("main_section_md") or "")
+			raw_md = str(_web_page_body(safe_record) or "")
 			md_converter = getattr(getattr(frappe, "utils", None), "md_to_html", None)
 			converted = str(md_converter(raw_md)) if callable(md_converter) else f"<p>{html.escape(raw_md)}</p>"
 			rendered_html = sanitize_public_html(converted)
 			blocks = (PublicPageBlock(block_id="block-1", kind="markdown", values={}),) if rendered_html else ()
 		else:
-			rendered_html = sanitize_public_html(safe_record.get("main_section") or safe_record.get("main_section_html"))
+			rendered_html = sanitize_public_html(_web_page_body(safe_record))
 			blocks = (PublicPageBlock(block_id="block-1", kind="rich_text", values={}),) if rendered_html else ()
 		return PublicPage(source=source_key, route=route, language=language, title=title, html=rendered_html, blocks=blocks, seo=seo)
 
@@ -936,12 +948,16 @@ class PublicPageService:
 		)
 
 
-def not_found_payload() -> dict[str, object]:
-	"""Build the uniform 404 payload shared across missing, draft, private and non-matching pages."""
+def apply_not_found_response() -> None:
+	"""Turn the current HTTP reply into a 404. Only the HTTP endpoint calls this, never the AI tool."""
 	apply_not_found_headers()
 	for target_resp in (getattr(frappe, "response", None), getattr(getattr(frappe, "local", None), "response", None)):
 		if isinstance(target_resp, dict):
 			target_resp["http_status_code"] = 404
+
+
+def not_found_payload() -> dict[str, object]:
+	"""Build the uniform not-found payload shared across missing, draft, private and non-matching pages."""
 	return {"error": {"code": "not_found", "message": frappe._(NOT_FOUND_MESSAGE, context=TRANSLATION_CONTEXT)}}
 
 
@@ -955,7 +971,6 @@ def get_public_page(*, route: str, language: str | None = None) -> dict[str, obj
 	published_page = default_public_page_service().find_published_page(route=route, language=language)
 	if published_page is None:
 		return not_found_payload()
-	apply_public_page_headers()
 	return published_page.to_dict()
 
 

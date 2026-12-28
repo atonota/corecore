@@ -39,6 +39,7 @@ import frappe
 from frappe.utils.password import get_encryption_key
 
 from platform_core.shell.http import require_session
+from platform_core.shell.public_html import sanitize_public_html
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
 TRANSLATION_CONTEXT = "platform_core.shell.page_preview"
@@ -87,7 +88,8 @@ def _now() -> int:
 
 
 def _encode_token_body(claims: Mapping[str, object]) -> str:
-	canonical = json.dumps(dict(claims), separators=(",", ":"), sort_keys=True).encode("utf-8")
+	# UTF-8 keeps non-ASCII names short. A six-character JSON escape per letter could exceed TOKEN_SHAPE.
+	canonical = json.dumps(dict(claims), ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
 	return base64.urlsafe_b64encode(canonical).rstrip(b"=").decode("ascii")
 
 
@@ -163,7 +165,7 @@ class PagePreviewLink:
 
 @dataclass(frozen=True, slots=True)
 class PagePreviewContent:
-	"""Sanitized draft or snapshot content produced by a `PagePreviewProvider`."""
+	"""Draft or snapshot content of a `PagePreviewProvider`. `PagePreviewService` sanitizes its HTML."""
 
 	route: str
 	title: str
@@ -254,7 +256,7 @@ def _clean_identifier(raw_text: object) -> str:
 	if (
 		not cleaned
 		or len(cleaned) > MAX_IDENTIFIER_LENGTH
-		or any(ord(character) < 32 for character in cleaned)
+		or any(ord(character) < 32 or 0xD800 <= ord(character) <= 0xDFFF for character in cleaned)
 		or cleaned in {".", ".."}
 	):
 		return ""
@@ -329,25 +331,27 @@ class FrappePagePreviewAccessGateway:
 
 	def authorize_page_read(self, *, doctype: str, name: str, user: str) -> object:
 		with _muted_messages():
-			if not frappe.db.exists("DocType", doctype):
-				self.deny()
-			try:
-				meta = frappe.get_meta(doctype)
-				if getattr(meta, "istable", 0) or getattr(meta, "issingle", 0):
-					self.deny()
-				page_doc = frappe.get_doc(doctype, name)
-			except frappe.DoesNotExistError:
-				clear_fn = getattr(frappe, "clear_last_message", None)
-				if callable(clear_fn):
-					clear_fn()
-				self.deny()
-			if not frappe.has_permission(doctype, "read", doc=page_doc, user=user):
-				self.deny()
+			page_doc = self._find_readable_page(doctype, name, user)
+		# One refusal for every reason. Its text, code line and cause do not show whether the page exists.
+		if page_doc is None:
+			self.deny()
 		return page_doc
+
+	def _find_readable_page(self, doctype: str, name: str, user: str) -> object | None:
+		if not frappe.db.exists("DocType", doctype):
+			return None
+		meta = frappe.get_meta(doctype)
+		if getattr(meta, "istable", 0) or getattr(meta, "issingle", 0):
+			return None
+		try:
+			page_doc = frappe.get_doc(doctype, name)
+		except frappe.DoesNotExistError:
+			return None
+		return page_doc if frappe.has_permission(doctype, "read", doc=page_doc, user=user) else None
 
 
 def _compile_builder_blocks(raw_blocks: object) -> str:
-	"""Render safe preview HTML from a Builder block JSON tree or HTML snippet without running code."""
+	"""Render preview HTML from a Builder block JSON tree or HTML snippet. The service sanitizes it."""
 	if not isinstance(raw_blocks, str) or not raw_blocks.strip():
 		return ""
 	try:
@@ -577,6 +581,8 @@ class PagePreviewService:
 			}
 		)
 		signed_token = f"{encoded_body}.{self._sign(encoded_body)}"
+		if not TOKEN_SHAPE.fullmatch(signed_token):
+			self._access_gateway.reject_input("The page name is too long for a preview address.")
 		return PagePreviewLink(
 			path=f"/api/method/{OPEN_PREVIEW_METHOD}?token={quote(signed_token, safe='')}",
 			token=signed_token,
@@ -648,7 +654,8 @@ class PagePreviewService:
 			name=cleaned_name,
 			route=rendered.route,
 			title=rendered.title,
-			html=rendered.html,
+			# The only way out for every provider branch, hooked providers included.
+			html=sanitize_public_html(rendered.html),
 			snapshot=cleaned_snapshot,
 			source_state=rendered.source_state,
 			published=rendered.published,

@@ -42,6 +42,12 @@ ORDER = "plt_order_writer"
 NOTE = "plt_note_writer"
 COST_LIMIT_NOTE = "Task {0} was not run because the request reached its cost limit."
 TIME_LIMIT_NOTE = "Task {0} was not run because the request reached its time limit."
+STEP_LIMIT_NOTE = "Task {0} was not run because the request reached its step limit."
+UNFINISHED_NOTES = {
+	"step_limit": "Task {0} was not completed because the request reached its step limit.",
+	"time_limit": "Task {0} was not completed because the request reached its time limit.",
+	"cost_limit": "Task {0} was not completed because the request reached its cost limit.",
+}
 
 
 class FakeClock:
@@ -63,6 +69,7 @@ class CostReportingSpecialists:
 		self.cost: dict[str, str] = {}
 		self.seconds: dict[str, float] = {}
 		self.cut_off_writes: set[str] = set()
+		self.extra: dict[str, dict[str, object]] = {}
 
 	def _read(self, name: str, item_code: str, reading: str) -> dict[str, object]:
 		self.calls.append(name)
@@ -70,6 +77,7 @@ class CostReportingSpecialists:
 		reply: dict[str, object] = {"specialist_used": name, "item_code": item_code, "value": reading}
 		if name in self.cost:
 			reply["_cost"] = self.cost[name]
+		reply.update(self.extra.get(name, {}))
 		return reply
 
 	def stock(self, item_code: str) -> dict[str, object]:
@@ -233,6 +241,114 @@ class ConductorLimitAcceptanceTests(unittest.TestCase):
 			self.assertIn(TIME_LIMIT_NOTE.format("note"), reply["answer"])
 			self.assertEqual(reply["budget"]["used"]["seconds"], 35.0)
 			self.assertEqual(reply["proposals"], [])
+
+
+class SpentCostTests(unittest.TestCase):
+	"""A call that ran has spent its cost, also when its reply is refused afterwards."""
+
+	def _ask_stock(self, site: CcP365TrialSite) -> dict[str, object]:
+		site.model.plan = {"language": "en", "mode": "delegate", "tasks": [_task("stock", STOCK)]}
+		return site.ask("Stock of ITEM-365?")
+
+	def test_reply_after_the_time_limit_counts_its_cost_and_stops_the_retry(self) -> None:
+		with CcP365TrialSite() as site:
+			site.conf[LIMITS_KEY] = {"max_cost": "0.20"}
+			site.paid.cost = {STOCK: "0.20"}
+			site.paid.seconds = {STOCK: 31.0}
+			orchestrator = site.specialists.SpecialistOrchestrator(
+				specialist_registry=site.registry.specialist_registry(),
+				site_ai_guard=lambda: None,
+				clock=site.clock,
+			)
+			with patch.object(site.registry, "specialist_orchestrator", lambda: orchestrator):
+				reply = self._ask_stock(site)
+			self.assertEqual(site.paid.calls, [STOCK], "the spent cost leaves nothing for a retry")
+			self.assertEqual(reply["budget"]["used"]["cost"], "0.20")
+			self.assertEqual(reply["stopped"]["reason_code"], "cost_limit")
+
+	def test_reply_refused_as_a_hidden_record_counts_its_cost(self) -> None:
+		with CcP365TrialSite() as site:
+			site.paid.cost = {STOCK: "0.20"}
+			site.paid.extra = {STOCK: {"company": "Hidden Company"}}
+			site.frappe.has_permission = lambda *_args, **_kwargs: False
+			reply = self._ask_stock(site)
+			self.assertEqual(reply["missing"][0]["reason_code"], "not_found")
+			self.assertEqual(reply["budget"]["used"]["cost"], "0.20")
+
+	def test_cost_above_the_specialist_limit_is_counted_once_per_call(self) -> None:
+		with CcP365TrialSite() as site:
+			site.paid.cost = {STOCK: "0.40"}
+			reply = self._ask_stock(site)
+			self.assertEqual(reply["missing"][0]["reason_code"], "specialist_cost_limit")
+			self.assertEqual(site.paid.calls, [STOCK])
+			self.assertEqual(reply["budget"]["used"]["cost"], "0.40")
+
+	def test_invalid_cost_is_refused_and_not_counted(self) -> None:
+		for invalid_cost in ("-1", "NaN", "free"):
+			with self.subTest(cost=invalid_cost), CcP365TrialSite() as site:
+				site.paid.cost = {STOCK: invalid_cost}
+				reply = self._ask_stock(site)
+				self.assertEqual(reply["missing"][0]["reason_code"], "invalid_specialist_output")
+				self.assertEqual(reply["budget"]["used"]["cost"], "0")
+
+
+class LimitNoteTests(unittest.TestCase):
+	"""The note of a task and its reason code tell the same story."""
+
+	def _ask_with_failing_stock(self, site: CcP365TrialSite) -> dict[str, dict[str, object]]:
+		# An invalid reply is retried. The limit stops that second call.
+		site.paid.extra = {STOCK: {"value": 5}}
+		site.model.plan = {
+			"language": "en",
+			"mode": "delegate",
+			"tasks": [_task("stock", STOCK), _task("price", PRICE, "stock"), _task("note", NOTE, "price")],
+		}
+		reply = site.ask("Stock, then price of ITEM-365?")
+		self.assertEqual(site.paid.calls, [STOCK])
+		self.assertEqual(reply["specialists"][0]["attempts"], 1)
+		return {entry["task"]: entry for entry in reply["missing"]}
+
+	def test_limit_that_stops_a_retry_is_named_for_the_task_and_its_dependents(self) -> None:
+		for code, limits, not_run_note in (
+			("step_limit", {"max_steps": 1}, STEP_LIMIT_NOTE),
+			("time_limit", {"max_seconds": 5}, TIME_LIMIT_NOTE),
+			("cost_limit", {"max_cost": "0.10"}, COST_LIMIT_NOTE),
+		):
+			with self.subTest(code=code), CcP365TrialSite() as site:
+				site.conf[LIMITS_KEY] = limits
+				site.paid.seconds = {STOCK: 10.0}
+				site.paid.cost = {STOCK: "0.10"}
+				missing = self._ask_with_failing_stock(site)
+				self.assertEqual({entry["reason_code"] for entry in missing.values()}, {code})
+				self.assertEqual(missing["stock"]["message"], UNFINISHED_NOTES[code].format("stock"))
+				self.assertEqual(missing["price"]["message"], not_run_note.format("price"))
+				self.assertEqual(missing["note"]["message"], not_run_note.format("note"))
+				self.assertNotEqual(
+					site.turkish_catalog.get((UNFINISHED_NOTES[code], "platform_core.ai"), UNFINISHED_NOTES[code]),
+					UNFINISHED_NOTES[code],
+				)
+
+	def test_task_behind_a_real_failure_still_names_the_failed_step(self) -> None:
+		with CcP365TrialSite() as site:
+			# The declared costs let one read start at a time. The third step is the first supplier call.
+			site.conf[LIMITS_KEY] = {"max_steps": 3, "max_cost": "0.50"}
+			site.paid.extra = {STOCK: {"value": 5}, SUPPLIER: {"value": 5}}
+			site.model.plan = {
+				"language": "en",
+				"mode": "delegate",
+				"tasks": [
+					_task("stock", STOCK),
+					_task("supplier", SUPPLIER),
+					_task("price", PRICE, "stock", "supplier"),
+				],
+			}
+			reply = site.ask("Stock, supplier, then price of ITEM-365?")
+			self.assertEqual(site.paid.calls, [STOCK, STOCK, SUPPLIER])
+			missing = {entry["task"]: entry for entry in reply["missing"]}
+			self.assertEqual(missing["stock"]["reason_code"], "invalid_specialist_output")
+			self.assertEqual(missing["supplier"]["reason_code"], "step_limit")
+			self.assertEqual(missing["price"]["reason_code"], "dependency_failed")
+			self.assertIn("an earlier step failed", missing["price"]["message"])
 
 
 class ConductorLimitSettingTests(unittest.TestCase):

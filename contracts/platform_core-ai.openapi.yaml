@@ -379,14 +379,14 @@ paths:
         Without a route the status is `unavailable`, and no specialist is called.
         Every request runs under a step, time and cost limit (CC-P365). The `ai_conductor_limits` site setting holds them:
         `max_steps` (specialist calls, retries and fallbacks included), `max_seconds` (wall time since the request started)
-        and `max_cost` (sum of the `_cost` values the specialists report). A missing setting or field uses the default 12, 60 and 1.00.
+        and `max_cost` (sum of the `_cost` values the specialists report, also when the reply is refused afterwards). A missing setting or field uses the default 12, 60 and 1.00.
         An invalid setting gives the status `unavailable`, and neither the model nor a specialist is called.
         The limits are checked before every specialist call. When one is reached the work stops and the status is `stopped`.
         No further model call is made. The answer names the reason, lists the finished results and names every task that is left.
         A write that was cut off by the limit is never tried again.
         Every specialist runs as the signed-in user, never as a shared administrator account (CC-P368).
         A record or company the user may not read is reported with the reason `not_found`, exactly like a record that does not exist.
-        The answer then names no record, and the task is not handed to a fallback.
+        The answer then names no record, and the task is not handed to a fallback. The response carries no server message about it.
         A specialist that tries to act as another user is stopped with the reason `identity_changed`.
       security: [{humanSession: []}]
       requestBody:
@@ -830,7 +830,7 @@ components:
               status: {type: string, enum: [done, proposed, failed, unknown_result, skipped]}
               attempts: {type: integer, minimum: 0, description: Number of specialist calls for the task.}
               used_fallback: {type: boolean}
-              reason_code: {type: [string, "null"], description: "Deny reason of the last failure, such as `specialist_disabled`. `instruction_in_reply` means a write was skipped because a reply it depends on carried a command."}
+              reason_code: {type: [string, "null"], description: "Deny reason of the last failure, such as `specialist_disabled`. `instruction_in_reply` means a write was skipped because a reply it depends on, directly or through other tasks, carried a command. `step_limit`, `time_limit` and `cost_limit` mean that the limit stopped the task, its retry or a task it depends on. `dependency_failed` means an earlier task failed for another reason."}
               instructions_found:
                 type: array
                 items: {type: string}

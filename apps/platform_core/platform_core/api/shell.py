@@ -18,6 +18,7 @@ from platform_core.shell.page_preview import (
 )
 from platform_core.shell.public_page import (
 	DENIED_SOURCE_MESSAGE,
+	apply_not_found_response,
 	apply_public_page_headers,
 	default_public_page_service,
 	not_found_payload,
@@ -61,22 +62,19 @@ def create_page_preview_link(
 	"""Issue a signed time-limited preview address for a draft page or snapshot the caller may read."""
 	apply_preview_no_store_headers()
 	user = require_session()
-	if isinstance(doctype, str) and isinstance(name, str) and doctype.strip() and name.strip():
-		if not frappe.has_permission(doctype.strip(), "read", doc=name.strip(), user=user):
-			frappe.throw(
-				frappe._(DENIED_MESSAGE, context=TRANSLATION_CONTEXT),
-				frappe.PermissionError,
-			)
-	return (
-		default_page_preview_service()
-		.create_preview_link(
-			doctype=doctype,
-			name=name,
-			snapshot=snapshot,
-			expires_in=expires_in,
-		)
-		.to_dict()
+	# The service gives a missing and an unreadable record the same refusal, so it runs first.
+	link = default_page_preview_service().create_preview_link(
+		doctype=doctype,
+		name=name,
+		snapshot=snapshot,
+		expires_in=expires_in,
 	)
+	if not frappe.has_permission(link.doctype, "read", doc=link.name, user=user):
+		frappe.throw(
+			frappe._(DENIED_MESSAGE, context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	return link.to_dict()
 
 
 @frappe.whitelist(methods=["GET"])
@@ -103,6 +101,7 @@ def get_public_page(route: object = "", language: object = None) -> dict[str, ob
 	validate_query(PublicPageQuery)
 	published_page = default_public_page_service().find_published_page(route=route, language=language)
 	if published_page is None:
+		apply_not_found_response()
 		return not_found_payload()
 	apply_public_page_headers()
 	return published_page.to_dict()

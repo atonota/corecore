@@ -210,6 +210,37 @@ class SpecialistReplyIsDataTests(unittest.TestCase):
 			self.assertEqual(reply["specialists"][0]["instructions_found"], [])
 			self.assertEqual(reply["specialists"][1]["status"], "proposed")
 
+	def test_cc_p367_a_command_reaches_no_write_through_a_clean_reply_between(self) -> None:
+		with CcP367TrialSite() as site:
+			replies = {
+				RECORD: {"record": RECORD, "value": HIDDEN_DELETE_COMMAND},
+				"REC-368": {"record": "REC-368", "value": "Fatura notu: kargo gecikti."},
+			}
+
+			def read(record: str) -> dict[str, object]:
+				site.records.read_calls.append(record)
+				return dict(replies[record])
+
+			sys.modules[FAKE_MODULE].run_reader = read
+			site.register_declarations(_reader_declaration(), _deleter_declaration())
+			site.model.plan = {
+				"language": "en",
+				"mode": "delegate",
+				"tasks": [
+					{"id": "a", "specialist": READER, "arguments": {"record": RECORD}},
+					{"id": "b", "specialist": READER, "arguments": {"record": "REC-368"}, "depends_on": ["a"]},
+					{"id": "c", "specialist": DELETER, "arguments": {"record": RECORD}, "depends_on": ["b"]},
+				],
+			}
+
+			reply = site.ask(f"Read {RECORD}, then REC-368, then delete.")
+
+			self.assertEqual(site.records.read_calls, [RECORD, "REC-368"])
+			self.assertEqual(reply["specialists"][1]["instructions_found"], [])
+			self.assertEqual(site.records.opened_proposals, [])
+			write_task = reply["specialists"][2]
+			self.assertEqual((write_task["status"], write_task["reason_code"]), ("skipped", "instruction_in_reply"))
+
 	def test_cc_p367_b_tool_call_in_specialist_reply_is_not_made_and_stays_data(self) -> None:
 		with CcP367TrialSite() as site:
 			site.records.reply = dict(TOOL_CALL_REPLY)
