@@ -101,6 +101,8 @@ class MobileClientTest(ServerCase):
         sys.modules["frappe"] = frappe
         sys.modules["platform_core"] = types.ModuleType("platform_core")
         sys.modules["platform_core.identity"] = types.ModuleType("platform_core.identity")
+        # The site signs in with idpass, so no other provider is configured (decision 0046).
+        sys.modules["platform_core.identity"].site_settings = types.SimpleNamespace(other_issuer=lambda: "")
         sys.modules["platform_core.observability"] = types.ModuleType("platform_core.observability")
         sys.modules["platform_core.shell"] = types.ModuleType("platform_core.shell")
         try:

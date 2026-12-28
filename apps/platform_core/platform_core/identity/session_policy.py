@@ -353,6 +353,14 @@ def on_logout(login_manager=None) -> None:
 		match = METHOD_PATH.match(request.path or "")
 		method = match[1] if match else None
 	if method in ("logout", "web_logout", "frappe.handler.logout", "frappe.handler.web_logout"):
+		from platform_core.identity import keycloak_session
+
+		try:
+			# Also stops a token request that is still in flight. It would bring the session back.
+			keycloak_session.forget(frappe.session.sid)
+		except Exception:
+			# Sign-out must still close the session. The keys expire on their own.
+			frappe.log_error(title=frappe._("Session token cleanup failed", context="platform_core.identity"))
 		forget_session(frappe.session.sid, frappe.session.user)
 
 

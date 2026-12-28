@@ -24,6 +24,7 @@ LOCKED_KEYS_BY_TYPE = {
 		"mobile_allow_development_http",
 	},
 	"JSON": {
+		"identity_oidc_extra_hosts",
 		"identity_service_azp",
 		"kimlik_mobil_azp",
 		"mcp_oauth_client_ids",
@@ -48,6 +49,8 @@ LOCKED_KEYS_BY_TYPE = {
 	"String": {
 		"ai_agent_audience",
 		"identity_brand_name",
+		"identity_console_url",
+		"identity_oidc_issuer",
 		"keycloak_client_id",
 		"keycloak_internal_url",
 		"keycloak_organization_id",
@@ -87,7 +90,7 @@ class SiteConfigKeysTest(unittest.TestCase):
 	def test_fixture_locks_the_tenant_identity_keys(self):
 		rows = json.loads(FIXTURE.read_text(encoding="utf-8"))
 		internal = {row["key"]: row["internal"] for row in rows}
-		self.assertEqual(len(LOCKED_KEYS), 31)
+		self.assertEqual(len(LOCKED_KEYS), 34)
 		for key in sorted(LOCKED_KEYS):
 			with self.subTest(key=key):
 				self.assertEqual(internal.get(key), 1)

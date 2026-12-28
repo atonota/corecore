@@ -14,6 +14,7 @@ from frappe import _
 from platform_core.identity import (
 	helpers,
 	jwks,
+	oidc_endpoints,
 	parental_consent,
 	site_membership,
 	site_settings,
@@ -34,6 +35,7 @@ def verify_mcp_token(token: str) -> dict:
 	from platform_core.identity import mcp_tokens
 
 	return mcp_tokens.verify_mcp_token(token)
+
 
 LEEWAY = 30
 MOBILE_SCOPE = "mobile"
@@ -83,10 +85,13 @@ def verify_mobile_token(token: str) -> dict:
 	from oidc_verify import TokenError, verify_access_token
 
 	settings = site_settings.get()
+	if settings.other_provider:
+		_refuse(_("Mobile token rejected: {0}", context="platform_core.identity").format("no_service"))
+	jwks_url = oidc_endpoints.jwks_url(settings)
 	try:
 		claims = verify_access_token(
 			token,
-			cache=jwks.jwks_cache(settings.jwks_url),
+			cache=jwks.jwks_cache(jwks_url),
 			issuer=settings.issuer,
 			audience=settings.client_id,
 			allowed_azp=mobile_azp(),
@@ -97,7 +102,7 @@ def verify_mobile_token(token: str) -> dict:
 	except Exception as error:
 		if not jwks.is_keys_unavailable(error):
 			raise
-		jwks.report_keys_unavailable(settings.jwks_url)
+		jwks.report_keys_unavailable(jwks_url)
 		frappe.throw(
 			_("Identity provider keys are not available.", context="platform_core.identity"),
 			KeycloakKeysUnavailable,
