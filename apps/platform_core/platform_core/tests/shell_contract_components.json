@@ -1310,5 +1310,215 @@
         "description": "Number of events written. Always 0 in preview mode."
       }
     }
+  },
+  "PublicPageBlock": {
+    "type": "object",
+    "description": "One published, sanitized content block projected for headless rendering (CC-P618).",
+    "required": [
+      "block_id",
+      "kind",
+      "values"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "block_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+        "description": "Stable identifier of the published content block."
+      },
+      "kind": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+        "description": "Template or element kind of the published block."
+      },
+      "values": {
+        "type": "object",
+        "description": "Sanitized public scalar block properties with secret fields and private file paths excluded.",
+        "additionalProperties": {
+          "type": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "PublicPageSeo": {
+    "type": "object",
+    "description": "Allowlisted public SEO metadata of one published page (CC-P618).",
+    "required": [
+      "meta_title",
+      "meta_description",
+      "meta_image",
+      "canonical_path"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "meta_title": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Optional public SEO title of the published page."
+      },
+      "meta_description": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Optional public SEO summary of the published page."
+      },
+      "meta_image": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Optional safe public image address (/files/... or https://...), never a private file path."
+      },
+      "canonical_path": {
+        "type": "string",
+        "pattern": "^/(?:[A-Za-z0-9._~/-]*)$",
+        "description": "Canonical site-relative URL path of the published page."
+      }
+    }
+  },
+  "PublicPage": {
+    "type": "object",
+    "description": "Published, company-scoped and language-matched public page projection (CC-P618).",
+    "required": [
+      "source",
+      "route",
+      "language",
+      "title",
+      "html",
+      "blocks",
+      "seo",
+      "published"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "source": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{1,63}$",
+        "description": "Single selected publication source that served this page, such as web_page or builder_page."
+      },
+      "route": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._~/-]{1,255}$",
+        "description": "Normalized public route slug of the published page."
+      },
+      "language": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}$",
+        "description": "Open base language code of the returned page representation."
+      },
+      "title": {
+        "type": "string",
+        "description": "Public display title of the published page."
+      },
+      "html": {
+        "type": "string",
+        "description": "Sanitized published HTML body with scripts, secret fields and private paths excluded."
+      },
+      "blocks": {
+        "type": "array",
+        "description": "Ordered published content blocks projected from the selected source.",
+        "items": {
+          "$ref": "#/components/schemas/PublicPageBlock"
+        }
+      },
+      "seo": {
+        "$ref": "#/components/schemas/PublicPageSeo"
+      },
+      "published": {
+        "type": "boolean",
+        "const": true,
+        "description": "Always true on published public page projections."
+      }
+    }
+  },
+  "PublicPageNotFound": {
+    "type": "object",
+    "description": "Uniform 404 body returned identically for missing, draft, private and non-matching pages (CC-P618).",
+    "required": [
+      "error"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "not_found",
+            "description": "Fixed machine code for missing, draft, private or non-matching public pages."
+          },
+          "message": {
+            "type": "string",
+            "description": "Localized generic not-found message containing no record identifier."
+          }
+        }
+      }
+    }
+  },
+  "PublicPageSourceConfig": {
+    "type": "object",
+    "description": "Authenticated inspection summary of the company site's single selected public page source (CC-P618).",
+    "required": [
+      "selected_source",
+      "selected_doctype",
+      "source_installed",
+      "available_sources",
+      "open_languages",
+      "default_language"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "selected_source": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{1,63}$",
+        "description": "Active single public page publication source configured for this company site."
+      },
+      "selected_doctype": {
+        "type": "string",
+        "description": "Backing document type of the active public page source."
+      },
+      "source_installed": {
+        "type": "boolean",
+        "description": "Whether the active public page source is installed on this company site."
+      },
+      "available_sources": {
+        "type": "array",
+        "uniqueItems": true,
+        "description": "Public page sources currently installed on this company site.",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        }
+      },
+      "open_languages": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "description": "Open base language codes enabled for public pages on this company site.",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        }
+      },
+      "default_language": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}$",
+        "description": "Default open base language resolved for this company site."
+      }
+    }
   }
 }

@@ -32,6 +32,11 @@ PROJECTION_COMPONENTS = (
 	"WallClockEvent",
 	"WallClockChange",
 	"WallClockRecalculation",
+	"PublicPageBlock",
+	"PublicPageSeo",
+	"PublicPage",
+	"PublicPageNotFound",
+	"PublicPageSourceConfig",
 )
 
 

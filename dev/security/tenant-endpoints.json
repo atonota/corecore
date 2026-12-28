@@ -1473,6 +1473,24 @@
       "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
     },
     {
+      "route": "/api/method/platform_core.api.shell.get_public_page",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) serves only the sanitized published projection of a guest-public page from the company site's single selected source and open language. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page_source",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) reads the company site's single selected public page source summary for an authorized company member. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",
       "methods": [
         "GET"

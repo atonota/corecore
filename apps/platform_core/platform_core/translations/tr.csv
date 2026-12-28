@@ -2340,3 +2340,8 @@ Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+Page not found.,Sayfa bulunamadı.,platform_core.shell.public_page
+No permission to read public page publication settings.,Herkese açık sayfa yayın ayarlarını okuma izniniz yok.,platform_core.shell.public_page
+Enter a valid public page route.,Geçerli bir herkese açık sayfa yolu girin.,platform_core.shell.public_page
+Enter a valid language tag.,Geçerli bir dil etiketi girin.,platform_core.shell.public_page
+The configured public page source is not valid.,Yapılandırılan herkese açık sayfa kaynağı geçerli değil.,platform_core.shell.public_page
