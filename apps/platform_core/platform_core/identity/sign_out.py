@@ -8,7 +8,15 @@ from frappe import _
 from frappe.sessions import delete_session
 from frappe.utils import get_datetime, now_datetime
 
-from platform_core.identity import helpers, jwks, keycloak_session, session_policy, sign_in, site_settings
+from platform_core.identity import (
+	helpers,
+	jwks,
+	keycloak_session,
+	oidc_endpoints,
+	session_policy,
+	sign_in,
+	site_settings,
+)
 from platform_core.identity.api import mobile_azp
 from platform_core.identity.exceptions import InvalidLogoutToken, KeycloakKeysUnavailable
 from platform_core.session_storage import stored_sid, stored_sid_argument
@@ -36,11 +44,7 @@ def logout_current_session() -> dict:
 	keycloak_session.forget(sid)
 	frappe.local.login_manager.logout()
 	session_policy.forget_session(sid, user)
-	return {
-		"logout_url": helpers.end_session_url(
-			settings.public_url, settings.realm, settings.client_id, settings.panel_url
-		)
-	}
+	return {"logout_url": oidc_endpoints.end_session_url(settings, settings.panel_url)}
 
 
 def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict:
@@ -63,6 +67,7 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 	from oidc_verify import TokenError, verify_logout_token
 
 	settings = site_settings.get()
+	jwks_url = oidc_endpoints.jwks_url(settings)
 	audiences = (
 		settings.client_id,
 		*(sorted(mobile_azp() - {settings.client_id}) if close_mobile_session else ()),
@@ -72,7 +77,7 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 			try:
 				claims = verify_logout_token(
 					logout_token,
-					cache=jwks.jwks_cache(settings.jwks_url),
+					cache=jwks.jwks_cache(jwks_url),
 					issuer=settings.issuer,
 					client_id=audience,
 					leeway=LEEWAY,
@@ -87,7 +92,7 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 	except Exception as error:
 		if not jwks.is_keys_unavailable(error):
 			raise
-		jwks.report_keys_unavailable(settings.jwks_url)
+		jwks.report_keys_unavailable(jwks_url)
 		frappe.throw(
 			_("Identity provider keys are not available.", context="platform_core.identity"),
 			KeycloakKeysUnavailable,
@@ -107,11 +112,17 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 	sid = claims.get("sid")
 	if helpers.is_session_id(sid):
 		owned = []
+		gone = []
 		for frappe_sid in sign_in.frappe_sids_for(sid):
 			owner = _session_owner(frappe_sid)
 			if owner:
 				owned.append((frappe_sid, owner))
+			else:
+				gone.append(frappe_sid)
 		closed += _close_sessions(owned)
+		for frappe_sid in gone:
+			# Another path deleted the row. Its tokens must not outlive it. The open sessions close first.
+			keycloak_session.forget(frappe_sid)
 		sign_in.forget_keycloak_session(sid)
 
 	subject = claims.get("sub")

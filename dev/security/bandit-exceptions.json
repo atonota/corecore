@@ -4616,7 +4616,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
     "code": "\"token_type_hint\": \"refresh_token\",",
-    "statementSha256": "dceb8dd52bc1fa42d368df74666518e396bde488b0b377761bb4960ef35b2218",
+    "statementSha256": "7b726cb0ca063d495b8f2b2e1c7b2601bba45bf7f64b0028cdadae20191455ef",
     "reason": "The flagged string \"refresh_token\" is the fixed token_type_hint value of the RFC 7662 introspection request. It names the kind of token and is not a token; the real refresh token travels in the separate token field.",
     "owner": "platform-core-kimlik",
     "ignoreUntil": "2027-02-24"

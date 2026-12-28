@@ -76,6 +76,9 @@ class FakeCache:
 	def smembers(self, name):
 		return set(self.sets.get(name, set()))
 
+	def hdel(self, name, key):
+		self.values.get(name, {}).pop(key, None)
+
 	def expire_key(self, _name, _seconds):
 		pass
 
@@ -94,6 +97,8 @@ class TestIdentityUrlPrivacy(TestCase):
 			brand_name="Sample Brand",
 			issuer="https://identity.example.test/realms/platform",
 			jwks_url="https://identity.example.test/realms/platform/protocol/openid-connect/certs",
+			other_provider=False,
+			internal_url="https://identity.example.test",
 		)
 		self.cache = FakeCache()
 		self.saved = self.cache.values

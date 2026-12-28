@@ -122,6 +122,16 @@ EXPECTED = {
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
+    # Decision 0046: the “Identity” section. The service checks the role and the session person.
+    "platform_core.api.identity_console.list_organizations": PANEL,
+    "platform_core.api.identity_console.create_organization": PANEL,
+    "platform_core.api.identity_console.list_applications": PANEL,
+    "platform_core.api.identity_console.get_application": PANEL,
+    "platform_core.api.identity_console.register_application": PANEL,
+    "platform_core.api.identity_console.add_return_address": PANEL,
+    "platform_core.api.identity_console.list_invitations": PANEL,
+    "platform_core.api.identity_console.invite_member": PANEL,
+    "platform_core.api.identity_console.get_usage": PANEL,
     # Reseller endpoints (G-169, G-170, CC-P340). The reseller panel lists, reads, requests customers and lists own commissions.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
