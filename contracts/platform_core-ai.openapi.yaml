@@ -49,6 +49,8 @@ tags:
     description: Agent token
   - name: proposal
     description: Write proposals and human approval
+  - name: conductor
+    description: The single AI assistant that splits a request across specialists
   - name: admin
     description: Maintenance commands started by hand
 
@@ -356,6 +358,60 @@ paths:
         "401": {description: "The request carries an agent token. The token is valid only on the MCP endpoint. The denial is written to the log with the code `token_out_of_scope`."}
         "403": {description: "`X-Support-Session` names no open approved session of this site. The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response."}
         "404": {description: The proposal does not exist.}
+
+  /platform_core.api.ai.ask_conductor:
+    post:
+      tags: [conductor]
+      operationId: askConductor
+      summary: Sends one message to the conductor, the single AI assistant of the user (CC-P364).
+      description: |
+        The conductor follows seven steps: understand, plan, select, run, verify, propose and answer.
+        A simple question is answered directly, and no specialist is called.
+        An unclear request gets exactly one clarifying question with the status `clarification_needed`.
+        Otherwise the conductor splits the request into tasks for the specialists of the `ai_tools` registry (CC-P363).
+        Read tasks that do not depend on each other run at the same time. A read specialist that fails is tried once more.
+        Then its declared fallback specialist runs. Without a fallback the answer names the missing work and the status is `partial`.
+        A switched-off specialist is not called. Its task is listed under `missing`.
+        A write task only opens a proposal. The user approves it with `approve_proposal`.
+        A write whose result is unknown is never tried again. Its task carries the reason `write_result_unknown`.
+        The answer is written in the language of the user's message.
+        The model is reached only through the model gateway, on the route named by the `ai_conductor_route` site setting.
+        Without a route the status is `unavailable`, and no specialist is called.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: {type: string, minLength: 1, maxLength: 4000, description: "The user's message."}
+                history:
+                  type: array
+                  maxItems: 10
+                  description: Earlier turns of the conversation. Only the last 10 are used.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [role, content]
+                    properties:
+                      role: {type: string, enum: [user, assistant]}
+                      content: {type: string, maxLength: 4000}
+      responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
+        "200":
+          description: The single answer of the conductor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/ConductorAnswer"}
+        "403": {description: The request did not come from a human session.}
+        "417": {description: The message or the history is not valid.}
 
   /platform_core.api.ai.reject_proposal:
     post:
@@ -736,6 +792,48 @@ components:
         - specialist_cost_limit
         - invalid_specialist_output
 
+    ConductorAnswer:
+      type: object
+      additionalProperties: false
+      required: [status, language, answer, steps, specialists, missing, proposals]
+      properties:
+        status: {type: string, enum: [answered, partial, clarification_needed, unavailable]}
+        language: {type: string, description: "Language code of the user's message and of the answer, such as tr or en."}
+        answer: {type: string, description: "The single answer, or the one clarifying question. Missing work is named at its end."}
+        steps:
+          type: array
+          description: Steps the conductor ran, in order.
+          items: {type: string, enum: [understand, plan, select, run, verify, propose, answer]}
+        specialists:
+          type: array
+          description: One entry per planned task.
+          items:
+            type: object
+            required: [task, specialist, status, attempts, used_fallback]
+            properties:
+              task: {type: string}
+              specialist: {type: string, description: Specialist the plan chose.}
+              used_specialist: {type: [string, "null"], description: Specialist that ran last, the fallback included.}
+              kind: {type: [string, "null"], enum: [read, write, null]}
+              status: {type: string, enum: [done, proposed, failed, unknown_result, skipped]}
+              attempts: {type: integer, minimum: 0, description: Number of specialist calls for the task.}
+              used_fallback: {type: boolean}
+              reason_code: {type: [string, "null"], description: "Deny reason of the last failure, such as `specialist_disabled`."}
+        missing:
+          type: array
+          description: Tasks that were not completed, with a message in the user's language.
+          items:
+            type: object
+            required: [task, specialist, reason_code, message]
+            properties:
+              task: {type: string}
+              specialist: {type: string}
+              reason_code: {type: [string, "null"]}
+              message: {type: string}
+        proposals:
+          type: array
+          description: Write proposals the user must approve. Each item is the preview reply of the write tool.
+          items: {type: object}
     AgentToken:
       type: object
       required: [token, expires_in, max_calls, audience]

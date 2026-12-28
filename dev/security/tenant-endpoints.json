@@ -5,6 +5,7 @@
     "tr_localization"
   ],
   "excluded_apps": {
+    "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
     "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it."
   },
@@ -218,6 +219,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.ai.ask_conductor",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P364 conductor, the single AI assistant (contracts/platform_core-ai.openapi.yaml). In website_user_allowed_methods; no panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.ai.get_proposal",

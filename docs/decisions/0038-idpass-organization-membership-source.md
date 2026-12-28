@@ -2,6 +2,8 @@
 
 Karar tarihi 26 Aralık 2026 Cumartesi günüdür. Bu karar CC-P346, AJA-392 ve Codex bulgu 9 kalemleri içindir.
 
+Ürün sahipliğinin tamamı [0047 numaralı not](0047-idpass-corecore-ownership.md) içindedir.
+
 Proje sahibi kararları ajana bıraktı (D-10). Ajan en güvenli ve en yalın seçeneği seçti. Proje sahibi kararı değiştirebilir.
 
 ## Sorun

@@ -1327,6 +1327,8 @@ Only a private file address can be requested.,Yalnız özel dosya adresi isteneb
 The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access
 Module {0} works only with core versions {1}. This site's core version is {2}.,{0} modülü yalnız {1} çekirdek sürümleriyle çalışır. Bu sitenin çekirdek sürümü {2}.,platform_core.shell
 Module {0} does not declare which core versions it supports.,{0} modülü hangi çekirdek sürümleriyle çalıştığını bildirmiyor.,platform_core.shell
+Module {0} works only with SDK versions {1}. This site's SDK version is {2}.,{0} modülü yalnız {1} SDK sürümleriyle çalışır. Bu sitenin SDK sürümü {2}.,platform_core.sdk
+Module {0} does not declare a valid SDK range.,{0} modülü geçerli bir SDK aralığı bildirmiyor.,platform_core.sdk
 This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
@@ -1648,6 +1650,23 @@ Pending,Bekliyor,PLT Undelivered Event
 Queued,Sırada,PLT Undelivered Event
 Redelivered,Yeniden Gönderildi,PLT Undelivered Event
 Queued At,Sıraya Alınma Zamanı,PLT Undelivered Event
+Module,Modül,PLT Module Payment
+Request Digest,İstek Özeti,PLT Module Payment
+Provider,Sağlayıcı,PLT Module Payment
+Region,Bölge,PLT Module Payment
+Provider Payment ID,Sağlayıcı Ödeme Kimliği,PLT Module Payment
+Payment URL,Ödeme Adresi,PLT Module Payment
+Status,Durum,PLT Module Payment
+pending,Bekliyor,PLT Module Payment
+paid,Ödendi,PLT Module Payment
+failed,Başarısız,PLT Module Payment
+cancelled,İptal Edildi,PLT Module Payment
+partially_refunded,Kısmen İade Edildi,PLT Module Payment
+refunded,İade Edildi,PLT Module Payment
+Amount,Tutar,PLT Module Payment
+Currency,Para Birimi,PLT Module Payment
+Refunded Amount,İade Edilen Tutar,PLT Module Payment
+Refunds,İadeler,PLT Module Payment
 You can only read or change your own profile.,Yalnız kendi profilinizi okuyabilir ve değiştirebilirsiniz.,platform_core.identity
 The e-mail address cannot be changed here. Change it on the account page.,E-posta adresi burada değişmez. Adresi hesap sayfasında değiştirin.,platform_core.identity
 Send at least one profile field.,En az bir profil alanı gönderin.,platform_core.identity
@@ -2168,6 +2187,17 @@ Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,p
 Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
 Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
 Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
+A message is required.,Bir mesaj yazmanız gerekir.,platform_core.ai
+The message is longer than {0} characters.,Mesaj {0} karakterden uzun.,platform_core.ai
+The history must be a list.,Konuşma geçmişi bir liste olmalıdır.,platform_core.ai
+Every history entry must be an object.,Konuşma geçmişindeki her kayıt bir nesne olmalıdır.,platform_core.ai
+Every history entry needs a user or assistant role and text.,Konuşma geçmişindeki her kaydın kullanıcı ya da yardımcı rolü ve metni olmalıdır.,platform_core.ai
+The assistant is not available right now.,Yardımcı şu anda kullanılamıyor.,platform_core.ai
+Could you tell me more about what you need?,Neye ihtiyacınız olduğunu biraz daha anlatır mısınız?,platform_core.ai
+Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,platform_core.ai
+The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
+Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
+Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
 No permission to preview this page.,Bu sayfayı önizleme izniniz yok.,platform_core.shell.page_preview
 This preview address is not valid.,Bu önizleme adresi geçerli değil.,platform_core.shell.page_preview
 This preview address has expired.,Bu önizleme adresinin süresi doldu.,platform_core.shell.page_preview

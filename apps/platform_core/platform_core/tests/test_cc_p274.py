@@ -114,7 +114,8 @@ class TestCCP274ProviderByRegion(unittest.TestCase):
 			"national_identity": ("FakeNationalIdentity", lambda p: p.verify("00000000000", "Sample Person")),
 			"maps": ("FakeMaps", lambda p: p.geocode("Sample Street 1")),
 		}
-		self.assertEqual(set(calls), locale_providers.KINDS)
+		# The payment kind keeps a payment ledger and answers no receipt. test_cc_p419 covers it.
+		self.assertEqual(set(calls) | {"payment"}, locale_providers.KINDS)
 		for kind, (provider_class, call) in calls.items():
 			with self.subTest(kind=kind):
 				provider = self.provider("TR", [entry(kind, f"sample_{kind}", ["TR"], provider_class)], kind)

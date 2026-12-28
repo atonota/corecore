@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "autoname": "Prompt",
+ "creation": "2026-12-28 10:00:00.000000",
+ "description": "Payment that a module opened with the payment provider of the site's region (CC-P419). Card data is never stored here.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "module",
+  "request_digest",
+  "provider",
+  "region",
+  "provider_payment_id",
+  "payment_url",
+  "status",
+  "amount",
+  "currency",
+  "refunded_amount",
+  "refunds_json"
+ ],
+ "fields": [
+  {
+   "description": "Name of the module that opened the payment. Only this module reads and refunds it.",
+   "fieldname": "module",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Module",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "SHA-256 digest of the payment request. The same idempotency key with another digest is refused.",
+   "fieldname": "request_digest",
+   "fieldtype": "Data",
+   "label": "Request Digest",
+   "read_only": 1
+  },
+  {
+   "description": "Name of the payment provider that opened the payment. Later calls use only this provider.",
+   "fieldname": "provider",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Provider",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Data region that the provider served when the payment opened. Empty when the fallback provider opened it.",
+   "fieldname": "region",
+   "fieldtype": "Data",
+   "label": "Region",
+   "read_only": 1
+  },
+  {
+   "description": "Payment id given by the provider. Empty while the provider has not answered yet.",
+   "fieldname": "provider_payment_id",
+   "fieldtype": "Data",
+   "label": "Provider Payment ID",
+   "read_only": 1
+  },
+  {
+   "description": "https address of the provider's payment page. The payer enters the card there, never in the site.",
+   "fieldname": "payment_url",
+   "fieldtype": "Small Text",
+   "label": "Payment URL",
+   "read_only": 1
+  },
+  {
+   "default": "pending",
+   "description": "State of the payment as the provider last reported it.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "pending\npaid\nfailed\ncancelled\npartially_refunded\nrefunded",
+   "read_only": 1
+  },
+  {
+   "description": "Amount of the payment.",
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "description": "Three-letter currency code of the payment.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "read_only": 1
+  },
+  {
+   "description": "Sum of the refunds of the payment. It never passes the amount.",
+   "fieldname": "refunded_amount",
+   "fieldtype": "Currency",
+   "label": "Refunded Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "description": "Refund amounts by refund idempotency key, as JSON. A key in this list is not refunded again.",
+   "fieldname": "refunds_json",
+   "fieldtype": "Long Text",
+   "label": "Refunds",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-28 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Module Payment",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
