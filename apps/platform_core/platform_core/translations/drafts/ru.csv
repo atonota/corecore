@@ -162,13 +162,11 @@ Create a model provider account.,Создать учётную запись пр
 Update model provider account settings.,Обновить настройки учётной записи провайдера моделей.,,needs_review
 Clear the affected API credentials before changing the provider destination.,Очистите затронутые учётные данные API перед изменением адреса провайдера.,,needs_review
 Admin panel,Панель администратора,shell.panel,needs_review
-The panel is not available yet.,Панель пока недоступна.,shell.panel,needs_review
 Log in to access this resource.,"Войдите, чтобы получить доступ к этому ресурсу.",shell.session,needs_review
 A valid DocType name is required.,Требуется корректное имя DocType.,shell.metadata,needs_review
 You cannot read this DocType.,Вы не можете читать этот DocType.,shell.metadata,needs_review
 Skip to main content,Перейти к основному содержимому,shell.panel,needs_review
 Go to site home,Перейти на главную страницу сайта,shell.panel,needs_review
-The panel files are not installed on this site.,Файлы панели не установлены на этом сайте.,shell.panel,needs_review
 Turn on JavaScript to use the panel.,"Включите JavaScript, чтобы использовать панель.",shell.panel,needs_review
 A valid metadata surface is required.,Требуется корректная поверхность метаданных.,shell.metadata,needs_review
 {0} is required.,Поле {0} обязательно.,shell.metadata,needs_review
