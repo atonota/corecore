@@ -58,7 +58,7 @@ Güvenlik sınırı şöyledir:
 
 Çıkış vekilini seçin. Vekil çalışırken yetki istemez ve ada göre karar verir.
 
-Vekilin kodu [açık PR 846'dadır](https://github.com/atonota/corecore/pull/846). İkinci bir vekil yazmayın.
+Vekilin kodu [PR 846](https://github.com/atonota/corecore/pull/846) ile ana dala girdi. İkinci bir vekil yazmayın.
 
 ## Vekilden önce kapanacak eksikler
 
@@ -80,6 +80,28 @@ PR 846 kodu 27 Aralık 2026 Pazar günü okundu. Beş eksik bulundu.
    - Bu risk bugün de vardır. Vekil bu riski kapatmaz.
 
 İlk eksik kapanmadan müşteri webhook'u çalışmaz. Bu eksik birleştirmeden önce kapanmalıdır.
+
+### İlk eksiğin durumu
+
+Bu bölüm 28 Aralık 2026 Pazartesi günü eklendi. İlk eksik kodda kapandı.
+
+- `safe_fetch` önce hedefin adresini denetler. Özel ağ adresini vekile sormadan reddeder.
+- Sonra `TENANT_EGRESS_PROXY` değerindeki vekile bağlanır. Vekile IP adresini değil, adı ve kapı numarasını verir.
+- Vekil kapalıysa ya da isteği reddederse istek hata verir. Kod hedefe doğrudan bağlanmaz.
+- Değer boşsa kod hedefe doğrudan bağlanır. Geliştirme ortamında durum böyledir.
+- `trust_env = False` ayarı kalır. Kod, genel vekil değişkenlerini okumaz.
+
+Aynı yolu şu işler de kullanır:
+
+- uzaktan resim alma,
+- denetim kaydı gönderme,
+- Slack bildirimi ve otomasyonun webhook adımı,
+- ölçüm hizmetlerine istek. Adresleri `measurement_vendor_urls` ayarındadır.
+
+Bu işlerin hedef adresleri de vekilin izin listesinde olmalıdır.
+DevOps sorumlusu listede olmayan adresi `TENANT_EGRESS_PROXY_ALLOW` alanına yazar.
+
+Deneme tek bilgisayarda yapıldı. Vekil hiçbir sunucuda denenmedi.
 
 ## alpha denemesi
 
@@ -103,6 +125,9 @@ Deneme şu sırayla ilerler:
 | İzinli deneme alıcısının IP adresini değiştirin | Bildirim yeni adrese ulaşır |
 | Vekili durdurun | Webhook hata verir. Giriş ve e-posta çalışır |
 
+Özel ağ adresi ve `169.254.169.254` denemelerinde isteği doğrudan vekile gönderin.
+Uygulama bu adresleri vekile sormadan reddeder. Bu yüzden uygulama yolunda 403 görünmez.
+
 Yalnız deneme verisi kullanın. Alıcı, ekibin kendi deneme sunucusu olmalıdır.
 
 ## Geri dönüş
@@ -113,4 +138,4 @@ DevOps sorumlusu önceki sürüm paketine döner. Adımlar `deploy/runbooks/roll
 
 - Vekil hiçbir sunucuda çalıştırılmadı.
 - Seçenek 2 için kod yazılmadı. Değerlendirme tasarım üzerinden yapıldı.
-- PR 846 değişebilir. Eksikleri birleştirmeden önce yeniden denetleyin.
+- PR 846 birleşti. 2, 3, 4 ve 5 numaralı eksikler açık kalır.

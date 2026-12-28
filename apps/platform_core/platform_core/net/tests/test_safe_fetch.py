@@ -1,6 +1,9 @@
 """G-146 acceptance cases. No request leaves the test process."""
 
+import os
 import socket
+import threading
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -252,3 +255,159 @@ class SafeRequestTests(unittest.TestCase):
 		self.assertEqual(second.args, ("GET", "https://fixture.test/done"))
 		self.assertIsNone(second.kwargs["data"])
 		self.assertEqual(second.kwargs["headers"], {"X-Fixture": "1"})
+
+
+class ProxyStub:
+	"""A local egress proxy. It records each request head and gives one fixed answer."""
+
+	def __init__(self, answer, delay=0):
+		self.answer = answer
+		self.delay = delay
+		self.heads = []
+		self.tunnelled = []
+		self.server = socket.create_server(("127.0.0.1", 0))
+		self.port = self.server.getsockname()[1]
+		threading.Thread(target=self._serve, daemon=True).start()
+
+	def _serve(self):
+		while True:
+			try:
+				client, _address = self.server.accept()
+			except OSError:
+				return
+			with client:
+				client.settimeout(5)
+				head = b""
+				while b"\r\n\r\n" not in head and (chunk := client.recv(4096)):
+					head += chunk
+				self.heads.append(head)
+				time.sleep(self.delay)
+				try:
+					client.sendall(self.answer)
+					if self.answer == TUNNEL_OPEN:
+						self.tunnelled.append(client.recv(4096))
+						client.sendall(b"echo:" + self.tunnelled[-1])
+				except OSError:
+					continue
+
+	def close(self):
+		self.server.close()
+
+
+TUNNEL_OPEN = b"HTTP/1.1 200 Connection Established\r\n\r\n"
+
+
+class EgressProxyTests(unittest.TestCase):
+	"""CC-P351: with TENANT_EGRESS_PROXY set, the connection leaves through the egress proxy."""
+
+	def use_proxy(self, answer=TUNNEL_OPEN, delay=0):
+		stub = ProxyStub(answer, delay)
+		self.addCleanup(stub.close)
+		environment = patch.dict(os.environ, {"TENANT_EGRESS_PROXY": f"localhost:{stub.port}"})
+		environment.start()
+		self.addCleanup(environment.stop)
+		# Record every connection and keep it on this machine, even when a test fails.
+		self.connected = []
+		connect = socket.socket.connect
+
+		def local_only(sock, address):
+			self.connected.append(address[0])
+			if address[0] not in ("127.0.0.1", "::1"):
+				raise OSError("fixture network is closed")
+			return connect(sock, address)
+
+		network = patch("socket.socket.connect", local_only)
+		network.start()
+		self.addCleanup(network.stop)
+		return stub
+
+	def resolve_target(self, address):
+		"""Only the target name gets a test answer. The proxy name resolves for real."""
+		lookup = socket.getaddrinfo
+
+		def answer(host, *args, **kwargs):
+			return resolution(address) if host != "localhost" else lookup(host, *args, **kwargs)
+
+		return patch("socket.getaddrinfo", side_effect=answer)
+
+	def test_the_connection_goes_through_the_proxy_by_name(self):
+		stub = self.use_proxy()
+		with self.resolve_target("1.1.1.1"):
+			connection = safe_fetch.SafeHTTPSConnection("hooks.fixture.test", port=8443, timeout=5)
+			with connection._new_conn() as tunnel:
+				tunnel.sendall(b"ping")
+				self.assertEqual(tunnel.recv(64), b"echo:ping")
+		self.assertEqual(connection.host, "hooks.fixture.test")
+		self.assertEqual(stub.heads[0].split(b"\r\n")[0], b"CONNECT hooks.fixture.test:8443 HTTP/1.1")
+
+	def test_a_private_target_is_refused_before_the_proxy_is_asked(self):
+		stub = self.use_proxy()
+		for address in ("10.0.0.5", "169.254.169.254", "fd00:ec2::254"):
+			with self.subTest(address=address), self.resolve_target(address):
+				with self.assertRaises(safe_fetch.FetchError):
+					safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=5)._new_conn()
+		self.assertEqual(stub.heads, [])
+
+	def test_a_refusal_or_a_broken_answer_fails_the_request(self):
+		for answer in (
+			b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n",
+			b"HTTP/1.1 2000 Odd\r\n\r\n",
+			b"nonsense\r\n\r\n",
+			b"HTTP/1.1 200 OK\r\n",
+			b"HTTP/1.1 200 OK\r\n\r\nearly bytes",
+			b"HTTP/1.1 200 OK\r\nX: " + b"a" * 70000,
+		):
+			with self.subTest(answer=answer[:40]):
+				stub = self.use_proxy(answer)
+				with self.resolve_target("1.1.1.1"), self.assertRaises(safe_fetch.FetchError):
+					safe_fetch.request("POST", "https://hooks.fixture.test/in", body=b"{}", timeout=5)
+				self.assertEqual(len(stub.heads), 1)
+
+	def test_tls_greets_the_target_name_and_not_the_proxy(self):
+		"""The name in the greeting is the name that the certificate is checked against."""
+		stub = self.use_proxy()
+		with self.resolve_target("1.1.1.1"), self.assertRaises(safe_fetch.FetchError):
+			safe_fetch.request("POST", "https://hooks.fixture.test/in", body=b"{}", timeout=5)
+		self.assertIn(b"hooks.fixture.test", stub.tunnelled[0])
+		self.assertNotIn(b"localhost", stub.tunnelled[0])
+
+	def test_a_silent_proxy_cannot_outlast_the_time_limit(self):
+		self.use_proxy(delay=3)
+		started = time.monotonic()
+		with self.resolve_target("1.1.1.1"), self.assertRaises(safe_fetch.FetchError):
+			safe_fetch.request("GET", "https://hooks.fixture.test/", timeout=0.3)
+		self.assertLess(time.monotonic() - started, 2)
+
+	def test_the_tls_step_gets_only_the_time_that_is_left(self):
+		self.use_proxy(delay=0.5)
+		with self.resolve_target("1.1.1.1"):
+			with safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=5)._new_conn() as tunnel:
+				self.assertLess(tunnel.gettimeout(), 4.6)
+
+	def test_an_unreachable_proxy_never_falls_back_to_a_direct_connection(self):
+		stub = self.use_proxy()
+		stub.close()
+		with self.resolve_target("1.1.1.1"), self.assertRaises(safe_fetch.FetchError):
+			safe_fetch.request("GET", "https://hooks.fixture.test/", timeout=5)
+		self.assertTrue(self.connected)
+		self.assertNotIn("1.1.1.1", self.connected)
+
+	def test_an_invalid_proxy_setting_refuses_the_request(self):
+		for setting in ("no-port", "host:0", "host:65536", "http://host:3128", "host:x", ":3128"):
+			with (
+				self.subTest(setting=setting),
+				patch.dict(os.environ, {"TENANT_EGRESS_PROXY": setting}),
+				self.resolve_target("1.1.1.1"),
+				patch("socket.socket") as create,
+				self.assertRaises(safe_fetch.FetchError),
+			):
+				safe_fetch.request("GET", "https://hooks.fixture.test/", timeout=5)
+			create.assert_not_called()
+
+	def test_general_proxy_variables_are_still_ignored(self):
+		general = {"HTTPS_PROXY": "http://localhost:9", "https_proxy": "http://localhost:9"}
+		with patch.dict(os.environ, general), self.resolve_target("1.1.1.1"):
+			os.environ.pop("TENANT_EGRESS_PROXY", None)
+			with patch("socket.socket") as create:
+				safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=5)._new_conn()
+			create.return_value.connect.assert_called_once_with(("1.1.1.1", 443))

@@ -306,6 +306,11 @@ Bu yüzden izinli bir hizmetin adresi değişirse bağlantı yine kurulur.
 2. Kiracı kuralının site ayarından topladığı adresler.
 3. Her sitenin `egress_webhook_urls` ayarındaki müşteri webhook adresleri. Bu ayar bir liste olur.
 
+Müşteri webhook'ları da vekilden geçer. Uygulama vekilin adresini `TENANT_EGRESS_PROXY` değerinden okur.
+Webhook adresi izin listesinde yoksa bildirim gitmez. Müşteri adres ekleyince `egress_webhook_urls` ayarını da yazın.
+Uzaktan alınan resimler, Slack bildirimleri ve ölçüm istekleri de aynı izin listesine bağlıdır.
+Bu hizmetlerin adreslerini `TENANT_EGRESS_PROXY_ALLOW` alanına yazın.
+
 Vekil özel ağ adreslerini her zaman reddeder. Meta veri adreslerini de her zaman reddeder. Örneğin `169.254.169.254` reddedilir.
 İzinli bir ad özel adrese çözülürse vekil isteği yine reddeder.
 Ayar hatalıysa vekil isteği reddeder.
