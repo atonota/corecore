@@ -7,6 +7,8 @@ import time
 import unittest
 from unittest.mock import MagicMock, patch
 
+from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
+
 from platform_core.net import safe_fetch
 
 
@@ -260,9 +262,11 @@ class SafeRequestTests(unittest.TestCase):
 class ProxyStub:
 	"""A local egress proxy. It records each request head and gives one fixed answer."""
 
-	def __init__(self, answer, delay=0):
+	def __init__(self, answer, *, delay=0, drip=0, hold=False):
 		self.answer = answer
 		self.delay = delay
+		self.drip = drip
+		self.hold = hold
 		self.heads = []
 		self.tunnelled = []
 		self.server = socket.create_server(("127.0.0.1", 0))
@@ -283,8 +287,14 @@ class ProxyStub:
 				self.heads.append(head)
 				time.sleep(self.delay)
 				try:
-					client.sendall(self.answer)
-					if self.answer == TUNNEL_OPEN:
+					if self.drip:
+						for index in range(len(self.answer)):
+							client.sendall(self.answer[index : index + 1])
+							time.sleep(self.drip)
+					client.sendall(b"" if self.drip else self.answer)
+					if self.hold:
+						client.recv(1)
+					elif self.answer == TUNNEL_OPEN:
 						self.tunnelled.append(client.recv(4096))
 						client.sendall(b"echo:" + self.tunnelled[-1])
 				except OSError:
@@ -300,20 +310,23 @@ TUNNEL_OPEN = b"HTTP/1.1 200 Connection Established\r\n\r\n"
 class EgressProxyTests(unittest.TestCase):
 	"""CC-P351: with TENANT_EGRESS_PROXY set, the connection leaves through the egress proxy."""
 
-	def use_proxy(self, answer=TUNNEL_OPEN, delay=0):
-		stub = ProxyStub(answer, delay)
+	def use_proxy(self, answer=TUNNEL_OPEN, **behaviour):
+		stub = ProxyStub(answer, **behaviour)
 		self.addCleanup(stub.close)
 		environment = patch.dict(os.environ, {"TENANT_EGRESS_PROXY": f"localhost:{stub.port}"})
 		environment.start()
 		self.addCleanup(environment.stop)
 		# Record every connection and keep it on this machine, even when a test fails.
 		self.connected = []
+		self.proxy_refuses = False
 		connect = socket.socket.connect
 
 		def local_only(sock, address):
 			self.connected.append(address[0])
 			if address[0] not in ("127.0.0.1", "::1"):
 				raise OSError("fixture network is closed")
+			if self.proxy_refuses:
+				raise ConnectionRefusedError("fixture proxy is down")
 			return connect(sock, address)
 
 		network = patch("socket.socket.connect", local_only)
@@ -355,13 +368,21 @@ class EgressProxyTests(unittest.TestCase):
 			b"nonsense\r\n\r\n",
 			b"HTTP/1.1 200 OK\r\n",
 			b"HTTP/1.1 200 OK\r\n\r\nearly bytes",
-			b"HTTP/1.1 200 OK\r\nX: " + b"a" * 70000,
 		):
 			with self.subTest(answer=answer[:40]):
 				stub = self.use_proxy(answer)
-				with self.resolve_target("1.1.1.1"), self.assertRaises(safe_fetch.FetchError):
-					safe_fetch.request("POST", "https://hooks.fixture.test/in", body=b"{}", timeout=5)
-				self.assertEqual(len(stub.heads), 1)
+				with self.resolve_target("1.1.1.1"):
+					with self.assertRaisesRegex(NewConnectionError, "refused"):
+						safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=5)._new_conn()
+					with self.assertRaises(safe_fetch.FetchError):
+						safe_fetch.request("POST", "https://hooks.fixture.test/in", body=b"{}", timeout=5)
+				self.assertEqual(len(stub.heads), 2)
+				self.assertNotIn("1.1.1.1", self.connected)
+
+	def test_an_endless_answer_is_cut_off(self):
+		self.use_proxy(b"HTTP/1.1 200 OK\r\nX: " + b"a" * 100000, hold=True)
+		with self.resolve_target("1.1.1.1"), self.assertRaisesRegex(NewConnectionError, "refused"):
+			safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=3)._new_conn()
 
 	def test_tls_greets_the_target_name_and_not_the_proxy(self):
 		"""The name in the greeting is the name that the certificate is checked against."""
@@ -378,6 +399,20 @@ class EgressProxyTests(unittest.TestCase):
 			safe_fetch.request("GET", "https://hooks.fixture.test/", timeout=0.3)
 		self.assertLess(time.monotonic() - started, 2)
 
+	def test_a_proxy_that_answers_byte_by_byte_cannot_outlast_the_time_limit(self):
+		self.use_proxy(drip=0.1)
+		started = time.monotonic()
+		with self.resolve_target("1.1.1.1"), self.assertRaises(ConnectTimeoutError):
+			safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=0.5)._new_conn()
+		self.assertLess(time.monotonic() - started, 2)
+
+	def test_a_proxy_that_stops_halfway_gets_only_the_time_that_is_left(self):
+		self.use_proxy(b"HTTP/1.1", delay=1, hold=True)
+		started = time.monotonic()
+		with self.resolve_target("1.1.1.1"), self.assertRaises(ConnectTimeoutError):
+			safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=1.5)._new_conn()
+		self.assertLess(time.monotonic() - started, 2.2)
+
 	def test_the_tls_step_gets_only_the_time_that_is_left(self):
 		self.use_proxy(delay=0.5)
 		with self.resolve_target("1.1.1.1"):
@@ -386,9 +421,11 @@ class EgressProxyTests(unittest.TestCase):
 
 	def test_an_unreachable_proxy_never_falls_back_to_a_direct_connection(self):
 		stub = self.use_proxy()
-		stub.close()
+		# Refuse in the test itself: a closed port answers differently on macOS and Linux.
+		self.proxy_refuses = True
 		with self.resolve_target("1.1.1.1"), self.assertRaises(safe_fetch.FetchError):
 			safe_fetch.request("GET", "https://hooks.fixture.test/", timeout=5)
+		self.assertEqual(stub.heads, [])
 		self.assertTrue(self.connected)
 		self.assertNotIn("1.1.1.1", self.connected)
 
@@ -409,5 +446,7 @@ class EgressProxyTests(unittest.TestCase):
 		with patch.dict(os.environ, general), self.resolve_target("1.1.1.1"):
 			os.environ.pop("TENANT_EGRESS_PROXY", None)
 			with patch("socket.socket") as create:
-				safe_fetch.SafeHTTPSConnection("hooks.fixture.test", timeout=5)._new_conn()
+				create.return_value.connect.side_effect = OSError("fixture network is closed")
+				with self.assertRaises(safe_fetch.FetchError):
+					safe_fetch.request("GET", "https://hooks.fixture.test/", timeout=5)
 			create.return_value.connect.assert_called_once_with(("1.1.1.1", 443))

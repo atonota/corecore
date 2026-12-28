@@ -95,11 +95,13 @@ Aynı yolu şu işler de kullanır:
 
 - uzaktan resim alma,
 - denetim kaydı gönderme,
-- Slack bildirimi ve otomasyonun webhook adımı,
+- Frappe'nin kendi webhook kaydı, Slack bildirimi ve otomasyonun webhook adımı,
 - ölçüm hizmetlerine istek. Adresleri `measurement_vendor_urls` ayarındadır.
 
 Bu işlerin hedef adresleri de vekilin izin listesinde olmalıdır.
 DevOps sorumlusu listede olmayan adresi `TENANT_EGRESS_PROXY_ALLOW` alanına yazar.
+Bu alan değişince DevOps sorumlusu `tenant-egress-proxy` kabını yeniden oluşturur.
+Resim adresi ve otomasyon adresi başka bir ada yönlenebilir. O adı da listeye yazın.
 
 Deneme tek bilgisayarda yapıldı. Vekil hiçbir sunucuda denenmedi.
 
@@ -121,7 +123,7 @@ Deneme şu sırayla ilerler:
 | Vekili atlayıp izinsiz bir adrese doğrudan bağlanın | Bağlantı kurulmaz |
 | İzinli bir adı özel ağ adresine yönlendirin | Vekil 403 döner |
 | `169.254.169.254` adresini isteyin | Vekil 403 döner |
-| İzin listesine yeni bir adres ekleyin | Yeni adres açılır. Hiçbir kap yeniden başlamaz |
+| `egress_webhook_urls` ayarına yeni bir adres ekleyin | Yeni adres açılır. Hiçbir kap yeniden başlamaz |
 | İzinli deneme alıcısının IP adresini değiştirin | Bildirim yeni adrese ulaşır |
 | Vekili durdurun | Webhook hata verir. Giriş ve e-posta çalışır |
 
