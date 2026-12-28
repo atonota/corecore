@@ -505,11 +505,13 @@ class SpecialistOrchestrator:
 		raw_arguments: Mapping[str, Any] | None = None,
 		*,
 		use_fallback: bool = True,
+		cost_sink: Callable[[Decimal], None] | None = None,
 	) -> dict[str, Any]:
 		"""Validate and run one specialist call.
 
 		`use_fallback=False` lets a caller such as the conductor (CC-P364) own the retry and
-		fallback order itself.
+		fallback order itself. `cost_sink` receives every cost a read specialist reports, so the
+		conductor can hold one cost limit for the whole request (CC-P365).
 		"""
 		tool = self._registry.find_specialist_tool(specialist_name)
 		if tool is None:
@@ -551,7 +553,9 @@ class SpecialistOrchestrator:
 				opener = proposals.open_proposal
 			preview_reply, _proposal_doc = opener(tool, validated_arguments)
 			return preview_reply
-		return self.execute_read_tool(tool, validated_arguments, use_fallback=use_fallback)
+		return self.execute_read_tool(
+			tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
+		)
 
 	def execute_read_tool(
 		self,
@@ -559,6 +563,7 @@ class SpecialistOrchestrator:
 		validated_arguments: dict[str, Any],
 		*,
 		use_fallback: bool = True,
+		cost_sink: Callable[[Decimal], None] | None = None,
 	) -> Any:
 		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
 		inactive = self._registry.inactive_status(tool)
@@ -570,7 +575,7 @@ class SpecialistOrchestrator:
 				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
 			)
 		try:
-			return self._run_single_read(tool, validated_arguments)
+			return self._run_single_read(tool, validated_arguments, cost_sink)
 		except _SpecialistLimitExceeded as primary_failure:
 			fallback_tool = self._eligible_fallback(tool) if use_fallback else None
 			if fallback_tool is None:
@@ -580,7 +585,7 @@ class SpecialistOrchestrator:
 			except ValidationError:
 				raise ToolDenied(primary_failure.code, primary_failure.message) from None
 			try:
-				return self._run_single_read(fallback_tool, fallback_arguments)
+				return self._run_single_read(fallback_tool, fallback_arguments, cost_sink)
 			except _SpecialistLimitExceeded as fallback_failure:
 				raise ToolDenied(fallback_failure.code, fallback_failure.message) from None
 
@@ -599,7 +604,12 @@ class SpecialistOrchestrator:
 			return None
 		return candidate
 
-	def _run_single_read(self, tool: AiTool, validated_arguments: dict[str, Any]) -> Any:
+	def _run_single_read(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		cost_sink: Callable[[Decimal], None] | None = None,
+	) -> Any:
 		profile = tool.specialist
 		started_at = self._clock()
 		try:
@@ -615,7 +625,7 @@ class SpecialistOrchestrator:
 				"specialist_timeout",
 				_("Specialist {0} exceeded its time limit.", context=CONTEXT).format(tool.name),
 			)
-		cleaned_output = self._check_and_strip_cost(tool, raw_output)
+		cleaned_output = self._check_and_strip_cost(tool, raw_output, cost_sink)
 		if tool.output_schema is not None:
 			structured = cleaned_output if isinstance(cleaned_output, dict) else {"result": cleaned_output}
 			if schema_check.problems(structured, tool.output_schema, "output"):
@@ -625,7 +635,9 @@ class SpecialistOrchestrator:
 				)
 		return cleaned_output
 
-	def _check_and_strip_cost(self, tool: AiTool, raw_output: Any) -> Any:
+	def _check_and_strip_cost(
+		self, tool: AiTool, raw_output: Any, cost_sink: Callable[[Decimal], None] | None = None
+	) -> Any:
 		profile = tool.specialist
 		if profile is None or not isinstance(raw_output, dict) or "_cost" not in raw_output:
 			return raw_output
@@ -643,6 +655,9 @@ class SpecialistOrchestrator:
 				"invalid_specialist_output",
 				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
 			)
+		if cost_sink is not None:
+			# The cost was spent even when it passes the specialist's own limit.
+			cost_sink(reported_cost)
 		if reported_cost > profile.max_cost:
 			raise _SpecialistLimitExceeded(
 				"specialist_cost_limit",

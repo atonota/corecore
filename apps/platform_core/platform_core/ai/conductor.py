@@ -11,6 +11,9 @@ The conductor follows seven steps: understand, plan, select, run, verify, propos
 - A write only opens a proposal that the user approves. A write whose result is unknown is
   never tried again.
 - The answer is written in the user's language.
+- Every request runs under a step, time and cost limit from the `ai_conductor_limits` site
+  setting (CC-P365). When a limit is reached the work stops. The answer says why, what was
+  done and what is left. A write that was cut off is not tried again.
 
 Specialists come from the single `ai_tools` registry (CC-P363). The model is reached only
 through the model gateway on the route named by the `ai_conductor_route` site setting.
@@ -23,10 +26,21 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any, Protocol
 
 import frappe
 
+from .conductor_budget import (
+	STOP_CODES,
+	STOP_COST,
+	STOP_STEPS,
+	STOP_TIME,
+	InvalidLimitsError,
+	RequestBudget,
+	RequestLimits,
+	read_site_limits,
+)
 from .errors import CONTEXT, ToolDenied, log_tool_error
 
 CONDUCTOR_ROUTE_CONFIG_KEY = "ai_conductor_route"
@@ -53,6 +67,7 @@ STATUS_ANSWERED = "answered"
 STATUS_PARTIAL = "partial"
 STATUS_CLARIFY = "clarification_needed"
 STATUS_UNAVAILABLE = "unavailable"
+STATUS_STOPPED = "stopped"
 
 TASK_DONE = "done"
 TASK_PROPOSED = "proposed"
@@ -87,6 +102,16 @@ PLAN_SCHEMA: dict[str, Any] = {
 			},
 		},
 	},
+}
+STOP_MESSAGES = {
+	STOP_STEPS: "The request stopped because it reached its step limit.",
+	STOP_TIME: "The request stopped because it reached its time limit.",
+	STOP_COST: "The request stopped because it reached its cost limit.",
+}
+LIMIT_NOTES = {
+	STOP_STEPS: "Task {0} was not run because the request reached its step limit.",
+	STOP_TIME: "Task {0} was not run because the request reached its time limit.",
+	STOP_COST: "Task {0} was not run because the request reached its cost limit.",
 }
 ANSWER_SCHEMA: dict[str, Any] = {
 	"type": "object",
@@ -247,6 +272,8 @@ class Conductor:
 		parallel_runner: ParallelRunner | None = None,
 		translator: Callable[..., str] | None = None,
 		default_language: Callable[[], str | None] | None = None,
+		limits_reader: Callable[[], RequestLimits] | None = None,
+		clock: Callable[[], float] | None = None,
 	) -> None:
 		self._model = model
 		self._orchestrator = orchestrator
@@ -254,6 +281,8 @@ class Conductor:
 		self._runner = parallel_runner or SiteParallelRunner()
 		self._translate = translator or frappe._
 		self._default_language = default_language or (lambda: getattr(frappe.local, "lang", None))
+		self._limits_reader = limits_reader or (lambda: read_site_limits(lambda: frappe.conf))
+		self._clock = clock
 
 	# --- public entry -------------------------------------------------------------------
 
@@ -268,6 +297,14 @@ class Conductor:
 			)
 		conversation = [*self._conversation(history), {"role": "user", "content": message.strip()}]
 		language = self._fallback_language()
+		try:
+			budget = RequestBudget(self._limits_reader(), self._clock)
+		except InvalidLimitsError as limits_error:
+			# An unusable limit setting fails closed: no model and no specialist is called.
+			log_tool_error(CONDUCTOR_TOOL_NAME, limits_error)
+			return self._reply(
+				STATUS_UNAVAILABLE, language, self._t("The assistant is not available right now.", language)
+			)
 		catalog = self._registry.list_specialists(include_inactive=True)
 
 		# 1. understand and 2. plan
@@ -278,13 +315,20 @@ class Conductor:
 		except Exception as model_error:
 			log_tool_error(CONDUCTOR_TOOL_NAME, model_error)
 			return self._reply(
-				STATUS_UNAVAILABLE, language, self._t("The assistant is not available right now.", language)
+				STATUS_UNAVAILABLE,
+				language,
+				self._t("The assistant is not available right now.", language),
+				budget=budget,
 			)
 		language = self._language_of(plan, language)
 		mode = plan.get("mode")
 		if mode == MODE_DIRECT and isinstance(plan.get("answer"), str) and plan["answer"].strip():
 			return self._reply(
-				STATUS_ANSWERED, language, plan["answer"].strip(), steps=("understand", "plan", "answer")
+				STATUS_ANSWERED,
+				language,
+				plan["answer"].strip(),
+				steps=("understand", "plan", "answer"),
+				budget=budget,
 			)
 		if mode == MODE_CLARIFY and isinstance(plan.get("question"), str) and plan["question"].strip():
 			return self._reply(
@@ -292,6 +336,7 @@ class Conductor:
 				language,
 				self._single_question(plan["question"]),
 				steps=("understand", "plan", "answer"),
+				budget=budget,
 			)
 		try:
 			tasks = self._parse_tasks(plan.get("tasks"))
@@ -303,6 +348,7 @@ class Conductor:
 				language,
 				self._t("Could you tell me more about what you need?", language),
 				steps=("understand", "plan", "answer"),
+				budget=budget,
 			)
 
 		# 3. select
@@ -320,7 +366,7 @@ class Conductor:
 
 		# 4. run
 		for wave in self._waves(tasks):
-			self._run_wave([task for task in wave if task.task_id in selected], outcomes)
+			self._run_wave([task for task in wave if task.task_id in selected], outcomes, budget)
 
 		# 5. verify
 		ordered = [outcomes[task.task_id] for task in tasks]
@@ -330,11 +376,29 @@ class Conductor:
 		proposals = [outcome.output for outcome in ordered if outcome.status == TASK_PROPOSED]
 
 		# 7. answer
-		answer_text = self._compose(conversation, language, ordered)
+		stop_code = budget.stop_code
+		stopped = None
+		if stop_code is None:
+			answer_text = self._compose(conversation, language, ordered)
+		else:
+			# The work stopped at a limit. No further model call is made; the answer lists
+			# the finished results and the work that is left.
+			stop_message = self._stop_message(stop_code, language)
+			answer_text = "\n\n".join([stop_message, self._summary(language, ordered)])
+			stopped = {
+				"reason_code": stop_code,
+				"message": stop_message,
+				"done": [outcome.task_id for outcome in ordered if outcome not in missing],
+				"remaining": [outcome.task_id for outcome in missing],
+			}
 		notes = [self._missing_note(outcome, language) for outcome in missing]
 		full_answer = "\n\n".join([answer_text, *notes]) if notes else answer_text
+		if stopped is not None:
+			status = STATUS_STOPPED
+		else:
+			status = STATUS_PARTIAL if missing else STATUS_ANSWERED
 		return self._reply(
-			STATUS_PARTIAL if missing else STATUS_ANSWERED,
+			status,
 			language,
 			full_answer,
 			specialists=[outcome.public() for outcome in ordered],
@@ -348,6 +412,8 @@ class Conductor:
 				for outcome in missing
 			],
 			proposals=proposals,
+			budget=budget,
+			stopped=stopped,
 		)
 
 	# --- planning -----------------------------------------------------------------------
@@ -447,7 +513,9 @@ class Conductor:
 
 	# --- running ------------------------------------------------------------------------
 
-	def _run_wave(self, wave: list[PlannedTask], outcomes: dict[str, TaskOutcome]) -> None:
+	def _run_wave(
+		self, wave: list[PlannedTask], outcomes: dict[str, TaskOutcome], budget: RequestBudget
+	) -> None:
 		ready: list[PlannedTask] = []
 		for task in wave:
 			blocked = [
@@ -463,55 +531,90 @@ class Conductor:
 			ready.append(task)
 		reads = [task for task in ready if self._kind_of(task.specialist) == "read"]
 		writes = [task for task in ready if task not in reads]
-		read_outcomes = self._runner.run_all([self._read_call(task) for task in reads])
-		for task, (finished, task_result) in zip(reads, read_outcomes, strict=True):
-			outcomes[task.task_id] = (
-				task_result
-				if finished
-				else TaskOutcome(
-					task.task_id, task.specialist, TASK_FAILED, kind="read", reason_code="specialist_error"
+		pending = reads
+		while pending:
+			# Reads start together only while their declared costs fit in the request budget.
+			admitted = budget.admit([self._declared_cost(task.specialist) for task in pending])
+			if admitted == 0:
+				for task in pending:
+					outcomes[task.task_id] = self._stopped(task, "read", budget.stop_code or STOP_STEPS)
+				break
+			batch, pending = pending[:admitted], pending[admitted:]
+			read_outcomes = self._runner.run_all([self._read_call(task, budget) for task in batch])
+			for task, (finished, task_result) in zip(batch, read_outcomes, strict=True):
+				outcomes[task.task_id] = (
+					task_result
+					if finished
+					else TaskOutcome(
+						task.task_id,
+						task.specialist,
+						TASK_FAILED,
+						kind="read",
+						reason_code="specialist_error",
+					)
 				)
-			)
 		# A write opens a proposal. Writes run one by one in this request and never in parallel.
 		for task in writes:
-			outcomes[task.task_id] = self._propose_write(task)
+			outcomes[task.task_id] = self._propose_write(task, budget)
+
+	def _declared_cost(self, specialist_name: str) -> Decimal:
+		profile = getattr(self._registry.find_specialist_tool(specialist_name), "specialist", None)
+		declared = getattr(profile, "max_cost", None)
+		return declared if isinstance(declared, Decimal) else Decimal(0)
+
+	@staticmethod
+	def _stopped(task: PlannedTask, kind: str, stop_code: str) -> TaskOutcome:
+		return TaskOutcome(task.task_id, task.specialist, TASK_SKIPPED, kind=kind, reason_code=stop_code)
 
 	def _kind_of(self, specialist_name: str) -> str | None:
 		tool = self._registry.find_specialist_tool(specialist_name)
 		return getattr(tool, "kind", None)
 
-	def _read_call(self, task: PlannedTask) -> Callable[[], TaskOutcome]:
-		return lambda: self._run_read(task)
+	def _read_call(self, task: PlannedTask, budget: RequestBudget) -> Callable[[], TaskOutcome]:
+		return lambda: self._run_read(task, budget)
 
-	def _run_read(self, task: PlannedTask) -> TaskOutcome:
+	def _run_read(self, task: PlannedTask, budget: RequestBudget) -> TaskOutcome:
 		outcome = TaskOutcome(task.task_id, task.specialist, TASK_FAILED, kind="read")
-		code = self._try_specialist(task.specialist, task.arguments, outcome)
+		code = self._try_specialist(task.specialist, task.arguments, outcome, budget)
 		if code is None:
-			return outcome
+			return self._settled(outcome)
 		if code in RETRYABLE_DENY_CODES:
-			code = self._try_specialist(task.specialist, task.arguments, outcome)
+			code = self._try_specialist(task.specialist, task.arguments, outcome, budget)
 			if code is None:
-				return outcome
+				return self._settled(outcome)
 		outcome.reason_code = code
-		if code in STOP_DENY_CODES:
-			return outcome
+		if code in STOP_DENY_CODES or code in STOP_CODES:
+			return self._settled(outcome)
 		fallback = self._fallback_for(task.specialist)
 		if fallback is None:
 			return outcome
 		outcome.used_fallback = True
-		fallback_code = self._try_specialist(fallback.name, task.arguments, outcome)
+		fallback_code = self._try_specialist(fallback.name, task.arguments, outcome, budget)
 		if fallback_code is not None:
 			outcome.reason_code = fallback_code
+		return self._settled(outcome)
+
+	@staticmethod
+	def _settled(outcome: TaskOutcome) -> TaskOutcome:
+		# A task stopped by a limit before its first call is left over, not failed.
+		if outcome.status == TASK_FAILED and outcome.attempts == 0 and outcome.reason_code in STOP_CODES:
+			outcome.status = TASK_SKIPPED
 		return outcome
 
 	def _try_specialist(
-		self, specialist_name: str, arguments: dict[str, Any], outcome: TaskOutcome
+		self, specialist_name: str, arguments: dict[str, Any], outcome: TaskOutcome, budget: RequestBudget
 	) -> str | None:
-		"""Run one call. Return None on success, otherwise the failure code."""
+		"""Run one call. Return None on success, otherwise the failure or stop code."""
+		stop_code = budget.begin_call()
+		if stop_code is not None:
+			outcome.errors.append(stop_code)
+			return stop_code
 		outcome.attempts += 1
 		outcome.used_specialist = specialist_name
 		try:
-			specialist_reply = self._orchestrator.delegate(specialist_name, arguments, use_fallback=False)
+			specialist_reply = self._orchestrator.delegate(
+				specialist_name, arguments, use_fallback=False, cost_sink=budget.add_cost
+			)
 		except ToolDenied as denied:
 			outcome.errors.append(denied.code)
 			return denied.code
@@ -529,11 +632,16 @@ class Conductor:
 		tool = self._registry.find_specialist_tool(specialist_name)
 		return self._orchestrator.eligible_fallback(tool) if tool is not None else None
 
-	def _propose_write(self, task: PlannedTask) -> TaskOutcome:
+	def _propose_write(self, task: PlannedTask, budget: RequestBudget) -> TaskOutcome:
+		stop_code = budget.begin_call()
+		if stop_code is not None:
+			return self._stopped(task, "write", stop_code)
 		outcome = TaskOutcome(task.task_id, task.specialist, TASK_FAILED, kind="write", attempts=1)
 		outcome.used_specialist = task.specialist
 		try:
-			preview = self._orchestrator.delegate(task.specialist, task.arguments, use_fallback=False)
+			preview = self._orchestrator.delegate(
+				task.specialist, task.arguments, use_fallback=False, cost_sink=budget.add_cost
+			)
 		except ToolDenied as denied:
 			# Refused before anything was written. The refusal is reported, not retried.
 			outcome.reason_code = denied.code
@@ -578,6 +686,10 @@ class Conductor:
 				return text.strip()
 		except Exception as model_error:
 			log_tool_error(CONDUCTOR_TOOL_NAME, model_error)
+		return self._summary(language, outcomes)
+
+	def _summary(self, language: str, outcomes: list[TaskOutcome]) -> str:
+		"""List the finished results without a model call."""
 		finished = [outcome for outcome in outcomes if outcome.status in (TASK_DONE, TASK_PROPOSED)]
 		lines = [self._t("Here are the results of your request.", language)]
 		lines.extend(
@@ -592,6 +704,8 @@ class Conductor:
 				"The result of the write for task {0} is unknown. It was not tried again. Please check the record.",
 				language,
 			).format(outcome.task_id)
+		if outcome.status == TASK_SKIPPED and outcome.reason_code in STOP_CODES:
+			return self._t(LIMIT_NOTES[outcome.reason_code], language).format(outcome.task_id)
 		if outcome.status == TASK_SKIPPED:
 			return self._t("Task {0} was skipped because an earlier step failed.", language).format(
 				outcome.task_id
@@ -599,6 +713,9 @@ class Conductor:
 		return self._t(
 			"Task {0} could not be completed because specialist {1} is not available.", language
 		).format(outcome.task_id, outcome.specialist)
+
+	def _stop_message(self, stop_code: str, language: str) -> str:
+		return self._t(STOP_MESSAGES[stop_code], language)
 
 	def _single_question(self, question: str) -> str:
 		text = question.strip()
@@ -630,6 +747,8 @@ class Conductor:
 		specialists: list[dict[str, Any]] | None = None,
 		missing: list[dict[str, Any]] | None = None,
 		proposals: list[Any] | None = None,
+		budget: RequestBudget | None = None,
+		stopped: dict[str, Any] | None = None,
 	) -> dict[str, Any]:
 		return {
 			"status": status,
@@ -639,6 +758,8 @@ class Conductor:
 			"specialists": specialists or [],
 			"missing": missing or [],
 			"proposals": proposals or [],
+			"stopped": stopped,
+			"budget": budget.public() if budget is not None else None,
 		}
 
 
