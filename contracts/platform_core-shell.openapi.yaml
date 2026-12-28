@@ -1858,6 +1858,13 @@
             "type": "string",
             "description": "Opaque permission generation. Changes on permission/cache invalidation."
           },
+          "doctype_names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Display names, in the profile language, of the record types that `sidebars` does not name. The key is the DocType name. A user gets the types they can read. A user who manages permissions gets every type. Child tables are left out. Older servers and the short response do not send it."
+          },
           "environment": {
             "type": "string",
             "enum": ["live", "test"],
