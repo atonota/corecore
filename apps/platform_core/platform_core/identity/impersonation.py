@@ -1579,8 +1579,12 @@ class SupportImpersonationService:
 
 		return True
 
-	def guard_write(self, document: Any) -> None:
-		"""Refuse writes to identity, role, permission, credential and audit types during impersonation."""
+	def guard_write(self, document: Any, *, merge: bool = False) -> None:
+		"""Refuse writes to identity, role, permission, credential and audit types during impersonation.
+
+		A merge of two records is refused for every type. Frappe rewrites the links to the old record in SQL,
+		also in `User Permission`, so no document event could protect those records.
+		"""
 		if _recording_impersonation_audit.get():
 			return
 		sid = self._gateway.current_sid()
@@ -1590,6 +1594,8 @@ class SupportImpersonationService:
 		doctype_name = getattr(document, "doctype", None)
 		if isinstance(doctype_name, str) and doctype_name in RESTRICTED_WRITE_DOCTYPES:
 			self._gateway.deny("This record type cannot be modified during impersonation.")
+		if merge:
+			self._gateway.deny("This operation is not permitted during impersonation.")
 
 	def record_write(self, document: Any, *, action: str) -> None:
 		"""Record every application write during impersonation with the support session and operator."""
@@ -1664,13 +1670,16 @@ def _resolve_change_action(document: Any) -> str:
 def guard_impersonated_write(
 	document: Any,
 	method: str | None = None,
-	*_rename_args: object,
+	_old_name: object = None,
+	_new_name: object = None,
+	merge: object = False,
+	*_more_args: object,
 ) -> None:
-	"""`doc_events['*']` pre-write guard blocking restricted types during impersonation.
+	"""`doc_events['*']` pre-write guard blocking restricted types and merges during impersonation.
 
-	`before_rename` also passes the old name, the new name and the merge flag.
+	Only `before_rename` passes the old name, the new name and the merge flag.
 	"""
-	default_impersonation_service().guard_write(document)
+	default_impersonation_service().guard_write(document, merge=bool(merge))
 
 
 def audit_impersonated_write(document: Any, method: str | None = None) -> None:

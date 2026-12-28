@@ -7,6 +7,8 @@ Expected rules:
   delete a record.
 - A support session (CC-P231) can rename and delete a customer record. Each step gets an audit row.
 - A support session never renames, merges or deletes a restricted record type, such as `Role`.
+- A support session never merges two records of any type. The merge rewrites links in SQL, also in
+  `User Permission`, and no document event sees that change (`rename_dynamic_links`).
 - A support session without its server-side binding cannot rename or delete any record.
 
 The tests call the endpoints that the panel calls: `frappe.client.rename_doc` and `frappe.client.delete`.
@@ -130,6 +132,21 @@ class TestImpersonationWriteHooks(IntegrationTestCase):
 					rename_doc(RESTRICTED_TYPE, self.role, new_name, merge=merge)
 				self.assertTrue(frappe.db.exists(RESTRICTED_TYPE, self.role))
 				self.assertTrue(frappe.db.exists(RESTRICTED_TYPE, self.other_role))
+
+	def test_support_session_never_merges_customer_records(self):
+		target = self.insert(CUSTOMER_TYPE, first_name=f"{PREFIX} Target")
+		permission = self.insert(
+			"User Permission", user="Administrator", allow=CUSTOMER_TYPE, for_value=self.contact
+		)
+		self.open_support_session()
+		for merge in (True, 1, "1", "true"):
+			with (
+				self.subTest(merge=merge),
+				self.assertRaisesRegex(frappe.PermissionError, "not permitted during impersonation"),
+			):
+				rename_doc(CUSTOMER_TYPE, self.contact, target, merge=merge)
+		self.assertTrue(frappe.db.exists(CUSTOMER_TYPE, self.contact))
+		self.assertEqual(frappe.db.get_value("User Permission", permission, "for_value"), self.contact)
 
 	def test_support_session_never_deletes_a_restricted_record(self):
 		self.open_support_session()
