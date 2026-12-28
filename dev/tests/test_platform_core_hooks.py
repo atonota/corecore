@@ -192,7 +192,9 @@ class DocumentEventSignatureTests(unittest.TestCase):
                         if event in self.RENAME_EVENTS:
                             self.assertTrue(accepts_positional(definition, 5), "refuses the rename arguments")
                         else:
-                            self.assertTrue(accepts_positional(definition, 2) or accepts_positional(definition, 1))
+                            self.assertTrue(
+                                accepts_positional(definition, 2) or accepts_positional(definition, 1)
+                            )
                         checked[event] = checked.get(event, 0) + 1
         for event in self.RENAME_EVENTS:
             self.assertGreater(checked.get(event, 0), 0)
