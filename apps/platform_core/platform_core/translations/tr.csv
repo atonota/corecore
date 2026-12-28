@@ -2340,3 +2340,5 @@ Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
+The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
