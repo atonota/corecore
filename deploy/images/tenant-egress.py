@@ -23,6 +23,8 @@ SITES = Path("/home/frappe/frappe-bench/sites")
 HTTPS_SCHEMES = {"https": 443}
 REDIS_SCHEMES = {"redis": 6379, "rediss": 6379}
 HTTPS_SITE_SETTINGS = (
+    "identity_console_url",
+    "identity_oidc_issuer",
     "mobile_identity_sync_url",
     "press_subscription_url",
     "support_press_url",
@@ -131,6 +133,15 @@ class TenantEgressPolicy:
             setting_url = config.get(setting_key)
             if not is_blank(setting_url):
                 endpoints.add(service_endpoint(setting_url, HTTPS_SCHEMES))
+
+        extra_hosts = config.get("identity_oidc_extra_hosts")
+        if not is_blank(extra_hosts):
+            if not isinstance(extra_hosts, list):
+                raise ValueError("invalid sign-in hosts")
+            for host in extra_hosts:
+                if not isinstance(host, str) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", host):
+                    raise ValueError("invalid sign-in host")
+                endpoints.add((host, 443))
 
         self._collect_model_gateway(config.get("model_gateway_endpoints"), endpoints)
 

@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
+from platform_core.session_storage import stored_sid
+
 SESSION_SITE_FIELD = "site"
 SITE_HEADER = "X-Frappe-Site-Name"
 EDGE_HEADERS = ("X-Forwarded-For", "Forwarded")
@@ -153,9 +155,10 @@ class FrappeSessionSiteStore:
 		if cache is None:
 			return
 		try:
+			session_id = stored_sid(session_id)
 			cached = cache.hget("session", session_id)
-			if isinstance(cached, dict) and isinstance(cached.get("data"), dict):
-				cached["data"][SESSION_SITE_FIELD] = normalized_site
+			if isinstance(cached, dict) and isinstance(cached.get("data", cached), dict):
+				cached.get("data", cached)[SESSION_SITE_FIELD] = normalized_site
 				cache.hset("session", session_id, cached)
 		except Exception:
 			return
@@ -175,11 +178,12 @@ class FrappeSessionSiteStore:
 		if cache is None:
 			return ""
 		try:
+			session_id = stored_sid(session_id)
 			cached = cache.hget("session", session_id)
 		except Exception:
 			return ""
-		if isinstance(cached, dict) and isinstance(cached.get("data"), dict):
-			return normalize_site_name(cached["data"].get(SESSION_SITE_FIELD))
+		if isinstance(cached, dict) and isinstance(cached.get("data", cached), dict):
+			return normalize_site_name(cached.get("data", cached).get(SESSION_SITE_FIELD))
 		return ""
 
 

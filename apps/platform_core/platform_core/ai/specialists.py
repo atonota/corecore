@@ -1,0 +1,651 @@
+# SPDX-License-Identifier: MIT
+"""Unified AI specialist profile, per-site switch store and orchestrator (CC-P363).
+
+Specialists are declared through the existing `ai_tools` hook and loaded into
+`platform_core.ai.registry`. No second hook or registry exists.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import TYPE_CHECKING, Any, Protocol
+
+import frappe
+from frappe import _
+from frappe.mcp.tools import CompactJsonSchema
+from pydantic import BaseModel, ValidationError
+
+from platform_core.model_gateway.api import require_enabled
+
+from . import injection, instruction_guard, policy, risk, schema_check
+from .errors import CONTEXT, ToolDenied
+from .tools import results
+
+if TYPE_CHECKING:
+	from .registry import AiTool
+
+CONNECTION_TYPES = ("in_process", "mcp", "http")
+USER_IDENTITY_MODES_BY_CONNECTION: dict[str, frozenset[str]] = {
+	"in_process": frozenset({"session_user", "agent_token", "oauth_bearer"}),
+	"mcp": frozenset({"agent_token", "oauth_bearer"}),
+	"http": frozenset({"agent_token", "oauth_bearer"}),
+}
+VERSION_PATTERN = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
+SHORT_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
+SPECIALIST_SWITCH_CONFIG_KEY = "ai_specialist_switches"
+MAX_TIMEOUT_SECONDS = 600.0
+MAX_ALLOWED_COST = Decimal("1000000")
+MAX_DESTINATION_CHARS = 255
+
+SPECIALIST_DECLARATION_KEYS = frozenset(
+	{
+		"specialist",
+		"non_goals",
+		"connection_type",
+		"output_schema",
+		"max_risk_level",
+		"identity_propagation",
+		"license",
+		"version",
+		"data_destination",
+		"timeout_seconds",
+		"max_cost",
+		"fallback_specialist",
+		"enabled",
+	}
+)
+SPECIALIST_MARKER_KEYS = SPECIALIST_DECLARATION_KEYS - {"output_schema"}
+
+
+@dataclass(frozen=True)
+class SpecialistProfile:
+	"""Metadata required for every specialist registered through `ai_tools`."""
+
+	non_goals: tuple[str, ...]
+	connection_type: str
+	max_risk_level: str
+	identity_propagation: str | None
+	license: str
+	version: str
+	data_destination: str
+	timeout_seconds: float
+	max_cost: Decimal
+	fallback_specialist: str | None = None
+	enabled: bool = True
+
+	def carries_user_identity(self) -> bool:
+		"""Return true when the declared propagation mode can carry the user's identity."""
+		if not self.identity_propagation:
+			return False
+		allowed_modes = USER_IDENTITY_MODES_BY_CONNECTION.get(self.connection_type, frozenset())
+		return self.identity_propagation in allowed_modes
+
+	def to_meta(self) -> dict[str, Any]:
+		"""Return the JSON-ready `_meta.specialist` dictionary."""
+		return {
+			"non_goals": list(self.non_goals),
+			"connection_type": self.connection_type,
+			"max_risk_level": self.max_risk_level,
+			"identity_propagation": self.identity_propagation,
+			"license": self.license,
+			"version": self.version,
+			"data_destination": self.data_destination,
+			"timeout_seconds": self.timeout_seconds,
+			"max_cost": format(self.max_cost, "f"),
+			"fallback_specialist": self.fallback_specialist,
+			"enabled": self.enabled,
+		}
+
+
+class SpecialistSwitchStore(Protocol):
+	"""Per-site storage for specialist on/off switches."""
+
+	def get_override(self, specialist_name: str) -> bool | None: ...
+
+	def set_override(self, specialist_name: str, enabled: bool) -> None: ...
+
+
+class SiteConfigSpecialistSwitchStore:
+	"""Read and write specialist switches in the current company site's configuration."""
+
+	def __init__(
+		self,
+		config_reader: Callable[[], dict[str, Any]] | None = None,
+		cache_reset: Callable[[], None] | None = None,
+	) -> None:
+		self._config_reader = config_reader or (lambda: frappe.conf)
+		self._cache_reset = cache_reset
+
+	def get_override(self, specialist_name: str) -> bool | None:
+		site_config = self._config_reader()
+		switches = site_config.get(SPECIALIST_SWITCH_CONFIG_KEY) if isinstance(site_config, Mapping) else None
+		if not isinstance(switches, Mapping) or specialist_name not in switches:
+			return None
+		stored = switches[specialist_name]
+		return stored if isinstance(stored, bool) else bool(stored)
+
+	def set_override(self, specialist_name: str, enabled: bool) -> None:
+		if not isinstance(enabled, bool):
+			raise ValueError("enabled must be true or false")
+		site_config = self._config_reader()
+		existing = site_config.get(SPECIALIST_SWITCH_CONFIG_KEY)
+		updated = dict(existing) if isinstance(existing, Mapping) else {}
+		updated[specialist_name] = enabled
+		site_config[SPECIALIST_SWITCH_CONFIG_KEY] = updated
+		if self._cache_reset is not None:
+			self._cache_reset()
+
+
+class IdentityPropagationPolicy(Protocol):
+	"""Decide whether the current user's identity can be carried to a specialist."""
+
+	def can_propagate(self, active_user: str | None, profile: SpecialistProfile) -> bool: ...
+
+
+class SessionIdentityPropagationPolicy:
+	"""Require both a user-carrying declaration and an authenticated site user."""
+
+	def can_propagate(self, active_user: str | None, profile: SpecialistProfile) -> bool:
+		if not profile.carries_user_identity():
+			return False
+		if not isinstance(active_user, str) or not active_user.strip() or active_user == "Guest":
+			return False
+		return True
+
+
+def resolve_output_schema(
+	full_name: str,
+	raw_schema: Any,
+	attribute_loader: Callable[[str], Any],
+) -> dict[str, Any]:
+	"""Turn a JSON Schema dictionary or dotted Pydantic model path into a closed JSON Schema."""
+	loaded = attribute_loader(raw_schema) if isinstance(raw_schema, str) else raw_schema
+	if isinstance(loaded, type) and issubclass(loaded, BaseModel):
+		schema = dict(loaded.model_json_schema(schema_generator=CompactJsonSchema))
+		schema.setdefault("type", "object")
+		schema.setdefault("properties", {})
+		if loaded.model_config.get("extra") == "forbid":
+			schema["additionalProperties"] = False
+		return schema
+	if isinstance(loaded, dict) and isinstance(loaded.get("type"), (str, list)):
+		return dict(loaded)
+	raise ValueError(f"{full_name}: output_schema must be a JSON Schema object or pydantic model path")
+
+
+def _normalize_fallback_name(
+	full_name: str,
+	app_prefix: str,
+	raw_fallback: Any,
+	installed_prefixes: set[str],
+) -> str | None:
+	if raw_fallback is None:
+		return None
+	if not isinstance(raw_fallback, str):
+		raise ValueError(f"{full_name}: fallback_specialist must be a tool name or None")
+	candidate = raw_fallback.strip()
+	if not candidate:
+		return None
+	if not SHORT_NAME_PATTERN.match(candidate):
+		raise ValueError(f"{full_name}: fallback_specialist {candidate!r} does not match the tool pattern")
+	has_known_prefix = candidate.startswith(f"{app_prefix}_") or any(
+		candidate.startswith(f"{known_prefix}_") for known_prefix in installed_prefixes
+	)
+	normalized = candidate if has_known_prefix else f"{app_prefix}_{candidate}"
+	if normalized == full_name:
+		raise ValueError(f"{full_name}: fallback_specialist cannot point to the same specialist")
+	return normalized
+
+
+def build_specialist_profile(
+	*,
+	app: str,
+	app_prefix: str,
+	full_name: str,
+	kind: str,
+	computed_risk: str,
+	declared_risk: str | None,
+	declaration: Mapping[str, Any],
+	attribute_loader: Callable[[str], Any],
+	installed_prefixes: set[str],
+) -> tuple[SpecialistProfile | None, dict[str, Any] | None]:
+	"""Validate optional specialist metadata on an `ai_tools` declaration."""
+	explicit_flag = declaration.get("specialist")
+	if explicit_flag is not None and not isinstance(explicit_flag, bool):
+		raise ValueError(f"{full_name}: specialist must be a boolean")
+
+	has_marker_keys = bool(set(declaration) & SPECIALIST_MARKER_KEYS - {"specialist"})
+	if explicit_flag is False:
+		if has_marker_keys:
+			raise ValueError(f"{full_name}: specialist=False cannot declare specialist metadata")
+		raw_output = declaration.get("output_schema")
+		resolved_output = (
+			resolve_output_schema(full_name, raw_output, attribute_loader)
+			if raw_output is not None
+			else (results.APPROVAL_REQUIRED if kind == "write" else None)
+		)
+		return None, resolved_output
+
+	if not explicit_flag and not has_marker_keys:
+		raw_output = declaration.get("output_schema")
+		resolved_output = (
+			resolve_output_schema(full_name, raw_output, attribute_loader)
+			if raw_output is not None
+			else (results.APPROVAL_REQUIRED if kind == "write" else None)
+		)
+		return None, resolved_output
+
+	raw_non_goals = declaration.get("non_goals")
+	if not isinstance(raw_non_goals, (list, tuple)) or not raw_non_goals:
+		raise ValueError(f"{full_name}: non_goals must be a non-empty list of strings")
+	non_goals: list[str] = []
+	for entry in raw_non_goals:
+		if not isinstance(entry, str) or not entry.strip():
+			raise ValueError(f"{full_name}: every non_goals entry must be a non-empty string")
+		non_goals.append(entry.strip())
+
+	connection_type = declaration.get("connection_type")
+	if connection_type not in CONNECTION_TYPES:
+		raise ValueError(f"{full_name}: connection_type must be one of {', '.join(CONNECTION_TYPES)}")
+
+	raw_output = declaration.get("output_schema")
+	if raw_output is not None:
+		resolved_output = resolve_output_schema(full_name, raw_output, attribute_loader)
+	elif kind == "write":
+		resolved_output = results.APPROVAL_REQUIRED
+	else:
+		raise ValueError(f"{full_name}: a read specialist requires output_schema")
+
+	max_risk_level = declaration.get("max_risk_level", declared_risk)
+	if max_risk_level not in risk.LEVELS:
+		raise ValueError(f"{full_name}: max_risk_level must be one of {', '.join(risk.LEVELS)}")
+	if declared_risk is not None and risk.LEVELS.index(declared_risk) > risk.LEVELS.index(max_risk_level):
+		raise ValueError(f"{full_name}: risk_level cannot exceed max_risk_level")
+	if risk.LEVELS.index(computed_risk) > risk.LEVELS.index(max_risk_level):
+		raise ValueError(f"{full_name}: max_risk_level cannot be lower than computed risk {computed_risk}")
+
+	raw_identity = declaration.get("identity_propagation")
+	if raw_identity is None:
+		identity_propagation = None
+	elif isinstance(raw_identity, str):
+		identity_propagation = raw_identity.strip() or None
+	else:
+		raise ValueError(f"{full_name}: identity_propagation must be a string or None")
+
+	raw_license = declaration.get("license")
+	if not isinstance(raw_license, str) or not raw_license.strip():
+		raise ValueError(f"{full_name}: license is required")
+	license_name = raw_license.strip()
+	if connection_type == "in_process" and app == "platform_core" and license_name.upper().startswith("AGPL"):
+		raise ValueError(f"{full_name}: AGPL-licensed in_process code is not allowed in platform_core")
+
+	raw_version = declaration.get("version")
+	if not isinstance(raw_version, str) or not VERSION_PATTERN.match(raw_version.strip()):
+		raise ValueError(f"{full_name}: version is required and must match {VERSION_PATTERN.pattern}")
+	version_text = raw_version.strip()
+
+	raw_destination = declaration.get("data_destination")
+	if (
+		not isinstance(raw_destination, str)
+		or not raw_destination.strip()
+		or len(raw_destination.strip()) > MAX_DESTINATION_CHARS
+	):
+		raise ValueError(f"{full_name}: data_destination is required")
+	destination_text = raw_destination.strip()
+
+	raw_timeout = declaration.get("timeout_seconds")
+	if isinstance(raw_timeout, bool) or not isinstance(raw_timeout, (int, float)):
+		raise ValueError(f"{full_name}: timeout_seconds must be a positive number")
+	timeout_seconds = float(raw_timeout)
+	if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or timeout_seconds > MAX_TIMEOUT_SECONDS:
+		raise ValueError(f"{full_name}: timeout_seconds must be between 0 and {MAX_TIMEOUT_SECONDS}")
+
+	raw_cost = declaration.get("max_cost")
+	if raw_cost is None or isinstance(raw_cost, bool) or not isinstance(raw_cost, (int, float, str, Decimal)):
+		raise ValueError(f"{full_name}: max_cost must be a non-negative decimal")
+	try:
+		max_cost = raw_cost if isinstance(raw_cost, Decimal) else Decimal(str(raw_cost))
+	except InvalidOperation as invalid_cost:
+		raise ValueError(f"{full_name}: max_cost must be a valid decimal") from invalid_cost
+	if not max_cost.is_finite() or max_cost < Decimal("0") or max_cost > MAX_ALLOWED_COST:
+		raise ValueError(f"{full_name}: max_cost must be between 0 and {MAX_ALLOWED_COST}")
+
+	fallback_specialist = _normalize_fallback_name(
+		full_name,
+		app_prefix,
+		declaration.get("fallback_specialist"),
+		installed_prefixes,
+	)
+
+	raw_enabled = declaration.get("enabled", True)
+	if not isinstance(raw_enabled, bool):
+		raise ValueError(f"{full_name}: enabled must be a boolean")
+
+	profile = SpecialistProfile(
+		non_goals=tuple(non_goals),
+		connection_type=connection_type,
+		max_risk_level=max_risk_level,
+		identity_propagation=identity_propagation,
+		license=license_name,
+		version=version_text,
+		data_destination=destination_text,
+		timeout_seconds=timeout_seconds,
+		max_cost=max_cost,
+		fallback_specialist=fallback_specialist,
+		enabled=raw_enabled,
+	)
+	return profile, resolved_output
+
+
+class SpecialistRegistry:
+	"""OOP view over the single `ai_tools` registry for AI specialists."""
+
+	def __init__(
+		self,
+		*,
+		tools_loader: Callable[[], Sequence[AiTool]],
+		roles_reader: Callable[[], Sequence[str]],
+		user_reader: Callable[[], str | None],
+		switch_store: SpecialistSwitchStore | None = None,
+		identity_policy: IdentityPropagationPolicy | None = None,
+	) -> None:
+		self._tools_loader = tools_loader
+		self._roles_reader = roles_reader
+		self._user_reader = user_reader
+		self._switch_store = switch_store or SiteConfigSpecialistSwitchStore()
+		self._identity_policy = identity_policy or SessionIdentityPropagationPolicy()
+
+	def find_tool(self, specialist_name: str) -> AiTool | None:
+		return next((tool for tool in self._tools_loader() if tool.name == specialist_name), None)
+
+	def find_specialist_tool(self, specialist_name: str) -> AiTool | None:
+		tool = self.find_tool(specialist_name)
+		return tool if tool is not None and tool.specialist is not None else None
+
+	def is_switch_enabled(self, tool: AiTool) -> bool:
+		if tool.specialist is None:
+			return True
+		override = self._switch_store.get_override(tool.name)
+		return tool.specialist.enabled if override is None else override
+
+	def inactive_status(self, tool: AiTool) -> tuple[str, str] | None:
+		"""Return `(deny_code, translated_reason)` when the specialist must stay closed."""
+		profile = tool.specialist
+		if profile is None:
+			return None
+		if profile.identity_propagation is None:
+			return (
+				"identity_propagation_missing",
+				_(
+					"Identity propagation is missing for specialist {0}, so it stays closed.",
+					context=CONTEXT,
+				).format(tool.name),
+			)
+		if not profile.carries_user_identity() or not self._identity_policy.can_propagate(
+			self._user_reader(),
+			profile,
+		):
+			return (
+				"identity_not_propagated",
+				_(
+					"User identity cannot be carried to specialist {0}, so it stays closed.",
+					context=CONTEXT,
+				).format(tool.name),
+			)
+		if not self.is_switch_enabled(tool):
+			return (
+				"specialist_disabled",
+				_("Specialist {0} is switched off.", context=CONTEXT).format(tool.name),
+			)
+		return None
+
+	def has_required_role(self, tool: AiTool) -> bool:
+		return not tool.roles or bool(set(tool.roles) & set(self._roles_reader()))
+
+	def is_visible(self, tool: AiTool) -> bool:
+		return self.inactive_status(tool) is None and self.has_required_role(tool)
+
+	def describe(self, tool: AiTool) -> dict[str, Any]:
+		profile = tool.specialist
+		if profile is None:
+			raise ValueError(f"{tool.name} is not a specialist")
+		inactive = self.inactive_status(tool)
+		switch_enabled = self.is_switch_enabled(tool)
+		return {
+			"name": tool.name,
+			"app": tool.app,
+			"description": tool.description,
+			"kind": tool.kind,
+			"non_goals": list(profile.non_goals),
+			"connection_type": profile.connection_type,
+			"input_schema": tool.input_schema,
+			"output_schema": tool.output_schema,
+			"required_roles": sorted(tool.roles),
+			"max_risk_level": profile.max_risk_level,
+			"identity_propagation": profile.identity_propagation,
+			"license": profile.license,
+			"version": profile.version,
+			"data_destination": profile.data_destination,
+			"timeout_seconds": profile.timeout_seconds,
+			"max_cost": format(profile.max_cost, "f"),
+			"fallback_specialist": profile.fallback_specialist,
+			"enabled": switch_enabled,
+			"declared_enabled": profile.enabled,
+			"active": inactive is None,
+			"disabled_code": inactive[0] if inactive is not None else None,
+			"disabled_reason": inactive[1] if inactive is not None else None,
+		}
+
+	def list_specialists(self, *, include_inactive: bool = False) -> list[dict[str, Any]]:
+		records: list[dict[str, Any]] = []
+		for tool in self._tools_loader():
+			if tool.specialist is None:
+				continue
+			if not self.has_required_role(tool):
+				continue
+			if not include_inactive and self.inactive_status(tool) is not None:
+				continue
+			records.append(self.describe(tool))
+		return records
+
+	def get_specialist(self, specialist_name: str) -> dict[str, Any] | None:
+		tool = self.find_specialist_tool(specialist_name)
+		return self.describe(tool) if tool is not None else None
+
+	def set_enabled(self, specialist_name: str, enabled: bool) -> dict[str, Any]:
+		if not isinstance(enabled, bool):
+			raise ValueError("enabled must be a boolean")
+		tool = self.find_specialist_tool(specialist_name)
+		if tool is None:
+			raise frappe.DoesNotExistError(_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name))
+		self._switch_store.set_override(tool.name, enabled)
+		refreshed = self.find_specialist_tool(specialist_name) or tool
+		return self.describe(refreshed)
+
+
+class _SpecialistLimitExceeded(Exception):
+	def __init__(self, code: str, message: str) -> None:
+		super().__init__(message)
+		self.code = code
+		self.message = message
+
+
+class SpecialistOrchestrator:
+	"""Orchestrator that discovers, toggles and invokes registered AI specialists."""
+
+	def __init__(
+		self,
+		specialist_registry: SpecialistRegistry,
+		*,
+		site_ai_guard: Callable[[], None] = require_enabled,
+		clock: Callable[[], float] = time.monotonic,
+		proposal_opener: Callable[..., tuple[dict[str, Any], Any]] | None = None,
+	) -> None:
+		self._registry = specialist_registry
+		self._site_ai_guard = site_ai_guard
+		self._clock = clock
+		self._proposal_opener = proposal_opener
+
+	def list_specialists(self, *, include_inactive: bool = False) -> list[dict[str, Any]]:
+		return self._registry.list_specialists(include_inactive=include_inactive)
+
+	def get_specialist(self, specialist_name: str) -> dict[str, Any] | None:
+		return self._registry.get_specialist(specialist_name)
+
+	def set_specialist_enabled(self, specialist_name: str, enabled: bool) -> dict[str, Any]:
+		return self._registry.set_enabled(specialist_name, enabled)
+
+	def delegate(
+		self,
+		specialist_name: str,
+		raw_arguments: Mapping[str, Any] | None = None,
+	) -> dict[str, Any]:
+		tool = self._registry.find_specialist_tool(specialist_name)
+		if tool is None:
+			raise ToolDenied(
+				"unknown_tool",
+				_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name),
+			)
+		inactive = self._registry.inactive_status(tool)
+		if inactive is not None:
+			raise ToolDenied(inactive[0], inactive[1])
+		if not self._registry.has_required_role(tool):
+			raise ToolDenied(
+				"role_required",
+				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
+			)
+		self._site_ai_guard()
+		try:
+			validated_arguments = tool.arguments.model_validate(dict(raw_arguments or {})).model_dump()
+		except ValidationError as validation_error:
+			raise ToolDenied("invalid_arguments", str(validation_error)) from None
+		if instruction_guard.blocks_call(
+			validated_arguments,
+			destructive=tool.destructive,
+			billable=tool.billable,
+		):
+			raise ToolDenied(
+				"suspicious_instruction",
+				_(
+					"A suspicious instruction was found in the tool arguments. The call was stopped.",
+					context=CONTEXT,
+				),
+			)
+		if tool.kind == "write":
+			injection.require_clean(validated_arguments)
+			opener = self._proposal_opener
+			if opener is None:
+				from . import proposals
+
+				opener = proposals.open_proposal
+			preview_reply, _proposal_doc = opener(tool, validated_arguments)
+			return preview_reply
+		return self.execute_read_tool(tool, validated_arguments)
+
+	def execute_read_tool(self, tool: AiTool, validated_arguments: dict[str, Any]) -> Any:
+		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
+		inactive = self._registry.inactive_status(tool)
+		if inactive is not None:
+			raise ToolDenied(inactive[0], inactive[1])
+		if not self._registry.has_required_role(tool):
+			raise ToolDenied(
+				"role_required",
+				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
+			)
+		try:
+			return self._run_single_read(tool, validated_arguments)
+		except _SpecialistLimitExceeded as primary_failure:
+			fallback_tool = self._eligible_fallback(tool)
+			if fallback_tool is None:
+				raise ToolDenied(primary_failure.code, primary_failure.message) from None
+			try:
+				fallback_arguments = fallback_tool.arguments.model_validate(validated_arguments).model_dump()
+			except ValidationError:
+				raise ToolDenied(primary_failure.code, primary_failure.message) from None
+			try:
+				return self._run_single_read(fallback_tool, fallback_arguments)
+			except _SpecialistLimitExceeded as fallback_failure:
+				raise ToolDenied(fallback_failure.code, fallback_failure.message) from None
+
+	def _eligible_fallback(self, primary_tool: AiTool) -> AiTool | None:
+		profile = primary_tool.specialist
+		if profile is None or not profile.fallback_specialist:
+			return None
+		candidate = self._registry.find_specialist_tool(profile.fallback_specialist)
+		if candidate is None or candidate.name == primary_tool.name or candidate.kind != "read":
+			return None
+		if not self._registry.is_visible(candidate):
+			return None
+		return candidate
+
+	def _run_single_read(self, tool: AiTool, validated_arguments: dict[str, Any]) -> Any:
+		profile = tool.specialist
+		started_at = self._clock()
+		try:
+			raw_output = tool.handler(**validated_arguments)
+		except TimeoutError:
+			raise _SpecialistLimitExceeded(
+				"specialist_timeout",
+				_("Specialist {0} exceeded its time limit.", context=CONTEXT).format(tool.name),
+			) from None
+		elapsed = self._clock() - started_at
+		if profile is not None and elapsed > profile.timeout_seconds:
+			raise _SpecialistLimitExceeded(
+				"specialist_timeout",
+				_("Specialist {0} exceeded its time limit.", context=CONTEXT).format(tool.name),
+			)
+		cleaned_output = self._check_and_strip_cost(tool, raw_output)
+		if tool.output_schema is not None:
+			structured = cleaned_output if isinstance(cleaned_output, dict) else {"result": cleaned_output}
+			if schema_check.problems(structured, tool.output_schema, "output"):
+				raise ToolDenied(
+					"invalid_specialist_output",
+					_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
+				)
+		return cleaned_output
+
+	def _check_and_strip_cost(self, tool: AiTool, raw_output: Any) -> Any:
+		profile = tool.specialist
+		if profile is None or not isinstance(raw_output, dict) or "_cost" not in raw_output:
+			return raw_output
+		cleaned = dict(raw_output)
+		raw_cost = cleaned.pop("_cost")
+		try:
+			reported_cost = raw_cost if isinstance(raw_cost, Decimal) else Decimal(str(raw_cost))
+		except InvalidOperation:
+			raise ToolDenied(
+				"invalid_specialist_output",
+				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
+			) from None
+		if not reported_cost.is_finite() or reported_cost < Decimal("0"):
+			raise ToolDenied(
+				"invalid_specialist_output",
+				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
+			)
+		if reported_cost > profile.max_cost:
+			raise _SpecialistLimitExceeded(
+				"specialist_cost_limit",
+				_("Specialist {0} exceeded its cost limit.", context=CONTEXT).format(tool.name),
+			)
+		return cleaned
+
+
+__all__ = [
+	"CONNECTION_TYPES",
+	"SPECIALIST_DECLARATION_KEYS",
+	"SPECIALIST_MARKER_KEYS",
+	"SPECIALIST_SWITCH_CONFIG_KEY",
+	"IdentityPropagationPolicy",
+	"SessionIdentityPropagationPolicy",
+	"SiteConfigSpecialistSwitchStore",
+	"SpecialistOrchestrator",
+	"SpecialistProfile",
+	"SpecialistRegistry",
+	"SpecialistSwitchStore",
+	"build_specialist_profile",
+	"resolve_output_schema",
+]

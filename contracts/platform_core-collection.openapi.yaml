@@ -339,7 +339,9 @@ paths:
         name parent, parenttype and parentfield with the = operator, and the parent
         parameter must equal parenttype. The parent DocType, the parent record and the
         table field must be readable. Every requested, filter and order field must be
-        readable and allowed for the `display` purpose by the field policy.
+        readable and allowed for the `display` purpose by the field policy. Hidden fields
+        (`hidden=1`) and record ids built from hidden, masked or restricted fields cannot
+        be used in `order_by` and answer 403 before any list query runs.
         When `shell_field_sensitivity` marks a field as sensitive, restricted roles receive
         only the permitted trailing digits in the returned rows and cannot filter or sort by
         that field (CC-164).
@@ -390,7 +392,8 @@ paths:
           description: |
             Up to five comma-separated readable fields, each with an optional asc or desc.
             Defaults to idx asc for a child table and creation desc otherwise.
-            The server adds name asc as the last term when name is not named, so pages do not overlap.
+            Explicit text sort fields apply the user's locale collation before pagination.
+            The server adds a deterministic tie-break term as the last term, so pages do not overlap.
           schema:
             type: string
             maxLength: 1000
