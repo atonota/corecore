@@ -32,8 +32,8 @@ class _Session(dict):
 
 	__getattr__ = dict.get
 
-	def __setattr__(self, key, value):
-		self[key] = value
+	def __setattr__(self, key, attribute):
+		self[key] = attribute
 
 
 class CustomDomainChangeTest(unittest.TestCase):
@@ -99,11 +99,11 @@ class CustomDomainChangeTest(unittest.TestCase):
 				environ_base={"REMOTE_ADDR": "203.0.113.11"},
 			).get_environ()
 		)
-		data = _Session({"site": session_site} if session_site else {})
+		session_payload = _Session({"site": session_site} if session_site else {})
 		local.session = (
-			_Session(sid="ten-11-sid", user=user, data=data)
+			_Session(sid="ten-11-sid", user=user, data=session_payload)
 			if session_site
-			else _Session(sid="Guest", user="Guest", data=data)
+			else _Session(sid="Guest", user="Guest", data=session_payload)
 		)
 		self.pin()
 		self.verify(after_auth=False)
