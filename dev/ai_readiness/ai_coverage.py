@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Count AI contract coverage by field, function and class without exposing source text.
 
 A field is covered when its DocType JSON gives it a description.

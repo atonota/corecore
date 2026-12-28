@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """AI-01: the gate reports AI coverage by field, function and class as numerator and denominator."""
 
 import io
