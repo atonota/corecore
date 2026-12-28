@@ -105,7 +105,7 @@ class FakeDocument(dict):
 			raise DuplicateEntryError(doctype, name)
 		self["name"] = name
 		self.setdefault("docstatus", 0)
-		table[name] = {key: value for key, value in self.items()}
+		table[name] = dict(self)
 		self._database.written.append((doctype, name))
 		return self
 
@@ -174,7 +174,7 @@ class TrialSite:
 		app = path.split(".", 1)[0]
 		if app not in self.installed_apps:
 			raise ImportError(path)
-		module_name, _, attribute = path.rpartition(".")
+		module_name, attribute = path.rsplit(".", 1)
 		return getattr(importlib.import_module(module_name), attribute)
 
 
@@ -191,10 +191,8 @@ class SiteFrappe(types.ModuleType):
 		self.db = FakeDatabase(site)
 		self.get_attr = site.get_attr
 		self.has_permission = site.has_permission
-
-	@staticmethod
-	def _(text):
-		return text
+		# The bridge translates its messages with frappe's translation function; the trial site keeps English.
+		vars(self)["_"] = str
 
 	def get_installed_apps(self):
 		return list(self._site.installed_apps)
@@ -376,7 +374,7 @@ class EveryKindTest(TrialSiteCase):
 	def test_every_kind_opens_one_draft_of_its_doctype(self):
 		site = erpnext_site()
 		site.grants[ACCOUNTANT] = {
-			(doctype, ptype) for doctype, _ in self.REQUESTS.values() for ptype in ("create", "read")
+			(doctype, ptype) for doctype, _values in self.REQUESTS.values() for ptype in ("create", "read")
 		}
 		keys = {kind: f"{index:08x}-1111-4111-8111-111111111111" for index, kind in enumerate(self.REQUESTS)}
 		for kind, (doctype, values) in self.REQUESTS.items():
