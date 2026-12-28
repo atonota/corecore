@@ -16,7 +16,6 @@
   "plan",
   "invoice",
   "store_card",
-  "invoice",
   "status",
   "token",
   "payment_page_url",
@@ -94,15 +93,6 @@
    "default": "1",
    "description": "Whether the checkout form offers card storage at iyzico.",
    "read_only": 1
-  },
-  {
-   "fieldname": "invoice",
-   "fieldtype": "Link",
-   "label": "Invoice",
-   "options": "Invoice",
-   "description": "Press invoice this charge collects from the stored card. Empty for a checkout payment.",
-   "read_only": 1,
-   "search_index": 1
   },
   {
    "fieldname": "status",

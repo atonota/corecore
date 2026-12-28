@@ -773,11 +773,26 @@ def send_status_announcement(
 	announcement: StatusAnnouncement,
 	*,
 	event_key: str | None = None,
+	show_in_panel: bool = False,
 ) -> tuple[AnnouncementDelivery, ...]:
-	"""Operational entry point: require System Manager before queueing announcements."""
+	"""Operational entry point: require System Manager before queueing announcements.
+
+	With ``show_in_panel`` every signed-in customer also sees the announcement in the panel (CW-P47).
+	Leave it off when the announcement or its service name is only for the listed recipients.
+	"""
 	frappe.only_for(OPERATOR_ROLE)
-	return default_announcement_service(frappe).send_announcement(
+	deliveries = default_announcement_service(frappe).send_announcement(
 		recipients,
 		announcement,
 		event_key=event_key,
 	)
+	if show_in_panel:
+		from press_tr import service_announcements
+
+		service_announcements.publish_after_commit(
+			announcement,
+			event_key
+			or announcement.event_key
+			or StatusAnnouncementService._default_event_key(announcement),
+		)
+	return deliveries

@@ -52,12 +52,15 @@ class AgentIdentityTests(unittest.TestCase):
         errors.CONTEXT = "platform_core.ai"
         gateway_api = types.ModuleType("platform_core.model_gateway.api")
         gateway_api.require_enabled = lambda: None
+        core = types.ModuleType("platform_core")
+        core.__path__ = [str(MODULE.parents[1])]
+        self.frappe.sessions = sessions
         modules = {
             "platform_core.model_gateway.api": gateway_api,
             "frappe": self.frappe,
             "frappe.sessions": sessions,
             "frappe.utils": frappe_utils,
-            "platform_core": types.ModuleType("platform_core"),
+            "platform_core": core,
             "platform_core.ai": ai,
             "platform_core.ai.access": access,
             "platform_core.ai.errors": errors,
@@ -69,6 +72,7 @@ class AgentIdentityTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("agent_identity_under_test", MODULE)
         self.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.module)
+        self.session_alive = self.module._session_alive
         alive = patch.object(self.module, "_session_alive", return_value=True)
         self.alive = alive.start()
         self.addCleanup(alive.stop)
@@ -118,6 +122,14 @@ class AgentIdentityTests(unittest.TestCase):
     def test_expired_or_revoked_token_is_rejected(self):
         self.frappe.cache.get_value.return_value = None
         self.assert_denied()
+
+    def test_session_lookup_uses_the_stored_id_and_flat_cache_record(self):
+        self.frappe.sessions.hash_sid = Mock(return_value="stored-id")
+        self.frappe.cache.hget.return_value = {"user": self.user, "last_updated": "2026-12-27 10:00:00"}
+        self.assertTrue(self.session_alive("session-1", self.user))
+        self.frappe.sessions.hash_sid.assert_called_once_with("session-1")
+        self.frappe.cache.hget.assert_called_once_with("session", "stored-id")
+        self.assertFalse(self.session_alive("session-1", "other@example.test"))
 
     def test_revoked_or_mismatched_session_is_rejected(self):
         self.alive.return_value = False

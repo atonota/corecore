@@ -321,6 +321,14 @@ paths:
         If the application tool raises an error, the result still stays `unknown`. The tool may have touched an external system.
         No blind retry is made on the same target. The human closes the state with `resolve_proposal`.
       security: [{humanSession: []}]
+      parameters:
+        - name: X-Support-Session
+          in: header
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 140}
+          description: |
+            Name of the approved support request that this decision belongs to (CW-P42).
+            The rules are in `start_support_session` of the identity contract.
       requestBody:
         required: true
         content:
@@ -346,7 +354,7 @@ paths:
                 properties:
                   message: {$ref: "#/components/schemas/ApprovalOutcome"}
         "401": {description: "The request carries an agent token. The token is valid only on the MCP endpoint. The denial is written to the log with the code `token_out_of_scope`."}
-        "403": {description: "The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response."}
+        "403": {description: "`X-Support-Session` names no open approved session of this site. The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response."}
         "404": {description: The proposal does not exist.}
 
   /platform_core.api.ai.reject_proposal:
@@ -356,6 +364,14 @@ paths:
       summary: Rejects a pending proposal.
       description: Nothing is written to the document. A rejected proposal cannot be approved later. The owner can also reject an R3 proposal that waits for its second approval. If the proposal is not `pending` or `awaiting_second_approval`, 417 is returned.
       security: [{humanSession: []}]
+      parameters:
+        - name: X-Support-Session
+          in: header
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 140}
+          description: |
+            Name of the approved support request that this decision belongs to (CW-P42).
+            The rules are in `start_support_session` of the identity contract.
       requestBody:
         required: true
         content:
@@ -713,6 +729,12 @@ components:
         - not_revertable
         - record_changed
         - source_not_verified
+        - specialist_disabled
+        - identity_propagation_missing
+        - identity_not_propagated
+        - specialist_timeout
+        - specialist_cost_limit
+        - invalid_specialist_output
 
     AgentToken:
       type: object
@@ -1521,3 +1543,53 @@ x-ai-tools-hook:
           If the function raises `frappe.ValidationError`, the tool returns `invalid_arguments`. If it raises it at approval time, the proposal becomes `rejected`.
           In the dict `summary` is required. `target_doctype`, `target_name`, `target_version`, `changes` and `details` are optional.
           The layer runs the preview again at approval time. If `target_version` has changed, it denies the approval.
+      specialist:
+        type: boolean
+        description: |
+          Optional. Marks the `ai_tools` declaration as an AI specialist managed by the orchestrator (CC-P363).
+          Any declaration that carries specialist fields is registered in the unified `ai_tools` registry.
+      non_goals:
+        type: array
+        items: {type: string}
+        description: "Tasks the specialist cannot perform. Required for a specialist declaration."
+      connection_type:
+        type: string
+        enum: [in_process, mcp, http]
+        description: "How the orchestrator reaches the specialist (`in_process`, `mcp` or `http`)."
+      output_schema:
+        type: [object, string]
+        description: "JSON Schema object or dotted path to a `pydantic.BaseModel` describing the output format."
+      max_risk_level:
+        type: string
+        enum: [R0, R1, R2, R3]
+        description: "Maximum risk level of the specialist. It must not be lower than the tool's computed risk floor."
+      identity_propagation:
+        type: [string, "null"]
+        description: |
+          How the signed-in user's identity is carried to the specialist (`session_user` for `in_process`,
+          `agent_token` or `oauth_bearer`). When missing or unable to carry the user's identity, the registration
+          is accepted, the specialist stays closed and the reason is recorded (CC-P363-C).
+      license:
+        type: string
+        description: "SPDX license identifier of the specialist. AGPL-3.0 code is rejected for `in_process` core tools."
+      version:
+        type: string
+        description: "Version identifier of the specialist."
+      data_destination:
+        type: string
+        description: "Destination where data is sent when the specialist runs (for example `site` or a service endpoint)."
+      timeout_seconds:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 600
+        description: "Per-call execution time limit in seconds."
+      max_cost:
+        type: [number, string]
+        description: "Per-call cost ceiling as a non-negative decimal number."
+      fallback_specialist:
+        type: [string, "null"]
+        description: "Optional name of the fallback specialist used when a read specialist exceeds limits or times out."
+      enabled:
+        type: boolean
+        default: true
+        description: "On/off switch of the specialist. A disabled specialist is hidden from lists and cannot be called."

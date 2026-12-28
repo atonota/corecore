@@ -36,6 +36,7 @@ from platform_core.identity.exceptions import (
 	IdentityNotFound,
 )
 from platform_core.privacy import legal_hold
+from platform_core.session_storage import stored_sid_argument
 
 DELETION = "PLT Identity Deletion"
 DISABLED = "Disabled"
@@ -230,8 +231,8 @@ def close_sessions(user: str) -> None:
 	"""Closes every session page by page. Frappe returns at most 100 per query (frappe/sessions.py:76)."""
 	while sids := get_sessions_to_clear(user=user, force=True):
 		for sid in sids:
-			delete_session(sid, user=user, reason="Account deleted")
-			keycloak_session.forget(sid)
+			delete_session(user=user, reason="Account deleted", **stored_sid_argument(sid))
+			keycloak_session.forget(sid, stored=True)
 
 
 def anonymize_step(issuer: str, subject: str) -> dict:
