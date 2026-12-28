@@ -30,6 +30,7 @@ import importlib
 import sys
 import types
 import unittest
+import uuid
 from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
@@ -45,8 +46,9 @@ ERPNEXT_SITE = "cc-p379-erpnext.example.test"
 PLAIN_SITE = "cc-p379-plain.example.test"
 ACCOUNTANT = "accountant@cc-p379.example.test"
 VIEWER = "viewer@cc-p379.example.test"
-KEY_ONE = "7c1d2f3a-4b5c-4d6e-8f70-819a2b3c4d5e"
-KEY_TWO = "0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d"
+# Fresh operation keys for each run, as a module would make them.
+KEY_ONE = str(uuid.uuid4())
+KEY_TWO = str(uuid.uuid4())
 MODULE = "sales_desk"
 GATEWAY_PATH = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 
