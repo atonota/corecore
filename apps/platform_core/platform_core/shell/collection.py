@@ -301,6 +301,10 @@ def read_summary(
 	frappe.has_permission(query.doctype, "read", user=user, throw=True)
 	if meta.istable or meta.issingle or meta.is_virtual:
 		invalid_query()
+	from platform_core.shell.list_export import require_list_rules
+
+	# TEN-07: a total never counts the rows that only a record check hides, like another company's.
+	require_list_rules(query.doctype, frappe.get_hooks)
 	conditions = filter_rows(query.filters, query.doctype)
 	check_fields(meta, user, query, conditions, purpose_guard=purpose_guard)
 	masker = IdentityViewMasker() if view_masker is None else view_masker
@@ -809,15 +813,9 @@ class CollectionListReader:
 			if query.parent:
 				invalid_list()
 			frappe.has_permission(query.doctype, "read", user=user, throw=True)
-			# frappe.get_list runs list conditions but not record checks; list_export refuses the same gap.
-			from platform_core.shell.list_export import list_rules_cover_record_rules
+			from platform_core.shell.list_export import require_list_rules
 
-			if not list_rules_cover_record_rules(
-				query.doctype,
-				frappe.get_hooks("has_permission") or {},
-				frappe.get_hooks("permission_query_conditions") or {},
-			):
-				raise frappe.PermissionError
+			require_list_rules(query.doctype, frappe.get_hooks)
 			parent = None
 			default_order = "creation desc"
 		masker = IdentityViewMasker() if self._view_masker is None else self._view_masker

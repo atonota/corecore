@@ -708,6 +708,10 @@ class GateTests(unittest.TestCase):
                     "dependency_apps": "pass",
                     "shellcheck": "not_run",
                 },
+                "coverage": {
+                    kind: {"covered": 0, "total": 0, "skipped": 0, "status": "not_run"}
+                    for kind in ("field", "function", "class")
+                },
             },
         )
         self.assertEqual(result.stderr, "")

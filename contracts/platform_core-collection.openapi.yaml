@@ -19,6 +19,10 @@ paths:
         The server applies DocType, record and field permissions and checks the
         `display` read purpose of the field policy before aggregation.
         The aggregate and aggregate_field parameters must occur together.
+        A DocType whose record check has no matching list condition answers 403
+        before any row is counted, as in the list and the export (TEN-07). So the
+        total never counts a record that the record check hides, such as a record
+        of another company.
         The request accepts the current browser session cookie.
       parameters:
         - name: doctype
@@ -109,7 +113,9 @@ paths:
                 exc_type: SessionExpired
                 session_expired: 1
         '403':
-          description: Browser session required or permission denied for the DocType or field.
+          description: |
+            Browser session required, permission denied for the DocType or field, or the
+            DocType has a record check without a matching list condition.
           content:
             application/json:
               schema:

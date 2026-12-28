@@ -649,6 +649,7 @@ Sayfa şöyle çalışır:
 5. Ön vekil `/panel/assets/` dosyalarını `/srv/web/<ortam>/current/assets/` klasöründen verir. Dosya yoksa ön vekil 404 döner. İstek Frappe'ye gitmez.
 6. `/panel/<yol>` biçimindeki adresler de aynı sayfayı açar. Böylece arayüzün kendi sayfaları doğrudan açılabilir.
 7. Oturumsuz istek giriş sayfasına yönlenir. Giriş sonrası kullanıcı aynı adrese döner.
+8. Panelin üst satırı ortamın türünü gösterir: “Deneme” ya da “Canlı”. Deneme sitesinin ayarına `site_environment` yazılır, örneğin `alpha`. Ayar yoksa site canlı sayılır. `live`, `prod` ve `production` da canlı demektir.
 
 Geliştirme ortamında ön vekil yoktur. Bu yüzden `/panel/assets/` istekleri de Frappe'ye gider. Frappe bu isteklere dosya yerine panel sayfasının HTML'ini verir. Bu davranış beklenir. Yerelde arayüz dosyalarını Vite'ın kendi sunucusu verir. Canlıda ön vekil bu yolu Frappe'den önce karşılar.
 

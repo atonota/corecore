@@ -237,6 +237,30 @@ x-site-settings:
       example: 0
       required: false
       note: The default is 0. When the value is 1, local sign-in is closed (AU-19). The scope is in the `x-yerel-giris-kapisi` extension.
+    - key: platform_staff_login
+      example: 0
+      required: false
+      note: Opens staff sign-in on the operations site. On is `true` or `1`. Off is empty, `0` or `false`. Any other value refuses the sign-in.
+    - key: platform_staff_accounts
+      example: {"operator@example.test": {issuer: "https://identity.example.test/realms/platform", subject: "example-subject"}}
+      required: false
+      note: The staff accounts that may sign in, by user name. Each entry holds the exact `issuer` and `subject`. An account that is not listed is refused.
+    - key: platform_staff_helpdesk_revision
+      example: "0123456789abcdef0123456789abcdef01234567"
+      required: false
+      note: The pinned Helpdesk Git revision, 40 lowercase hexadecimal digits. Staff sign-in stays closed without it.
+    - key: support_session_user
+      example: support.session@example.test
+      required: false
+      note: The enabled, limited local user of a support session. It must not hold an administrator role. Without it no support session opens.
+    - key: support_session_records
+      example: {"consent-1": {doctype: ToDo, name: TASK-1}}
+      required: false
+      note: Maps a support consent to one record, or to a list of at most 20 records. A support session may only read these records.
+    - key: require_digital_consent_age_check
+      example: false
+      required: false
+      note: The default is off. When it is `true` or `1`, a user without an age classification cannot use features that process personal data.
     - key: identity_service_azp
       example: ["identity-sync"]
       required: false
