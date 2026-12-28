@@ -32,6 +32,8 @@ PROJECTION_COMPONENTS = (
 	"WallClockEvent",
 	"WallClockChange",
 	"WallClockRecalculation",
+	"PagePreviewLink",
+	"PagePreview",
 )
 
 

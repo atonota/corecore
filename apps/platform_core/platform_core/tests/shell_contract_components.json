@@ -1310,5 +1310,124 @@
         "description": "Number of events written. Always 0 in preview mode."
       }
     }
+  },
+  "PagePreviewLink": {
+    "type": "object",
+    "description": "Signed time-limited preview address for one draft page or snapshot (CC-P623).",
+    "required": [
+      "path",
+      "token",
+      "doctype",
+      "name",
+      "snapshot",
+      "expires_at",
+      "expires_in"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string",
+        "pattern": "^/api/method/platform_core\\.api\\.shell\\.open_page_preview\\?token=[A-Za-z0-9_.%-]+$",
+        "description": "Same-origin preview path carrying the URL-encoded signed token."
+      },
+      "token": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,1024}\\.[A-Za-z0-9_-]{43}$",
+        "description": "Site-scoped HMAC-SHA256 signed preview token."
+      },
+      "doctype": {
+        "type": "string",
+        "description": "Page document type bound into the signed token."
+      },
+      "name": {
+        "type": "string",
+        "description": "Page record identifier bound into the signed token."
+      },
+      "snapshot": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Bound snapshot identifier, or null when previewing the working draft."
+      },
+      "expires_at": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Unix epoch second at which the preview address closes."
+      },
+      "expires_in": {
+        "type": "integer",
+        "minimum": 30,
+        "description": "Issued lifetime of the preview address in seconds."
+      }
+    }
+  },
+  "PagePreview": {
+    "type": "object",
+    "description": "Rendered draft or snapshot preview isolated from live publication and public caches (CC-P623).",
+    "required": [
+      "doctype",
+      "name",
+      "route",
+      "title",
+      "html",
+      "snapshot",
+      "source_state",
+      "published",
+      "is_preview",
+      "expires_at"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "doctype": {
+        "type": "string",
+        "description": "Page document type."
+      },
+      "name": {
+        "type": "string",
+        "description": "Page record identifier."
+      },
+      "route": {
+        "type": "string",
+        "description": "Public route configured on the page record."
+      },
+      "title": {
+        "type": "string",
+        "description": "Display title of the previewed draft or snapshot."
+      },
+      "html": {
+        "type": "string",
+        "description": "Sanitized draft or snapshot HTML output with secret fields excluded."
+      },
+      "snapshot": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Snapshot identifier when previewing a snapshot, otherwise null."
+      },
+      "source_state": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "snapshot"
+        ],
+        "description": "Whether the preview rendered the working draft or a saved snapshot."
+      },
+      "published": {
+        "type": "boolean",
+        "description": "Whether the page record currently has a separate live published state."
+      },
+      "is_preview": {
+        "type": "boolean",
+        "const": true,
+        "description": "Always true on preview responses."
+      },
+      "expires_at": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Unix epoch second at which this signed preview token expires."
+      }
+    }
   }
 }
