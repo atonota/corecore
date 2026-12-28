@@ -44,6 +44,20 @@ Frappe kaynağının yolunu `FRAPPE_SOURCE` değişkenine yazın.
 Kaynak yoksa çekirdek karşılaştırmaları atlanır.
 Kip dosyası yoksa kapı ad denetimini `advisory` kipinde çalıştırır.
 
+## Yapay zekâ kapsamı
+
+Kapı, yapay zekâ kapsamını üç türde ölçer: alan, işlev ve sınıf.
+`--json` çıktısının `coverage` anahtarı her tür için pay ve paydayı verir.
+
+- `covered` paydır. `total` paydadır.
+- Alan, DocType tanımında `description` taşıyorsa kapsanır. Düzen alanları sayılmaz.
+- Açık sınıf, işlev ve sınıf yöntemi belge metni taşıyorsa kapsanır. Adı `_` ile başlayanlar ve test modülleri sayılmaz.
+- `skipped`, okunamayan dosya sayısıdır. Bu dosyalar kapsanmış sayılmaz.
+- `status` değeri `measured`, `partial` ya da `not_run` olur. `partial`, bazı dosyaların atlandığını gösterir. `not_run`, ölçülen birim olmadığını gösterir.
+
+Çıktıda yalnız sayılar bulunur. Kaynak metni ve açıklama metni çıktıya girmez.
+Kapı hiçbir modeli çağırmaz. Kapsam ölçümü kapının çıkış kodunu değiştirmez.
+
 `dev/bin/ai-readiness --list-interfaces` modül arayüzlerini listeler.
 İç işlev aktarımları listeye uyarı olarak girer.
 Testleri çalıştırmak için `dev/bin/ai-readiness --self-test` kullanın.
