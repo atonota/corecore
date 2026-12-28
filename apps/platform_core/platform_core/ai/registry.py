@@ -28,6 +28,7 @@ SPECIALIST_KEYS = frozenset(
 		"max_cost",
 		"fallback_specialist",
 		"enabled",
+		"tools",
 	}
 )
 DECLARATION_KEYS = (
