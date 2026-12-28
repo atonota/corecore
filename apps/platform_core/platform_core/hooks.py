@@ -244,6 +244,8 @@ ai_write_closed_doctypes = [
 	# CC-P241: subscriptions and undelivered notifications change only through the webhook endpoints and jobs.
 	"PLT Event Subscription",
 	"PLT Undelivered Event",
+	# CC-P419: module payments change only through platform_core.sdk.payments and its provider.
+	"PLT Module Payment",
 	# CC-P362: browser web push subscriptions change only through the web_push endpoints and delivery pruning.
 	"PLT Web Push Subscription",
 	# CC-P325: age classifications and verified guardian consents change only through parental_consent.

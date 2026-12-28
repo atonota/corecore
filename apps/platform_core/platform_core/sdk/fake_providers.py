@@ -59,3 +59,83 @@ class FakeNationalIdentity(_Recorder, base.NationalIdentityProvider):
 class FakeMaps(_Recorder, base.MapsProvider):
 	def geocode(self, address: str) -> dict:
 		return {**self._record("geocode", address), "latitude": 0.0, "longitude": 0.0}
+
+
+class _PaymentLedger(dict):
+	"""Payments of every sample payment provider, by payment id, and the calls that reached them."""
+
+	def __init__(self):
+		super().__init__()
+		self.calls: list[tuple] = []
+
+	def clear(self) -> None:
+		super().clear()
+		self.calls.clear()
+
+
+class FakePayment(base.PaymentProvider):
+	"""Sample payment provider (CC-P419). It keeps its payments in one shared ledger.
+
+	A new provider object is built for every call, so the ledger lives on the class. It opens one
+	payment per provider and idempotency key, like a real provider does. The payment address points
+	at a reserved `.invalid` host, so nothing can follow it.
+	"""
+
+	ledger = _PaymentLedger()
+	# Extra fields put into every `start_payment` answer. Tests use it to play a provider that
+	# answers more than it should.
+	extra_answer: dict = {}
+
+	def __init__(self, entry, region):
+		super().__init__(entry, region)
+		self.calls = self.ledger.calls
+
+	@classmethod
+	def ledger_calls(cls) -> list[tuple]:
+		return list(cls.ledger.calls)
+
+	def _find(self, idempotency_key: str):
+		for payment_id, payment in self.ledger.items():
+			if payment["provider"] == self.name and payment["idempotency_key"] == idempotency_key:
+				return payment_id, payment
+		return None, None
+
+	def start_payment(self, *, idempotency_key, amount, currency, reference, return_url, metadata) -> dict:
+		payment_id, payment = self._find(idempotency_key)
+		if payment is None:
+			self.ledger.calls.append(("start_payment", self.name, idempotency_key, amount, currency))
+			payment_id = f"sample-{self.name}-{len(self.ledger) + 1}"
+			payment = {
+				"provider": self.name,
+				"idempotency_key": idempotency_key,
+				"amount": amount,
+				"currency": currency,
+				"reference": reference,
+				"return_url": return_url,
+				"status": "pending",
+				"refunds": {},
+			}
+			self.ledger[payment_id] = payment
+		return {
+			**self.extra_answer,
+			"payment_id": payment_id,
+			"payment_url": f"https://payments.example.invalid/{self.name}/{payment_id}",
+			"status": payment["status"],
+		}
+
+	def payment_status(self, payment_id: str) -> dict:
+		self.ledger.calls.append(("payment_status", self.name, payment_id))
+		return {"payment_id": payment_id, "status": self.ledger[payment_id]["status"]}
+
+	def refund(self, payment_id, *, amount, currency, idempotency_key) -> dict:
+		from decimal import Decimal
+
+		payment = self.ledger[payment_id]
+		if idempotency_key not in payment["refunds"]:
+			self.ledger.calls.append(("refund", self.name, payment_id, amount, idempotency_key))
+			if payment["status"] not in ("paid", "partially_refunded") or currency != payment["currency"]:
+				return {"payment_id": payment_id, "status": "failed"}
+			payment["refunds"][idempotency_key] = amount
+			returned = sum(Decimal(value) for value in payment["refunds"].values())
+			payment["status"] = "refunded" if returned >= Decimal(payment["amount"]) else "partially_refunded"
+		return {"payment_id": payment_id, "status": payment["status"]}
