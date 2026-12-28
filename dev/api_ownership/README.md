@@ -127,3 +127,9 @@ Denetimi depo kökünden şu komutla koşun:
 ```bash
 python3.14 -I dev/api_ownership/stability_check.py .
 ```
+
+Denetim geçerse kararlı uç sayısını ve her kararlı ucun adını yazar.
+Denetim düşerse her hatayı ucun adıyla yazar.
+
+`test_cc_p405.py` denetimi gerçek kodun bir kopyasında koşar (CC-P405).
+Test kopyada kararlı ve deneysel bir ucun parametresini değiştirir.

@@ -35,7 +35,21 @@ Yeni işaret bu listeye şu biçimde girer:
 
 ## Sürüm geçmişi
 
-Bugün kararlı uç yoktur. Bütün uçlar deneyseldir.
+### 1.0.0 — ilk kararlı uçlar (CC-P405)
+
+Bu sürümde üç uç kararlı oldu. Her birinin ilk imzası `contracts/api-stability.json` dosyasındadır:
+
+- `platform_core.api.shell.get_bootstrap` ucu açılış bilgisini verir. Kurulu uygulamaları ve izinli gezinmeyi döndürür.
+- `platform_core.api.meta.get_schema` ucu kayıt şemasını verir. Alan adlarını, türlerini ve etiketlerini döndürür.
+- `platform_core.api.app_modules.call` ucu açık bir modülün işlemini çalıştırır. Modül işlemleri bu tek giriş ucundan geçer.
+
+Öteki uçlar deneysel kalır. Şu uçlar bilerek deneysel bırakıldı:
+
+- `platform_core.api.collection.list_records` ve `platform_core.api.collection.save_record` parametrelerini istek gövdesinden okur. Denetim yalnız işlev imzasını karşılaştırır. Bu yüzden bu iki ucun parametre değişikliği yakalanamaz.
+- `platform_core.api.app_modules.call_action` ucu `call` ucuyla aynı işi yapar. Hangisinin kalacağı belli değildir.
+- `platform_core.api.meta.get_doctype` ucu tam tanımı döndürür. Paylaşılan şema için `get_schema` ucunu kullanın.
+
+Denetim geçince kararlı uç sayısını ve adlarını yazar. Kararlı bir ucun imzası değişirse denetim ucun adını yazar ve düşer.
 
 ### Yayımlanmamış
 

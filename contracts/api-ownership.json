@@ -448,7 +448,8 @@
       "file": "apps/platform_core/platform_core/api/app_modules.py",
       "owner_team": "platform-core",
       "status": "new-custom",
-      "version": "0.1.0",
+      "version": "1.0.0",
+      "stability": "stable",
       "methods": [
         "POST"
       ],
@@ -1192,7 +1193,8 @@
       "file": "apps/platform_core/platform_core/api/meta.py",
       "owner_team": "platform-core-kabuk",
       "status": "new-custom",
-      "version": "0.1.0",
+      "version": "1.0.0",
+      "stability": "stable",
       "methods": [
         "GET"
       ],
@@ -1780,7 +1782,8 @@
       "file": "apps/platform_core/platform_core/api/shell.py",
       "owner_team": "platform-core-kabuk",
       "status": "new-custom",
-      "version": "0.1.0",
+      "version": "1.0.0",
+      "stability": "stable",
       "methods": [
         "GET"
       ],
