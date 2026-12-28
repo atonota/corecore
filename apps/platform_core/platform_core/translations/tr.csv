@@ -1650,6 +1650,23 @@ Pending,Bekliyor,PLT Undelivered Event
 Queued,Sırada,PLT Undelivered Event
 Redelivered,Yeniden Gönderildi,PLT Undelivered Event
 Queued At,Sıraya Alınma Zamanı,PLT Undelivered Event
+Module,Modül,PLT Module Payment
+Request Digest,İstek Özeti,PLT Module Payment
+Provider,Sağlayıcı,PLT Module Payment
+Region,Bölge,PLT Module Payment
+Provider Payment ID,Sağlayıcı Ödeme Kimliği,PLT Module Payment
+Payment URL,Ödeme Adresi,PLT Module Payment
+Status,Durum,PLT Module Payment
+pending,Bekliyor,PLT Module Payment
+paid,Ödendi,PLT Module Payment
+failed,Başarısız,PLT Module Payment
+cancelled,İptal Edildi,PLT Module Payment
+partially_refunded,Kısmen İade Edildi,PLT Module Payment
+refunded,İade Edildi,PLT Module Payment
+Amount,Tutar,PLT Module Payment
+Currency,Para Birimi,PLT Module Payment
+Refunded Amount,İade Edilen Tutar,PLT Module Payment
+Refunds,İadeler,PLT Module Payment
 You can only read or change your own profile.,Yalnız kendi profilinizi okuyabilir ve değiştirebilirsiniz.,platform_core.identity
 The e-mail address cannot be changed here. Change it on the account page.,E-posta adresi burada değişmez. Adresi hesap sayfasında değiştirin.,platform_core.identity
 Send at least one profile field.,En az bir profil alanı gönderin.,platform_core.identity

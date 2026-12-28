@@ -263,7 +263,7 @@ Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasör�
 
 Bazı hizmetler ülkeye göre değişir. Örneğin her ülkede başka bir kargo şirketi çalışır. Sağlayıcı kaydı, şirketin veri bölgesine uyan hizmeti seçer. Kod `platform_core.sdk.locale_providers` modülündedir.
 
-Kayıt altı tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity` ve `maps`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
+Kayıt yedi tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps` ve `payment`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
 
 Uygulama sağlayıcıyı kendi `hooks.py` dosyasında `locale_providers` kancasıyla kaydeder:
 
@@ -287,6 +287,28 @@ Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yede�
 `platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p274` çalıştırın.
+
+### Modül ödemesi
+
+`payment` türü modülün kendi müşterisinden ödeme almasını sağlar (CC-P419). Kod `platform_core.sdk.payments` modülündedir. Sağlayıcı `PaymentProvider` sınıfından türer.
+
+Modül üç işlev çağırır:
+
+- `start_payment` ödemeyi başlatır. Yanıt `payment_url` adresini taşır. Ödeyen kartını sağlayıcının bu sayfasına yazar.
+- `payment_status` ödemenin durumunu sağlayıcıdan okur.
+- `refund_payment` ödemenin bir kısmını ya da tamamını iade eder.
+
+Kurallar şunlardır:
+
+- Sağlayıcıyı yukarıdaki bölge kuralı seçer. Bölge için sağlayıcı yoksa `ProviderNotFoundError` hatası döner. Bu durumda hiçbir kayıt yazılmaz.
+- Kart bilgisi modüle ve SDK'ya hiç gelmez. İstekte kart alanı ya da kart numarası varsa `CardDataError` hatası döner. Sağlayıcının yanıtından yalnız bilinen alanlar alınır.
+- `idempotency_key` küçük harfli bir UUID 4 değeridir. Aynı modül ve anahtar tek "PLT Module Payment" kaydı açar. Aynı istek ikinci kez gelirse sunucu aynı ödemeyi döner ve sağlayıcıyı çağırmaz. Aynı anahtar başka içerikle gelirse `IdempotencyKeyReusedError` hatası döner.
+- Ödemeyi açan sağlayıcı ödemenin sonuna kadar kullanılır. Bölge başka sağlayıcıyı seçerse `PaymentProviderChangedError` hatası döner.
+- Modül yalnız kendi ödemesini okur ve iade eder. İadelerin toplamı ödeme tutarını geçemez.
+
+`fake_providers.FakePayment` sahte ödeme sağlayıcısıdır. Dışarıya istek atmaz. Corecore'un kendi faturalarını `press_tr.iyzico` tahsil eder. Bu kod ona dokunmaz.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p419` çalıştırın.
 
 
 ## Yedek şifreleme anahtarı ve algoritması
