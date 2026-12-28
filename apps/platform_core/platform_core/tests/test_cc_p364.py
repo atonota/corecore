@@ -42,7 +42,8 @@ from platform_core.tests import test_cc_p363 as base
 TRIAL_SITE_NAME = "cc-p364.example.test"
 MEMBER_EMAIL = "member@cc-p364.example.test"
 SPECIALIST_ROLE = base.SPECIALIST_ROLE
-FAKE_MODULE = "platform_core.tests._cc_p364_fake_specialists"
+# The base trial site already points the `ai_tools` hook at this module path.
+FAKE_MODULE = base.FAKE_MODULE
 CONDUCTOR_ROUTE = "cc-p364-conductor"
 CONDUCTOR_ROUTE_KEY = "ai_conductor_route"
 TURKISH_REQUEST = "ITEM-364 i\u00e7in stok ve fiyat nedir?"
@@ -168,19 +169,6 @@ class CcP364TrialSite(base.CcP363TrialSite):
 			run_price=self.fakes.price,
 		)
 		self._stack.enter_context(patch.dict(sys.modules, {FAKE_MODULE: fake_mod}))
-
-	def _build_stand_ins(self):
-		modules = super()._build_stand_ins()
-		frappe_root = modules["frappe"]
-		original_hooks = frappe_root.get_hooks
-
-		def read_hooks(hook_name=None, *args, **kwargs):
-			if hook_name == "ai_tools":
-				return [f"{FAKE_MODULE}.declare"]
-			return original_hooks(hook_name, *args, **kwargs)
-
-		frappe_root.get_hooks = read_hooks
-		return modules
 
 
 OUTPUT_SCHEMA = {
