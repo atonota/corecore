@@ -2374,3 +2374,20 @@ Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+A module version is required.,Modül sürümü gerekli.,platform_core.sdk
+Invalid module definition.,Geçersiz modül tanımı.,platform_core.sdk
+The field is closed to suggestions.,Alan öneriye kapalı.,platform_core.sdk
+The record has changed.,Kayıt değişti.,platform_core.sdk
+Invalid suggestion.,Geçersiz öneri.,platform_core.sdk
+Invalid text.,Geçersiz metin.,platform_core.sdk
+Invalid record.,Geçersiz kayıt.,platform_core.sdk
+The linked record is not accessible.,İlişkili kayıt erişilebilir değil.,platform_core.sdk
+Invalid cell.,Geçersiz hücre.,platform_core.sdk
+The target row was not found.,Hedef satır bulunamadı.,platform_core.sdk
+Field is closed to option suggestions,Alan seçenek önerisine kapalı,platform_core.sdk
+Field is closed to suggestions,Alan öneriye kapalı,platform_core.sdk
+File is not readable,Dosya okunamıyor,platform_core.sdk
+Field unavailable,Alan kullanılamıyor,platform_core.sdk
+Unsupported component,Desteklenmeyen bileşen,platform_core.sdk
+Invalid field,Geçersiz alan,platform_core.sdk
+Expected a component list,Bileşen listesi bekleniyordu,platform_core.sdk
