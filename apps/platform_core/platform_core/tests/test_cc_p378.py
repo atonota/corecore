@@ -270,6 +270,8 @@ class _DocMeta:
 		return levels
 
 	def get_masked_fields(self, parenttype: str | None = None) -> list[_FieldDef]:
+		if self._active_user() == "Administrator":
+			return []
 		unmask_levels = set(self.get_permlevel_access("mask", parenttype=parenttype, user=self._active_user()))
 		return [
 			field for field in self.fields if field.get("mask") and int(field.permlevel or 0) not in unmask_levels
@@ -707,6 +709,7 @@ class CC378TrialSite:
 			form["schema_version"] = schema_version
 
 		response_store: dict[str, object] = {}
+		self.last_response = response_store
 
 		def throw(message: str, exc_type=None):
 			chosen = exc_type or self.validation_error
@@ -983,7 +986,8 @@ class TestCCP378ChildTableSave(unittest.TestCase):
 
 		# Out-of-band child row timestamp newer than the opened version also triggers conflict.
 		latest_parent_version = seeded.version()
-		seeded.lines[1]["modified"] = site.advance_clock()
+		newer_row_stamp = site.advance_clock()
+		seeded.lines[1]["modified"] = newer_row_stamp
 		with self.assertRaises(VersionConflictError) as row_conflict_ctx:
 			site.call_save_record(
 				SECOND_EDITOR,
@@ -993,6 +997,32 @@ class TestCCP378ChildTableSave(unittest.TestCase):
 			)
 		self.assertEqual(row_conflict_ctx.exception.http_status_code, 409)
 		self.assertEqual(seeded.lines[1]["quantity"], 1)
+		conflict_payload = site.last_response.get("conflict")
+		self.assertEqual(
+			conflict_payload,
+			{
+				"code": "VersionConflictError",
+				"doctype": QUOTATION_DOCTYPE,
+				"name": seeded.name,
+				"current_version": str(newer_row_stamp),
+			},
+		)
+
+		# Reloading the reported current_version allows the member to save cleanly without deadlock.
+		recovered_save, _recovered_resp = site.call_save_record(
+			SECOND_EDITOR,
+			{
+				"items": [
+					{"name": row_names[0], "quantity": 10},
+					{"name": row_names[1], "quantity": 77},
+					{"name": row_names[2], "quantity": 3},
+				]
+			},
+			record_name=seeded.name,
+			version=str(newer_row_stamp),
+		)
+		self.assertGreater(recovered_save["version"], str(newer_row_stamp))
+		self.assertEqual(seeded.lines[1]["quantity"], 77)
 
 	def test_foreign_document_row_name_is_refused_on_edit_and_create(self):
 		"""Boundary: a child row `name` from another quotation cannot be modified or hijacked."""
@@ -1142,6 +1172,60 @@ class TestCCP378ChildTableSave(unittest.TestCase):
 			version=seeded.version(),
 		)
 		self.assertEqual(seeded.lines, [])
+
+	def test_explicit_user_mask_and_shared_write_level_on_table_field(self):
+		"""Direct `check_writable` enforces `user` masks and shared write access on table fields."""
+		site = CC378TrialSite("cc-p378-explicit-mask")
+		for meta in site.metas.values():
+			meta.current_session_user = "Administrator"
+		shared_writers: set[str] = set()
+
+		def admin_throw(message: str, exc_type=None):
+			chosen = exc_type or site.validation_error
+			raise chosen(message)
+
+		def get_shared(doctype: str, target_user: str, rights=None, limit: int = 1):
+			if doctype == QUOTATION_DOCTYPE and "write" in (rights or ()) and target_user in shared_writers:
+				return ["CC378-QTN-0001"]
+			return []
+
+		admin_runtime = SimpleNamespace(
+			conf=site.conf,
+			session=SimpleNamespace(user="Administrator"),
+			local=SimpleNamespace(site=site.site_name, response={}, response_headers={}),
+			share=SimpleNamespace(get_shared=get_shared),
+			get_meta=lambda doctype: site.metas[doctype],
+			get_roles=lambda account=None: list(site.user_roles.get(account or "", [])),
+			_=lambda text, lang=None, context=None: text,
+			throw=admin_throw,
+			PermissionError=site.permission_error,
+			ValidationError=site.validation_error,
+		)
+		with (
+			patch.object(record_edit, "frappe", admin_runtime),
+			patch.object(record_edit, "get_permitted_fields", site.permitted_columns),
+			patch.object(record_edit.number_bounds, "frappe", admin_runtime),
+			patch.object(session_locale, "frappe", admin_runtime),
+		):
+			with self.assertRaises(site.permission_error):
+				record_edit.check_writable(
+					QUOTATION_DOCTYPE,
+					FIRST_EDITOR,
+					{"items": [{"description": "Kalem", "supplier_code": "SUP-HIDDEN"}]},
+					creating=True,
+				)
+			with self.assertRaises(site.permission_error):
+				record_edit.check_writable(
+					QUOTATION_DOCTYPE,
+					READ_ONLY_MEMBER,
+					{"items": []},
+				)
+			shared_writers.add(READ_ONLY_MEMBER)
+			record_edit.check_writable(
+				QUOTATION_DOCTYPE,
+				READ_ONLY_MEMBER,
+				{"items": []},
+			)
 
 
 if __name__ == "__main__":

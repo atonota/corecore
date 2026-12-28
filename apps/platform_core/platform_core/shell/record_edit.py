@@ -33,6 +33,7 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core import version_check as _version_check
 from platform_core.audit_history import refuse_audit_history_update
 from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length
 from platform_core.shell import number_bounds
@@ -40,7 +41,16 @@ from platform_core.shell.error_response import ErrorResponseService, error_respo
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
 from platform_core.shell.text_normalization import RecordTextNormalizer
-from platform_core.version_check import VersionConflictError, update_with_version
+from platform_core.version_check import update_with_version
+
+_RESOLVED_CONFLICT_ERROR = getattr(_version_check, "VersionConflictError", None)
+if isinstance(_RESOLVED_CONFLICT_ERROR, type) and issubclass(_RESOLVED_CONFLICT_ERROR, BaseException):
+	VersionConflictError = _RESOLVED_CONFLICT_ERROR
+else:
+	_CONFLICT_BASE = getattr(frappe, "TimestampMismatchError", frappe.ValidationError)
+
+	class VersionConflictError(_CONFLICT_BASE):  # type: ignore[no-redef, valid-type, misc]
+		http_status_code = 409
 
 FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MAX_NAME_LENGTH = 140
@@ -174,7 +184,26 @@ def check_schema_version(
 	)
 
 
-def _masked_fieldnames(meta: Any, parenttype: str | None = None) -> set[str]:
+def _masked_fieldnames(
+	meta: Any,
+	parenttype: str | None = None,
+	*,
+	user: str | None = None,
+	runtime: Any | None = None,
+) -> set[str]:
+	if user == "Administrator":
+		return set()
+	active_runtime = frappe if runtime is None else runtime
+	session_obj = getattr(active_runtime, "session", None)
+	session_user = getattr(session_obj, "user", None)
+	level_reader = getattr(meta, "get_permlevel_access", None)
+	if user is not None and session_user is not None and user != session_user and callable(level_reader):
+		unmask_levels = set(level_reader("mask", parenttype=parenttype, user=user))
+		return {
+			field.fieldname
+			for field in getattr(meta, "fields", ())
+			if field.get("mask") and int(getattr(field, "permlevel", 0) or 0) not in unmask_levels
+		}
 	getter = getattr(meta, "get_masked_fields", None)
 	if not callable(getter):
 		return set()
@@ -195,6 +224,7 @@ def writable_fields(
 	*,
 	parenttype: str | None = None,
 	permitted_reader: Callable[..., Iterable[str]] | None = None,
+	runtime: Any | None = None,
 ) -> set[str]:
 	"""Resolve on the server the fields this member may write (CC-83, CC-P378).
 
@@ -215,7 +245,7 @@ def writable_fields(
 				ignore_virtual=True,
 			)
 		)
-	return permitted - _masked_fieldnames(meta, parenttype)
+	return permitted - _masked_fieldnames(meta, parenttype, user=user, runtime=runtime)
 
 
 @dataclass(frozen=True, slots=True)
@@ -400,16 +430,17 @@ class RecordWriteAuthorizer:
 			active_runtime.PermissionError,
 		)
 
-	@staticmethod
 	def _is_table_field_writable(
+		self,
 		parent_meta: Any,
 		table_field: Any,
 		user: str,
 		parent_writable: set[str],
 		masker: IdentityViewMasker,
 	) -> bool:
+		active_runtime = self._active_runtime()
 		fieldname = table_field.fieldname
-		if fieldname in _masked_fieldnames(parent_meta):
+		if fieldname in _masked_fieldnames(parent_meta, user=user, runtime=active_runtime):
 			return False
 		if fieldname in masker.masked_fields_for_view(parent_meta.name, (fieldname,), user):
 			return False
@@ -424,6 +455,13 @@ class RecordWriteAuthorizer:
 		if callable(perms_reader) and not perms_reader():
 			return True
 		write_levels = set(level_reader(permission_type="write", user=user))
+		if 0 not in write_levels:
+			share_module = getattr(active_runtime, "share", None)
+			get_shared = getattr(share_module, "get_shared", None)
+			if callable(get_shared) and get_shared(
+				parent_meta.name, user, rights=["write"], limit=1
+			):
+				write_levels.add(0)
 		return int(getattr(table_field, "permlevel", 0) or 0) in write_levels
 
 	def authorize(
@@ -493,7 +531,13 @@ class RecordWriteAuthorizer:
 				invalid()
 			plain_values[fieldname] = raw_entry
 
-		parent_writable = writable_fields(meta, doctype, user, permitted_reader=reader)
+		parent_writable = writable_fields(
+			meta,
+			doctype,
+			user,
+			permitted_reader=reader,
+			runtime=active_runtime,
+		)
 		if plain_values:
 			allowed_plain = parent_writable - masker.masked_fields_for_view(
 				doctype, plain_values.keys(), user
@@ -515,6 +559,7 @@ class RecordWriteAuthorizer:
 					user,
 					parenttype=doctype,
 					permitted_reader=reader,
+					runtime=active_runtime,
 				)
 				child_writable -= masker.masked_fields_for_view(
 					child_meta.name, submitted_child_fields, user
@@ -1272,23 +1317,12 @@ class RecordSaveService:
 		if not parsed.creating and (needs_linker or needs_guard or has_tables or accepts_prepare):
 
 			def prepare_callback(doc, incoming_plain):
-				self._planner.plan_for_update(
+				plans = self._planner.plan_for_update(
 					meta,
 					doc,
 					parsed.record_version or "",
-					{},
+					table_rows,
 					conflict_message,
-				)
-				plans = (
-					self._planner.plan_for_update(
-						meta,
-						doc,
-						parsed.record_version or "",
-						table_rows,
-						conflict_message,
-					)
-					if has_tables
-					else ()
 				)
 				self._length_guard.install(doc)
 				prepared_plain = (
