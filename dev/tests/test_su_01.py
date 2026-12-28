@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """SU-01: the suite install check tells code on disk from apps installed on a site.
 
 The check runs inside the tenant bench, where `dev/bin/test` calls it before the test run.

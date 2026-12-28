@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check that suite apps are installed on a site, not only present in the bench (SU-01).
 
 Run it inside the tenant bench, for example from dev/bin/test:
