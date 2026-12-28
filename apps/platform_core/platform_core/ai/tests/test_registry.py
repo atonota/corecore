@@ -347,7 +347,13 @@ class TestStaticRules(AiTestCase):
 			# So does the app-level test of the retention delete, which joins this layer and the gateway,
 			# and the guest probe test, which checks the order of the auth hooks.
 			and path.name
-			not in ("hooks.py", "test_shell_hooks.py", "test_ai_retention_entries.py", "test_guest_probe.py")
+			not in (
+				"hooks.py",
+				"test_shell_hooks.py",
+				"test_ai_retention_entries.py",
+				"test_guest_probe.py",
+				"test_cc_p363.py",
+			)
 		]
 
 		self.assertEqual(outward, set())

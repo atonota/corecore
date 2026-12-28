@@ -729,6 +729,12 @@ components:
         - not_revertable
         - record_changed
         - source_not_verified
+        - specialist_disabled
+        - identity_propagation_missing
+        - identity_not_propagated
+        - specialist_timeout
+        - specialist_cost_limit
+        - invalid_specialist_output
 
     AgentToken:
       type: object
@@ -1537,3 +1543,53 @@ x-ai-tools-hook:
           If the function raises `frappe.ValidationError`, the tool returns `invalid_arguments`. If it raises it at approval time, the proposal becomes `rejected`.
           In the dict `summary` is required. `target_doctype`, `target_name`, `target_version`, `changes` and `details` are optional.
           The layer runs the preview again at approval time. If `target_version` has changed, it denies the approval.
+      specialist:
+        type: boolean
+        description: |
+          Optional. Marks the `ai_tools` declaration as an AI specialist managed by the orchestrator (CC-P363).
+          Any declaration that carries specialist fields is registered in the unified `ai_tools` registry.
+      non_goals:
+        type: array
+        items: {type: string}
+        description: "Tasks the specialist cannot perform. Required for a specialist declaration."
+      connection_type:
+        type: string
+        enum: [in_process, mcp, http]
+        description: "How the orchestrator reaches the specialist (`in_process`, `mcp` or `http`)."
+      output_schema:
+        type: [object, string]
+        description: "JSON Schema object or dotted path to a `pydantic.BaseModel` describing the output format."
+      max_risk_level:
+        type: string
+        enum: [R0, R1, R2, R3]
+        description: "Maximum risk level of the specialist. It must not be lower than the tool's computed risk floor."
+      identity_propagation:
+        type: [string, "null"]
+        description: |
+          How the signed-in user's identity is carried to the specialist (`session_user` for `in_process`,
+          `agent_token` or `oauth_bearer`). When missing or unable to carry the user's identity, the registration
+          is accepted, the specialist stays closed and the reason is recorded (CC-P363-C).
+      license:
+        type: string
+        description: "SPDX license identifier of the specialist. AGPL-3.0 code is rejected for `in_process` core tools."
+      version:
+        type: string
+        description: "Version identifier of the specialist."
+      data_destination:
+        type: string
+        description: "Destination where data is sent when the specialist runs (for example `site` or a service endpoint)."
+      timeout_seconds:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 600
+        description: "Per-call execution time limit in seconds."
+      max_cost:
+        type: [number, string]
+        description: "Per-call cost ceiling as a non-negative decimal number."
+      fallback_specialist:
+        type: [string, "null"]
+        description: "Optional name of the fallback specialist used when a read specialist exceeds limits or times out."
+      enabled:
+        type: boolean
+        default: true
+        description: "On/off switch of the specialist. A disabled specialist is hidden from lists and cannot be called."
