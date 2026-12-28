@@ -162,13 +162,20 @@ Create a model provider account.,Model sağlayıcısı hesabı oluşturun.,
 Update model provider account settings.,Model sağlayıcısı hesabının ayarlarını güncelleyin.,
 Clear the affected API credentials before changing the provider destination.,Sağlayıcı adresini değiştirmeden önce ilgili API anahtarlarını silin.,
 Admin panel,Yönetim paneli,shell.panel
-The panel is not available yet.,Panel henüz kullanıma açık değil.,shell.panel
+The admin panel is loading.,Yönetim paneli yükleniyor.,shell.panel
+Please wait a moment.,Lütfen kısa bir süre bekleyin.,shell.panel
+The admin panel could not be opened right now.,Yönetim paneli şu anda açılamadı.,shell.panel
+What you can do,Ne yapabilirsiniz?,shell.panel
+Try opening this page again at the same address.,Bu sayfayı aynı adreste yeniden deneyin.,shell.panel
+"If the problem continues, go to the site home page.",Sorun sürerse sitenin ana sayfasına gidin.,shell.panel
+Try again,Tekrar deneyin,shell.panel
+JavaScript is turned off,JavaScript kapalı,shell.panel
+"After turning on JavaScript in your browser settings, try this page again.",Tarayıcı ayarlarından JavaScript'i açtıktan sonra bu sayfayı yeniden deneyin.,shell.panel
 Log in to access this resource.,Bu sayfaya erişmek için giriş yapın.,shell.session
 A valid DocType name is required.,Kayıt türü için geçerli bir ad girin.,shell.metadata
 You cannot read this DocType.,Bu kayıt türünü okuma izniniz yok.,shell.metadata
 Skip to main content,Ana içeriğe geçin,shell.panel
 Go to site home,Sitenin ana sayfasına gidin,shell.panel
-The panel files are not installed on this site.,Panelin dosyaları bu siteye kurulmamış.,shell.panel
 Turn on JavaScript to use the panel.,Paneli kullanmak için JavaScript'i açın.,shell.panel
 A valid metadata surface is required.,Tanım için geçerli bir kullanım alanı seçin.,shell.metadata
 {0} is required.,{0} alanını doldurun.,shell.metadata
