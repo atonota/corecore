@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""G-90, G-18, G-35, G-127, G-92, CC-P355: run bench-free tests of platform_core in CI.
+"""G-90, G-18, G-35, G-127, G-92, CC-P355, CC-P364: run bench-free tests of platform_core in CI.
 
 The files are the privacy, model gateway, plan quota, support session and subscription tests.
 CC-P355 adds the check of the machine translation drafts.
@@ -24,6 +24,7 @@ BENCH_FREE_TESTS = (
     "test_subscription.py",
     "tests/test_cc_p355.py",
     "tests/test_cc_p363.py",
+    "tests/test_cc_p364.py",
 )
 
 if str(APP) not in sys.path:
