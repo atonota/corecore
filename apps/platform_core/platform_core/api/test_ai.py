@@ -194,6 +194,22 @@ class TestAiEndpoints(AiTestCase):
 		self.assertEqual(response.status_code, 403)
 		self.assertEqual(self.status_of(proposal_id)[0], "pending")
 
+	# --- ask_conductor ---
+
+	def test_ask_conductor_guest_denied(self):
+		self.assertEqual(self.guest("POST", "ask_conductor", body={"message": "List my records."}), 403)
+
+	def test_ask_conductor_foreign_data_denied(self):
+		"""The conductor answers as the session user. It never returns another user's record."""
+		name = self.make_record(USER_A, title="Private to A")
+
+		response = self.human(
+			self.login(USER_B), "POST", "ask_conductor", body={"message": f"Show record {name}."}
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertNotIn("Private to A", response.get_data(as_text=True))
+
 	# --- resolve_proposal ---
 
 	def unknown_proposal_of_a(self) -> str:

@@ -7,6 +7,8 @@ Karar tarihi 27 Aralık 2026 Pazar günüdür. Proje sahibi iki şey istedi:
 
 Bu not [0028 numaralı notu](0028-idp-pass-frappe-layer.md) tamamlar.
 
+Kimlik bölümü idpass'in ticari kullanımıdır. Giriş kodu bu bölüme bağlanmaz. Ayrım [0047 numaralı not](0047-idpass-corecore-ownership.md) içindedir.
+
 ## 1. Giriş sağlayıcısı
 
 ### Ölçülen durum
