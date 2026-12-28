@@ -608,6 +608,8 @@ doc_events = {
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
 		"before_validate": ["platform_core.record_identity.protect"],
+		# PARTY-01: the SDK person name rules hold for a person saved as a Contact.
+		"validate": ["platform_core.party.check_contact_name"],
 	},
 	"Employee": {
 		"before_insert": ["platform_core.record_identity.assign"],
