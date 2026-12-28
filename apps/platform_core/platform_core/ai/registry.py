@@ -13,25 +13,46 @@ from pydantic import BaseModel
 from platform_core.ai import policy, risk
 
 APP_TOOL_NAME = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
-DECLARATION_KEYS = frozenset(
+SPECIALIST_KEYS = frozenset(
 	{
-		"name",
-		"description",
-		"arguments",
-		"kind",
-		"roles",
-		"destructive",
-		"billable",
-		"handler",
-		"preview",
-		"prepare",
-		"versioned",
-		"risk_level",
+		"specialist",
+		"non_goals",
+		"connection_type",
+		"output_schema",
+		"max_risk_level",
+		"identity_propagation",
+		"license",
+		"version",
+		"data_destination",
+		"timeout_seconds",
+		"max_cost",
+		"fallback_specialist",
+		"enabled",
 	}
 )
-# Keys of the `_meta` object in a tool definition (G-84).
+DECLARATION_KEYS = (
+	frozenset(
+		{
+			"name",
+			"description",
+			"arguments",
+			"kind",
+			"roles",
+			"destructive",
+			"billable",
+			"handler",
+			"preview",
+			"prepare",
+			"versioned",
+			"risk_level",
+		}
+	)
+	| SPECIALIST_KEYS
+)
+# Keys of the `_meta` object in a tool definition (G-84, CC-P363).
 META_BILLABLE = "billable"
 META_REQUIRED_ROLES = "required_roles"
+META_SPECIALIST = "specialist"
 
 
 @dataclass(frozen=True)
@@ -56,6 +77,8 @@ class AiTool:
 	app: str | None = None
 	# Level the app declares (R0-R3). `risk.level` keeps the higher of it and the computed level.
 	risk_level: str | None = None
+	# Optional specialist profile declared on the same `ai_tools` entry (CC-P363).
+	specialist: Any = None
 
 	@cached_property
 	def input_schema(self) -> dict:
@@ -71,18 +94,26 @@ class AiTool:
 			if self.kind == "read"
 			else {"readOnlyHint": False, "destructiveHint": self.destructive}
 		)
+		meta: dict[str, Any] = {
+			META_BILLABLE: self.billable,
+			META_REQUIRED_ROLES: sorted(self.roles),
+		}
+		if self.specialist is not None:
+			meta[META_SPECIALIST] = self.specialist.to_meta()
 		definition = {
 			"name": self.name,
 			"description": self.description,
 			"inputSchema": self.input_schema,
 			"annotations": annotations,
-			"_meta": {META_BILLABLE: self.billable, META_REQUIRED_ROLES: sorted(self.roles)},
+			"_meta": meta,
 		}
 		if self.output_schema is not None:
 			definition["outputSchema"] = self.output_schema
 		return definition
 
 	def visible(self) -> bool:
+		if self.specialist is not None and tool_inactive_status(self) is not None:
+			return False
 		return not self.roles or bool(set(self.roles) & set(frappe.get_roles()))
 
 
@@ -389,6 +420,37 @@ def build_app_tool(app: str, declaration: dict, taken: set[str]) -> AiTool:
 	if not all(isinstance(role, str) for role in roles):
 		raise ValueError(f"{name}: roles must be a list of role names")
 
+	destructive_flag = bool(declaration.get("destructive"))
+	billable_flag = bool(declaration.get("billable"))
+	specialist_profile = None
+	resolved_output_schema = results.APPROVAL_REQUIRED if kind == "write" else None
+	if set(declaration) & SPECIALIST_KEYS:
+		from platform_core.ai import specialists
+
+		computed_floor = risk.computed(
+			kind=kind,
+			tool_class="app",
+			destructive=destructive_flag,
+			billable=billable_flag,
+		)
+		installed_prefixes = {
+			{"platform_core": "plt", "press_tr": "ptr"}.get(installed_app, installed_app)
+			for installed_app in (frappe.get_installed_apps() or [app])
+		}
+		specialist_profile, resolved_output_schema = specialists.build_specialist_profile(
+			app=app,
+			app_prefix=prefix,
+			full_name=name,
+			kind=kind,
+			computed_risk=computed_floor,
+			declared_risk=risk_level,
+			declaration=declaration,
+			attribute_loader=frappe.get_attr,
+			installed_prefixes=installed_prefixes,
+		)
+		if specialist_profile is not None and risk_level is None:
+			risk_level = specialist_profile.max_risk_level
+
 	return AiTool(
 		name=name,
 		description=declaration["description"],
@@ -399,14 +461,71 @@ def build_app_tool(app: str, declaration: dict, taken: set[str]) -> AiTool:
 		kind=kind,
 		preview=frappe.get_attr(preview) if kind == "write" else None,
 		roles=tuple(roles),
-		destructive=bool(declaration.get("destructive")),
-		billable=bool(declaration.get("billable")),
-		output_schema=results.APPROVAL_REQUIRED if kind == "write" else None,
+		destructive=destructive_flag,
+		billable=billable_flag,
+		output_schema=resolved_output_schema,
 		# Optional for a write tool: its own pre-check, and a version check done by the layer.
 		prepare=frappe.get_attr(prepare) if prepare else None,
 		versioned=bool(declaration.get("versioned")),
 		risk_level=risk_level,
+		specialist=specialist_profile,
 	)
+
+
+def clear_tool_cache() -> None:
+	"""Drop the per-request cached tool list after a specialist switch changes."""
+	local_state = getattr(frappe, "local", None)
+	if local_state is not None:
+		local_state.yz_tools = None
+
+
+def specialist_registry():
+	"""Build a `SpecialistRegistry` bound to the current site's hooks and configuration."""
+	from platform_core.ai import specialists
+
+	return specialists.SpecialistRegistry(
+		tools_loader=all_tools,
+		roles_reader=frappe.get_roles,
+		user_reader=lambda: getattr(getattr(frappe, "session", None), "user", None),
+		switch_store=specialists.SiteConfigSpecialistSwitchStore(
+			config_reader=lambda: frappe.conf,
+			cache_reset=clear_tool_cache,
+		),
+	)
+
+
+def specialist_orchestrator():
+	"""Build the production `SpecialistOrchestrator` over the single `ai_tools` registry."""
+	from platform_core.ai import specialists
+
+	return specialists.SpecialistOrchestrator(specialist_registry=specialist_registry())
+
+
+def tool_inactive_status(tool: AiTool) -> tuple[str, str] | None:
+	"""Return `(deny_code, reason)` when a specialist tool is closed, or None when active."""
+	if tool.specialist is None:
+		return None
+	return specialist_registry().inactive_status(tool)
+
+
+def run_read_specialist(tool: AiTool, validated_arguments: dict) -> Any:
+	"""Execute a read specialist with its configured time, cost, output and fallback rules."""
+	return specialist_orchestrator().execute_read_tool(tool, validated_arguments)
+
+
+def list_specialists(*, include_inactive: bool = False) -> list[dict]:
+	"""List registered specialists visible to the current user."""
+	return specialist_registry().list_specialists(include_inactive=include_inactive)
+
+
+def get_specialist(specialist_name: str) -> dict | None:
+	"""Return the full registry record of one specialist, open or closed."""
+	return specialist_registry().get_specialist(specialist_name)
+
+
+def set_specialist_enabled(specialist_name: str, enabled: bool) -> dict:
+	"""Open or close a registered specialist on the current company site."""
+	return specialist_registry().set_enabled(specialist_name, enabled)
 
 
 def all_tools() -> list[AiTool]:
@@ -436,4 +555,18 @@ def app_tool_references() -> dict[str, list[dict[str, str]]]:
 	return references
 
 
-__all__ = ["AiTool", "ToolArguments", "all_tools", "definitions", "find"]
+__all__ = [
+	"AiTool",
+	"ToolArguments",
+	"all_tools",
+	"clear_tool_cache",
+	"definitions",
+	"find",
+	"get_specialist",
+	"list_specialists",
+	"run_read_specialist",
+	"set_specialist_enabled",
+	"specialist_orchestrator",
+	"specialist_registry",
+	"tool_inactive_status",
+]

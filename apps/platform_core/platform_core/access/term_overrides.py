@@ -26,6 +26,7 @@ import frappe
 from frappe import _
 
 from platform_core.access import tenant_admin
+from platform_core.locale_chain import is_open_language
 
 DOCTYPE = "Translation"
 CRITICAL_NAME = "critical_messages.json"
@@ -110,7 +111,7 @@ def _text(raw, field: str, required: bool = True) -> str | None:
 def _language(raw) -> str:
 	# Empty means the language of this request, the same language the shell bootstrap uses.
 	language = _text(raw, "language", required=False) or frappe.local.lang
-	if not language or not frappe.db.exists("Language", {"name": language, "enabled": 1}):
+	if not is_open_language(language) or not frappe.db.exists("Language", {"name": language, "enabled": 1}):
 		_refuse(_("The language {0} is not open on this site.", context=TRANSLATION_CONTEXT).format(language))
 	return language
 

@@ -125,8 +125,8 @@ class OpenLanguagesTest(unittest.TestCase):
     def test_list_shape(self):
         locales = load(LOCALES)
         languages = locales["open_languages"]
-        # The product owner opened the market languages on 26 December 2026 (CC-P334).
-        self.assertEqual(languages, ["en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es"])
+        # The product owner keeps only English and Turkish open (27 December 2026).
+        self.assertEqual(languages, ["en", "tr"])
         self.assertEqual(len(languages), len(set(languages)))
         for language in languages:
             self.assertRegex(language, LANGUAGE)
@@ -245,7 +245,8 @@ class LocaleFormatsTest(unittest.TestCase):
 
     def test_every_open_language_has_a_default_locale(self):
         defaults = self.table["language_defaults"]
-        self.assertEqual(set(defaults), set(open_languages()))
+        # Rows of closed languages stay, so their regional formats are ready.
+        self.assertLessEqual(set(open_languages()), set(defaults))
         for language, tag in defaults.items():
             with self.subTest(language):
                 self.assertEqual(tag.split("-")[0], language)
@@ -433,7 +434,8 @@ class NotificationLocaleTest(unittest.TestCase):
     def test_closed_language_is_skipped(self):
         self.assertEqual(resolve_notification_locale("pl", "tr"), "tr")
         self.assertEqual(resolve_notification_locale("pl", "ja"), "en-GB")
-        self.assertEqual(resolve_notification_locale("de-CH", "tr"), "de-CH")
+        self.assertEqual(resolve_notification_locale("de-CH", "tr"), "tr")
+        self.assertEqual(resolve_notification_locale("en-US", "tr"), "en-US")
 
     def test_department_comes_before_tenant_and_system_before_default(self):
         self.assertEqual(resolve_notification_locale(None, "en-GB", department="tr-TR"), "tr-TR")

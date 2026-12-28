@@ -7,6 +7,10 @@
 		"DE": {"minimum_age": 16},
 		"FR": {"minimum_age": 15},
 		"GB": {"minimum_age": 13},
-		"TR": {"minimum_age": 18}
+		"ID": {"minimum_age": 18},
+		"IN": {"minimum_age": 18},
+		"RU": {"minimum_age": 18},
+		"TR": {"minimum_age": 18},
+		"ZA": {"minimum_age": 18}
 	}
 }

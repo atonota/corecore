@@ -23,19 +23,23 @@ from frappe.translate import get_all_languages
 from frappe.utils import get_url
 
 from platform_core.identity import (
+	console,
 	helpers,
 	identity_provider,
 	keycloak_session,
+	oidc_endpoints,
 	session_policy,
 	site_membership,
 	site_settings,
 )
 from platform_core.identity.exceptions import (
+	IdentityProviderUnavailable,
 	InvalidRedirect,
 	KeycloakLoginNotConfigured,
 	KeycloakSettingsMissing,
 	PayloadTooLarge,
 )
+from platform_core.locale_chain import is_open_language
 
 LINK_DOCTYPE = "PLT Identity Link"
 STATE_PREFIX = "identity_login_state"
@@ -104,6 +108,9 @@ def build_login_url(
 			KeycloakLoginNotConfigured,
 		)
 
+	if settings.other_provider and force_login and max_age is None:
+		# OpenID Connect Core 2: `auth_time` is only guaranteed when `max_age` is requested.
+		max_age = 0
 	browser_token = secrets.token_urlsafe(32)
 	state = secrets.token_urlsafe(32)
 	code_verifier = secrets.token_urlsafe(64)
@@ -123,6 +130,12 @@ def build_login_url(
 		},
 	)
 	extra = {}
+	if provider and settings.other_provider:
+		# `kc_*` parameters and linked platforms belong to idpass. Another provider has no such service.
+		frappe.throw(
+			_("Sign in with the identity provider is not configured.", context="platform_core.identity"),
+			KeycloakLoginNotConfigured,
+		)
 	if provider and link_subject:
 		extra["kc_action"] = f"idp_link:{provider}"
 	elif provider:
@@ -131,10 +144,8 @@ def build_login_url(
 		_cookie_name(), browser_token, max_age=STATE_TTL, httponly=True, samesite="Lax"
 	)
 	return {
-		"login_url": helpers.authorize_url(
-			settings.public_url,
-			settings.realm,
-			settings.client_id,
+		"login_url": oidc_endpoints.authorize_url(
+			settings,
 			callback_url(),
 			state,
 			nonce,
@@ -143,6 +154,7 @@ def build_login_url(
 			acr_values=acr_values,
 			max_age=max_age,
 			extra=extra,
+			extra_scopes=console.sign_in_scopes(),
 		),
 		"brand_name": settings.brand_name,
 		"label": _("Sign in with {0}", context="platform_core.identity").format(settings.brand_name),
@@ -307,7 +319,10 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 	# CC-06: the verified identity becomes a session of this site's member. Other sites refuse it.
 	frappe.local.session.data.update(session_policy.site_binding(user))
 	# G-163 item 3: the encrypted refresh token lets each cookie request ask Keycloak about its session.
-	frappe.local.session.data.update(keycloak_session.session_values(tokens.get("refresh_token")))
+	# Another provider's token is not kept: its session has a fixed lifetime instead (decision 0046).
+	frappe.local.session.data.update(
+		keycloak_session.session_values(None if settings.other_provider else tokens.get("refresh_token"))
+	)
 	frappe.local.session.data["session_expiry"] = session_policy.effective_idle_timeout()
 	remember_keycloak_session(claims.get("sid"), frappe.session.sid)
 	# Frappe skips the CSRF check while the session has no token (frappe/auth.py:92). Create it now,
@@ -330,10 +345,11 @@ def is_admin(user: str) -> bool:
 def adopt_token_locale(user: str, claims: dict) -> None:
 	"""GILT step 5d: an empty Frappe language takes the verified ID token `locale` claim.
 
-	Only an enabled Language record code is written. A language the user already has never changes.
+	Only an enabled Language record code of an open language is written. A language the user
+	already has never changes.
 	"""
 	locale = claims.get("locale")
-	if not isinstance(locale, str) or locale not in get_all_languages():
+	if not is_open_language(locale) or locale not in get_all_languages():
 		return
 	if frappe.db.get_value("User", user, "language"):
 		return
@@ -380,7 +396,9 @@ def _close_new_session() -> None:
 				keycloak_session.forget(sid)
 			except Exception:
 				# The cache keys expire on their own (O-73). The caller re-raises the recheck error.
-				frappe.log_error(title=_("Sign-in session cache cleanup failed", context="platform_core.identity"))
+				frappe.log_error(
+					title=_("Sign-in session cache cleanup failed", context="platform_core.identity")
+				)
 	finally:
 		frappe.set_user("Guest")
 
@@ -481,7 +499,7 @@ def create_link(issuer: str, subject: str, user: str) -> str:
 
 
 def identity_provider_for(settings) -> identity_provider.IdentityProvider:
-	"""The identity provider of this site (CC-198). Sites use Keycloak with the idpass theme."""
+	"""The identity provider of this site (CC-198): idpass, or the provider of `identity_oidc_issuer`."""
 	return identity_provider.KeycloakIdentityProvider(
 		settings, exchange_code, ExchangeFailedError, callback_url()
 	)
@@ -491,7 +509,10 @@ def exchange_code(settings, code: str, code_verifier: str, redirect_uri: str) ->
 	"""Exchanges the authorization code at the token endpoint. Only the configured Keycloak is called (G-13)."""
 	import requests
 
-	token_endpoint = helpers.token_url(settings.internal_url, settings.realm)
+	try:
+		token_endpoint = oidc_endpoints.token_url(settings)
+	except IdentityProviderUnavailable as error:
+		raise ExchangeFailedError("discovery failed") from error
 	try:
 		response = requests.post(
 			token_endpoint,
@@ -524,12 +545,7 @@ def callback_url() -> str:
 
 def switch_account_url() -> str:
 	settings = site_settings.get()
-	return helpers.end_session_url(
-		settings.public_url,
-		settings.realm,
-		settings.client_id,
-		get_url(helpers.SWITCH_ACCOUNT_PATH),
-	)
+	return oidc_endpoints.end_session_url(settings, get_url(helpers.SWITCH_ACCOUNT_PATH))
 
 
 SID_INDEX_PREFIX = "kimlik_kc_sid"

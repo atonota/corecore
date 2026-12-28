@@ -2281,6 +2281,87 @@
       "access": "authenticated",
       "source": "desk",
       "evidence": "CC-P348 ended membership anonymization. A System Manager with write permission on PLT Organization Membership starts it by hand. The bench command anonymize-ended-memberships does the same. Contract: contracts/platform_core-membership-retention.openapi.yaml. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.list_organizations",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.create_organization",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.list_applications",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.get_application",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.register_application",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.add_return_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.list_invitations",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.invite_member",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.get_usage",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
     }
   ],
   "desk": [

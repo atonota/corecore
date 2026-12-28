@@ -30,6 +30,7 @@ from platform_core.audit_history import (
 	AuditEvent,
 	AuditHistory,
 )
+from platform_core.private_countries import is_private_country
 
 TRANSLATION_CONTEXT = "platform_core.sanctions_screening"
 DEFAULT_REFERENCE_DOCTYPE = "Purchase Screening"
@@ -373,8 +374,13 @@ class SanctionsScreeningGate:
 			if isinstance(screening_input.payment_country, str)
 			else ""
 		)
-		valid_billing = bool(COUNTRY_CODE_PATTERN.fullmatch(billing_country))
-		valid_payment = bool(COUNTRY_CODE_PATTERN.fullmatch(payment_country))
+		# A provider could answer "clear" for a private code that it does not know (D-20).
+		valid_billing = bool(COUNTRY_CODE_PATTERN.fullmatch(billing_country)) and not is_private_country(
+			billing_country
+		)
+		valid_payment = bool(COUNTRY_CODE_PATTERN.fullmatch(payment_country)) and not is_private_country(
+			payment_country
+		)
 		if not valid_billing or not valid_payment or not organization_name:
 			self._refuse(
 				ScreeningInputError,

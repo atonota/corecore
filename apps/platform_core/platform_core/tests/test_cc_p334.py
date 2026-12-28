@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""CC-P334: the languages and regional formats of the target markets.
+"""CC-P334: the open languages and the regional formats of the target markets.
+
+The product owner keeps only English and Turkish open (27 December 2026). The formats of the
+other locales and the draft catalogues stay in the app.
 
 The tests call the product entry points: `session_locale.get_locale` (the locale of the
 bootstrap) and `platform_core.api.meta.get_schema` (labels through `label_translator`). Only the
@@ -46,7 +49,9 @@ MARKET_LOCALES = (
 	"tr-TR", "ru-RU", "en-GB", "en-US", "en-CA", "fr-CA", "de-CH", "fr-CH", "it-CH",
 	"sv-SE", "nb-NO", "fi-FI", "fr-FR", "de-DE", "es-ES", "en-AU",
 )  # fmt: skip
-NEW_LANGUAGES = ("ru", "fr", "de", "it", "sv", "nb", "fi", "es")
+# Drafts of closed languages. The files stay in the app.
+DRAFT_LANGUAGES = ("ru", "fr", "de", "it", "sv", "nb", "fi", "es")
+OPEN_LOCALES = ("tr-TR", "en-GB", "en-US", "en-CA", "en-AU")
 FORMAT_FIELDS = {
 	"locale",
 	"date_format",
@@ -66,34 +71,43 @@ TRANSLATION_FILES = {
 
 
 class TestCCP334(harness.LocaleSandbox):
-	def test_cc_p334_a_de_ch_gives_swiss_formats_and_falls_back_to_german(self):
-		"""CC-P334-A: the user picks de-CH. Swiss formats, a missing de-CH text shows German."""
-		user = "ccp334-a@example.test"
-		locale = self.locale(user=user, user_language="de-CH", tenant_language="tr-TR")
+	def test_a_user_with_a_closed_language_sees_the_company_language(self):
+		"""The user picked French before it closed. The screen follows the company, without an error."""
+		for closed in ("fr", "de-CH", "ru-RU", "it_CH", "pl"):
+			with self.subTest(language=closed):
+				locale = self.locale(
+					user="ccp334-a@example.test", user_language=closed, tenant_language="tr-TR"
+				)
+				self.assertEqual(locale["language_tag"], "tr-TR")
+				self.assertEqual(locale["fallback_chain"], ["tr-TR", "tr", "en-GB"])
 
-		self.assertEqual(locale["language_tag"], "de-CH")
-		self.assertEqual(locale["fallback_chain"], ["de-CH", "de", "en-GB"])
-		formats = locale["formats"]
-		self.assertEqual(formats["locale"], "de-CH")
-		self.assertEqual(formats["date_format"], "dd.mm.yyyy")
-		self.assertEqual(formats["number_format"], "#'###.##")
-		self.assertEqual(formats["currency"], "CHF")
-		self.assertEqual(formats["first_day_of_the_week"], "Monday")
-		self.assertEqual(formats["paper_size"], "A4")
-
-		meta = harness.FakeMeta(
-			"CCP334 Swiss Sample",
-			[
-				{"fieldname": "ccp334_amount", "fieldtype": "Data", "label": "CCP334 Amount"},
-				{"fieldname": "ccp334_note", "fieldtype": "Data", "label": "CCP334 Note"},
-			],
+	def test_closed_languages_everywhere_give_english(self):
+		locale = self.locale(
+			user="ccp334-d@example.test",
+			user_language="fr",
+			department_language="de-DE",
+			tenant_language="es-ES",
+			system_language="ru",
+			form={"_lang": "sv-SE"},
 		)
-		catalogs = {"de": {"CCP334 Amount": "CCP334 Betrag"}}
-		labels = self.labels(meta, catalogs, user=user, user_language="de-CH", tenant_language="tr-TR")
 
-		# The German text fills the missing de-CH line. A line without German shows the English source.
-		self.assertEqual(labels, {"ccp334_amount": "CCP334 Betrag", "ccp334_note": "CCP334 Note"})
-		self.assertEqual(self.catalog_reads[:2], ["de-CH", "de"])
+		self.assertEqual(locale["language_tag"], "en-GB")
+		# The texts are English. The dates and numbers of the user stay French.
+		self.assertEqual(locale["formats"]["locale"], "fr-FR")
+
+	def test_a_closed_language_shows_no_text_of_its_catalogue(self):
+		"""The draft catalogue stays in the app. A label never comes from it."""
+		meta = harness.FakeMeta(
+			"CCP334 Closed Sample",
+			[{"fieldname": "ccp334_amount", "fieldtype": "Data", "label": "CCP334 Amount"}],
+		)
+		catalogs = {"de": {"CCP334 Amount": "CCP334 Betrag"}, "tr": {"CCP334 Amount": "CCP334 Tutar"}}
+		labels = self.labels(
+			meta, catalogs, user="ccp334-e@example.test", user_language="de-CH", tenant_language="tr-TR"
+		)
+
+		self.assertEqual(labels, {"ccp334_amount": "CCP334 Tutar"})
+		self.assertNotIn("de", self.catalog_reads)
 
 	def test_cc_p334_b_en_us_week_starts_on_sunday_on_letter_paper(self):
 		"""CC-P334-B: the user picks en-US. The week starts on Sunday and the paper is Letter."""
@@ -108,42 +122,21 @@ class TestCCP334(harness.LocaleSandbox):
 		self.assertEqual(formats["hour_cycle"], "h12")
 		self.assertEqual(formats["currency"], "USD")
 
-	def test_cc_p334_c_ru_ru_shows_cyrillic_text_unchanged(self):
-		"""CC-P334-C: the request picks ru-RU. The Cyrillic labels arrive unchanged."""
-		user = "ccp334-c@example.test"
-		form = {"_lang": "ru-RU"}
-		locale = self.locale(user=user, user_language="tr-TR", form=form)
-
-		# Russian is open now, so the session language is used and not skipped.
-		self.assertEqual(locale["language_tag"], "ru-RU")
-		self.assertEqual(locale["text_direction"], "ltr")
-		self.assertEqual(locale["formats"]["date_format"], "dd.mm.yyyy")
-		self.assertEqual(locale["formats"]["currency"], "RUB")
-
-		meta = harness.FakeMeta(
-			"CCP334 Cyrillic Sample",
-			[
-				{"fieldname": "ccp334_amount", "fieldtype": "Data", "label": "CCP334 Amount"},
-				{"fieldname": "ccp334_customer", "fieldtype": "Data", "label": "CCP334 Customer"},
-			],
-		)
-		catalogs = {"ru": {"CCP334 Amount": "Сумма", "CCP334 Customer": "Клиент «Ёлка»"}}
-		labels = self.labels(meta, catalogs, user=user, user_language="tr-TR", form=form)
-
-		self.assertEqual(labels, {"ccp334_amount": "Сумма", "ccp334_customer": "Клиент «Ёлка»"})
-		# The JSON response keeps the letters, with and without ASCII escapes.
-		self.assertEqual(json.loads(json.dumps(labels)), labels)
-		self.assertEqual(json.loads(json.dumps(labels, ensure_ascii=False)), labels)
-
 
 class TestMarketLocales(harness.LocaleSandbox):
-	def test_every_market_locale_is_open_with_its_own_formats(self):
+	def test_every_market_locale_has_its_own_formats(self):
+		for tag in MARKET_LOCALES:
+			with self.subTest(tag=tag):
+				formats = session_locale.regional_formats(tag)
+				self.assertEqual(set(formats), FORMAT_FIELDS)
+				self.assertEqual(formats["locale"], tag)
+
+	def test_only_english_and_turkish_locales_can_be_picked(self):
 		for tag in MARKET_LOCALES:
 			with self.subTest(tag=tag):
 				locale = self.locale(user=f"ccp334-{tag.lower()}@example.test", form={"_lang": tag})
-				self.assertEqual(locale["language_tag"], tag)
-				self.assertEqual(set(locale["formats"]), FORMAT_FIELDS)
-				self.assertEqual(locale["formats"]["locale"], tag)
+				expected = tag if tag in OPEN_LOCALES else "en-GB"
+				self.assertEqual(locale["language_tag"], expected)
 
 	def test_letter_only_in_the_united_states_and_canada(self):
 		for tag in MARKET_LOCALES:
@@ -250,7 +243,7 @@ class LanguageSite:
 
 class TestMarketLanguageSetup(unittest.TestCase):
 	def test_missing_market_languages_are_created_with_their_formats(self):
-		# A new site: Frappe ships de and en-US, en-US is disabled. de-CH and ru do not exist.
+		# A new site: Frappe ships de and en-US, en-US is disabled. en-AU does not exist.
 		site = LanguageSite(
 			{
 				"de": {"language_name": "Deutsch", "enabled": 1},
@@ -259,29 +252,35 @@ class TestMarketLanguageSetup(unittest.TestCase):
 		)
 		market_languages.MarketLanguageSetup(site).ensure()
 
-		de_ch = site.records["de-CH"]
-		self.assertEqual(de_ch["enabled"], 1)
-		self.assertEqual(de_ch["based_on"], "de")
-		self.assertEqual(de_ch["date_format"], "dd.mm.yyyy")
-		self.assertEqual(de_ch["number_format"], "#'###.##")
-		self.assertEqual(de_ch["first_day_of_the_week"], "Monday")
+		en_au = site.records["en-AU"]
+		self.assertEqual(en_au["enabled"], 1)
+		self.assertEqual(en_au["based_on"], "en")
+		self.assertEqual(en_au["date_format"], "dd/mm/yyyy")
+		self.assertEqual(en_au["number_format"], "#,###.##")
+		self.assertEqual(en_au["first_day_of_the_week"], "Monday")
 		en_us = site.records["en-US"]
 		self.assertEqual(en_us["enabled"], 1)
 		self.assertEqual(en_us["first_day_of_the_week"], "Sunday")
 		self.assertEqual(en_us["date_format"], "mm/dd/yyyy")
-		self.assertEqual(site.records["ru-RU"]["language_name"], "Русский (Россия)")
-		self.assertEqual(site.records["ru"]["enabled"], 1)
-		self.assertNotIn("de", site.inserted)
-		self.assertEqual(set(MARKET_LOCALES) | set(NEW_LANGUAGES) | {"en", "tr"}, set(site.records))
+		self.assertEqual(set(site.inserted), {"en", "tr", "tr-TR", "en-GB", "en-CA", "en-AU"})
+
+	def test_the_setup_opens_no_closed_language(self):
+		site = LanguageSite({"de": {"language_name": "Deutsch", "enabled": 0}})
+		market_languages.MarketLanguageSetup(site).ensure()
+
+		self.assertEqual(
+			site.records["de"], {"language_code": "de", "language_name": "Deutsch", "enabled": 0}
+		)
+		self.assertEqual(set(site.records), {"de", "en", "tr", *OPEN_LOCALES})
 
 	def test_a_format_changed_by_an_administrator_stays(self):
 		site = LanguageSite(
-			{"de-CH": {"language_name": "Deutsch (Schweiz)", "enabled": 1, "date_format": "yyyy-mm-dd"}}
+			{"en-AU": {"language_name": "English (Australia)", "enabled": 1, "date_format": "yyyy-mm-dd"}}
 		)
 		market_languages.MarketLanguageSetup(site).ensure()
 
-		self.assertEqual(site.records["de-CH"]["date_format"], "yyyy-mm-dd")
-		self.assertEqual(site.records["de-CH"]["number_format"], "#'###.##")
+		self.assertEqual(site.records["en-AU"]["date_format"], "yyyy-mm-dd")
+		self.assertEqual(site.records["en-AU"]["number_format"], "#,###.##")
 
 	def test_second_run_writes_nothing(self):
 		site = LanguageSite({})
@@ -297,12 +296,12 @@ class TestMarketLanguageSetup(unittest.TestCase):
 		site = LanguageSite({})
 		setup = market_languages.MarketLanguageSetup(site)
 		setup.ensure()
-		site.records["ru-RU"]["enabled"] = 0
-		site.records["fi"]["enabled"] = 0
+		site.records["en-AU"]["enabled"] = 0
+		site.records["tr"]["enabled"] = 0
 
 		setup.ensure()
 
-		self.assertEqual((site.records["ru-RU"]["enabled"], site.records["fi"]["enabled"]), (0, 0))
+		self.assertEqual((site.records["en-AU"]["enabled"], site.records["tr"]["enabled"]), (0, 0))
 		self.assertEqual(site.defaults, {market_languages.OPENED_KEY: "1"})
 
 	def test_every_market_locale_has_a_name(self):
@@ -323,10 +322,10 @@ class TestMarketLanguageSetup(unittest.TestCase):
 
 
 class TestAppCatalogues(unittest.TestCase):
-	"""The installed platform_core app carries a catalogue for each new language."""
+	"""The installed platform_core app keeps the draft catalogue of each closed language."""
 
-	def test_platform_core_has_a_catalogue_for_each_new_language(self):
-		for language in NEW_LANGUAGES:
+	def test_platform_core_keeps_the_draft_catalogues(self):
+		for language in DRAFT_LANGUAGES:
 			path = PACKAGE / "translations" / f"{language}.csv"
 			with self.subTest(language=language):
 				self.assertTrue(path.is_file(), f"{path} is missing")
@@ -342,8 +341,8 @@ class TestContractAndFiles(unittest.TestCase):
 	def setUp(self):
 		self.contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
 
-	def test_contract_opens_the_market_languages(self):
-		self.assertEqual(self.contract["open_languages"], ["en", "tr", *NEW_LANGUAGES])
+	def test_contract_opens_only_english_and_turkish(self):
+		self.assertEqual(self.contract["open_languages"], ["en", "tr"])
 		self.assertEqual(list(locale_chain.OPEN_LANGUAGES), self.contract["open_languages"])
 
 	def test_app_table_is_a_copy_of_the_contract(self):
@@ -359,9 +358,9 @@ class TestContractAndFiles(unittest.TestCase):
 			with self.subTest(language=language):
 				self.assertIn(table["language_defaults"][language], table["locales"])
 
-	def test_every_app_has_a_catalogue_for_each_new_language(self):
+	def test_every_app_keeps_the_draft_catalogues(self):
 		for app, pattern in TRANSLATION_FILES.items():
-			for language in NEW_LANGUAGES:
+			for language in DRAFT_LANGUAGES:
 				path = APPS / app / pattern.format(language=language)
 				with self.subTest(path=str(path.relative_to(ROOT))):
 					self.assertTrue(path.is_file(), f"{path} is missing")

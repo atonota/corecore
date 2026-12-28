@@ -43,9 +43,30 @@
   },
   {
     "doctype": "Site Config Key",
+    "name": "identity_console_url",
+    "key": "identity_console_url",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
     "name": "identity_keycloak_only",
     "key": "identity_keycloak_only",
     "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "identity_oidc_extra_hosts",
+    "key": "identity_oidc_extra_hosts",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "identity_oidc_issuer",
+    "key": "identity_oidc_issuer",
+    "type": "String",
     "internal": 1
   },
   {

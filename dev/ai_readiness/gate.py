@@ -660,6 +660,20 @@ TOOL_FIELDS = {
     "preview",
     "prepare",
     "versioned",
+    "risk_level",
+    "specialist",
+    "non_goals",
+    "connection_type",
+    "output_schema",
+    "max_risk_level",
+    "identity_propagation",
+    "license",
+    "version",
+    "data_destination",
+    "timeout_seconds",
+    "max_cost",
+    "fallback_specialist",
+    "enabled",
 }
 
 
