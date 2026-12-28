@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "UUID",
+ "autoname": "",
  "description": "Stores versioned prompt templates and their publication state for the model gateway.",
  "doctype": "DocType",
  "engine": "InnoDB",

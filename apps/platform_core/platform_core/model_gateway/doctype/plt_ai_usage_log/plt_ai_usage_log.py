@@ -1,5 +1,5 @@
-from frappe.model.document import Document
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 
 
-class PLTAIUsageLog(Document):
+class PLTAIUsageLog(UUIDNamedDocument):
 	pass

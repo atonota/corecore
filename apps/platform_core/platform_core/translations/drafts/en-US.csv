@@ -162,13 +162,11 @@ Create a model provider account.,Create a model provider account.,,needs_review
 Update model provider account settings.,Update model provider account settings.,,needs_review
 Clear the affected API credentials before changing the provider destination.,Clear the affected API credentials before changing the provider destination.,,needs_review
 Admin panel,Admin panel,shell.panel,needs_review
-The panel is not available yet.,The panel is not available yet.,shell.panel,needs_review
 Log in to access this resource.,Log in to access this resource.,shell.session,needs_review
 A valid DocType name is required.,A valid DocType name is required.,shell.metadata,needs_review
 You cannot read this DocType.,You cannot read this DocType.,shell.metadata,needs_review
 Skip to main content,Skip to main content,shell.panel,needs_review
 Go to site home,Go to site home,shell.panel,needs_review
-The panel files are not installed on this site.,The panel files are not installed on this site.,shell.panel,needs_review
 Turn on JavaScript to use the panel.,Turn on JavaScript to use the panel.,shell.panel,needs_review
 A valid metadata surface is required.,A valid metadata surface is required.,shell.metadata,needs_review
 {0} is required.,{0} is required.,shell.metadata,needs_review
