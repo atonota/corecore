@@ -2340,6 +2340,7 @@ Could you tell me more about what you need?,Neye ihtiyacınız olduğunu biraz d
 Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,platform_core.ai
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
+Task {0} was not run because an earlier specialist reply contained a command. The command was treated as data.,Önceki bir uzman yanıtında komut bulunduğu için {0} görevi çalıştırılmadı. Komut yalnız veri olarak ele alındı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
 The request stopped because it reached its step limit.,İstek adım sınırına ulaştığı için durdu.,platform_core.ai
 The request stopped because it reached its time limit.,İstek süre sınırına ulaştığı için durdu.,platform_core.ai

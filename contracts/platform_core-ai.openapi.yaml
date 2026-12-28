@@ -830,7 +830,13 @@ components:
               status: {type: string, enum: [done, proposed, failed, unknown_result, skipped]}
               attempts: {type: integer, minimum: 0, description: Number of specialist calls for the task.}
               used_fallback: {type: boolean}
-              reason_code: {type: [string, "null"], description: "Deny reason of the last failure, such as `specialist_disabled`."}
+              reason_code: {type: [string, "null"], description: "Deny reason of the last failure, such as `specialist_disabled`. `instruction_in_reply` means a write was skipped because a reply it depends on carried a command."}
+              instructions_found:
+                type: array
+                items: {type: string}
+                description: |
+                  Instruction pattern ids found in the specialist reply, such as `kayit_silme` or `tool_call` (CC-P367).
+                  The reply is data. A command or tool call request inside it is never run.
         missing:
           type: array
           description: Tasks that were not completed, with a message in the user's language.
@@ -1731,3 +1737,19 @@ x-ai-tools-hook:
         type: boolean
         default: true
         description: "On/off switch of the specialist. A disabled specialist is hidden from lists and cannot be called."
+      tools:
+        type: array
+        maxItems: 64
+        description: |
+          Optional. Tools the specialist uses, each as a name or as an object with `name` and `description` (CC-P367).
+          A specialist that declares a tool running Python, SQL or shell commands is not registered.
+          The reason, for example "declared tool 'raw_sql' runs SQL code", is written to the error log.
+        items:
+          oneOf:
+            - {type: string, maxLength: 255}
+            - type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 255}
+                description: {type: string, maxLength: 255}
