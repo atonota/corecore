@@ -31,5 +31,16 @@ Köprü ERPNext kodunu kopyalamaz. Yalnız Frappe belge arayüzünü çağırır
 Testi depo kökünden çalıştırın:
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p379 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p379 platform_core.tests.test_cc_p383 -v)
 ```
+
+## Satınalma dönüşüm uçları (CC-P383)
+
+Uygulama tedarikçi teklif isteğinden alış faturasına giden uçları `erpnext_bridge.api.purchasing` modülünde açar. Uçların OpenAPI sözleşmesi `contracts/erpnext_bridge.openapi.yaml` dosyasındadır:
+
+- `create_request_for_quotation`: Tedarikçiye ileti göndermeden tek teklif isteği taslağı açar.
+- `decide_request_for_quotation`: Yalnız insan oturumundan onay veya ret alır. Onaylanmayan istekte tedarikçiye ileti gitmez.
+- `create_supplier_quotation_from_rfq`: Onaylı teklif isteğini ERPNext `make_supplier_quotation_from_rfq` işleviyle tedarikçi teklifi taslağına çevirir.
+- `create_purchase_order_from_quotation`: Onaylı tedarikçi teklifini ERPNext `make_purchase_order` işleviyle aynı kalemlerle tek alış siparişi taslağına çevirir.
+- `create_purchase_invoice_from_order`: Onaylı alış siparişini ERPNext `make_purchase_invoice` işleviyle `update_stock = 0` olarak alış faturası taslağına çevirir. Stok miktarı değişmez ve mal kabul belgesi açılmaz.
+- `submit_purchasing_document`: Yalnız tedarikçi teklifi, alış siparişi ve stoksuz alış faturasını onaylar.
