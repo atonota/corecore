@@ -131,6 +131,16 @@ Alıcıya giden bildirim iletisi kuyruğa koyanın dilini kullanmaz. İleti `pla
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p305` şeklindedir.
 
+## Olay bildirimi ve veritabanı işlemi
+
+`platform_core.sdk.webhooks.publish_event` bildirimi hemen göndermez. Teslim işini Frappe'nin `frappe.db.after_commit` listesine ekler. İş, açık işlem (transaction) commit olunca kuyruğa girer.
+
+İşlem geri alınırsa (`frappe.db.rollback()`) Frappe bu listeyi boşaltır. Bu durumda iş kuyruğa girmez ve alıcıya istek gitmez. Savepoint'e geri dönüş listeyi boşaltmaz. Bu durumda karar dıştaki işleme kalır.
+
+Commit sonrası alıcı geçici hata verirse sonraki deneme aynı `webhook-id` ile gider. Alıcı bildirimi bir kez kabul eder. Ayrı bir mesaj altyapısı yoktur.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p665` şeklindedir.
+
 ## Zamanlanmış işi tek çalıştırıcıya verme
 
 Frappe aynı zamanlanmış işi birden çok çalıştırıcıda başlatabilir. Bu durumda iş iki kez çalışır. `platform_core.sdk.scheduled.single_runner` bunu önler. Eklenti uygulaması işlevini şöyle sarar:
