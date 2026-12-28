@@ -176,11 +176,11 @@ class CompanyLedger:
 		self.connection = sqlite3.connect(":memory:")
 		self.connection.row_factory = sqlite3.Row
 		self.connection.execute(
-			f'CREATE TABLE "tab{DOCTYPE}" (name TEXT PRIMARY KEY, company TEXT, title TEXT,'
+			'CREATE TABLE "tabTEN07 Ledger Note" (name TEXT PRIMARY KEY, company TEXT, title TEXT,'
 			" status TEXT, creation TEXT)"
 		)
 		self.connection.executemany(
-			f'INSERT INTO "tab{DOCTYPE}" VALUES (?, ?, ?, ?, ?)',
+			'INSERT INTO "tabTEN07 Ledger Note" VALUES (?, ?, ?, ?, ?)',
 			[(*record, f"2026-12-0{index + 1}") for index, record in enumerate(RECORDS)],
 		)
 		self.list_conditions = list_conditions
