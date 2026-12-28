@@ -1455,6 +1455,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.articles.search_public_articles",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P445 guest search of published guest Wiki pages. No page calls it yet (apps/platform_core/platform_core/api/articles.py)."
+    },
+    {
       "route": "/api/method/platform_core.api.locale.suggest_locale",
       "methods": [
         "GET"
