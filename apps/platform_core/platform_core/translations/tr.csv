@@ -2340,3 +2340,6 @@ Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+"A specialist must run as the signed-in user, not a shared account.",Uzman ortak bir hesapla değil oturum açmış kullanıcıyla çalışmalıdır.,platform_core.ai
+The specialist tried to act as another user. The call was stopped.,Uzman başka bir kullanıcı olarak çalışmayı denedi. Çağrı durduruldu.,platform_core.ai
+Task {0} found no record.,{0} görevi kayıt bulamadı.,platform_core.ai

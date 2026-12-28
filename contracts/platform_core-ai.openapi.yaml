@@ -377,6 +377,10 @@ paths:
         The answer is written in the language of the user's message.
         The model is reached only through the model gateway, on the route named by the `ai_conductor_route` site setting.
         Without a route the status is `unavailable`, and no specialist is called.
+        Every specialist runs as the signed-in user, never as a shared administrator account (CC-P368).
+        A record or company the user may not read is reported with the reason `not_found`, exactly like a record that does not exist.
+        The answer then names no record, and the task is not handed to a fallback.
+        A specialist that tries to act as another user is stopped with the reason `identity_changed`.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -788,6 +792,7 @@ components:
         - specialist_disabled
         - identity_propagation_missing
         - identity_not_propagated
+        - identity_changed
         - specialist_timeout
         - specialist_cost_limit
         - invalid_specialist_output

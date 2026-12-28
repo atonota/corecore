@@ -43,7 +43,11 @@ TASK_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 # A transient failure is worth one more try. Other refusals go straight to the fallback.
 RETRYABLE_DENY_CODES = frozenset({"specialist_error", "specialist_timeout", "invalid_specialist_output"})
 # These refusals stop the task. Its arguments must not reach another specialist either.
-STOP_DENY_CODES = frozenset({"suspicious_instruction", "invalid_arguments"})
+# A hidden record and a changed identity stop it too, so a fallback cannot try again (CC-P368).
+HIDDEN_RECORD_CODE = "not_found"
+STOP_DENY_CODES = frozenset(
+	{"suspicious_instruction", "invalid_arguments", HIDDEN_RECORD_CODE, "identity_changed"}
+)
 
 MODE_DIRECT = "direct"
 MODE_CLARIFY = "clarify"
@@ -592,6 +596,9 @@ class Conductor:
 				"The result of the write for task {0} is unknown. It was not tried again. Please check the record.",
 				language,
 			).format(outcome.task_id)
+		if outcome.reason_code == HIDDEN_RECORD_CODE:
+			# A forbidden record reads exactly like a missing one. The note names no record.
+			return self._t("Task {0} found no record.", language).format(outcome.task_id)
 		if outcome.status == TASK_SKIPPED:
 			return self._t("Task {0} was skipped because an earlier step failed.", language).format(
 				outcome.task_id
