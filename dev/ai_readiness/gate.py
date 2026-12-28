@@ -705,7 +705,8 @@ def preview_uses_execution(callbacks, functions, sources, reexports):
     )
 
 
-def tool_registration_checks(registered, functions, sources, reexports, endpoints, emit):
+def tool_registration_checks(registered, functions, sources, reexports, endpoints, emit, roles):
+    """Check `ai_tools` declarations. `roles` receives each resolved function's tool role."""
     targets = {}
     for name, (hook, line) in registered.items():
         function = tool_function(name, functions, sources, reexports)
@@ -713,6 +714,7 @@ def tool_registration_checks(registered, functions, sources, reexports, endpoint
             emit(hook, line, "ai-tool", f"No callable registration function for {name}.")
             continue
         targets[function] = hook, line
+        roles.setdefault(function, "registration")
         module, fn = functions[function]
         path, _, tree, _, _, _ = sources[module]
         if not has_text(ast.get_docstring(fn)):
@@ -748,6 +750,8 @@ def tool_registration_checks(registered, functions, sources, reexports, endpoint
                 else:
                     callbacks[key] = callback
                     targets[callback] = path, entry[key].lineno
+                    if roles.get(callback) != "handler":
+                        roles[callback] = key
             if kind != "write":
                 continue
             if "preview" not in entry or (
@@ -1064,7 +1068,7 @@ def scan(root, commit_base=None, frappe_root=None, coverage=None):
 
         module = module_name(path, root)
         if not test_module(module):
-            coverage.module(tree)
+            coverage.module(tree, module, path.relative_to(root / "apps").parts[0])
         package = module if path.stem == "__init__" else module.rpartition(".")[0]
         aliases = imported_aliases(ast.walk(tree), package)
         bindings = dict(pair for item in tree.body for pair in assignments(item))
@@ -1128,7 +1132,11 @@ def scan(root, commit_base=None, frappe_root=None, coverage=None):
         override_candidates,
         emit,
     )
-    targets = tool_registration_checks(registered, functions, sources, stable_reexports, endpoints, emit)
+    roles = {}
+    targets = tool_registration_checks(
+        registered, functions, sources, stable_reexports, endpoints, emit, roles
+    )
+    coverage.link(roles)
 
     referenced.update(tool_sql_checks(targets, functions, sources, reexports, emit))
 
@@ -1289,7 +1297,9 @@ def main():
             {key: value for key, value in asdict(finding).items() if value is not None}
             for finding in findings
         ]
-        print(json.dumps({"findings": records, "checks": checks, "coverage": coverage.report()}))
+        inventory = coverage.inventory(lambda text: "redacted" if any(match_lines([text])) else text)
+        report = {"findings": records, "checks": checks, "coverage": coverage.report()}
+        print(json.dumps(report | {"inventory": inventory}))
     else:
         if checks["naming"] == "not_run":
             print("naming: not_run (checker unavailable)", file=sys.stderr)
