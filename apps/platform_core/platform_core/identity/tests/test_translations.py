@@ -12,11 +12,22 @@ import ast
 import csv
 import os
 import re
+from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from platform_core.tests.translation_context import context_of
+
 CONTEXT = "platform_core.identity"
+# These files belong to another module's texts, so their messages carry that module's context.
+SHARED_CONTEXTS = {
+	os.path.join("identity", "doctype", "plt_legal_hold", "plt_legal_hold.py"): {"platform_core.privacy"},
+	os.path.join("identity", "doctype", "plt_subprocessor_list", "plt_subprocessor_list.py"): {
+		"platform_core.privacy"
+	},
+	os.path.join("identity", "terms_acceptance.py"): {CONTEXT, "shell.session"},
+}
 LINK = "PLT Identity Link"
 DOCTYPES = (LINK, "PLT Identity Deletion")
 APP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -46,15 +57,7 @@ def _calls():
 			if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_":
 				first = node.args[0] if node.args else None
 				message = first.value if isinstance(first, ast.Constant) else None
-				context = next(
-					(
-						k.value.value
-						for k in node.keywords
-						if k.arg == "context" and isinstance(k.value, ast.Constant)
-					),
-					None,
-				)
-				yield path, node.lineno, message, context
+				yield path, node.lineno, message, context_of(node, Path(path), Path(APP))
 
 
 def _context_free_elsewhere():
@@ -104,15 +107,15 @@ class TestTranslations(IntegrationTestCase):
 			where = f"{os.path.relpath(path, APP)}:{line}"
 			if message is None:
 				problems.append(f"{where}: message is not a literal string")
-			elif context != CONTEXT:
+			elif context not in SHARED_CONTEXTS.get(os.path.relpath(path, APP), {CONTEXT}):
 				problems.append(f"{where}: context is {context!r} for {message!r}")
 		self.assertEqual(problems, [])
 
 	def test_every_message_has_a_turkish_row_with_the_same_context(self):
 		rows = {(row[0], row[2] if len(row) > 2 else ""): row[1] for row in _rows()}
 		missing = sorted(
-			{message for _p, _l, message, _c in list(_calls()) + list(_template_calls()) if message}
-			- {source for (source, context), text in rows.items() if context == CONTEXT and text.strip()}
+			{(message, context) for _p, _l, message, context in [*_calls(), *_template_calls()] if message}
+			- {key for key, text in rows.items() if text.strip()}
 		)
 		self.assertEqual(missing, [])
 

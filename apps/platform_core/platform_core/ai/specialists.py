@@ -503,7 +503,14 @@ class SpecialistOrchestrator:
 		self,
 		specialist_name: str,
 		raw_arguments: Mapping[str, Any] | None = None,
+		*,
+		use_fallback: bool = True,
 	) -> dict[str, Any]:
+		"""Validate and run one specialist call.
+
+		`use_fallback=False` lets a caller such as the conductor (CC-P364) own the retry and
+		fallback order itself.
+		"""
 		tool = self._registry.find_specialist_tool(specialist_name)
 		if tool is None:
 			raise ToolDenied(
@@ -544,9 +551,15 @@ class SpecialistOrchestrator:
 				opener = proposals.open_proposal
 			preview_reply, _proposal_doc = opener(tool, validated_arguments)
 			return preview_reply
-		return self.execute_read_tool(tool, validated_arguments)
+		return self.execute_read_tool(tool, validated_arguments, use_fallback=use_fallback)
 
-	def execute_read_tool(self, tool: AiTool, validated_arguments: dict[str, Any]) -> Any:
+	def execute_read_tool(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		*,
+		use_fallback: bool = True,
+	) -> Any:
 		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
 		inactive = self._registry.inactive_status(tool)
 		if inactive is not None:
@@ -559,7 +572,7 @@ class SpecialistOrchestrator:
 		try:
 			return self._run_single_read(tool, validated_arguments)
 		except _SpecialistLimitExceeded as primary_failure:
-			fallback_tool = self._eligible_fallback(tool)
+			fallback_tool = self._eligible_fallback(tool) if use_fallback else None
 			if fallback_tool is None:
 				raise ToolDenied(primary_failure.code, primary_failure.message) from None
 			try:
@@ -570,6 +583,10 @@ class SpecialistOrchestrator:
 				return self._run_single_read(fallback_tool, fallback_arguments)
 			except _SpecialistLimitExceeded as fallback_failure:
 				raise ToolDenied(fallback_failure.code, fallback_failure.message) from None
+
+	def eligible_fallback(self, primary_tool: AiTool) -> AiTool | None:
+		"""Return the declared fallback read specialist when it is open for the current user."""
+		return self._eligible_fallback(primary_tool)
 
 	def _eligible_fallback(self, primary_tool: AiTool) -> AiTool | None:
 		profile = primary_tool.specialist

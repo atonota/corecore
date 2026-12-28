@@ -12,6 +12,7 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 | `identity_provider.py` | Kimlik sağlayıcısının arayüzü (CC-198). Giriş yalnız doğrulanmış kimlik nesnesiyle oturum açar. Kimlik bu sitenin sağlayıcısından gelmelidir. |
 | `oidc_endpoints.py` | Giriş sağlayıcısının adreslerini verir. Varsayılan sağlayıcı idpass'tir. Başka OIDC sağlayıcısı ayarla seçilir (karar 0046). |
 | `console.py` | Panelin Kimlik bölümü için idpass'e soru sorar. Kişinin kendi kısa ömürlü belirtecini kullanır (karar 0046). |
+| `console_address.py` | Kimlik bölümünün adresini ve giriş kapsamını verir. Giriş yalnız bu dosyayı okur, `console.py` dosyasını okumaz (karar 0047). |
 | `sign_in.py` | Kendi dönüş ucu: giriş adresi, tarayıcı çerezi, PKCE, `nonce`, kullanıcı eşleme. |
 | `sign_out.py` | Çıkış ve Keycloak arka kanal çıkışı. Tekrar koruması vardır. |
 | `service_token.py` | `auth_hooks` kancası. Servis belirtecini `oidc_verify` ile doğrular. |
@@ -108,6 +109,12 @@ Ayarlar `site_config.json` dosyasında durur. Sır depoya girmez.
 | `identity_oidc_extra_hosts` | Hayır | Sağlayıcının kullandığı öteki sunucuların adları. Örnek `["keys.example.test"]`. |
 | `identity_console_url` | Hayır | Panelin Kimlik bölümünün sorduğu idpass sitesi. Boşsa bölüm kapalıdır. Önce Keycloak kapsamı kurulur (karar 0046, 3. bölüm). |
 | `identity_keycloak_only` | Hayır | `1` ise Frappe'nin yerel giriş yolları kapanır |
+| `platform_staff_login` | Hayır | Operasyon sitesinde personel girişini açar. Değer `true` veya `1` olur. Boş, `0` ya da `false` ise kapalıdır. Başka değer girişi reddeder. |
+| `platform_staff_accounts` | Personel girişinde | İzinli personel hesapları. Her kullanıcının `issuer` ve `subject` değerini tutar. Listede olmayan hesap giremez. |
+| `platform_staff_helpdesk_revision` | Personel girişinde | Sabitlenen Helpdesk Git kaydı. Değer 40 haneli küçük harfli onaltılık koddur. Eksikse personel girişi açılmaz. |
+| `support_session_user` | Destek oturumunda | Destek oturumunun kullandığı sınırlı yerel kullanıcı. Yönetici rolü taşımaz. Boşsa destek oturumu açılmaz. |
+| `support_session_records` | Hayır | Destek onayının adını bir kayda ya da en çok 20 kayıtlık listeye bağlar. Örnek `{"consent-1": {"doctype": "ToDo", "name": "TASK-1"}}`. Destek oturumu yalnız bu kayıtları okuyabilir. |
+| `require_digital_consent_age_check` | Hayır | `true` veya `1` ise yaşı bilinmeyen kullanıcı kişisel veri işleyen özellikleri kullanamaz. Varsayılan kapalıdır. |
 | `identity_service_azp` | Hayır | Servis belirtecinde izinli `azp` listesi. Varsayılan `["identity-sync"]`. Prometheus ölçüm ucu için `platform-metrics` eklenir (CC-P193). |
 | `atonota_verification_secret` | Hayır | Dış doğrulama bildiriminin imza sırrı. En az 32 bayt olur. Yalnız site ayarında saklanır. Yoksa bildirim 503 alır. |
 | `kimlik_mobil_azp` | Hayır | Telefon belirtecinde izinli `azp` listesi. Varsayılan `["mobile"]` |

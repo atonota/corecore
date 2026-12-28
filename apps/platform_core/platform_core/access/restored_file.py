@@ -26,13 +26,13 @@ PRIVATE_PREFIX = "/private/files/"
 def request_private_file(file_url: str, user: str) -> dict:
 	"""Return whether `user` may download the file, and the SHA-256 of what they would get."""
 	if not isinstance(file_url, str) or not file_url.startswith(PRIVATE_PREFIX):
-		frappe.throw(_("Only a private file address can be requested."))
+		frappe.throw(_("Only a private file address can be requested.", context="platform_core.access"))
 	if not isinstance(user, str) or user == "Administrator":
-		frappe.throw(_("The request must name a member, not Administrator."))
+		frappe.throw(_("The request must name a member, not Administrator.", context="platform_core.access"))
 	if user == "Guest":
 		return {"allowed": False}
 	if not frappe.db.exists("User", user):
-		frappe.throw(_("The user {0} does not exist.").format(user))
+		frappe.throw(_("The user {0} does not exist.", context="platform_core.access").format(user))
 	previous = frappe.session.user
 	frappe.set_user(user)
 	try:

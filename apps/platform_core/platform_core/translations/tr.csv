@@ -632,6 +632,24 @@ The preview of tool {0} must be an object.,{0} aracının önizlemesi bir nesne 
 The preview of tool {0} is not valid: {1},{0} aracının önizlemesi geçersiz: {1},platform_core.ai
 The preview of versioned tool {0} must return {1}.,Sürüm denetimi isteyen {0} aracının önizlemesi şunları döndürmeli: {1}.,platform_core.ai
 The retention period is between {0} and {1} days.,Saklama süresi {0} ile {1} gün arasında olmalı.,platform_core.ai
+The record changed. Review the changes again.,Kayıt değişti. Değişiklikleri yeniden inceleyin.,platform_core.ai
+Send between 1 and 50 field changes.,1 ile 50 arasında alan değişikliği gönderin.,platform_core.ai
+A field cannot be accepted and rejected together.,Bir alan aynı anda hem kabul hem reddedilemez.,platform_core.ai
+The decision names a field that was not offered.,"Karar, öneride olmayan bir alanı içeriyor.",platform_core.ai
+Send the field ids as a list.,Alan kimliklerini liste olarak gönderin.,platform_core.ai
+The offer has no valid changes.,Öneride geçerli değişiklik yok.,platform_core.ai
+Field {0} has no valid precision.,{0} alanının ondalık basamak ayarı geçerli değil.,platform_core.ai
+Field {0} takes a number.,{0} alanına sayı yazın.,platform_core.ai
+Field {0} keeps {1} decimal places. The value has more. It was not rounded.,{0} alanı {1} ondalık basamak tutar. Değerde daha çok basamak var. Değer yuvarlanmadı.,platform_core.ai
+Field {0} has an invalid value.,{0} alanının değeri geçerli değil.,platform_core.ai
+Unknown field.,Bilinmeyen alan.,platform_core.ai
+Field summary is not permitted.,Bu alanı özetleme izniniz yok.,platform_core.ai
+The field has no text.,Alanda metin yok.,platform_core.ai
+No summary route is configured.,Özetleme için model yolu ayarlanmamış.,platform_core.ai
+The summary requested a tool.,Özetleme sırasında model bir araç çağırmak istedi. İşlem durduruldu.,platform_core.ai
+Expected a boolean dry_run value.,dry_run değeri true ya da false olmalıdır.,
+Provide the unique record names from the purge preview.,Silme önizlemesindeki kayıt adlarını birer kez yazın.,
+Purge eligibility changed. Preview the records again.,Silinebilecek kayıtlar değişti. Önizlemeyi yeniden alın.,
 You may not create custom fields.,Özel alan oluşturma izniniz yok.,platform_core.ai
 Select and Link fields need options.,Select ve Link türündeki alanlar seçenek ister.,platform_core.ai
 insert_after names a field that does not exist.,insert_after değeri var olmayan bir alanı gösteriyor.,platform_core.ai
@@ -1325,8 +1343,20 @@ Removed Roles,Kaldırılan roller,PLT Role Change
 Only a private file address can be requested.,Yalnız özel dosya adresi istenebilir.,platform_core.access
 "The request must name a member, not Administrator.","İstek bir üyeyi adlandırmalı, Administrator olamaz.",platform_core.access
 The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access
+A type can have at most {0} custom fields.,Bir kayıt türünde en çok {0} özel alan olabilir.,
+The file is not a customization export.,Bu dosya bir özelleştirme dosyası değil.,
+The file version {0} is not supported.,{0} dosya sürümü desteklenmiyor.,
+The fields and the properties of the file must be lists.,Dosyadaki alanlar ve özellikler liste olmalıdır.,
+A field of the file has a setting that cannot be imported.,Dosyadaki bir alanda içe aktarılamayan bir ayar var.,
+"A field of the file has no type, name or field type.","Dosyadaki bir alanın kayıt türü, adı ya da alan türü eksik.",
+The field name {0} must start with {1}.,{0} alan adı {1} ile başlamalıdır.,
+A property of the file has wrong keys.,Dosyadaki bir özelliğin anahtarları yanlış.,
+Only the label and the hidden flag of a field can be imported.,Bir alanın yalnız etiketi ve gizli olma ayarı içe aktarılabilir.,
+Only a System Manager can read the upgrade report.,Yükseltme raporunu yalnız System Manager okuyabilir.,
 Module {0} works only with core versions {1}. This site's core version is {2}.,{0} modülü yalnız {1} çekirdek sürümleriyle çalışır. Bu sitenin çekirdek sürümü {2}.,platform_core.shell
 Module {0} does not declare which core versions it supports.,{0} modülü hangi çekirdek sürümleriyle çalıştığını bildirmiyor.,platform_core.shell
+Module {0} works only with SDK versions {1}. This site's SDK version is {2}.,{0} modülü yalnız {1} SDK sürümleriyle çalışır. Bu sitenin SDK sürümü {2}.,platform_core.sdk
+Module {0} does not declare a valid SDK range.,{0} modülü geçerli bir SDK aralığı bildirmiyor.,platform_core.sdk
 This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
@@ -1540,6 +1570,75 @@ A recorded refund cannot be modified.,Kaydedilen iade değiştirilemez.,platform
 A recorded refund cannot be renamed.,Kaydedilen iade yeniden adlandırılamaz.,platform_core.billing
 A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.billing
 Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
+PLT Activity Event,Etkinlik Kaydı,PLT Activity Event
+Site activity rendered in the language of each reader.,Sitedeki etkinliğin kaydı. Her okur kaydı kendi dilinde görür.,PLT Activity Event
+Reference DocType,Kayıt Türü,PLT Activity Event
+Type of the record that controls access to this event.,Bu etkinliği kimin görebileceğini belirleyen kaydın türü.,PLT Activity Event
+Reference Name,Kayıt Adı,PLT Activity Event
+Record that the reader must be allowed to open.,Okurun açma izni olması gereken kayıt.,PLT Activity Event
+Event Code,Etkinlik Kodu,PLT Activity Event
+Stable key for the source message in the activity catalog.,Etkinlik listesindeki ana metnin değişmeyen anahtarı.,PLT Activity Event
+Parameters,Değerler,PLT Activity Event
+Ordered JSON values inserted after translation.,Çeviriden sonra metne sırayla yerleştirilen JSON değerleri.,PLT Activity Event
+Recorded At,Kayıt Zamanı,PLT Activity Event
+Time when the audit entry was written.,Denetim kaydının yazıldığı zaman.,PLT Activity Event
+PLT Country Review,Ülke İncelemesi,PLT Country Review
+A purchase whose billing country differs from its card country or usage country (CC-P329). The purchase went on. An operator looks at the record and closes it. The server opens these records; no role creates them by hand. Two EU countries never open a record. No network address is kept.,"Fatura ülkesi, kart ülkesinden ya da kullanım ülkesinden farklı olan satın alma (CC-P329). Satın alma tamamlandı. Bir operatör kayda bakar ve kaydı kapatır. Bu kayıtları sunucu açar. Hiçbir rol elle kayıt açamaz. İki AB ülkesi arasındaki fark kayıt açmaz. Ağ adresi saklanmaz.",PLT Country Review
+The document type of the purchase record.,Satın alma kaydının türü.,PLT Country Review
+The purchase record that was compared.,Karşılaştırılan satın alma kaydı.,PLT Country Review
+Two letter code of the billing country of the purchase.,Satın almanın fatura ülkesinin iki harfli kodu.,PLT Country Review
+Two letter code of the card country (BIN country) from the answer of the payment provider.,Kart ülkesinin iki harfli kodu (BIN ülkesi). Kodu ödeme sağlayıcısının yanıtı verir.,PLT Country Review
+"Two letter code of the country where the product is used, when the caller gave it. Empty when not known.",Ürünün kullanıldığı ülkenin iki harfli kodu. Yalnız çağıran bildirdiyse yazılır. Bilinmiyorsa boş kalır.,PLT Country Review
+"The sides that differ from the billing country: card, usage or both.","Fatura ülkesinden farklı olan taraflar: kart, kullanım ya da ikisi.",PLT Country Review
+Open until an operator has looked at the purchase. Closed after the review.,Bir operatör satın almaya bakana kadar açık kalır. İncelemeden sonra kapanır.,PLT Country Review
+PLT Quota Counter,Kota Sayacı,PLT Quota Counter
+Internal durable quota counter that changes what this site pays. The row name is a digest of the counter key.,"Bu sitenin ödeyeceği tutarı etkileyen kalıcı iç kota sayacı. Satırın adı, sayaç anahtarının özetidir.",PLT Quota Counter
+"Quota key of the counter: site, application, metric and, when present, billing period.","Sayacın kota anahtarı: site, uygulama, ölçü ve varsa fatura dönemi.",PLT Quota Counter
+Units reserved under the counter key.,Sayaç anahtarına ayrılan birim sayısı.,PLT Quota Counter
+PLT Service Key,Servis Anahtarı,PLT Service Key
+A manager-issued service credential restricted to named operations on this site.,Bir yöneticinin verdiği servis anahtarı. Anahtar bu sitede yalnız adı yazılı işlemleri yapabilir.,PLT Service Key
+Service user,Servis kullanıcısı,PLT Service Key
+The configured service user whose record permissions apply to each request.,Ayarlanmış servis kullanıcısı. Her istekte bu kullanıcının kayıt izinleri geçerlidir.,PLT Service Key
+Operations,İşlemler,PLT Service Key
+The record operations the issuing manager selected for this key.,Anahtarı veren yöneticinin bu anahtar için seçtiği kayıt işlemleri.,PLT Service Key
+Token hash,Anahtarın özeti,PLT Service Key
+SHA-256 digest of the random secret. The original secret is never stored.,Rastgele üretilen sırrın SHA-256 özeti. Sırrın kendisi hiç saklanmaz.,PLT Service Key
+Revoked at,İptal zamanı,PLT Service Key
+The time the key was revoked. An empty value means it has not been revoked.,Anahtarın iptal edildiği zaman. Boşsa anahtar iptal edilmemiştir.,PLT Service Key
+PLT Subscription Period,Abonelik Dönemi,PLT Subscription Period
+One renewal confirmed by Press for this site's application. Repeated deliveries share a primary key.,Bu sitenin uygulaması için Press'in onayladığı bir yenileme. Yinelenen bildirimler aynı ana anahtarı kullanır.,PLT Subscription Period
+Subscription Key,Abonelik Anahtarı,PLT Subscription Period
+"Digest of the application name and its configured initial expiry, scoped to this site.",Uygulama adının ve ayarlanan ilk bitiş zamanının özeti. Özet yalnız bu site için geçerlidir.,PLT Subscription Period
+Provider Period ID,Sağlayıcı Dönem Kimliği,PLT Subscription Period
+Identifier returned by Press for the renewed period.,Yenilenen dönem için Press'in verdiği kimlik.,PLT Subscription Period
+Period End (Unix Seconds),Dönem Sonu (Unix Saniyesi),PLT Subscription Period
+Exclusive end of the confirmed period in Unix seconds.,"Onaylanan dönemin bittiği an, Unix saniyesi olarak. Bu an döneme dahil değildir.",PLT Subscription Period
+PLT Subscription Refund,Abonelik İadesi,PLT Subscription Refund
+Immutable record of a refund applied against an original subscription payment.,İlk abonelik ödemesine karşı yapılan iadenin değişmez kaydı.,PLT Subscription Refund
+Unique idempotency key or generated identifier of this subscription refund.,Bu abonelik iadesinin tekil anahtarı ya da üretilmiş kimliği. Aynı istek ikinci iade açmaz.,PLT Subscription Refund
+Identifier of the original subscription payment being refunded.,İade edilen ilk abonelik ödemesinin kimliği.,PLT Subscription Refund
+Refunded amount as exact two-decimal text.,İade edilen tutar. İki ondalık basamaklı kesin metin olarak yazılır.,PLT Subscription Refund
+Remaining refundable balance of the payment right after this refund.,Bu iadeden hemen sonra ödemeden iade edilebilecek kalan tutar.,PLT Subscription Refund
+PLT Tax Invoice,Vergi Faturası,PLT Tax Invoice
+Frozen snapshot of an issued tax invoice stored in the site database. Number and amounts cannot change after creation.,Kesilmiş vergi faturasının site veritabanında saklanan sabit kopyası. Numara ve tutarlar oluşturulduktan sonra değişmez.,PLT Tax Invoice
+Issued invoice number. Remains immutable after creation.,Kesilen faturanın numarası. Oluşturulduktan sonra değişmez.,PLT Tax Invoice
+Issue date of the frozen invoice in ISO-8601 format.,Sabitlenen faturanın kesim tarihi. Biçimi ISO-8601'dir.,PLT Tax Invoice
+Three-letter currency code of the frozen invoice.,Sabitlenen faturanın üç harfli para birimi kodu.,PLT Tax Invoice
+Frozen gross total as exact decimal text. Remains immutable after creation.,Sabitlenen vergiler dahil toplam. Kesin ondalık metin olarak yazılır. Oluşturulduktan sonra değişmez.,PLT Tax Invoice
+Canonical JSON representation of the issued invoice snapshot.,Kesilen fatura kopyasının standart JSON biçimi.,PLT Tax Invoice
+PLT Tax Refund,Vergi İadesi,PLT Tax Refund
+Immutable record of one idempotent tax invoice line refund and its accounting totals.,Vergi faturası satırları için yapılan bir iadenin ve muhasebe toplamlarının değişmez kaydı. Aynı istek ikinci iade açmaz.,PLT Tax Refund
+Lowercase UUID version 4 key identifying this refund operation.,Bu iade işlemini tanıtan küçük harfli UUID sürüm 4 anahtarı.,PLT Tax Refund
+SHA-256 digest of the refunded invoice number and sorted line identifiers.,İade edilen fatura numarasının ve sıralı satır kimliklerinin SHA-256 özeti.,PLT Tax Refund
+Number of the original issued invoice being refunded.,İade edilen ilk faturanın numarası.,PLT Tax Refund
+Document number assigned to the issued refund.,Kesilen iadeye verilen belge numarası.,PLT Tax Refund
+Issue date of the refund document in YYYY-MM-DD format.,İade belgesinin kesim tarihi. Biçimi YYYY-MM-DD'dir.,PLT Tax Refund
+Three-letter currency code copied from the frozen invoice.,Sabitlenen faturadan alınan üç harfli para birimi kodu.,PLT Tax Refund
+Refunded net total as exact decimal text.,İade edilen vergisiz toplam. Kesin ondalık metin olarak yazılır.,PLT Tax Refund
+Refunded tax total as exact decimal text.,İade edilen vergi toplamı. Kesin ondalık metin olarak yazılır.,PLT Tax Refund
+Refunded gross total as exact decimal text.,İade edilen vergiler dahil toplam. Kesin ondalık metin olarak yazılır.,PLT Tax Refund
+JSON list of refunded invoice line identifiers.,İade edilen fatura satırlarının kimliklerini tutan JSON listesi.,PLT Tax Refund
+Canonical JSON representation of the refund TaxResult response.,İade için dönen vergi sonucunun (TaxResult) standart JSON biçimi.,PLT Tax Refund
 Counter Key,Sayaç Anahtarı,PLT Quota Counter
 Used Units,Kullanılan Birim,PLT Quota Counter
 Only a legal hold manager can change a legal hold.,Yasal bekletmeyi yalnız yasal bekletme yöneticisi değiştirebilir.,platform_core.privacy
@@ -1648,6 +1747,23 @@ Pending,Bekliyor,PLT Undelivered Event
 Queued,Sırada,PLT Undelivered Event
 Redelivered,Yeniden Gönderildi,PLT Undelivered Event
 Queued At,Sıraya Alınma Zamanı,PLT Undelivered Event
+Module,Modül,PLT Module Payment
+Request Digest,İstek Özeti,PLT Module Payment
+Provider,Sağlayıcı,PLT Module Payment
+Region,Bölge,PLT Module Payment
+Provider Payment ID,Sağlayıcı Ödeme Kimliği,PLT Module Payment
+Payment URL,Ödeme Adresi,PLT Module Payment
+Status,Durum,PLT Module Payment
+pending,Bekliyor,PLT Module Payment
+paid,Ödendi,PLT Module Payment
+failed,Başarısız,PLT Module Payment
+cancelled,İptal Edildi,PLT Module Payment
+partially_refunded,Kısmen İade Edildi,PLT Module Payment
+refunded,İade Edildi,PLT Module Payment
+Amount,Tutar,PLT Module Payment
+Currency,Para Birimi,PLT Module Payment
+Refunded Amount,İade Edilen Tutar,PLT Module Payment
+Refunds,İadeler,PLT Module Payment
 You can only read or change your own profile.,Yalnız kendi profilinizi okuyabilir ve değiştirebilirsiniz.,platform_core.identity
 The e-mail address cannot be changed here. Change it on the account page.,E-posta adresi burada değişmez. Adresi hesap sayfasında değiştirin.,platform_core.identity
 Send at least one profile field.,En az bir profil alanı gönderin.,platform_core.identity
@@ -2129,6 +2245,50 @@ Consent Status,Onay Durumu,PLT Age Consent Status
 Pending Guardian E-mail,Bekleyen Veli E-postası,PLT Age Consent Status
 Pending Verification Digest,Bekleyen Doğrulama Özeti,PLT Age Consent Status
 Verification Expires At (UTC),Doğrulama Bitiş Zamanı (UTC),PLT Age Consent Status
+PLT Activity Event,Etkinlik kaydı,
+PLT Age Consent Status,Yaş rıza durumu,
+PLT Commercial Consent,Ticari ileti onayı,
+PLT Company Address,Şirket adresi,
+PLT Content Translation,İçerik çevirisi,
+PLT Discovery State,Keşif Durumu,
+PLT Enterprise IdP Domain,Kurumsal giriş alan adı,
+PLT Enterprise IdP Exception,Kurumsal giriş istisnası,
+PLT Event Subscription,Olay bildirimi aboneliği,
+PLT Help Topic,Yardım Konusu,
+PLT Help Topic Role,Yardım Konusu Rolü,
+PLT MCP Call Budget,MCP çağrı sayacı,
+PLT Mobile Change,Mobil Değişiklik,
+PLT Mobile Delivery,Mobil Teslim,
+PLT Mobile Installation,Mobil Kurulum,
+PLT Mobile Operation,Mobil İşlem,
+PLT Mobile Sequence,Mobil Sıra,
+PLT Organization Membership,Kuruluş üyeliği,
+PLT Organization Sign-in Policy,Kuruluş giriş kuralı,
+PLT Parental Consent,Veli onayı,
+PLT Quota Counter,Kota sayacı,
+PLT Record Access Request,Kayıt erişim isteği,
+PLT Record Link,Kayıt bağlantısı,
+PLT Release Note,Sürüm Notu,
+PLT Reseller Commission Entry,Bayi Hakediş Satırı,
+PLT Reseller Commission Rate,Bayi Komisyon Oranı,
+PLT Role Change,Rol değişikliği,
+PLT Saved List View,Kayıtlı Liste Görünümü,
+PLT Service Key,Servis anahtarı,
+PLT Subscription Period,Abonelik dönemi,
+PLT Subscription Refund,Abonelik İadesi,
+PLT Tax Invoice,Vergi Faturası,
+PLT Tax Refund,Vergi İadesi,
+PLT Tenant Branding,Kiracı Markası,
+PLT Tenant Settings,Kiracı Ayarları,
+PLT Tour Progress,Tur İlerlemesi,
+PLT Undelivered Event,Teslim edilemeyen bildirim,
+PLT Upload Incident,Yükleme güvenlik kaydı,
+PLT Verification Case,Doğrulama başvurusu,
+PLT Verification Notice,Doğrulama bildirimi,
+PLT Wall Clock Event,Duvar Saati Etkinliği,
+PLT Web Push Subscription,Tarayıcı anlık bildirim aboneliği,
+PLT Work Calendar,İş Takvimi,
+PLT Work Calendar Exception,İş Takvimi İstisna Günü,
 Parental Consent Record,Veli Onayı Kaydı,PLT Age Consent Status
 Updated At (UTC),Güncellenme Zamanı (UTC),PLT Age Consent Status
 Age Class,Yaş Sınıfı,PLT Parental Consent
@@ -2161,6 +2321,7 @@ This record already exists.,Bu kayıt zaten var.,platform_core.identity
 The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
 Fill in every field.,Bütün alanları doldurun.,platform_core.identity
 The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
+Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
 "Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
 "User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
@@ -2168,3 +2329,14 @@ Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,p
 Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
 Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
 Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
+A message is required.,Bir mesaj yazmanız gerekir.,platform_core.ai
+The message is longer than {0} characters.,Mesaj {0} karakterden uzun.,platform_core.ai
+The history must be a list.,Konuşma geçmişi bir liste olmalıdır.,platform_core.ai
+Every history entry must be an object.,Konuşma geçmişindeki her kayıt bir nesne olmalıdır.,platform_core.ai
+Every history entry needs a user or assistant role and text.,Konuşma geçmişindeki her kaydın kullanıcı ya da yardımcı rolü ve metni olmalıdır.,platform_core.ai
+The assistant is not available right now.,Yardımcı şu anda kullanılamıyor.,platform_core.ai
+Could you tell me more about what you need?,Neye ihtiyacınız olduğunu biraz daha anlatır mısınız?,platform_core.ai
+Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,platform_core.ai
+The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
+Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
+Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai

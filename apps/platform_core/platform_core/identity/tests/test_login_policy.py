@@ -69,7 +69,7 @@ class TestKeycloakOnly(FrappeAPITestCase):
 		response = h.login_with_keycloak(client, h.userinfo("sub-ayse", h.AYSE))
 		self.assertEqual(response.status_code, 302, response.data[:200])
 		self.assertEqual(h.logged_user(client), h.AYSE)
-		sid = client.get_cookie("sid").value
+		sid = client.get_cookie("sid", domain=frappe.local.site).value
 		h.refresh()
 		user = frappe.get_doc("User", h.AYSE)
 		self.assertEqual(user.user_type, "Website User")
@@ -81,7 +81,7 @@ class TestKeycloakOnly(FrappeAPITestCase):
 				denied = h.request(client.get, path)
 				self.assertEqual(denied.status_code, 302, denied.data[:200])
 				self.assertTrue(denied.headers["Location"].endswith("/panel"), denied.headers["Location"])
-				self.assertEqual(client.get_cookie("sid").value, sid)
+				self.assertEqual(client.get_cookie("sid", domain=frappe.local.site).value, sid)
 				self.assertEqual(h.logged_user(client), h.AYSE)
 				self.assertEqual(h.session_count(h.AYSE), 1)
 				user.reload()
@@ -265,6 +265,6 @@ class TestKeycloakOnly(FrappeAPITestCase):
 
 	def test_portal_page_stays_open_to_administrator(self):
 		admin = h.new_client()
-		admin.set_cookie("sid", self.sid)
+		admin.set_cookie("sid", self.sid, domain=frappe.local.site)
 		response = h.request(admin.get, "/me", follow_redirects=True)
 		self.assertEqual(response.status_code, 200)
