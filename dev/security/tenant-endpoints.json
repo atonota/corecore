@@ -2194,6 +2194,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
     },
     {
+      "route": "/api/method/platform_core.pending_approvals.list_pending_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P410 one paged list of the records the signed-in user can approve now, across every module (contracts/platform_core-approvals.openapi.yaml). The panel screen is out of scope, so no frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.web_push.delete_web_push_subscription",
       "methods": [
         "POST"

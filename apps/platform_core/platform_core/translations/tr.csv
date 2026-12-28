@@ -2357,3 +2357,5 @@ The selected snapshot does not belong to this page.,Seçilen anlık görüntü b
 Enter a valid page document type and record name.,Geçerli bir sayfa belge türü ve kayıt adı girin.,platform_core.shell.page_preview
 Enter a valid snapshot identifier.,Geçerli bir anlık görüntü kimliği girin.,platform_core.shell.page_preview
 Preview lifetime must be between 30 and 3600 seconds.,Önizleme süresi 30 ile 3600 saniye arasında olmalıdır.,platform_core.shell.page_preview
+Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
+The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
