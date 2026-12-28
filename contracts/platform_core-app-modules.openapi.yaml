@@ -117,7 +117,7 @@ paths:
       description: |
         The endpoint needs an open Frappe session. A request without a session gets 403 and `PermissionError`.
         The module must be installed on the site of the request.
-        The site config must list the module's app in `sdk_enabled_apps`, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
+        The site config must list the module's app in `sdk_enabled_apps` and must not close it in `closed_app_modules`; core apps (`frappe` and `platform_core`) never register as modules, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
         The app declares the module in its `sdk_modules` hook with a `module_class` path.
         The module class extends `platform_core.sdk.Module` and lists its public methods in `actions`.
         The server calls the method only when both the hook and the class list the action.
