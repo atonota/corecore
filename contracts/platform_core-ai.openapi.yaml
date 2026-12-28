@@ -377,6 +377,13 @@ paths:
         The answer is written in the language of the user's message.
         The model is reached only through the model gateway, on the route named by the `ai_conductor_route` site setting.
         Without a route the status is `unavailable`, and no specialist is called.
+        Every request runs under a step, time and cost limit (CC-P365). The `ai_conductor_limits` site setting holds them:
+        `max_steps` (specialist calls, retries and fallbacks included), `max_seconds` (wall time since the request started)
+        and `max_cost` (sum of the `_cost` values the specialists report). A missing setting or field uses the default 12, 60 and 1.00.
+        An invalid setting gives the status `unavailable`, and neither the model nor a specialist is called.
+        The limits are checked before every specialist call. When one is reached the work stops and the status is `stopped`.
+        No further model call is made. The answer names the reason, lists the finished results and names every task that is left.
+        A write that was cut off by the limit is never tried again.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -797,7 +804,7 @@ components:
       additionalProperties: false
       required: [status, language, answer, steps, specialists, missing, proposals]
       properties:
-        status: {type: string, enum: [answered, partial, clarification_needed, unavailable]}
+        status: {type: string, enum: [answered, partial, clarification_needed, unavailable, stopped]}
         language: {type: string, description: "Language code of the user's message and of the answer, such as tr or en."}
         answer: {type: string, description: "The single answer, or the one clarifying question. Missing work is named at its end."}
         steps:
@@ -834,6 +841,34 @@ components:
           type: array
           description: Write proposals the user must approve. Each item is the preview reply of the write tool.
           items: {type: object}
+        stopped:
+          type: [object, "null"]
+          description: Set when a request limit stopped the work (CC-P365). Otherwise null.
+          required: [reason_code, message, done, remaining]
+          properties:
+            reason_code: {type: string, enum: [step_limit, time_limit, cost_limit]}
+            message: {type: string, description: "Why the work stopped, in the user's language."}
+            done: {type: array, items: {type: string}, description: Tasks that finished or opened a proposal.}
+            remaining: {type: array, items: {type: string}, description: Tasks that were not completed.}
+        budget:
+          type: [object, "null"]
+          description: Limits and usage of this request. Null when the limit setting is invalid.
+          required: [limits, used]
+          properties:
+            limits:
+              type: object
+              required: [max_steps, max_seconds, max_cost]
+              properties:
+                max_steps: {type: integer, minimum: 1}
+                max_seconds: {type: number}
+                max_cost: {type: string, description: Decimal text in the unit of the specialist `max_cost` values.}
+            used:
+              type: object
+              required: [steps, seconds, cost]
+              properties:
+                steps: {type: integer, minimum: 0, description: Specialist calls that started.}
+                seconds: {type: number}
+                cost: {type: string, description: Sum of the reported specialist costs as decimal text.}
     AgentToken:
       type: object
       required: [token, expires_in, max_calls, audience]
