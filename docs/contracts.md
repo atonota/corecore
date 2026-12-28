@@ -1303,6 +1303,11 @@ Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
 `GET /api/method/platform_core.api.app_modules.get_manifest`
 
 Sunucu, sitenin geçerli oturum çerezini ister. İstek alanı gerekmez.
+İstemci isterse `version` alanıyla gereken liste sürümünü yazar (CC-P464).
+`version` göndermeyen istemci ve `version=1` gönderen istemci aynı alanları alır.
+Sunucu bilinmeyen istek alanlarını ve bildirimdeki bilinmeyen anahtarları yok sayar.
+Desteklenmeyen sürüm 400 kodu ve `UnsupportedManifestVersion` hatasıyla reddedilir.
+Hata iletisi desteklenen sürümleri yazar. Sunucu bu durumda uygulama verisi okumaz.
 Sunucu yanıtı `Cache-Control: private, no-store` ile gönderir.
 Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 
