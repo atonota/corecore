@@ -311,6 +311,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(lock_problems("a==1.0\n"), ["a==1.0"])
         self.assertEqual(lock_problems("a>=1.0 --hash=sha256:" + "0" * 64 + "\n"), ["a>=1.0 --hash=sha256:" + "0" * 64])
 
+    def test_press_install_packs_the_commit_under_test(self):
+        # A pinned commit kept this gate green after an app that the packer still named was removed.
+        self.assertEqual(self.jobs["press-install"]["env"]["CORE_SOURCE"], "${{ github.sha }}")
+
     def test_theme_gate_runs_chromium_and_webkit_at_320_and_1366(self):
         # AJA-4363: overflow, axe and keyboard checks of the login theme. Firefox never runs.
         job = self.jobs["theme-tests"]
