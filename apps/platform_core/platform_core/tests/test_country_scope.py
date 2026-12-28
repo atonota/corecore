@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """The user's country decides the formats, and a private country code stays inside (D-20)."""
 
+from uuid import uuid4
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -127,7 +129,7 @@ class TestCountryScope(IntegrationTestCase):
 						currency="TRY",
 						discount=None,
 						rules=None,
-						idempotency_key="5f0c1f0e-6a55-4a7e-9d7c-3f1f6d0c2a11",
+						idempotency_key=str(uuid4()),
 						invoice_number="T-1",
 						issued_on=frappe.utils.getdate(),
 					)
