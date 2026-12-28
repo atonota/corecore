@@ -5,16 +5,16 @@ from hashlib import sha256
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint
 
 from platform_core.model_gateway import prompt_templates
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 
 TEMPLATE_DOCTYPE = prompt_templates.DOCTYPE
 UNIQUE_FIELDS = ("template_id", "locale", "version")
 
 
-class PLTAIPromptTemplate(Document):
+class PLTAIPromptTemplate(UUIDNamedDocument):
 	def validate(self):
 		self.template_id = (self.template_id or "").strip()
 		if not prompt_templates.valid_template_id(self.template_id):

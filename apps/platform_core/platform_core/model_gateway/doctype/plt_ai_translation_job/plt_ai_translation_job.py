@@ -5,15 +5,15 @@ import math
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import flt
 
 from platform_core.model_gateway import translation
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 
 TRANSLATION_JOB_DOCTYPE = translation.JOB_DOCTYPE
 
 
-class PLTAITranslationJob(Document):
+class PLTAITranslationJob(UUIDNamedDocument):
 	def validate(self):
 		if self.source_language:
 			self.source_language = self.source_language.strip()
