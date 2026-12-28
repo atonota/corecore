@@ -375,6 +375,7 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
 - Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
+- Frappe kapalı bir dil bulabilir. Bu durumda sunucu isteğin dilini yedek dil zincirinden seçer. Bu kural `platform_core/request_language.py` dosyasındadır. Böylece yanıtın bütün metinleri tek dilde olur. Kullanıcıya gösterilen biçimler `locale.formats` alanındadır.
 - Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
 - Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.
@@ -465,11 +466,12 @@ Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şö
 5. Sistem. Değer site ayarındaki `default_language` anahtarındadır.
 6. Hiçbir katmanda dil yoksa sunucu `en-GB` yazar.
 
-Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
+Bir dil yalnız açıksa sayılır. Bu kural her katmanda geçerlidir. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
 
 - `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
 - Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
-- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `de-CH` için tarih `dd.mm.yyyy`, sayı `#'###.##` olur.
+- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `en-US` için tarih `mm/dd/yyyy`, kağıt boyutu `Letter` olur. Kullanıcı kapalı bir dil seçmişse biçimler o dilin bölgesinden gelir. Örneğin Almanca seçmiş kullanıcı metni İngilizce, sayıyı `1.234,56` görür.
+- `formatting` alanı Frappe'nin kendi ekranı içindir. Değerleri açık dilin “Language” kaydından gelir. Panel kullanıcıya gösterdiği tarih ve sayı için `locale.formats` alanını okur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 
@@ -1574,7 +1576,7 @@ Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
 
 - Açık diller yalnız `contracts/locales.json` dosyasında durur. Başka dosyalar listeyi kopyalamaz.
-- Açık diller `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es` dilleridir (CC-P334). Tam çevrilmiş diller yalnız `en` ve `tr` dilleridir.
+- Açık diller yalnız `en` ve `tr` dilleridir. İki dil de tam çevrilidir.
 - Kritik iletiler `contracts/critical_messages.json` dosyasındadır. Backend, Keycloak ve arayüz aynı listeyi okur.
 - Bildirim dili şu sırayla seçilir: alıcının dili, kiracının dili, `en-GB`.
 - Koşul kabulü yeni bir kayıttır. Kayıt koşulun sürümünü ve gösterilen dili taşır.

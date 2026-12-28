@@ -847,7 +847,7 @@
         "type": "string",
         "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-u(-[a-z0-9][a-z](-[a-z0-9]{3,8})+)+)?$",
         "default": "en-GB",
-        "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. The session layer counts only when its language is in open_languages of contracts/locales.json. A closed session language is skipped and the next layer is used. Accept-Language is never read for a signed-in user."
+        "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. A language counts only when it is in open_languages of contracts/locales.json. A closed language is skipped in every layer and the next layer is used. Accept-Language is never read for a signed-in user."
       },
       "language": {
         "type": "string",
@@ -1080,7 +1080,7 @@
           "first_day_of_the_week": "Monday",
           "paper_size": "A4"
         },
-        "description": "Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.",
+        "description": "Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. A user or a company with a closed stored language keeps the formats of that language, such as de-DE for de. A client shows dates and numbers with these values. Formatting carries the values of the Frappe Language record, which Frappe's own screens use; an administrator may change that record.",
         "properties": {
           "locale": {
             "type": "string",

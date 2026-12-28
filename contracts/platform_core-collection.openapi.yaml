@@ -172,8 +172,8 @@ paths:
         run it. Numbers stay numbers.
         The file uses the same CSV writer as the invoice export (CC-P276). Text cells are
         quoted and number cells are bare. `decimal_separator` defaults to the decimal mark
-        of the region in the user's language tag, such as a comma for tr-TR and a dot for
-        en-GB or a language without a region. `delimiter` defaults to a semicolon when the
+        of the user's `locale.formats` in the bootstrap response, such as a comma for tr-TR
+        and a dot for en-GB. `delimiter` defaults to a semicolon when the
         decimal mark is a comma, otherwise to a comma. With `bom` the file starts with the
         UTF-8 byte order mark EF BB BF, so a spreadsheet reads Turkish letters correctly.
         The file holds at most `limit` rows and stops before 8 MiB of cell text. The
@@ -245,7 +245,7 @@ paths:
           in: query
           description: |
             Decimal mark of number cells. When it is missing, it is the decimal mark of the
-            region in the user's language tag. A missing or unknown region gives a dot.
+            user's `locale.formats`.
           schema:
             type: string
             enum: ['.', ',']

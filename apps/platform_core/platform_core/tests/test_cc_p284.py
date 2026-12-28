@@ -224,11 +224,12 @@ class FunctionTableTest(unittest.TestCase):
 		table = json.loads(TABLE.read_text(encoding="utf-8"))
 		open_languages = json.loads(LOCALES.read_text(encoding="utf-8"))["open_languages"]
 
-		self.assertEqual(sorted(table["languages"]), sorted(open_languages))
+		# Names of closed languages stay in the table as drafts.
+		self.assertLessEqual(set(open_languages), set(table["languages"]))
 		self.assertEqual(table["functions"]["SUM"]["names"]["tr"], "TOPLA")
 		for canonical, spec in table["functions"].items():
 			with self.subTest(function=canonical):
-				self.assertEqual(sorted(spec["names"]), sorted(open_languages))
+				self.assertEqual(sorted(spec["names"]), sorted(table["languages"]))
 				self.assertEqual(spec["names"]["en"], canonical)
 
 

@@ -155,6 +155,12 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   4. İstisna uygulama kodunu ve geliştirme Mac'ini kapsamaz.
   - Weblate henüz kurulmadı. Kurulumu DevOps sorumlusu yapar.
 
+- **D-19. Açık diller yalnız İngilizce ve Türkçedir.** Proje sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Proje sahibi şöyle yazdı: “dil olarak sadece İngilizce ve Türkçe kalsın”.
+  1. Bu karar, CC-P334 işindeki 26 Aralık 2026 günkü dil açılışının yerine geçer.
+  2. Kapalı dillerin çeviri taslakları silinmez.
+  3. Kapalı bir dil seçmiş kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür.
+  - Kuralın yeri `apps/platform_core/platform_core/locale_chain.py` dosyasıdır.
+
 ## Orkestratörün seçtiği varsayılanlar
 
 Proje sahibi bu konularda karar vermedi. Orkestratör şu varsayılanları seçti. Proje sahibi bunları değiştirebilir.

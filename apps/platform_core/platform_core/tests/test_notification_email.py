@@ -158,9 +158,7 @@ class ChooseLocaleTest(IntegrationTestCase):
 				self.assertEqual(choose_locale(recipient, tenant), expected)
 
 	def test_open_languages_and_default_match_the_contract(self):
-		self.assertEqual(
-			notification_email.OPEN_LANGUAGES, ("en", "tr", "ru", "fr", "de", "it", "sv", "nb", "fi", "es")
-		)
+		self.assertEqual(notification_email.OPEN_LANGUAGES, ("en", "tr"))
 		self.assertEqual(notification_email.DEFAULT_LOCALE, "en-GB")
 
 
