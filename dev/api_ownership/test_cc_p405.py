@@ -2,20 +2,27 @@
 """CC-P405: the first stable endpoints are declared and a breaking change stops the check.
 
 Each test copies the real contract files and the real app code into a temporary folder.
-The command line check then runs on that copy, the same way CI and a developer run it.
+The command line entry point of the check then runs on that copy with the same argument that
+CI and a developer pass: the backend folder.
 
 Run: python3 -I -m unittest discover -s dev/api_ownership -p 'test_cc_p405.py'
 """
 
+import io
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "dev/api_ownership/stability_check.py"
+sys.path.insert(0, str(ROOT / "dev/api_ownership"))
+
+import stability_check  # noqa: E402
+
 COPIED_FILES = (
     "contracts/api-ownership.json",
     "contracts/api-stability.json",
@@ -52,12 +59,15 @@ class FirstStableEndpointsTest(unittest.TestCase):
             shutil.copyfile(ROOT / relative_path, target)
 
     def run_check(self):
-        return subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), str(self.copy)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        """Run `stability_check.py <copy>` through its main function and capture its output."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["stability_check.py", str(self.copy)]),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            returncode = stability_check.main()
+        return SimpleNamespace(returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue())
 
     def replace_in_copy(self, relative_path, old, new):
         path = self.copy / relative_path
