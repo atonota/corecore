@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """No DocType may use the UUID naming rule: the shared database server of Press runs MariaDB 10.6."""
 
 import json

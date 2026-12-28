@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The registry records keep a UUID name in a text column (MariaDB 10.6 has no uuid type)."""
 
 from uuid import UUID

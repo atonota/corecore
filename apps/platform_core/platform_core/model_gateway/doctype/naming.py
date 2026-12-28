@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Name registry records with a UUID and keep the name in a text column."""
 
 from uuid import uuid7
