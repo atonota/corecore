@@ -1661,8 +1661,15 @@ def _resolve_change_action(document: Any) -> str:
 	return "insert" if prior is None else "update"
 
 
-def guard_impersonated_write(document: Any, method: str | None = None) -> None:
-	"""`doc_events['*']` pre-write guard blocking restricted types during impersonation."""
+def guard_impersonated_write(
+	document: Any,
+	method: str | None = None,
+	*_rename_args: object,
+) -> None:
+	"""`doc_events['*']` pre-write guard blocking restricted types during impersonation.
+
+	`before_rename` also passes the old name, the new name and the merge flag.
+	"""
 	default_impersonation_service().guard_write(document)
 
 

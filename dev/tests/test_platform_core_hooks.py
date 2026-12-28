@@ -75,7 +75,8 @@ def dotted_paths(hook_value):
             yield from dotted_paths(entry)
 
 
-def module_functions(dotted):
+def module_definitions(dotted):
+    """The functions and classes of the module that a dotted path names, by name."""
     module, _, name = dotted.rpartition(".")
     parts = module.split(".")
     if parts[0] != "platform_core":
@@ -83,9 +84,26 @@ def module_functions(dotted):
     base = PACKAGE.joinpath(*parts[1:])
     source = base.with_suffix(".py") if base.with_suffix(".py").exists() else base / "__init__.py"
     if not source.exists():
-        return set(), name
+        return {}, name
     tree = ast.parse(source.read_text(encoding="utf-8"))
-    return {node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.ClassDef)}, name
+    return {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef | ast.ClassDef)}, name
+
+
+def module_functions(dotted):
+    definitions, name = module_definitions(dotted)
+    return (None if definitions is None else set(definitions)), name
+
+
+def accepts_positional(function, count):
+    """True when the function can be called with exactly this many positional arguments."""
+    parameters = function.args
+    named = len(parameters.posonlyargs) + len(parameters.args)
+    required_keywords = [default for default in parameters.kw_defaults if default is None]
+    return (
+        named - len(parameters.defaults) <= count
+        and (parameters.vararg is not None or count <= named)
+        and not required_keywords
+    )
 
 
 def doctype_fields():
@@ -150,6 +168,40 @@ class RequiredHookTests(unittest.TestCase):
         self.assertIsNotNone(entry)
         self.assertEqual(entry.get("filter_by"), "user")
         self.assertEqual(set(entry.get("clear_fields") or ()), {"ip", "client_info"})
+
+
+class DocumentEventSignatureTests(unittest.TestCase):
+    """Frappe calls a rename handler with the document, the method, the old name, the new name and merge.
+
+    The calls are in `frappe/model/rename_doc.py`. Every other event sends the document and the method.
+    `Document.hook` leaves the method out for a handler that takes the document only.
+    """
+
+    RENAME_EVENTS = ("before_rename", "after_rename")
+
+    def test_every_handler_accepts_the_arguments_of_its_event(self):
+        checked = {}
+        for doctype, events in hooks()["doc_events"].items():
+            for event, handlers in events.items():
+                for dotted in dotted_paths(handlers):
+                    with self.subTest(doctype=doctype, event=event, handler=dotted):
+                        definitions, name = module_definitions(dotted)
+                        self.assertIsNotNone(definitions, f"{dotted} is outside platform_core")
+                        self.assertIn(name, definitions)
+                        definition = definitions[name]
+                        if event in self.RENAME_EVENTS:
+                            self.assertTrue(accepts_positional(definition, 5), "refuses the rename arguments")
+                        else:
+                            self.assertTrue(accepts_positional(definition, 2) or accepts_positional(definition, 1))
+                        checked[event] = checked.get(event, 0) + 1
+        for event in self.RENAME_EVENTS:
+            self.assertGreater(checked.get(event, 0), 0)
+
+    def test_signature_check_catches_a_handler_without_the_rename_arguments(self):
+        source = "def short(doc, method=None): ...\ndef full(doc, method=None, *args): ..."
+        short, full = ast.parse(source).body
+        self.assertFalse(accepts_positional(short, 5))
+        self.assertTrue(accepts_positional(full, 5))
 
 
 class FixtureSecretTests(unittest.TestCase):
