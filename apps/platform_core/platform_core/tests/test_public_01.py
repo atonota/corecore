@@ -347,8 +347,16 @@ class UnsafeCatalogHookProviderStandIn(ExternalCatalogHookProviderStandIn):
 
 	def resolve_page(self, **query):
 		page = super().resolve_page(**query)
-		block = replace(page.blocks[0], values={"heading": "<img src=x onerror=alert(1)>"})
-		return replace(page, html="<h2>Vitrin</h2><svg/onload=alert(1)>", blocks=(block,))
+		markup = "<img src=x onerror=alert(1)>"
+		block = replace(page.blocks[0], block_id=markup, kind=markup, values={"heading": markup})
+		seo = replace(
+			page.seo, meta_title=markup, meta_description="See /private/files/board.pdf",
+			meta_image="/private/files/x.png", canonical_path="javascript:alert(1)",
+		)
+		return replace(
+			page, source=markup, route=markup, language=markup, title=f"Vitrin{markup}",
+			html="<h2>Vitrin</h2><svg/onload=alert(1)>", blocks=(block,), seo=seo,
+		)
 
 
 def build_unsafe_catalog_provider() -> UnsafeCatalogHookProviderStandIn:
@@ -482,6 +490,9 @@ def _stand_in_modules(runtime: Public01RuntimeHarness) -> dict[str, types.Module
 	}
 	if importlib.util.find_spec("requests") is None:
 		modules["requests"] = _make_module("requests", RequestException=OSError, Response=object, Session=object)
+	else:
+		# Load it before `sys.modules` is patched. Otherwise the restore drops it and later tests load it twice.
+		importlib.import_module("requests")
 	if importlib.util.find_spec("pydantic") is None:
 
 		class StandInQueryError(ValueError):
@@ -1141,7 +1152,8 @@ class TestPublicHtmlSanitizer(Public01Case):
 
 	def _publish_builder_page(self, route: str, **fields: object) -> None:
 		self.harness.beta.put_record(
-			"Builder Page", f"BP-{route}", route=route, page_title="Synthetic", language="en", published=1, **fields
+			"Builder Page", f"BP-{route}",
+			**{"route": route, "page_title": "Synthetic", "language": "en", "published": 1, **fields},
 		)
 
 	@requires_real_nh3
@@ -1172,6 +1184,74 @@ class TestPublicHtmlSanitizer(Public01Case):
 		self.assertIn("Vitrin", str(page["html"]))
 		self.assert_inert(str(page["html"]))
 		self.assert_inert(str(page["blocks"][0]["values"]["heading"]))
+		self.assertEqual((page["source"], page["route"], page["language"]), ("partner_catalog", "catalog/welcome", "tr"))
+		self.assertEqual(page["title"], "Vitrin")
+		self.assertEqual((page["blocks"][0]["block_id"], page["blocks"][0]["kind"]), ("block-1", "section"))
+		self.assertEqual(
+			page["seo"],
+			{"meta_title": None, "meta_description": "See", "meta_image": None, "canonical_path": "/catalog/welcome"},
+		)
+
+	@requires_real_nh3
+	def test_title_and_meta_fields_are_plain_text(self) -> None:
+		cases = {
+			"<img src=x onerror=alert(1)>Offer": "Offer",
+			"&lt;img src=x onerror=alert(1)&gt;Offer": "Offer",
+			"&amp;lt;svg/onload=alert(1)&amp;gt;Offer": "Offer",
+			"Offer <img src=x onerror=alert(1) ": "Offer",
+			"Offer /private/files/board.pdf": "Offer",
+			"Offer /private&#47;files/board.pdf": "Offer",
+			"Offer /%70rivate/files/board.pdf": "Offer",
+			"R&D: 1 < 2, private/public": "R&D: 1 < 2, private/public",
+			"Q&amp;A": "Q&A",
+		}
+		for number, (stored, expected) in enumerate(cases.items()):
+			with self.subTest(stored=stored):
+				self.harness.alpha.put_record(
+					"Web Page", f"WP-TEXT-{number}", route=f"text/{number}", title=stored, language="tr", published=1,
+					content_type="HTML", main_section_html="<p>x</p>", meta_title=stored, meta_description=stored,
+				)
+				_status, page, _headers = self._call_get_public_page(self.harness.alpha, route=f"text/{number}", language="tr")
+				self.assertEqual(
+					(page["title"], page["seo"]["meta_title"], page["seo"]["meta_description"]), (expected,) * 3
+				)
+
+	@requires_real_nh3
+	def test_block_values_are_checked_after_decoding(self) -> None:
+		refused = (
+			("link", "//phish.example.test"), ("link", "&#47;&#47;phish.example.test"),
+			("ctaUrl", "http://phish.example.test"), ("ctaUrl", "https&colon;//phish.example.test"),
+			("link", "javascript&colon;alert(1)"), ("link", "javascript&amp;colon;alert(1)"),
+			("anything", "http://phish.example.test/a"), ("heroImage", "/files/%2e%2e/x.png"),
+			("css", "background:url(https://tracker.example.test/p.gif)"),
+			("css", "background:u\\72l(https://tracker.example.test/p.gif)"),
+			("background", "u\\72l(https://tracker.example.test/p.gif)"),
+			("note", "background:url&lpar;https://tracker.example.test/p.gif)"),
+			("note", "/private&#47;files/board.pdf"), ("note", "/private%26%2347%3Bfiles/board.pdf"),
+			("srcset", "/files/a.png 1x, //tracker.example.test/b.png 2x"),
+			("heroSrcSet", "/files/a.png 1x, /%70rivate/files/b.png 2x"), ("apiToken", "synthetic"),
+		)
+		for name, stored in refused:
+			with self.subTest(name=name, stored=stored):
+				self.assertEqual(self.public_page_mod.sanitize_block_properties({name: stored}), {})
+		kept = {
+			"link": "mailto:sales@example.test", "ctaUrl": "/sign-in", "moreLink": "#pricing",
+			"heroImage": "/files/a.png", "srcset": "/files/a.png 1x, https://cdn.example.test/b.png 2x",
+			"css": "color: red", "css_class": "wide", "note": "Price: 5 / 6 & more",
+		}
+		self.assertEqual(self.public_page_mod.sanitize_block_properties(kept), kept)
+
+	@requires_real_nh3
+	def test_data_attributes_carry_no_script_or_private_file(self) -> None:
+		for attribute in (
+			'data-src="/%70rivate/files/board.pdf"', 'data-href="javascript:alert(1)"',
+			'data-href="java&amp;#115;cript:alert(1)"', 'data-url="//phish.example.test"',
+			'data-bg="url(https://tracker.example.test/p.gif)"',
+		):
+			with self.subTest(attribute=attribute):
+				self.assertEqual(self.public_page_mod.sanitize_public_html(f"<p {attribute}>x</p>"), "<p>x</p>")
+		kept = '<p data-src="/files/a.png" data-block="hero">x</p>'
+		self.assertEqual(self.public_page_mod.sanitize_public_html(kept), kept)
 
 	def test_h4_builder_page_for_signed_in_users_is_not_public(self) -> None:
 		# `authenticated_access` is the field name in frappe/builder builder_page.json.
@@ -1222,9 +1302,13 @@ class TestPublicHtmlSanitizer(Public01Case):
 			"escaped": '[{"element": "p", "innerHTML": "\\u007b\\u007b doc.title }}"}]',
 			"markup": "<p>{{ doc.title }}</p>",
 		}
-		for label, blocks in cases.items():
+		records = {label: {"blocks": blocks} for label, blocks in cases.items()}
+		records["page_title"] = {"page_title": "{{ doc.title }}"}
+		records["meta_title"] = {"meta_title": "{% if a %}x{% endif %}"}
+		records["meta_description"] = {"meta_description": "{{ doc.title }}"}
+		for label, fields in records.items():
 			with self.subTest(case=label):
-				self._publish_builder_page(f"template/{label}", blocks=blocks)
+				self._publish_builder_page(f"template/{label}", **{"page_title": "Synthetic", "blocks": "[]", **fields})
 				self.assertEqual(
 					self._call_get_public_page(self.harness.beta, route=f"template/{label}", language="en"), missing
 				)

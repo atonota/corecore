@@ -543,7 +543,8 @@ class SpecialistOrchestrator:
 		access_guard: SpecialistAccessGuard | None = None,
 	) -> None:
 		self._registry = specialist_registry
-		# Every call runs through the guard. There is no way to switch it off (CC-P368).
+		# Every specialist read and every proposal for a specialist write runs through this guard,
+		# from the conductor and from MCP (CC-P368). `proposals` runs an approved write later.
 		self._access_guard = access_guard or SpecialistAccessGuard()
 		self._site_ai_guard = site_ai_guard
 		self._clock = clock
@@ -603,21 +604,26 @@ class SpecialistOrchestrator:
 					context=CONTEXT,
 				),
 			)
-		self._access_guard.check_arguments(validated_arguments)
 		if tool.kind == "write":
-			injection.require_clean(validated_arguments)
-			opener = self._proposal_opener
-			if opener is None:
-				from . import proposals
-
-				opener = proposals.open_proposal
-			preview_reply, _proposal_doc = self._access_guard.open_write(
-				lambda: opener(tool, validated_arguments)
-			)
+			preview_reply, _proposal_doc = self.open_write_proposal(tool, validated_arguments)
 			return preview_reply
+		self._access_guard.check_arguments(validated_arguments)
 		return self.execute_read_tool(
 			tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
 		)
+
+	def open_write_proposal(
+		self, tool: AiTool, validated_arguments: dict[str, Any]
+	) -> tuple[dict[str, Any], Any]:
+		"""Open the proposal of a write specialist. Return the preview reply and the proposal record."""
+		self._access_guard.check_arguments(validated_arguments)
+		injection.require_clean(validated_arguments)
+		opener = self._proposal_opener
+		if opener is None:
+			from . import proposals
+
+			opener = proposals.open_proposal
+		return self._access_guard.open_write(lambda: opener(tool, validated_arguments))
 
 	def execute_read_tool(
 		self,

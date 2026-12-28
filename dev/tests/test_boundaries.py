@@ -340,6 +340,23 @@ make_property_setter("Customer", "customer_name", "reqd", 0, "Check")""",
         self.write("shell/fixtures/other.json", json.dumps([report]))
         self.assertEqual(self.errors(), [])
 
+    def test_field_records_respect_the_owner_of_a_type_without_a_domain(self):
+        # The fixture path sorts before and after the record type's own path.
+        for path in ("ai/custom/setter.json", "shell/custom/setter.json"):
+            for row in ({"doc_type": "Identity"}, {"dt": "Identity"}):
+                with self.subTest(path=path, row=row):
+                    self.write(path, json.dumps([row]))
+                    found = self.errors()
+                    self.assertTrue(
+                        any("FIELD" in e and "Identity owned by platform_core.identity" in e for e in found),
+                        found,
+                    )
+                    self.write(path, "[]")
+        # The owner may change its own type. A type of an app outside the repository has no known owner.
+        self.write("identity/custom/setter.json", json.dumps([{"doc_type": "Identity"}]))
+        self.write("shell/custom/setter.json", json.dumps([{"doc_type": "Team"}]))
+        self.assertEqual(self.errors(), [])
+
     def test_upstream_domain_record_rejects_foreign_writes(self):
         self.add_domains()
         self.write(

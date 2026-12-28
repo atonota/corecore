@@ -2362,6 +2362,7 @@ Enter a valid page document type and record name.,Geçerli bir sayfa belge tür�
 Enter a valid snapshot identifier.,Geçerli bir anlık görüntü kimliği girin.,platform_core.shell.page_preview
 Preview lifetime must be between 30 and 3600 seconds.,Önizleme süresi 30 ile 3600 saniye arasında olmalıdır.,platform_core.shell.page_preview
 The page name is too long for a preview address.,Sayfa adı önizleme adresi için çok uzun.,platform_core.shell.page_preview
+This page uses a template. The preview cannot show it.,Bu sayfa şablon kullanıyor. Önizleme bu sayfayı gösteremez.,platform_core.shell.page_preview
 Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
 The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
 The page cursor is not valid. Open the list again.,Sayfa imleci geçerli değil. Listeyi yeniden açın.,platform_core.approvals
@@ -2373,5 +2374,10 @@ The configured public page source is not valid.,Yapılandırılan herkese açık
 "A specialist must run as the signed-in user, not a shared account.",Uzman ortak bir hesapla değil oturum açmış kullanıcıyla çalışmalıdır.,platform_core.ai
 The specialist tried to act as another user. The call was stopped.,Uzman başka bir kullanıcı olarak çalışmayı denedi. Çağrı durduruldu.,platform_core.ai
 Task {0} found no record.,{0} görevi kayıt bulamadı.,platform_core.ai
+Task {0} was stopped because its input contained a suspicious instruction.,Girdisinde şüpheli bir komut bulunduğu için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because its input was not valid.,Girdisi geçerli olmadığı için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because specialist {1} tried to act as another user.,{1} uzmanı başka bir kullanıcı gibi davranmayı denediği için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because specialist {1} prepared an invalid preview.,{1} uzmanı geçersiz bir önizleme hazırladığı için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.,Önceki bir işlemin sonucu bilinmediği için {0} görevi durduruldu. Önce bir kişi o işlemi kontrol etmelidir.,platform_core.ai
 "The DocType is not valid.","Kayıt türü geçerli değil.",
 "The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",

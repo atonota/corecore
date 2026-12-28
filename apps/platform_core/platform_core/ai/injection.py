@@ -2,6 +2,7 @@
 """Identify known instruction phrases in write tool arguments and in specialist replies."""
 
 import re
+from collections.abc import Iterator, Mapping
 
 from platform_core.ai import errors
 
@@ -67,37 +68,44 @@ def _matches(pattern, text: str) -> bool:
 	return False
 
 
-def find_suspicious(arguments: object) -> list[str]:
-	pending = [arguments]
-	matches = set()
+def walk_strings(payload: object) -> Iterator[tuple[str, bool]]:
+	"""Yield every string in the nested payload and whether it is a mapping key.
+
+	Every instruction check uses this walk, so no container type hides a text from one of them.
+	"""
+	pending = [payload]
 	while pending:
 		current = pending.pop()
-		if isinstance(current, dict):
-			pending.extend(current.values())
-		elif isinstance(current, list):
+		if isinstance(current, str):
+			yield current, False
+		elif isinstance(current, Mapping):
+			for key, entry in current.items():
+				if isinstance(key, str):
+					yield key, True
+				else:
+					pending.append(key)
+				pending.append(entry)
+		elif isinstance(current, (list, tuple, set, frozenset)):
 			pending.extend(current)
-		elif isinstance(current, str):
-			english = _normalize(current)
-			turkish = _normalize_turkish(current)
-			for pattern_id, pattern in SUSPICIOUS_PATTERNS.items():
-				text = turkish if pattern_id in TURKISH_PATTERN_IDS else english
-				if pattern_id not in matches and _matches(pattern, text):
-					matches.add(pattern_id)
+
+
+def find_suspicious(arguments: object) -> list[str]:
+	matches = set()
+	for found_text, _is_key in walk_strings(arguments):
+		english = _normalize(found_text)
+		turkish = _normalize_turkish(found_text)
+		for pattern_id, pattern in SUSPICIOUS_PATTERNS.items():
+			text = turkish if pattern_id in TURKISH_PATTERN_IDS else english
+			if pattern_id not in matches and _matches(pattern, text):
+				matches.add(pattern_id)
 	return sorted(matches)
 
 
 def find_in_reply(reply: object) -> list[str]:
 	"""Return the instruction findings of a specialist reply. The reply stays data either way."""
 	matches = set(find_suspicious(reply))
-	pending = [reply]
-	while pending and "tool_call" not in matches:
-		current = pending.pop()
-		if isinstance(current, dict):
-			if any(isinstance(key, str) and key.casefold() in TOOL_CALL_KEYS for key in current):
-				matches.add("tool_call")
-			pending.extend(current.values())
-		elif isinstance(current, (list, tuple)):
-			pending.extend(current)
+	if any(is_key and found_text.casefold() in TOOL_CALL_KEYS for found_text, is_key in walk_strings(reply)):
+		matches.add("tool_call")
 	return sorted(matches)
 
 

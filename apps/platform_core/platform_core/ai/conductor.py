@@ -130,6 +130,15 @@ UNFINISHED_LIMIT_NOTES = {
 	STOP_TIME: "Task {0} was not completed because the request reached its time limit.",
 	STOP_COST: "Task {0} was not completed because the request reached its cost limit.",
 }
+# A refused task names its real reason. A note never carries the refusal's own text, because that
+# text may hold a record name or a value.
+REFUSAL_NOTES = {
+	"suspicious_instruction": "Task {0} was stopped because its input contained a suspicious instruction.",
+	"invalid_arguments": "Task {0} was stopped because its input was not valid.",
+	"identity_changed": "Task {0} was stopped because specialist {1} tried to act as another user.",
+	"invalid_preview": "Task {0} was stopped because specialist {1} prepared an invalid preview.",
+	"unresolved_unknown": "Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.",
+}
 ANSWER_SCHEMA: dict[str, Any] = {
 	"type": "object",
 	"additionalProperties": False,
@@ -261,6 +270,8 @@ class TaskOutcome:
 	errors: list[str] = field(default_factory=list)
 	# Instruction pattern ids found in the specialist reply. The reply is kept only as data.
 	instructions_found: list[str] = field(default_factory=list)
+	# Every cost the task spent, failed calls included.
+	cost: Decimal = Decimal(0)
 
 	def public(self) -> dict[str, Any]:
 		return {
@@ -435,6 +446,11 @@ class Conductor:
 			],
 			proposals=proposals,
 			budget=budget,
+			# A missing record costs nothing, so the cost of a hidden one would show that it exists.
+			# The limit still counts it.
+			reported_cost=sum(
+				(outcome.cost for outcome in ordered if outcome.reason_code != HIDDEN_RECORD_CODE), Decimal(0)
+			),
 			stopped=stopped,
 		)
 
@@ -668,9 +684,14 @@ class Conductor:
 			return stop_code
 		outcome.attempts += 1
 		outcome.used_specialist = specialist_name
+
+		def spend(cost: Decimal) -> None:
+			outcome.cost += cost
+			budget.add_cost(cost)
+
 		try:
 			specialist_reply = self._orchestrator.delegate(
-				specialist_name, arguments, use_fallback=False, cost_sink=budget.add_cost
+				specialist_name, arguments, use_fallback=False, cost_sink=spend
 			)
 		except ToolDenied as denied:
 			outcome.errors.append(denied.code)
@@ -781,6 +802,10 @@ class Conductor:
 			return self._t("Task {0} was skipped because an earlier step failed.", language).format(
 				outcome.task_id
 			)
+		if outcome.reason_code in REFUSAL_NOTES:
+			return self._t(REFUSAL_NOTES[outcome.reason_code], language).format(
+				outcome.task_id, outcome.specialist
+			)
 		return self._t(
 			"Task {0} could not be completed because specialist {1} is not available.", language
 		).format(outcome.task_id, outcome.specialist)
@@ -819,6 +844,7 @@ class Conductor:
 		missing: list[dict[str, Any]] | None = None,
 		proposals: list[Any] | None = None,
 		budget: RequestBudget | None = None,
+		reported_cost: Decimal | None = None,
 		stopped: dict[str, Any] | None = None,
 	) -> dict[str, Any]:
 		return {
@@ -830,7 +856,7 @@ class Conductor:
 			"missing": missing or [],
 			"proposals": proposals or [],
 			"stopped": stopped,
-			"budget": budget.public() if budget is not None else None,
+			"budget": budget.public(reported_cost) if budget is not None else None,
 		}
 
 

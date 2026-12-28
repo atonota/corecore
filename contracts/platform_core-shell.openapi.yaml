@@ -502,7 +502,7 @@
       "get": {
         "operationId": "getPublicPage",
         "summary": "Read one published public page projection for the active company site",
-        "description": "CC-P618 (PUBLIC-01). Serves only the sanitized published projection of a guest-public page belonging to the active company site, matching the requested open language, from the company site's single selected source (web_page for Frappe Web Page -> Page Builder, builder_page for optional frappe/builder, or an installed public_page_providers hook). Neither Web Page nor frappe/builder requires the other application to be installed, and sources are never mixed. Draft records, out-of-window scheduled pages, private records, pages open only to signed-in users, Web Pages with a dynamic template, Builder Pages that hold template code, unselected-source records, missing translations and closed languages all return the exact same HTTP 404 response as a missing route without writing to page_cache. Secret fields, scripts and private file paths (/private/...) are excluded. Accepts guest requests.",
+        "description": "CC-P618 (PUBLIC-01). Serves only the sanitized published projection of a guest-public page belonging to the active company site, matching the requested open language, from the company site's single selected source (web_page for Frappe Web Page -> Page Builder, builder_page for optional frappe/builder, or an installed public_page_providers hook). Neither Web Page nor frappe/builder requires the other application to be installed, and sources are never mixed. Draft records, out-of-window scheduled pages, private records, pages open only to signed-in users, Web Pages with a dynamic template, Builder Pages that hold template code in their blocks, title or meta fields, unselected-source records, missing translations and closed languages all return the exact same HTTP 404 response as a missing route without writing to page_cache. Secret fields, scripts and private file paths (/private/...) are excluded. Accepts guest requests.",
         "security": [],
         "parameters": [
           {
@@ -3730,15 +3730,15 @@
           },
           "route": {
             "type": "string",
-            "description": "Public route configured on the page record."
+            "description": "Public route configured on the page record, as plain text."
           },
           "title": {
             "type": "string",
-            "description": "Display title of the previewed draft or snapshot."
+            "description": "Display title of the previewed draft or snapshot, as plain text. A title that holds template code is replaced by the record name."
           },
           "html": {
             "type": "string",
-            "description": "Sanitized draft or snapshot HTML output with secret fields excluded."
+            "description": "Sanitized draft or snapshot HTML output with secret fields excluded. When the body holds template code, this is a translated notice and never the source code."
           },
           "snapshot": {
             "type": [
@@ -3822,14 +3822,14 @@
               "string",
               "null"
             ],
-            "description": "Optional public SEO title of the published page."
+            "description": "Optional public SEO title of the published page, as plain text."
           },
           "meta_description": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Optional public SEO summary of the published page."
+            "description": "Optional public SEO summary of the published page, as plain text."
           },
           "meta_image": {
             "type": [
@@ -3841,7 +3841,7 @@
           "canonical_path": {
             "type": "string",
             "pattern": "^/(?:[A-Za-z0-9._~/-]*)$",
-            "description": "Canonical site-relative URL path of the published page."
+            "description": "Canonical site-relative URL path of the published page. It always comes from the requested route."
           }
         }
       },
@@ -3877,7 +3877,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Public display title of the published page."
+            "description": "Public display title of the published page, as plain text without markup or private file paths."
           },
           "html": {
             "type": "string",

@@ -307,7 +307,7 @@ class UnsafePreviewHookStandIn(ExternalBuilderHookStandIn):
 	"""An installed provider that returns raw HTML."""
 
 	def render_preview(self, **query):
-		return replace(super().render_preview(**query), html=UNSAFE_MARKUP)
+		return replace(super().render_preview(**query), html=UNSAFE_MARKUP, title=UNSAFE_MARKUP, route=UNSAFE_MARKUP)
 
 
 def build_unsafe_preview_provider() -> UnsafePreviewHookStandIn:
@@ -485,6 +485,9 @@ def _stand_in_modules(runtime: SimpleNamespace) -> dict[str, types.ModuleType]:
 		modules["requests"] = _make_module(
 			"requests", RequestException=OSError, Response=object, Session=object
 		)
+	else:
+		# Load it before `sys.modules` is patched. Otherwise the restore drops it and later tests load it twice.
+		importlib.import_module("requests")
 	if importlib.util.find_spec("pydantic") is None:
 
 		class StandInValidationError(ValueError):
@@ -1021,6 +1024,7 @@ class TestPublic06SignedPagePreview(unittest.TestCase):
 		self.assertIn("Visible draft", markup)
 		for forbidden in ("<script", "<svg", "onerror", "onload", "javascript:", "private/files"):
 			self.assertNotIn(forbidden, markup)
+			self.assertNotIn(forbidden, f"{preview['title']} {preview['route']}")
 
 	@requires_real_nh3
 	def test_h3_every_preview_branch_is_sanitized(self) -> None:
@@ -1051,6 +1055,35 @@ class TestPublic06SignedPagePreview(unittest.TestCase):
 				"Builder Page": "platform_core.tests.test_public_06.build_unsafe_preview_provider"
 			}
 			self._assert_sanitized(self._preview_of("Builder Page", "BP-H3"))
+
+	@requires_real_nh3
+	def test_preview_title_and_route_are_plain_text(self) -> None:
+		stored = "<img src=x onerror=alert(1)>Offer /private/files/board.pdf"
+		alpha = self.harness.alpha
+		alpha.put_record("Builder Page", "BP-TEXT", route=stored, page_title=stored, published=0, draft_blocks="")
+		alpha.put_record("Web Page", "WP-TEXT", route=stored, title=stored, published=0, main_section="<p>x</p>")
+		alpha.put_record("Builder Page", "BP-TITLE", route="t", page_title="{{ doc.title }}", published=0, draft_blocks="")
+		for doctype, name in (("Builder Page", "BP-TEXT"), ("Web Page", "WP-TEXT")):
+			preview = self._preview_of(doctype, name)
+			self.assertEqual((preview["title"], preview["route"]), ("Offer", "Offer"))
+		self.assertEqual(self._preview_of("Builder Page", "BP-TITLE")["title"], "BP-TITLE")
+
+	def test_preview_of_a_template_shows_a_notice_and_no_source(self) -> None:
+		alpha = self.harness.alpha
+		source = "<p>{{ frappe.session.user }}</p>"
+		pages = {
+			"flag": ("Web Page", {"content_type": "HTML", "main_section_html": "<p>source</p>", "dynamic_template": 1}),
+			"braces": ("Web Page", {"main_section": source}),
+			"statement": ("Web Page", {"content_type": "HTML", "main_section_html": "<p>{% set source = 1 %}</p>"}),
+			"marker": ("Web Page", {"main_section": "<!-- jinja --><p>source</p>"}),
+			"blocks": ("Builder Page", {"draft_blocks": json.dumps([{"element": "p", "innerHTML": source}])}),
+			"markup": ("Builder Page", {"draft_blocks": source}),
+		}
+		for label, (doctype, fields) in pages.items():
+			with self.subTest(case=label):
+				alpha.put_record(doctype, f"TPL-{label}", route="t", title="T", page_title="T", published=0, **fields)
+				markup = str(self._preview_of(doctype, f"TPL-{label}")["html"])
+				self.assertEqual(markup, f"<p>{self.page_preview_mod.TEMPLATE_NOTICE}</p>")
 
 	def _refusal(self, call) -> tuple[type, str, int, object]:
 		with self.assertRaises(Exception) as caught:

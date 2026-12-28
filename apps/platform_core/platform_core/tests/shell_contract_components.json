@@ -1389,15 +1389,15 @@
       },
       "route": {
         "type": "string",
-        "description": "Public route configured on the page record."
+        "description": "Public route configured on the page record, as plain text."
       },
       "title": {
         "type": "string",
-        "description": "Display title of the previewed draft or snapshot."
+        "description": "Display title of the previewed draft or snapshot, as plain text. A title that holds template code is replaced by the record name."
       },
       "html": {
         "type": "string",
-        "description": "Sanitized draft or snapshot HTML output with secret fields excluded."
+        "description": "Sanitized draft or snapshot HTML output with secret fields excluded. When the body holds template code, this is a translated notice and never the source code."
       },
       "snapshot": {
         "type": [
@@ -1481,14 +1481,14 @@
           "string",
           "null"
         ],
-        "description": "Optional public SEO title of the published page."
+        "description": "Optional public SEO title of the published page, as plain text."
       },
       "meta_description": {
         "type": [
           "string",
           "null"
         ],
-        "description": "Optional public SEO summary of the published page."
+        "description": "Optional public SEO summary of the published page, as plain text."
       },
       "meta_image": {
         "type": [
@@ -1500,7 +1500,7 @@
       "canonical_path": {
         "type": "string",
         "pattern": "^/(?:[A-Za-z0-9._~/-]*)$",
-        "description": "Canonical site-relative URL path of the published page."
+        "description": "Canonical site-relative URL path of the published page. It always comes from the requested route."
       }
     }
   },
@@ -1536,7 +1536,7 @@
       },
       "title": {
         "type": "string",
-        "description": "Public display title of the published page."
+        "description": "Public display title of the published page, as plain text without markup or private file paths."
       },
       "html": {
         "type": "string",

@@ -25,6 +25,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 APP_ROOT = Path(__file__).resolve().parents[2]
@@ -403,6 +404,33 @@ class HiddenRecordMessageTests(unittest.TestCase):
 					self.assertEqual(replies[-1]["proposals"], [])
 					self.assert_no_trace(site)
 			self.assertEqual(replies[0], replies[-1])
+
+	def test_mcp_write_gives_one_answer_for_a_forbidden_and_a_missing_record(self) -> None:
+		for preview, arguments, probe in (
+			("record_preview", "RecordArguments", PROBES[RECORD_READER]),
+			("number_preview", "NumberArguments", PROBES[NUMBER_READER]),
+		):
+			tool_replies = {}
+			for case in ("forbidden", "missing", "other_company"):
+				with self.subTest(preview=preview, case=case), CcP368TrialSite() as site:
+					site.register_declarations(_write_declaration(preview, arguments))
+					tool_replies[case] = site.mcp_call_tool(NUMBER_WRITER, probe[case])
+					self.assertEqual(tool_replies[case]["structuredContent"]["error"]["code"], "not_found")
+					self.assertEqual(site.action_logs[-1]["deny_reason"], "not_found")
+					self.assertIsNone(site.frappe.flags.error_message)
+			self.assertEqual(tool_replies["forbidden"], tool_replies["missing"])
+			self.assertEqual(tool_replies["other_company"], tool_replies["missing"])
+
+	def test_mcp_write_on_a_readable_record_still_opens_a_proposal(self) -> None:
+		with CcP368TrialSite() as site:
+			proposals = importlib.import_module("platform_core.ai.proposals")
+			opened = SimpleNamespace(name="P-1", status="pending", target_doctype=INVOICE, target_name=OWN_INVOICE)
+			site.register_declarations(_write_declaration("record_preview", "RecordArguments"))
+			with patch.object(proposals, "open_proposal", return_value=({"proposal_id": "P-1"}, opened)):
+				tool_reply = site.mcp_call_tool(NUMBER_WRITER, _record(INVOICE, OWN_INVOICE))
+			self.assertFalse(tool_reply["isError"], tool_reply)
+			self.assertEqual(tool_reply["structuredContent"], {"proposal_id": "P-1"})
+			self.assertEqual(site.action_logs[-1]["proposal"], "P-1")
 
 	def test_messages_of_a_successful_read_are_kept(self) -> None:
 		with CcP368TrialSite() as site:

@@ -39,7 +39,7 @@ import frappe
 from frappe.utils.password import get_encryption_key
 
 from platform_core.shell.http import require_session
-from platform_core.shell.public_html import sanitize_public_html
+from platform_core.shell.public_html import holds_template_code, plain_public_text, sanitize_public_html
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
 TRANSLATION_CONTEXT = "platform_core.shell.page_preview"
@@ -79,6 +79,7 @@ PREVIEW_RESPONSE_HEADERS: dict[str, str] = {
 DENIED_MESSAGE = "No permission to preview this page."
 INVALID_ADDRESS_MESSAGE = "This preview address is not valid."
 EXPIRED_ADDRESS_MESSAGE = "This preview address has expired."
+TEMPLATE_NOTICE = "This page uses a template. The preview cannot show it."
 
 PreviewSourceState = Literal["draft", "snapshot"]
 
@@ -172,6 +173,7 @@ class PagePreviewContent:
 	html: str
 	source_state: PreviewSourceState
 	published: bool
+	is_template: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -509,6 +511,7 @@ class FrappePagePreviewProvider:
 			html=rendered_html,
 			source_state="draft",
 			published=published,
+			is_template=bool(safe_page.get("dynamic_template")),
 		)
 
 
@@ -649,13 +652,18 @@ class PagePreviewService:
 			snapshot_doc=snapshot_doc,
 		)
 		apply_preview_no_store_headers()
+		markup = rendered.html
+		if rendered.is_template or holds_template_code(markup):
+			# The body is source code, and only the site's renderer may run it.
+			markup = f"<p>{html.escape(frappe._(TEMPLATE_NOTICE, context=TRANSLATION_CONTEXT))}</p>"
+		title = "" if holds_template_code(rendered.title) else plain_public_text(rendered.title)
 		return PagePreview(
 			doctype=cleaned_doctype,
 			name=cleaned_name,
-			route=rendered.route,
-			title=rendered.title,
+			route=plain_public_text(rendered.route),
+			title=title or plain_public_text(cleaned_name),
 			# The only way out for every provider branch, hooked providers included.
-			html=sanitize_public_html(rendered.html),
+			html=sanitize_public_html(markup),
 			snapshot=cleaned_snapshot,
 			source_state=rendered.source_state,
 			published=rendered.published,

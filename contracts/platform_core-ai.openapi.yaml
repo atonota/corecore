@@ -879,7 +879,7 @@ components:
               properties:
                 steps: {type: integer, minimum: 0, description: Specialist calls that started.}
                 seconds: {type: number}
-                cost: {type: string, description: Sum of the reported specialist costs as decimal text.}
+                cost: {type: string, description: "Sum of the reported specialist costs as decimal text. The cost of a task that ended with `not_found` still counts for the limit but is left out here, because a missing record costs nothing."}
     AgentToken:
       type: object
       required: [token, expires_in, max_calls, audience]

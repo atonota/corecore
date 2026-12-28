@@ -28,11 +28,13 @@ import frappe
 from platform_core.locale_chain import DEFAULT_LANGUAGE_TAG, OPEN_LANGUAGES, parse_language_tag
 from platform_core.shell.http import no_store, require_session
 from platform_core.shell.public_html import (
-	has_script_scheme,
-	points_to_private_file,
+	holds_template_code,
+	is_safe_named_value,
+	plain_public_text,
 	sanitize_public_html,
 	sanitize_public_text,
 	sanitize_public_url,
+	snake_name,
 )
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
@@ -70,7 +72,6 @@ PROJECTED_RECORD_FIELDS = frozenset({
 	"name", "route", "language", "locale", "title", "page_title", "content_type", "dynamic_template", "page_blocks",
 	"main_section", "main_section_html", "main_section_md", "blocks", "meta_title", "meta_description", "meta_image",
 })
-JINJA_MARKERS = ("{{", "{%", "{#")
 
 MAX_ROUTE_LENGTH = 255
 MAX_BLOCK_ID_LENGTH = 140
@@ -135,6 +136,11 @@ def strip_secret_document_fields(raw_fields: Mapping[str, object], meta: object 
 	}
 
 
+def _is_url_property(prop_name: str) -> bool:
+	name = snake_name(prop_name)
+	return name.endswith(URL_PROPERTY_SUFFIXES) or name in URL_PROPERTY_NAMES
+
+
 def sanitize_block_properties(raw_properties: Mapping[str, object]) -> dict[str, PublicScalar]:
 	"""Project only safe public scalar block properties, omitting secrets, handlers and private URLs."""
 	projected: dict[str, PublicScalar] = {}
@@ -144,16 +150,16 @@ def sanitize_block_properties(raw_properties: Mapping[str, object]) -> dict[str,
 		lowered_name = prop_name.lower()
 		if lowered_name.startswith("on") or lowered_name in {"script", "style", "raw_script"}:
 			continue
-		if is_secret_public_field(prop_name):
+		if is_secret_public_field(prop_name) or is_secret_public_field(snake_name(prop_name)):
 			continue
 		if prop_entry is None or isinstance(prop_entry, bool | int):
 			projected[prop_name] = prop_entry
 		elif isinstance(prop_entry, float) and math.isfinite(prop_entry):
 			projected[prop_name] = prop_entry
 		elif isinstance(prop_entry, str):
-			if has_script_scheme(prop_entry) or points_to_private_file(prop_entry):
+			if not is_safe_named_value(prop_name, prop_entry):
 				continue
-			if lowered_name.endswith(URL_PROPERTY_SUFFIXES) or lowered_name in URL_PROPERTY_NAMES:
+			if _is_url_property(prop_name):
 				safe_target = sanitize_public_url(prop_entry)
 				if safe_target is not None:
 					projected[prop_name] = safe_target
@@ -616,14 +622,15 @@ def _is_template_page(record: Mapping[str, object]) -> bool:
 
 
 def _is_builder_template_page(record: Mapping[str, object]) -> bool:
-	"""Return True when `Builder Page` blocks hold Jinja. Builder renders all page content with Jinja."""
+	"""Return True when a `Builder Page` holds Jinja in its blocks, title or meta fields."""
 	blocks = str(record.get("blocks") or "")
 	try:
 		# A JSON escape such as \u007b must not hide a marker.
 		blocks = json.dumps(json.loads(blocks))
 	except ValueError:
 		pass
-	return any(marker in blocks for marker in JINJA_MARKERS)
+	texts = (record.get(name) for name in ("title", "page_title", "meta_title", "meta_description"))
+	return any(holds_template_code(text) for text in (blocks, *texts) if isinstance(text, str))
 
 
 def _compile_web_page_builder_blocks(raw_rows: object) -> tuple[tuple[PublicPageBlock, ...], str]:
@@ -655,8 +662,7 @@ def _compile_web_page_builder_blocks(raw_rows: object) -> tuple[tuple[PublicPage
 			for prop_key, prop_text in clean_props.items()
 			if isinstance(prop_text, str)
 			and prop_text.strip()
-			and not prop_key.lower().endswith(URL_PROPERTY_SUFFIXES)
-			and prop_key.lower() not in URL_PROPERTY_NAMES
+			and not _is_url_property(prop_key)
 		]
 		html_sections.append(f'<section data-block="{html.escape(kind)}">{"".join(text_parts)}</section>')
 	return tuple(projected_blocks), sanitize_public_html("".join(html_sections))
@@ -743,7 +749,14 @@ class FrappePublicPageProvider:
 			hooked_page = hooked.resolve_page(
 				route=route, requested_tag=requested_tag, requested_language=requested_language, site_gateway=site_gateway
 			)
-			return self._sanitize_hooked_page(hooked_page) if hooked_page is not None else None
+			if hooked_page is None:
+				return None
+			hooked_blocks = tuple(
+				replace(block, values=sanitize_block_properties(block.values)) for block in hooked_page.blocks
+			)
+			return self._publish(
+				replace(hooked_page, blocks=hooked_blocks), source_key=source_key, route=route, language=requested_language
+			)
 		if source_key not in {WEB_PAGE_SOURCE, BUILDER_PAGE_SOURCE}:
 			return None
 		doctype = self.doctype_for_source(source_key)
@@ -777,14 +790,28 @@ class FrappePublicPageProvider:
 		is_template = _is_builder_template_page if source_key == BUILDER_PAGE_SOURCE else _is_template_page
 		if is_template(localized):
 			return None
-		return self._project_record(localized, source_key=source_key, route=route, language=requested_language)
+		projected = self._project_record(localized, source_key=source_key, route=route, language=requested_language)
+		return self._publish(projected, source_key=source_key, route=route, language=requested_language)
 
 	@staticmethod
-	def _sanitize_hooked_page(page: PublicPage) -> PublicPage:
-		return replace(
-			page,
+	def _publish(page: PublicPage, *, source_key: str, route: str, language: str) -> PublicPage:
+		"""Clean one page on its way out. Every source ends here, and the address comes from the request."""
+		return PublicPage(
+			source=source_key,
+			route=route,
+			language=language,
+			title=plain_public_text(page.title) or route,
 			html=sanitize_public_html(page.html),
-			blocks=tuple(replace(block, values=sanitize_block_properties(block.values)) for block in page.blocks),
+			blocks=tuple(
+				PublicPageBlock(_clean_block_identifier(block.block_id, index), _clean_block_kind(block.kind), block.values)
+				for index, block in enumerate(page.blocks, start=1)
+			),
+			seo=PublicPageSeo(
+				meta_title=plain_public_text(page.seo.meta_title) or None,
+				meta_description=plain_public_text(page.seo.meta_description) or None,
+				meta_image=sanitize_public_url(page.seo.meta_image),
+				canonical_path="/" if route == "index" else f"/{route}",
+			),
 		)
 
 	@staticmethod

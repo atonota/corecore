@@ -176,14 +176,15 @@ class RequestBudget:
 	def _elapsed(self) -> float:
 		return max(0.0, self._clock() - self._started_at)
 
-	def public(self) -> dict[str, Any]:
+	def public(self, reported_cost: Decimal | None = None) -> dict[str, Any]:
+		"""Return the limits and the usage. `reported_cost` replaces the counted cost for the user."""
 		with self._lock:
 			return {
 				"limits": self.limits.public(),
 				"used": {
 					"steps": self._steps,
 					"seconds": round(self._elapsed(), 3),
-					"cost": format(self._cost, "f"),
+					"cost": format(self._cost if reported_cost is None else reported_cost, "f"),
 				},
 			}
 

@@ -70,6 +70,7 @@ class CostReportingSpecialists:
 		self.seconds: dict[str, float] = {}
 		self.cut_off_writes: set[str] = set()
 		self.extra: dict[str, dict[str, object]] = {}
+		self.refusal: Exception | None = None
 
 	def _read(self, name: str, item_code: str, reading: str) -> dict[str, object]:
 		self.calls.append(name)
@@ -93,6 +94,8 @@ class CostReportingSpecialists:
 		"""Stand-in for `platform_core.ai.proposals.open_proposal`."""
 		self.calls.append(tool.name)
 		self.clock.now += self.seconds.get(tool.name, 0.0)
+		if self.refusal is not None:
+			raise self.refusal
 		if tool.name in self.cut_off_writes:
 			raise TimeoutError("the write was cut off before its result came back")
 		return {"proposal_id": f"proposal-{tool.name}", "preview": dict(validated_arguments)}, None
@@ -266,14 +269,38 @@ class SpentCostTests(unittest.TestCase):
 			self.assertEqual(reply["budget"]["used"]["cost"], "0.20")
 			self.assertEqual(reply["stopped"]["reason_code"], "cost_limit")
 
+	def _refuse_stock_as_hidden(self, site: CcP365TrialSite) -> None:
+		site.paid.cost = {STOCK: "0.200", PRICE: "0.05"}
+		site.paid.extra = {STOCK: {"company": "Hidden Company"}}
+		site.frappe.has_permission = lambda *_args, **_kwargs: False
+
 	def test_reply_refused_as_a_hidden_record_counts_its_cost(self) -> None:
 		with CcP365TrialSite() as site:
-			site.paid.cost = {STOCK: "0.20"}
-			site.paid.extra = {STOCK: {"company": "Hidden Company"}}
-			site.frappe.has_permission = lambda *_args, **_kwargs: False
-			reply = self._ask_stock(site)
+			site.conf[LIMITS_KEY] = {"max_cost": "0.20"}
+			self._refuse_stock_as_hidden(site)
+			site.model.plan = {
+				"language": "en",
+				"mode": "delegate",
+				"tasks": [_task("stock", STOCK), _task("price", PRICE)],
+			}
+			reply = site.ask("Stock and price of ITEM-365?")
 			self.assertEqual(reply["missing"][0]["reason_code"], "not_found")
-			self.assertEqual(reply["budget"]["used"]["cost"], "0.20")
+			self.assertEqual(site.paid.calls, [STOCK], "the spent cost leaves nothing for the next call")
+			self.assertEqual(reply["stopped"]["reason_code"], "cost_limit")
+
+	def test_reported_usage_does_not_tell_a_hidden_record_from_a_missing_one(self) -> None:
+		with CcP365TrialSite() as site:
+			self._refuse_stock_as_hidden(site)
+			self.assertEqual(self._ask_stock(site)["budget"]["used"]["cost"], "0")
+		with CcP365TrialSite() as site:
+			self._refuse_stock_as_hidden(site)
+			site.model.plan = {
+				"language": "en",
+				"mode": "delegate",
+				"tasks": [_task("stock", STOCK), _task("price", PRICE)],
+			}
+			reply = site.ask("Stock and price of ITEM-365?")
+			self.assertEqual(reply["budget"]["used"]["cost"], "0.05")
 
 	def test_cost_above_the_specialist_limit_is_counted_once_per_call(self) -> None:
 		with CcP365TrialSite() as site:
@@ -290,6 +317,30 @@ class SpentCostTests(unittest.TestCase):
 				reply = self._ask_stock(site)
 				self.assertEqual(reply["missing"][0]["reason_code"], "invalid_specialist_output")
 				self.assertEqual(reply["budget"]["used"]["cost"], "0")
+
+
+class RefusalNoteTests(unittest.TestCase):
+	"""The note of a refused task gives the real reason and no record data."""
+
+	def test_each_refusal_code_has_its_own_note(self) -> None:
+		notes = {
+			"suspicious_instruction": "Task {0} was stopped because its input contained a suspicious instruction.",
+			"invalid_arguments": "Task {0} was stopped because its input was not valid.",
+			"identity_changed": "Task {0} was stopped because specialist {1} tried to act as another user.",
+			"invalid_preview": "Task {0} was stopped because specialist {1} prepared an invalid preview.",
+			"unresolved_unknown": "Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.",
+		}
+		for code, note in notes.items():
+			with self.subTest(code=code), CcP365TrialSite() as site:
+				errors = importlib.import_module("platform_core.ai.errors")
+				site.paid.refusal = errors.ToolDenied(code, "Secret Record 42")
+				site.model.plan = {"language": "en", "mode": "delegate", "tasks": [_task("order", ORDER)]}
+				missing = site.ask("Order ITEM-365.")["missing"][0]
+				self.assertEqual(missing["reason_code"], code)
+				self.assertEqual(missing["message"], note.format("order", ORDER))
+				turkish = site.turkish_catalog.get((note, "platform_core.ai"), note)
+				self.assertNotEqual(turkish, note)
+				self.assertEqual("{1}" in turkish, "{1}" in note)
 
 
 class LimitNoteTests(unittest.TestCase):
