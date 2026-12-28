@@ -25,6 +25,7 @@ import time
 import frappe
 
 from platform_core.identity import helpers, site_settings
+from platform_core.session_storage import stored_sid
 
 CACHE_SECONDS = 60
 UNREACHABLE_GRACE_SECONDS = 300
@@ -81,11 +82,11 @@ def remember_sign_in(sid: str) -> None:
 
 
 def _state_key(sid: str) -> str:
-	return f"{STATE_PREFIX}:{sid}"
+	return f"{STATE_PREFIX}:{stored_sid(sid)}"
 
 
 def _token_key(sid: str) -> str:
-	return f"{TOKEN_PREFIX}:{sid}"
+	return f"{TOKEN_PREFIX}:{stored_sid(sid)}"
 
 
 def save_state(sid: str, checked_at: int, ok_at: int) -> None:
@@ -103,9 +104,10 @@ def load_state(sid: str) -> dict | None:
 	return state
 
 
-def forget(sid: str) -> None:
-	frappe.cache.delete_value(_state_key(sid))
-	frappe.cache.delete_value(_token_key(sid))
+def forget(sid: str, *, stored: bool = False) -> None:
+	key = sid if stored else stored_sid(sid)
+	frappe.cache.delete_value(f"{STATE_PREFIX}:{key}")
+	frappe.cache.delete_value(f"{TOKEN_PREFIX}:{key}")
 
 
 def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:

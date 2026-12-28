@@ -26,3 +26,4 @@
 !deploy/images/tenant-egress.py
 !deploy/images/tenant-egress-proxy.py
 !deploy/images/tenant-fonts.conf
+!deploy/images/tenant-requirements.lock.txt

@@ -199,6 +199,11 @@ def _charge_turn(params: dict) -> str | None:
 	return "turn_call_limit" if count > TURN_MAX_CALLS else None
 
 
+def _is_specialist(tool: Any) -> bool:
+	profile = getattr(tool, "specialist", None)
+	return getattr(profile, "connection_type", None) in ("in_process", "mcp", "http")
+
+
 def call_tool(params: dict) -> dict:
 	"""Run the tool. Every result and every denial is written to an "AI Action Log" record."""
 	started = time.monotonic()
@@ -238,6 +243,10 @@ def call_tool(params: dict) -> dict:
 	context.update(_target(raw if isinstance(raw, dict) else {}))
 
 	try:
+		if _is_specialist(tool):
+			inactive = registry.tool_inactive_status(tool)
+			if inactive is not None:
+				raise ToolDenied(inactive[0], inactive[1])
 		if not tool.visible():
 			raise ToolDenied(
 				"role_required", _("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name)
@@ -277,7 +286,11 @@ def call_tool(params: dict) -> dict:
 			)
 			return _success(preview, page)
 
-		tool_output = tool.handler(**arguments)
+		tool_output = (
+			registry.run_read_specialist(tool, arguments)
+			if _is_specialist(tool)
+			else tool.handler(**arguments)
+		)
 		# A read tool cannot leave a permanent write. If it wrote, it is rolled back here.
 		frappe.db.rollback()
 		access.record("call", decision="allowed", **context)

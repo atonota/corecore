@@ -5,6 +5,8 @@ import hashlib
 import frappe
 import frappe.sessions
 
+from platform_core.session_storage import stored_sid
+
 # The lock only guards token creation, which is one Redis and one database write.
 LOCK_TIMEOUT_SECONDS = 10
 LOCK_WAIT_SECONDS = 5
@@ -17,9 +19,10 @@ def _lock_name(sid: str) -> str:
 
 def _stored_token(sid: str) -> str | None:
 	"""Reads the token from the shared session record, not from the copy this request loaded."""
+	sid = stored_sid(sid)
 	frappe.local.cache.get(frappe.cache.make_key("session"), {}).pop(sid, None)
 	record = frappe.cache.hget("session", sid)
-	return ((record or {}).get("data") or {}).get("csrf_token")
+	return (record or {}).get("data", record or {}).get("csrf_token")
 
 
 def session_csrf_token() -> str:
