@@ -90,6 +90,9 @@ class SourceCheck(ast.NodeVisitor):
             self.reached.add(target)
         if any(matches(name, p) for p in self.policy["forbidden_imports"]):
             self.error(node, "PROVIDER", f"Provider library is forbidden: {name}")
+        for source, blocked in self.policy.get("separated_imports", {}).items():
+            if matches(self.module, source) and any(matches(name, b) for b in blocked):
+                self.error(node, "SEPARATED", f"{self.module} must not depend on {name}")
         scoped = self.policy.get("scoped_imports", {}).get(self.module)
         if scoped is not None:
             if not target:

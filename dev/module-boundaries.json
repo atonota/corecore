@@ -163,6 +163,16 @@
     "cohere",
     "ollama"
   ],
+  "separated_imports": {
+    "platform_core.api.auth": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.identity_provider": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.keycloak_session": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.oidc_endpoints": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.session_policy": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.sign_in": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.sign_out": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.site_settings": ["platform_core.identity.console", "platform_core.api.identity_console"]
+  },
   "scoped_imports": {
     "platform_core.api.app_modules": [
       "platform_core.ai.registry.app_tool_references",

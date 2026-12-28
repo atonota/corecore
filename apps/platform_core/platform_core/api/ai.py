@@ -12,7 +12,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, oauth, proposals, retention, revert
+from platform_core.ai import access, agent_token, conductor, oauth, proposals, retention, revert
 from platform_core.ai import mcp as mcp_endpoint
 from platform_core.identity import step_up
 
@@ -75,6 +75,14 @@ def approve_proposal(proposal_id: str, digest: str) -> dict:
 def reject_proposal(proposal_id: str) -> dict:
 	"""Reject a pending proposal."""
 	return proposals.reject(proposal_id)
+
+
+# Checked in `conductor.ask`: `access.require_human`. Each specialist call checks its own roles and switch.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=30, seconds=60, user_based=True)
+def ask_conductor(message: str, history: list | str | None = None) -> dict:
+	"""Send one message to the conductor, the single assistant that splits work across specialists."""
+	return conductor.ask(message, history)
 
 
 # Checked in `proposals._own`: the proposal must belong to the session user.

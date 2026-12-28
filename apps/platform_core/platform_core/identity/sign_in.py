@@ -23,7 +23,7 @@ from frappe.translate import get_all_languages
 from frappe.utils import get_url
 
 from platform_core.identity import (
-	console,
+	console_address,
 	helpers,
 	identity_provider,
 	keycloak_session,
@@ -154,7 +154,7 @@ def build_login_url(
 			acr_values=acr_values,
 			max_age=max_age,
 			extra=extra,
-			extra_scopes=console.sign_in_scopes(),
+			extra_scopes=console_address.sign_in_scopes(),
 		),
 		"brand_name": settings.brand_name,
 		"label": _("Sign in with {0}", context="platform_core.identity").format(settings.brand_name),
