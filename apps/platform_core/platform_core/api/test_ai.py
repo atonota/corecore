@@ -207,7 +207,7 @@ class TestAiEndpoints(AiTestCase):
 			self.login(USER_B), "POST", "ask_conductor", body={"message": f"Show record {name}."}
 		)
 
-		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+		self.assertEqual(response.status_code, 200)
 		self.assertNotIn("Private to A", response.get_data(as_text=True))
 
 	# --- resolve_proposal ---
