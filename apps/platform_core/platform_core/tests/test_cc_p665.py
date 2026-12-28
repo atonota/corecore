@@ -122,8 +122,8 @@ class TransactionCase(cc.WebhookCase):
 		self.created = self.subscribe(url="https://hooks.cc-p665.example.invalid/events", event=EVENT)
 		self.frappe.db.commit()
 
-	def _patch(self, target, name, value):
-		patcher = patch.object(target, name, value)
+	def _patch(self, target, name, replacement):
+		patcher = patch.object(target, name, replacement)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
