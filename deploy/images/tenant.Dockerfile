@@ -35,13 +35,27 @@ COPY --chown=1000:0 apps/platform_core /home/frappe/frappe-bench/apps/platform_c
 COPY --chown=1000:0 apps/tr_localization /home/frappe/frappe-bench/apps/tr_localization
 COPY --chown=1000:0 contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml /home/frappe/frappe-bench/contracts/
 COPY --chown=1000:0 contracts/platform_core-model-gateway.openapi.yaml /home/frappe/frappe-bench/apps/platform_core/contracts/
+# Helpdesk v16.4.0 and Telephony (CC-P385, docs/decisions/0048-helpdesk-telephony-trial.md): separate apps
+# from their own repositories at pinned commits. AGPL-3.0; their code is not changed or copied into our apps.
+# Helpdesk requires Frappe >=16.68,<17 and Telephony. The image carries the code; only the trial site installs it.
+ARG HELPDESK_TAG=v16.4.0
+ARG HELPDESK_COMMIT=251c77ee432d943c5bba371a517c7b3c858e8346
+ARG TELEPHONY_COMMIT=ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896
+RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpdesk.git apps/helpdesk \
+    && test "$(git -C apps/helpdesk rev-parse HEAD)" = "$HELPDESK_COMMIT" \
+    && git init -q apps/telephony \
+    && git -C apps/telephony fetch -q --depth 1 https://github.com/frappe/telephony.git "$TELEPHONY_COMMIT" \
+    && git -C apps/telephony checkout -q FETCH_HEAD \
+    && test "$(git -C apps/telephony rev-parse HEAD)" = "$TELEPHONY_COMMIT" \
+    && (cd apps/helpdesk && yarn install --frozen-lockfile)
 COPY deploy/images/tenant-requirements.lock.txt /tmp/tenant-requirements.lock.txt
 RUN uv pip install --python env/bin/python --require-hashes -r /tmp/tenant-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
+    && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk \
     && uv pip install --python env/bin/python --no-deps /tmp/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /tmp/atonota_login \
     && uv pip check --python env/bin/python \
     && rm -rf /tmp/oidc_verify /tmp/atonota_login \
-    && printf '\ntr_localization\nplatform_core\n' >> sites/apps.txt \
-    && bench build --apps platform_core,tr_localization
+    && printf '\ntr_localization\nplatform_core\ntelephony\nhelpdesk\n' >> sites/apps.txt \
+    && bench build --apps platform_core,tr_localization,telephony,helpdesk
