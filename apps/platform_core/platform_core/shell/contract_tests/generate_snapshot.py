@@ -34,6 +34,11 @@ PROJECTION_COMPONENTS = (
 	"WallClockRecalculation",
 	"PagePreviewLink",
 	"PagePreview",
+	"PublicPageBlock",
+	"PublicPageSeo",
+	"PublicPage",
+	"PublicPageNotFound",
+	"PublicPageSourceConfig",
 )
 
 

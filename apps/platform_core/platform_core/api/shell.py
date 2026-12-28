@@ -16,7 +16,14 @@ from platform_core.shell.page_preview import (
 	apply_preview_no_store_headers,
 	default_page_preview_service,
 )
-from platform_core.shell.request_policy import BootstrapQuery, validate_query
+from platform_core.shell.public_page import (
+	DENIED_SOURCE_MESSAGE,
+	TRANSLATION_CONTEXT as PUBLIC_PAGE_TRANSLATION_CONTEXT,
+	apply_public_page_headers,
+	default_public_page_service,
+	not_found_payload,
+)
+from platform_core.shell.request_policy import BootstrapQuery, PublicPageQuery, validate_query
 
 
 # No record selector is accepted. Identity comes from the session cookie, and
@@ -85,3 +92,33 @@ def open_page_preview(token: object = None) -> dict[str, object]:
 			frappe.PermissionError,
 		)
 	return preview.to_dict()
+
+
+# Public pages project only sanitized published fields of the site's single selected source.
+# Draft, private, scheduled, wrong-language and closed-language pages return a uniform 404.
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=240, seconds=60, methods=["GET"])
+def get_public_page(route: object = "", language: object = None) -> dict[str, object]:
+	"""Read one published public page projection for the active company site and open language."""
+	validate_query(PublicPageQuery)
+	published_page = default_public_page_service().find_published_page(route=route, language=language)
+	if published_page is None:
+		return not_found_payload()
+	apply_public_page_headers()
+	return published_page.to_dict()
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_public_page_source() -> dict[str, object]:
+	"""Read the active public page publication source configuration as an authorized company member."""
+	user = require_session()
+	validate_query(BootstrapQuery)
+	source_config = default_public_page_service().read_source_config()
+	if frappe.db.exists("DocType", source_config.selected_doctype):
+		if not frappe.has_permission(source_config.selected_doctype, "read", user=user):
+			frappe.throw(
+				frappe._(DENIED_SOURCE_MESSAGE, context=PUBLIC_PAGE_TRANSLATION_CONTEXT),
+				frappe.PermissionError,
+			)
+	return source_config.to_dict()

@@ -338,6 +338,9 @@ website_user_allowed_methods = [
 	# CC-P623 (PUBLIC-06): signed time-limited draft and snapshot page previews isolated from live pages.
 	"platform_core.api.shell.create_page_preview_link",
 	"platform_core.api.shell.open_page_preview",
+	# CC-P618 (PUBLIC-01): public published page projection and authenticated source summary.
+	"platform_core.api.shell.get_public_page",
+	"platform_core.api.shell.get_public_page_source",
 	"platform_core.activity_feed.list_events",
 	"platform_core.api.access.create_record_link",
 	"platform_core.api.access.open_record_link",
@@ -523,6 +526,8 @@ ai_tools = [
 	"platform_core.access.ai_tools.declare",
 	# CC-P623 (PUBLIC-06): read tool issuing signed time-limited draft page preview links.
 	"platform_core.shell.ai_tools.declare",
+	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
+	"platform_core.shell.public_page_ai_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.

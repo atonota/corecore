@@ -2359,3 +2359,8 @@ Enter a valid snapshot identifier.,Geçerli bir anlık görüntü kimliği girin
 Preview lifetime must be between 30 and 3600 seconds.,Önizleme süresi 30 ile 3600 saniye arasında olmalıdır.,platform_core.shell.page_preview
 Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
 The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
+Page not found.,Sayfa bulunamadı.,platform_core.shell.public_page
+No permission to read public page publication settings.,Herkese açık sayfa yayın ayarlarını okuma izniniz yok.,platform_core.shell.public_page
+Enter a valid public page route.,Geçerli bir herkese açık sayfa yolu girin.,platform_core.shell.public_page
+Enter a valid language tag.,Geçerli bir dil etiketi girin.,platform_core.shell.public_page
+The configured public page source is not valid.,Yapılandırılan herkese açık sayfa kaynağı geçerli değil.,platform_core.shell.public_page
