@@ -18,11 +18,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from platform_core.shell.public_page import (
-	MAX_ROUTE_LENGTH,
-	get_public_page as read_published_public_page,
-	get_public_page_source as read_site_public_page_source,
-)
+from platform_core.shell.public_page import MAX_ROUTE_LENGTH
+from platform_core.shell.public_page import get_public_page as read_published_public_page
+from platform_core.shell.public_page import get_public_page_source as read_site_public_page_source
 
 PATH = "platform_core.shell.public_page_ai_tools."
 

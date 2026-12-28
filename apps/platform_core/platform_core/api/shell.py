@@ -18,11 +18,11 @@ from platform_core.shell.page_preview import (
 )
 from platform_core.shell.public_page import (
 	DENIED_SOURCE_MESSAGE,
-	TRANSLATION_CONTEXT as PUBLIC_PAGE_TRANSLATION_CONTEXT,
 	apply_public_page_headers,
 	default_public_page_service,
 	not_found_payload,
 )
+from platform_core.shell.public_page import TRANSLATION_CONTEXT as PUBLIC_PAGE_TRANSLATION_CONTEXT
 from platform_core.shell.request_policy import BootstrapQuery, PublicPageQuery, validate_query
 
 

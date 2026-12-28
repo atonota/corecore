@@ -23,8 +23,8 @@ from pydantic import BaseModel, ValidationError
 from platform_core.model_gateway.api import require_enabled
 
 from . import injection, instruction_guard, policy, risk, schema_check
-from .specialist_access import SpecialistAccessGuard, is_shared_account
 from .errors import CONTEXT, ToolDenied
+from .specialist_access import SpecialistAccessGuard, is_shared_account
 from .tools import results
 
 if TYPE_CHECKING:

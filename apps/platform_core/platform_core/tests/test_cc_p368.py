@@ -277,7 +277,9 @@ class SharedSpecialistAccessTests(unittest.TestCase):
 			with self.subTest(specialist=specialist, entry="conductor"):
 				replies = []
 				for case in ("forbidden", "missing"):
-					with CcP368TrialSite() as site:
+					# The reply reports the measured time (CC-P365). A fixed clock keeps the two replies comparable.
+					clock = "platform_core.ai.conductor_budget.monotonic"
+					with CcP368TrialSite() as site, patch(clock, lambda: 0.0):
 						site.plan_one(specialist, probe[case])
 						replies.append(site.ask("Show me that record."))
 				forbidden_reply, missing_reply = replies
