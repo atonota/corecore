@@ -14,7 +14,7 @@ import frappe
 import requests
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import console, keycloak_session, provider_setup, step_up
+from platform_core.identity import console, console_address, keycloak_session, provider_setup, step_up
 from platform_core.identity.tests import helpers as h
 from platform_core.session_storage import stored_sid
 
@@ -508,7 +508,7 @@ class TestIdentityConsoleClosed(ConsoleCase):
 				self.subTest(console_url),
 				patch.dict(frappe.local.conf, {"identity_console_url": console_url}),
 			):
-				self.assertIsNone(console.service_url())
+				self.assertIsNone(console_address.service_url())
 
 
 class TestIdentityConsoleOtherProvider(ConsoleCase):
@@ -519,4 +519,4 @@ class TestIdentityConsoleOtherProvider(ConsoleCase):
 				self.assertEqual(self.get("list_organizations").status_code, 503)
 		self.assertEqual((self.service.calls, self.keycloak.grants), ([], 0))
 		with patch.object(console.site_settings, "other_issuer", return_value="https://login.other.test"):
-			self.assertEqual(console.sign_in_scopes(), ())
+			self.assertEqual(console_address.sign_in_scopes(), ())

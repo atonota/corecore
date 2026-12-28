@@ -114,9 +114,11 @@ override_whitelisted_methods = {
 # The access rule engine switches off Auto Email Reports on governed data in the same two hooks.
 # The AI access layer turns off Frappe's built-in MCP endpoint.
 # CC-55: a module that does not support this core version is refused before the install writes.
+# CC-P406: a module that does not support this SDK version is refused right after the core check.
 # CC-67: a module name or version that is not on the organisation's approved list is refused there too.
 before_app_install = [
 	"platform_core.shell.core_compatibility.refuse_incompatible_install",
+	"platform_core.sdk.compatibility.refuse_incompatible_sdk",
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
@@ -244,6 +246,8 @@ ai_write_closed_doctypes = [
 	# CC-P241: subscriptions and undelivered notifications change only through the webhook endpoints and jobs.
 	"PLT Event Subscription",
 	"PLT Undelivered Event",
+	# CC-P419: module payments change only through platform_core.sdk.payments and its provider.
+	"PLT Module Payment",
 	# CC-P362: browser web push subscriptions change only through the web_push endpoints and delivery pruning.
 	"PLT Web Push Subscription",
 	# CC-P325: age classifications and verified guardian consents change only through parental_consent.
@@ -430,6 +434,8 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.mcp",
 	"platform_core.api.ai.mcp_resource_metadata",
 	"platform_core.api.ai.issue_agent_token",
+	# CC-P364: the end user talks to the conductor, the single AI assistant.
+	"platform_core.api.ai.ask_conductor",
 	"platform_core.api.ai.list_proposals",
 	"platform_core.api.ai.list_second_approvals",
 	"platform_core.api.ai.get_proposal",

@@ -12,6 +12,7 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 | `identity_provider.py` | Kimlik sağlayıcısının arayüzü (CC-198). Giriş yalnız doğrulanmış kimlik nesnesiyle oturum açar. Kimlik bu sitenin sağlayıcısından gelmelidir. |
 | `oidc_endpoints.py` | Giriş sağlayıcısının adreslerini verir. Varsayılan sağlayıcı idpass'tir. Başka OIDC sağlayıcısı ayarla seçilir (karar 0046). |
 | `console.py` | Panelin Kimlik bölümü için idpass'e soru sorar. Kişinin kendi kısa ömürlü belirtecini kullanır (karar 0046). |
+| `console_address.py` | Kimlik bölümünün adresini ve giriş kapsamını verir. Giriş yalnız bu dosyayı okur, `console.py` dosyasını okumaz (karar 0047). |
 | `sign_in.py` | Kendi dönüş ucu: giriş adresi, tarayıcı çerezi, PKCE, `nonce`, kullanıcı eşleme. |
 | `sign_out.py` | Çıkış ve Keycloak arka kanal çıkışı. Tekrar koruması vardır. |
 | `service_token.py` | `auth_hooks` kancası. Servis belirtecini `oidc_verify` ile doğrular. |
