@@ -105,8 +105,9 @@ def print_report(report: dict) -> None:
     print(f"Site: {report['site']}")
     print(f"Apps on disk: {', '.join(report['on_disk']) or '-'}")
     print(f"Apps installed on the site: {', '.join(report['installed']) or '-'}")
-    for app, result in report["sections"].items():
-        print(f"{app} sections: {len(result['expected']) - len(result['missing'])}/{len(result['expected'])}")
+    for app, app_sections in report["sections"].items():
+        total = len(app_sections["expected"])
+        print(f"{app} sections: {total - len(app_sections['missing'])}/{total}")
     print(f"Session as {report['session']['user']}: {'ok' if report['session']['ok'] else 'refused'}")
     for problem in report["problems"]:
         print(f"Problem: {problem}")
