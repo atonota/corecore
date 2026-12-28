@@ -91,7 +91,7 @@ class TestSetup(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 403)
 
 		admin = h.new_client()
-		admin.set_cookie("sid", self.sid)
+		admin.set_cookie("sid", self.sid, domain=frappe.local.site)
 		response = h.request(admin.post, endpoint, headers=h.csrf_headers(admin))
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assertEqual(response.json["message"]["social_login_key"], "keycloak")
