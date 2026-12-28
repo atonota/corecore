@@ -12,6 +12,27 @@ sdk_modules = [{"name": "notes", "version": "1.0.0", "actions": ["list"]}]
 
 Site yapılandırmasındaki `sdk_enabled_apps` listesine uygulamanın teknik adı eklenir. Her istekte sunucu `Registry.current()` ile yalnız o site için kayıtları toplar. `catalog()` kurulu ve açık modülleri sıralar. Sürüm üç sayıyla yazılır. Sürümsüz ve tekrarlı kayıtlar reddedilir. `resolve("demo.notes", "list", permitted)` çağrısına kullanıcının yetkisini sınayan bir sunucu fonksiyonu verilir. Dönen değer yalnızca işlem tanımıdır. İşlemi uygulayan kod ayrıca belge izinlerini denetler. Uygulamayı listeden çıkarmak bir sonraki istekte kaydını kapatır, verisini silmez.
 
+## SDK sürümü ve modülün istediği aralık
+
+SDK'nın kendi sürüm numarası vardır. Numara `platform_core.sdk.SDK_VERSION` sabitinde durur. Bugünkü sürüm `1.0.0` değeridir. Eski modülü bozabilecek bir değişiklik ana sayıyı artırır.
+
+Modül, desteklediği SDK aralığını kendi `pyproject.toml` dosyasına yazar:
+
+```toml
+[tool.platform_core]
+sdk = ">=1.0.0,<2.0.0"
+```
+
+Kurulum, `before_app_install` kancasında bu aralığı denetler. Denetim Frappe sürüm denetiminden hemen sonra çalışır. Frappe bu kancayı modül kayıtlarını eklemeden ve DocType eşitlemesinden önce çağırır. Aralık bu SDK sürümünü kapsamıyorsa kurulum `IncompatibleSdkError` hatasıyla durur. Siteye modül kaydı yazılmaz. Geçersiz ya da boş aralık da reddedilir.
+
+### Aralık yazmayan eski modül için geçiş kuralı
+
+- `[tool.platform_core]` tablosu ya da `sdk` anahtarı olmayan modül `>=1.0.0,<2.0.0` aralığını istemiş sayılır.
+- Bu modül SDK 1 sürümlerinde kurulmaya devam eder.
+- SDK 2.0.0 çıkınca aralık yazmayan modül kurulmaz.
+- Eski modülün sahibi SDK 2'den önce aralığı `pyproject.toml` dosyasına yazmalıdır.
+- `frappe` ve `platform_core` uygulamaları bu denetimden geçmez.
+
 ## Modülün açık işlemleri
 
 Modül, işlemlerini bir sınıfta toplar. Sınıf `platform_core.sdk.Module` sınıfından türer. Dışarı açılan işlemler sınıfın `actions` listesinde yazılır. Örnek:

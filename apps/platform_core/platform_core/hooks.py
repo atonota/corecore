@@ -114,9 +114,11 @@ override_whitelisted_methods = {
 # The access rule engine switches off Auto Email Reports on governed data in the same two hooks.
 # The AI access layer turns off Frappe's built-in MCP endpoint.
 # CC-55: a module that does not support this core version is refused before the install writes.
+# CC-P406: a module that does not support this SDK version is refused right after the core check.
 # CC-67: a module name or version that is not on the organisation's approved list is refused there too.
 before_app_install = [
 	"platform_core.shell.core_compatibility.refuse_incompatible_install",
+	"platform_core.sdk.compatibility.refuse_incompatible_sdk",
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
