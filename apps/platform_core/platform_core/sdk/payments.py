@@ -145,10 +145,10 @@ class PaymentProviderChangedError(PaymentError):
 def _luhn(digits: str) -> bool:
 	total = 0
 	for position, digit in enumerate(reversed(digits)):
-		value = int(digit)
+		weighted = int(digit)
 		if position % 2:
-			value = value * 2 - 9 if value > 4 else value * 2
-		total += value
+			weighted = weighted * 2 - 9 if weighted > 4 else weighted * 2
+		total += weighted
 	return total % 10 == 0
 
 
@@ -159,57 +159,57 @@ def refuse_card_data(where: str, text: str) -> None:
 			raise CardDataError(f"{where} holds a card number. Card data belongs only on the provider's page.")
 
 
-def _key(value) -> str:
-	if not isinstance(value, str) or not _UUID4.fullmatch(value):
+def _key(given) -> str:
+	if not isinstance(given, str) or not _UUID4.fullmatch(given):
 		raise IdempotencyKeyMissingError("idempotency_key must be a lowercase UUID 4.")
-	return value
+	return given
 
 
-def _module(value) -> str:
-	if not isinstance(value, str) or not _MODULE.fullmatch(value):
-		raise PaymentError(f"Invalid module name: {value!r}.")
-	return value
+def _module(given) -> str:
+	if not isinstance(given, str) or not _MODULE.fullmatch(given):
+		raise PaymentError(f"Invalid module name: {given!r}.")
+	return given
 
 
-def _amount(value) -> Decimal:
+def _amount(given) -> Decimal:
 	try:
-		amount = Decimal(str(value).strip())
+		amount = Decimal(str(given).strip())
 	except (InvalidOperation, ValueError):
-		raise PaymentError(f"Invalid amount: {value!r}.") from None
-	if isinstance(value, float) or not amount.is_finite() or amount <= 0 or amount > MAX_AMOUNT:
-		raise PaymentError(f"Invalid amount: {value!r}.")
+		raise PaymentError(f"Invalid amount: {given!r}.") from None
+	if isinstance(given, float) or not amount.is_finite() or amount <= 0 or amount > MAX_AMOUNT:
+		raise PaymentError(f"Invalid amount: {given!r}.")
 	if amount.as_tuple().exponent < -2:
-		raise PaymentError(f"The amount {value!r} has more than two decimals.")
+		raise PaymentError(f"The amount {given!r} has more than two decimals.")
 	return amount.quantize(Decimal("0.01"))
 
 
-def _currency(value) -> str:
-	if not isinstance(value, str) or not _CURRENCY.fullmatch(value):
-		raise PaymentError(f"Invalid currency code: {value!r}.")
-	return value
+def _currency(given) -> str:
+	if not isinstance(given, str) or not _CURRENCY.fullmatch(given):
+		raise PaymentError(f"Invalid currency code: {given!r}.")
+	return given
 
 
-def _text(name: str, value) -> str:
-	if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT:
+def _text(name: str, given) -> str:
+	if not isinstance(given, str) or not given.strip() or len(given) > MAX_TEXT:
 		raise PaymentError(f"{name} must be a text of 1 to {MAX_TEXT} characters.")
-	refuse_card_data(name, value)
-	return value
+	refuse_card_data(name, given)
+	return given
 
 
-def _https_url(name: str, value) -> str:
-	parts = urlsplit(value) if isinstance(value, str) else None
+def _https_url(name: str, given) -> str:
+	parts = urlsplit(given) if isinstance(given, str) else None
 	if parts is None or parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
 		raise PaymentError(f"{name} must be an https address.")
-	return value
+	return given
 
 
-def _metadata(value) -> dict:
-	if value is None:
+def _metadata(given) -> dict:
+	if given is None:
 		return {}
-	if not isinstance(value, Mapping) or len(value) > MAX_METADATA_FIELDS:
+	if not isinstance(given, Mapping) or len(given) > MAX_METADATA_FIELDS:
 		raise PaymentError(f"metadata must be a dict of at most {MAX_METADATA_FIELDS} fields.")
 	clean = {}
-	for field, field_value in value.items():
+	for field, field_value in given.items():
 		if not isinstance(field, str) or not _FIELD.fullmatch(field):
 			raise PaymentError(f"Invalid metadata field: {field!r}.")
 		if _CARD_FIELD.search(field):
@@ -231,9 +231,9 @@ def _status(answer) -> str:
 	return status
 
 
-def _money(value) -> str:
+def _money(given) -> str:
 	"""A stored amount as a text with two decimals. The database may answer a number."""
-	return str(Decimal(str(value or "0")).quantize(Decimal("0.01")))
+	return str(Decimal(str(given or "0")).quantize(Decimal("0.01")))
 
 
 def record_name(module: str, idempotency_key: str) -> str:
@@ -333,7 +333,7 @@ class PaymentService:
 	) -> dict:
 		module = _module(module)
 		idempotency_key = _key(idempotency_key)
-		value = _amount(amount)
+		money = _amount(amount)
 		currency = _currency(currency)
 		reference = _text("reference", reference)
 		return_url = _https_url("return_url", return_url)
@@ -342,7 +342,7 @@ class PaymentService:
 		entry, served = self._registry.select(KIND, self._region)
 
 		digest = request_digest(
-			amount=str(value), currency=currency, reference=reference, return_url=return_url, metadata=extra
+			amount=str(money), currency=currency, reference=reference, return_url=return_url, metadata=extra
 		)
 		name = record_name(module, idempotency_key)
 		row, created = self._store.reserve(
@@ -353,7 +353,7 @@ class PaymentService:
 				"provider": entry.name,
 				"region": served,
 				"status": "pending",
-				"amount": str(value),
+				"amount": str(money),
 				"currency": currency,
 				"refunded_amount": "0.00",
 				"refunds_json": "{}",
@@ -370,7 +370,7 @@ class PaymentService:
 		provider = self._registry.provider(KIND, self._region)
 		answer = provider.start_payment(
 			idempotency_key=idempotency_key,
-			amount=str(value),
+			amount=str(money),
 			currency=currency,
 			reference=reference,
 			return_url=return_url,
@@ -402,32 +402,32 @@ class PaymentService:
 
 	def refund(self, *, module: str, payment: str, amount, idempotency_key: str) -> dict:
 		idempotency_key = _key(idempotency_key)
-		value = _amount(amount)
+		money = _amount(amount)
 		row = self._own_row(module, payment, for_update=True)
 		refunds = json.loads(row["refunds_json"] or "{}")
 		if idempotency_key in refunds:
-			if Decimal(refunds[idempotency_key]) != value:
+			if Decimal(refunds[idempotency_key]) != money:
 				raise IdempotencyKeyReusedError("This idempotency key was used for another refund.")
 			return self._view(row, replayed=True)
 		if not row["provider_payment_id"]:
 			raise PaymentError("The payment was not opened by the provider, so nothing can be refunded.")
 		refunded = Decimal(_money(row["refunded_amount"]))
-		if refunded + value > Decimal(_money(row["amount"])):
+		if refunded + money > Decimal(_money(row["amount"])):
 			raise PaymentError("The refunds would pass the amount of the payment.")
 		provider = self._provider_of(row)
 		status = _status(
 			provider.refund(
-				row["provider_payment_id"], amount=str(value), currency=row["currency"], idempotency_key=idempotency_key
+				row["provider_payment_id"], amount=str(money), currency=row["currency"], idempotency_key=idempotency_key
 			)
 		)
 		if status not in REFUNDABLE | {"refunded"}:
 			raise PaymentError(f"The provider did not refund the payment. Its status is {status}.")
-		refunds[idempotency_key] = str(value)
+		refunds[idempotency_key] = str(money)
 		row = self._store.update(
 			row["name"],
 			{
 				"status": status,
-				"refunded_amount": str(refunded + value),
+				"refunded_amount": str(refunded + money),
 				"refunds_json": json.dumps(refunds, sort_keys=True),
 			},
 		)

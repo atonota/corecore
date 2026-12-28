@@ -136,6 +136,6 @@ class FakePayment(base.PaymentProvider):
 			if payment["status"] not in ("paid", "partially_refunded") or currency != payment["currency"]:
 				return {"payment_id": payment_id, "status": "failed"}
 			payment["refunds"][idempotency_key] = amount
-			returned = sum(Decimal(value) for value in payment["refunds"].values())
+			returned = sum(Decimal(refunded) for refunded in payment["refunds"].values())
 			payment["status"] = "refunded" if returned >= Decimal(payment["amount"]) else "partially_refunded"
 		return {"payment_id": payment_id, "status": payment["status"]}

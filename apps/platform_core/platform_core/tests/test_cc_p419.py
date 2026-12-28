@@ -91,7 +91,7 @@ class SiteFrappe:
 				name = values["name"]
 				if name in table.rows:
 					raise DuplicateEntryError(name)
-				table.rows[name] = {key: value for key, value in values.items() if key != "doctype"}
+				table.rows[name] = {key: field_value for key, field_value in values.items() if key != "doctype"}
 				return self
 
 		return Doc()
