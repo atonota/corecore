@@ -28,6 +28,16 @@ SHARED_CONTEXTS = {"MCP token rejected.": "platform_core.identity"}
 # Turkish letters, written as code points so that this file passes its own check.
 TURKISH_CODE_POINTS = (231, 287, 305, 304, 246, 351, 252, 199, 286, 214, 350, 220, 226)
 TURKISH_LETTERS = re.compile("[" + "".join(map(chr, TURKISH_CODE_POINTS)) + "]")
+# Lines that must hold Turkish letters: they read Turkish input or are Turkish test input. No text for a
+# person comes from them. The count is exact, so a new Turkish line in these files fails the test.
+TURKISH_INPUT_LINES = {
+	"fields.py": 2,  # month names of a typed date
+	"instruction_guard.py": 1,  # the dotless i of a typed text
+	"test_cc_p248.py": 4,  # keywords of the Turkish requests
+	"test_turn_budget.py": 2,  # a Turkish instruction inside a document
+}
+# The requests of the Turkish tool choice test. The file is Turkish input as a whole.
+TURKISH_INPUT_FILES = {"tool_selection_cases_tr.json"}
 PLACEHOLDER = re.compile(r"\{\d+\}")
 
 
@@ -136,4 +146,7 @@ class TestTranslations(AiTestCase):
 			if TURKISH_LETTERS.search(line)
 		]
 
-		self.assertEqual(offenders, [])
+		counts = {name: sum(row.startswith(f"{name}:") for row in offenders) for name in TURKISH_INPUT_LINES}
+		self.assertEqual(counts, TURKISH_INPUT_LINES, offenders)
+		allowed = TURKISH_INPUT_FILES | set(TURKISH_INPUT_LINES)
+		self.assertEqual([row for row in offenders if row.split(":")[0] not in allowed], [])

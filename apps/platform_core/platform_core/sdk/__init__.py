@@ -2,13 +2,19 @@
 """Site-specific module and field contracts for Frappe applications."""
 
 import asyncio
+import inspect
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, grapheme_truncate
 
 from platform_core.sdk.person_name import PersonName as PersonName
+
+# CC-P406: the SDK carries its own version, separate from the platform_core package version.
+# A module states the SDK range it supports in `[tool.platform_core] sdk` of its `pyproject.toml`.
+# Raise the major number when a module written for the old SDK can break.
+SDK_VERSION = "1.0.0"
 
 @dataclass(frozen=True, slots=True)
 class Extension:
@@ -58,13 +64,55 @@ def _authorized_method(instance: Module, action: str) -> Callable:
 
 
 _RESERVED = frozenset(name for name in dir(Module) if not name.startswith("_"))
+_CORE_APPS = frozenset({"frappe", "platform_core"})
+_CLOSED_MODULES_KEY = "closed_app_modules"
+_ENABLED_APPS_KEY = "sdk_enabled_apps"
+_SUBSCRIPTIONS_KEY = "platform_subscriptions"
+
+
+def _site_config(frappe_module) -> Mapping[str, object]:
+	site_conf = getattr(frappe_module, "conf", None)
+	if not hasattr(site_conf, "get"):
+		site_conf = getattr(getattr(frappe_module, "local", None), "conf", None)
+	return site_conf if hasattr(site_conf, "get") else {}
+
+
+def _installed_apps(frappe_module) -> set[str]:
+	reader = frappe_module.get_installed_apps
+	try:
+		parameters = inspect.signature(reader).parameters.values()
+	except (TypeError, ValueError):
+		parameters = ()
+	accepts_bench_flag = any(
+		param.kind is inspect.Parameter.VAR_KEYWORD or param.name == "_ensure_on_bench"
+		for param in parameters
+	)
+	installed = reader(_ensure_on_bench=True) if accepts_bench_flag else reader()
+	return {app for app in (installed or ()) if isinstance(app, str)}
+
+
+def _open_sdk_apps(site_conf: Mapping[str, object], installed: set[str]) -> set[str]:
+	configured_enabled = site_conf.get(_ENABLED_APPS_KEY)
+	if not isinstance(configured_enabled, list):
+		return set()
+	enabled = {app for app in configured_enabled if isinstance(app, str)} - _CORE_APPS
+	configured_closed = site_conf.get(_CLOSED_MODULES_KEY)
+	if isinstance(configured_closed, list):
+		enabled -= {app for app in configured_closed if isinstance(app, str)} - _CORE_APPS
+	candidates = installed & enabled
+	managed = site_conf.get(_SUBSCRIPTIONS_KEY)
+	if candidates and isinstance(managed, Mapping) and any(app in managed for app in candidates):
+		from platform_core import subscription
+
+		enabled = {app for app in candidates if subscription.module_endpoints_open(app)}
+	return enabled
 
 
 class Registry:
 	"""Build a per-request registry from installed applications only."""
 
 	def __init__(self, installed: set[str], enabled: set[str], loader: Callable[[str], type] | None = None):
-		self._allowed = installed & enabled
+		self._allowed = (installed & enabled) - _CORE_APPS
 		self._entries: dict[str, Extension] = {}
 		self._loader = loader
 
@@ -111,9 +159,11 @@ class Registry:
 	def current(cls):
 		import frappe
 
-		enabled = frappe.conf.get("sdk_enabled_apps")
+		installed = _installed_apps(frappe)
+		enabled = _open_sdk_apps(_site_config(frappe), installed)
 		registry = cls(
-			set(frappe.get_installed_apps()), set(enabled) if isinstance(enabled, list) else set(),
+			installed,
+			enabled,
 			lambda path: frappe.get_attr(path),
 		)
 		for app in sorted(registry._allowed):

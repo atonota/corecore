@@ -150,9 +150,7 @@ def _ensure_imports():
 		Session=object,
 		adapters=requests_adapters,
 	)
-	urllib3_connection = _make_module(
-		"urllib3.connection", HTTPConnection=object, HTTPSConnection=object
-	)
+	urllib3_connection = _make_module("urllib3.connection", HTTPConnection=object, HTTPSConnection=object)
 	urllib3_pool = _make_module(
 		"urllib3.connectionpool", HTTPConnectionPool=object, HTTPSConnectionPool=object
 	)
@@ -466,6 +464,8 @@ class CC175Sandbox:
 				transaction_writes=0,
 				commit=lambda: None,
 				rollback=lambda **_kwargs: None,
+				# The site has no billing country. Any other default is unexpected and raises KeyError.
+				get_default={"billing_country": None}.__getitem__,
 			),
 			PermissionError=StandInPermissionError,
 			ValidationError=StandInValidationError,
@@ -557,6 +557,10 @@ class CC175Sandbox:
 			stack.enter_context(patch.object(gateway, "frappe", frappe_double))
 			if hasattr(gateway, "residency"):
 				stack.enter_context(patch.object(gateway.residency, "frappe", frappe_double))
+				# The site's own file names no data region. The test never reads a file of the host.
+				stack.enter_context(
+					patch.object(gateway.residency.data_region, "own_site_config", return_value={})
+				)
 			stack.enter_context(patch.object(gateway.policy, "require_user"))
 			stack.enter_context(patch.object(gateway, "require_enabled"))
 			stack.enter_context(patch.object(gateway, "route_targets", return_value=(None, [target])))
