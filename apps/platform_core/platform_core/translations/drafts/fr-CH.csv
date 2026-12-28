@@ -162,13 +162,11 @@ Create a model provider account.,Créer un compte de fournisseur de modèles.,,n
 Update model provider account settings.,Mettre à jour les paramètres du compte de fournisseur de modèles.,,needs_review
 Clear the affected API credentials before changing the provider destination.,Effacez les identifiants API concernés avant de modifier la destination du fournisseur.,,needs_review
 Admin panel,Panneau d'administration,shell.panel,needs_review
-The panel is not available yet.,Le panneau n'est pas encore disponible.,shell.panel,needs_review
 Log in to access this resource.,Connectez-vous pour accéder à cette ressource.,shell.session,needs_review
 A valid DocType name is required.,Un nom de DocType valide est requis.,shell.metadata,needs_review
 You cannot read this DocType.,Vous ne pouvez pas lire ce DocType.,shell.metadata,needs_review
 Skip to main content,Aller au contenu principal,shell.panel,needs_review
 Go to site home,Aller à l'accueil du site,shell.panel,needs_review
-The panel files are not installed on this site.,Les fichiers du panneau ne sont pas installés sur ce site.,shell.panel,needs_review
 Turn on JavaScript to use the panel.,Activez JavaScript pour utiliser le panneau.,shell.panel,needs_review
 A valid metadata surface is required.,Une surface de métadonnées valide est requise.,shell.metadata,needs_review
 {0} is required.,{0} est requis.,shell.metadata,needs_review

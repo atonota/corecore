@@ -55,6 +55,7 @@ OPERATIONS = {
 	"get_usage": ("GET", "usage.summary", ("organization",)),
 }
 _CLIENT_ID = re.compile(r"idpass-[0-9a-f]{32}")
+_PAGE_PATH = re.compile(r"(?:/[a-z0-9-]+)+")
 _MAX_VALUE_LENGTH = 2048
 _MAX_ROWS = 1000
 _TIMEOUT_SECONDS = 5
@@ -221,7 +222,12 @@ def call(operation: str, **values: object) -> dict:
 	if status != 200:
 		refusal = _refusal(operation, status, body)
 		if operation == "list_organizations" and isinstance(refusal, IdentityConsoleNoAccount):
-			return {"account_ready": False, "service_url": root, "organizations": []}
+			return {
+				"account_ready": False,
+				"service_url": root,
+				"invitation_url": None,
+				"organizations": [],
+			}
 		raise refusal
 	try:
 		return _REPLIES[operation](body["message"], checked)
@@ -271,10 +277,22 @@ def _application(row: dict) -> dict:
 	}
 
 
+def _invitation_url(reply: dict) -> str | None:
+	"""The page where an invited person accepts: the address from the site setting and the service's path.
+
+	An older service sends no path. The panel then shows no address instead of a broken one.
+	"""
+	path = reply.get("invitation_path")
+	if not isinstance(path, str) or len(path) > _MAX_VALUE_LENGTH or not _PAGE_PATH.fullmatch(path):
+		return None
+	return f"{service_url()}{path}"
+
+
 def _organizations(reply: dict, asked: dict) -> dict:
 	return {
 		"account_ready": True,
 		"service_url": service_url(),
+		"invitation_url": _invitation_url(reply),
 		"organizations": [
 			{
 				"organization": _text(row, "organization"),

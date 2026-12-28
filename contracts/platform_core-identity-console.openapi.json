@@ -795,6 +795,7 @@
         "required": [
           "account_ready",
           "service_url",
+          "invitation_url",
           "organizations"
         ],
         "properties": {
@@ -804,6 +805,14 @@
           "service_url": {
             "type": "string",
             "format": "uri"
+          },
+          "invitation_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "The page where an invited person accepts. `null` when the service does not name the page or the person has no account there yet."
           },
           "organizations": {
             "type": "array",

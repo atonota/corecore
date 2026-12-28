@@ -25,6 +25,7 @@ BENCH_FREE_TESTS = (
     "tests/test_cc_p355.py",
     "tests/test_cc_p363.py",
     "tests/test_cc_p364.py",
+    "tests/test_cc_p402.py",
 )
 
 if str(APP) not in sys.path:
