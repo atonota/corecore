@@ -25,6 +25,8 @@ from typing import Protocol
 
 CATALOGUE_FILE = Path(__file__).resolve().parents[1] / "config" / "region_catalogue.json"
 COUNTRY_STANDARD = "ISO 3166-1"
+# D-20: ISO has no code for the country. The code comes from the range that ISO leaves to users.
+USER_ASSIGNED_STANDARD = "ISO 3166-1 user-assigned"
 SUBDIVISION_STANDARD = "ISO 3166-2"
 REGION_STANDARD = "UN M.49"
 POLICY_HOOK = "boundary_policies"
@@ -107,7 +109,7 @@ class RegionCatalogue:
 			"alpha3": record["alpha3"],
 			"numeric": record["numeric"],
 			"name": record["name"],
-			"standard": COUNTRY_STANDARD,
+			"standard": USER_ASSIGNED_STANDARD if record.get("user_assigned") else COUNTRY_STANDARD,
 			"macro_region": regions[0],
 			"regions": regions,
 		}
@@ -140,7 +142,11 @@ class RegionCatalogue:
 		"""The whole catalogue as flat lists, sorted by code."""
 		return {
 			"countries": [
-				{"code": code, **{key: record[key] for key in ("alpha3", "numeric", "name", "region")}}
+				{
+					"code": code,
+					**{key: record[key] for key in ("alpha3", "numeric", "name", "region")},
+					"user_assigned": bool(record.get("user_assigned")),
+				}
 				for code, record in sorted(self._countries.items())
 			],
 			"subdivisions": [

@@ -377,6 +377,8 @@ extend_doctype_class = {
 		"press_tr.invoice_tax.InvoiceVat",
 		"press_tr.sales_tax.InvoiceSalesTax",
 		"press_tr.invoice_charge.InvoiceCardCharge",
+		# The outermost step: no country is invoiced with a silent zero tax.
+		"press_tr.country_tax.InvoiceCountryTaxCheck",
 	],
 }
 
@@ -464,7 +466,10 @@ fixtures = [
 					"encryption_key",
 					"host_name",
 					"identity_brand_name",
+					"identity_console_url",
 					"identity_keycloak_only",
+					"identity_oidc_extra_hosts",
+					"identity_oidc_issuer",
 					"identity_service_azp",
 					"keycloak_client_id",
 					"keycloak_client_secret",

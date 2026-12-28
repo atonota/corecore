@@ -175,7 +175,7 @@ Süre yazılmadı. Sıra yalnız bağımlılıktır.
 - Canlı sunucuya dokunulmadı. Lisans konusu açılmadı (KM-17 açık).
 - Kod, klasör ve değişken adları için yeni ad kararı yoktur.
 - Organization ayrımı gerçek Keycloak ile denenmedi (`not_run`).
-- Sağlayıcı değişikliği (başka OIDC ile giriş) denenmedi (`not_run`).
+- Sağlayıcı değişikliği 27 Aralık 2026 Pazar günü sahte bir OIDC sunucusuyla denendi (`pass`). Gerçek bir dış sağlayıcıyla denenmedi (`not_run`). Ayrıntı [0046 numaralı nottadır](0046-identity-provider-and-console.md).
 
 ## Proje sahibinin son iki kararı (30 Kasım 2026 Pazartesi)
 

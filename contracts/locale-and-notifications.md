@@ -19,14 +19,16 @@ Kullanıcı iletiyi kendi dilinde okur. Kullanıcı kabul ettiği koşulu sonra 
 
 ## 1. Açık diller
 
-Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Ürün sahibi 26 Aralık 2026 Cumartesi günü hedef pazarların dillerini açtı (CC-P334). Açık diller şunlardır: `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es`.
+Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Açık diller yalnız `en` ve `tr` dilleridir. Ürün sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Bu karar, 26 Aralık 2026 Cumartesi günkü dil açılışının yerine geçer (CC-P334).
 
 - Başka dosyalar listeyi kopyalamaz. Liste gerekirse bu dosyadan okunur.
 - Yeni bir dili A Takımı PO ilan eder. Sonra bu dosyaya eklenir.
 - Varsayılan dil `en-GB` olur (Karar 44).
 - Açık pazar şimdilik yalnız `TR` pazarıdır.
 - `translated_languages` listesi tam çevrilmiş dilleri yazar. Bugün bu diller `en` ve `tr` dilleridir.
-- Öteki açık dillerde eksik satır İngilizceye düşer. Sıra CC-P268 yedek dil zinciridir. Örneğin `de-CH` için sıra `de-CH`, `de` ve `en-GB` olur.
+- Kullanıcı daha önce kapalı bir dil seçmiş olabilir. Bu kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür. Kullanıcı hata almaz.
+- Kapalı dillerin çeviri taslakları ve bölge biçimleri silinmez. Kullanıcı bu taslakları görmez.
+- Kullanıcının kayıtlı dili kendiliğinden değişmez. Sunucu, kapalı dillerin “Language” kayıtlarını her sitede bir kez devre dışı yapar. Yönetici `retire_language` komutuyla kayıtları şirketin diline taşıyabilir.
 
 Dil kodu iki küçük harftir. Örneğin `tr` bir dil kodudur. Bölge eki isteğe bağlıdır. Örneğin `en-GB` geçerli bir yazımdır.
 
@@ -138,8 +140,9 @@ Arayüz dili adres şemasını belirlemez. Örneğin İngilizce ekranı açan ku
 
 - Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar. Posta kodu girildiyse 5 rakam (`^[0-9]{5}$`) olur. Sitede `trl_address_catalogue_ready` açıksa il ve ilçe eşlemesi `TRL District` kataloğundan doğrulanır.
 - Öncelikli pazarların (`DE`, `GB`, `US`, `JP` ve `TR`) alan sırası, zorunlu alanları ve posta kodu deseni `google/libaddressinput` (Apache-2.0) verisinden alınır.
-- `DE`, `GB`, `US` ve `JP` adreslerinde posta kodu zorunludur ve ülkenin `postal_code_pattern` desenine uymayan adres HTTP 422 ile reddedilir.
+- Posta kodunun zorunlu olduğu ülkeler şemadaki `required` listesindedir. Örneğin `DE`, `GB`, `US` ve `JP` bu ülkelerdendir. Posta kodu ülkenin `postal_code_pattern` desenine uymazsa sunucu adresi HTTP 422 ile reddeder.
 - Tabloda olmayan ülkeler `default` biçimini kullanır ve hata dönmez.
+- Kuzey Kıbrıs kodu `QN` fatura ülkesi olamaz. Bu kod yalnız bu sistemin içindedir. Sunucu bu ülkeyle gelen adresi HTTP 422 ile reddeder (D-20).
 - Adres formu biçimini `platform_core.api.billing.get_address_format` okuma ucu verir. Dış adres doğrulama servisine istek atılmaz.
 
 ### Ad ve unvan

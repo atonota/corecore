@@ -12,6 +12,8 @@ import re
 from collections.abc import Mapping
 from contextlib import contextmanager
 
+from platform_core.locale_chain import is_open_language
+
 RUNNER = "platform_core.sdk.jobs.run_site_job"
 _RESERVED = frozenset({"site", "job_site", "job_method", "job_kwargs", "job_language"})
 _METHOD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+")
@@ -165,6 +167,9 @@ class SiteJobs:
 		if open_site and open_site != site:
 			raise SiteMismatchError("The worker has another site open. The job does not run.")
 		language = _clean_language(job_language)
+		if language and not is_open_language(language):
+			# A job queued before the language closed (D-19). The before_job hook picks an open one.
+			language = ""
 		opened = not open_site
 		if opened:
 			frappe.init(site=site)

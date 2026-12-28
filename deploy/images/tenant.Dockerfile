@@ -2,7 +2,7 @@
 #   docker build -f deploy/images/tenant.Dockerfile .
 # The image holds code and built assets only. Site data, site_config.json and secrets live in
 # volumes and server files (docs/dagitim/ortamlar.md). The development image is dev/Dockerfile.tenant;
-FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84
+FROM frappe/erpnext:v16.64.1@sha256:c5b0fa5039cda463406452d1298b723079fb915ab88806e16db66dcfe5c33e8d
 # Text recognition for scanned PDF pages (G-156): Tesseract with Turkish and English data.
 # The image keeps the bench user; only this step runs as root.
 USER root
@@ -35,7 +35,9 @@ COPY --chown=1000:0 apps/platform_core /home/frappe/frappe-bench/apps/platform_c
 COPY --chown=1000:0 apps/tr_localization /home/frappe/frappe-bench/apps/tr_localization
 COPY --chown=1000:0 contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml /home/frappe/frappe-bench/contracts/
 COPY --chown=1000:0 contracts/platform_core-model-gateway.openapi.yaml /home/frappe/frappe-bench/apps/platform_core/contracts/
-RUN uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
+COPY deploy/images/tenant-requirements.lock.txt /tmp/tenant-requirements.lock.txt
+RUN uv pip install --python env/bin/python --require-hashes -r /tmp/tenant-requirements.lock.txt \
+    && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
     && uv pip install --python env/bin/python --no-deps /tmp/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /tmp/atonota_login \

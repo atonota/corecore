@@ -20,6 +20,7 @@ from platform_core.identity import site_settings
 from platform_core.identity.exceptions import EmailChangeNotAllowed, InvalidInput, KeycloakSettingsMissing
 
 # An unset switch counts as on, like Frappe's defaults.
+from platform_core.locale_chain import is_open_language
 from platform_core.notification_email import _is_flag_open, normalize_locale
 
 CONTEXT = "platform_core.identity"
@@ -114,7 +115,8 @@ class SelfProfile:
 			"last_name": doc.last_name or None,
 			"full_name": doc.full_name,
 			"user_image": doc.user_image or None,
-			"language": doc.language or None,
+			# A closed language is not offered or accepted back, so the form starts empty (D-19).
+			"language": doc.language if is_open_language(doc.language) else None,
 			"time_zone": doc.time_zone or None,
 			"account_url": keycloak_account_url(self._issuer),
 		}

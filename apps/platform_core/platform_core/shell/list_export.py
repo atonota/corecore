@@ -8,7 +8,7 @@ cannot learn their values from the row order or the row count.
 Text that starts like a formula gets a leading apostrophe, so a spreadsheet shows the text and
 does not run it (CC-194). Numbers stay numbers, and text stays text.
 The file is written by the CSV writer of the invoice export. The delimiter and the decimal mark
-follow the region of the user's language tag unless the request names them. With `bom` the file
+follow the `locale.formats` of the user unless the request names them. With `bom` the file
 starts with the UTF-8 byte order mark, so a spreadsheet reads Turkish letters (CC-P276).
 Frappe's `build_csv_response` takes neither a delimiter nor a byte order mark, so the file is sent
 as a download response instead.
@@ -34,8 +34,7 @@ from platform_core.shell.metadata import TABLE_FIELD_TYPES, get_doctype
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
 from platform_core.shell.session_locale import (
 	IdentityViewMasker,
-	decimal_separator_for_region,
-	user_language_region,
+	user_decimal_mark,
 )
 
 MAX_ROWS = 5000
@@ -171,13 +170,13 @@ def cell(stored):
 	return safe_text(cstr(stored))
 
 
-def csv_layout(query: ExportQuery, region: str | None) -> CsvLayout:
+def csv_layout(query: ExportQuery, decimal_mark: str) -> CsvLayout:
 	"""Delimiter, decimal mark and byte order mark of the file (CC-P276).
 
-	The request wins. Otherwise the decimal mark is the region's, and a comma decimal mark gets a
+	The request wins. Otherwise the decimal mark is the one of the user's screen, and a comma decimal mark gets a
 	semicolon delimiter, so a spreadsheet of that region splits the columns.
 	"""
-	decimal_separator = query.decimal_separator or decimal_separator_for_region(region)
+	decimal_separator = query.decimal_separator or decimal_mark
 	delimiter = query.delimiter or (";" if decimal_separator == "," else ",")
 	try:
 		return CsvLayout(
@@ -202,10 +201,9 @@ def export_list(
 	view_masker: IdentityViewMasker | None = None,
 	*,
 	purpose_guard: FieldPurposeGuard | None = None,
-	region_reader: Callable[[str], str | None] | None = None,
 ) -> None:
 	"""Put the CSV file of the readable rows into the Frappe response."""
-	layout = csv_layout(query, (user_language_region if region_reader is None else region_reader)(user))
+	layout = csv_layout(query, user_decimal_mark(user))
 	schema = get_doctype(
 		query.doctype,
 		user,

@@ -8,9 +8,10 @@ import time
 from unittest.mock import patch
 
 import frappe
+from frappe.sessions import delete_session
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import provider_setup, session_policy, sign_out
+from platform_core.identity import keycloak_session, provider_setup, session_policy, sign_in, sign_out
 from platform_core.identity.tests import helpers as h
 from platform_core.shell.api import BOOTSTRAP_KEY_PREFIX, get_bootstrap
 
@@ -60,7 +61,7 @@ class TestSessionCleanup(FrappeAPITestCase):
 
 	def sign_in(self, client, sid: str | None = SID) -> str:
 		h.login_with_keycloak(client, h.userinfo("sub-ayse", h.AYSE, sid=sid))
-		frappe_sid = client.get_cookie("sid").value
+		frappe_sid = client.get_cookie("sid", frappe.local.site).value
 		self.assertIsNotNone(read(session_policy._session_key(frappe_sid)))
 		store_bootstrap(h.AYSE)
 		return frappe_sid
@@ -70,6 +71,17 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertIsNone(read(BOOTSTRAP_KEY, user=user))
 		# Other sessions of the user still read the user activity key.
 		self.assertIsNotNone(read(session_policy._user_key(user)))
+
+	def store_tokens(self, frappe_sid: str) -> None:
+		for key in (keycloak_session._token_key(frappe_sid), keycloak_session._access_key(frappe_sid)):
+			frappe.cache.set_value(key, "TEST-ONLY-encrypted", expires_in_sec=60)
+
+	def assert_no_tokens(self, frappe_sid: str) -> None:
+		self.assertIsNone(read(keycloak_session._token_key(frappe_sid)))
+		self.assertIsNone(read(keycloak_session._access_key(frappe_sid)))
+		# A token request that was in flight during the sign-out stores nothing either.
+		self.assertFalse(keycloak_session._store_token(frappe_sid, "late-token"))
+		self.assertIsNone(read(keycloak_session._token_key(frappe_sid)))
 
 	def real_bootstrap_keys(self, user: str) -> list:
 		return frappe.cache.get_keys(f"user:{user}:{ANY_BOOTSTRAP_VERSION}")
@@ -105,6 +117,59 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assert_cleaned(frappe_sid)
 
+	def test_every_sign_out_path_removes_the_tokens_of_the_session(self):
+		def native():
+			h.request(self.client.post, "/api/method/logout", headers=h.csrf_headers(self.client))
+
+		def by_sid():
+			self.back_channel(h.logout_payload(sub="sub-ayse", sid=SID))
+
+		def by_subject():
+			self.back_channel(h.logout_payload(sub="sub-ayse", sid="88888888-8888-4888-8888-888888888888"))
+
+		def by_sid_after_the_row_is_gone():
+			h.refresh()
+			delete_session(frappe_sid, user=h.AYSE, reason="Test")
+			by_sid()
+
+		for close in (native, by_sid, by_subject, by_sid_after_the_row_is_gone):
+			with self.subTest(close.__name__):
+				self.client = h.new_client()
+				frappe_sid = self.sign_in(self.client)
+				self.store_tokens(frappe_sid)
+				close()
+				self.assertEqual(h.session_count(h.AYSE), 0)
+				self.assert_no_tokens(frappe_sid)
+
+	def test_an_open_session_closes_when_the_cleanup_of_a_gone_session_fails(self):
+		gone_sid = self.sign_in(self.client)
+		h.refresh()
+		delete_session(gone_sid, user=h.AYSE, reason="Test")
+		open_sid = self.sign_in(h.new_client())
+		self.store_tokens(open_sid)
+		forget = keycloak_session.forget
+
+		def fail_for_the_gone_session(sid, **kwargs):
+			if sid == gone_sid:
+				raise ConnectionError("cache")
+			return forget(sid, **kwargs)
+
+		with (
+			patch.object(sign_in, "frappe_sids_for", return_value=[gone_sid, open_sid]),
+			patch.object(keycloak_session, "forget", side_effect=fail_for_the_gone_session),
+		):
+			self.back_channel(h.logout_payload(sub="sub-ayse", sid=SID))
+		h.refresh()
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.assert_no_tokens(open_sid)
+
+	def test_native_logout_closes_the_session_when_the_token_cleanup_fails(self):
+		self.sign_in(self.client)
+		with patch.object(keycloak_session, "forget", side_effect=ConnectionError("cache")):
+			response = h.request(self.client.post, "/api/method/logout", headers=h.csrf_headers(self.client))
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assertEqual(h.session_count(h.AYSE), 0)
+
 	def test_web_logout_command_clears_session_activity_and_bootstrap_cache(self):
 		# The Website User allowlist only permits the native logout method.
 		role = h.ensure_role("Kimlik Test Employee", 1)
@@ -115,7 +180,7 @@ class TestSessionCleanup(FrappeAPITestCase):
 		session_policy.mark_activity(None, LOGOUT_EMPLOYEE)
 		h.refresh()
 		h.login_with_keycloak(self.client, h.userinfo("sub-cikis", LOGOUT_EMPLOYEE, sid=SID))
-		frappe_sid = self.client.get_cookie("sid").value
+		frappe_sid = self.client.get_cookie("sid", frappe.local.site).value
 		self.assertIsNotNone(read(session_policy._session_key(frappe_sid)))
 		store_bootstrap(LOGOUT_EMPLOYEE)
 		self.assertIsNotNone(read(BOOTSTRAP_KEY, user=LOGOUT_EMPLOYEE))
@@ -125,7 +190,7 @@ class TestSessionCleanup(FrappeAPITestCase):
 		)
 
 		self.assertEqual(response.status_code, 200, response.data[:300])
-		cookie = self.client.get_cookie("sid")
+		cookie = self.client.get_cookie("sid", frappe.local.site)
 		self.assertNotEqual(cookie.value if cookie else None, frappe_sid)
 		self.assert_cleaned(frappe_sid, user=LOGOUT_EMPLOYEE)
 

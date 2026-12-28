@@ -160,8 +160,8 @@ class CountryRuleTest(CrossBorderVatCase):
 
 	def test_turkey_and_other_countries_keep_their_rules(self):
 		self.add_team("team-us-cc-p335", "United States", currency="USD")
-		invoice = self.finalized("team-us-cc-p335", "USD")
-		self.assertEqual((invoice.vat_rate, invoice.vat_amount, invoice.vat_reverse_charge), (0, 0, 0))
+		with self.assertRaisesRegex(Rejected, "no tax rate"):
+			self.finalized("team-us-cc-p335", "USD")
 		invoice = self.finalized("team-tr-cc-p208", "TRY")
 		self.assertEqual((invoice.vat_rate, invoice.vat_amount), (20, 200.0))
 		self.assertEqual(invoice.vat_country, "Türkiye")

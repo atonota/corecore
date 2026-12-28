@@ -34,3 +34,7 @@
 **/__pycache__
 **/*.pyc
 **/.ruff_cache
+
+!deploy/
+!deploy/images/
+!deploy/images/tenant-requirements.lock.txt

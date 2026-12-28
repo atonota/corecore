@@ -216,7 +216,7 @@ Kullanıcı bir formülü kendi dilinde yazar. SDK formülü dilden bağımsız 
 - `render_formula(agac, "en")` aynı ağacı İngilizce çizer. Sonuç `=SUM(A1, 1.5)` olur.
 - `render_formula(agac, "tr")` ağacı Türkçe çizer. Sonuç `=TOPLA(A1; 1,5)` olur.
 
-Ayırıcılar ve işlev adları `config/formula_functions.json` tablosundadır. Türkçede argüman ayırıcısı noktalı virgüldür. Türkçede ondalık işareti virgüldür. Tablodaki diller `contracts/locales.json` dosyasındaki açık dillerle aynı olmalıdır. Yeni işlev eklerken her açık dil için bir ad yazın.
+Ayırıcılar ve işlev adları `config/formula_functions.json` tablosundadır. Türkçede argüman ayırıcısı noktalı virgüldür. Türkçede ondalık işareti virgüldür. Tablo, `contracts/locales.json` dosyasındaki açık dillerin hepsini taşır. Tablo kapalı dillerin adlarını da saklar. Yeni işlev eklerken tablodaki her dil için bir ad yazın.
 
 Ayrıştırıcı Python kodu çalıştırmaz. Tabloda olmayan işlev adı `FormulaError` hatası verir. Örneğin `__import__` yazan formül reddedilir. Kayıtlı ağaç çizilmeden önce yeniden denetlenir. Bu yüzden elle bozulmuş ağaç da reddedilir.
 

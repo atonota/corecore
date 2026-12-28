@@ -11,6 +11,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | Dosya | Sahip iş | Durum |
 | --- | --- | --- |
 | `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik | Etkin |
+| `contracts/platform_core-identity-console.openapi.json` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
@@ -324,7 +325,7 @@ Listedeki her yöntem ilk satırda `platform_core.identity.step_up.require` işl
 1. Son giriş 300 saniyeden eskidir.
 2. Oturumun düzeyi, yöntemin istediği düzeyden düşüktür.
 
-Altı yöntem `admin` düzeyini ister. `approve_proposal` yöntemi yalnız `employee` düzeyini ister. Bunun nedeni şudur: Son kullanıcı kendi yapay zekâ önerisini onaylar. Son kullanıcının güçlü anahtarı yoktur. Son kullanıcı yine de son 300 saniye içinde giriş yapmış olmalıdır.
+Altı yöntem `admin` düzeyini ister. `add_return_address` ve `invite_member` yöntemleri `employee` düzeyini ister, çünkü kiracı yöneticisinin güçlü anahtarı olmayabilir (karar 0046). `approve_proposal` yöntemi de yalnız `employee` düzeyini ister. Bunun nedeni şudur: Son kullanıcı kendi yapay zekâ önerisini onaylar. Son kullanıcının güçlü anahtarı yoktur. Son kullanıcı yine de son 300 saniye içinde giriş yapmış olmalıdır.
 
 Ret yanıtı 403 olur. Yanıtta `error: reauthentication_required` yazar. Yanıt `reauthentication_url` alanını da taşır. Bu alan sitenin `start_login` adresidir. Adres `prompt=login`, `max_age=0` ve `acr_values` değerlerini taşır. `acr_values` yöntemin istediği düzeydir. Kullanıcı bu adrese gidince Keycloak girişi yeniden ister.
 
@@ -332,12 +333,14 @@ Token ile gelen istek oturum kaydı taşımaz. Bu yüzden token ile gelen istek 
 
 300 saniye, press_tr hesap silmedeki `REAUTHENTICATION_TTL` değeriyle aynıdır.
 
-İlk liste şu yedi yöntemdir:
+Liste şu dokuz yöntemdir:
 
 - `platform_core.api.access.set_field_level`
 - `platform_core.api.access.set_level_access`
 - `platform_core.api.ai.approve_proposal`
 - `platform_core.api.ai.purge_logs`
+- `platform_core.api.identity_console.add_return_address`
+- `platform_core.api.identity_console.invite_member`
 - `platform_core.api.model.save_connection`
 - `platform_core.api.model.clear_api_credential`
 - `platform_core.api.model.purge_usage`
@@ -372,6 +375,7 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
 - Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
+- Frappe kapalı bir dil bulabilir. Bu durumda sunucu isteğin dilini yedek dil zincirinden seçer. Bu kural `platform_core/request_language.py` dosyasındadır. Böylece yanıtın bütün metinleri tek dilde olur. Kullanıcıya gösterilen biçimler `locale.formats` alanındadır.
 - Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
 - Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.
@@ -462,11 +466,12 @@ Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şö
 5. Sistem. Değer site ayarındaki `default_language` anahtarındadır.
 6. Hiçbir katmanda dil yoksa sunucu `en-GB` yazar.
 
-Oturumun dili yalnız açık bir dilse sayılır. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
+Bir dil yalnız açıksa sayılır. Bu kural her katmanda geçerlidir. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
 
 - `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
 - Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
-- `formats` alanı seçilen dilin bölge biçimlerini taşır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `locale_formats` tablosundan gelir. Örneğin `de-CH` için tarih `dd.mm.yyyy`, sayı `#'###.##` olur.
+- `formats` alanı kullanıcının ülkesinin biçimlerini taşır (D-20). Sunucu ülkeyi bilmiyorsa biçimi seçilen dilden alır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `country_formats` ve `locale_formats` tablolarından gelir. Örneğin ABD için tarih `mm/dd/yyyy`, kağıt boyutu `Letter` olur. Kullanıcı kapalı bir dil seçmişse biçimler o dilin bölgesinden gelir. Örneğin Almanca seçmiş kullanıcı metni İngilizce, sayıyı `1.234,56` görür.
+- `formatting` alanı Frappe'nin kendi ekranı içindir. Değerleri açık dilin “Language” kaydından gelir. Panel kullanıcıya gösterdiği tarih ve sayı için `locale.formats` alanını okur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 
@@ -859,6 +864,9 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
+| `identity_oidc_issuer` | Boş | Boşsa giriş idpass iledir. Doluysa giriş bu OIDC sağlayıcısı iledir. Yalnız HTTPS adresi yazılır (karar 0046). |
+| `identity_oidc_extra_hosts` | `["keys.example.test"]` | Sağlayıcı belirteç ya da anahtar için başka sunucu kullanıyorsa o sunucuların adları |
+| `identity_console_url` | Boş | Panelin Kimlik bölümünün sorduğu idpass sitesi. Boşsa bölüm kapalıdır (karar 0046). |
 
 ### Parola ve oturum ayarları (G-43)
 
@@ -1568,7 +1576,7 @@ Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
 
 - Açık diller yalnız `contracts/locales.json` dosyasında durur. Başka dosyalar listeyi kopyalamaz.
-- Açık diller `en`, `tr`, `ru`, `fr`, `de`, `it`, `sv`, `nb`, `fi` ve `es` dilleridir (CC-P334). Tam çevrilmiş diller yalnız `en` ve `tr` dilleridir.
+- Açık diller yalnız `en` ve `tr` dilleridir. İki dil de tam çevrilidir.
 - Kritik iletiler `contracts/critical_messages.json` dosyasındadır. Backend, Keycloak ve arayüz aynı listeyi okur.
 - Bildirim dili şu sırayla seçilir: alıcının dili, kiracının dili, `en-GB`.
 - Koşul kabulü yeni bir kayıttır. Kayıt koşulun sürümünü ve gösterilen dili taşır.

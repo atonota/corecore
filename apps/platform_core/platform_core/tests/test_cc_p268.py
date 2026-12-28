@@ -236,8 +236,15 @@ class LocaleSandbox(unittest.TestCase):
 
 
 class TestCCP268(LocaleSandbox):
+	def open_german(self):
+		"""German is closed for users. These examples open it to show the region and language steps."""
+		opened = patch.object(locale_chain, "OPEN_LANGUAGES", ("en", "tr", "de"))
+		opened.start()
+		self.addCleanup(opened.stop)
+
 	def test_cc_p268_a_department_layer_gives_de_at_when_the_user_has_no_language(self):
 		"""CC-P268-A: the user's language is empty and the department layer gives de-AT."""
+		self.open_german()
 		locale = self.locale(
 			user="ccp268-a@example.test",
 			user_language=None,
@@ -252,6 +259,7 @@ class TestCCP268(LocaleSandbox):
 
 	def test_cc_p268_b_label_without_de_at_translation_falls_back_to_de(self):
 		"""CC-P268-B: a label without a de-AT translation shows the de translation."""
+		self.open_german()
 		doctype = "CCP268 Fallback Sample"
 		meta = FakeMeta(
 			doctype,
@@ -305,7 +313,7 @@ class TestLayerOrder(LocaleSandbox):
 			"tr",
 		)
 		self.assertEqual(
-			self.locale(user="ccp268-g@example.test", system_language="de-CH")["language_tag"], "de-CH"
+			self.locale(user="ccp268-g@example.test", system_language="en-AU")["language_tag"], "en-AU"
 		)
 		empty = self.locale(user="ccp268-h@example.test")
 		self.assertEqual(empty["language_tag"], "en-GB")

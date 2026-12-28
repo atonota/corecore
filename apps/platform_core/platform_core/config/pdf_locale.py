@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """CC-P277: a PDF uses the paper size of the user's region and names its language.
 
-- Users in the United States and Canada get Letter paper. Users in every other region get A4.
+- Users in the United States, Canada and Mexico get Letter paper, as in CLDR. Users in every other region get A4.
   An unknown region also gets A4.
 - The region only replaces the site default (Print Settings.pdf_page_size). An explicit page
   size, the paper size of a Print Format, a `.print-format` style and an @page rule still win,
@@ -26,7 +26,7 @@ import frappe
 LETTER = "Letter"
 A4 = "A4"
 # ISO 3166-1 alpha-2 codes of the regions that use Letter paper.
-LETTER_REGIONS = frozenset({"US", "CA"})
+LETTER_REGIONS = frozenset({"US", "CA", "MX"})
 # Base languages written from right to left.
 RTL_LANGUAGES = frozenset({"ar", "he", "iw", "fa", "ur", "ps", "yi", "dv", "ckb", "sd", "ug"})
 DEFAULT_LANGUAGE = "en"
