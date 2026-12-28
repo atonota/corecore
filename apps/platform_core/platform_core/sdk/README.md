@@ -111,13 +111,15 @@ Güven puanı eşiğe eşit veya yüksekse çıkarım `ready_for_review` durumun
 
 ## Arka plan işinde site bağlamı
 
-Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method`, `job_kwargs` ve `job_language` adları reddedilir.
+Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method`, `job_kwargs`, `job_language` ve `job_user` adları reddedilir.
 
 İşçi süreç `platform_core.sdk.jobs.run_site_job` yöntemini çağırır. Bu yöntem işi yalnız kendi sitesinde çalıştırır. İşçide site açık değilse yöntem siteyi açar. İş bitince ya da hata verince siteyi kapatır. Böylece aynı süreçteki sonraki iş önceki sitenin bağlamını görmez.
 
 Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185` çalıştırın.
+İş, kuyruğa koyan oturumun kullanıcısıyla çalışır (TEN-05). `enqueue` kullanıcıyı açık isteğin oturumundan alır. Siteyi kendisi açan işçi bu kullanıcıyla oturum açar. Kullanıcı yoksa iş `Guest` olarak çalışır. İş hiçbir zaman `frappe.connect` sonrasındaki `Administrator` yetkisini almaz. Böylece işteki izin denetimi kuyruğa koyanın rolünü kullanır.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185 platform_core.tests.test_ten_05` çalıştırın.
 
 ## Arka plan işinde ve olay bildiriminde dil bilgisi
 
