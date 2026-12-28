@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "UUID",
+ "autoname": "",
  "description": "Stores a provider model's capabilities, context size, output speed, and prices.",
  "doctype": "DocType",
  "engine": "InnoDB",

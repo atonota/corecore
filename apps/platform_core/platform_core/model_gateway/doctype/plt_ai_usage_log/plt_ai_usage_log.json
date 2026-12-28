@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "UUID",
+ "autoname": "",
  "description": "Records provider attempts, token usage, cost, and outcome without storing message content.",
  "doctype": "DocType",
  "engine": "InnoDB",
