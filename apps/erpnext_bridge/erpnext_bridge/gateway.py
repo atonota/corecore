@@ -181,19 +181,22 @@ class ErpnextDocumentGateway:
 		document.update(self._values.build(request.kind, dict(request.values)))
 		# insert() runs ERPNext validation and the user's create permission. It never submits.
 		document.insert()
+		operation = frappe.get_doc(
+			{
+				"doctype": OPERATION_DOCTYPE,
+				"operation_key": request.operation_key,
+				"record_kind": request.kind,
+				"module": request.module,
+				"request_digest": request.digest,
+				"document_type": doctype,
+				"document_name": document.name,
+			}
+		)
 		try:
-			frappe.get_doc(
-				{
-					"doctype": OPERATION_DOCTYPE,
-					"operation_key": request.operation_key,
-					"record_kind": request.kind,
-					"module": request.module,
-					"request_digest": request.digest,
-					"document_type": doctype,
-					"document_name": document.name,
-				}
-				# ignore-permissions: internal key row; the document insert above checked create permission.
-			).insert(ignore_permissions=True)
+			# ignore-permissions: internal key row; the document insert above checked create permission.
+			operation.insert(  # nosemgrep: frappe-ignore-permissions
+				ignore_permissions=True,
+			)
 		except frappe.DuplicateEntryError:
 			# A parallel request stored this key first. Its document wins; this one is undone.
 			frappe.db.rollback(save_point=SAVEPOINT)
