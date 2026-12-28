@@ -218,6 +218,9 @@ class TrialFrappeSite:
 	def connect(self) -> None:
 		pass
 
+	def set_user(self, user: str) -> None:
+		self.local.session = SimpleNamespace(user=user)
+
 	def destroy(self) -> None:
 		self.local = SimpleNamespace()
 
