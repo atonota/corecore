@@ -23,6 +23,7 @@ from pydantic import BaseModel, ValidationError
 from platform_core.model_gateway.api import require_enabled
 
 from . import injection, instruction_guard, policy, risk, schema_check
+from .specialist_access import SpecialistAccessGuard, is_shared_account
 from .errors import CONTEXT, ToolDenied
 from .tools import results
 
@@ -153,9 +154,8 @@ class SessionIdentityPropagationPolicy:
 	def can_propagate(self, active_user: str | None, profile: SpecialistProfile) -> bool:
 		if not profile.carries_user_identity():
 			return False
-		if not isinstance(active_user, str) or not active_user.strip() or active_user == "Guest":
-			return False
-		return True
+		# A shared account such as the administrator never stands in for the user (CC-P368).
+		return not is_shared_account(active_user)
 
 
 def resolve_output_schema(
@@ -484,8 +484,11 @@ class SpecialistOrchestrator:
 		site_ai_guard: Callable[[], None] = require_enabled,
 		clock: Callable[[], float] = time.monotonic,
 		proposal_opener: Callable[..., tuple[dict[str, Any], Any]] | None = None,
+		access_guard: SpecialistAccessGuard | None = None,
 	) -> None:
 		self._registry = specialist_registry
+		# Every call runs through the guard. There is no way to switch it off (CC-P368).
+		self._access_guard = access_guard or SpecialistAccessGuard()
 		self._site_ai_guard = site_ai_guard
 		self._clock = clock
 		self._proposal_opener = proposal_opener
@@ -544,6 +547,7 @@ class SpecialistOrchestrator:
 					context=CONTEXT,
 				),
 			)
+		self._access_guard.check_arguments(validated_arguments)
 		if tool.kind == "write":
 			injection.require_clean(validated_arguments)
 			opener = self._proposal_opener
@@ -574,6 +578,7 @@ class SpecialistOrchestrator:
 				"role_required",
 				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
 			)
+		self._access_guard.check_arguments(validated_arguments)
 		try:
 			return self._run_single_read(tool, validated_arguments, cost_sink)
 		except _SpecialistLimitExceeded as primary_failure:
@@ -613,7 +618,7 @@ class SpecialistOrchestrator:
 		profile = tool.specialist
 		started_at = self._clock()
 		try:
-			raw_output = tool.handler(**validated_arguments)
+			raw_output = self._access_guard.run(lambda: tool.handler(**validated_arguments))
 		except TimeoutError:
 			raise _SpecialistLimitExceeded(
 				"specialist_timeout",

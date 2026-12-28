@@ -384,6 +384,10 @@ paths:
         The limits are checked before every specialist call. When one is reached the work stops and the status is `stopped`.
         No further model call is made. The answer names the reason, lists the finished results and names every task that is left.
         A write that was cut off by the limit is never tried again.
+        Every specialist runs as the signed-in user, never as a shared administrator account (CC-P368).
+        A record or company the user may not read is reported with the reason `not_found`, exactly like a record that does not exist.
+        The answer then names no record, and the task is not handed to a fallback.
+        A specialist that tries to act as another user is stopped with the reason `identity_changed`.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -795,6 +799,7 @@ components:
         - specialist_disabled
         - identity_propagation_missing
         - identity_not_propagated
+        - identity_changed
         - specialist_timeout
         - specialist_cost_limit
         - invalid_specialist_output
