@@ -102,6 +102,18 @@ def list_rules_cover_record_rules(doctype: str, checks: dict, conditions: dict) 
 	return all(not checks.get(key) or conditions.get(key) for key in (doctype, "*"))
 
 
+def require_list_rules(doctype: str, get_hooks: Callable) -> None:
+	"""Refuse a list, count or export read of a DocType whose record check has no list condition.
+
+	The list, the summary total and the export share this check, so none of them shows a record or a
+	count that the record check hides, such as the records of another company (TEN-07).
+	`get_hooks` is the caller's `frappe.get_hooks`.
+	"""
+	hooks = get_hooks("has_permission") or {}, get_hooks("permission_query_conditions") or {}
+	if not list_rules_cover_record_rules(doctype, *hooks):
+		raise frappe.PermissionError
+
+
 def name_is_exportable(autoname: str | None, fields: dict[str, dict]) -> bool:
 	"""The record id is not exported when it is built from a field the person may not export."""
 	rule = (autoname or "").strip()
@@ -214,12 +226,7 @@ def export_list(
 	meta = frappe.get_meta(doctype)
 	if meta.issingle or meta.is_virtual:
 		invalid_query()
-	if not list_rules_cover_record_rules(
-		doctype,
-		frappe.get_hooks("has_permission") or {},
-		frappe.get_hooks("permission_query_conditions") or {},
-	):
-		raise frappe.PermissionError
+	require_list_rules(doctype, frappe.get_hooks)
 	masker = IdentityViewMasker() if view_masker is None else view_masker
 	fields = exportable_fields(schema)
 	docfield_names = {field.fieldname for field in meta.fields}
