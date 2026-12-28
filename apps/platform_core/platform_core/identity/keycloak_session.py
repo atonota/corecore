@@ -26,6 +26,7 @@ import time
 import frappe
 
 from platform_core.identity import helpers, site_settings
+from platform_core.session_storage import stored_sid
 
 CACHE_SECONDS = 60
 UNREACHABLE_GRACE_SECONDS = 300
@@ -94,16 +95,21 @@ def remember_sign_in(sid: str) -> None:
 
 
 def _state_key(sid: str) -> str:
-	return f"{STATE_PREFIX}:{sid}"
+	return f"{STATE_PREFIX}:{stored_sid(sid)}"
 
 
-def _closed_key(sid: str) -> str:
-	# The mark outlives the session, so it carries no session number.
-	return f"{CLOSED_PREFIX}:{helpers.sha256_hex(sid)}"
+def _closed_mark(stored: str) -> str:
+	# The mark outlives the session, so it carries no session number. Newer Frappe versions store a hash of
+	# the number already, older ones the number itself (`session_storage.py`).
+	return f"{CLOSED_PREFIX}:{helpers.sha256_hex(stored)}"
 
 
 def _token_key(sid: str) -> str:
-	return f"{TOKEN_PREFIX}:{sid}"
+	return f"{TOKEN_PREFIX}:{stored_sid(sid)}"
+
+
+def _access_key(sid: str) -> str:
+	return f"{ACCESS_PREFIX}:{stored_sid(sid)}"
 
 
 def save_state(sid: str, checked_at: int, ok_at: int) -> None:
@@ -121,14 +127,15 @@ def load_state(sid: str) -> dict | None:
 	return state
 
 
-def forget(sid: str) -> None:
+def forget(sid: str, *, stored: bool = False) -> None:
+	"""Deletes what the server keeps for a session. `stored`: the caller holds the id of the session record."""
+	key = sid if stored else stored_sid(sid)
 	# The mark comes before the deletes. A renewal in flight writes either before them, so its values go
 	# here, or after the mark, so it sees the mark and removes its own values (`_store_token`).
-	frappe.cache.set_value(_closed_key(sid), 1, expires_in_sec=CLOSED_SECONDS)
-	frappe.cache.hdel("session", sid)
-	frappe.cache.delete_value(_state_key(sid))
-	frappe.cache.delete_value(_token_key(sid))
-	frappe.cache.delete_value(f"{ACCESS_PREFIX}:{sid}")
+	frappe.cache.set_value(_closed_mark(key), 1, expires_in_sec=CLOSED_SECONDS)
+	frappe.cache.hdel("session", key)
+	for prefix in (STATE_PREFIX, TOKEN_PREFIX, ACCESS_PREFIX):
+		frappe.cache.delete_value(f"{prefix}:{key}")
 
 
 def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:
@@ -190,7 +197,7 @@ def _current_token(sid: str, session_data: dict) -> str | None:
 
 
 def _lock_key(sid: str):
-	return frappe.cache.make_key(f"{LOCK_PREFIX}:{sid}")
+	return frappe.cache.make_key(f"{LOCK_PREFIX}:{stored_sid(sid)}")
 
 
 def _take_lock(sid: str) -> str | None:
@@ -203,7 +210,7 @@ def _release_lock(sid: str, owner: str) -> None:
 
 
 def _is_closed(sid: str) -> bool:
-	return bool(frappe.cache.get_value(_closed_key(sid), expires=True, use_local_cache=False))
+	return bool(frappe.cache.get_value(_closed_mark(stored_sid(sid)), expires=True, use_local_cache=False))
 
 
 def _token_after_renewal(sid: str, session_data: dict, token: str) -> str | None:
@@ -236,7 +243,7 @@ def _store_token(sid: str, token: str) -> bool:
 	if _is_closed(sid):
 		# The sign-out came between the check and the writes above. Frappe also caches the session record.
 		frappe.cache.delete_value(_token_key(sid))
-		frappe.cache.hdel("session", sid)
+		frappe.cache.hdel("session", stored_sid(sid))
 		return False
 	return True
 
@@ -251,7 +258,7 @@ def access_token(sid: str, session_data: dict) -> str:
 	Keycloak rotates the refresh token on every grant. The renewal lock lets one request ask.
 	The access token is kept encrypted in Redis until shortly before it expires.
 	"""
-	cache_key = f"{ACCESS_PREFIX}:{sid}"
+	cache_key = _access_key(sid)
 	deadline = time.monotonic() + RENEWAL_WAIT_SECONDS
 	while True:
 		cached = decrypt_token(frappe.cache.get_value(cache_key, expires=True, use_local_cache=False))
@@ -287,7 +294,7 @@ def access_token(sid: str, session_data: dict) -> str:
 
 
 def forget_access_token(sid: str) -> None:
-	frappe.cache.delete_value(f"{ACCESS_PREFIX}:{sid}")
+	frappe.cache.delete_value(_access_key(sid))
 
 
 def _endpoint(suffix: str) -> tuple[str, frappe._dict]:

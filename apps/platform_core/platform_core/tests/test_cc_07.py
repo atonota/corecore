@@ -298,7 +298,7 @@ class TestCC07LocalSignOut(unittest.TestCase):
 			("platform_core.identity.sign_out.site_settings.get", lambda: SETTINGS),
 			("platform_core.identity.sign_out.session_policy.forget_session", lambda *a, **k: None),
 			("platform_core.identity.sign_out.session_policy.forget_user_cache", lambda user: None),
-			("platform_core.identity.sign_out.keycloak_session.forget", lambda sid: None),
+			("platform_core.identity.sign_out.keycloak_session.forget", lambda sid, *, stored=False: None),
 			# Keycloak signs the logout token. The stand-in verifier returns the claims it was given.
 			("oidc_verify.verify_logout_token", lambda token, **kwargs: json.loads(token)),
 			# The member is linked to this Keycloak subject.
@@ -313,8 +313,8 @@ class TestCC07LocalSignOut(unittest.TestCase):
 
 	# The database stand-in.
 
-	def _delete_session(self, sid=None, user=None, reason=None):
-		self.records.pop(sid, None)
+	def _delete_session(self, sid=None, user=None, reason=None, *, sid_hash=None):
+		self.records.pop(sid_hash or sid, None)
 
 	def _session_owner(self, frappe_sid):
 		record = self.records.get(frappe_sid)

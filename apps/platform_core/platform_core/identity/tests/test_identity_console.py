@@ -16,6 +16,7 @@ from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import console, keycloak_session, provider_setup, step_up
 from platform_core.identity.tests import helpers as h
+from platform_core.session_storage import stored_sid
 
 SERVICE = "https://console.identity.example.test"
 API = "/api/method/platform_core.api.identity_console."
@@ -285,16 +286,14 @@ class TestIdentityConsole(ConsoleCase):
 		self.assertNotIn(token.encode(), reply.data)
 		self.assertNotIn(token, str(reply.headers))
 		sid = self.client.get_cookie("sid", frappe.local.site).value
-		raw = frappe.cache.get_value(f"{keycloak_session.ACCESS_PREFIX}:{sid}", use_local_cache=False)
+		raw = frappe.cache.get_value(keycloak_session._access_key(sid), use_local_cache=False)
 		self.assertNotIn(token, raw)
 		h.request(
 			self.client.post,
 			"/api/method/platform_core.api.auth.logout",
 			headers={"X-Frappe-CSRF-Token": self.csrf},
 		)
-		self.assertIsNone(
-			frappe.cache.get_value(f"{keycloak_session.ACCESS_PREFIX}:{sid}", use_local_cache=False)
-		)
+		self.assertIsNone(frappe.cache.get_value(keycloak_session._access_key(sid), use_local_cache=False))
 
 	def test_guest_member_missing_csrf_and_extra_fields_reach_no_service(self):
 		self.assertIn(self.get("list_organizations").status_code, (401, 403))
@@ -376,17 +375,36 @@ class TestIdentityConsole(ConsoleCase):
 		):
 			keycloak_session.access_token(sid, stored)
 		for prefix in (keycloak_session.ACCESS_PREFIX, keycloak_session.TOKEN_PREFIX):
-			self.assertIsNone(frappe.cache.get_value(f"{prefix}:{sid}", use_local_cache=False))
+			self.assertIsNone(frappe.cache.get_value(f"{prefix}:{stored_sid(sid)}", use_local_cache=False))
 
 	def test_a_sign_out_during_the_write_leaves_nothing_behind(self):
 		self.sign_in()
 		sid = self.client.get_cookie("sid", frappe.local.site).value
 		with patch.object(keycloak_session, "_is_closed", side_effect=[False, True]):
 			self.assertFalse(keycloak_session._store_token(sid, "late-token"))
-		self.assertIsNone(
-			frappe.cache.get_value(f"{keycloak_session.TOKEN_PREFIX}:{sid}", use_local_cache=False)
-		)
-		self.assertIsNone(frappe.cache.hget("session", sid))
+		self.assertIsNone(frappe.cache.get_value(keycloak_session._token_key(sid), use_local_cache=False))
+		self.assertIsNone(frappe.cache.hget("session", stored_sid(sid)))
+
+	def test_a_close_by_the_stored_session_id_leaves_no_token(self):
+		"""Back-channel sign-out and account deletion know only the stored id, a hash in newer Frappe versions."""
+		stored = {keycloak_session.SESSION_TOKEN_FIELD: keycloak_session.encrypt_token(REFRESH)}
+		with patch("frappe.sessions.hash_sid", lambda sid: f"stored-{sid}", create=True):
+			keycloak_session.access_token("TEST-ONLY-raw", stored)
+			keys = [
+				f"{prefix}:stored-TEST-ONLY-raw"
+				for prefix in (keycloak_session.ACCESS_PREFIX, keycloak_session.TOKEN_PREFIX)
+			]
+			for key in keys:
+				self.assertTrue(frappe.cache.get_value(key, use_local_cache=False), key)
+				self.assertIsNone(frappe.cache.get_value(key.replace("stored-", ""), use_local_cache=False))
+			frappe.cache.hset("session", "stored-TEST-ONLY-raw", {"user": h.AYSE})
+			keycloak_session.forget("stored-TEST-ONLY-raw", stored=True)
+			for key in keys:
+				self.assertIsNone(frappe.cache.get_value(key, use_local_cache=False), key)
+			self.assertIsNone(frappe.cache.hget("session", "stored-TEST-ONLY-raw"))
+			# A renewal that was in flight during the close stores nothing.
+			self.assertFalse(keycloak_session._store_token("TEST-ONLY-raw", "late-token"))
+			self.assertIsNone(frappe.cache.get_value(keys[1], use_local_cache=False))
 
 	def test_a_slow_request_does_not_remove_the_lock_of_the_next_one(self):
 		first = keycloak_session._take_lock("TEST-ONLY-sid")
@@ -435,7 +453,7 @@ class TestIdentityConsole(ConsoleCase):
 		ready = keycloak_session.encrypt_token(access_token())
 
 		def first_request_finishes(_seconds):
-			frappe.cache.set_value(f"{keycloak_session.ACCESS_PREFIX}:{sid}", ready, expires_in_sec=60)
+			frappe.cache.set_value(keycloak_session._access_key(sid), ready, expires_in_sec=60)
 
 		with patch.object(keycloak_session.time, "sleep", side_effect=first_request_finishes):
 			self.assertEqual(keycloak_session.access_token(sid, {}), access_token())

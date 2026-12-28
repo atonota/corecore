@@ -19,6 +19,7 @@ from platform_core.identity import (
 )
 from platform_core.identity.api import mobile_azp
 from platform_core.identity.exceptions import InvalidLogoutToken, KeycloakKeysUnavailable
+from platform_core.session_storage import stored_sid, stored_sid_argument
 
 LEEWAY = 30
 BATCH = 100
@@ -115,6 +116,9 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 			owner = _session_owner(frappe_sid)
 			if owner:
 				owned.append((frappe_sid, owner))
+			else:
+				# Another path deleted the row. Its tokens must not outlive it.
+				keycloak_session.forget(frappe_sid)
 		closed += _close_sessions(owned)
 		sign_in.forget_keycloak_session(sid)
 
@@ -127,7 +131,7 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 			"PLT Identity Link", {"issuer": settings.issuer, "subject": subject}, "user"
 		)
 		if user:
-			closed += _close_sessions(sessions_for_user_before(user, int(claims["iat"])))
+			closed += _close_sessions(sessions_for_user_before(user, int(claims["iat"])), stored=True)
 
 	return {"closed_sessions": closed}
 
@@ -156,7 +160,7 @@ def _mark_used_or_reject(claims: dict) -> None:
 		_reject(_("Logout token rejected: {0}", context="platform_core.identity").format("replayed"))
 
 
-def _close_sessions(sessions: list[tuple[str, str]]) -> int:
+def _close_sessions(sessions: list[tuple[str, str]], *, stored: bool = False) -> int:
 	"""Closes the sessions and clears the bootstrap cache once per user, not once per session.
 
 	The bootstrap cleanup searches the shared Redis. Repeating it for every session of one user only
@@ -165,10 +169,11 @@ def _close_sessions(sessions: list[tuple[str, str]]) -> int:
 	users = {}
 	try:
 		for sid, user in sessions:
-			delete_session(sid, user=user, reason=LOGOUT_REASON)
+			argument = stored_sid_argument(sid) if stored else {"sid": sid}
+			delete_session(user=user, reason=LOGOUT_REASON, **argument)
 			users[user] = None
-			session_policy.forget_session(sid, user, forget_bootstrap=False)
-			keycloak_session.forget(sid)
+			session_policy.forget_session(sid, user, forget_bootstrap=False, stored=stored)
+			keycloak_session.forget(sid, stored=stored)
 	finally:
 		for user in users:
 			session_policy.forget_user_cache(user)
@@ -178,7 +183,7 @@ def _close_sessions(sessions: list[tuple[str, str]]) -> int:
 def _session_owner(frappe_sid: str) -> str | None:
 	"""User of an open Frappe session, or None when the session is already closed."""
 	sessions = frappe.qb.DocType("Sessions")
-	rows = frappe.qb.from_(sessions).select(sessions.user).where(sessions.sid == frappe_sid).run()
+	rows = frappe.qb.from_(sessions).select(sessions.user).where(sessions.sid == stored_sid(frappe_sid)).run()
 	return rows[0][0] if rows else None
 
 
