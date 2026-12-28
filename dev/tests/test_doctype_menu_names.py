@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Every document type of the tenant apps has a Turkish and an English name that the menu can find.
+"""Every document type and prefixed role of the tenant apps has a Turkish and an English name.
 
 Frappe translates sidebar labels without a context. A row that only has a context is not used there,
 and the menu then shows the English source name.
@@ -40,6 +40,15 @@ def doctype_names(app):
         if isinstance(definition, dict) and definition.get("doctype") == "DocType":
             names.add(definition["name"])
     return names
+
+
+def prefixed_roles(app):
+    """Roles that the app creates with a technical prefix in the name."""
+    names = set()
+    for path in (APPS / app).glob("**/role.json"):
+        records = json.loads(path.read_text(encoding="utf-8"))
+        names.update(record["name"] for record in records if record.get("doctype") == "Role")
+    return {name for name in names if name.startswith(TECHNICAL_PREFIXES)}
 
 
 def is_turkish_name(source, text):
@@ -128,7 +137,17 @@ class TestDoctypeMenuNames(unittest.TestCase):
                 rows = Counter(source for source, _text in english_names(app))
                 self.assertEqual({name: rows[name] for name in doctype_names(app) if rows[name] != 1}, {})
 
-    def test_two_doctypes_never_share_an_english_name(self):
+    def test_every_prefixed_role_has_one_name_in_both_languages(self):
+        self.assertIn("PLT AI Manager", prefixed_roles("platform_core"))
+        for app in TENANT_APPS:
+            with self.subTest(app=app):
+                turkish = Counter(csv_names(app) + po_names(app))
+                english = Counter(source for source, _text in english_names(app))
+                roles = prefixed_roles(app)
+                self.assertEqual(sorted(role for role in roles if turkish[role] != 1), [])
+                self.assertEqual(sorted(role for role in roles if english[role] != 1), [])
+
+    def test_two_records_or_roles_never_share_an_english_name(self):
         names = Counter(text for app in TENANT_APPS for _source, text in english_names(app))
         self.assertEqual([name for name, count in names.items() if count > 1], [])
 
