@@ -76,11 +76,11 @@ class FirstStableEndpointsTest(unittest.TestCase):
         path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
     def test_check_passes_today_and_reports_the_stable_count(self):
-        result = self.run_check()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"Stable endpoints: {len(STABLE)}.", result.stdout)
+        outcome = self.run_check()
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        self.assertIn(f"Stable endpoints: {len(STABLE)}.", outcome.stdout)
         for endpoint in STABLE:
-            self.assertIn(endpoint, result.stdout)
+            self.assertIn(endpoint, outcome.stdout)
 
     def test_changed_required_parameter_of_a_stable_endpoint_fails_with_its_name(self):
         self.replace_in_copy(
@@ -88,9 +88,9 @@ class FirstStableEndpointsTest(unittest.TestCase):
             "def call(module: str, action: str, params",
             "def call(module: str, operation: str, params",
         )
-        result = self.run_check()
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("platform_core.api.app_modules.call: the code signature differs", result.stderr)
+        outcome = self.run_check()
+        self.assertEqual(outcome.returncode, 1, outcome.stdout)
+        self.assertIn("platform_core.api.app_modules.call: the code signature differs", outcome.stderr)
 
     def test_changed_parameter_of_an_experimental_endpoint_passes(self):
         self.replace_in_copy(
@@ -98,9 +98,9 @@ class FirstStableEndpointsTest(unittest.TestCase):
             "def call_action(module: str, action: str):",
             "def call_action(module: str, operation: str):",
         )
-        result = self.run_check()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"Stable endpoints: {len(STABLE)}.", result.stdout)
+        outcome = self.run_check()
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        self.assertIn(f"Stable endpoints: {len(STABLE)}.", outcome.stdout)
 
 
 if __name__ == "__main__":
