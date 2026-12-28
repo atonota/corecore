@@ -1043,6 +1043,7 @@ x-mcp-tools:
     description: >-
       Get the fields of a DocType with their descriptions, and what the user may do with it.
       Secret fields are listed with secret=true and never carry a value.
+      Fields hidden from the user's role are left out.
     inputSchema:
       type: object
       additionalProperties: false

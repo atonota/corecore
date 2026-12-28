@@ -21,6 +21,7 @@ from platform_core.shell.list_search_metrics import (
 	has_list_search_filter,
 	observe_document_list_response,
 )
+from platform_core.shell.metadata import user_shown_fieldnames
 from platform_core.shell.session_locale import (
 	PHONE_REGION_RULES,
 	AddressCatalogueProvider,
@@ -151,4 +152,5 @@ __all__ = [
 	"round_cash_amount",
 	"search_text_matches",
 	"show_instant",
+	"user_shown_fieldnames",
 ]
