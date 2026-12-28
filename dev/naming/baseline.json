@@ -111,7 +111,6 @@
 {"path": "apps/platform_core/platform_core/api/test_mobile.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
 {"path": "apps/platform_core/platform_core/api/test_mobile.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 9},
 {"path": "apps/platform_core/platform_core/api/test_mobile_pwa.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 2},
-{"path": "apps/platform_core/platform_core/api/test_model.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
 {"path": "apps/platform_core/platform_core/api/test_shell.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 1},
 {"path": "apps/platform_core/platform_core/api/test_shell.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
 {"path": "apps/platform_core/platform_core/config/desk_policy.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
