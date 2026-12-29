@@ -1,0 +1,310 @@
+# SPDX-License-Identifier: MIT
+"""CC-P399: a record-linked Suite Writer document opens in the same session, and the AI only drafts.
+
+The tests call the site endpoints of `platform_core.ai.writer_assistant_api`. A stand-in Frappe
+module replaces the site: an in-memory Writer DocType stands in for Suite, a record right table
+stands in for Corecore permissions, a dictionary stands in for the site cache and a fake model
+stands in for the model gateway. No model provider and no Suite site is reached:
+
+	python3 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p399.py -v
+"""
+
+import json
+import sys
+import unittest
+from importlib import import_module
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import Mock, patch
+
+APP = Path(__file__).resolve().parents[3]
+if str(APP) not in sys.path:
+	sys.path.insert(0, str(APP))
+
+from platform_core.ai import writer_assistant as assistant  # noqa: E402
+
+WRITER = "Writer Document"
+OWNER = "ayse@example.test"
+OUTSIDER = "mert@example.test"
+HIDDEN_TITLE = "Gizli teklif mektubu"
+HIDDEN_TEXT = "<p>Teklif tutarı 125.000,00 TL</p>"
+
+
+class NotFound(LookupError):
+	pass
+
+
+class Denied(PermissionError):
+	pass
+
+
+class Invalid(ValueError):
+	pass
+
+
+class FakeDoc(dict):
+	def __init__(self, site, doctype, fields):
+		super().__init__(fields)
+		self.site = site
+		self.doctype = doctype
+
+	@property
+	def name(self):
+		return self["name"]
+
+	def __getattr__(self, key):
+		try:
+			return self[key]
+		except KeyError:
+			raise AttributeError(key) from None
+
+	def __setattr__(self, key, new_value):
+		if key in ("site", "doctype"):
+			super().__setattr__(key, new_value)
+		else:
+			self[key] = new_value
+
+	def has_permission(self, ptype, user=None):
+		return (self.doctype, self.name, ptype) in self.site.rights.get(user, set())
+
+	def save(self):
+		if not self.has_permission("write", user=self.site.session.user):
+			raise Denied("write")
+		self.site.saved.append((self.doctype, self.name, self["content"]))
+
+
+class FakeCache:
+	def __init__(self):
+		self.values = {}
+
+	def set_value(self, key, stored, expires_in_sec=None):
+		self.values[key] = json.loads(json.dumps(stored))
+
+	def get_value(self, key, use_local_cache=True):
+		return self.values.get(key)
+
+	def delete_value(self, key):
+		self.values.pop(key, None)
+
+
+def stand_in_site():
+	site = ModuleType("frappe")
+	site.whitelist = lambda **options: lambda fn: fn
+	site._ = lambda text, context=None: text
+	site.PermissionError = Denied
+	site.ValidationError = Invalid
+	site.DoesNotExistError = NotFound
+	site.session = SimpleNamespace(user=OWNER)
+	site.flags = SimpleNamespace(mute_messages=False)
+	site.conf = {"writer_assistant_route": "writer-route"}
+	site.cache = FakeCache()
+	site.rights = {}
+	site.saved = []
+	site.records = {
+		(WRITER, "DOC-1"): {
+			"name": "DOC-1",
+			"title": HIDDEN_TITLE,
+			"content": HIDDEN_TEXT,
+			"reference_doctype": "Sales Order",
+			"reference_name": "SO-0001",
+		},
+		("Sales Order", "SO-0001"): {"name": "SO-0001"},
+	}
+
+	def get_doc(doctype, name):
+		fields = site.records.get((doctype, name))
+		if fields is None:
+			raise NotFound(name)
+		return FakeDoc(site, doctype, fields)
+
+	def has_permission(doctype, ptype, doc=None, user=None):
+		rights = site.rights.get(user or site.session.user, set())
+		if doc is None:
+			# A DocType-level check passes when the user holds the right on any document of it.
+			return any(right[0] == doctype and right[2] == ptype for right in rights)
+		return (doctype, doc, ptype) in rights
+
+	def throw(message, exc=Invalid):
+		raise exc(message)
+
+	site.get_doc = get_doc
+	site.has_permission = has_permission
+	site.throw = throw
+	return site
+
+
+class WriterEndpointTests(unittest.TestCase):
+	def setUp(self):
+		self.site = stand_in_site()
+		self.site.rights = {
+			OWNER: {
+				("Sales Order", "SO-0001", "read"),
+				(WRITER, "DOC-1", "read"),
+				(WRITER, "DOC-1", "write"),
+			},
+			# The outsider may read the Writer DocType but not the linked Corecore record.
+			OUTSIDER: {(WRITER, "DOC-1", "read"), (WRITER, "DOC-1", "write")},
+		}
+		self.model = Mock(return_value={"text": json.dumps({"paragraphs": ["Sayın müşteri,", "<b>Teşekkürler</b>"]})})
+		self.agent_running = False
+		access = ModuleType("platform_core.ai.access")
+		access.HUMAN = "human_session"
+		access.principal = lambda: "guest" if self.site.session.user == "Guest" else "human_session"
+
+		def require_human(stage, **options):
+			# Like the real check: a guest or a running agent has no human session.
+			if self.site.session.user == "Guest" or self.agent_running:
+				raise Denied("not_human_session")
+
+		access.require_human = require_human
+		errors = ModuleType("platform_core.ai.errors")
+		errors.CONTEXT = "platform_core.ai"
+		gateway_api = ModuleType("platform_core.model_gateway.api")
+		gateway_api.complete = lambda route, messages, schema=None, limit=None: self.model(messages, schema)
+		gateway = ModuleType("platform_core.model_gateway")
+		gateway.api = gateway_api
+		self.modules = {
+			"frappe": self.site,
+			"platform_core.ai.access": access,
+			"platform_core.ai.errors": errors,
+			"platform_core.model_gateway": gateway,
+			"platform_core.model_gateway.api": gateway_api,
+		}
+
+	def call(self, endpoint, *args, user=OWNER):
+		self.site.session.user = user
+		with patch.dict(sys.modules, self.modules):
+			sys.modules.pop("platform_core.ai.writer_assistant_api", None)
+			# import_module loads a fresh copy bound to this test's stand-in site.
+			writer_assistant_api = import_module("platform_core.ai.writer_assistant_api")
+			try:
+				return getattr(writer_assistant_api, endpoint)(*args)
+			finally:
+				sys.modules.pop("platform_core.ai.writer_assistant_api", None)
+
+	def test_cc_p399_a_linked_document_opens_in_the_same_session(self):
+		opened = self.call("open_document", "DOC-1")
+
+		self.assertEqual(opened["document"], "DOC-1")
+		self.assertEqual(opened["title"], HIDDEN_TITLE)
+		self.assertEqual(opened["content"], HIDDEN_TEXT)
+		self.assertEqual(opened["record"], {"doctype": "Sales Order", "name": "SO-0001"})
+		# Same session: the signed-in user, a path on the same site and no token or second sign-in.
+		self.assertEqual(opened["user"], OWNER)
+		self.assertEqual(opened["path"], "/writer/DOC-1")
+		self.assertFalse(opened["path"].startswith("//"))
+		self.assertNotIn("token", json.dumps(opened).lower())
+		self.assertNotIn("sid", opened)
+		self.assertEqual(self.site.cache.values, {})
+		self.model.assert_not_called()
+
+	def test_cc_p399_b_hidden_record_shows_neither_title_nor_content(self):
+		with self.assertRaises(NotFound) as hidden:
+			self.call("open_document", "DOC-1", user=OUTSIDER)
+		with self.assertRaises(NotFound) as missing:
+			self.call("open_document", "DOC-404", user=OUTSIDER)
+
+		# The hidden document answers like a missing one and leaks nothing.
+		self.assertEqual(str(hidden.exception), str(missing.exception))
+		self.assertNotIn(HIDDEN_TITLE, str(hidden.exception))
+		self.assertNotIn("Teklif", str(hidden.exception))
+		self.assertFalse(self.site.flags.mute_messages)
+		# The AI cannot reach it either: no model call and no draft.
+		with self.assertRaises(NotFound):
+			self.call("draft_document", "DOC-1", "Kısalt", user=OUTSIDER)
+		self.model.assert_not_called()
+		self.assertEqual(self.site.cache.values, {})
+
+	def test_user_without_writer_access_gets_the_same_answer(self):
+		self.site.rights["deniz@example.test"] = {("Sales Order", "SO-0001", "read")}
+		with self.assertRaises(NotFound) as denied:
+			self.call("open_document", "DOC-1", user="deniz@example.test")
+		with self.assertRaises(NotFound) as missing:
+			self.call("open_document", "DOC-404", user=OUTSIDER)
+		self.assertEqual(str(denied.exception), str(missing.exception))
+
+	def test_guest_cannot_open_a_document(self):
+		with self.assertRaises(Denied):
+			self.call("open_document", "DOC-1", user="Guest")
+
+	def test_document_without_a_record_is_not_available(self):
+		self.site.records[(WRITER, "DOC-1")]["reference_name"] = None
+		with self.assertRaises(NotFound):
+			self.call("open_document", "DOC-1")
+
+	def test_draft_waits_for_approval_and_document_stays(self):
+		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+
+		self.assertEqual(draft["status"], assistant.DRAFT)
+		self.assertEqual(draft["paragraphs"], ["Sayın müşteri,", "<b>Teşekkürler</b>"])
+		self.assertEqual(self.site.saved, [])
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["content"], HIDDEN_TEXT)
+		messages, schema = self.model.call_args.args
+		self.assertEqual(schema, assistant.DRAFT_SCHEMA)
+		self.assertIn("Teşekkür mektubu yaz", messages[-1]["content"])
+
+		applied = self.call("apply_draft", draft["draft"])
+		self.assertEqual(applied, {"document": "DOC-1", "status": assistant.APPLIED})
+		# Model text is escaped and never becomes markup.
+		self.assertEqual(
+			self.site.saved,
+			[(WRITER, "DOC-1", "<p>Sayın müşteri,</p><p>&lt;b&gt;Teşekkürler&lt;/b&gt;</p>")],
+		)
+		# A draft is used once.
+		with self.assertRaises(NotFound):
+			self.call("apply_draft", draft["draft"])
+
+	def test_revoked_right_saves_no_draft(self):
+		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.site.rights[OWNER].discard(("Sales Order", "SO-0001", "read"))
+
+		with self.assertRaises(NotFound):
+			self.call("apply_draft", draft["draft"])
+		self.assertEqual(self.site.saved, [])
+		# The draft is dropped, so a later grant does not save it either.
+		self.site.rights[OWNER].add(("Sales Order", "SO-0001", "read"))
+		with self.assertRaises(NotFound):
+			self.call("apply_draft", draft["draft"])
+		self.assertEqual(self.site.saved, [])
+
+	def test_another_user_cannot_apply_the_draft(self):
+		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.site.rights[OUTSIDER].add(("Sales Order", "SO-0001", "read"))
+		with self.assertRaises(NotFound):
+			self.call("apply_draft", draft["draft"], user=OUTSIDER)
+		self.assertEqual(self.site.saved, [])
+
+	def test_running_agent_only_drafts(self):
+		self.agent_running = True
+		draft = self.call("draft", "DOC-1", "Teşekkür mektubu yaz")
+		self.assertEqual(draft["status"], assistant.DRAFT)
+		with self.assertRaises(Denied):
+			self.call("apply_draft", draft["draft"])
+		self.assertEqual(self.site.saved, [])
+
+	def test_without_a_model_only_the_ai_step_waits(self):
+		self.site.conf = {}
+		with self.assertRaises(Denied):
+			self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.model.assert_not_called()
+		self.assertEqual(self.call("open_document", "DOC-1")["document"], "DOC-1")
+
+	def test_reader_without_write_right_gets_no_draft(self):
+		self.site.rights[OWNER].discard((WRITER, "DOC-1", "write"))
+		with self.assertRaises(Denied):
+			self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.model.assert_not_called()
+
+	def test_model_answer_outside_the_schema_keeps_nothing(self):
+		for answer in ({"paragraphs": []}, {"paragraphs": ["a"], "html": "<b>"}, {"paragraphs": [""]}):
+			self.model.return_value = {"text": json.dumps(answer)}
+			with self.assertRaises(Invalid):
+				self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.model.return_value = {"text": "not json"}
+		with self.assertRaises(Invalid):
+			self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.assertEqual(self.site.cache.values, {})
+
+
+if __name__ == "__main__":
+	unittest.main()

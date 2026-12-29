@@ -86,6 +86,33 @@
       "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
     },
     {
+      "route": "/api/method/platform_core.ai.writer_assistant_api.apply_draft",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P399 Suite Writer link (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.writer_assistant_api.draft_document",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P399 Suite Writer link (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.writer_assistant_api.open_document",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P399 Suite Writer link (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_api_key",
       "methods": [
         "POST"

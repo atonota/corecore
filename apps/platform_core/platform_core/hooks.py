@@ -540,6 +540,8 @@ ai_tools = [
 	"platform_core.shell.ai_tools.declare",
 	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
 	"platform_core.shell.public_page_ai_tools.declare",
+	# CC-P399: the Suite Writer tool only drafts; a human applies the draft.
+	"platform_core.ai.writer_ai_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
