@@ -165,11 +165,12 @@ def open_cc_p386_trial():
 				{"reference_name": ticket.name, "comment_type": comment_type, "content": text or comment_type}
 			)
 
+		ticket_writers = {MANAGER}
 		original_has_permission = frappe_runtime.has_permission
 
 		def has_permission(doctype, ptype="read", doc=None, user=None):
-			# Helpdesk gives the Agent Manager write access to every ticket.
-			if doctype == "HD Ticket" and doc is None and "Agent Manager" in roles.get(user, []):
+			# Helpdesk gives this site's Agent Manager write access to every ticket.
+			if doctype == "HD Ticket" and doc is None and user in ticket_writers:
 				return True
 			return original_has_permission(doctype, ptype, doc, user)
 
@@ -185,6 +186,7 @@ def open_cc_p386_trial():
 			patch.dict(frappe_runtime.conf, {"support_sla_escalation_contacts": {SLA_NAME: SUPPORT_LEAD}})
 		)
 		trial.frappe_records = frappe_records
+		trial.escalation_roles = roles
 		yield trial
 
 
