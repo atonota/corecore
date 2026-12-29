@@ -4,7 +4,15 @@ Other modules of `platform_core` may import this module and nothing else from th
 (`dev/modul-sinirlari.json`). The AI layer calls `report_guard` before it runs a report.
 """
 
-from platform_core.access import customization, files, link_search, reports, term_overrides, workspace_layout
+from platform_core.access import (
+	customization,
+	files,
+	link_search,
+	panel_reports,
+	reports,
+	term_overrides,
+	workspace_layout,
+)
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
@@ -14,6 +22,19 @@ def report_guard(report_name: str, user: str | None = None) -> None:
 	when the report executes, so calling this is an early answer, not the only protection.
 	"""
 	reports.guard(report_name, user)
+
+
+def panel_report_runner() -> panel_reports.PanelReportRunner:
+	"""The panel's report runner (CC-P246). `check` refuses a report the user may not run.
+
+	`narrow` keeps only the rows of the user's own companies.
+	"""
+	return panel_reports.runner()
+
+
+def execute_panel_report(report_name: str, filters: dict) -> dict:
+	"""Run a report through Frappe after `panel_report_runner().check` allowed it."""
+	return panel_reports.execute_report(report_name, filters)
 
 
 def link_search_guard(doctype: str, query: str | None = None) -> None:

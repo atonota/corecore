@@ -10,7 +10,7 @@ The server then does the rest:
 
 - it turns the period key into dates with the site's own calendar,
 - it runs the report on the user's normal report path (Report role, report right, the access
-  engine's report gate and the company rows of `platform_core.access.panel_reports`),
+  engine's report gate and the company rows of the panel report runner),
 - it adds up the declared value column itself,
 - it writes the answer from a fixed text with the report name, the period and the filters.
 
@@ -431,10 +431,10 @@ class SiteReportSource:
 	"""
 
 	def __init__(self, user: str, panel_runner: Any = None) -> None:
-		from platform_core.access import panel_reports
+		from platform_core.access import api as access_api
 
 		self._user = user
-		self._runner = panel_runner or panel_reports.runner()
+		self._runner = panel_runner or access_api.panel_report_runner()
 
 	def may_run(self, entry: AnswerableReport) -> bool:
 		import frappe
@@ -449,12 +449,12 @@ class SiteReportSource:
 	def run(self, entry: AnswerableReport, filters: dict[str, Any]) -> tuple[list, list]:
 		import frappe
 
-		from platform_core.access import panel_reports
+		from platform_core.access import api as access_api
 
 		try:
 			with _muted_messages():
 				report = self._report(entry)
-				output = panel_reports.execute_report(report.name, filters) or {}
+				output = access_api.execute_panel_report(report.name, filters) or {}
 				columns = list(output.get("columns") or [])
 				rows = list(output.get("result") or [])
 				if getattr(report, "add_total_row", 0) and rows:
@@ -521,14 +521,14 @@ def _site_number(total: Decimal) -> str:
 
 def site_router() -> ReportQuestionRouter | None:
 	"""The router of the site, or None when no installed app declares an answerable report."""
+	catalog = site_catalog()
+	if not catalog:
+		return None
 	import frappe
 	from frappe.utils import getdate
 
 	from platform_core.ai.conductor import GatewayConductorModel
 
-	catalog = site_catalog()
-	if not catalog:
-		return None
 	language = frappe.local.lang if isinstance(getattr(frappe.local, "lang", None), str) else "en"
 	return ReportQuestionRouter(
 		model=GatewayConductorModel(),
