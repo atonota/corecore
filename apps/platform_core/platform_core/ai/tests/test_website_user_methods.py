@@ -13,6 +13,8 @@ OPEN = {
 	"platform_core.api.ai.mcp",
 	"platform_core.api.ai.mcp_resource_metadata",
 	"platform_core.api.ai.issue_agent_token",
+	# CC-P364: the end user talks to the conductor.
+	"platform_core.api.ai.ask_conductor",
 	"platform_core.api.ai.list_proposals",
 	"platform_core.api.ai.list_second_approvals",
 	"platform_core.api.ai.get_proposal",
