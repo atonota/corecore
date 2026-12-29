@@ -14,17 +14,31 @@ impersonation session did not run. Frappe itself moves a write to a job, for exa
 
 The job starts with the session only while the session is open: its row, the consent of the user and
 the consent on Press must all be valid. After the session ended, the job still runs, but every
-document write is refused. Frappe repeats a job after a database deadlock as `Administrator`, not as
-the customer. That second run is refused too, because the support session has no right to that user.
+document write is refused. Frappe repeats a job after a database deadlock as the same user, and this
+hook checks the session again. A job that runs as another user than the customer writes nothing.
+
+A customer's own write can name a support session with the header `X-Support-Session` (CW-P42). Its jobs
+get the name of the support record in a second key, so `support_link` writes the audit rows of the job too.
+The job is the customer's own work, so it runs also after the support session ended.
+`SHARED_JOBS` do not carry the link. They do the work of all users (waiting automations, scheduled jobs),
+so a link would name the operator for the writes of other people. A deduplicated job that is already
+queued or running keeps the metadata of the request that queued it.
 """
 
 from typing import Any
 
 import frappe
 
-from platform_core.identity import impersonation, support_session
+from platform_core.identity import impersonation, support_link, support_session
 
 META_KEY = "plt_support_session_record"
+LINK_META_KEY = "plt_support_link_record"
+SHARED_JOBS = frozenset(
+	{
+		"frappe.automation_engine.drainer.drain",
+		"frappe.core.doctype.scheduled_job_type.scheduled_job_type.run_scheduled_job",
+	}
+)
 # No record and no cache key has this name, so an ended session never finds a binding.
 ENDED_SID = "support-session-ended"
 
@@ -37,17 +51,39 @@ def _support_record(gateway: impersonation.FrappeImpersonationSessionGateway) ->
 	return None if gateway.current_impersonator() is None else ENDED_SID
 
 
-def _mark_jobs(queue: Any) -> Any:
-	"""Add the support record to every job of this queue object, when a support session opened it."""
+def _job_marks() -> dict[str, str]:
+	"""Return the job metadata of the current session. It is empty in a normal session."""
 	if getattr(frappe.local, "session", None) is None:
-		return queue
+		return {}
+	marks = {}
 	record_name = _support_record(impersonation.FrappeImpersonationSessionGateway())
-	if record_name is None:
+	if record_name is not None:
+		marks[META_KEY] = record_name
+	link = getattr(frappe.local, "plt_support_link", None)
+	if link is not None:
+		marks[LINK_META_KEY] = link.record_name
+	return marks
+
+
+def _is_shared_job(queue_args: dict[str, Any]) -> bool:
+	method = queue_args.get("method")
+	if callable(method):
+		method = f"{method.__module__}.{method.__qualname__}"
+	return method in SHARED_JOBS
+
+
+def _mark_jobs(queue: Any) -> Any:
+	"""Add the support record to every job of this queue object, when a support session is behind it."""
+	marks = _job_marks()
+	if not marks:
 		return queue
 	enqueue_call = queue.enqueue_call
 
 	def enqueue_marked_call(*args: Any, **kwargs: Any) -> Any:
-		kwargs["meta"] = {**(kwargs.get("meta") or {}), META_KEY: record_name}
+		job_marks = dict(marks)
+		if _is_shared_job(kwargs.get("kwargs") or {}):
+			job_marks.pop(LINK_META_KEY, None)
+		kwargs["meta"] = {**(kwargs.get("meta") or {}), **job_marks}
 		return enqueue_call(*args, **kwargs)
 
 	queue.enqueue_call = enqueue_marked_call
@@ -98,13 +134,31 @@ def _open_binding(record_name: str) -> impersonation.ActiveImpersonationBinding 
 	return binding
 
 
+def _restore_link(record_name: str) -> None:
+	try:
+		frappe.local.plt_support_link = support_link.stored_link(record_name)
+	except frappe.PermissionError:
+		# Frappe logs no error of a `before_job` hook, and nothing commits here, so defer the insert.
+		frappe.log_error(
+			title="Support link of a background job is missing",
+			message=f"The job did not run. PLT Support Session: {record_name}",
+			defer_insert=True,
+		)
+		raise
+
+
 def restore_support_session(*_args: Any, **_kwargs: Any) -> None:
 	"""`before_job` hook: give the job the support session of the request that started it."""
 	import rq
 
 	install()
 	job = rq.get_current_job()
-	record_name = job.meta.get(META_KEY) if job is not None else None
+	if job is None:
+		return
+	linked_record = job.meta.get(LINK_META_KEY)
+	if linked_record:
+		_restore_link(linked_record)
+	record_name = job.meta.get(META_KEY)
 	if not record_name:
 		return
 	binding = _open_binding(record_name)

@@ -77,6 +77,8 @@ INTERNAL_AUDIT_DOCTYPES = frozenset(
 RESTRICTED_WRITE_DOCTYPES = support_access.RESTRICTED_DOCTYPES | frozenset(
 	{
 		"API Key",
+		# The only copy of what the session deleted. Frappe itself adds it without a document event.
+		"Deleted Document",
 		"PLT Service Key",
 		"PLT Role Change",
 		"PLT Organization Membership",

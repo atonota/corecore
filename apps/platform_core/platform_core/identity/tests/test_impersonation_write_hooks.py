@@ -16,6 +16,11 @@ Expected rules:
 - A background job that a support session starts follows the same rules as the request. Frappe starts
   a job with the user name only (`_execute_job` in `frappe/utils/background_jobs.py`).
 - A job writes nothing after the support session ended, also when it ended while the job was running.
+- A support session never adds, changes, renames or deletes a `Deleted Document`. That record is the only
+  copy of what the session deleted. Frappe still writes it for a record that the session deletes.
+- A job that a linked customer write starts (`X-Support-Session`, CW-P42) keeps the link. The link names the
+  request that caused the write, so it stays after the support session ended. It gives no permission.
+  A job that does the work of all users gets no link (`support_jobs.SHARED_JOBS`).
 
 The tests call the endpoints that the panel calls: `frappe.client.rename_doc` and `frappe.client.delete`.
 The user is Administrator, so no other permission rule can cause the refusal.
@@ -35,6 +40,8 @@ from platform_core.session_storage import stored_sid
 
 CUSTOMER_TYPE = "Contact"
 RESTRICTED_TYPE = "Role"
+DRAIN_JOB = "frappe.automation_engine.drainer.drain"
+SCHEDULED_JOB = "frappe.core.doctype.scheduled_job_type.scheduled_job_type.run_scheduled_job"
 PREFIX = "Fictional Support Rename"
 SUPPORT_SID = "test-support-session-sid"
 SUPPORT_RECORD = "test-support-session"
@@ -396,7 +403,7 @@ class TestImpersonationWriteHooks(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists(CUSTOMER_TYPE, self.contact))
 
 	def test_a_job_that_runs_as_another_user_writes_nothing(self):
-		# Frappe repeats a job after a deadlock as another user than the one who gave the consent.
+		# The consent belongs to one user, so the session gives no right to a job of another user.
 		self.open_support_session()
 		job = self.queue_job(
 			"frappe.model.delete_doc.delete_doc",
@@ -454,3 +461,172 @@ class TestImpersonationWriteHooks(IntegrationTestCase):
 		self.assertFalse(job.meta)
 		self.run_as_worker(job)
 		self.assertFalse(frappe.db.exists(RESTRICTED_TYPE, self.role))
+
+	def deleted_copy(self, name):
+		return frappe.db.get_value(
+			"Deleted Document", {"deleted_doctype": CUSTOMER_TYPE, "deleted_name": name}, "name"
+		)
+
+	def test_support_session_never_touches_the_copy_of_a_deleted_record(self):
+		self.open_support_session()
+		delete(CUSTOMER_TYPE, self.contact)
+		copy = self.deleted_copy(self.contact)
+		self.assertTrue(copy, "Frappe still keeps the copy of a record that the session deletes")
+
+		def change():
+			document = frappe.get_doc("Deleted Document", copy)
+			document.data = "{}"
+			document.save()
+
+		attempts = {
+			"delete": lambda: delete("Deleted Document", copy),
+			"change": change,
+			"rename": lambda: frappe.rename_doc("Deleted Document", copy, f"{copy}-renamed", force=True),
+			"insert": lambda: self.insert("Deleted Document", deleted_doctype=CUSTOMER_TYPE, data="{}"),
+		}
+		stored = frappe.db.get_value("Deleted Document", copy, "data")
+		count = frappe.db.count("Deleted Document")
+		for action, attempt in attempts.items():
+			with self.subTest(action=action), self.assertRaisesRegex(frappe.PermissionError, REFUSED):
+				attempt()
+		self.assertEqual(frappe.db.get_value("Deleted Document", copy, "data"), stored)
+		self.assertEqual(frappe.db.count("Deleted Document"), count)
+
+	def test_background_job_of_a_support_session_never_deletes_the_copy_of_a_deleted_record(self):
+		delete(CUSTOMER_TYPE, self.contact)
+		copy = self.deleted_copy(self.contact)
+		self.open_support_session()
+		job = self.queue_job("frappe.model.delete_doc.delete_doc", doctype="Deleted Document", name=copy)
+		with self.assertRaisesRegex(frappe.PermissionError, REFUSED):
+			self.run_as_worker(job)
+		self.assertTrue(frappe.db.exists("Deleted Document", copy))
+
+	def test_normal_session_deletes_the_copy_of_a_deleted_record(self):
+		delete(CUSTOMER_TYPE, self.contact)
+		copy = self.deleted_copy(self.contact)
+		delete("Deleted Document", copy)
+		self.assertFalse(frappe.db.exists("Deleted Document", copy))
+
+	def link_customer_request(self):
+		"""Links the current customer request, as `support_link.check_request` leaves it after its checks."""
+		now = frappe.utils.now_datetime()
+		opening = support_session.SupportSessionOpening(
+			consent="test-consent",
+			consent_version=1,
+			operator_issuer="https://identity.example.test/realms/platform",
+			operator_subject=OPERATOR_SUBJECT,
+			keycloak_session_id="test-keycloak-session",
+			scope="view",
+			started_at=now,
+			expires_at=frappe.utils.add_to_date(now, minutes=10),
+		)
+		record = support_session.FrappeSupportSessionStore().record_start(opening)
+		self.addCleanup(setattr, frappe.local, "plt_support_link", None)
+		frappe.local.plt_support_link = support_link.SupportLink(
+			record, opening.consent, opening.operator_issuer, opening.operator_subject
+		)
+		return record
+
+	def run_linked_job(self, job):
+		"""A worker starts without the state of the request, so only the queued job can carry the link."""
+		frappe.local.plt_support_link = None
+		return self.run_as_worker(job, press_reply={"side_effect": AssertionError("Press is not asked")})
+
+	def test_background_job_of_a_linked_write_keeps_the_link(self):
+		record = self.link_customer_request()
+		new_name = f"{self.contact} Renamed"
+		job = self.queue_job(
+			"frappe.model.rename_doc.rename_doc", doctype=CUSTOMER_TYPE, old=self.contact, new=new_name
+		)
+		self.assertNotIn(OPERATOR_SUBJECT, repr(job.meta) + repr(job.kwargs))
+		self.run_linked_job(job)
+		details = [
+			row for row in self.audit_details("support_linked_write") if row["reference_name"] == new_name
+		]
+		self.assertEqual(
+			[row for row in details if row["action"] == "rename"],
+			[
+				{
+					"event": "support_linked_write",
+					"action": "rename",
+					"previous_name": self.contact,
+					"support_session": record,
+					"consent": "test-consent",
+					"operator_issuer": "https://identity.example.test/realms/platform",
+					"operator_subject": OPERATOR_SUBJECT,
+					"reference_doctype": CUSTOMER_TYPE,
+					"reference_name": new_name,
+				}
+			],
+		)
+
+	def test_a_linked_job_keeps_the_link_after_the_support_session_ended(self):
+		record = self.link_customer_request()
+		job = self.queue_job("frappe.model.delete_doc.delete_doc", doctype=CUSTOMER_TYPE, name=self.contact)
+		frappe.db.set_value(
+			support_session.SUPPORT_SESSION_DOCTYPE, record, "ended_at", frappe.utils.now_datetime()
+		)
+		self.run_linked_job(job)
+		self.assertFalse(frappe.db.exists(CUSTOMER_TYPE, self.contact))
+		self.assertIn(
+			("delete", self.contact, record),
+			[
+				(row["action"], row["reference_name"], row["support_session"])
+				for row in self.audit_details("support_linked_write")
+			],
+		)
+
+	def test_a_job_that_a_linked_job_starts_keeps_the_link(self):
+		record = self.link_customer_request()
+		self.run_linked_job(self.queue_job("frappe.ping"))
+		second = self.queue_job(
+			"frappe.model.delete_doc.delete_doc", doctype=CUSTOMER_TYPE, name=self.contact
+		)
+		self.run_linked_job(second)
+		self.assertIn(record, [row["support_session"] for row in self.audit_details("support_linked_write")])
+
+	def test_a_linked_job_without_its_support_record_does_not_run(self):
+		# The audit row could not name the operator, so the job stops before it writes.
+		self.link_customer_request()
+		job = self.queue_job("frappe.model.delete_doc.delete_doc", doctype=CUSTOMER_TYPE, name=self.contact)
+		job.meta[support_jobs.LINK_META_KEY] = "no-such-record"
+		with patch("frappe.log_error") as log_error, self.assertRaises(frappe.PermissionError):
+			self.run_linked_job(job)
+		self.assertTrue(frappe.db.exists(CUSTOMER_TYPE, self.contact))
+		# Frappe logs only the errors of the job itself, not of a `before_job` hook, and it commits nothing.
+		self.assertIn("no-such-record", log_error.call_args.kwargs["message"])
+		self.assertTrue(log_error.call_args.kwargs["defer_insert"])
+
+	def test_a_job_queued_after_commit_keeps_the_link(self):
+		record = self.link_customer_request()
+		with patch("rq.queue.Queue.enqueue_call") as enqueue_call:
+			frappe.enqueue("frappe.ping", enqueue_after_commit=True)
+			frappe.local.plt_support_link = None
+			enqueue_call.assert_not_called()
+			frappe.db.after_commit.run()
+		self.assertEqual(enqueue_call.call_args.kwargs["meta"], {support_jobs.LINK_META_KEY: record})
+
+	def test_a_job_with_the_work_of_all_users_gets_no_link(self):
+		# One operator cannot own the writes of all users.
+		self.link_customer_request()
+		with patch("rq.queue.Queue.enqueue_call") as enqueue_call:
+			for method in (DRAIN_JOB, frappe.get_attr(DRAIN_JOB), SCHEDULED_JOB):
+				with self.subTest(method=method):
+					frappe.enqueue(method)
+					self.assertNotIn(
+						support_jobs.LINK_META_KEY, enqueue_call.call_args.kwargs.get("meta") or {}
+					)
+
+	def test_the_shared_automation_job_still_keeps_the_support_session(self):
+		self.open_support_session()
+		with patch("rq.queue.Queue.enqueue_call") as enqueue_call:
+			frappe.enqueue(DRAIN_JOB)
+		self.assertIn(support_jobs.META_KEY, enqueue_call.call_args.kwargs["meta"])
+
+	def test_a_link_gives_a_background_job_no_support_session(self):
+		# The customer's own session is not an impersonation, so its rules stay those of the customer.
+		self.link_customer_request()
+		job = self.queue_job("frappe.ping")
+		self.assertNotIn(support_jobs.META_KEY, job.meta)
+		self.run_linked_job(job)
+		self.assertFalse(frappe.session.data.get("impersonated_by"))
