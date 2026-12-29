@@ -52,6 +52,16 @@ class NamingGateTests(unittest.TestCase):
         self.assertIn(result.returncode, (0, 1), result.stderr)
         return result.returncode, json.loads(result.stdout)
 
+    def test_repeated_names_keep_binding_and_attribute_locations(self):
+        self.write(
+            self.package / "repeat.py",
+            "def repeat(şirket):\n    other.şirket = şirket\n    şirket = other.şirket\n",
+        )
+        _, findings = self.gate_findings()
+        lines = [item["line"] for item in findings
+                 if item["path"].endswith("repeat.py") and item["rule"] == "python-name"]
+        self.assertEqual(lines, [1, 2, 3])
+
     def test_source_text_reports_turkish_source_with_line_and_example(self):
         self.write(
             self.package / "doctype/example/example.json",

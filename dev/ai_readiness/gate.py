@@ -429,7 +429,8 @@ def naming_findings(root: Path) -> list[Finding] | None:
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=60,
+            # This is the full-tree pass, including source text, on a shared CI host.
+            timeout=180,
             check=False,
         )
         if result.returncode not in {0, 1}:
@@ -455,7 +456,9 @@ def naming_findings(root: Path) -> list[Finding] | None:
                 raise ValueError("Naming checker returned an invalid finding.")
             findings.append(Finding(path, line, f"naming.{rule}", message))
         return findings
-    except (KeyError, OSError, TypeError, ValueError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        return [Finding(relative, 1, "naming", "Naming checker exceeded its time limit.")]
+    except (KeyError, OSError, TypeError, ValueError):
         return [Finding(relative, 1, "naming", "Naming checker could not complete.")]
 
 
