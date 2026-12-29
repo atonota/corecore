@@ -13,4 +13,19 @@ if [[ "${1:-}" == --self-test ]]; then
     }
     exec "$python" -B -m unittest discover -s "$dev_dir/ai_readiness"
 fi
-exec "$python" -B "$dev_dir/ai_readiness/gate.py" "$@"
+# LIMIT-CC: the line limit runs with every repository check. It reads the same --root.
+root_args=()
+for ((index = 1; index <= $#; index++)); do
+    case "${!index}" in
+        --list-interfaces | --path-code | --path-code=* | -h | --help)
+            exec "$python" -B "$dev_dir/ai_readiness/gate.py" "$@" ;;
+        --root) next=$((index + 1)); root_args=(--root "${!next}") ;;
+        --root=*) root_args=("${!index}") ;;
+    esac
+done
+length_status=0
+"$python" -B "$dev_dir/ai_readiness/file_length.py" "${root_args[@]}" >&2 || length_status=$?
+gate_status=0
+"$python" -B "$dev_dir/ai_readiness/gate.py" "$@" || gate_status=$?
+if ((length_status > gate_status)); then exit "$length_status"; fi
+exit "$gate_status"

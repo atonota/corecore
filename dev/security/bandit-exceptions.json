@@ -5459,5 +5459,23 @@
     "reason": "Fixed argv without a shell: the Chrome path from CC_P277_CHROME and two temporary file paths. The test is skipped without that variable.",
     "owner": "cc-p277",
     "ignoreUntil": "2027-06-30"
+  },
+  {
+    "rule": "B404",
+    "file": "apps/platform_core/platform_core/tests/test_limit_cc.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the LIMIT-CC test, which runs the CI command dev/bin/ai-readiness on an isolated example repository.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-03-29"
+  },
+  {
+    "rule": "B603",
+    "file": "apps/platform_core/platform_core/tests/test_limit_cc.py",
+    "code": "return subprocess.run(command, capture_output=True, text=True, check=False)",
+    "statementSha256": "8c16dd73ca4bfa169bb32ce299ceeacd795010985059525830824fd72cde7ce3",
+    "reason": "The LIMIT-CC test runs dev/bin/ai-readiness through an absolute bash path with fixed arguments and no shell.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-03-29"
   }
 ]
