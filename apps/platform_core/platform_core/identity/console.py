@@ -134,20 +134,23 @@ def _send(method: str, url: str, values: dict, token: str) -> tuple[int, object]
 def _invitation_refusal(reason: object) -> Exception | None:
 	"""The service names the reason with a fixed word. An unknown word is not shown."""
 	if reason == "invitation_mail_failed":
+		frappe.logger("identity_console").warning(
+			"identity service call failed: operation=invite_member outcome=invitation_mail_failed"
+		)
 		return IdentityConsoleMailFailed(
 			_("The invitation e-mail could not be sent. Try again later.", context="platform_core.identity")
 		)
 	if reason == "invitation_sender_limit":
 		return IdentityConsoleSenderLimit(
 			_(
-				"You have sent too many invitation e-mails today. Try again tomorrow.",
+				"You have sent too many invitation e-mails today. Try again in 24 hours.",
 				context="platform_core.identity",
 			)
 		)
 	if reason == "invitation_person_limit":
 		return IdentityConsolePersonLimit(
 			_(
-				"This person has got too many invitation e-mails today. Try again tomorrow.",
+				"This person has got too many invitation e-mails today. Try again in 24 hours.",
 				context="platform_core.identity",
 			)
 		)

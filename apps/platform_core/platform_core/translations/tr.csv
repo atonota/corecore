@@ -2356,8 +2356,8 @@ You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsin
 This record already exists.,Bu kayıt zaten var.,platform_core.identity
 The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
 The invitation e-mail could not be sent. Try again later.,Davet e-postası gönderilemedi. Daha sonra yeniden deneyin.,platform_core.identity
-You have sent too many invitation e-mails today. Try again tomorrow.,Bugün çok sayıda davet e-postası gönderdiniz. Yarın yeniden deneyin.,platform_core.identity
-This person has got too many invitation e-mails today. Try again tomorrow.,Bu kişiye bugün çok sayıda davet e-postası gitti. Yarın yeniden deneyin.,platform_core.identity
+You have sent too many invitation e-mails today. Try again in 24 hours.,Bugün çok sayıda davet e-postası gönderdiniz. 24 saat sonra yeniden deneyin.,platform_core.identity
+This person has got too many invitation e-mails today. Try again in 24 hours.,Bu kişiye bugün çok sayıda davet e-postası gitti. 24 saat sonra yeniden deneyin.,platform_core.identity
 No e-mail can be sent to this address. Use another address of the person.,Bu adrese e-posta gönderilemiyor. Kişinin başka bir adresini yazın.,platform_core.identity
 This application is closed. You cannot invite anyone.,Bu uygulama kapalı. Davet gönderemezsiniz.,platform_core.identity
 Fill in every field.,Bütün alanları doldurun.,platform_core.identity

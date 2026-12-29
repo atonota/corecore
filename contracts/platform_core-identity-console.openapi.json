@@ -583,7 +583,27 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/InvalidValue"
+            "description": "A missing, unknown or refused value. The address may take no e-mail of the service, or the application may be closed. No new invitation was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "exc_type"
+                  ],
+                  "properties": {
+                    "exc_type": {
+                      "type": "string",
+                      "enum": [
+                        "InvalidInput",
+                        "IdentityConsoleMailRefused",
+                        "IdentityConsoleApplicationDisabled"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/SessionExpired"
@@ -731,7 +751,7 @@
         }
       },
       "State": {
-        "description": "The person signs in again, has no account in the service yet, or the record already exists. Only `invite_member`: the address takes no e-mail of the service, or the application is closed.",
+        "description": "The person signs in again, has no account in the service yet, or the record already exists.",
         "content": {
           "application/json": {
             "schema": {
@@ -745,9 +765,7 @@
                   "enum": [
                     "IdentityConsoleSignInAgain",
                     "IdentityConsoleNoAccount",
-                    "IdentityConsoleConflict",
-                    "IdentityConsoleMailRefused",
-                    "IdentityConsoleApplicationDisabled"
+                    "IdentityConsoleConflict"
                   ]
                 }
               }
@@ -1071,7 +1089,7 @@
               "boolean",
               "null"
             ],
-            "description": "True: a new e-mail is in the queue. False: an e-mail went out in the last 10 minutes, or the invitation is already accepted. Null: the service does not say it."
+            "description": "True: a new e-mail is in the queue. False: an e-mail was queued or sent in the last 10 minutes, or the invitation is already accepted. Null: the service does not say it."
           }
         }
       },

@@ -200,8 +200,8 @@ class IdentityConsolePersonLimit(frappe.ValidationError):
 class IdentityConsoleMailRefused(frappe.ValidationError):
 	"""The invited address takes no e-mail of the identity service. Trying again changes nothing."""
 
-	http_status_code = 409
+	http_status_code = 400
 
 
 class IdentityConsoleApplicationDisabled(frappe.ValidationError):
-	http_status_code = 409
+	http_status_code = 400

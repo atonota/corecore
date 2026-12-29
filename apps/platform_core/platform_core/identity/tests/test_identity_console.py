@@ -346,8 +346,8 @@ class TestIdentityConsole(ConsoleCase):
 			(503, "invitation_mail_failed", 503, "IdentityConsoleMailFailed"),
 			(429, "invitation_sender_limit", 429, "IdentityConsoleSenderLimit"),
 			(429, "invitation_person_limit", 429, "IdentityConsolePersonLimit"),
-			(417, "invitation_mail_refused", 409, "IdentityConsoleMailRefused"),
-			(417, "application_disabled", 409, "IdentityConsoleApplicationDisabled"),
+			(417, "invitation_mail_refused", 400, "IdentityConsoleMailRefused"),
+			(417, "application_disabled", 400, "IdentityConsoleApplicationDisabled"),
 			(417, "something_new", 400, "InvalidInput"),
 			(503, ["invitation_mail_failed"], 503, "IdentityServiceUnavailable"),
 		):
