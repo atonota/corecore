@@ -313,6 +313,31 @@ def user_shown_fieldnames(meta, user: str, *, parenttype: str | None = None) -> 
 	return readable
 
 
+def parents_showing_table(child_doctype: str, user: str) -> list[str]:
+	"""Return the DocTypes that show the user a table of `child_doctype`.
+
+	A child table takes its field permissions from its parent. A parent closed to the user, or one
+	that hides the table from the user's role, does not open the rows.
+	"""
+	table_field = {"fieldtype": ["in", sorted(TABLE_FIELD_TYPES)], "options": child_doctype}
+	# list-limit: a child table has a few parents, and a cut list would hide readable fields.
+	candidates = set(frappe.get_all("DocField", filters=table_field, pluck="parent"))
+	# list-limit: the same reason as above, for tables added on the site.
+	candidates.update(frappe.get_all("Custom Field", filters=table_field, pluck="dt"))
+	parents = []
+	for parenttype in sorted(candidates):
+		if not has_permission(parenttype, "read", user=user, print_logs=False):
+			continue
+		parent_meta = frappe.get_meta(parenttype)
+		shown = user_shown_fieldnames(parent_meta, user)
+		if any(
+			field.options == child_doctype and field.fieldname in shown
+			for field in parent_meta.get_table_fields()
+		):
+			parents.append(parenttype)
+	return parents
+
+
 def permitted_fields(meta, user: str, permission_type: str, *, parenttype: str | None = None) -> set[str]:
 	"""Include structural fields at the levels Frappe permits."""
 	if user == "Administrator":

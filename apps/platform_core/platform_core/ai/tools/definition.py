@@ -57,13 +57,16 @@ def get_doctype_schema(doctype: str) -> dict:
 		)
 
 	# The shell metadata is the one source of the fields a role may see (CC-P718).
-	from platform_core.shell.api import user_shown_fieldnames
+	from platform_core.shell.api import parents_showing_table, user_shown_fieldnames
 
 	user = frappe.session.user
 	shown: set[str] = set()
 	can_read: set[str] = set()
 	can_write: set[str] = set()
-	for parenttype in _parents_shown_to(doctype, user) if meta.istable else (None,):
+	parents: list[str | None] = [None]
+	if meta.istable:
+		parents = [name for name in parents_showing_table(doctype, user) if name not in policy.READ_BLOCKED]
+	for parenttype in parents:
 		parent_shown = user_shown_fieldnames(meta, user, parenttype=parenttype)
 		shown |= parent_shown
 		can_read |= fields.readable(meta, parenttype) & parent_shown
@@ -73,31 +76,6 @@ def get_doctype_schema(doctype: str) -> dict:
 		_schema(doctype, meta, permissions, can_read, can_write, write_closed, shown),
 		f"DocType definition: {doctype}",
 	)
-
-
-def _parents_shown_to(child_doctype: str, user: str) -> list[str]:
-	"""The DocTypes that show the user a table of `child_doctype`.
-
-	A child table takes its field permissions from its parent. A parent closed to the user, or one
-	that hides the table from the user's role, does not open the rows.
-	"""
-	from platform_core.shell.api import user_shown_fieldnames
-
-	table_field = {"fieldtype": ["in", ["Table", "Table MultiSelect"]], "options": child_doctype}
-	candidates = set(frappe.get_all("DocField", filters=table_field, pluck="parent"))
-	candidates.update(frappe.get_all("Custom Field", filters=table_field, pluck="dt"))
-	parents = []
-	for parenttype in sorted(candidates - set(policy.READ_BLOCKED)):
-		if not frappe.has_permission(parenttype, "read"):
-			continue
-		parent_meta = fields.get_meta(parenttype)
-		shown = user_shown_fieldnames(parent_meta, user)
-		if any(
-			field.options == child_doctype and field.fieldname in shown
-			for field in parent_meta.get_table_fields()
-		):
-			parents.append(parenttype)
-	return parents
 
 
 def _schema(

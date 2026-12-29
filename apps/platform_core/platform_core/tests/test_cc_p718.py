@@ -274,7 +274,7 @@ class TestRoleFieldVisibility(unittest.TestCase):
 
 	def test_ai_schema_of_a_child_table_is_empty_without_a_readable_parent(self):
 		site = plain_site()
-		with site.enter(LEAD), patch.object(frappe, "has_permission", lambda *args, **kwargs: False):
+		with site.enter(LEAD), patch.object(metadata, "has_permission", lambda *args, **kwargs: False):
 			schema = definition.get_doctype_schema(CHILD_DOCTYPE)
 		self.assertEqual(schema["fields"], [])
 

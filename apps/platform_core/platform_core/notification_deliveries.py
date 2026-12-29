@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 DOCTYPE = "PLT Notification Delivery"
+TRANSLATION_CONTEXT = "platform_core.notification"
 RETENTION_RECORD_TYPE = "notification_delivery"
 DELIVERED, SENT, FAILED, UNKNOWN = "Delivered", "Sent", "Failed", "Unknown"
 STATUSES = (DELIVERED, SENT, FAILED, UNKNOWN)
@@ -150,7 +151,9 @@ class SafeDeliveryLog:
 			return self._log.record(**delivery)
 		except Exception:
 			frappe.db.rollback(save_point=self.SAVEPOINT)
-			frappe.log_error(title="Notification delivery record could not be saved")
+			frappe.log_error(
+				title=frappe._("The notification delivery record could not be saved.", context=TRANSLATION_CONTEXT)
+			)
 			return None
 
 	def record_receipt(self, **receipt: Any) -> bool:

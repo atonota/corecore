@@ -304,6 +304,9 @@ class SiteDatabase:
 	def exists(self, *_args):
 		return True
 
+	def _(self, text, context=None):
+		return text
+
 	def count(self, _doctype):
 		return self.company_count
 
