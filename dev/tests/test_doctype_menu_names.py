@@ -19,11 +19,13 @@ from pathlib import Path
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
+# These tenant apps define no document type of their own, so they have no menu name to translate.
+MODULE_ONLY_APPS = ("hrms_bridge",)
 # These apps run on the hosting control panel, so the tenant menu never shows their document types.
 CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
 # Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation and
-# "ERPNext Bridge" is a product name.
-UNLISTED_MODULES = {"ERPNext Bridge", "Mobile", "Reseller", "SDK"}
+# "ERPNext Bridge" and "HRMS Bridge" are product names.
+UNLISTED_MODULES = {"ERPNext Bridge", "HRMS Bridge", "Mobile", "Reseller", "SDK"}
 TECHNICAL_PREFIXES = ("ERB ", "PLT ", "TRL ")
 # ERPNext has its own document type with this name, so an app cannot use the bare name.
 TAKEN_ENGLISH_NAMES = {"Operation"}
@@ -110,7 +112,7 @@ def english_names(app):
 class TestDoctypeMenuNames(unittest.TestCase):
     def test_every_app_is_listed(self):
         apps = {path.name for path in APPS.iterdir() if (path / path.name / "hooks.py").is_file()}
-        self.assertEqual(apps, {*TENANT_APPS, *CONTROL_PANEL_APPS})
+        self.assertEqual(apps, {*TENANT_APPS, *MODULE_ONLY_APPS, *CONTROL_PANEL_APPS})
 
     def test_a_copy_or_a_technical_prefix_is_not_a_turkish_name(self):
         for text in ("", " ", "PLT New Thing", "New Thing", "PLT Yeni Kayıt"):
