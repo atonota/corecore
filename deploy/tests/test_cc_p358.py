@@ -20,9 +20,14 @@ Run: python3.14 -I -m unittest discover -s deploy/tests -p 'test_cc_p358.py' -v
 """
 
 import importlib
+import io
+import json
+import os
 import re
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path, PurePosixPath
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -50,13 +55,15 @@ class FakeHost:
 			yield str(parent)
 
 	def make_private_dir(self, path, owner):
-		assert owner in self.users, owner
+		if owner not in self.users:
+			raise LookupError(owner)
 		for parent in self._parents(path):
 			self.entries.setdefault(parent, ("root", 0o755, None))
 		self.entries[path] = (owner, 0o700, None)
 
 	def write_private_file(self, path, owner, content):
-		assert owner in self.users, owner
+		if owner not in self.users:
+			raise LookupError(owner)
 		self.entries[path] = (owner, 0o600, content)
 
 	def _allowed(self, user, owner, mode, bit):
@@ -65,7 +72,8 @@ class FakeHost:
 		return bool(mode & (bit << 6 if user == owner else bit))
 
 	def read_as(self, user, path):
-		assert user in self.users, user
+		if user not in self.users:
+			raise LookupError(user)
 		for parent in self._parents(path):
 			if parent not in self.entries:
 				raise FileNotFoundError(path)
@@ -186,6 +194,116 @@ class TierThreeIsolation(unittest.TestCase):
 		self.assertNotEqual(first.network, second.network)
 		self.assertNotEqual(first.secrets_path, second.secrets_path)
 		self.assertTrue(first.own_server and second.own_server)
+
+
+class CommandServer:
+	"""Answers the argument lists that ShellHost and MariaDBClient send, like a Linux server would.
+
+	``FakeHost`` and ``FakeMariaDB`` keep the state. Denials come back as a nonzero exit code and the
+	same error text that ``cat`` and the ``mariadb`` client print.
+	"""
+
+	def __init__(self):
+		self.host, self.db = FakeHost(), FakeMariaDB()
+		self.calls = []
+
+	def __call__(self, prefix, args, content=None):
+		self.calls.append((list(prefix), list(args)))
+		try:
+			stdout = self._answer(list(args), content)
+		except PermissionError as error:
+			return finished(1, b"", f"Permission denied: {error}".encode())
+		except FileNotFoundError as error:
+			return finished(1, b"", f"No such file or directory: {error}".encode())
+		except LookupError as error:
+			return finished(1, b"", f"no such user: {error}".encode())
+		return finished(0, stdout, b"")
+
+	def _answer(self, args, content):
+		match args:
+			case ["id", "-u", name]:
+				if name not in self.host.users:
+					raise LookupError(name)
+			case ["useradd", "--system", "--user-group", "--no-create-home", name]:
+				self.host.ensure_user(name)
+			case ["install", "-d", "-m", "0700", "-o", owner, "-g", _group, path]:
+				self.host.make_private_dir(path, owner)
+			case ["install", "-m", "0600", "-o", owner, "-g", _group, "/dev/stdin", path]:
+				self.host.write_private_file(path, owner, content)
+			case ["runuser", "-u", user, "--", "cat", "--", path]:
+				return self.host.read_as(user, path)
+			case ["env", credential, "mariadb", "-h", _server, "-u", user, *rest]:
+				password = credential.removeprefix("MYSQL_PWD=")
+				try:
+					self._sql(user, password, rest)
+				except PermissionError as error:
+					raise PermissionError(f"ERROR 1045 (28000): Access denied: {error}") from None
+			case _:
+				raise AssertionError(f"unexpected command: {args}")
+		return b""
+
+	def _sql(self, user, password, rest):
+		match rest:
+			case ["-e", sql] if user == "root" and password == ADMIN_CREDENTIAL:
+				self.db.execute(sql)
+			case ["-D", database, "-e", "SELECT 1"]:
+				self.db.connect(user, password, database)
+			case _:
+				raise PermissionError(user)
+
+
+ADMIN_CREDENTIAL = "test-admin-only"
+
+
+def finished(returncode, stdout, stderr):
+	"""The fields of subprocess.CompletedProcess that ShellHost and MariaDBClient read."""
+	return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+
+class CommandLineTrial(unittest.TestCase):
+	"""The operator runs the script. ShellHost and MariaDBClient send real argument lists."""
+
+	def trial(self, tier):
+		server = CommandServer()
+		with tempfile.TemporaryDirectory() as folder, \
+				patch.object(isolation, "run", server), \
+				patch.dict(os.environ, {isolation.ADMIN_CREDENTIAL_ENV: ADMIN_CREDENTIAL}), \
+				redirect_stdout(io.StringIO()):
+			report_path = Path(folder) / "result.json"
+			code = isolation.main([
+				"--first-site", FIRST, "--second-site", SECOND, "--tier", str(tier),
+				"--prefix", "docker exec -i bench", "--db-prefix", "docker exec -i db",
+				"--result", str(report_path),
+			])
+			report = json.loads(report_path.read_text())
+		return code, report, server
+
+	def test_tier_two_trial_denies_file_read_and_database_connect(self):
+		code, report, server = self.trial(2)
+		self.assertEqual(code, 0)
+		self.assertEqual((report["file_read"], report["db_connect"]), ("denied", "denied"))
+		self.assertEqual(report["status"], "pass")
+		bench_calls = [args for prefix, args in server.calls if prefix == ["docker", "exec", "-i", "bench"]]
+		db_calls = [args for prefix, args in server.calls if prefix == ["docker", "exec", "-i", "db"]]
+		self.assertIn("runuser", {args[0] for args in bench_calls})
+		self.assertTrue(db_calls and all(args[2] == "mariadb" for args in db_calls))
+		# The tenant secrets reach the server on stdin, never in an argument.
+		first = isolation.plan(FIRST, 2)
+		self.assertNotIn("encryption_key", " ".join(" ".join(args) for _prefix, args in server.calls))
+		self.assertEqual(server.host.entries[first.site_config][:2], (first.unix_user, 0o600))
+
+	def test_tier_one_trial_reports_the_leak(self):
+		code, report, _server = self.trial(1)
+		self.assertEqual(code, 1)
+		self.assertEqual(report["file_read"], "allowed")
+		self.assertEqual(report["status"], "fail")
+
+	def test_trial_refuses_a_non_local_site_and_a_tier_three_server(self):
+		with redirect_stderr(io.StringIO()):
+			self.assertEqual(isolation.main([
+				"--first-site", "acme.example.com", "--second-site", SECOND, "--result", "unused.json"]), 2)
+			self.assertEqual(isolation.main([
+				"--first-site", FIRST, "--second-site", SECOND, "--tier", "3", "--result", "unused.json"]), 2)
 
 
 class TierRecord(unittest.TestCase):

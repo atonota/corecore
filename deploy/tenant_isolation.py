@@ -32,7 +32,7 @@ import os
 import re
 import secrets
 import shlex
-import subprocess  # nosec B404 - fixed argument lists, no shell.
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -53,6 +53,8 @@ TENANT_ROOT = "/srv/tenants"
 SECRETS_ROOT = "/srv/tenant-secrets"
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,31}")
 LOCAL_SITE = re.compile(r"(?:[a-z0-9-]+\.)+localhost")
+# The environment variable that holds the MariaDB admin credential. The value is never printed.
+ADMIN_CREDENTIAL_ENV = "TENANT_DB_ROOT_PASSWORD"
 REPORT_FORMAT = 1
 
 
@@ -253,7 +255,8 @@ def verify(first: Tenant, second: Tenant) -> dict:
 
 
 def run(prefix: list[str], args: list[str], content: bytes | None = None) -> subprocess.CompletedProcess:
-	return subprocess.run([*prefix, *args], input=content, capture_output=True, check=False)  # nosec B603
+	"""Run one fixed argument list without a shell. Only ``prefix`` comes from the operator."""
+	return subprocess.run([*prefix, *args], input=content, capture_output=True, check=False)
 
 
 class ShellHost:
@@ -292,11 +295,11 @@ class MariaDBClient:
 	"""A MariaDB server reached with the ``mariadb`` client. Passwords travel in MYSQL_PWD."""
 
 	def __init__(self, prefix: list[str] | None = None, host: str = "127.0.0.1",
-	             admin_user: str = "root", admin_password_env: str = "TENANT_DB_ROOT_PASSWORD"):
+	             admin_user: str = "root", admin_credential_env: str = ADMIN_CREDENTIAL_ENV):
 		self.prefix = prefix or []
 		self.host = host
 		self.admin_user = admin_user
-		self.admin_password_env = admin_password_env
+		self.admin_credential_env = admin_credential_env
 
 	def _client(self, user, password, args):
 		# docker exec passes only named variables, so MYSQL_PWD goes through "env".
@@ -304,7 +307,7 @@ class MariaDBClient:
 		return run(self.prefix, command)
 
 	def execute(self, sql):
-		password = os.environ.get(self.admin_password_env, "")
+		password = os.environ.get(self.admin_credential_env, "")
 		completed = self._client(self.admin_user, password, ["-e", sql])
 		if completed.returncode:
 			raise RuntimeError(completed.stderr.decode(errors="replace").strip() or "SQL failed")
