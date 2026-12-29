@@ -53,6 +53,8 @@ tags:
     description: The single AI assistant that splits a request across specialists
   - name: admin
     description: Maintenance commands started by hand
+  - name: builder
+    description: Page drafts in Frappe Builder and their human publishing
 
 paths:
   /platform_core.api.ai.mcp:
@@ -423,6 +425,117 @@ paths:
                   message: {$ref: "#/components/schemas/ConductorAnswer"}
         "403": {description: The request did not come from a human session.}
         "417": {description: The message or the history is not valid.}
+
+  /platform_core.ai.builder_assistant_api.draft_page:
+    post:
+      tags: [builder]
+      operationId: draftBuilderPage
+      summary: Drafts a Frappe Builder page for one language from a description (CC-P395).
+      description: |
+        The description goes to the model only through the model gateway, on the route named by the
+        `builder_assistant_route` site setting. The model answers with a title and sections. The server
+        turns them into Builder blocks of registered elements and escapes every text.
+        The page is saved with `published: 0`, so a visitor cannot open it. Every language gets its own
+        page with the route `<language>/<slug>`. A human publishes each page with `publish_page`.
+        While Bob is closed, or without a route, only this AI step waits. Manual editing in Builder goes on.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [description, language, slug]
+              properties:
+                description: {type: string, minLength: 1, maxLength: 2000, description: The page the user describes.}
+                language: {type: string, pattern: "^[a-z]{2,3}(-[A-Z]{2})?$", description: Language of the page, such as tr or en.}
+                slug: {type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$", description: Last part of the page route.}
+      responses:
+        "200":
+          description: The draft page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [page, route, language, status]
+                    properties:
+                      page: {type: string, description: Name of the Builder Page.}
+                      route: {type: string, description: "Route `<language>/<slug>`."}
+                      language: {type: string}
+                      status: {type: string, enum: [draft]}
+        "403": {description: "Not a human session, no right to create pages, or Bob is closed on this site."}
+        "417": {description: The request or the model answer does not fit the draft schema. No page is written.}
+
+  /platform_core.ai.builder_assistant_api.probe_bob:
+    post:
+      tags: [builder]
+      operationId: probeBuilderAssistant
+      summary: Lets Bob make one small model call and keeps Bob open only if the gateway logged it (CC-P395).
+      description: |
+        Bob is the assistant inside Frappe Builder. It keeps its model settings in Builder.
+        The probe sends one fixed text without user data through Bob's own model adapter.
+        Then it counts the rows of the gateway usage log (PLT AI Usage Log). Without a new row Bob is closed:
+        the request guard refuses Bob's `builder.ai.*` and `builder.plugins.bob.*` methods.
+        Bob is closed on a site until a probe passes. System Manager only.
+      security: [{humanSession: []}]
+      responses:
+        "200":
+          description: The probe result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, ledger_rows, reason]
+                    properties:
+                      enabled: {type: boolean}
+                      ledger_rows: {type: integer, description: New gateway log rows during the call.}
+                      reason: {type: string, enum: [gateway_recorded, not_in_gateway_ledger, call_failed]}
+        "403": {description: Not a human session or not a System Manager.}
+
+  /platform_core.ai.builder_assistant_api.publish_page:
+    post:
+      tags: [builder]
+      operationId: publishBuilderPage
+      summary: Publishes one language page after a human approves it (CC-P395).
+      description: |
+        Only a human session with write rights on the Builder Page may publish. Builder's own `publish`
+        moves the draft blocks live, and visitors can open the page. Other language pages stay drafts.
+        Publishing works while Bob is closed.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [page]
+              properties:
+                page: {type: string, description: Name of the Builder Page.}
+      responses:
+        "200":
+          description: The published route.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [route]
+                    properties:
+                      route: {type: string}
+        "403": {description: "Not a human session, no write right, or the page does not exist."}
 
   /platform_core.api.ai.reject_proposal:
     post:

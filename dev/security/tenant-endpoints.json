@@ -59,6 +59,33 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.draft_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.probe_bob",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.publish_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_api_key",
       "methods": [
         "POST"

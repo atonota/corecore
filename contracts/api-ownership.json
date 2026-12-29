@@ -4224,6 +4224,42 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.draft_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.probe_bob",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.publish_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [
