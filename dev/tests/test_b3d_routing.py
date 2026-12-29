@@ -12,6 +12,9 @@ class RoutingTests(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         targets = {
             "module-boundaries",
+            "security",
+            "ai-readiness",
+            "dev-tests",
             "naming",
             "deploy-tests",
             "e2e-tests",
@@ -41,3 +44,7 @@ class RoutingTests(unittest.TestCase):
                     ),
                 )
                 self.assertIn("timeout-minutes:", body)
+                if name in {"security", "ai-readiness", "dev-tests", "deploy-tests"}:
+                    self.assertIn("sudo systemctl start docker", body)
+                    self.assertIn("docker info >/dev/null", body)
+                    self.assertIn("docker compose version", body)

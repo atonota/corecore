@@ -61,7 +61,7 @@ jobs:
   # security-audit needs bandit, semgrep, the gitleaks image and the OSV database.
   # The runner downloads them first. The audit itself then runs offline.
   security:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     env:
       FS_COLIMA_PROFILE: ci
@@ -70,6 +70,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify Docker and Compose
+        run: |
+          if [[ -x /opt/allow.sh ]]; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: |
@@ -98,7 +106,7 @@ jobs:
         run: python3.12 -B -m unittest discover -s dev/security
 
   ai-readiness:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       FS_COLIMA_PROFILE: ci
@@ -106,6 +114,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify Docker and Compose
+        run: |
+          if [[ -x /opt/allow.sh ]]; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
@@ -121,12 +137,20 @@ jobs:
         run: dev/bin/ai-readiness
 
   dev-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify Docker and Compose
+        run: |
+          if [[ -x /opt/allow.sh ]]; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
