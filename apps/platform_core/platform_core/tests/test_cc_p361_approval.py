@@ -9,6 +9,8 @@ administrator gives is the approval the operator reads with. The site stand-in i
 import importlib
 import sys
 import unittest
+from contextlib import nullcontext
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from platform_core.tests import test_cc_p361 as base
@@ -30,7 +32,17 @@ def _load():
 		return importlib.import_module("platform_core.api.support_consent")
 
 
+def _load_support_session():
+	if base.REAL_FRAPPE:
+		return importlib.import_module("platform_core.identity.support_session")
+	with patch.dict(sys.modules, base._stand_ins()):
+		sys.modules["platform_core.identity.support_access"] = base.support_access
+		sys.modules.pop("platform_core.identity.support_session", None)
+		return importlib.import_module("platform_core.identity.support_session")
+
+
 consent = _load()
+support_session = _load_support_session()
 
 
 class ConsentSiteTest(base.OperatorTest):
@@ -50,6 +62,12 @@ class ConsentSiteTest(base.OperatorTest):
 		)
 		site.decisions = []
 		patcher = patch.object(consent.audit_history, "append_audit_event", site.decisions.append)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		# Rows of a request that fails are lost, committed rows stay.
+		site.committed = []
+		site.frappe.db.commit = lambda: site.committed.extend(site.decisions[len(site.committed) :])
+		patcher = patch.object(consent, "filelock", lambda _name: nullcontext())
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		site.frappe.session.data = {}
@@ -128,7 +146,7 @@ class ReportConsentTest(ConsentSiteTest):
 
 		self.assert_status(403, self.read_as, site, base.OPERATOR)
 		self.assertEqual(
-			[(event.subject, event.reference_name) for event in site.decisions],
+			[(event.subject, event.reference_name) for event in site.committed],
 			[
 				("Support access report approval given", first["approval_id"]),
 				("Support access report approval revoked", first["approval_id"]),
@@ -152,6 +170,22 @@ class ReportConsentTest(ConsentSiteTest):
 		site.cache.set_value = store_value
 		self.assertEqual(consent.list_operator_audit_report_approvals()[0]["approval_id"], given["approval_id"])
 
+	def test_an_approval_that_is_not_confirmed_is_closed_and_recorded(self):
+		"""The write worked, but the answer of the cache was lost."""
+		site = self.make_site("cc-p361-q.localhost")
+		store = base.support_access.FrappeApprovalStore
+		with patch.object(store, "read_back", lambda _self, _approval_id: None):
+			self.assert_status(503, consent.allow_operator_audit_report, reason="KVKK", hours=24)
+		self.assertEqual(consent.list_operator_audit_report_approvals(), [])
+		self.assert_status(403, self.read_as, site, base.OPERATOR)
+		self.assertEqual(
+			[(event.subject, event.status) for event in site.committed],
+			[
+				("Support access report approval given", "Success"),
+				("Support access report approval not confirmed", "Failed"),
+			],
+		)
+
 	def test_no_approval_works_without_its_audit_row(self):
 		site = self.make_site("cc-p361-n.localhost")
 
@@ -174,10 +208,14 @@ class ReportConsentTest(ConsentSiteTest):
 	def test_the_session_guard_follows_the_administrators_decision(self):
 		"""The guard of the support session asks for the same approval as the report."""
 		site = self.make_site("cc-p361-p.localhost")
-		scope = {"doctype": "Access Audit Report", "record_name": "kvkk", "user": base.OPERATOR}
 
 		def allowed() -> bool:
-			return base.identity_api.support_access_service().allows_record(**scope)
+			identity = SimpleNamespace(api=base.identity_api)
+			with (
+				patch.dict(sys.modules, {"platform_core.identity": identity}),
+				patch.object(support_session, "frappe", site.frappe),
+			):
+				return support_session._is_audit_report_approved()
 
 		site.frappe.session.user = "Guest"
 		self.assertFalse(allowed())

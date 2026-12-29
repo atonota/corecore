@@ -1097,7 +1097,7 @@ paths:
         "403":
           description: The caller is not an administrator of this company who signed in personally, or the site has no single usable support operator.
         "503":
-          description: The approval could not be stored. The report stays closed.
+          description: The approval could not be confirmed. The server tried to close it again. Check the list of active approvals.
 
   /platform_core.api.support_consent.list_operator_audit_report_approvals:
     get:

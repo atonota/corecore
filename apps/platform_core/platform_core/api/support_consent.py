@@ -11,6 +11,7 @@ import time
 
 import frappe
 from frappe import _
+from frappe.utils.synchronization import filelock
 
 from platform_core import audit_history
 from platform_core.access import audit_records
@@ -20,6 +21,8 @@ from platform_core.identity import impersonation, support_access
 TRANSLATION_CONTEXT = "platform_core.identity"
 # To give someone access to the site's records is the right to manage “User Permission” records.
 ACCESS_DOCTYPE = "User Permission"
+# Two decisions at the same moment must not leave two approvals open.
+LOCK_NAME = "operator_audit_report_consent"
 SECONDS_PER_HOUR = 3600
 MAX_HOURS = support_access.MAX_APPROVAL_SECONDS // SECONDS_PER_HOUR
 INVALID_INPUT_REASONS = frozenset({"invalid_reason", "invalid_expiry"})
@@ -99,18 +102,24 @@ def _active_approvals(service: support_access.SupportAccessService) -> list[supp
 	]
 
 
-def _record_decision(approval: support_access.SupportApproval, subject: str) -> None:
-	"""Keep the decision in the append-only audit history. The approval itself leaves the cache in a day."""
+def _record_decision(
+	approval: support_access.SupportApproval, subject: str, *, status: str = "Success"
+) -> None:
+	"""Keep the decision in the append-only audit history. The approval itself leaves the cache in a day.
+
+	The cache is not rolled back when the request fails later, so the row is committed at once.
+	"""
 	details = {"operator": approval.operator, "reason": approval.reason, "expires_at": approval.expires_at}
 	audit_history.append_audit_event(
 		audit_history.AuditEvent(
 			subject=subject,
 			reference_doctype=audit_records.OPERATOR_REPORT_SCOPE[0],
 			reference_name=approval.approval_id,
-			status="Success",
+			status=status,
 			content=json.dumps(details, ensure_ascii=False, sort_keys=True),
 		)
 	)
+	frappe.db.commit()
 
 
 def _revoke_all(service: support_access.SupportAccessService) -> list[dict]:
@@ -120,6 +129,20 @@ def _revoke_all(service: support_access.SupportAccessService) -> list[dict]:
 		_record_decision(closed, "Support access report approval revoked")
 		revoked.append(closed.to_dict())
 	return revoked
+
+
+def _give(service: support_access.SupportAccessService, pending: support_access.SupportApproval) -> dict:
+	"""Approve `pending`. When the store does not confirm it, try to close it again and record the failure."""
+	try:
+		return service.require_stored(service.approve_request(pending.approval_id)).to_dict()
+	except support_access.SupportAccessDeniedError:
+		try:
+			service.revoke_request(pending.approval_id)
+		except support_access.SupportAccessDeniedError:
+			# Nothing to close: the approval never became active.
+			pass
+		_record_decision(pending, "Support access report approval not confirmed", status="Failed")
+		raise
 
 
 # `_require_tenant_administrator` also needs an active membership of this company.
@@ -137,16 +160,17 @@ def allow_operator_audit_report(reason: object = None, hours: object = 1) -> dic
 	try:
 		if len(operators) != 1:
 			raise support_access.SupportAccessDeniedError("invalid_operator")
-		pending = service.submit_request(
-			operator=operators[0],
-			reason=reason,
-			scope=[audit_records.OPERATOR_REPORT_SCOPE],
-			expires_at=expires_at,
-		)
-		_revoke_all(service)
-		# The record comes first: no approval may work without its audit row.
-		_record_decision(pending, "Support access report approval given")
-		return service.require_stored(service.approve_request(pending.approval_id)).to_dict()
+		with filelock(LOCK_NAME):
+			pending = service.submit_request(
+				operator=operators[0],
+				reason=reason,
+				scope=[audit_records.OPERATOR_REPORT_SCOPE],
+				expires_at=expires_at,
+			)
+			_revoke_all(service)
+			# The record comes first: no approval may work without its audit row.
+			_record_decision(pending, "Support access report approval given")
+			return _give(service, pending)
 	except support_access.SupportAccessDeniedError as refusal:
 		_refuse(refusal)
 
@@ -172,6 +196,7 @@ def revoke_operator_audit_report() -> list[dict]:
 		)
 	service = _require_tenant_administrator()
 	try:
-		return _revoke_all(service)
+		with filelock(LOCK_NAME):
+			return _revoke_all(service)
 	except support_access.SupportAccessDeniedError as refusal:
 		_refuse(refusal)
