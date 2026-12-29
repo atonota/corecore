@@ -350,6 +350,8 @@ doc_events = {
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
+	# A dollar price never becomes a lira amount when Press writes the usage.
+	"Usage Record": {"before_insert": "press_tr.lira_price.clear_dollar_amount"},
 	# G-10: a new Turkish team opens in Turkish lira.
 	"Address": {"validate": "press_tr.billing_address.validate_address"},
 	# CC-P217 (G-25): its spending limit and budget alert are lira amounts turned into US dollars.
@@ -364,7 +366,9 @@ doc_events = {
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
 extend_doctype_class = {
-	"Subscription": ["press_tr.renewal.SubscriptionPeriod"],
+	# Only "Site Plan" has a lira price. Other paid plans are closed to teams that pay in lira.
+	"Subscription": ["press_tr.lira_price.SubscriptionLiraPrice", "press_tr.renewal.SubscriptionPeriod"],
+	"Cluster": ["press_tr.lira_price.ClusterLiraPrice"],
 	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	# CC-P220: a trial site moves to a paid plan only with a stored card.

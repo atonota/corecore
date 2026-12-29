@@ -421,6 +421,9 @@ Price Start Date,Fiyat Başlangıç Tarihi,Site Plan
 Plan price in Turkish lira.,Planın Türk lirası fiyatı.,Site Plan
 First date when the revised price can be enabled.,Yeni fiyatın başlayabileceği ilk tarih.,Site Plan
 You can assign the plan when its price starts.,Fiyat başladığında aboneyi bu plana geçirebilirsiniz.,press_tr
+"The {0} plan has no Turkish lira price, so this team cannot use it. Contact support.",{0} planının Türk lirası fiyatı yok. Takımınız bu planı kullanamaz. Destek ekibine yazın.,press_tr
+The {0} plan has no Turkish lira price. The usage was not billed.,{0} planının Türk lirası fiyatı yok. Kullanım faturaya yazılmadı.,press_tr
+Usage has no Turkish lira price,Kullanımın Türk lirası fiyatı yok,press_tr
 Add an email address for each subscriber team before changing the price.,Fiyatı değiştirmeden önce her abone ekibine e-posta adresi ekleyin.,press_tr
 Previous Plan,Önceki Plan,Site Plan
 You cannot change the previous plan.,Önceki planı değiştiremezsiniz.,press_tr

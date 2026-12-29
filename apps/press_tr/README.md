@@ -146,6 +146,10 @@ A billing operator can refund unused customer credit from the advance balance
 (`press_tr.api.ops.refund_credit`) and export credit movements on separate rows
 (`press_tr.api.ops.export_credit_accounting`) without connecting to external accounting software.
 
+Only `Site Plan` has a Turkish lira price. A team that pays in lira cannot take another paid plan,
+and usage that Press starts on its own is not billed with the dollar number
+(`press_tr/lira_price.py`). See `docs/decisions/0052-dollar-plans-closed-to-lira-teams.md`.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.
