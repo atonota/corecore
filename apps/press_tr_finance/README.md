@@ -38,6 +38,7 @@ Sağlayıcı (entegratör) belgeyi Gelir İdaresine iletir.
 - Müşteride “Registered for E-Invoice” seçiliyse ve vergi numarası (VKN) 10 haneliyse uygulama e-Fatura gönderir.
 - Öteki durumda uygulama e-Arşiv gönderir. 11 haneli kişi numarası VKN sayılmaz.
 - Uygulama belge kimliğini (ETTN), türü ve durumu faturaya yazar.
+- Bu alanları yalnız sistem yazar. Alan ekranda salt okunurdur. Alanı değiştiren kayıt isteğini sunucu reddeder.
 - XML ve PDF dosyaları faturaya özel ek olarak kaydedilir.
 
 Sağlayıcı arayüzü `press_tr_finance/e_document/provider.py` dosyasındaki `EDocumentProvider` sınıfıdır.
@@ -54,7 +55,11 @@ Ayar yoksa uygulama belge göndermez. Hata denemek için `press_tr_finance_fake_
 
 ### Yeniden deneme kuyruğu
 
-Gönderim başarısız olursa faturanın e-belge durumu “Pending” kalır. Bu faturalar kuyruğu oluşturur.
+Uygulama ETTN değerini onaylama işleminde kaydeder. Gönderim, onay kaydı tamamlanınca başlar.
+Uygulama sağlayıcıyı çağırmadan önce “Sending” durumunu ve ETTN değerini kaydeder.
+Sağlayıcı belgeyi reddederse durum “Pending” olur.
+Bağlantı cevap gelmeden koparsa durum “Sending” kalır. Sağlayıcı belgeyi almış olabilir.
+“Pending” ve “Sending” durumundaki faturalar kuyruğu oluşturur.
 Kuyruğu zamanlanmış bir iş çalıştırmaz. Kuyruğu elle başlatın:
 
 ```bash
@@ -66,6 +71,18 @@ Aynı işlem `POST /api/method/press_tr_finance.api.e_document.retry_e_documents
 Alan verilmezse işlem en eski 100 faturayı dener. Kalan faturalar sonraki çalıştırmayı bekler.
 Yeniden deneme aynı ETTN değerini kullanır ve belgeyi bir kez gönderir.
 Kullanıcının faturada onaylama izni olmalıdır.
+
+### Satış faturasının iptali
+
+e-Belgesi gönderilmiş satış faturasını sistem iptal ettirmez.
+Önce e-belgeyi sağlayıcıda iptal edin ya da reddedin. Sonra satış faturasını iptal edin.
+İptal sırasında uygulama sağlayıcıya belgenin durumunu sorar.
+Durum “Cancelled” ya da “Rejected” ise iptal sürer.
+Durum “Sending” ise iptal yine durur. Önce kuyruğu yeniden deneyin.
+Belge hiç gönderilmediyse iptal serbesttir. Durum “Dropped” olur ve fatura kuyruktan çıkar.
+
+Sahte sağlayıcı belgeleri yalnız bellekte tutar. Deneme sitesinde her istek yeni bir sahte sağlayıcı açar.
+Bu yüzden deneme sitesinde gönderilmiş faturanın iptali hep durur.
 
 ## Test
 

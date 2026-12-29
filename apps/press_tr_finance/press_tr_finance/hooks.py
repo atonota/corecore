@@ -16,8 +16,13 @@ override_whitelisted_methods = {
 }
 
 # CC-P211: a submitted Sales Invoice is sent as e-Fatura or e-Arsiv. See e_document/delivery.py.
+# Users may not change the e-document fields, and a sent e-document blocks the cancel.
 doc_events = {
 	"Sales Invoice": {
+		"validate": "press_tr_finance.e_document.delivery.protect_e_document_fields",
+		"before_update_after_submit": "press_tr_finance.e_document.delivery.protect_e_document_fields",
 		"on_submit": "press_tr_finance.e_document.delivery.on_submit",
+		"before_cancel": "press_tr_finance.e_document.delivery.stop_cancel_of_sent_document",
+		"on_cancel": "press_tr_finance.e_document.delivery.drop_unsent_document",
 	},
 }

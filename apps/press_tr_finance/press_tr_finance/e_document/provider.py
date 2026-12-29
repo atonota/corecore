@@ -14,8 +14,14 @@ from html import escape
 E_INVOICE = "E-Invoice"
 E_ARCHIVE = "E-Archive"
 STATUS_PENDING = "Pending"
+STATUS_SENDING = "Sending"
 STATUS_SENT = "Sent"
 STATUS_UNKNOWN = "Unknown"
+STATUS_CANCELLED = "Cancelled"
+STATUS_REJECTED = "Rejected"
+STATUS_DROPPED = "Dropped"
+# Provider statuses after which the Sales Invoice may be cancelled.
+RESOLVED_STATUSES = frozenset({STATUS_CANCELLED, STATUS_REJECTED})
 
 
 @dataclass(frozen=True)
@@ -54,22 +60,38 @@ class EDocumentProvider(ABC):
 
 
 class FakeProvider(EDocumentProvider):
-	"""In-memory provider. ``fail`` makes every send raise ``ProviderError``."""
+	"""In-memory provider. ``fail`` makes every send raise ``ProviderError``.
+
+	``received`` lists every ETTN the provider got, also repeated ones. ``sent`` holds one
+	document per ETTN, like a real integrator. ``cancel`` and ``reject`` stand for the
+	integrator portal, where the e-document is resolved before the Sales Invoice is cancelled.
+	"""
 
 	def __init__(self, render_pdf: Callable[[str], bytes], *, fail: bool = False):
 		self.render_pdf = render_pdf
 		self.fail = fail
 		self.sent: dict[str, EDocument] = {}
+		self.received: list[str] = []
+		self.statuses: dict[str, str] = {}
 
 	def send(self, document: EDocument) -> bytes:
 		if self.fail:
 			raise ProviderError("The fake provider is set to fail.")
+		self.received.append(document.ettn)
 		stored = self.sent.setdefault(document.ettn, document)
 		fields = "".join(f"<{key}>{escape(field_text)}</{key}>" for key, field_text in asdict(stored).items())
 		return f'<?xml version="1.0" encoding="utf-8"?><TestDocument>{fields}</TestDocument>'.encode()
 
 	def status(self, ettn: str) -> str:
-		return STATUS_SENT if ettn in self.sent else STATUS_UNKNOWN
+		if ettn not in self.sent:
+			return STATUS_UNKNOWN
+		return self.statuses.get(ettn, STATUS_SENT)
+
+	def cancel(self, ettn: str) -> None:
+		self.statuses[ettn] = STATUS_CANCELLED
+
+	def reject(self, ettn: str) -> None:
+		self.statuses[ettn] = STATUS_REJECTED
 
 	def pdf(self, ettn: str) -> bytes:
 		document = self.sent[ettn]

@@ -8,6 +8,14 @@ stub module, so no bench runs here. Every company, customer and number is made-u
 - CC-P211-A: a registered customer with a tax number gets an e-Fatura and the ETTN is written.
 - CC-P211-B: a customer that is not registered gets an e-Arsiv document.
 - CC-P211-C: a provider error keeps the invoice queued and one retry sends it once.
+- CC-P211-D: the cancel of an invoice with a sent e-document is refused and nothing changes.
+- CC-P211-E: once the provider shows the e-document cancelled or rejected the invoice may be cancelled.
+- CC-P211-F: a user change of the ETTN is refused by the server.
+- CC-P211-G: the provider gets the document but the connection drops before the answer. The
+  retry sends the same ETTN and the provider keeps one document.
+
+``frappe.db.commit`` runs the after-commit callbacks like Frappe does, so a test submits an
+invoice with ``on_submit`` followed by ``commit``.
 """
 
 import importlib
@@ -30,6 +38,10 @@ class PermissionDenied(Exception):
 	pass
 
 
+class Refused(Exception):
+	pass
+
+
 class Record(SimpleNamespace):
 	"""A document with ``get``, ``db_set`` and ``check_permission`` like ``frappe.model.Document``."""
 
@@ -37,13 +49,22 @@ class Record(SimpleNamespace):
 		super().__init__(**values)
 		self.allowed = set(allowed)
 		self.db_set_calls = []
+		self.before_save = None
 
 	def get(self, key, default=None):
 		return getattr(self, key, default)
 
-	def db_set(self, values):
+	def db_set(self, values, field_value=None):
+		if not isinstance(values, dict):
+			values = {values: field_value}
 		self.db_set_calls.append(dict(values))
 		vars(self).update(values)
+
+	def get_doc_before_save(self):
+		return self.before_save
+
+	def fields(self):
+		return {key: stored for key, stored in vars(self).items() if key.startswith(PREFIX)}
 
 	def check_permission(self, ptype):
 		if ptype not in self.allowed:
@@ -76,6 +97,7 @@ class EDocumentTests(unittest.TestCase):
 		frappe = ModuleType("frappe")
 		frappe.__path__ = []
 		frappe.PermissionError = PermissionDenied
+		frappe.ValidationError = Refused
 		frappe.conf = self.conf
 
 		class Session:
@@ -100,19 +122,43 @@ class EDocumentTests(unittest.TestCase):
 
 		def get_list(doctype, filters, pluck, order_by, limit):
 			test.list_limits.append(limit)
-			rows = [test.invoice]
+
+			def matches(row, key, expected):
+				if isinstance(expected, list) and expected[0] == "in":
+					return row.get(key) in expected[1]
+				return row.get(key) == expected
+
 			return [
 				getattr(row, pluck)
-				for row in rows
-				if all(row.get(key) == expected for key, expected in filters.items())
+				for row in [test.invoice]
+				if all(matches(row, key, expected) for key, expected in filters.items())
 			]
 
+		class AfterCommit:
+			def add(self, callback):
+				test.after_commit.append(callback)
+
+		def commit():
+			test.committed.append(test.invoice.fields())
+			while test.after_commit:
+				test.after_commit.pop(0)()
+
+		def get_value(doctype, name, fieldname, as_dict=False, for_update=False):
+			test.locks.append((doctype, name, for_update))
+			row = {"Sales Invoice": test.invoice}[doctype]
+			return {field: row.get(field) for field in fieldname}
+
+		frappe.db = SimpleNamespace(after_commit=AfterCommit(), commit=commit, get_value=get_value)
+		frappe.log_error = lambda *args, **kwargs: test.errors.append((args, kwargs))
 		frappe.throw = throw
 		frappe.get_doc = get_doc
 		frappe.get_list = get_list
 		frappe.has_permission = lambda doctype, ptype, name=None: ptype in test.invoice.allowed
 		self.locks = []
 		self.list_limits = []
+		self.after_commit = []
+		self.committed = []
+		self.errors = []
 
 		file_manager = ModuleType("frappe.utils.file_manager")
 
@@ -139,6 +185,11 @@ class EDocumentTests(unittest.TestCase):
 		self.enterContext(patch.object(loaded, "FakeProvider", self.provider_class))
 		return getattr(loaded, function)
 
+	def submit(self):
+		"""Submit the invoice: the hook runs in the transaction, then the transaction commits."""
+		self.hook("on_submit")(self.invoice, "on_submit")
+		sys.modules["frappe"].db.commit()
+
 	def retry_endpoint(self):
 		self.hook("on_submit")
 		return importlib.import_module("press_tr_finance.api.e_document").retry_e_documents
@@ -147,7 +198,7 @@ class EDocumentTests(unittest.TestCase):
 		return self.invoice.get(PREFIX + name)
 
 	def test_cc_p211_a_registered_customer_receives_e_invoice(self):
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		ettn = self.field("ettn")
 		self.assertRegex(ettn, r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$")
 		self.assertEqual(self.provider.sent[ettn].kind, "E-Invoice")
@@ -164,23 +215,23 @@ class EDocumentTests(unittest.TestCase):
 
 	def test_cc_p211_b_unregistered_customer_receives_e_archive(self):
 		setattr(self.customer, PREFIX + "e_invoice_registered", 0)
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		self.assertEqual(self.provider.sent[self.field("ettn")].kind, "E-Archive")
 		self.assertEqual(self.field("e_document_type"), "E-Archive")
 
 	def test_registered_customer_without_tax_number_receives_e_archive(self):
 		self.customer.tax_id = ""
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		self.assertEqual(self.provider.sent[self.field("ettn")].kind, "E-Archive")
 
 	def test_personal_number_is_not_a_company_tax_number(self):
 		self.customer.tax_id = "12345678901"
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		self.assertEqual(self.provider.sent[self.field("ettn")].kind, "E-Archive")
 
 	def test_cc_p211_c_failed_send_stays_queued_and_retry_sends_once(self):
 		self.provider.fail = True
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		ettn = self.field("ettn")
 		self.assertEqual(self.field("e_document_status"), "Pending")
 		self.assertEqual(self.field("e_document_type"), "E-Invoice")
@@ -202,7 +253,7 @@ class EDocumentTests(unittest.TestCase):
 
 	def test_retry_while_provider_still_fails_keeps_queue(self):
 		self.provider.fail = True
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		ettn = self.field("ettn")
 		self.assertEqual(self.retry_endpoint()(), {"ACC-SINV-SAMPLE-1": "Pending"})
 		self.assertEqual(self.field("ettn"), ettn)
@@ -216,7 +267,7 @@ class EDocumentTests(unittest.TestCase):
 
 	def test_retry_needs_submit_and_company_permission(self):
 		self.provider.fail = True
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		self.provider.fail = False
 		retry = self.retry_endpoint()
 		self.company.allowed = set()
@@ -231,7 +282,7 @@ class EDocumentTests(unittest.TestCase):
 
 	def test_cancelled_invoice_is_not_retried(self):
 		self.provider.fail = True
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		self.provider.fail = False
 		self.invoice.docstatus = 2
 		self.assertEqual(self.retry_endpoint()(invoice="ACC-SINV-SAMPLE-1"), {"ACC-SINV-SAMPLE-1": "Skipped"})
@@ -239,9 +290,143 @@ class EDocumentTests(unittest.TestCase):
 
 	def test_site_without_provider_sends_nothing(self):
 		self.conf.clear()
-		self.hook("on_submit")(self.invoice, "on_submit")
+		self.submit()
 		self.assertEqual(self.invoice.db_set_calls, [])
 		self.provider_class.assert_not_called()
+
+	def cancel(self):
+		"""Cancel like Frappe: ``before_cancel`` may refuse, ``on_cancel`` runs after the change."""
+		self.hook("before_cancel")(self.invoice, "before_cancel")
+		self.invoice.docstatus = 2
+		self.hook("on_cancel")(self.invoice, "on_cancel")
+
+	def user_save(self, event, **changes):
+		"""Save the invoice as a user through the form or the REST API with ``changes``."""
+		self.invoice.before_save = Record(**self.invoice.fields())
+		vars(self.invoice).update({PREFIX + key: changed for key, changed in changes.items()})
+		self.hook(event)(self.invoice, event)
+
+	def test_cc_p211_d_cancel_of_sent_e_invoice_is_refused(self):
+		self.submit()
+		ettn = self.field("ettn")
+		fields = self.invoice.fields()
+		with self.assertRaisesRegex(Refused, "was sent. Cancel or reject it at the provider first"):
+			self.cancel()
+		self.assertEqual(self.invoice.docstatus, 1)
+		self.assertEqual(self.invoice.fields(), fields)
+		self.assertEqual(self.provider.status(ettn), "Sent")
+		self.assertEqual(list(self.provider.sent), [ettn])
+		self.assertIn(("Sales Invoice", "ACC-SINV-SAMPLE-1", True), self.locks)
+
+	def test_cancel_is_refused_while_the_send_has_no_result(self):
+		self.submit()
+		self.invoice.db_set(PREFIX + "e_document_status", "Sending")
+		with self.assertRaisesRegex(Refused, "being sent or its result is not known yet"):
+			self.cancel()
+		self.assertEqual(self.invoice.docstatus, 1)
+
+	def test_cc_p211_e_cancel_is_allowed_after_provider_cancels_or_rejects(self):
+		for resolve, status in ((self.provider.cancel, "Cancelled"), (self.provider.reject, "Rejected")):
+			with self.subTest(status=status):
+				self.invoice = Record(
+					doctype="Sales Invoice",
+					name=f"ACC-SINV-SAMPLE-{status}",
+					docstatus=1,
+					company=self.company.name,
+					customer=self.customer.name,
+				)
+				self.submit()
+				resolve(self.field("ettn"))
+				self.cancel()
+				self.assertEqual(self.invoice.docstatus, 2)
+				self.assertEqual(self.field("e_document_status"), status)
+
+	def test_unsent_invoice_cancel_drops_it_from_the_queue(self):
+		self.provider.fail = True
+		self.submit()
+		self.cancel()
+		self.assertEqual(self.invoice.docstatus, 2)
+		self.assertEqual(self.field("e_document_status"), "Dropped")
+		self.provider.fail = False
+		self.assertEqual(self.retry_endpoint()(), {})
+		self.assertEqual(self.provider.received, [])
+
+	def test_cc_p211_f_user_change_of_ettn_is_refused(self):
+		self.submit()
+		for event in ("before_update_after_submit", "validate"):
+			with self.subTest(event=event):
+				with self.assertRaisesRegex(Refused, "set by the system"):
+					self.user_save(event, ettn="00000000-0000-4000-8000-000000000000")
+				self.invoice.custom_ptf_ettn = self.invoice.before_save.custom_ptf_ettn
+
+	def test_user_can_not_set_e_document_fields_on_a_new_invoice_or_change_the_status(self):
+		with self.assertRaisesRegex(Refused, "set by the system"):
+			self.invoice.before_save = None
+			self.invoice.custom_ptf_ettn = "00000000-0000-4000-8000-000000000000"
+			self.hook("validate")(self.invoice, "validate")
+		del self.invoice.custom_ptf_ettn
+		self.hook("validate")(self.invoice, "validate")
+		self.submit()
+		with self.assertRaisesRegex(Refused, "set by the system"):
+			self.user_save("before_update_after_submit", e_document_status="Cancelled")
+
+	def test_save_without_e_document_change_is_allowed(self):
+		self.submit()
+		self.user_save("before_update_after_submit")
+		self.invoice.remarks = "Paid by bank transfer"
+		self.user_save("validate")
+
+	def test_e_document_fields_are_read_only_and_not_editable_after_submit(self):
+		custom_field = ModuleType("frappe.custom.doctype.custom_field.custom_field")
+		custom_field.create_custom_fields = Mock()
+		packages = {}
+		for name in ("frappe.custom", "frappe.custom.doctype", "frappe.custom.doctype.custom_field"):
+			packages[name] = ModuleType(name)
+			packages[name].__path__ = []
+		self.enterContext(patch.dict(sys.modules, {**packages, custom_field.__name__: custom_field}))
+		install = importlib.import_module("press_tr_finance.install")
+		fields = {field["fieldname"]: field for field in install.CUSTOM_FIELDS["Sales Invoice"]}
+		for name in ("ettn", "e_document_type", "e_document_status", "e_document_xml", "e_document_pdf"):
+			self.assertEqual(fields[PREFIX + name]["read_only"], 1)
+			self.assertEqual(fields[PREFIX + name]["no_copy"], 1)
+			self.assertEqual(fields[PREFIX + name]["allow_on_submit"], 0)
+
+	def test_cc_p211_g_dropped_connection_retry_keeps_ettn_and_one_document(self):
+		send = self.provider.send
+		seen_committed = []
+
+		def receive_then_drop(document):
+			seen_committed.append(self.committed[-1])
+			send(document)
+			raise ConnectionResetError("connection lost before the answer")
+
+		with patch.object(self.provider, "send", side_effect=receive_then_drop):
+			self.submit()
+		ettn = self.field("ettn")
+		# The ETTN was committed before the provider got the document.
+		self.assertEqual(seen_committed[0][PREFIX + "ettn"], ettn)
+		self.assertEqual(seen_committed[0][PREFIX + "e_document_status"], "Sending")
+		self.assertEqual(self.field("e_document_status"), "Sending")
+		self.assertEqual(len(self.errors), 1)
+
+		self.assertEqual(self.retry_endpoint()(), {"ACC-SINV-SAMPLE-1": "Sent"})
+		self.assertEqual(self.provider.received, [ettn, ettn])
+		self.assertEqual(list(self.provider.sent), [ettn])
+		self.assertEqual(self.field("ettn"), ettn)
+		self.assertEqual(self.field("e_document_xml"), f"/private/files/{ettn}.xml")
+
+	def test_ettn_is_committed_before_the_first_send(self):
+		committed_at_send = []
+		send = self.provider.send
+
+		def record(document):
+			committed_at_send.append(self.committed[-1])
+			return send(document)
+
+		with patch.object(self.provider, "send", side_effect=record):
+			self.submit()
+		self.assertEqual(committed_at_send[0][PREFIX + "ettn"], self.field("ettn"))
+		self.assertEqual(self.field("e_document_status"), "Sent")
 
 
 if __name__ == "__main__":

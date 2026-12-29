@@ -1,18 +1,29 @@
 # SPDX-License-Identifier: MIT
 """Send a submitted Sales Invoice as e-Fatura or e-Arsiv and keep failures in the queue.
 
-The queue is the set of submitted Sales Invoices whose e-document status is ``Pending``. Only a
-manual command or the HTTP endpoint in ``press_tr_finance.api.e_document`` retries it.
+Delivery has two steps. ``on_submit`` reserves the ETTN in the submit transaction and asks for
+a send after that transaction commits. The send step commits ``Sending`` with the same ETTN
+before it calls the provider. So a send that breaks off half way is retried with the same ETTN
+and the provider keeps one document.
+
+The queue is the set of submitted Sales Invoices whose e-document status is ``Pending`` or
+``Sending``. Only a manual command or the HTTP endpoint in ``press_tr_finance.api.e_document``
+retries it. A sent invoice can not be cancelled until the provider shows its e-document as
+cancelled or rejected.
 """
 
 from uuid import uuid4
 
 import frappe
+from frappe import _
 
 from press_tr_finance.e_document.provider import (
 	E_ARCHIVE,
 	E_INVOICE,
+	RESOLVED_STATUSES,
+	STATUS_DROPPED,
 	STATUS_PENDING,
+	STATUS_SENDING,
 	EDocument,
 	EDocumentProvider,
 	FakeProvider,
@@ -32,6 +43,9 @@ FIELD_STATUS = "custom_ptf_e_document_status"
 FIELD_XML = "custom_ptf_e_document_xml"
 FIELD_PDF = "custom_ptf_e_document_pdf"
 FIELD_REGISTERED = "custom_ptf_e_invoice_registered"
+# Only the app writes these fields, through ``db_set``. A user save may not change them.
+PROTECTED_FIELDS = (FIELD_KIND, FIELD_ETTN, FIELD_STATUS, FIELD_XML, FIELD_PDF)
+QUEUED_STATUSES = (STATUS_PENDING, STATUS_SENDING)
 
 
 def is_company_tax_number(tax_id: str) -> bool:
@@ -50,41 +64,67 @@ class EDocumentDelivery:
 		self.provider = provider
 		self.save_file = save_file
 
-	def deliver(self, invoice) -> str:
-		"""Send the invoice once. A queued invoice keeps its ETTN and document type."""
+	@staticmethod
+	def reserve(invoice) -> None:
+		"""Write a new ETTN and the document type with status ``Pending``. A queued invoice keeps them."""
+		if invoice.get(FIELD_ETTN):
+			return
 		customer = frappe.get_doc("Customer", invoice.customer)
 		customer.check_permission("read")
-		queued = invoice.get(FIELD_STATUS) == STATUS_PENDING and bool(invoice.get(FIELD_ETTN))
+		invoice.db_set(
+			{
+				FIELD_ETTN: str(uuid4()),
+				FIELD_KIND: document_kind(customer),
+				FIELD_STATUS: STATUS_PENDING,
+				FIELD_XML: None,
+				FIELD_PDF: None,
+			}
+		)
+
+	def deliver(self, invoice) -> str:
+		"""Send the reserved document once. The caller holds the row lock of ``invoice``.
+
+		``Sending`` and the ETTN are committed before the provider call. A provider error puts
+		the invoice back to ``Pending``. Any other error, for example a lost connection, leaves
+		``Sending``: the provider may have the document, so the retry sends the same ETTN.
+		"""
+		customer = frappe.get_doc("Customer", invoice.customer)
+		customer.check_permission("read")
 		document = EDocument(
-			ettn=invoice.get(FIELD_ETTN) if queued else str(uuid4()),
-			kind=invoice.get(FIELD_KIND) if queued else document_kind(customer),
+			ettn=invoice.get(FIELD_ETTN),
+			kind=invoice.get(FIELD_KIND),
 			invoice=invoice.name,
 			company=invoice.company,
 			customer=invoice.customer,
 			tax_id=(customer.tax_id or "").strip(),
 		)
-		values = {
-			FIELD_ETTN: document.ettn,
-			FIELD_KIND: document.kind,
-			FIELD_STATUS: STATUS_PENDING,
-			FIELD_XML: None,
-			FIELD_PDF: None,
-		}
+		invoice.db_set(FIELD_STATUS, STATUS_SENDING)
+		frappe.db.commit()
 		try:
 			xml = self.provider.send(document)
 			status = self.provider.status(document.ettn)
 			pdf = self.provider.pdf(document.ettn)
 		except ProviderError:
-			invoice.db_set(values)
+			invoice.db_set(FIELD_STATUS, STATUS_PENDING)
+			frappe.db.commit()
 			return STATUS_PENDING
+		except Exception:
+			frappe.log_error(
+				_("The electronic document send ended without a result."),
+				reference_doctype=SALES_INVOICE,
+				reference_name=invoice.name,
+				defer_insert=True,
+			)
+			return STATUS_SENDING
 
+		values = {FIELD_STATUS: status}
 		for field, extension, content in ((FIELD_XML, "xml", xml), (FIELD_PDF, "pdf", pdf)):
 			attachment = self.save_file(
 				f"{document.ettn}.{extension}", content, SALES_INVOICE, invoice.name, is_private=1
 			)
 			values[field] = attachment.file_url
-		values[FIELD_STATUS] = status
 		invoice.db_set(values)
+		frappe.db.commit()
 		return status
 
 
@@ -107,12 +147,18 @@ def delivery() -> EDocumentDelivery | None:
 
 
 def on_submit(doc, method=None):
-	"""``doc_events`` hook: send the Sales Invoice when the site has a provider."""
+	"""``doc_events`` hook: reserve the ETTN now and send after the submit commits."""
 	service = delivery()
 	if service is None:
 		return
 	doc.check_permission("submit")
-	service.deliver(doc)
+	service.reserve(doc)
+	frappe.db.after_commit.add(lambda: send_after_commit(doc.name))
+
+
+def send_after_commit(name: str) -> str:
+	"""Send a freshly submitted invoice. A failure leaves it in the queue for the manual retry."""
+	return retry_invoice(name)
 
 
 def retry_invoice(name: str) -> str:
@@ -124,7 +170,7 @@ def retry_invoice(name: str) -> str:
 	if (
 		service is None
 		or doc.docstatus != 1
-		or doc.get(FIELD_STATUS) != STATUS_PENDING
+		or doc.get(FIELD_STATUS) not in QUEUED_STATUSES
 		or not doc.get(FIELD_ETTN)
 	):
 		return SKIPPED
@@ -135,9 +181,58 @@ def queued_invoices() -> list[str]:
 	"""The oldest queued invoices the current user may submit, at most ``RETRY_BATCH``."""
 	names = frappe.get_list(
 		SALES_INVOICE,
-		filters={"docstatus": 1, FIELD_STATUS: STATUS_PENDING},
+		filters={"docstatus": 1, FIELD_STATUS: ["in", QUEUED_STATUSES]},
 		pluck="name",
 		order_by="creation asc",
 		limit=RETRY_BATCH,
 	)
 	return [name for name in names if frappe.has_permission(SALES_INVOICE, "submit", name)]
+
+
+def protect_e_document_fields(doc, method=None):
+	"""``validate`` and ``before_update_after_submit`` hook: users may not set or change the fields."""
+	before = doc.get_doc_before_save()
+	for field in PROTECTED_FIELDS:
+		old = (before.get(field) if before else None) or None
+		if (doc.get(field) or None) != old:
+			frappe.throw(
+				_("The electronic document fields are set by the system. You can not change them."),
+				frappe.ValidationError,
+			)
+
+
+def stop_cancel_of_sent_document(doc, method=None):
+	"""``before_cancel`` hook: a sent or possibly sent e-document blocks the cancel."""
+	values = frappe.db.get_value(
+		SALES_INVOICE, doc.name, [FIELD_ETTN, FIELD_STATUS], as_dict=True, for_update=True
+	)
+	ettn = values and values.get(FIELD_ETTN)
+	status = values and values.get(FIELD_STATUS)
+	if not ettn or status in (STATUS_PENDING, *RESOLVED_STATUSES):
+		return
+	if status == STATUS_SENDING:
+		frappe.throw(
+			_(
+				"The electronic document of this invoice is being sent or its result is not known yet. "
+				"Retry the queue, resolve the electronic document, then cancel the invoice."
+			),
+			frappe.ValidationError,
+		)
+	provider = configured_provider()
+	provider_status = provider.status(ettn) if provider is not None else None
+	if provider_status in RESOLVED_STATUSES:
+		doc.db_set(FIELD_STATUS, provider_status)
+		return
+	frappe.throw(
+		_(
+			"The electronic document of this invoice was sent. Cancel or reject it at the provider "
+			"first, then cancel the invoice."
+		),
+		frappe.ValidationError,
+	)
+
+
+def drop_unsent_document(doc, method=None):
+	"""``on_cancel`` hook: an invoice cancelled before its send leaves the queue."""
+	if doc.get(FIELD_ETTN) and doc.get(FIELD_STATUS) == STATUS_PENDING:
+		doc.db_set(FIELD_STATUS, STATUS_DROPPED)

@@ -38,7 +38,9 @@ CUSTOM_FIELDS = {
 			"insert_after": insert_after,
 			"read_only": 1,
 			"no_copy": 1,
-			"allow_on_submit": 1,
+			# Without allow_on_submit Frappe also refuses a change after submit. The app writes
+			# the fields with db_set, which skips that check.
+			"allow_on_submit": 0,
 			"in_standard_filter": int(fieldname == "custom_ptf_e_document_status"),
 			"description": description,
 		}
@@ -55,14 +57,17 @@ CUSTOM_FIELDS = {
 				"ETTN",
 				"Data",
 				"custom_ptf_e_document_type",
-				"Universal identifier of the electronic document.",
+				"Universal identifier of the electronic document. Only the system sets it.",
 			),
 			(
 				"custom_ptf_e_document_status",
 				"Electronic Document Status",
 				"Data",
 				"custom_ptf_ettn",
-				"Provider status. Pending means the invoice waits in the retry queue.",
+				(
+					"Provider status. Pending and Sending mean the invoice waits in the retry queue. "
+					"Dropped means the invoice was cancelled before the send."
+				),
 			),
 			(
 				"custom_ptf_e_document_xml",

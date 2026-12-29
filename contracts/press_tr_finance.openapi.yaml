@@ -7,7 +7,10 @@ info:
     binds the Press method name create-fc-invoice through override_whitelisted_methods.
     The event and document table is contracts/press_tr_finance-events.md.
     CC-P211. A submitted Sales Invoice is sent as e-Fatura or e-Arsiv through the site's
-    e-document provider. Failed sends stay queued until retry_e_documents runs.
+    e-document provider. Failed sends stay queued until retry_e_documents runs. The
+    e-document fields are read-only: a save that changes them is refused. A Sales Invoice
+    whose e-document was sent, or may have been sent, can not be cancelled until the provider
+    shows the e-document as cancelled or rejected.
 security:
   - apiToken: []
 paths:
@@ -66,10 +69,13 @@ paths:
       operationId: retryPressFinanceEDocuments
       summary: Retries queued e-Fatura and e-Arsiv documents on the operations site.
       description: >-
-        A submitted Sales Invoice whose e-document status is Pending waits in the queue. With
-        invoice the call retries that invoice. Without it the call retries the oldest 100 queued
-        invoices the caller may submit. Each retry keeps the ETTN and the document type, locks the row
-        and sends the document once. The caller needs submit permission on the Sales Invoice
+        A submitted Sales Invoice whose e-document status is Pending or Sending waits in the
+        queue. Pending means the provider refused the document or it was not sent yet. Sending
+        means a send started and its result is not known, for example the connection dropped.
+        With invoice the call retries that invoice. Without it the call retries the oldest 100
+        queued invoices the caller may submit. Each retry keeps the ETTN and the document type,
+        locks the row and commits the Sending status with the ETTN before it calls the provider.
+        The provider keeps one document per ETTN, so a retry never makes a second document. The caller needs submit permission on the Sales Invoice
         and read permission on its company and customer. The same function runs from bench
         execute. Only the provider named in the press_tr_finance_provider site config is used;
         this app ships only the fake provider.
@@ -98,11 +104,13 @@ paths:
                     description: Sales Invoice name mapped to its result.
                     additionalProperties:
                       type: string
-                      enum: [Sent, Pending, Skipped]
+                      enum: [Sent, Pending, Sending, Skipped]
                       description: >-
                         Sent, or another provider status, after a successful send. Pending when
-                        the provider failed again. Skipped when the invoice is not queued, is
-                        not submitted or the site has no provider.
+                        the provider refused the document again. Sending when the send ended
+                        without a result; the invoice stays queued with the same ETTN. Skipped
+                        when the invoice is not queued, is not submitted or the site has no
+                        provider.
               examples:
                 retried:
                   value: {message: {ACC-SINV-2026-00003: Sent}}
