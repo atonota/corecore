@@ -120,7 +120,7 @@ def _confirm_with_press(session_key: str, consent: str) -> None:
 	support_session._seconds(reply)
 
 
-def _record(document: Any, action: str) -> None:
+def _record(document: Any, action: str, previous_name: object = None) -> None:
 	link = getattr(frappe.local, "plt_support_link", None)
 	if link is None:
 		return
@@ -128,6 +128,7 @@ def _record(document: Any, action: str) -> None:
 	if not isinstance(doctype, str) or not doctype or doctype in impersonation.INTERNAL_AUDIT_DOCTYPES:
 		return
 	name = str(getattr(document, "name", None) or "")
+	rename_detail = {} if previous_name is None else {"previous_name": str(previous_name)}
 	audit_history.append_audit_event(
 		audit_history.AuditEvent(
 			subject=AUDIT_SUBJECT,
@@ -137,6 +138,7 @@ def _record(document: Any, action: str) -> None:
 				{
 					"event": "support_linked_write",
 					"action": action,
+					**rename_detail,
 					"support_session": link.record_name,
 					"consent": link.consent,
 					"operator_issuer": link.operator_issuer,
@@ -156,9 +158,11 @@ def audit_write(document: Any, method: str | None = None) -> None:
 	_record(document, impersonation._resolve_change_action(document))
 
 
-def audit_rename(document: Any, method: str | None = None, *_rename_args: object) -> None:
+def audit_rename(
+	document: Any, method: str | None = None, old_name: object = None, *_more_args: object
+) -> None:
 	"""`doc_events['*']['after_rename']`."""
-	_record(document, "rename")
+	_record(document, "rename", previous_name=old_name)
 
 
 def audit_delete(document: Any, method: str | None = None) -> None:
