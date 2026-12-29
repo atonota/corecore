@@ -5,18 +5,20 @@ Frappe HR and HRMS are one Frappe app with the technical name `hrms`. It needs E
 profile is optional: only this bridge app names `hrms` and `erpnext` in `required_apps`, so a site
 without HRMS runs the core, CRM and membership without them.
 
-The profile checks three facts before it lists a capability:
+The profile checks four facts before it lists a capability:
 
 - the installed version of `hrms` and `erpnext` is inside `SUPPORTED_RANGES` (version-16),
 - the app declares a GPL-3.0 licence in its own `app_license` hook,
+- the capability's app is open on the site (neither in `closed_app_modules` nor closed by subscription),
 - the upstream DocType exists on the site and the session user may read it.
 
 The bridge reads only public Frappe APIs. It copies no HRMS code and reads no HRMS table.
 """
 
+import inspect
 import operator
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from platform_core.sdk import Module
@@ -56,11 +58,13 @@ class HrmsProfile:
 		read_license: Callable[[str], str | None],
 		doctype_exists: Callable[[str], bool],
 		can_read: Callable[[str], bool],
+		app_open: Callable[[str], bool] = lambda _app: True,
 	) -> None:
 		self._read_version = read_version
 		self._read_license = read_license
 		self._doctype_exists = doctype_exists
 		self._can_read = can_read
+		self._app_open = app_open
 
 	def check_app(self, app: str) -> dict:
 		"""Return the installed version, supported range and licence of one profile app."""
@@ -95,15 +99,17 @@ class HrmsProfile:
 				)
 		return report
 
-	def capabilities(self) -> dict:
-		"""List the installed HR capabilities the session user may read. An incompatible profile lists none."""
+	def hr_capabilities(self) -> dict:
+		"""List the installed HR capabilities of open apps that the session user may read."""
 		report = self.check()
 		listed = []
 		if report["compatible"]:
 			listed = [
 				{"id": capability.id, "doctype": capability.doctype, "app": capability.app}
 				for capability in CAPABILITIES
-				if self._doctype_exists(capability.doctype) and self._can_read(capability.doctype) is True
+				if self._app_open(capability.app) is True
+				and self._doctype_exists(capability.doctype)
+				and self._can_read(capability.doctype) is True
 			]
 		return {**report, "capabilities": listed}
 
@@ -118,12 +124,19 @@ def _in_range(version: str | None, supported_range: str) -> bool:
 	return all(_COMPARE[sign](current, bound) for sign, bound in parse_range(supported_range))
 
 
+def _app_not_installed_error(frappe_module) -> type[BaseException]:
+	candidate = getattr(frappe_module, "AppNotInstalledError", None)
+	if isinstance(candidate, type) and issubclass(candidate, BaseException):
+		return candidate
+	return ImportError
+
+
 def _site_version(app: str) -> str | None:
 	import frappe
 
 	try:
 		version = frappe.get_attr(f"{app}.__version__")
-	except (ImportError, AttributeError):
+	except (_app_not_installed_error(frappe), ImportError, AttributeError):
 		return None
 	return version if isinstance(version, str) else None
 
@@ -131,8 +144,54 @@ def _site_version(app: str) -> str | None:
 def _site_license(app: str) -> str | None:
 	import frappe
 
-	declared = frappe.get_hooks("app_license", app_name=app) or []
+	try:
+		declared = frappe.get_hooks("app_license", app_name=app) or []
+	except (_app_not_installed_error(frappe), ImportError, AttributeError):
+		return None
 	return declared[-1] if declared and isinstance(declared[-1], str) else None
+
+
+def _site_conf(frappe_module) -> Mapping[str, object]:
+	site_conf = getattr(frappe_module, "conf", None)
+	if not hasattr(site_conf, "get"):
+		site_conf = getattr(getattr(frappe_module, "local", None), "conf", None)
+	return site_conf if hasattr(site_conf, "get") else {}
+
+
+def _installed_site_apps(frappe_module) -> set[str]:
+	reader = getattr(frappe_module, "get_installed_apps", None)
+	if not callable(reader):
+		return set()
+	try:
+		parameters = inspect.signature(reader).parameters.values()
+	except (TypeError, ValueError):
+		parameters = ()
+	accepts_bench_flag = any(
+		param.kind is inspect.Parameter.VAR_KEYWORD or param.name == "_ensure_on_bench"
+		for param in parameters
+	)
+	installed = reader(_ensure_on_bench=True) if accepts_bench_flag else reader()
+	return {entry for entry in (installed or ()) if isinstance(entry, str)}
+
+
+def _site_app_open(app: str) -> bool:
+	import frappe
+
+	if app not in _installed_site_apps(frappe):
+		return False
+	site_conf = _site_conf(frappe)
+	closed = site_conf.get("closed_app_modules")
+	if closed is not None and (not isinstance(closed, list) or app in closed):
+		return False
+	managed = site_conf.get("platform_subscriptions")
+	if managed is not None:
+		if not isinstance(managed, Mapping):
+			return False
+		if app in managed:
+			from platform_core import subscription
+
+			return bool(subscription.module_endpoints_open(app))
+	return True
 
 
 def site_profile() -> HrmsProfile:
@@ -144,6 +203,7 @@ def site_profile() -> HrmsProfile:
 		_site_license,
 		lambda doctype: bool(frappe.db.exists("DocType", doctype)),
 		lambda doctype: bool(frappe.has_permission(doctype, "read")),
+		_site_app_open,
 	)
 
 
@@ -160,9 +220,9 @@ def refuse_incompatible_profile() -> None:
 
 
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile`. A signed-in user reads the profile and its capabilities."""
+	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile and its capabilities."""
 
-	actions = ("capabilities",)
+	actions = ("hr_capabilities",)
 
 	def __init__(self, profile: HrmsProfile | None = None, session_user: Callable[[], str] | None = None) -> None:
 		self._profile = profile
@@ -179,5 +239,5 @@ class HrProfileModule(Module):
 		user = self._user()
 		return isinstance(user, str) and bool(user) and user != "Guest"
 
-	def capabilities(self) -> dict:
-		return (self._profile or site_profile()).capabilities()
+	def hr_capabilities(self) -> dict:
+		return (self._profile or site_profile()).hr_capabilities()

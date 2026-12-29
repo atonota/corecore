@@ -27,16 +27,18 @@ Sürüm aralık dışındaysa ya da lisans farklıysa kurulum durur.
 Köprü SDK modülünü `sdk_modules` kancasıyla bildirir:
 
 ```python
-sdk_modules = [{"name": "hr_profile", "version": "1.0.0", "actions": ["capabilities"],
+sdk_modules = [{"name": "hr_profile", "version": "1.0.0", "actions": ["hr_capabilities"],
 	"module_class": "hrms_bridge.profile.HrProfileModule"}]
 ```
 
 Site, `hrms_bridge` uygulamasını `sdk_enabled_apps` listesine ekler.
-Oturum açmış kullanıcı `platform_core.api.app_modules.call_action` ucunu çağırır.
-`module` değeri `hrms_bridge.hr_profile`, `action` değeri `capabilities` olur.
+`platform_core.api.app_modules.call_action` ucu bugün yalnız oturum açmış masa kullanıcısına (`System User`) açıktır.
+Panel kullanıcısına (`Website User`) açma işi CW-P163 vardiya ekranının parçasıdır ve bu pakette açılmaz.
+Masa kullanıcısı ucu çağırırken `module` değerine `hrms_bridge.hr_profile`, `action` değerine `hr_capabilities` verir.
 
 Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
-`Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
+`hrms` modülü ya da aboneliği sitede kapalıysa yetenek listelenmez.
+Uygulama açıksa, `Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
 İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
 
 ## Test
