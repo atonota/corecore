@@ -369,6 +369,189 @@ def domain_records(policy: dict) -> dict:
     }
 
 
+# CC-P697: the eleven DDD criteria. Each first-party app answers every one of them with a test,
+# a reasoned "not applicable" or tracked old debt. A folder or a file name is never evidence.
+DDD_CRITERIA = (
+    "bounded_context",
+    "ubiquitous_language",
+    "entity",
+    "value_object",
+    "aggregate",
+    "aggregate_root",
+    "domain_service",
+    "repository",
+    "domain_event",
+    "context_map",
+    "anti_corruption_layer",
+)
+DDD_STATUSES = ("evidence", "not_applicable", "debt")
+SKIP_NAMES = {"skip", "skipIf", "skipUnless", "skipTest", "SkipTest", "expectedFailure"}
+REASON_WORDS = 4
+
+
+def first_party_apps(root: Path) -> dict[str, str]:
+    """Package name and folder of every app with a pyproject.toml in apps, identity or libs."""
+    return {
+        project.parent.name: project.parent.relative_to(root).as_posix()
+        for folder in ("apps", "identity", "libs")
+        for project in sorted((root / folder).glob("*/pyproject.toml"))
+    }
+
+
+def skips(node: ast.AST) -> bool:
+    """True when the code names a unittest or pytest skip, for example `@unittest.skip`."""
+    return any(
+        (isinstance(part, ast.Name) and part.id in SKIP_NAMES)
+        or (isinstance(part, ast.Attribute) and part.attr in SKIP_NAMES)
+        for part in ast.walk(node)
+    )
+
+
+def asserts(node: ast.AST) -> bool:
+    return any(
+        isinstance(part, ast.Assert)
+        or (isinstance(part, ast.Call) and dotted(part.func).rsplit(".", 1)[-1].startswith("assert"))
+        for part in ast.walk(node)
+    )
+
+
+def test_evidence(root: Path, reference: object, trees: dict) -> str | None:
+    """Why `reference` (`path::Class::test_name` or `path::test_name`) proves nothing, else None."""
+    if not isinstance(reference, str):
+        return f"{reference!r} is no evidence: write path::Class::test_name"
+    path_text, *names = reference.split("::")
+    path = (root / path_text).resolve()
+    if (
+        not names
+        or len(names) > 2
+        or not path.is_relative_to(root)
+        or not path.is_file()
+        or path.suffix != ".py"
+        or not is_test(path)
+        or not names[-1].startswith("test")
+    ):
+        return f"{reference} is no evidence: name a test function in a test file"
+    if path not in trees:
+        try:
+            trees[path] = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (SyntaxError, UnicodeError, OSError):
+            trees[path] = None
+    tree = trees[path]
+    body, owners = (tree.body if tree else []), []
+    if len(names) == 2:
+        holder = next(
+            (n for n in body if isinstance(n, ast.ClassDef) and n.name == names[0]), None
+        )
+        body = holder.body if holder else []
+        owners.append(holder)
+    function = next(
+        (
+            n
+            for n in body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == names[-1]
+        ),
+        None,
+    )
+    if function is None or None in owners:
+        return f"{reference} is no evidence: the test does not exist"
+    # A skip in the module body, on the class, in its set-up or in the test itself skips the test.
+    module_code = [n for n in tree.body if not isinstance(n, (ast.ClassDef, ast.FunctionDef))]
+    class_code = [
+        part
+        for holder in owners
+        for part in [*holder.decorator_list, *holder.body]
+        if not isinstance(part, (ast.FunctionDef, ast.AsyncFunctionDef))
+        or part.name in {"setUp", "setUpClass", "asyncSetUp"}
+    ]
+    if any(skips(part) for part in [*module_code, *class_code, function]):
+        return f"{reference} is skipped and does not count as evidence"
+    # A test may assert in a helper method of the same file that it calls as `self.helper()`.
+    helpers = {
+        part.name: part
+        for holder in tree.body
+        if isinstance(holder, ast.ClassDef)
+        for part in holder.body
+        if isinstance(part, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    called = {
+        call.func.attr
+        for call in ast.walk(function)
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and dotted(call.func.value) == "self"
+    }
+    if not asserts(function) and not any(
+        name in helpers and asserts(helpers[name]) for name in called
+    ):
+        return f"{reference} makes no assertion"
+    return None
+
+
+def ddd_rows(policy: dict) -> dict[str, dict]:
+    """The DDD rows of every app: the shared rows, replaced by the app's own rows."""
+    ddd = policy.get("ddd", {})
+    shared = ddd.get("shared", {})
+    return {app: {**shared, **(rows or {})} for app, rows in ddd.get("apps", {}).items()}
+
+
+def ddd_check(root: Path, policy: dict) -> tuple[list[str], dict]:
+    """Check the DDD rows of every first-party app and module. Return errors and the results."""
+    apps = first_party_apps(root)
+    # A sample tree without any app checks only the import rules. The repository always has apps.
+    if "ddd" not in policy or not apps:
+        return [], {}
+    errors, results, trees = [], {}, {}
+
+    def fail(message: str) -> None:
+        errors.append(f"dev/module-boundaries.json:1 DDD {message}")
+
+    rows_by_app = ddd_rows(policy)
+    for app in sorted(set(apps) - set(rows_by_app)):
+        fail(f"{app} has no row for the eleven criteria")
+    for module in sorted(policy["modules"]):
+        if module.split(".")[0] not in apps:
+            fail(f"module {module} belongs to no first-party app")
+    for app, rows in sorted(rows_by_app.items()):
+        if app not in apps:
+            fail(f"{app} is not a first-party app")
+            continue
+        for criterion in sorted(set(rows) - set(DDD_CRITERIA)):
+            fail(f"{app} unknown criterion {criterion}")
+        results[app] = {}
+        for criterion in DDD_CRITERIA:
+            row = rows.get(criterion)
+            statuses = [key for key in DDD_STATUSES if isinstance(row, dict) and key in row]
+            if row is None:
+                fail(f"{app} {criterion} has no evidence or reason")
+                continue
+            if len(statuses) != 1 or set(row) != set(statuses):
+                fail(f"{app} {criterion} needs exactly one of {', '.join(DDD_STATUSES)}")
+                continue
+            status, answer = statuses[0], row[statuses[0]]
+            if status == "evidence":
+                problems = [
+                    problem
+                    for reference in (answer if isinstance(answer, list) else [answer])
+                    if (problem := test_evidence(root, reference, trees))
+                ]
+                if not isinstance(answer, list) or not answer:
+                    problems.append("evidence must list at least one test")
+                for problem in problems:
+                    fail(f"{app} {criterion} {problem}")
+            elif not isinstance(answer, str) or len(answer.split()) < REASON_WORDS:
+                fail(f"{app} {criterion} needs a reason of at least {REASON_WORDS} words")
+            results[app][criterion] = {"status": status, status: answer}
+    return errors, results
+
+
+def ddd_summary(results: dict) -> dict[str, int]:
+    counts = dict.fromkeys(DDD_STATUSES, 0)
+    for rows in results.values():
+        for row in rows.values():
+            counts[row["status"]] += 1
+    return counts
+
+
 def cycles(graph: dict) -> list[str]:
     found, finished, active = [], set(), []
 
@@ -462,6 +645,7 @@ def scan(root: Path, policy: dict) -> tuple[list[str], list[dict], list[dict]]:
                 f"fields to {target} owned by {'domain ' + domain['name'] if domain else writer}"
             )
     errors.extend(domain_errors(policy, doctypes))
+    errors.extend(ddd_check(root, policy)[0])
     for doctype, domain in records.items():
         doctypes.setdefault(doctype, domain["writer"])
     trees = []
@@ -519,8 +703,10 @@ def report(root: Path, policy: dict) -> dict:
         layers[entry["layer"]] = layers.get(entry["layer"], 0) + 1
     for entry in skipped:
         reasons[entry["reason"]] = reasons.get(entry["reason"], 0) + 1
+    ddd = ddd_check(root, policy)[1]
     return {
         "summary": {
+            "ddd": ddd_summary(ddd),
             "files": len(files),
             "unowned": owners.get("unowned", 0),
             "owners": dict(sorted(owners.items())),
@@ -528,6 +714,7 @@ def report(root: Path, policy: dict) -> dict:
             "skipped": dict(sorted(reasons.items())),
             "violations": len(violations),
         },
+        "ddd": ddd,
         "files": files,
         "skipped": skipped,
         "violations": violations,
@@ -554,6 +741,12 @@ def main(argv: list[str] | None = None) -> int:
     for violation in violations:
         print(violation)
     print(f"Module boundaries: {len(violations)} violation(s)")
+    if "ddd" in policy and first_party_apps(args.root.resolve()):
+        counts = ddd_summary(ddd_check(args.root.resolve(), policy)[1])
+        print(
+            f"DDD criteria: {counts['evidence']} evidence, "
+            f"{counts['not_applicable']} not applicable, {counts['debt']} debt"
+        )
     return 1 if violations else 0
 
 
