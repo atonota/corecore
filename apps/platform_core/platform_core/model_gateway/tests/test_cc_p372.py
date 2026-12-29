@@ -179,6 +179,13 @@ class FlowResponsesSite:
 		)
 		self.target = gateway.Target(api, account, provider, model)
 		self.rows = {"PLT AI Account": account, "PLT AI API": api, "User": SimpleNamespace(enabled=1)}
+		# Users whose own User record they may read. The endpoint checks this right explicitly.
+		self.readable_users = {FLOW_USER}
+		self.permission_checks = []
+
+	def has_permission(self, doctype, ptype="read", doc=None, user=None, *args, **kwargs):
+		self.permission_checks.append((doctype, ptype, doc, user))
+		return doctype == "User" and ptype == "read" and doc == user and user in self.readable_users
 
 	def get_doc(self, doctype, name=None, *args, **kwargs):
 		if doctype == "PLT AI Route" and name == ROUTE:
@@ -194,6 +201,7 @@ class FlowResponsesSite:
 		self.stack = ExitStack()
 		for owner, attribute, replacement in (
 			(frappe, "get_doc", self.get_doc),
+			(frappe, "has_permission", self.has_permission),
 			(frappe, "get_roles", lambda *args: [ROLE] if frappe.session.user == FLOW_USER else []),
 			(frappe, "get_hooks", lambda *args, **kwargs: []),
 			(frappe, "_", lambda text, *args, **kwargs: text),
@@ -227,7 +235,7 @@ class FlowResponsesSite:
 
 	def __exit__(self, *exc):
 		self.stack.close()
-		for name in ("site", "site_path", "conf", "db", "lang", "request", "session", "flags", "response"):
+		for name in ("site", "site_path", "conf", "db", "lang", "request", "session", "flags", "response", "message_log"):
 			with suppress(AttributeError):
 				delattr(frappe.local, name)
 
@@ -242,6 +250,7 @@ class FlowResponsesSite:
 		frappe.local.request = Request(builder.get_environ())
 		frappe.local.flags = frappe._dict()
 		frappe.local.response = frappe._dict()
+		frappe.local.message_log = []
 		frappe.local.session = frappe._dict(user="Guest", sid="Guest")
 		try:
 			responses_auth.authenticate_request()
@@ -352,6 +361,18 @@ class FlowResponsesTests(unittest.TestCase):
 		self.assertEqual(response.status_code, 403)
 		self.assertEqual(response.json["error"]["code"], "permission_denied")
 		self.assertEqual(site.ledger.rows, {})
+
+	def test_user_who_may_not_read_its_own_user_record_is_refused(self):
+		with FlowResponsesSite() as site:
+			site.readable_users = set()
+			response = site.post(question(), FLOW_KEY)
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(response.json["error"]["code"], "permission_denied")
+		self.assertIn(("User", "read", FLOW_USER, FLOW_USER), site.permission_checks)
+		# The refusal happens before the gateway: no provider call, no usage row, no quota use.
+		self.assertEqual(FakeProvider.sent, [])
+		self.assertEqual(site.ledger.rows, {})
+		self.assertEqual(site.quota.remaining, 100_000)
 
 	def test_bearer_key_hook_ignores_other_paths(self):
 		with FlowResponsesSite():

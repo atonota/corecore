@@ -411,8 +411,8 @@ def _responses_body():
 
 
 # The body is read raw, because Responses fields are not Frappe arguments.
-# Access to a route is checked by gateway.complete and policy.require_route.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
+# The caller must read its own User record; gateway.complete then checks the route role.
+@frappe.whitelist(methods=["POST"])
 def responses(**_form) -> Response:
 	"""Answer one Responses request through the gateway route named in `model` (CC-P372).
 
@@ -422,6 +422,9 @@ def responses(**_form) -> Response:
 	"""
 	try:
 		policy.require_session(allow_api_key=True, allow_bearer_key=True)
+		user = frappe.session.user
+		if not frappe.has_permission("User", "read", doc=user, user=user):
+			frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
 		call = responses_format.read_request(_responses_body())
 		gateway_answer = api.complete(call.route, call.messages, call.tools, call.schema, call.limit)
 	except policy.Denied as failure:

@@ -106,6 +106,8 @@ Flow, Frappe kullanıcı anahtarını `Bearer api_key:api_secret` biçiminde gö
 Kanca bu biçimi yalnız bu uçta kabul eder. Frappe anahtarı kendi kuralıyla denetler.
 Oturum çerezi ve `token api_key:api_secret` biçimi de geçerlidir.
 Çerez ve taşıyıcı anahtar birlikte gelirse istek reddedilir.
+Uç ayrıca çağıranın kendi kullanıcı kaydını okuma iznini `frappe.has_permission` ile açıkça denetler.
+İzin yoksa uç 403 ve `permission_denied` döndürür. Bu uç için tarama istisnası yoktur.
 
 Uç, isteği `platform_core.model_gateway.api.complete` işlevine verir.
 Bu yüzden yol rolü, plan kotası, hız sınırı, şirket harcama sınırı, maske ve kullanım kaydı aynı kalır.
