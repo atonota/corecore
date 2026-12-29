@@ -3563,7 +3563,7 @@
     "rule": "B603",
     "file": "dev/ai_readiness/gate.py",
     "code": "result = subprocess.run(",
-    "statementSha256": "eaf7dfad145fd8ee43c745c92bcd58516b33bf0d7870944088a8515057485593",
+    "statementSha256": "be08cfb3072d33b6a41d386c14696aa7301f4ab3d5ac624a828cc7638fbd6167",
     "reason": "The gate runs its in-tree naming checker with the current interpreter in isolated mode, with separate arguments, no shell and a bounded timeout.",
     "owner": "ai-readiness-gate",
     "ignoreUntil": "2027-02-27"
