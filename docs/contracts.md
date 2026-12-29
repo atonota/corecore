@@ -60,6 +60,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-data-region.openapi.yaml` | platform-core | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
+| `contracts/erpnext_bridge.openapi.yaml` | platform-core | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. “Dağıtımda yok” durumu başka bir şey gösterir. Uçlar kodda vardır ve testleri geçer. Ancak hiçbir compose dosyası bu hizmeti başlatmaz. Kullanıcı bu uçlara ulaşamaz. Örneğin hesap geçidi `identity/account_api` klasöründedir. Kenar vekili `__ID_API_HOST__` adresindeki her yola 404 döndürür.
 
