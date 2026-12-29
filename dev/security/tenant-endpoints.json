@@ -581,6 +581,15 @@
       "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.collection.list_views",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P411 module list views (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.collection.save_record",
       "methods": [
         "POST"
@@ -1473,6 +1482,42 @@
       "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
     },
     {
+      "route": "/api/method/platform_core.api.shell.create_page_preview_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) issues a signed time-limited preview address for a draft page or snapshot. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.open_page_preview",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) opens a signed draft or snapshot preview isolated from live publication and public caches. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) serves only the sanitized published projection of a guest-public page from the company site's single selected source and open language. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page_source",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) reads the company site's single selected public page source summary for an authorized company member. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",
       "methods": [
         "GET"
@@ -2174,6 +2219,15 @@
       "access": "authenticated",
       "source": "override",
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
+    },
+    {
+      "route": "/api/method/platform_core.pending_approvals.list_pending_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P410 one paged list of the records the signed-in user can approve now, across every module (contracts/platform_core-approvals.openapi.yaml). The panel screen is out of scope, so no frontend caller yet."
     },
     {
       "route": "/api/method/platform_core.api.web_push.delete_web_push_subscription",

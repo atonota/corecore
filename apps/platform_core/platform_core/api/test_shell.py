@@ -8,7 +8,14 @@ from frappe.utils.password import remove_encrypted_password
 
 from platform_core.shell.bootstrap import get_bootstrap, safe_url
 from platform_core.shell.test_panel import PanelMetadata
-from platform_core.tests.shell_http_fixture import DESK, DOCTYPE, PRIVILEGED, READER, ShellHTTPFixture
+from platform_core.tests.shell_http_fixture import (
+	DESK,
+	DOCTYPE,
+	PRIVILEGED,
+	PROTECTED_DOCTYPE,
+	READER,
+	ShellHTTPFixture,
+)
 
 
 class TestBootstrapHTTP(ShellHTTPFixture):
@@ -287,3 +294,94 @@ class TestRecordPreviewImageHTTP(ShellHTTPFixture):
 		status, _headers, selected = self.request(f"{self.route}?{query}")
 		self.assertEqual(status, 200)
 		self.assertEqual(plain, selected)
+
+
+class TestPagePreviewHTTP(ShellHTTPFixture):
+	create_route = "/api/method/platform_core.api.shell.create_page_preview_link"
+	open_route = "/api/method/platform_core.api.shell.open_page_preview"
+
+	def test_create_page_preview_link_guest_denied(self):
+		status, _headers, _body = self.request(
+			self.create_route,
+			method="POST",
+			data={"doctype": "Web Page", "name": "synthetic-draft-page"},
+		)
+		self.assertEqual(status, 403)
+
+	def test_create_page_preview_link_foreign_data_denied(self):
+		protected = frappe.get_doc({"doctype": PROTECTED_DOCTYPE, "title": "Restricted Draft"}).insert()
+		frappe.db.commit()
+		try:
+			status, _headers, _body = self.request(
+				self.create_route,
+				self.reader_sid,
+				method="POST",
+				data={"doctype": PROTECTED_DOCTYPE, "name": protected.name},
+			)
+			self.assertEqual(status, 403)
+		finally:
+			frappe.delete_doc(PROTECTED_DOCTYPE, protected.name, force=True)
+			frappe.db.commit()
+
+	def test_open_page_preview_guest_denied(self):
+		untrusted = f"{quote(DOCTYPE)}.{'A' * 43}"
+		query = urlencode({"token": untrusted})
+		status, _headers, _body = self.request(f"{self.open_route}?{query}")
+		self.assertEqual(status, 403)
+
+	def test_open_page_preview_foreign_data_denied(self):
+		untrusted = f"{quote(DOCTYPE)}.{'A' * 43}"
+		query = urlencode({"token": untrusted})
+		status, _headers, _body = self.request(f"{self.open_route}?{query}", self.reader_sid)
+		self.assertEqual(status, 403)
+
+
+class TestPublicPageHTTP(ShellHTTPFixture):
+	"""HTTP authorization and draft isolation tests for `get_public_page` and `get_public_page_source`."""
+
+	page_route = "/api/method/platform_core.api.shell.get_public_page"
+	source_route = "/api/method/platform_core.api.shell.get_public_page_source"
+
+	def test_get_public_page_guest_denied(self):
+		"""Guests cannot call `get_public_page` over POST and receive 404 on unpublished routes."""
+		post_status, _unused_headers, _unused_body = self.request(
+			self.page_route,
+			method="POST",
+			data={"route": "unpublished-synthetic-page"},
+		)
+		self.assertEqual(post_status, 403)
+		query = urlencode({"route": "unpublished-synthetic-page", "language": "tr"})
+		get_status, _unused_get_headers, _unused_get_body = self.request(f"{self.page_route}?{query}")
+		self.assertEqual(get_status, 404)
+
+	def test_get_public_page_foreign_data_denied(self):
+		"""Draft pages behave identically to missing routes and never disclose unpublished content."""
+		draft_page = frappe.get_doc(
+			{
+				"doctype": "Web Page",
+				"title": "Synthetic Draft Page",
+				"route": "synthetic-public-01-draft",
+				"published": 0,
+				"content_type": "HTML",
+				"main_section_html": "<p>Hidden Draft Marker</p>",
+			}
+		).insert()
+		frappe.db.commit()
+		try:
+			query = urlencode({"route": "synthetic-public-01-draft"})
+			status, _unused_headers, body = self.request(f"{self.page_route}?{query}", self.reader_sid)
+			self.assertEqual(status, 404)
+			self.assertNotIn(b"Hidden Draft Marker", body)
+		finally:
+			frappe.delete_doc("Web Page", draft_page.name, force=True)
+			frappe.db.commit()
+
+	def test_get_public_page_source_guest_denied(self):
+		"""Management inspection of the company site's public page source stays closed to Guest."""
+		status, _unused_headers, _unused_body = self.request(self.source_route)
+		self.assertEqual(status, 403)
+
+	def test_get_public_page_source_foreign_data_denied(self):
+		"""A signed-in reader without website or tenant management permissions is refused."""
+		status, _unused_headers, _unused_body = self.request(self.source_route, self.reader_sid)
+		self.assertEqual(status, 403)

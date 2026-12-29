@@ -111,11 +111,7 @@ class TransactionCase(cc.WebhookCase):
 
 	def setUp(self):
 		super().setUp()
-		self.frappe = TransactionalFrappe("admin@cc-p665.example.invalid", self.roles)
-		patcher = patch.dict("sys.modules", {"frappe": self.frappe})
-		patcher.start()
-		self.addCleanup(patcher.stop)
-		self.api = cc.load_endpoints()
+		self.use_frappe(TransactionalFrappe("admin@cc-p665.example.invalid", self.roles))
 		self.stores = {SITE_A: cc.MemoryStore(), SITE_B: cc.MemoryStore()}
 		self._patch(webhooks, "FrappeEventStore", lambda: self.stores[self.frappe.local.site])
 		self._patch(safe_fetch, "request", lambda *args, **kwargs: self.receiver(*args, **kwargs))

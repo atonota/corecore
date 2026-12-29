@@ -496,6 +496,144 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 exc_type: RateLimitExceededError
+  /platform_core.api.collection.list_views:
+    get:
+      operationId: listCollectionViews
+      summary: Read the list views that open modules declare for one DocType
+      description: |
+        CC-P411. Returns the views the panel may open for one DocType. The table view is always
+        first. A module declares Kanban, Gantt and pivot views in the `collection_views` hook of its
+        own `hooks.py`. Each declaration names the DocType, the view and the fields of its roles:
+        `kanban` needs `status` (Select or Link); `gantt` needs `start` and `end` (Date or Datetime);
+        `pivot` needs `rows` and may name `columns` (Select, Link, Data, Date, Datetime, Check or Int)
+        and `value` (Int, Float, Currency or Percent).
+        Only installed modules that the site has not closed are read. A module may declare views
+        only for a DocType of its own module.
+        A view opens only when every field exists, has a fitting type and is readable by the user
+        for the `display` purpose. Otherwise the view is listed in `closed_views` with a reason and
+        the role of the first failing field. A closed view never names its fields, so a field the user
+        cannot read never enters the response. Without a declaration only the table view returns.
+        The request accepts the current browser session cookie.
+      parameters:
+        - name: doctype
+          in: query
+          required: true
+          description: Exact DocType name. Single and virtual DocTypes are refused.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          example: CC P411 Task
+      responses:
+        '200':
+          description: The open views and the closed declarations with their reasons.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    type: object
+                    required: [doctype, views, closed_views]
+                    additionalProperties: false
+                    properties:
+                      doctype:
+                        type: string
+                      views:
+                        type: array
+                        minItems: 1
+                        items:
+                          type: object
+                          required: [view, fields]
+                          additionalProperties: false
+                          properties:
+                            view:
+                              type: string
+                              enum: [table, kanban, gantt, pivot]
+                            fields:
+                              type: object
+                              description: Field name of each view role. Empty for the table view.
+                              additionalProperties:
+                                type: string
+                      closed_views:
+                        type: array
+                        items:
+                          type: object
+                          required: [view, reason]
+                          additionalProperties: false
+                          properties:
+                            view:
+                              type: string
+                            reason:
+                              type: string
+                              enum:
+                                - unknown_view
+                                - duplicate_view
+                                - foreign_doctype
+                                - unsupported_doctype
+                                - invalid_fields
+                                - unknown_field
+                                - invalid_field_type
+                                - field_not_readable
+                            role:
+                              type: string
+                              description: The view role whose field failed. Never the field name.
+              example:
+                message:
+                  doctype: CC P411 Task
+                  views:
+                    - view: table
+                      fields: {}
+                    - view: kanban
+                      fields:
+                        status: status
+                  closed_views:
+                    - view: gantt
+                      reason: unknown_field
+                      role: end
+        '401':
+          description: The supplied session has expired or is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: SessionExpired
+                session_expired: 1
+        '403':
+          description: The user cannot read the DocType.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: PermissionError
+        '404':
+          description: The requested DocType does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: DoesNotExistError
+        '417':
+          description: The DocType name is not valid, or the DocType is single or virtual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: ValidationError
+        '429':
+          description: The account exceeded 120 requests per 60 seconds. The request runs nothing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: RateLimitExceededError
   /platform_core.api.collection.save_record:
     post:
       operationId: saveCollectionRecord
