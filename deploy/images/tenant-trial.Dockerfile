@@ -19,8 +19,10 @@ RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpd
 # The lock lists every package missing from the tenant image, so --no-deps installs exactly the lock.
 # "uv pip check" below stops the build when a dependency is missing.
 COPY deploy/images/tenant-trial-requirements.lock.txt /tmp/tenant-trial-requirements.lock.txt
+# The Helpdesk page reads socketio_port from common_site_config.json at build time.
 RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk \
     && uv pip check --python env/bin/python \
     && printf '\ntelephony\nhelpdesk\n' >> sites/apps.txt \
+    && bench set-config -gp socketio_port 9000 \
     && bench build --apps telephony,helpdesk

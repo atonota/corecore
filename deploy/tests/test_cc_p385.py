@@ -52,7 +52,10 @@ class HelpdeskTrialTest(unittest.TestCase):
                 self.assertIn("https://github.com/frappe/helpdesk.git", text)
                 self.assertIn("https://github.com/frappe/telephony.git", text)
                 self.assertNotIn("whatsapp", text.lower())
-                self.assertRegex(text, r"bench build --apps \S*telephony,helpdesk")
+                # The Helpdesk page imports socketio_port from common_site_config.json at build time.
+                self.assertRegex(
+                    text, r"bench set-config -gp socketio_port 9000 \\\n    && bench build --apps \S*telephony,helpdesk"
+                )
 
     def test_trial_site_installs_telephony_before_helpdesk(self):
         parity = load_parity()

@@ -30,6 +30,7 @@ RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpd
     && test "$(git -C apps/telephony rev-parse HEAD)" = "$TELEPHONY_COMMIT" \
     && (cd apps/helpdesk && yarn install --frozen-lockfile)
 COPY deploy/images/tenant-requirements.lock.txt deploy/images/tenant-trial-requirements.lock.txt /tmp/
+# The Helpdesk page reads socketio_port from common_site_config.json at build time.
 RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
@@ -38,4 +39,5 @@ RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/te
     && uv pip install --python env/bin/python --no-deps /workspace/identity/atonota_login \
     && uv pip install --python env/bin/python ruff==0.14.10 -r /workspace/dev/requirements-contract-tests.txt \
     && printf '\ntr_localization\nplatform_core\ntelephony\nhelpdesk\n' >> sites/apps.txt \
+    && bench set-config -gp socketio_port 9000 \
     && bench build --apps platform_core,tr_localization,telephony,helpdesk
