@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Endpoint authorization tests for `platform_core.api.support` (CC-P234)."""
+"""Endpoint authorization tests for `platform_core.api.support` (CC-P234, CC-P385)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from platform_core.tests.test_cc_p234 import open_cc_p234_trial
 from platform_core.tests.test_cc_p315 import open_cc_p315_trial
+from platform_core.tests.test_cc_p385 import HelpdeskTicketStandIn, open_cc_p385_trial
 
 
 class TestSupportEndpointAccess(unittest.TestCase):
@@ -141,6 +142,28 @@ class TestSupportEndpointAccess(unittest.TestCase):
 				trial.support_api.update_ticket(**body)
 			self.assertNotIn("conflict", trial.response_container)
 			self.assertEqual(seeded.subject, "Yabanci baslik")
+
+	def test_get_ticket_guest_denied(self):
+		with open_cc_p385_trial() as trial:
+			trial.switch_request(user="Guest", payload={"ticket": "HD-P385-0001"})
+			with self.assertRaises(trial.frappe_runtime.PermissionError):
+				trial.support_api.get_ticket(ticket="HD-P385-0001")
+			self.assertNotIn("Cache-Control", trial.response_headers)
+
+	def test_get_ticket_foreign_data_denied(self):
+		with open_cc_p385_trial() as trial:
+			helpdesk = trial.helpdesk_records
+			foreign = HelpdeskTicketStandIn(
+				_helpdesk=helpdesk,
+				subject="Yabanci kayit",
+				raised_by="ayse@cc-p315.example.test",
+				custom_platform_company="org-foreign-company",
+				custom_platform_site="foreign.example.test",
+			).insert()
+			foreign.reply_via_agent("Baska sirketin yaniti")
+			trial.switch_request(user="ayse@cc-p315.example.test", payload={"ticket": foreign.name})
+			with self.assertRaises(trial.frappe_runtime.PermissionError):
+				trial.support_api.get_ticket(ticket=foreign.name)
 
 	def test_revoked_membership_is_refused_on_replay(self):
 		with open_cc_p234_trial(site_name="cc-p234-auth-g.test") as trial:
