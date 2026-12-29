@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Sadece depo sahibinin iç dallarını sunucu testlerine yönlendir."""
 
 import re
@@ -20,6 +21,10 @@ class RoutingTests(unittest.TestCase):
             "e2e-tests",
             "press-ai",
             "contract",
+            "keycloak-theme",
+            "theme-tests",
+            "new-theme-tests",
+            "login-screens",
             "press-install",
             "identity-sync",
             "build-and-test",
@@ -44,7 +49,11 @@ class RoutingTests(unittest.TestCase):
                     ),
                 )
                 self.assertIn("timeout-minutes:", body)
-                if name in {"security", "ai-readiness", "dev-tests", "deploy-tests"}:
+                if name == "login-screens":
+                    self.assertIn("openjdk-21-jdk-headless maven", body)
+                    self.assertIn("JAVA_HOME_21_X64=", body)
+                if name in {"security", "ai-readiness", "dev-tests", "deploy-tests",
+                            "keycloak-theme", "theme-tests", "new-theme-tests"}:
                     self.assertIn("sudo systemctl start docker", body)
                     self.assertIn("docker info >/dev/null", body)
                     self.assertIn("docker compose version", body)

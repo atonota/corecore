@@ -306,12 +306,20 @@ jobs:
   # Dockerfile. Base images are pinned by digest there. The script builds the "prod" target, which runs
   # the theme tests (archive exists, no Java class), then checks that the final image has no build tool.
   keycloak-theme:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify Docker and Compose
+        run: |
+          if [[ -x /opt/allow.sh ]]; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
@@ -330,7 +338,7 @@ jobs:
   # runs every theme test in every project. identity/keycloak/bin/theme_version_change.py decides.
   # An unreadable base commit counts as a change. The G-144 upgrade checklist names this run.
   theme-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 120
     env:
       # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
@@ -344,6 +352,14 @@ jobs:
           # The version check reads the base commit, so the clone needs the history.
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify Docker and Compose
+        run: |
+          if [[ -x /opt/allow.sh ]]; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -401,7 +417,7 @@ jobs:
   # of the current theme or open pages that P4 to P6 write. They join this gate when those steps land.
   # Chromium and WebKit only. Firefox is not tested (permanent project rule).
   new-theme-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 40
     env:
       # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
@@ -413,6 +429,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify Docker and Compose
+        run: |
+          if [[ -x /opt/allow.sh ]]; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -444,9 +468,9 @@ jobs:
 
   # The new sign-in screens (identity/keycloak/keycloakify, AJA-6228). The screens run with mock
   # contexts in a dev server. Chromium and WebKit only. Firefox is not tested (permanent project rule).
-  # The archive needs JDK 21 and Maven. Both are on the runner image.
+  # The archive needs JDK 21 and Maven. GitHub-hosted runners include both.
   login-screens:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     # Maven Central answers 429 to busy GitHub runners. Maven reads Google's mirror of Maven Central,
     # checks every checksum, and waits and tries again up to ten times.
@@ -459,6 +483,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install JDK 21 and Maven on the clean runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends openjdk-21-jdk-headless maven
+          test -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+          echo "JAVA_HOME_21_X64=/usr/lib/jvm/java-21-openjdk-amd64" >> "$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
