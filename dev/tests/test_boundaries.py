@@ -238,6 +238,85 @@ print(doc.name)""",
         self.write("api/auth.py", "import platform_core.shell.api")
         self.assertTrue(any("IMPORT" in e for e in self.errors()))
 
+    def report(self, root=None):
+        # Run the same command line that dev/bin/module-boundaries runs.
+        output = io.StringIO()
+        policy = self.root / "policy.json"
+        policy.write_text(json.dumps(self.policy))
+        arguments = ["--root", str(root or self.root), "--report"]
+        if root is None:
+            arguments += ["--policy", str(policy)]
+        with contextlib.redirect_stdout(output):
+            code = CHECKER.main(arguments)
+        return code, json.loads(output.getvalue())
+
+    def test_report_lists_owner_layer_and_reached_dependencies(self):
+        self.write("ai/rules.py", "import json\nfrom platform_core.identity.api import resolve\n")
+        self.write("shell/records.py", "import frappe\n\ndef load():\n    return frappe.get_all('ToDo')\n")
+        self.write(
+            "identity/api.py",
+            "import frappe\n\n@frappe.whitelist()\ndef resolve():\n    return frappe.session.user\n",
+        )
+        # A folder named api does not make an entry point without a whitelisted function.
+        self.write("api/helpers.py", "def total(values):\n    return sum(values)\n")
+        code, report = self.report()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(report["violations"], [])
+        files = {entry["path"]: entry for entry in report["files"]}
+        base = "apps/platform_core/platform_core/"
+        self.assertEqual(
+            files[base + "ai/rules.py"],
+            {
+                "path": base + "ai/rules.py",
+                "module": "platform_core.ai.rules",
+                "owner": "platform_core.ai",
+                "layer": "business_logic",
+                "modules": ["platform_core.identity"],
+                "packages": [],
+                "unowned_imports": [],
+            },
+        )
+        self.assertEqual(files[base + "shell/records.py"]["layer"], "frappe_adapter")
+        self.assertEqual(files[base + "shell/records.py"]["packages"], ["frappe"])
+        self.assertEqual(files[base + "identity/api.py"]["layer"], "entry_point")
+        self.assertEqual(files[base + "api/helpers.py"]["layer"], "business_logic")
+        self.assertIsNone(files[base + "api/helpers.py"]["owner"])
+        summary = report["summary"]
+        self.assertEqual(summary["files"], 4)
+        self.assertEqual(summary["unowned"], 1)
+        self.assertEqual(summary["layers"], {"business_logic": 2, "entry_point": 1, "frappe_adapter": 1})
+        self.assertEqual(summary["owners"]["platform_core.ai"], 1)
+
+    def test_report_shows_skipped_files_and_repeats_the_same_count(self):
+        self.write("shell/api.py", "def invalid(")
+        self.write("shell/page.html", "<p>demo</p>")
+        self.write("shell/tests/test_api.py", "import frappe\n")
+        code, first = self.report()
+        _, second = self.report()
+
+        self.assertEqual(code, 1)
+        self.assertEqual(first, second)
+        skipped = {entry["path"]: entry["reason"] for entry in first["skipped"]}
+        base = "apps/platform_core/platform_core/"
+        self.assertEqual(skipped[base + "shell/api.py"], "syntax_error")
+        self.assertEqual(skipped[base + "shell/page.html"], "not_python")
+        self.assertEqual(skipped[base + "identity/doctype/identity/identity.json"], "not_python")
+        self.assertEqual(first["summary"]["skipped"], {"not_python": 2, "syntax_error": 1, "test": 1})
+        self.assertEqual(skipped[base + "shell/tests/test_api.py"], "test")
+        self.assertNotIn(base + "shell/api.py", [entry["path"] for entry in first["files"]])
+
+    def test_repository_report_counts_every_backend_file_once(self):
+        code, first = self.report(DEV.parent)
+        self.assertEqual(code, 1 if first["violations"] else 0)
+        paths = [entry["path"] for entry in first["files"] + first["skipped"]]
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertEqual(len(paths), len(CHECKER.backend_files(DEV.parent)))
+        self.assertEqual(first["summary"]["files"], len(first["files"]))
+        self.assertIn("apps/platform_core/platform_core/hooks.py", paths)
+        layers = {entry["layer"] for entry in first["files"]}
+        self.assertTrue({"business_logic", "frappe_adapter", "entry_point"} <= layers)
+
     def test_invalid_python_fails_closed(self):
         self.write("shell/api.py", "def invalid(")
         self.assertTrue(any("SYNTAX" in e for e in self.errors()))
