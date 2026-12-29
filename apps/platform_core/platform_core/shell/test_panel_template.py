@@ -58,26 +58,35 @@ class TestPanelTemplate(TestCase):
 		self.html = environment.from_string(source).render(**context)
 		return PanelAttributes(self.html)
 
-	def test_bundle_assets_replace_the_placeholder(self):
+	def test_bundle_assets_render_with_startup_fallback(self):
 		assets = PanelAssets(
 			script="/panel/assets/index-1.js",
 			styles=("/panel/assets/index-2.css", "/panel/assets/antd-3.css"),
 			preloads=("/panel/assets/vendor-4.js",),
 		)
-		panel = self.render_panel(panel_assets=assets, panel_csp_nonce="n0nce", panel_csrf_token=SAMPLE_CSRF)
+		panel = self.render_panel(
+			panel_assets=assets,
+			panel_csp_nonce="n0nce",
+			panel_csrf_token=SAMPLE_CSRF,
+			panel_retry_url="/panel/orders?tab=open",
+		)
 		self.assertEqual(panel.styles, list(assets.styles))
 		self.assertEqual(panel.preloads, list(assets.preloads))
 		self.assertEqual(panel.scripts, [("module", "/panel/assets/index-1.js")])
 		self.assertEqual(panel.nonce, "n0nce")
 		self.assertEqual(panel.csrf, SAMPLE_CSRF)
 		self.assertIn("root", panel.ids)
-		self.assertNotIn("The panel is not available yet.", self.html)
-		self.assertEqual(self.included, [])
+		self.assertIn("panel-startup", panel.ids)
+		self.assertIn("The admin panel is loading.", self.html)
+		self.assertNotIn("The panel files are not installed on this site.", self.html)
+		self.assertEqual(self.included, [("style", "panel.bundle.css"), ("script", "panel-focus.bundle.js")])
 
-	def test_placeholder_explains_missing_bundle(self):
-		panel = self.render_panel(panel_csrf_token=SAMPLE_CSRF)
-		self.assertIn("The panel is not available yet.", self.html)
-		self.assertIn("The panel files are not installed on this site.", self.html)
+	def test_placeholder_shows_verified_error_and_retry_without_unverified_cause(self):
+		panel = self.render_panel(panel_csrf_token=SAMPLE_CSRF, panel_retry_url="/panel/records?view=1")
+		self.assertIn("The admin panel could not be opened right now.", self.html)
+		self.assertIn("Try again", self.html)
+		self.assertIn("/panel/records?view=1", self.html)
+		self.assertNotIn("The panel files are not installed on this site.", self.html)
 		self.assertEqual(self.included, [("style", "panel.bundle.css"), ("script", "panel-focus.bundle.js")])
 		self.assertEqual((panel.styles, panel.scripts), ([], []))
 		self.assertEqual(panel.preloads, [])

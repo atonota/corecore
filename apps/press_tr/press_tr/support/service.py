@@ -27,6 +27,7 @@ SESSION_MAPPING_DOCTYPE = "PTR Keycloak Session"
 SESSION_MAPPING_PAGE_SIZE = 100
 MAX_IDENTITY_CLAIM_LENGTH = 255
 API_METHODS = (
+	"press_tr.api.ops.create_support_access_on_behalf",
 	"press_tr.api.support.request_access",
 	"press_tr.api.support.approve_access",
 	"press_tr.api.support.revoke_access",
@@ -313,7 +314,8 @@ class PressSupportService:
 		doc = frappe.get_doc(payload)
 		doc.insert()
 		reply: dict[str, Any] = {"name": doc.name, "status": doc.status}
-		if selected_scope is not None:
+		# A request without a scope keeps the earlier reply shape. Its stored scope is view.
+		if scope is not None and selected_scope is not None:
 			reply["scope"] = selected_scope
 		return reply
 

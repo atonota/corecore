@@ -95,6 +95,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FrappeError"
+  /api/method/platform_core.api.billing.get_address_format:
+    get:
+      operationId: getBillingAddressFormat
+      summary: Read the billing address form format and postal code pattern for a country
+      description: |
+        CC-P265. Requires a signed-in user with active membership of the current site's company.
+        Reads the country's address format from `contracts/billing_identity.schema.json`
+        (`x-address-formats`, derived from `google/libaddressinput` under Apache-2.0) without
+        calling any external address validation service. Returns the ordered field names, required
+        field names, postal code regular expression (`null` when the `default` format applies) and
+        registered GenUI base field components. Countries outside the table resolve to `default`
+        without error. Limited to 120 requests per 60 seconds per signed-in user.
+      parameters:
+        - name: billing_country
+          in: query
+          required: true
+          description: Two-letter uppercase ISO 3166-1 country code (`^[A-Z]{2}$`).
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+          example: DE
+      responses:
+        "200":
+          description: Validated address form format and GenUI base field components for the country.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: object
+                    required:
+                      - billing_country
+                      - format_key
+                      - fields
+                      - required
+                      - postal_code_pattern
+                      - components
+                    properties:
+                      billing_country:
+                        type: string
+                        pattern: "^[A-Z]{2}$"
+                      format_key:
+                        type: string
+                      fields:
+                        type: array
+                        items:
+                          type: string
+                      required:
+                        type: array
+                        items:
+                          type: string
+                      postal_code_pattern:
+                        type:
+                          - string
+                          - "null"
+                      components:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - field
+                            - editable
+                            - mode
+                            - type
+                          properties:
+                            field:
+                              type: string
+                            editable:
+                              type: boolean
+                            mode:
+                              type: string
+                              const: manual
+                            type:
+                              type: string
+                              const: field
+        "403":
+          description: The caller is a guest or lacks active company membership on the current site.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "417":
+          description: The request supplied unsupported query parameters (`ValidationError`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "422":
+          description: "`billing_country` is missing or not a two-letter uppercase country code (`BillingIdentityError`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
+        "429":
+          description: The signed-in user exceeded 120 format read requests within 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrappeError"
 components:
   securitySchemes:
     frappeSession:

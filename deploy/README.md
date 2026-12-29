@@ -236,6 +236,7 @@ Bu testler `caddy` ve `wget` programlarını ya da kap aracını ister. CI'da bi
 | `compose/` | Bir ortamın servisleri ve ön vekil |
 | `images/` | Üretim imajlarının derleme dosyaları |
 | `environments/` | Dört ortamın sır içermeyen ayarı |
+| `press/` | Press'in kuracağı uygulama paketlerini üreten betik. Betik `platform_core` ve `tr_localization` uygulamalarını paketler |
 | `parity/` | Canlıya eş yerel ortam. Ayrıntı `parity/README.md` dosyasındadır |
 | `settings/` | Sunucudaki sır dosyalarının anahtar listeleri. Değer yoktur |
 | `tests/` | Paket kuralı, sunucu betiği ve Jenkins tarafı testleri |
@@ -292,6 +293,39 @@ Adres değişirse kiracı uygulaması kaplarını yeniden başlatın.
 PDF aracını sonradan açarsanız web ve kuyruk kaplarını yeniden başlatın.
 Kimlik izni site ayarına güvenir. Site ayarına yazma yetkisi olan kişi bu izni değiştirebilir.
 E-posta ayarı dosyada değişirse kiracı uygulaması kaplarını yeniden oluşturun.
+
+### Çıkış vekili
+
+Vekil, kiracı adına dışarıya bağlanan ara sunucudur. Kapsayıcının adı `tenant-egress-proxy` olur.
+Kiracı uygulaması HTTP ve HTTPS isteklerini bu vekile gönderir.
+Vekil her istekte izin listesini yeniden okur. Vekil adı da her bağlantıda yeniden çözer.
+Bu yüzden izinli bir hizmetin adresi değişirse bağlantı yine kurulur.
+
+İzin listesi üç kaynaktan oluşur:
+
+1. `tenant.env` dosyasındaki `TENANT_EGRESS_PROXY_ALLOW` alanı. Örneğin `api.ornek.test api.ornek.test:8443` yazın.
+2. Kiracı kuralının site ayarından topladığı adresler.
+3. Her sitenin `egress_webhook_urls` ayarındaki müşteri webhook adresleri. Bu ayar bir liste olur.
+
+Müşteri webhook'ları da vekilden geçer. Uygulama vekilin adresini `TENANT_EGRESS_PROXY` değerinden okur.
+Webhook adresi izin listesinde yoksa bildirim gitmez. Müşteri adres ekleyince `egress_webhook_urls` ayarını da yazın.
+Şu istekler de aynı izin listesine bağlıdır:
+
+- Frappe'nin kendi webhook kaydı ve otomasyonun webhook adımı
+- Slack bildirimleri
+- uzaktan alınan resimler
+- ölçüm istekleri
+
+Bu hizmetlerin adreslerini `TENANT_EGRESS_PROXY_ALLOW` alanına yazın.
+Bu alan değişince `tenant-egress-proxy` kabını yeniden oluşturun. `egress_webhook_urls` ayarı hemen geçerli olur.
+Resim adresi ve otomasyon adresi başka bir ada yönlenebilir. O adı da listeye yazın.
+
+Vekil özel ağ adreslerini her zaman reddeder. Meta veri adreslerini de her zaman reddeder. Örneğin `169.254.169.254` reddedilir.
+İzinli bir ad özel adrese çözülürse vekil isteği yine reddeder.
+Ayar hatalıysa vekil isteği reddeder.
+İç hizmetler vekile uğramaz. Bu hizmetler `NO_PROXY` listesindedir.
+Başka bir iç ad vekile uğramayacaksa bu adı `stack.yaml` içindeki `NO_PROXY` listesine ekleyin.
+Vekilin kendi adresi değişirse kiracı uygulaması kaplarını yeniden başlatın.
 
 Yerel üretim benzeri ortamda testten önce yeni kiracı imajını hazırlayın.
 İmajı yerelde sabitlemek için `python3 -I deploy/parity/parity.py build --pin` komutunu kullanın.

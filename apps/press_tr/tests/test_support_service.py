@@ -104,6 +104,7 @@ class SupportServiceTest(unittest.TestCase):
 		self.targets = {
 			name: object()
 			for name in [
+				"create_support_access_on_behalf",
 				"request_access",
 				"approve_access",
 				"revoke_access",

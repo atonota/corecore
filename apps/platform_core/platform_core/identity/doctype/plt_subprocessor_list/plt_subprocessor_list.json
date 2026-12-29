@@ -1,0 +1,64 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 12:00:00.000000",
+ "description": "One published version of the sub-processor list (CC-P338). The shape is subprocessor_list in contracts/data_protection.schema.json. A change opens a new version. A published version is never changed or deleted. Legal text pages read the list from these records.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "list_version",
+  "published_at",
+  "subprocessors"
+ ],
+ "fields": [
+  {
+   "description": "Version number of the list. The first list is 1. Each change adds 1.",
+   "fieldname": "list_version",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "List Version",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Moment of publishing in UTC, ISO 8601.",
+   "fieldname": "published_at",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Published At",
+   "length": 32,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The sub-processors of this version as a JSON list. Each entry has a name and may have a purpose and a country.",
+   "fieldname": "subprocessors",
+   "fieldtype": "JSON",
+   "label": "Sub-processors",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Subprocessor List",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

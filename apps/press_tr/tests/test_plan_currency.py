@@ -96,15 +96,25 @@ class InvoiceSchemaTest(unittest.TestCase):
 		fields = self.fields.call_args.args[0]
 		# CC-P208 adds the VAT fields of the invoice and the VAT rate of Press Settings.
 		# CC-P217 adds the Turkish lira team limit fields of Press Settings and Team.
-		self.assertEqual(list(fields), ["Invoice", "Press Settings", "Team"])
+		# CC-P335 adds the VAT number fields of the team.
+		self.assertEqual(list(fields), ["Invoice", "Team", "Press Settings"])
 		names = [field["fieldname"] for field in fields["Invoice"]]
 		self.assertEqual(
 			names,
 			[
+				"gib_state",
+				"gib_number",
+				"gib_ettn",
+				"gib_response",
+				"gib_xml",
 				"try_exchange_rate",
 				"try_exchange_rate_date",
 				"try_exchange_rate_source",
 				"try_total",
+				"ecb_rate",
+				"ecb_rate_date",
+				"ecb_rate_source",
+				"ecb_first_invoice",
 				# CC-P212: the e-invoice result of the invoice.
 				"e_invoice_type",
 				"ettn",
@@ -113,6 +123,13 @@ class InvoiceSchemaTest(unittest.TestCase):
 				"e_invoice_xml",
 				"vat_rate",
 				"vat_amount",
+				"vat_country",
+				"vat_reverse_charge",
+				"vat_note",
+				# CC-P336: the sales tax lines and their source.
+				"sales_tax_amount",
+				"sales_tax_lines",
+				"sales_tax_source",
 			],
 		)
 		for field in fields["Invoice"]:

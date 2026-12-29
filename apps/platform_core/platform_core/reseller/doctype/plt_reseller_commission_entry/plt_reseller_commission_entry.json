@@ -1,0 +1,162 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 16:00:00.000000",
+ "description": "Immutable reseller commission ledger entry recording earned commission on a linked customer's paid invoice or a clawback reversal when that invoice is refunded.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "entry_key",
+  "reseller_tenant",
+  "customer_tenant",
+  "invoice_number",
+  "entry_type",
+  "currency",
+  "net_amount",
+  "commission_rate",
+  "commission_amount",
+  "occurred_on",
+  "payment_reference"
+ ],
+ "fields": [
+  {
+   "description": "Deterministic idempotency key of this earned or reversal commission row.",
+   "fieldname": "entry_key",
+   "fieldtype": "Data",
+   "label": "Entry Key",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Site name of the reseller tenant that owns this commission entry.",
+   "fieldname": "reseller_tenant",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Reseller Tenant",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Site name of the linked customer tenant whose invoice generated this entry.",
+   "fieldname": "customer_tenant",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Customer Tenant",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Identifier of the customer invoice.",
+   "fieldname": "invoice_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Invoice Number",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Earned for a paid customer invoice; Reversal for a refunded customer invoice clawback.",
+   "fieldname": "entry_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Entry Type",
+   "options": "Earned\nReversal",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Three-letter uppercase ISO-4217 currency code of the invoice and commission amounts.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "length": 3,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Signed tax-exclusive invoice net amount as exact two-decimal text.",
+   "fieldname": "net_amount",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Net Amount",
+   "length": 32,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Frozen commission percentage applied to this entry as exact two-decimal text.",
+   "fieldname": "commission_rate",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Commission Rate",
+   "length": 20,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Signed earned or clawed-back commission amount as exact two-decimal text.",
+   "fieldname": "commission_amount",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Commission Amount",
+   "length": 32,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "ISO-8601 date (YYYY-MM-DD) when the payment or refund occurred.",
+   "fieldname": "occurred_on",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Occurred On",
+   "length": 10,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Optional payment or refund reference identifier.",
+   "fieldname": "payment_reference",
+   "fieldtype": "Data",
+   "label": "Payment Reference",
+   "length": 140,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Reseller",
+ "name": "PLT Reseller Commission Entry",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Platform Operator"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "search_fields": "invoice_number,customer_tenant,reseller_tenant",
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "invoice_number",
+ "track_changes": 1
+}

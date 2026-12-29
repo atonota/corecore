@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: platform_core ended membership retention
+  version: 0.1.0
+  summary: Anonymize ended organisation memberships after the retention period (CC-P348).
+  description: |
+    A "PLT Organization Membership" record holds the member's e-mail and the adder's e-mail. An ended
+    record stays for the retention period. The site setting `ended_membership_retention_months` sets
+    the period in whole months. The default is 24 months (2 years). The period counts from the
+    record's `ended_on` time.
+
+    When the period is over, the cleanup writes an anonymous address into `user`, empties `added_by`,
+    writes `Administrator` into `owner` and `modified_by`, sets `anonymized_on` and deletes the
+    record's change history. The organisation and the status stay. A membership under an
+    active "PLT Legal Hold" record is skipped. The hold may cover the member, every membership record
+    or one membership record.
+
+    The bench command `anonymize-ended-memberships` does the same cleanup. No scheduled job runs it.
+    The rules are in `apps/platform_core/platform_core/identity/membership_retention.py`.
+servers:
+  - url: /api/method
+paths:
+  /platform_core.api.membership_retention.anonymize_ended_memberships:
+    post:
+      operationId: anonymizeEndedMemberships
+      summary: Anonymize ended memberships whose retention period is over (CC-P348).
+      description: |
+        Anonymizes every ended membership whose `ended_on` time is older than the retention period.
+        Members under an active legal hold stay unchanged. A second call changes nothing more.
+        The caller needs the System Manager role and the read permission on
+        "PLT Organization Membership". No role has its write permission.
+        Each user may call it 10 times in 600 seconds.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The cleanup finished.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [anonymized, held, retention_months, cutoff]
+                    properties:
+                      anonymized: {type: integer, minimum: 0, description: "Number of records anonymized by this call."}
+                      held: {type: integer, minimum: 0, description: "Number of expired records left unchanged because of a legal hold."}
+                      retention_months: {type: integer, minimum: 1, description: "The retention period that was used, in months."}
+                      cutoff: {type: string, format: date-time, description: "Records that ended at or before this time were expired."}
+              example:
+                message:
+                  anonymized: 1
+                  held: 1
+                  retention_months: 24
+                  cutoff: "2024-12-26T12:00:00"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller does not have the System Manager role or may not change memberships.
+        "417":
+          description: The site setting `ended_membership_retention_months` is not a whole number above zero.
+        "429":
+          description: The caller made more than 10 calls in 600 seconds.
+
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header.

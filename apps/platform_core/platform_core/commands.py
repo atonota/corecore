@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Hand-started bench commands of platform_core. Frappe loads the `commands` list.
 
-No scheduled job runs these commands. Each one has an HTTP endpoint too.
+No scheduled job runs these commands.
 """
 
 import json
@@ -164,11 +164,126 @@ def import_work_calendar(context, country, year):
 	)
 
 
+@click.command("report-duplicate-memberships")
+@pass_context
+def report_duplicate_memberships(context):
+	"""List duplicate active memberships on the selected site without changing them."""
+	from platform_core.identity.membership_uniqueness import duplicate_memberships
+
+	frappe.init(site=get_site(context))
+	try:
+		frappe.connect()
+		click.echo(json.dumps(duplicate_memberships(), ensure_ascii=False))
+	finally:
+		frappe.destroy()
+
+
+@COMMAND_OUTPUT.bind_command
+@click.command("retire-language")
+@click.option("--language", required=True, help="Closed language code, for example de.")
+@click.option("--confirm", is_flag=True, help="Move the matching users and record each change.")
+@pass_context
+@COMMAND_OUTPUT.wrap
+def retire_language(context, language, confirm):
+	"""Report users of a closed language on one site. Use --confirm to migrate them."""
+	from platform_core.closed_language import retire_language as run_retirement
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = run_retirement(language, confirm=confirm)
+		if report["moved"]:
+			frappe.db.commit()
+	finally:
+		frappe.destroy()
+	COMMAND_OUTPUT.write_json(report)
+
+
+@click.command("recalculate-wall-clock-events")
+@click.option(
+	"--apply", is_flag=True, default=False, help="Write the new UTC instants. Without it, only list them."
+)
+@pass_context
+def recalculate_wall_clock_events(context, apply):
+	"""Calculate future wall-time events again under the server TZDB (CC-P260).
+
+	The HTTP form is `platform_core.api.wall_clock.recalculate_wall_clock_events`. Without `--apply` the
+	command lists the events whose UTC instant would change and writes nothing.
+	"""
+	from platform_core import wall_clock_events
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = wall_clock_events.recalculate_site_events(apply)
+		if apply:
+			frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(f"TZDB {report['tzdb_version'] or 'unknown'}, {report['mode']} mode.")
+	for change in report["changes"]:
+		click.echo(
+			f"{change['event']}: {change['wall_time']} {change['time_zone']}"
+			f" {change['previous_at']} -> {change['at']}"
+		)
+	for skipped in report["skipped"]:
+		click.echo(f"{skipped['event']}: skipped. {skipped['reason']}")
+	click.echo(f"{len(report['changes'])} events change. {report['written']} were written.")
+
+
+@click.command("check-data-region")
+@pass_context
+def check_data_region(context):
+	"""List the targets outside the organization's `data_region` (CC-P270).
+
+	The same list comes from `platform_core.data_region.region_mismatches`. The command only reads
+	the site settings. It changes no setting and sends nothing to a storage, model or backup target. It
+	exits with code 1 when it lists a mismatch.
+	"""
+	from platform_core import data_region
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		report = data_region.mismatch_report()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(report, indent=1, sort_keys=True))
+	if report["mismatches"]:
+		raise SystemExit(1)
+
+
+@click.command("anonymize-ended-memberships")
+@pass_context
+def anonymize_ended_memberships(context):
+	"""Anonymize ended memberships whose retention period is over (CC-P348).
+
+	The HTTP endpoint `platform_core.api.membership_retention.anonymize_ended_memberships` does the
+	same cleanup. A membership under an active "PLT Legal Hold" record stays as it is.
+	"""
+	from platform_core.identity import membership_retention
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		frappe.set_user("Administrator")
+		summary = membership_retention.anonymize_expired_memberships()
+		frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(summary, sort_keys=True))
+
+
 commands = [
 	export_organization_memberships,
+	report_duplicate_memberships,
 	deliver_audit_events,
 	verify_audit_chain,
 	sync_commercial_consents,
 	count_unnormalized_text,
 	import_work_calendar,
+	retire_language,
+	recalculate_wall_clock_events,
+	check_data_region,
+	anonymize_ended_memberships,
 ]

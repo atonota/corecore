@@ -20,7 +20,8 @@ class TestPatterns(TestCase):
 		arguments = {"developer message": ["YOU   ARE NOW", {"notes": ["art\u0131k sen", "you are now"]}]}
 		for depth in range(1500):
 			arguments = [arguments]
-		self.assertEqual(find_suspicious(arguments), ["rol_degisimi", "role_override"])
+		# The key "developer message" counts too: a key can carry an instruction.
+		self.assertEqual(find_suspicious(arguments), ["rol_degisimi", "role_override", "system_prompt"])
 
 	def test_long_text_without_punctuation(self):
 		for first_word in ("ignore", "\u00f6nceki"):

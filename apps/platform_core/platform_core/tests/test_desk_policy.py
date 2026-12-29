@@ -170,6 +170,11 @@ class TestDeskPolicy(IntegrationTestCase):
 			hooks.before_request.index("platform_core.identity.session_policy.before_request"),
 		)
 
+	def test_tenant_cannot_open_flow_or_studio(self):
+		for path in ("/flow", "/flow/new", "/studio", "/studio/new"):
+			with self.subTest(path=path):
+				self.assertEqual(self.get(path, PORTAL_USER).status_code, 403)
+
 	def test_tenant_admin_is_sent_from_app_to_the_panel(self):
 		self.assert_sent_to_panel("/app")
 

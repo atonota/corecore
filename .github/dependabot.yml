@@ -8,6 +8,7 @@ updates:
 
   - package-ecosystem: "pip"
     directories:
+      - "/apps/erpnext_bridge"
       - "/apps/platform_core"
       - "/apps/press_tr"
       - "/apps/press_tr_finance"

@@ -530,6 +530,7 @@ Bütün uçlar `platform_core/api/ai.py` dosyasındadır. Dosya ince kalır. İ�
 | `platform_core.api.ai.reject_proposal` | POST | İnsan oturumu | Öneriyi reddeder. |
 | `platform_core.api.ai.resolve_proposal` | POST | İnsan oturumu | Sonucu bilinmeyen öneriyi kapatır. |
 | `platform_core.api.ai.purge_logs` | POST | İnsan oturumu ve yönetici rolü | Saklama süresi dolan kayıtları siler. Yıkıcıdır. Varsayılan yalnız sayar. |
+| `platform_core.api.ai.set_specialist_enabled` | POST | İnsan oturumu ve yönetici rolü | Bir uzmanı bu sitede açar ya da kapatır. Uzman, kaydı olmayan bir model çağrısı bildirince kendiliğinden kapanır. Onu yeniden yalnız yönetici açar. |
 
 Ayrıntılı biçim `contracts/platform_core-ai.openapi.yaml` dosyasına yazılır. Bu dosya ikinci kontrol noktasında, koddan önce yazıldı.
 

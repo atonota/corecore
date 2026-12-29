@@ -278,7 +278,9 @@ class ClosureArchive:
 			return self.site.backup(with_files=True, offsite=True, force=True).name
 		except Exception:
 			# Let the worker roll back any partially created Press records.
-			frappe.log_error(title="Organization closure backup failed", message=self.site.name)
+			frappe.log_error(
+				title=_("Organization closure backup failed", context="press_tr"), message=self.site.name
+			)
 			raise
 
 	def finish(self, backup) -> bool:
@@ -297,6 +299,7 @@ class ClosureArchive:
 			self.site.archive(reason=CLOSURE_REASON, create_offsite_backup=False)
 		else:
 			frappe.log_error(
-				title="Organization closure backup failed", message=f"{self.site.name}: {backup.name}"
+				title=_("Organization closure backup failed", context="press_tr"),
+				message=f"{self.site.name}: {backup.name}",
 			)
 		return True

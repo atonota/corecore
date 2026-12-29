@@ -1,7 +1,8 @@
-"""G-97: who the six customization endpoints refuse (AJA-4046).
+"""G-97: who the nine customization endpoints refuse (AJA-4046).
 
 Every endpoint refuses a guest. A “Tenant Admin” does not reach data outside its own range: a type
-closed to tenants and a workspace of one user. The business rules have their own tests in
+closed to tenants and a workspace of one user. The term endpoints (CC-P304) refuse a signed-in user
+who is not a “Tenant Admin”. The business rules have their own tests in
 `platform_core.access.tests.test_customization` and `test_workspace_layout`.
 """
 
@@ -19,11 +20,15 @@ from platform_core.access.tests.base import PASSWORD
 
 API = "/api/method/platform_core.api.customization."
 HOLDER = "ca.yonetici@example.test"
+# A signed-in user without the "Tenant Admin" role.
+PLAIN = "ca.calisan@example.test"
 # A type closed to tenants.
 CLOSED_TYPE = "User"
 CLOSED_FIELD = "first_name"
 # A workspace of one user: not shared.
 PRIVATE_PAGE = "CA Ozel Alan"
+# CC-P304: a term of the tenant.
+TERM = {"language": "tr", "source_text": "CA Example Term", "translated_text": "CA Kiracı Terimi"}
 
 
 class TestCustomizationEndpoints(IntegrationTestCase):
@@ -41,7 +46,12 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 				send_welcome_email=0,
 				roles=[{"role": tenant_admin.ROLE}],
 			).insert()
+		if not frappe.db.exists("User", PLAIN):
+			frappe.get_doc(
+				doctype="User", email=PLAIN, first_name="ca.calisan", send_welcome_email=0
+			).insert()
 		update_password(HOLDER, PASSWORD)
+		update_password(PLAIN, PASSWORD)
 		frappe.db.commit()  # nosemgrep: frappe-test-commit
 
 	def setUp(self):
@@ -75,6 +85,7 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 	def clean():
 		frappe.db.delete("Workspace", {"name": PRIVATE_PAGE})
 		frappe.db.delete("Custom Workspace", {"name": PRIVATE_PAGE})
+		frappe.db.delete("Translation", {"source_text": TERM["source_text"]})
 
 	# --- request helpers ---
 
@@ -96,14 +107,14 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 	def guest(self):
 		return get_test_client(use_cookies=True)
 
-	def login(self):
+	def login(self, user: str = HOLDER):
 		client = get_test_client(use_cookies=True)
 		headers = {"Accept": "application/json", "Content-Type": "application/json"}
 		kwargs = {
 			"path": "/api/method/login",
 			"method": "POST",
 			"headers": headers,
-			"data": json.dumps({"usr": HOLDER, "pwd": PASSWORD}),
+			"data": json.dumps({"usr": user, "pwd": PASSWORD}),
 		}
 		response = make_request(client.open, args=(), kwargs=kwargs, site=self.site)
 		self.assertEqual(response.status_code, 200)
@@ -190,3 +201,49 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 		response = self.send(self.login(), "POST", "reset_workspace_layout", workspace=PRIVATE_PAGE)
 		self.assert_denied(response)
 		self.assert_page_unchanged()
+
+	# --- terms (CC-P304) ---
+
+	def add_term(self):
+		frappe.get_doc(doctype="Translation", contributed=0, **TERM).insert()
+
+	def term_texts(self) -> list[str]:
+		return frappe.get_all(
+			"Translation", filters={"source_text": TERM["source_text"]}, pluck="translated_text"
+		)
+
+	def test_list_term_overrides_guest_denied(self):
+		self.add_term()
+		response = self.send(self.guest(), "GET", "list_term_overrides", language="tr")
+		self.assert_denied(response)
+		self.assertNotIn(TERM["source_text"], response.get_data(as_text=True))
+
+	def test_list_term_overrides_foreign_data_denied(self):
+		self.add_term()
+		response = self.send(self.login(PLAIN), "GET", "list_term_overrides", language="tr")
+		self.assert_denied(response)
+		self.assertNotIn(TERM["source_text"], response.get_data(as_text=True))
+
+	def test_set_term_override_guest_denied(self):
+		self.assert_denied(self.send(self.guest(), "POST", "set_term_override", **TERM))
+		self.assertEqual(self.term_texts(), [])
+
+	def test_set_term_override_foreign_data_denied(self):
+		self.add_term()
+		body = {**TERM, "translated_text": "CA Degisti"}
+		self.assert_denied(self.send(self.login(PLAIN), "POST", "set_term_override", **body))
+		self.assertEqual(self.term_texts(), [TERM["translated_text"]])
+
+	def removal(self) -> dict:
+		return {"source_text": TERM["source_text"], "language": TERM["language"]}
+
+	def test_remove_term_override_guest_denied(self):
+		self.add_term()
+		self.assert_denied(self.send(self.guest(), "POST", "remove_term_override", **self.removal()))
+		self.assertEqual(self.term_texts(), [TERM["translated_text"]])
+
+	def test_remove_term_override_foreign_data_denied(self):
+		self.add_term()
+		response = self.send(self.login(PLAIN), "POST", "remove_term_override", **self.removal())
+		self.assert_denied(response)
+		self.assertEqual(self.term_texts(), [TERM["translated_text"]])

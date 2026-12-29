@@ -1,0 +1,155 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-27 09:00:00.000000",
+ "description": "Translation of one source text into one target language, split by risk tier (CC-P299). Machine translation is closed for tier 1 and two different people publish it. Tier 2 needs a machine draft and a human correction. Tier 3 is published without human approval above the quality threshold.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_text",
+  "source_language",
+  "target_language",
+  "content_type",
+  "tier",
+  "status",
+  "origin",
+  "translated_text",
+  "quality_score",
+  "reviewed_by",
+  "first_approver",
+  "second_approver",
+  "published_at"
+ ],
+ "fields": [
+  {
+   "description": "Text in the source language that the job translates. It does not change after the job is reviewed.",
+   "fieldname": "source_text",
+   "fieldtype": "Long Text",
+   "label": "Source Text",
+   "reqd": 1
+  },
+  {
+   "default": "en",
+   "description": "Language code of the source text, for example en.",
+   "fieldname": "source_language",
+   "fieldtype": "Data",
+   "label": "Source Language"
+  },
+  {
+   "description": "Language code of the target market, for example tr or tr-TR. Only a user with this language approves the job.",
+   "fieldname": "target_language",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Target Language",
+   "reqd": 1
+  },
+  {
+   "default": "Interface",
+   "description": "Kind of text. Legal, price and brand text is always tier 1.",
+   "fieldname": "content_type",
+   "fieldtype": "Select",
+   "label": "Content Type",
+   "options": "Interface\nHelp\nMarketing\nLegal\nPrice\nBrand\nOther"
+  },
+  {
+   "description": "Risk tier. 1: legal, price and brand text, no machine translation, two different approvers. 2: machine draft and human correction. 3: published without human approval when the quality score reaches the threshold.",
+   "fieldname": "tier",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Tier",
+   "options": "1\n2\n3",
+   "reqd": 1
+  },
+  {
+   "default": "Draft",
+   "description": "Draft is being written. Reviewed was corrected by a human. Approved was approved by the local reviewer of the market. Published is final. Each save checks the step, so a change that skips a rule is refused.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nReviewed\nApproved\nPublished"
+  },
+  {
+   "default": "Human",
+   "description": "Human means a person wrote the translation. Machine means it starts from a machine draft. Machine is refused for tier 1.",
+   "fieldname": "origin",
+   "fieldtype": "Select",
+   "label": "Origin",
+   "options": "Human\nMachine"
+  },
+  {
+   "description": "Translation in the target language. It is required before the job moves on and does not change after review.",
+   "fieldname": "translated_text",
+   "fieldtype": "Long Text",
+   "label": "Translated Text"
+  },
+  {
+   "description": "Quality score of the translation from 0 to 1. A tier 3 job at or above the site threshold is published without human approval.",
+   "fieldname": "quality_score",
+   "fieldtype": "Float",
+   "label": "Quality Score"
+  },
+  {
+   "description": "User who corrected the draft and moved it to Reviewed. Written by that step only.",
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Local reviewer of the market who moved the job to Approved. Written by that step only.",
+   "fieldname": "first_approver",
+   "fieldtype": "Link",
+   "label": "First Approver",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "For tier 1, the second person who published the job. Must differ from the first approver.",
+   "fieldname": "second_approver",
+   "fieldtype": "Link",
+   "label": "Second Approver",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Time when the job was published.",
+   "fieldname": "published_at",
+   "fieldtype": "Datetime",
+   "label": "Published At",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-27 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Translation Job",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Tenant Admin",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

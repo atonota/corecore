@@ -37,6 +37,8 @@ class TestApproval(AiTestCase):
 			kwargs = {
 				"path": "/api/method/platform_core.api.ai.approve_proposal",
 				"method": "POST",
+				# The site answers only on a host that it registered.
+				"base_url": f"http://{self.site}",
 				"headers": {"Accept": "application/json", "X-Frappe-CSRF-Token": client.csrf_token},
 				"json": {"proposal_id": proposal_id, "digest": digest},
 			}

@@ -84,16 +84,25 @@ paths:
         "417":
           description: Invalid plan name, price, or effective date, or a subscriber team has no email address.
   /api/method/press_tr.pricing.get_panel_plans:
+    parameters:
+      - name: country
+        in: query
+        description: Two-letter country code. Supply together with currency.
+        schema: {type: string, pattern: '^[A-Z]{2}$'}
+      - name: currency
+        in: query
+        description: Three-letter currency code. Supply together with country.
+        schema: {type: string, pattern: '^[A-Z]{3}$'}
     get:
       operationId: getPanelPlans
-      summary: List the panel site plans with Turkish lira prices.
-      description: Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.
+      summary: List prices for the plans Press makes available to the caller.
+      description: Without parameters the panel keeps TRY and price_try. With both codes the price is the fixed local amount or the USD amount converted at the plan rate plus its percentage buffer, then rounded to cents, nearest integer or up to .99. A missing entry returns the original USD price. This query does not change billing.
       x-frappe-original: [press.api.site.get_site_plans]
       security:
         - pressSession: []
       responses:
         "200":
-          description: The Press plan list with Turkish lira prices.
+          description: The Press plan list with the selected prices.
           content:
             application/json:
               schema:
@@ -107,20 +116,21 @@ paths:
                       required: [name, currency]
                       properties:
                         name: {type: string}
-                        currency: {type: string, enum: [TRY]}
+                        currency: {type: string, pattern: '^[A-Z]{3}$', description: Currency of the returned price.}
+                        price: {type: [number, "null"], description: Amount when both codes were supplied.}
                         price_try: {type: [number, "null"]}
         "403":
           description: The caller is not signed in to Press.
     post:
       operationId: postPanelPlans
-      summary: List the panel site plans with Turkish lira prices by POST.
+      summary: List panel plan prices by POST.
       description: Same response as the GET operation. Press clients may call the original address by POST.
       x-frappe-original: [press.api.site.get_site_plans]
       security:
         - pressSession: []
       responses:
         "200":
-          description: The Press plan list with Turkish lira prices. The shape is the same as the GET response.
+          description: The Press plan list with the selected prices. The shape is the same as the GET response.
         "403":
           description: The caller is not signed in to Press.
   /api/method/press_tr.api.auth.get_login_url:
@@ -695,6 +705,89 @@ paths:
           description: The user reached the stored card deletion limit.
         "503":
           description: Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.
+  /api/method/press_tr.api.billing.get_installment_options:
+    post:
+      x-frappe-original: [billing.installment_options]
+      operationId: getInstallmentOptions
+      summary: Read the installment options of a plan for a card.
+      description: The team owner or a team admin reads the installment options of one paid plan for the first six digits of a card (CC-P209). The price comes from the Site Plan record; an amount in the request is refused. Press sends only the six digits and the plan price to iyzico's POST /payment/iyzipos/installment request. A full card number is refused and never leaves the browser. When iyzico fails or its answer cannot be read, the answer holds only the single installment of the whole price, fallback is true, and the error goes to the Error Log. This operation changes nothing. One user may read installment options 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [plan, card_prefix]
+              properties:
+                plan:
+                  type: string
+                  description: Name of an open, paid self service Site Plan.
+                card_prefix:
+                  type: string
+                  pattern: "^[0-9]{6}$"
+                  description: The first six digits of the card. Do not send the full card number.
+      responses:
+        "200":
+          description: The installment options of the plan price for this card.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [plan, price, currency, installments, fallback]
+                    properties:
+                      plan:
+                        type: string
+                        description: The plan of the request.
+                      price:
+                        type: string
+                        pattern: "^[0-9]+\\.[0-9]{2}$"
+                        description: The Site Plan price in Turkish lira.
+                      currency:
+                        const: TRY
+                      fallback:
+                        type: boolean
+                        description: True when iyzico did not answer, so only the single installment is offered.
+                      installments:
+                        type: array
+                        minItems: 1
+                        description: One option per installment count, in rising order.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [installment_count, total_amount, monthly_amount]
+                          properties:
+                            installment_count:
+                              type: integer
+                              minimum: 1
+                              description: The number of monthly installments.
+                            total_amount:
+                              type: string
+                              pattern: "^[0-9]+\\.[0-9]{2}$"
+                              description: The total the card pays with this installment count.
+                            monthly_amount:
+                              type: string
+                              pattern: "^[0-9]+\\.[0-9]{2}$"
+                              description: The amount of each monthly installment.
+        "403":
+          description: A human Press session of the team owner or a team admin is required, or the request has an unknown field such as amount.
+        "422":
+          description: The plan cannot be paid online, or card_prefix is not exactly six digits.
+        "429":
+          description: The user reached the installment options limit.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
@@ -1760,6 +1853,39 @@ paths:
           description: A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.billing.pending_payment_metrics:
+    get:
+      operationId: getPendingPaymentMetrics
+      summary: Count the payments that wait too long for Prometheus.
+      description: CC-P352. Prometheus reads this text with the press-metrics service token. The text counts the Pending iyzico payment records that are older than the press_pending_payment_alert_minutes site setting. The default age is 60 minutes. The text also gives the age in seconds and the press_pending_payment_alert_count alert threshold. The default threshold is 0. The text names no team, payment, token or amount. The endpoint asks iyzico nothing and changes no record.
+      security:
+        - pressMetrics: []
+      responses:
+        "200":
+          description: Prometheus text format 0.0.4. Example lines are press_tr_pending_payments 1 and press_tr_pending_payments_alert_threshold 0.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                # HELP press_tr_pending_payments Pending iyzico payments older than the set age.
+                # TYPE press_tr_pending_payments gauge
+                press_tr_pending_payments 1
+                # HELP press_tr_pending_payments_age_seconds Age from which a Pending payment is counted.
+                # TYPE press_tr_pending_payments_age_seconds gauge
+                press_tr_pending_payments_age_seconds 3600
+                # HELP press_tr_pending_payments_alert_threshold The alert fires above this count.
+                # TYPE press_tr_pending_payments_alert_threshold gauge
+                press_tr_pending_payments_alert_threshold 0
+        "403":
+          description: A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.
+        "503":
+          description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions
@@ -1804,6 +1930,149 @@ paths:
                           type: string
         "403":
           description: The caller cannot run System Manager maintenance. No site changes.
+  /api/method/press_tr.revenue_schedule.export_revenue_schedule:
+    post:
+      operationId: exportRevenueSchedule
+      summary: Build and export the monthly revenue table.
+      description: A System Manager starts this export by hand (CC-P350). Press spreads each paid subscription invoice evenly over its service months (IFRS 15) and writes one line for each month that has no line yet. Each line keeps the invoice currency, the ECB rate frozen on the invoice and the Turkish lira amount. The lira rate comes from the same ECB day and never changes. An accepted refund cancels the lines of the months after it. Nothing is written to a general ledger. No scheduled job runs this export. The bench command export-revenue-schedule does the same work.
+      security:
+        - deskSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                invoice:
+                  type: string
+                  description: Export only the lines of this invoice.
+                team:
+                  type: string
+                  description: Export only the lines of this team.
+      responses:
+        "200":
+          description: Counts of written and cancelled lines, skipped invoices and the table rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [built, cancelled, skipped, lines]
+                    properties:
+                      built:
+                        type: integer
+                        minimum: 0
+                      cancelled:
+                        type: integer
+                        minimum: 0
+                      skipped:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invoice, reason]
+                          properties:
+                            invoice:
+                              type: string
+                            reason:
+                              type: string
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invoice, team, line_no, line_count, month_start, month_end, currency, amount, ecb_rate, ecb_rate_date, try_rate, try_amount, status, cancelled_by]
+                          properties:
+                            invoice:
+                              type: string
+                            team:
+                              type: [string, "null"]
+                            line_no:
+                              type: integer
+                              minimum: 1
+                            line_count:
+                              type: integer
+                              minimum: 1
+                            month_start:
+                              type: string
+                              format: date
+                            month_end:
+                              type: string
+                              format: date
+                            currency:
+                              type: string
+                              pattern: "^[A-Z]{3}$"
+                            amount:
+                              type: string
+                            ecb_rate:
+                              type: [string, "null"]
+                            ecb_rate_date:
+                              type: [string, "null"]
+                              format: date
+                            try_rate:
+                              type: string
+                            try_amount:
+                              type: string
+                            status:
+                              type: string
+                              enum: [Active, Cancelled]
+                            cancelled_by:
+                              type: [string, "null"]
+        "403":
+          description: The caller is not a System Manager. Press writes and exports nothing.
+  /api/method/press_tr.ecb_rates.refresh_rates:
+    post:
+      operationId: refreshEcbRates
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                currency:
+                  type: string
+                  enum: [RUB]
+      summary: Fetch ECB reference rates or the Bank of Russia ruble rate.
+      description: A System Manager starts this update by hand (CC-P337). For RUB, update-cbr-rate and this endpoint read the Bank of Russia daily euro rate. Otherwise Press downloads the ECB daily file from its fixed address and records every currency in it as units of the currency for one euro. A day that is already recorded is not written again. Invoices in a currency other than the Turkish lira take the newest recorded rate when they leave Draft and keep it after that. No scheduled job runs this update. The bench command update-ecb-rates does the same work.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: The bulletin date and the recorded currency codes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [source, rate_date, currencies]
+                    properties:
+                      source:
+                        type: string
+                        enum: [ECB, CBR]
+                      rate_date:
+                        type: string
+                        format: date
+                      currencies:
+                        type: array
+                        items:
+                          type: string
+                          pattern: "^[A-Z]{3}$"
+        "403":
+          description: The caller is not a System Manager. Press fetches nothing.
+        "417":
+          description: The bank did not return a usable rate.
   /api/method/press_tr.api.retention.purge_expired_records:
     post:
       operationId: purgeExpiredRetentionRecords
@@ -2728,11 +2997,854 @@ paths:
           description: The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.
         "503":
           description: iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.
+  /api/method/press_tr.api.ops.settle_withholding:
+    post:
+      operationId: settleWithholding
+      summary: Mark one short-paid invoice paid with a bank transfer and a withholding tax certificate.
+      description: A registered human billing operator with the Press Ops Billing role closes an invoice that the customer paid short because it withheld tax (CC-P328). The bank transfer is first recorded with record_bank_transfer. Press finds the unpaid invoice of the transfer's team from the bank description. The match ignores case, spaces, punctuation and Turkish letters, so S matches Ş. The transfer amount and the certificate amount must add up to amount_due_with_tax of the invoice. Otherwise Press refuses the request and the error gives the difference. Press stores the certificate number, amount and private file in PTR Withholding Certificate, uses the transfer credit with one submitted negative Adjustment Balance Transaction and marks the invoice Paid. The operator and reason are written to the invoice comment. The bench command settle-withholding calls the same endpoint. Press does not check the withholding rate.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bank_transfer, bank_description, certificate_number, certificate_amount, certificate_file, reason]
+              properties:
+                bank_transfer:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the PTR Bank Transfer record. One transfer settles one invoice.
+                bank_description:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Description of the transfer from the bank statement. It must name the invoice number.
+                invoice:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the unpaid invoice. Leave it out to find the invoice from the bank description.
+                certificate_number:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Number of the withholding tax certificate. One team uses one number once.
+                certificate_amount:
+                  type: [string, number]
+                  description: Positive certificate amount with at most two decimal places.
+                certificate_file:
+                  type: string
+                  pattern: '^/private/files/'
+                  maxLength: 140
+                  description: URL of the private File that the same operator uploaded and that has no other attachment.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the invoice comment.
+      responses:
+        "200":
+          description: The settled invoice, including on a repeated request with the same transfer and certificate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, invoice, status, certificate_number, certificate_amount, paid_amount, invoice_amount, currency, balance_transaction]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the PTR Withholding Certificate record.
+                      invoice:
+                        type: string
+                        description: Name of the settled invoice.
+                      status:
+                        type: string
+                        enum: [Paid]
+                        description: New invoice status.
+                      certificate_number:
+                        type: string
+                        description: Stored certificate number in upper case.
+                      certificate_amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Certificate amount formatted to two decimal places.
+                      paid_amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Bank transfer amount used for the invoice.
+                      invoice_amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Invoice amount with tax. It equals the paid amount plus the certificate amount.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the invoice and the transfer.
+                      balance_transaction:
+                        type: string
+                        description: Name of the submitted negative Adjustment Balance Transaction.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The bank transfer or the invoice does not exist.
+        "417":
+          description: A field is missing or invalid, or the certificate file is not a private file of this operator.
+        "422":
+          description: The total does not match the invoice (WithholdingTotalMismatchError with the difference), the description names no single unpaid invoice of the team (InvoiceReferenceNotFoundError), the invoice is not open (InvoiceNotOpenError), or the transfer, invoice or certificate number is already settled (WithholdingConflictError).
+  /api/method/press_tr.api.ops.refund_credit:
+    post:
+      operationId: refundTeamCredit
+      summary: Refund unused customer credit from the advance balance.
+      description: A registered human billing operator with the Press Ops Billing role refunds positive unused credit from one team (CC-P349). Press locks the team, verifies that the requested amount does not exceed the team's unallocated credit balance, creates and submits one negative Adjustment Balance Transaction classified with the credit refund accounting class from Press Settings, deducts the refunded amount from unallocated advances, and records the operator and mandatory reason on the transaction comment.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, amount, reason]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Press team whose unused credit is refunded.
+                amount:
+                  type: [string, number]
+                  description: Positive credit refund amount with at most two decimal places.
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Mandatory operator reason written to the record comment.
+                source:
+                  type: string
+                  enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                  description: Credit source recorded on the Balance Transaction.
+      responses:
+        "200":
+          description: Submitted credit refund Balance Transaction summary and accounting class.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [name, team, amount, signed_amount, currency, source, movement_kind, accounting_class, ending_balance]
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the submitted Balance Transaction record.
+                      team:
+                        type: string
+                        description: Press team whose credit was refunded.
+                      amount:
+                        type: string
+                        pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                        description: Refunded credit amount formatted to two decimal places.
+                      signed_amount:
+                        type: string
+                        pattern: '^-[0-9]{1,12}[.][0-9]{2}$'
+                        description: Negative balance delta recorded on the Balance Transaction.
+                      currency:
+                        type: string
+                        pattern: '^[A-Z]{3}$'
+                        description: Currency of the Balance Transaction.
+                      source:
+                        type: string
+                        enum: [Prepaid Credits, Free Credits, Transferred Credits, Discount, Referral Bonus, Marketplace Consumption]
+                        description: Credit source recorded on the Balance Transaction.
+                      movement_kind:
+                        type: string
+                        enum: [credit_refund]
+                        description: Credit movement category of the refund row.
+                      accounting_class:
+                        type: string
+                        description: Credit refund accounting class read from Press Settings.
+                      ending_balance:
+                        type: string
+                        pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                        description: Team ending balance after this transaction formatted to two decimal places.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: The team, amount, source or reason is missing or invalid.
+        "422":
+          description: The requested credit refund exceeds the team's unallocated credit balance.
+  /api/method/press_tr.api.ops.export_credit_accounting:
+    post:
+      operationId: exportCreditAccounting
+      summary: Export customer credit movements with accounting classes on separate rows.
+      description: A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.
+      security:
+        - billingOperatorSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Optional Press team name filter.
+                start_date:
+                  type: string
+                  format: date
+                  description: Optional inclusive start date in YYYY-MM-DD format.
+                end_date:
+                  type: string
+                  format: date
+                  description: Optional inclusive end date in YYYY-MM-DD format.
+                file_format:
+                  type: string
+                  enum: [csv, csv_semicolon]
+                  default: csv
+                  description: CSV delimiter and decimal separator layout.
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 1000
+                  default: 500
+                  description: Maximum number of submitted Balance Transaction rows to inspect.
+      responses:
+        "200":
+          description: Configured credit accounting classes, separate movement rows and CSV text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [classes, columns, rows, csv]
+                    properties:
+                      classes:
+                        type: object
+                        additionalProperties: false
+                        required: [advance_receipt, revenue_transfer, credit_refund]
+                        description: Active accounting class names read from Press Settings.
+                        properties:
+                          advance_receipt:
+                            type: string
+                            description: Accounting class configured for advance receipt rows.
+                          revenue_transfer:
+                            type: string
+                            description: Accounting class configured for revenue transfer rows.
+                          credit_refund:
+                            type: string
+                            description: Accounting class configured for credit refund rows.
+                      columns:
+                        type: array
+                        description: Ordered column names of the CSV credit accounting export.
+                        items:
+                          type: string
+                      rows:
+                        type: array
+                        description: Separate accounting rows for each credit movement.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [transaction, recorded_on, team, movement_kind, accounting_class, amount, signed_amount, currency, invoice, source, description]
+                          properties:
+                            transaction:
+                              type: string
+                              description: Name of the submitted Balance Transaction record.
+                            recorded_on:
+                              type: string
+                              description: Creation date of the credit movement in YYYY-MM-DD format.
+                            team:
+                              type: string
+                              description: Press team of the credit movement.
+                            movement_kind:
+                              type: string
+                              enum: [advance_receipt, revenue_transfer, credit_refund]
+                              description: Credit movement category of the exported row.
+                            accounting_class:
+                              type: string
+                              description: Accounting class or account code read from Press Settings for this row.
+                            amount:
+                              type: string
+                              pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                              description: Positive magnitude of the credit movement formatted to two decimal places.
+                            signed_amount:
+                              type: string
+                              pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                              description: Signed credit ledger delta formatted to two decimal places.
+                            currency:
+                              type: string
+                              pattern: '^[A-Z]{3}$'
+                              description: Currency of the Balance Transaction.
+                            invoice:
+                              type: string
+                              description: Linked Press invoice name on revenue transfer rows, or empty text.
+                            source:
+                              type: string
+                              description: Credit source recorded on the Balance Transaction, or empty text.
+                            description:
+                              type: string
+                              description: Description recorded on the Balance Transaction.
+                      csv:
+                        type: string
+                        description: Formula-safe CSV export containing the header and one row per credit movement.
+        "403":
+          description: The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: A filter date, export format or row limit is invalid.
+  /api/method/press_tr.api.ops.search_customers:
+    post:
+      operationId: searchCustomers
+      summary: Find customer teams by name.
+      description: A registered human billing operator searches the record name, title and company name of the teams (CW-P37). Each row has the number of sites that are not archived. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  description: Part of the team name with at least two letters or digits. The percent sign and backslash are ignored.
+                  minLength: 2
+                  maxLength: 140
+                limit:
+                  type: integer
+                  description: Rows in one page.
+                  minimum: 1
+                  maximum: 50
+                  default: 20
+                start:
+                  type: integer
+                  description: Number of rows to skip.
+                  minimum: 0
+                  maximum: 10000
+                  default: 0
+      responses:
+        "200":
+          description: Matching customer teams, ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [customers, has_next_page]
+                    properties:
+                      customers:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [team, title, enabled, site_count]
+                          properties:
+                            team:
+                              type: string
+                              description: Name of the customer team.
+                            title:
+                              type: [string, "null"]
+                              description: Company name, or the team title.
+                            enabled:
+                              type: boolean
+                              description: True when the team is active.
+                            site_count:
+                              type: integer
+                              description: Number of sites that are not archived.
+                              minimum: 0
+                      has_next_page:
+                        type: boolean
+                        description: True when another page exists.
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "417":
+          description: The search text or page is not valid.
+  /api/method/press_tr.api.ops.customer_overview:
+    post:
+      operationId: getCustomerOverview
+      summary: Read one customer in one view.
+      description: A registered human billing operator reads one team, its sites and modules, subscriptions, collection stage and last 20 support requests (CW-P37). The response has no email address, support reason or secret key. It shows at most 100 sites and 200 enabled subscriptions. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  description: Name of the customer team.
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: The chosen customer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, sites, has_more_sites, paid_plan, subscriptions, has_more_subscriptions, collection_stage, support_records]
+                    properties:
+                      team:
+                        type: object
+                        additionalProperties: false
+                        required: [name, title, enabled, country, currency]
+                        properties:
+                          name:
+                            type: string
+                            description: Name of the customer team.
+                          title:
+                            type: [string, "null"]
+                            description: Company name, or the team title.
+                          enabled:
+                            type: boolean
+                            description: True when the team is active.
+                          country:
+                            type: [string, "null"]
+                            description: Country of the team.
+                          currency:
+                            type: [string, "null"]
+                            description: Billing currency of the team.
+                      sites:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, status, plan, trial_end_date, modules]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the site.
+                            status:
+                              type: string
+                              description: Site status in Press.
+                            plan:
+                              type: [string, "null"]
+                              description: Site plan, or null.
+                            trial_end_date:
+                              type: [string, "null"]
+                              description: Last day of the trial, or null.
+                              format: date
+                            modules:
+                              type: array
+                              items:
+                                type: string
+                      has_more_sites:
+                        type: boolean
+                        description: True when the team has more than 100 sites.
+                      paid_plan:
+                        oneOf:
+                          - type: "null"
+                          - type: object
+                            additionalProperties: false
+                            required: [plan, period_end]
+                            properties:
+                              plan:
+                                type: string
+                                description: Plan of the paid period that covers today.
+                              period_end:
+                                type: string
+                                description: Last paid day.
+                                format: date
+                      subscriptions:
+                        type: array
+                        maxItems: 200
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, document_type, document_name, site, plan, interval]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the Subscription record.
+                            document_type:
+                              type: string
+                              description: Type of the subscribed record, such as Site or Marketplace App.
+                            document_name:
+                              type: string
+                              description: Name of the subscribed record.
+                            site:
+                              type: [string, "null"]
+                              description: Site of the subscription, or null.
+                            plan:
+                              type: [string, "null"]
+                              description: Plan of the subscription, or null.
+                            interval:
+                              type: [string, "null"]
+                              description: Billing interval, or null.
+                      has_more_subscriptions:
+                        type: boolean
+                        description: True when the team has more than 200 enabled subscriptions.
+                      collection_stage:
+                        type: string
+                        description: Stage computed from stored invoices and sites. Press stores no stage. clear has no open invoice. open has an unpaid invoice that is not late. overdue has a late invoice. suspended has a late invoice and a suspended site. uncollectible has only invoices that were closed as uncollectible.
+                        enum: [clear, open, overdue, suspended, uncollectible]
+                      support_records:
+                        type: array
+                        maxItems: 20
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, status, administrator, requested_at, approved_at, expires_at]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the Support Access record.
+                            status:
+                              type: string
+                              description: Status of the support request.
+                            administrator:
+                              type: boolean
+                              description: True for a request with administrator access.
+                            requested_at:
+                              type: [string, "null"]
+                              description: Request time in UTC.
+                              format: date-time
+                            approved_at:
+                              type: [string, "null"]
+                              description: Approval time in UTC, or null.
+                              format: date-time
+                            expires_at:
+                              type: [string, "null"]
+                              description: End of the access in UTC, or null.
+                              format: date-time
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: Team is missing.
+  /api/method/press_tr.api.ops.customer_billing:
+    post:
+      operationId: getCustomerBilling
+      summary: Read the balance and open invoices of one customer.
+      description: A registered human billing operator reads the balance, the unpaid invoices and the collection stage of one team before a credit, due date, suspension or refund action (CW-P38). The invoice with the earliest due date comes first. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  description: Name of the customer team.
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: Balance, open invoices and collection stage.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, currency, balance, open_invoices, has_more_invoices, collection_stage]
+                    properties:
+                      team:
+                        type: string
+                        description: Name of the customer team.
+                      currency:
+                        type: [string, "null"]
+                        description: Billing currency of the team.
+                      balance:
+                        type: string
+                        description: Team balance in the billing currency.
+                        pattern: '^-?\d+\.\d{2}$'
+                      open_invoices:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, currency, amount_due, due_date, period_start, period_end, overdue]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the unpaid invoice.
+                            currency:
+                              type: string
+                              description: Currency of the invoice.
+                            amount_due:
+                              type: string
+                              description: Amount due with tax.
+                              pattern: '^-?\d+\.\d{2}$'
+                            due_date:
+                              type: [string, "null"]
+                              description: Last day of payment.
+                              format: date
+                            period_start:
+                              type: [string, "null"]
+                              description: First day of the invoice period.
+                              format: date
+                            period_end:
+                              type: [string, "null"]
+                              description: Last day of the invoice period.
+                              format: date
+                            overdue:
+                              type: boolean
+                              description: True when the last day of payment has passed.
+                      has_more_invoices:
+                        type: boolean
+                        description: True when the team has more than 100 unpaid invoices.
+                      collection_stage:
+                        type: string
+                        description: Stage computed from stored invoices and sites. Press stores no stage. clear has no open invoice. open has an unpaid invoice that is not late. overdue has a late invoice. suspended has a late invoice and a suspended site. uncollectible has only invoices that were closed as uncollectible.
+                        enum: [clear, open, overdue, suspended, uncollectible]
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: Team is missing.
+  /api/method/press_tr.api.ops.list_pending_transfers:
+    post:
+      operationId: listPendingTransfers
+      summary: List recorded bank transfers that still wait for an invoice.
+      description: A registered human billing operator lists the PTR Bank Transfer records whose credit is not fully used (CW-P39). Each row compares the unused credit with the open invoices of the same team and currency. Press uses the oldest credit of a team first. Money from an unknown sender is not in the list because Press has no record of it. The oldest transfer comes first. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                limit:
+                  type: integer
+                  description: Rows in one page.
+                  minimum: 1
+                  maximum: 50
+                  default: 20
+                after:
+                  type: string
+                  description: The next_cursor of the previous page. Leave it out for the first page.
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: Waiting transfers and the receipt limit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [transfers, next_cursor, receipt_max_file_size_mb]
+                    properties:
+                      transfers:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, team, team_title, bank_account_ending, bank_reference, recorded_at, currency, amount, unallocated_amount, open_invoice_count, open_invoice_total, difference]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the PTR Bank Transfer record.
+                            team:
+                              type: string
+                              description: Name of the customer team.
+                            team_title:
+                              type: [string, "null"]
+                              description: Company name, or the team title.
+                            bank_account_ending:
+                              type: string
+                              description: Last four characters of the receiving account.
+                              maxLength: 4
+                            bank_reference:
+                              type: string
+                              description: Reference number of the bank transfer.
+                            recorded_at:
+                              type: [string, "null"]
+                              description: Time when the operator recorded the transfer, in UTC.
+                              format: date-time
+                            currency:
+                              type: string
+                              description: Currency of the transfer.
+                            amount:
+                              type: string
+                              description: Amount of the bank transfer.
+                              pattern: '^-?\d+\.\d{2}$'
+                            unallocated_amount:
+                              type: string
+                              description: Part of the credit that no invoice has used.
+                              pattern: '^-?\d+\.\d{2}$'
+                            open_invoice_count:
+                              type: integer
+                              description: Number of open invoices in the same currency.
+                              minimum: 0
+                            open_invoice_total:
+                              type: string
+                              description: Total due of these invoices.
+                              pattern: '^-?\d+\.\d{2}$'
+                            difference:
+                              type: string
+                              description: Unused credit minus the total due. A negative amount means that money is missing.
+                              pattern: '^-?\d+\.\d{2}$'
+                      next_cursor:
+                        type: [string, "null"]
+                        description: Cursor of the next page, or null at the end. A page can have fewer rows than the limit.
+                      receipt_max_file_size_mb:
+                        type: [integer, "null"]
+                        minimum: 1
+                        description: Largest receipt file in megabytes, read from max_file_size of System Settings (G-48). Null when the setting is empty.
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "417":
+          description: The page is not valid.
+  /api/method/press_tr.api.announcements.list_service_announcements:
+    post:
+      x-frappe-original: [service.announcements]
+      operationId: listServiceAnnouncements
+      summary: List active and upcoming service announcements.
+      description: A signed-in customer reads the outage, maintenance and recovery announcements that operations published in the panel (CW-P47). An announcement that operations only e-mailed is not in the list. An outage stays until its recovery is published. The recovery must have exactly the same service name as the outage. A maintenance stays until its end. A recovery stays for 24 hours. The list has at most 20 rows. Open outages come first, then other active announcements, then the next planned maintenance. One user may read it 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Announcements, open outages first and planned maintenance last.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [announcements, status_page_url]
+                    properties:
+                      announcements:
+                        type: array
+                        maxItems: 20
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, kind, service, starts_at, ends_at]
+                          properties:
+                            name:
+                              type: string
+                              description: Identifier of the announcement.
+                            kind:
+                              type: string
+                              description: Kind of the announcement.
+                              enum: [outage, maintenance, recovery]
+                            service:
+                              type: string
+                              description: Name of the affected service.
+                            starts_at:
+                              type: string
+                              description: Start of the outage or maintenance, or the time of the recovery, in UTC.
+                              format: date-time
+                            ends_at:
+                              type: [string, "null"]
+                              description: Planned end of the maintenance in UTC. Null for an outage and a recovery.
+                              format: date-time
+                      status_page_url:
+                        type: [string, "null"]
+                        description: Public status page from the press_status_page_url site setting, or null.
+                        format: uri
+        "403":
+          description: A human Press session or CSRF header is missing.
+        "429":
+          description: The user reached the announcement list limit.
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp
       summary: Commercial MCP server of press_tr.
-      description: Streamable HTTP MCP server with eight tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.
+      description: Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.
       security:
         - mcpServiceToken: []
       requestBody:
@@ -2771,6 +3883,9 @@ components:
       in: cookie
       name: sid
       description: An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.
+      x-second-approval:
+        required: false
+        description: The operator panel reads and writes in press_tr.api.ops with this one session. No second approval exists for these writes. One registered operator completes a credit, due date, suspension or refund action alone, and the server never answers that a second approver is required.
     identitySync:
       type: http
       scheme: bearer

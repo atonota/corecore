@@ -137,6 +137,7 @@ def _load_product_modules():
 		"platform_core.upload_guard",
 		"platform_core.access.files",
 		"platform_core.api.file_upload",
+		"platform_core.company_rate_limit",
 	)
 	if REAL_FRAPPE:
 		return tuple(importlib.import_module(name) for name in target_names)
@@ -146,7 +147,18 @@ def _load_product_modules():
 		return tuple(importlib.import_module(name) for name in target_names)
 
 
-site_guard, upload_guard, access_files, file_upload_api = _load_product_modules()
+site_guard, upload_guard, access_files, file_upload_api, company_rate_limit = _load_product_modules()
+
+
+class _MemoryCounter:
+	"""CC-P199 counts upload requests per company. The trial keeps the counter in memory."""
+
+	def __init__(self) -> None:
+		self.counts: dict[str, int] = {}
+
+	def increment(self, key: str, ttl_seconds: int) -> int:
+		self.counts[key] = self.counts.get(key, 0) + 1
+		return self.counts[key]
 
 
 @dataclass
@@ -387,6 +399,9 @@ class _CC195TrialSandbox:
 			stack.enter_context(
 				patch.object(access_files, "get_max_file_size", return_value=company_state.max_bytes)
 			)
+			limiter = company_rate_limit.CompanyRateLimiter(_MemoryCounter())
+			stack.enter_context(patch.object(company_rate_limit, "default_limiter", lambda: limiter))
+			stack.enter_context(patch.object(company_rate_limit.frappe, "conf", {}, create=True))
 			yield fake_local
 
 

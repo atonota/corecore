@@ -96,7 +96,9 @@ class TenantSupportSessionTest(unittest.TestCase):
 			doc.db_insert = insert_record
 			return doc
 
-		def db_get_value(doctype, target, fieldname=None):
+		def db_get_value(doctype, target, fieldname=None, order_by=None):
+			if (doctype, fieldname) == ("Sessions", "user"):
+				return framework.session.user if target["sid"] == framework.session.sid else None
 			if doctype == "User":
 				return self.user_enabled
 			if doctype == "PLT Support Session":
@@ -112,7 +114,8 @@ class TenantSupportSessionTest(unittest.TestCase):
 		framework.db = SimpleNamespace(
 			get_value=Mock(side_effect=db_get_value),
 			set_value=Mock(side_effect=db_set_value),
-			exists=Mock(side_effect=lambda doctype, target: target in self.session_records),
+			# Like Frappe: `Sessions` has no `name` column, so `exists` never finds a session.
+			exists=Mock(side_effect=lambda doctype, target: doctype != "Sessions" and target in self.session_records),
 			commit=Mock(),
 		)
 
@@ -229,6 +232,18 @@ class TenantSupportSessionTest(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			self.next_request()
 		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent expired")
+
+	def test_the_open_session_key_is_found_by_record_until_the_session_ends(self):
+		# CW-P42: a customer write names the session, and only the server can find its key.
+		self.start()
+		(record_name,) = self.session_records
+		self.assertEqual(self.module.open_session_key(record_name), SESSION_KEY)
+		self.assertIsNone(self.module.open_session_key("plt-sup-unknown"))
+		self.deny("check_tenant_session", {"X-Support-Consent": "revoked"})
+		with self.assertRaises(PermissionError):
+			self.next_request()
+		self.assertIsNone(self.module.open_session_key(record_name))
+		self.assertNotIn(f"plt_support_open:record:{record_name}", self.framework.cache.values)
 
 	# 1: a valid consent opens a limited session for this site.
 	def test_valid_ticket_opens_a_session_for_the_support_user(self):
@@ -410,6 +425,26 @@ class TenantSupportSessionTest(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			self.next_request("/api/v2/document/ToDo/TASK-1/activity", method="GET")
 		self.sessions.delete_session.assert_called_once()
+
+	def test_support_scope_keeps_the_consented_impersonation_switch(self):
+		# CC-P230 builds on CC-P231: a follow session with user_impersonate may call only the switch.
+		self.allow_redeem(scope="follow", scopes=["user_impersonate"])
+		self.module.start(TICKET)
+		stored = next(iter(self.session_records.values()))
+		self.assertEqual(stored["scope"].splitlines(), ["follow", "ToDo/TASK-1", "user_impersonate"])
+		self.allow_check(scope="follow")
+		self.assertIsNone(
+			self.next_request("/api/method/platform_core.api.auth.impersonate", method="POST")
+		)
+		self.assertIsNone(self.next_request("/api/v2/document/ToDo/TASK-1/activity"))
+		for path, method in [
+			("/api/method/platform_core.api.auth.impersonate", "GET"),
+			("/api/resource/ToDo/TASK-1", "PUT"),
+			("/api/resource/ToDo/TASK-1", "GET"),
+		]:
+			with self.subTest(path=path, method=method), self.assertRaises(PermissionError):
+				self.next_request(path, method=method)
+		self.sessions.delete_session.assert_not_called()
 
 	def test_administrator_or_disabled_user_cannot_be_the_support_user(self):
 		with (

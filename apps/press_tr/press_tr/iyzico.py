@@ -73,6 +73,9 @@ ALLOWED_BASE_URLS = (SANDBOX_BASE_URL, "https://api.iyzipay.com")
 INITIALIZE_PATH = "/payment/iyzipos/checkoutform/initialize/auth/ecom"
 RETRIEVE_PATH = "/payment/iyzipos/checkoutform/auth/ecom/detail"
 CARD_STORAGE_PATH = "/cardstorage/card"
+INSTALLMENT_PATH = "/payment/iyzipos/installment"
+# CC-P209: the first six digits of a card. iyzico calls them the BIN number.
+CARD_PREFIX = re.compile(r"[0-9]{6}")
 CARD_PAYMENT_MODE = "Card"
 PAYMENT_PROVIDER = "iyzico"
 TEAM_PROVIDER_FIELD = "custom_ptr_default_payment_provider"
@@ -299,6 +302,78 @@ class StoredCards:
 		)
 		frappe.db.commit()
 		return {"card": row["name"], "deleted": True}
+
+
+class InstallmentOptions:
+	"""CC-P209: asks iyzico for the installment terms of one price and one card prefix.
+
+	Only the first six digits of the card leave Press. When iyzico fails or its answer cannot be
+	read, the error goes to the "Error Log" and the single installment of the whole price returns.
+	"""
+
+	ERROR_TITLE = "iyzico installment lookup failed"
+
+	def __init__(self, caller=call_iyzico):
+		self._call = caller
+
+	def for_price(self, card_prefix: str, price: Decimal) -> dict:
+		if not isinstance(card_prefix, str) or not CARD_PREFIX.fullmatch(card_prefix):
+			raise PaymentMismatchError(
+				frappe._("Enter the first six digits of the card.", context="press_tr")
+			)
+		price = money(price)
+		conversation_id = str(uuid.uuid4())
+		try:
+			answer = self._call(
+				INSTALLMENT_PATH,
+				{
+					"locale": "en",
+					"conversationId": conversation_id,
+					"binNumber": card_prefix,
+					"price": str(price),
+				},
+			)
+			installments = self.read_answer(answer, conversation_id)
+		except (IyzicoUnavailableError, PaymentMismatchError):
+			frappe.log_error(title=self.ERROR_TITLE, message=conversation_id)
+			return {"installments": [self.single(price)], "fallback": True}
+		return {"installments": installments, "fallback": False}
+
+	@staticmethod
+	def single(price: Decimal) -> dict:
+		return {"installment_count": 1, "total_amount": str(price), "monthly_amount": str(price)}
+
+	@staticmethod
+	def read_answer(answer: dict, conversation_id: str) -> list[dict]:
+		"""The installment terms of iyzico's answer, one per count. A broken answer raises."""
+		refused = PaymentMismatchError(
+			frappe._("The installment answer does not match this request.", context="press_tr")
+		)
+		if answer.get("conversationId") not in (None, conversation_id):
+			raise refused
+		details = answer.get("installmentDetails")
+		if not isinstance(details, list) or not details or not isinstance(details[0], dict):
+			raise refused
+		prices = details[0].get("installmentPrices")
+		if not isinstance(prices, list) or not prices:
+			raise refused
+		installments = {}
+		for row in prices:
+			if not isinstance(row, dict):
+				raise refused
+			count = row.get("installmentNumber")
+			if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+				raise refused
+			total = money(row.get("totalPrice"))
+			monthly = money(row.get("installmentPrice"))
+			if total <= 0 or monthly <= 0:
+				raise refused
+			installments[count] = {
+				"installment_count": count,
+				"total_amount": str(total),
+				"monthly_amount": str(monthly),
+			}
+		return [installments[count] for count in sorted(installments)]
 
 
 def find_payment(filters):
@@ -624,7 +699,7 @@ def settle_payment(token, conversation_id, reference=None, cards: StoredCards | 
 			or payment_answer.get("currency") != CURRENCY
 			or (plan and not answer_matches_plan(payment_answer, name, plan))
 		):
-			frappe.log_error(title="iyzico payment amount mismatch", message=name)
+			frappe.log_error(title=frappe._("iyzico payment amount mismatch", context="press_tr"), message=name)
 			payment.status = "Review"
 			# ignore-permissions: the locked record moves to Review after iyzico's server side answer had another amount or currency.
 			payment.save(ignore_permissions=True)
@@ -654,7 +729,7 @@ def settle_payment(token, conversation_id, reference=None, cards: StoredCards | 
 				# CC-P174: no right, no charge. The payment stays open for the next notice.
 				frappe.db.rollback()
 				frappe.log_error(
-					title="Plan right could not be opened",
+					title=frappe._("Plan right could not be opened", context="press_tr"),
 					message=name,
 					reference_doctype=PAYMENT_DOCTYPE,
 					reference_name=name,
@@ -786,7 +861,7 @@ def open_second_payment(name, token, answer, reference):
 		frappe.db.rollback()
 		return None
 	mark_processed(reference)
-	frappe.log_error(title="iyzico second successful payment", message=f"{record.name} {name}")
+	frappe.log_error(title=frappe._("iyzico second successful payment", context="press_tr"), message=f"{record.name} {name}")
 	notify_operators(record.name, name)
 	frappe.db.commit()
 	return record.name

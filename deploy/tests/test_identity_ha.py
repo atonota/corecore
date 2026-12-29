@@ -1,5 +1,6 @@
 import os
 import pathlib
+import re
 import shutil
 import tempfile
 import unittest
@@ -22,6 +23,16 @@ class IdentityHATest(unittest.TestCase):
                 self.assertIn("  keycloak-db-replica:", stack)
                 self.assertIn("pg_basebackup", stack)
                 self.assertIn("pg_is_in_recovery()", stack)
+
+    def test_every_named_volume_in_use_is_declared(self):
+        """Docker Compose refuses the whole file when a service uses an undeclared volume."""
+        for path in sorted((DEPLOY / "compose").glob("*.yaml")):
+            with self.subTest(name=path.name):
+                text = path.read_text()
+                block = re.search(r"(?ms)^volumes:\n(.*?)(?=^\S|\Z)", text)
+                declared = set(re.findall(r"(?m)^  ([a-z][a-z0-9-]*):", block.group(1))) if block else set()
+                used = set(re.findall(r"(?m)(?:^\s+- |volumes: \[|, )\"?([a-z][a-z0-9-]*):/", text))
+                self.assertEqual(used - declared, set())
 
     def test_daily_backup_encrypts_before_mandatory_verified_copy(self):
         timer = (DEPLOY / "host" / "identity-backup@.timer").read_text()

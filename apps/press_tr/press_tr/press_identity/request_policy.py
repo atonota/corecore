@@ -87,6 +87,9 @@ ADMIN_METHOD = (
 	"press_tr.api.tenant_erasure.erase_closed_tenant",
 	# CC-P252: a System Manager runs the disk quota check by hand.
 	"press_tr.api.disk_quota.check_disk_quota",
+	# CC-P330: a System Manager calculates a team's support response time and service credit.
+	"press_tr.api.support_sla.response_time",
+	"press_tr.api.support_sla.service_credit",
 	# CC-47: a System Manager records and reads sanitized company deletion count history.
 	"press_tr.api.deletion_history.record_deletion_outcome",
 	"press_tr.api.deletion_history.sync_deletion_history",
@@ -102,6 +105,17 @@ ADMIN_METHOD = (
 	"press_tr.api.ops.mark_as_uncollectible",
 	# CC-P204: a registered Press Ops Billing operator refunds a paid invoice through iyzico.
 	"press_tr.api.ops.refund_invoice",
+	# CC-P328: the same operator closes a short-paid invoice with a withholding certificate.
+	"press_tr.api.ops.settle_withholding",
+	# CC-P349: a registered Press Ops Billing operator refunds unused credit and exports credit accounting rows.
+	"press_tr.api.ops.refund_credit",
+	"press_tr.api.ops.export_credit_accounting",
+	# CW-P37, CW-P38, CW-P39: the same operator searches customers and reads one customer, its open
+	# invoices and the waiting bank transfers. These methods change nothing.
+	"press_tr.api.ops.search_customers",
+	"press_tr.api.ops.customer_overview",
+	"press_tr.api.ops.customer_billing",
+	"press_tr.api.ops.list_pending_transfers",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
@@ -109,6 +123,10 @@ ADMIN_METHOD = (
 	"press_tr.mcp.serve_request",
 	# AJA-136: a System Manager creates a Site Plan price revision.
 	"press_tr.pricing.create_price_revision",
+	# CC-P337: a System Manager fetches today's ECB rates by hand.
+	"press_tr.ecb_rates.refresh_rates",
+	# CC-P350: a System Manager builds and exports the monthly revenue table by hand.
+	"press_tr.revenue_schedule.export_revenue_schedule",
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 # Methods for a signed-in customer. Each one checks its own caller.
@@ -135,6 +153,12 @@ CUSTOMER_METHODS = (
 	# CC-P206: a team owner or admin lists and removes the team's stored cards.
 	"press_tr.api.billing.list_stored_cards",
 	"press_tr.api.billing.delete_stored_card",
+	# CC-P209: a team owner or admin reads the installment terms of a plan.
+	"press_tr.api.billing.get_installment_options",
+	# CW-P40: a team owner lists the pending and active support requests of the own teams.
+	"press_tr.api.support_requests.list_open_requests",
+	# CW-P47: a signed-in customer reads the service announcements for the panel band.
+	"press_tr.api.announcements.list_service_announcements",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -171,6 +195,11 @@ PUBLIC_NAMES = {
 	# CC-P206: both are in CUSTOMER_METHODS.
 	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
+	# CC-P209: in CUSTOMER_METHODS.
+	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CW-P40 and CW-P47: both are in CUSTOMER_METHODS.
+	"support.list_access": "press_tr.api.support_requests.list_open_requests",
+	"service.announcements": "press_tr.api.announcements.list_service_announcements",
 }
 
 
