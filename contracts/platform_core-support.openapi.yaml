@@ -366,7 +366,9 @@ paths:
         time (no resolution by resolution_by) has run out is assigned once to the escalation
         contact of its SLA, read from the site configuration key support_sla_escalation_contacts
         (SLA name or default). The contact receives one notification. An Info comment marks the
-        escalation, so running the check again sends no second notification. The same check runs
+        escalation, so running the check again sends no second notification. A ticket that cannot
+        be escalated is logged, its half-written rows are undone and its name is in failed. The
+        other tickets are still escalated. The next run tries the failed ticket again. The same check runs
         on the HD Ticket on_update document event. No scheduled job is added.
       responses:
         "200":
@@ -402,7 +404,7 @@ components:
     SlaEscalationSummary:
       type: object
       additionalProperties: false
-      required: [checked, escalated, already_escalated, no_contact]
+      required: [checked, escalated, already_escalated, no_contact, failed]
       properties:
         checked:
           type: integer
@@ -423,6 +425,11 @@ components:
           items:
             type: string
           description: Overdue tickets whose SLA has no escalation contact and no default contact.
+        failed:
+          type: array
+          items:
+            type: string
+          description: Overdue tickets that could not be escalated in this run. The next run tries them again.
     CreatedSupportTicket:
       type: object
       additionalProperties: false

@@ -12,6 +12,8 @@ notification calls are stand-ins of Frappe 16.68.0 `assign_to._add` and
 - CC-P386-A: The response time runs out. The ticket goes to the escalation contact. One notification goes.
 - CC-P386-B: The team answers in time. The ticket is not escalated.
 - CC-P386-C: The check runs twice. The second run sends no notification.
+- CC-P386-D: One ticket fails. Its half-written rows are undone, the other tickets are escalated, and
+  the response names the failed ticket. The next run tries it again and sends one notification.
 """
 
 from __future__ import annotations
@@ -62,6 +64,8 @@ class FrappeAssignmentStandIn:
 		self.todos: list[dict[str, str]] = []
 		self.notifications: list[dict[str, str]] = []
 		self.comments: list[dict[str, str]] = []
+		self.savepoints: dict[str, tuple[list, list]] = {}
+		self.error_logs: list[dict[str, object]] = []
 
 	def add(self, args):
 		for user in args["assign_to"]:
@@ -87,6 +91,16 @@ class FrappeAssignmentStandIn:
 						"subject": args["description"],
 					},
 				)
+
+	def savepoint(self, save_point: str) -> None:
+		self.savepoints[save_point] = (list(self.todos), list(self.comments))
+
+	def rollback(self, *, save_point: str) -> None:
+		"""Undo database rows only. A notification already went to the Redis queue and stays there."""
+		self.todos, self.comments = self.savepoints.pop(save_point)
+
+	def release_savepoint(self, save_point: str) -> None:
+		del self.savepoints[save_point]
 
 	def open_todos(self, ticket: str, user: str) -> list[dict[str, str]]:
 		return [
@@ -179,6 +193,15 @@ def open_cc_p386_trial():
 		stack.enter_context(patch.object(frappe_runtime, "get_all", get_all, create=True))
 		stack.enter_context(patch.object(frappe_runtime.db, "exists", exists))
 		stack.enter_context(patch.object(frappe_runtime.db, "get_value", get_value))
+		for name in ("savepoint", "rollback", "release_savepoint"):
+			stack.enter_context(
+				patch.object(frappe_runtime.db, name, getattr(frappe_records, name), create=True)
+			)
+		stack.enter_context(
+			patch.object(
+				frappe_runtime, "log_error", lambda **error: frappe_records.error_logs.append(error), create=True
+			)
+		)
 		stack.enter_context(
 			patch.object(frappe_runtime, "get_roles", lambda user=None: roles.get(user, []), create=True)
 		)
@@ -298,6 +321,81 @@ class TestCcP386SlaEscalation(unittest.TestCase):
 
 			self.assertEqual([note["for_user"] for note in trial.frappe_records.notifications], [SUPPORT_LEAD])
 			self.assertEqual(trial.frappe_records.notifications[0]["type"], "Alert")
+
+	def open_overdue_tickets(self, trial, count: int) -> list[str]:
+		names = [self.open_ticket_with_sla(trial).name for _ticket in range(count)]
+		trial.clock.set_moment(OPENED_AT + timedelta(hours=RESPONSE_HOURS, minutes=1))
+		return names
+
+	@contextmanager
+	def failing_write(self, trial, method: str, ticket: str):
+		"""Let the write `method` of `ticket` fail, after the rows written before it."""
+		target = HelpdeskTicketStandIn if method == "add_comment" else sys.modules["frappe.desk.form.assign_to"]
+		original = getattr(target, method)
+
+		def write(*args, **kwargs):
+			name = args[0].name if method == "add_comment" else args[0]["name"]
+			if name == ticket:
+				raise RuntimeError("write refused")
+			return original(*args, **kwargs)
+
+		with patch.object(target, method, write):
+			yield
+
+	def test_cc_p386_d_one_failed_ticket_does_not_stop_the_others(self):
+		for method in ("add_comment", "add"):
+			with self.subTest(failing=method), open_cc_p386_trial() as trial:
+				first, broken, last = self.open_overdue_tickets(trial, 3)
+				records = trial.frappe_records
+
+				with self.failing_write(trial, method, broken):
+					summary = self.run_check(trial)
+
+				self.assertEqual(summary["checked"], 3)
+				self.assertEqual(summary["escalated"], [first, last])
+				self.assertEqual(summary["failed"], [broken])
+				self.assertEqual([todo["reference_name"] for todo in records.todos], [first, last])
+				self.assertEqual([row["reference_name"] for row in records.comments], [first, last])
+				self.assertEqual([note["document_name"] for note in records.notifications], [first, last])
+				self.assertEqual([error["reference_name"] for error in records.error_logs], [broken])
+
+				# The next run takes only the failed ticket, and the contact hears of it once.
+				again = self.run_check(trial)
+				self.assertEqual(again["escalated"], [broken])
+				self.assertEqual(again["already_escalated"], [first, last])
+				self.assertEqual(again["failed"], [])
+				self.assertEqual(
+					[note["document_name"] for note in records.notifications], [first, last, broken]
+				)
+
+	def test_cc_p386_d_failed_escalation_on_ticket_save_leaves_no_half_written_rows(self):
+		with open_cc_p386_trial() as trial:
+			(broken,) = self.open_overdue_tickets(trial, 1)
+			ticket = trial.helpdesk_records.tickets[broken]
+			on_update = hooked_function("HD Ticket", "on_update")
+
+			with self.failing_write(trial, "add_comment", broken):
+				on_update(ticket, "on_update")
+			self.assertEqual(trial.frappe_records.todos, [])
+			self.assertEqual(trial.frappe_records.notifications, [])
+
+			on_update(ticket, "on_update")
+			self.assertEqual(len(trial.frappe_records.notifications), 1)
+
+	def test_cc_p386_d_lost_transaction_is_not_reported_as_success(self):
+		"""A database deadlock drops the whole transaction. Then no ticket may be listed as escalated."""
+		with open_cc_p386_trial() as trial:
+			_first, broken = self.open_overdue_tickets(trial, 2)
+
+			def lost(*, save_point):
+				raise LookupError(f"SAVEPOINT {save_point} does not exist")
+
+			with (
+				self.failing_write(trial, "add_comment", broken),
+				patch.object(trial.frappe_runtime.db, "rollback", lost),
+				self.assertRaises(LookupError),
+			):
+				self.run_check(trial)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,8 @@ does not add. The check therefore runs on two entries:
 
 A ticket is escalated once: it is assigned to the escalation contact of its SLA and one
 notification goes to that contact. An `Info` comment on the ticket marks the escalation, so a
-second run sends nothing. Escalation contacts live in the site configuration under
+second run sends nothing. Each ticket is written inside its own database savepoint. When a write fails,
+the rows of that ticket are undone, so the next run tries it again. Escalation contacts live in the site configuration under
 `support_sla_escalation_contacts`, keyed by SLA name with an optional `default` entry.
 """
 
@@ -36,6 +37,11 @@ RESPONSE_BREACH = "response"
 RESOLUTION_BREACH = "resolution"
 OPEN_STATUS_CATEGORY = "Open"
 MAX_CONTACT_LENGTH = 140
+SAVE_POINT = "support_sla_escalation"
+
+
+class TicketEscalationError(Exception):
+	"""One ticket could not be escalated and its rows were undone. Other tickets are not affected."""
 
 
 @dataclass(frozen=True)
@@ -73,7 +79,10 @@ class SupportEscalationGateway(Protocol):
 		"""Return open tickets that carry a Helpdesk SLA."""
 
 	def escalate_once(self, *, ticket: str, contact: str, breach: str) -> bool:
-		"""Assign `ticket` to `contact` and notify once. Return `False` if it was escalated before."""
+		"""Assign `ticket` to `contact` and notify once. Return `False` if it was escalated before.
+
+		Raise `TicketEscalationError` when a write failed and the rows of this ticket were undone.
+		"""
 
 
 def _as_datetime(raw_moment: object) -> datetime | None:
@@ -161,9 +170,23 @@ class FrappeSupportEscalationGateway:
 
 	def escalate_once(self, *, ticket: str, contact: str, breach: str) -> bool:
 		"""Lock the ticket, then assign and notify only if no escalation marker exists."""
+		frappe.db.savepoint(SAVE_POINT)
+		try:
+			escalated = self._write_escalation(ticket=ticket, contact=contact, breach=breach)
+		except Exception as error:
+			# After a deadlock the savepoint is gone and this call raises. The run then stops, because
+			# the rows of the earlier tickets are lost too and must not be reported as written.
+			frappe.db.rollback(save_point=SAVE_POINT)
+			raise TicketEscalationError(ticket) from error
+		frappe.db.release_savepoint(SAVE_POINT)
+		return escalated
+
+	def _write_escalation(self, *, ticket: str, contact: str, breach: str) -> bool:
 		frappe.db.get_value(TICKET_DOCTYPE, ticket, "name", for_update=True)
 		if frappe.db.exists("Comment", self._marker_filters(ticket)):
 			return False
+		# The marker comes first and the notification last. A queued notification cannot be undone.
+		frappe.get_doc(TICKET_DOCTYPE, ticket).add_comment("Info", f"{ESCALATION_MARKER}: {breach} -> {contact}")
 		message = frappe._(
 			"The {0} time of the service level agreement has run out for ticket {1}. The ticket is escalated to you.",
 			context=TRANSLATION_CONTEXT,
@@ -206,7 +229,6 @@ class FrappeSupportEscalationGateway:
 					"assigned_by": "Administrator",
 				}
 			)
-		frappe.get_doc(TICKET_DOCTYPE, ticket).add_comment("Info", f"{ESCALATION_MARKER}: {breach} -> {contact}")
 		return True
 
 
@@ -248,18 +270,35 @@ class SupportEscalationService:
 		return "already_escalated"
 
 	def run(self) -> dict[str, object]:
-		"""Check every open SLA ticket once and return the ticket names by outcome."""
+		"""Check every open SLA ticket once and return the ticket names by outcome.
+
+		A ticket that fails is logged and listed in `failed`. The other tickets are still checked.
+		"""
 		outcomes: dict[str, list[str]] = {
 			"escalated": [],
 			"already_escalated": [],
 			"no_contact": [],
+			"failed": [],
 		}
 		tickets = self._gateway.list_open_sla_tickets()
 		for ticket in tickets:
-			outcome = self.check_ticket(ticket)
+			try:
+				outcome = self.check_ticket(ticket)
+			except TicketEscalationError:
+				log_failed_escalation(ticket.name)
+				outcome = "failed"
 			if outcome in outcomes:
 				outcomes[outcome].append(ticket.name)
 		return {"checked": len(tickets), **outcomes}
+
+
+def log_failed_escalation(ticket: str) -> None:
+	"""Write the current error to the site's Error Log, linked to `ticket`."""
+	frappe.log_error(
+		title=frappe._("Support SLA escalation failed", context=TRANSLATION_CONTEXT),
+		reference_doctype=TICKET_DOCTYPE,
+		reference_name=ticket,
+	)
 
 
 def default_support_escalation_service() -> SupportEscalationService:
@@ -284,4 +323,4 @@ def on_ticket_update(doc, method: str | None = None) -> None:
 		default_support_escalation_service().check_ticket(record_from_ticket(doc))
 	except Exception:
 		# A failed escalation must not block the ticket save. The manual command can run it again.
-		frappe.log_error(title=frappe._("Support SLA escalation failed", context=TRANSLATION_CONTEXT))
+		log_failed_escalation(str(getattr(doc, "name", "") or ""))
