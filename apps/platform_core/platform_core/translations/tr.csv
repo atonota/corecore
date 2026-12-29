@@ -2484,3 +2484,8 @@ Another member changed this document after you opened it. Open the latest versio
 Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
 Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
 The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity
+Python tools are closed on this gate.,Python araçları bu kapıda kapalıdır.,platform_core.ai
+SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platform_core.ai
+Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
+The record could not be read.,Kayıt okunamadı.,platform_core.ai
+The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai

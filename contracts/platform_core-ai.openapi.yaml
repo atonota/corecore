@@ -1247,6 +1247,32 @@ x-mcp-oauth:
   sessionCheckResponseLimitBytes: 8192
   humanApprovalGranted: false
 
+# CC-P400: read-only gate to Frappe Assistant Core (docs/decisions/0050-assistant-core-read-gate.md).
+# The tool exists only while the gate is open. It is an app tool, so it is not in `x-mcp-tools`.
+x-assistant-core-gate:
+  upstream: {app: frappe_assistant_core, version: 3.4.1, license: AGPL-3.0,
+    source: 'https://github.com/buildswithpaul/Frappe_Assistant_Core'}
+  siteSetting: assistant_core_read_gate
+  enabledByDefault: false
+  endpoint: /api/method/platform_core.api.ai.mcp
+  tools:
+    - name: plt_fac_get_document
+      class: app
+      annotations: {readOnlyHint: true}
+      upstreamTool: get_document
+      inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
+      outputSchema: {$ref: "#/x-mcp-results/GetDocument"}
+      description: Get one document through Frappe Assistant Core, read only. Fields the user may not read are left out.
+  opensOnlyWhenClosed: [run_python_code, run_database_query, create_document, update_document, delete_document,
+    document_action, run_workflow, send_email]
+  deniedCodes: [python_tool_closed, sql_tool_closed, write_tool_closed, tool_not_allowed, upstream_refused,
+    gate_disabled, not_installed, version_not_pinned, read_tool_missing, unsafe_tools_open]
+  closedUpstreamEntries:
+    description: Frappe Assistant Core's own HTTP entries answer 404 for every user. A signed-in caller's
+      denial is logged with deny_reason assistant_core_endpoint_closed.
+    paths: [/api/method/frappe_assistant_core.*, /copilot, /.well-known/oauth-protected-resource,
+      /.well-known/oauth-authorization-server]
+
 x-mcp-tools:
   - name: plt_search_doctypes
     class: definition

@@ -69,6 +69,8 @@ auth_hooks = [
 	"platform_core.access.service_scope.check_request",
 	# CC-P439: a user without an active membership reaches no Raven entry, with a token too.
 	"platform_core.access.raven_access.guard_request",
+	# CC-P400: Frappe Assistant Core's own HTTP entries stay closed. External apps use the core's MCP endpoint.
+	"platform_core.ai.assistant_core_adapter.guard_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
@@ -129,7 +131,12 @@ before_app_install = [
 ]
 
 # CC-P439: the "Raven User" role gets no Desk access and Raven's own model calls stay off.
-after_app_install = ["platform_core.setup.support.ensure_fields", "platform_core.access.raven_access.apply_settings"]
+# CC-P400: every Frappe Assistant Core tool outside the read gate is switched off.
+after_app_install = [
+	"platform_core.setup.support.ensure_fields",
+	"platform_core.access.raven_access.apply_settings",
+	"platform_core.ai.assistant_core_adapter.apply_settings",
+]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -183,6 +190,7 @@ after_migrate = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
 	"platform_core.access.raven_access.apply_settings",
+	"platform_core.ai.assistant_core_adapter.apply_settings",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -559,6 +567,8 @@ ai_tools = [
 	"platform_core.shell.ai_tools.declare",
 	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
 	"platform_core.shell.public_page_ai_tools.declare",
+	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
+	"platform_core.ai.assistant_core_adapter.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
