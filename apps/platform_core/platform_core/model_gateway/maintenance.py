@@ -146,7 +146,9 @@ def _usage_retention_days():
 		days = int(days)
 	if type(days) is not int or not RETENTION_DAYS <= days <= 36_500:
 		raise frappe.ValidationError(
-			_("The retention period is between {0} and {1} days.").format(RETENTION_DAYS, 36_500)
+			_("The retention period is between {0} and {1} days.", context="platform_core.ai").format(
+				RETENTION_DAYS, 36_500
+			)
 		)
 	return days
 

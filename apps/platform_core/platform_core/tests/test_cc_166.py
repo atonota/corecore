@@ -77,7 +77,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 
 
 def _load():
-	names = ("platform_core.api.collection", "platform_core.subscription")
+	names = ("platform_core.api.collection", "platform_core.subscription", "platform_core.company_rate_limit")
 	if REAL_FRAPPE:
 		return [importlib.import_module(name) for name in names]
 	with patch.dict(sys.modules, _stand_ins()):
@@ -86,7 +86,7 @@ def _load():
 		return [importlib.import_module(name) for name in names]
 
 
-collection_api, subscription = _load()
+collection_api, subscription, company_limit = _load()
 
 
 class Tenant:
@@ -123,6 +123,7 @@ class Tenant:
 		query = SimpleNamespace(doctype=doctype, fields=None, filters=None)
 		with (
 			patch.object(collection_api, "require_session", return_value=self.user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(collection_api, "read_export_query", return_value=query),
 			patch.object(collection_api, "write_export", self.write_export),
 			patch.object(subscription, "frappe", self.frappe),

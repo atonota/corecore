@@ -5,7 +5,8 @@ An upload reserves its size before it writes a byte. The check and the reservati
 step, so two uploads cannot both pass the same remaining space. A failed write releases the
 reserved space. A finished write keeps it as used space.
 
-The default usage store keeps the counter in the site's Redis cache. Tests pass `MemoryUsage`.
+The default usage store keeps the counter in the site database (CC-P179). The site cache keeps
+nothing on disk, so it only speeds up reads. Tests pass `MemoryUsage`.
 """
 
 from __future__ import annotations
@@ -67,8 +68,33 @@ class MemoryUsage:
 			return self._used
 
 
+class DatabaseUsage:
+	"""Usage counter in the site database. It survives a cache restart (CC-P179).
+
+	A reservation locks the counter row until the request ends, so two uploads cannot both pass
+	the same remaining space.
+	"""
+
+	def __init__(self, name: str = "storage", *, counter=None):
+		if counter is None:
+			from platform_core import quota_counter
+
+			counter = quota_counter.site_counter()
+		self._counter = counter
+		self._key = f"platform_core:storage_quota:{name}"
+
+	def reserve(self, size: int, limit: int) -> bool:
+		return self._counter.reserve(self._key, size, limit) is not None
+
+	def release(self, size: int) -> None:
+		self._counter.add(self._key, -size)
+
+	def used(self) -> int:
+		return self._counter.used(self._key)
+
+
 class RedisUsage:
-	"""Usage counter in the site's Redis cache. Every web worker of the site shares it."""
+	"""Usage counter in the site's Redis cache. A cache restart loses it, so it is not the default."""
 
 	def __init__(self, name: str = "storage", *, cache=None):
 		if cache is None:
@@ -101,7 +127,7 @@ class StorageQuota:
 
 	def __init__(self, limit: int, *, usage: Usage | None = None):
 		self.limit = _size(limit)
-		self._usage = usage if usage is not None else RedisUsage()
+		self._usage = usage if usage is not None else DatabaseUsage()
 
 	def used(self) -> int:
 		return self._usage.used()

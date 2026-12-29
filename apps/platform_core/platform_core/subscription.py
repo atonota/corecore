@@ -21,6 +21,9 @@ import frappe
 import requests
 from frappe.rate_limiter import rate_limit
 
+from platform_core import quota_counter
+from platform_core.observability.request_id import outbound_headers
+
 _CENT = Decimal("0.01")
 
 CACHE_SECONDS = 60
@@ -32,6 +35,9 @@ _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
 _APPLIED_EVENT_PREFIX = f"{_CACHE_PREFIX}:applied_event"
 _QUOTA_PREFIX = f"{_CACHE_PREFIX}:quota"
 _QUOTA_EVENT_PREFIX = f"{_CACHE_PREFIX}:quota_event"
+_CORE_MODULE_APPS = frozenset({"frappe", "platform_core"})
+_SHELL_PERMISSION_VERSION_KEY = "platform_core:shell:permission_version"
+_WORKSPACE_SYNC_STATE = threading.local()
 _KEY_PART = re.compile(r"[^\s:]+")
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
@@ -90,9 +96,15 @@ class UsageStore(Protocol):
 
 	def claim_event(self, key: str, *, expires_in_sec: int | None = None) -> bool: ...
 
+	def reserve_count(self, key: str, units: int, limit: int) -> int | None:
+		"""Add `units` while the total stays within `limit`. Return the new total, or None."""
+
 
 class CacheUsageStore:
-	"""Quota counter store backed by the tenant site's cache service."""
+	"""Quota counter store backed by the tenant site's cache service.
+
+	The tenant cache keeps nothing on disk. Production uses `DatabaseUsageStore` (CC-P179).
+	"""
 
 	def __init__(self, cache) -> None:
 		atomic = all(callable(getattr(cache, method, None)) for method in ("get", "incrby", "make_key"))
@@ -127,6 +139,42 @@ class CacheUsageStore:
 			return False
 		self._cache.set_value(key, 1, expires_in_sec=expires_in_sec)
 		return True
+
+	def reserve_count(self, key: str, units: int, limit: int) -> int | None:
+		if self.read_count(key) + units > limit:
+			return None
+		updated = self.add_count(key, units, expires_in_sec=QUOTA_KEY_SECONDS)
+		if updated > limit:
+			self.add_count(key, -units, expires_in_sec=QUOTA_KEY_SECONDS)
+			return None
+		return updated
+
+
+class DatabaseUsageStore:
+	"""Period quota counters kept in the site database (CC-P179).
+
+	A reservation locks the counter row, so two requests cannot both take the last unit. The cache
+	only speeds up reads and is rebuilt from the row after a restart. Rows do not expire, because a
+	period's usage is a billing record. `expires_in_sec` is accepted for the UsageStore contract.
+	"""
+
+	def __init__(self, counter) -> None:
+		methods = ("used", "reserve", "add", "claim")
+		if counter is None or not all(callable(getattr(counter, method, None)) for method in methods):
+			raise MissingServiceError("DatabaseUsageStore needs a durable counter.")
+		self._counter = counter
+
+	def read_count(self, key: str) -> int:
+		return self._counter.used(key)
+
+	def add_count(self, key: str, units: int, *, expires_in_sec: int | None = None) -> int:
+		return self._counter.add(key, units)
+
+	def claim_event(self, key: str, *, expires_in_sec: int | None = None) -> bool:
+		return self._counter.claim(key)
+
+	def reserve_count(self, key: str, units: int, limit: int) -> int | None:
+		return self._counter.reserve(key, units, limit)
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,7 +330,7 @@ def _cache_key(app: str, generation: str) -> str:
 
 
 def subscription_update_hook() -> None:
-	"""Invalidate the site snapshot after a trusted subscription/configuration change.
+	"""Invalidate the site snapshot and refresh module workspace visibility after a plan change.
 
 	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
 	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
@@ -294,7 +342,8 @@ def subscription_update_hook() -> None:
 	events = frappe.conf.get("platform_plan_events") or {}
 	if isinstance(events, dict):
 		for app, event in events.items():
-			apply_plan_event(app, event)
+			_record_plan_event(app, event)
+	_sync_managed_workspaces()
 
 
 def _event_version(event) -> tuple[str, int] | None:
@@ -307,12 +356,7 @@ def _event_version(event) -> tuple[str, int] | None:
 	return plan, version
 
 
-def apply_plan_event(app: str, event) -> bool:
-	"""Apply a trusted Press plan event when its version is newer than the applied one.
-
-	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
-	Trusted server code only. Press is still read again when the snapshot expires.
-	"""
+def _record_plan_event(app: str, event) -> bool:
 	parsed = _event_version(event)
 	if parsed is None or app not in _settings():
 		return False
@@ -323,6 +367,18 @@ def apply_plan_event(app: str, event) -> bool:
 		return False
 	frappe.cache.set_value(key, {"plan": plan, "version": version})
 	frappe.cache.set_value(_cache_key(app, _generation()), (plan, True, False), expires_in_sec=CACHE_SECONDS)
+	return True
+
+
+def apply_plan_event(app: str, event) -> bool:
+	"""Apply a trusted Press plan event when its version is newer than the applied one.
+
+	An older or repeated event changes nothing, so a delayed event cannot roll the plan back.
+	Trusted server code only. Press is still read again when the snapshot expires.
+	"""
+	if not _record_plan_event(app, event):
+		return False
+	_sync_managed_workspaces(app)
 	return True
 
 
@@ -352,6 +408,7 @@ def _press_info(app: str, post_request=None) -> dict | None:
 		response = post_callable(
 			base.rstrip("/") + _PRESS_METHOD,
 			json={"secret_key": secret},
+			headers=outbound_headers(),
 			timeout=3,
 			allow_redirects=False,
 		)
@@ -460,6 +517,7 @@ def renew_subscription(app: str, period_id: str) -> None:
 	if not frappe.has_permission(doctype, ptype="write", print_logs=False):
 		frappe.throw(frappe._("You cannot change this app's records."), frappe.PermissionError)
 	_periods(app, settings).renew(period_id)
+	_sync_managed_workspaces(app)
 
 
 def _assigned_plan(app: str) -> str | None:
@@ -743,11 +801,10 @@ class SubscriptionGate:
 			return float(instant)
 		raise ValueError("The clock must return a finite timestamp or an aware datetime.")
 
-	def decide(self, app: str, feature: str, operation: str) -> dict:
-		return self.decide_with_rules(app, feature, operation)[0]
-
-	def decide_with_rules(self, app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
-		"""Return the decision and the plan rules that produced it (quota checks need the rules)."""
+	def _evaluate_plan(
+		self,
+		app: str,
+	) -> tuple[bool, bool, bool, bool, bool, bool, str | None, dict | None, frozenset[str]]:
 		raw_settings = _settings().get(app)
 		installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
 		managed = isinstance(raw_settings, dict) and installed
@@ -790,12 +847,12 @@ class SubscriptionGate:
 			if has_free_plan:
 				plan = free_plan
 				plan_rules = plans[free_plan]
-				active_features = _feature_codes(plan_rules.get("features"))
+				active_features = _capabilities(plan_rules)
 			elif plan_rules is not None and "paid_features" in plan_rules:
 				raw_paid = plan_rules["paid_features"]
 				if isinstance(raw_paid, (list, tuple)):
 					paid_codes = _feature_codes(raw_paid)
-					active_features = _feature_codes(plan_rules.get("features")) - paid_codes
+					active_features = _capabilities(plan_rules) - paid_codes
 				else:
 					active_features = frozenset()
 				plan = None
@@ -806,7 +863,36 @@ class SubscriptionGate:
 				plan_rules = None
 				subscribed = False
 		else:
-			active_features = _feature_codes(plan_rules.get("features")) if plan_rules else frozenset()
+			active_features = _capabilities(plan_rules) if plan_rules else frozenset()
+
+		return (
+			installed,
+			managed,
+			enabled,
+			subscribed,
+			suspended,
+			trial_ended,
+			plan,
+			plan_rules if isinstance(plan_rules, dict) else None,
+			active_features,
+		)
+
+	def decide(self, app: str, feature: str, operation: str) -> dict:
+		return self.decide_with_rules(app, feature, operation)[0]
+
+	def decide_with_rules(self, app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
+		"""Return the decision and the plan rules that produced it (quota checks need the rules)."""
+		(
+			installed,
+			managed,
+			enabled,
+			subscribed,
+			suspended,
+			trial_ended,
+			plan,
+			plan_rules,
+			active_features,
+		) = self._evaluate_plan(app)
 
 		read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 		# A cached plan cannot grant access after suspension or a rejected subscription key.
@@ -848,8 +934,88 @@ class SubscriptionGate:
 					"read_only": read_only,
 				},
 			},
-			plan_rules if isinstance(plan_rules, dict) else None,
+			plan_rules,
 		)
+
+	def active_capabilities(self, app: str) -> frozenset[str]:
+		"""Return the active, rolled-out capability codes granted to `app` on the current site."""
+		(
+			_installed,
+			_managed,
+			enabled,
+			subscribed,
+			_suspended,
+			_trial_ended,
+			_plan,
+			_plan_rules,
+			active_features,
+		) = self._evaluate_plan(app)
+		if not (enabled and subscribed):
+			return frozenset()
+		return frozenset(code for code in active_features if in_rollout(app, code))
+
+	def workspace_visible(self, app: str, workspace: str | None = None) -> bool:
+		"""Decide on the server whether `app`'s workspace is visible from its plan capabilities."""
+		if not isinstance(app, str) or not app:
+			return False
+		if app in _CORE_MODULE_APPS:
+			return True
+		configured = _settings()
+		if app not in configured:
+			return True
+		raw_settings = configured.get(app)
+		if not isinstance(raw_settings, dict):
+			return False
+		capabilities = self.active_capabilities(app)
+		if not capabilities:
+			return False
+		if workspace is not None and "workspaces" in raw_settings:
+			workspace_rules = raw_settings.get("workspaces")
+			if not isinstance(workspace_rules, Mapping):
+				return False
+			if workspace in workspace_rules:
+				required_code = workspace_rules.get(workspace)
+				return (
+					isinstance(required_code, str)
+					and bool(required_code)
+					and required_code in capabilities
+				)
+		if "workspace_feature" in raw_settings:
+			required_code = raw_settings.get("workspace_feature")
+			return (
+				isinstance(required_code, str)
+				and bool(required_code)
+				and required_code in capabilities
+			)
+		return True
+
+	def module_open(self, app: str, action: str | None = None) -> bool:
+		"""Decide server-side module endpoint entitlement from plan capabilities, independent of UI visibility."""
+		if not isinstance(app, str) or not app:
+			return False
+		if app in _CORE_MODULE_APPS:
+			return True
+		configured = _settings()
+		if app not in configured:
+			return True
+		raw_settings = configured.get(app)
+		if not isinstance(raw_settings, dict):
+			return False
+		capabilities = self.active_capabilities(app)
+		if not capabilities:
+			return False
+		if action is not None and "actions" in raw_settings:
+			action_rules = raw_settings.get("actions")
+			if not isinstance(action_rules, Mapping):
+				return False
+			if action in action_rules:
+				required_code = action_rules.get(action)
+				return (
+					isinstance(required_code, str)
+					and bool(required_code)
+					and required_code in capabilities
+				)
+		return True
 
 	def has_feature(self, app: str, feature: str, *, operation: str = "write") -> bool:
 		return self.decide(app, feature, operation)["allowed"]
@@ -884,6 +1050,7 @@ class QuotaUsageService:
 			callable(getattr(store, "read_count", None))
 			and callable(getattr(store, "add_count", None))
 			and callable(getattr(store, "claim_event", None))
+			and callable(getattr(store, "reserve_count", None))
 		):
 			raise MissingServiceError("QuotaUsageService needs a usage store.")
 		if calendar is not None and not isinstance(calendar, BillingCalendar):
@@ -964,11 +1131,8 @@ class QuotaUsageService:
 		if limit is None:
 			raise frappe.PermissionError(frappe._("The plan quota for this period has been reached."))
 		key = usage_key(site, app, feature, period)
-		if limit == 0 or self._store.read_count(key) + units > limit:
-			raise frappe.PermissionError(frappe._("The plan quota for this period has been reached."))
-		updated = self._store.add_count(key, units, expires_in_sec=QUOTA_KEY_SECONDS)
-		if updated > limit:
-			self._store.add_count(key, -units, expires_in_sec=QUOTA_KEY_SECONDS)
+		updated = None if limit == 0 else self._store.reserve_count(key, units, limit)
+		if updated is None:
 			raise frappe.PermissionError(frappe._("The plan quota for this period has been reached."))
 		return self._build_snapshot(site, app, feature, period, key, updated, True, limit)
 
@@ -1023,8 +1187,8 @@ class QuotaUsageService:
 
 
 def quota_service() -> QuotaUsageService:
-	"""Build the production quota usage service with the system clock and site cache."""
-	return QuotaUsageService(SystemClock(), CacheUsageStore(frappe.cache))
+	"""Build the production quota usage service with the system clock and durable site counters."""
+	return QuotaUsageService(SystemClock(), DatabaseUsageStore(quota_counter.site_counter()))
 
 
 def quota_status(
@@ -1559,24 +1723,28 @@ class InMemoryQuotaUsageStore:
 
 
 class FrappeQuotaUsageStore:
-	"""Site-scoped quota counter backed by Frappe's tenant cache."""
+	"""Site-scoped quota counter kept in the site database (CC-P179).
+
+	The check and the reservation are one step under a row lock. The site cache only speeds up
+	`used` and is rebuilt from the row after a restart.
+	"""
+
+	def __init__(self, counter=None) -> None:
+		if counter is None:
+			counter = quota_counter.site_counter()
+		self._counter = counter
 
 	def _key(self, site: str, app: str, metric: str) -> str:
 		return f"{_CACHE_PREFIX}:quota:{normalize_site_identifier(site)}:{app}:{metric}"
 
 	def reserve(self, *, site: str, app: str, metric: str, limit: int, amount: int = 1) -> int:
-		cache_key = self._key(site, app, metric)
-		stored = frappe.cache.get_value(cache_key, use_local_cache=False)
-		current = stored if type(stored) is int and stored >= 0 else 0
-		if current + amount > limit:
+		updated = self._counter.reserve(self._key(site, app, metric), amount, limit)
+		if updated is None:
 			raise QuotaExceededError(frappe._("Plan quota exceeded for this action."))
-		updated = current + amount
-		frappe.cache.set_value(cache_key, updated)
 		return updated
 
 	def used(self, *, site: str, app: str, metric: str) -> int:
-		stored = frappe.cache.get_value(self._key(site, app, metric), use_local_cache=False)
-		return stored if type(stored) is int and stored >= 0 else 0
+		return self._counter.used(self._key(site, app, metric))
 
 
 class FrappeSubscriptionRuntime:
@@ -1919,12 +2087,282 @@ def _exact_amount(raw, *, allow_zero: bool = False) -> Decimal:
 	return amount.quantize(_CENT)
 
 
+SUBSCRIPTION_REFUND_DOCTYPE = "PLT Subscription Refund"
+
+
+def _clean_subscription_refund_key(raw_key: str | None) -> str | None:
+	if raw_key is None:
+		return None
+	if not isinstance(raw_key, str):
+		raise ValueError("idempotency_key must be non-empty text")
+	cleaned = raw_key.strip()
+	if not cleaned or len(cleaned) > 140:
+		raise ValueError("idempotency_key must be non-empty text")
+	return cleaned
+
+
+def _subscription_refund_row_name(refund_key: str) -> str:
+	return sha256(refund_key.encode("utf-8")).hexdigest()
+
+
+def _read_row_field(container: object, field_name: str) -> object:
+	if isinstance(container, Mapping):
+		return container.get(field_name)
+	return getattr(container, field_name, None)
+
+
+def _is_duplicate_db_error(runtime: object, error: BaseException) -> bool:
+	database = getattr(runtime, "db", None)
+	checker = getattr(database, "is_duplicate_entry", None)
+	if callable(checker) and checker(error):
+		return True
+	duplicate_type = getattr(runtime, "DuplicateEntryError", None)
+	if (
+		isinstance(duplicate_type, type)
+		and issubclass(duplicate_type, BaseException)
+		and isinstance(error, duplicate_type)
+	):
+		return True
+	return error.__class__.__name__ == "DuplicateEntryError"
+
+
+class SubscriptionRefundStore(Protocol):
+	"""Persistence port for subscription payment refunds."""
+
+	def list_amounts(self, payment_number: str) -> Sequence[Decimal]: ...
+
+	def count(self, payment_number: str | None = None) -> int: ...
+
+	def record_refund(
+		self,
+		*,
+		payment_number: str,
+		refund_amount: Decimal,
+		paid_amount: Decimal,
+		idempotency_key: str | None = None,
+	) -> dict[str, str]: ...
+
+
+class InMemorySubscriptionRefundStore:
+	"""In-memory subscription refund store strictly for unit tests."""
+
+	def __init__(self) -> None:
+		self._amounts_by_payment: dict[str, list[Decimal]] = {}
+		self._by_key: dict[str, tuple[str, Decimal, Decimal]] = {}
+		self._lock = threading.RLock()
+
+	def list_amounts(self, payment_number: str) -> Sequence[Decimal]:
+		with self._lock:
+			return tuple(self._amounts_by_payment.get(payment_number, ()))
+
+	def count(self, payment_number: str | None = None) -> int:
+		with self._lock:
+			if payment_number is not None:
+				return len(self._amounts_by_payment.get(payment_number, ()))
+			return sum(len(entries) for entries in self._amounts_by_payment.values())
+
+	def record_refund(
+		self,
+		*,
+		payment_number: str,
+		refund_amount: Decimal,
+		paid_amount: Decimal,
+		idempotency_key: str | None = None,
+	) -> dict[str, str]:
+		cleaned_key = _clean_subscription_refund_key(idempotency_key)
+		with self._lock:
+			if cleaned_key is not None and cleaned_key in self._by_key:
+				stored_payment, stored_amount, stored_remaining = self._by_key[cleaned_key]
+				if stored_payment != payment_number or stored_amount != refund_amount:
+					raise ValueError("this idempotency key was used for another subscription refund")
+				return {
+					"payment_number": payment_number,
+					"refunded": f"{stored_amount:.2f}",
+					"remaining": f"{stored_remaining:.2f}",
+				}
+			left = paid_amount - sum(self._amounts_by_payment.get(payment_number, ()), Decimal("0.00"))
+			if refund_amount > left:
+				raise RefundExceedsRemainingError(
+					f"the refund is larger than the remaining amount {left:.2f}"
+				)
+			remaining_after = left - refund_amount
+			self._amounts_by_payment.setdefault(payment_number, []).append(refund_amount)
+			effective_key = cleaned_key if cleaned_key is not None else uuid4().hex
+			self._by_key[effective_key] = (payment_number, refund_amount, remaining_after)
+			return {
+				"payment_number": payment_number,
+				"refunded": f"{refund_amount:.2f}",
+				"remaining": f"{remaining_after:.2f}",
+			}
+
+
+class DatabaseSubscriptionRefundStore:
+	"""Site-database store writing immutable `PLT Subscription Refund` records."""
+
+	def __init__(self, runtime: object = None) -> None:
+		self._runtime = runtime
+		self._lock = threading.RLock()
+
+	def _active_runtime(self):
+		if self._runtime is not None:
+			active = self._runtime
+		else:
+			import sys
+
+			active = sys.modules.get("frappe", frappe)
+		database = getattr(active, "db", None)
+		if (
+			database is None
+			or not callable(getattr(database, "get_value", None))
+			or not callable(getattr(database, "get_all", None))
+			or not callable(getattr(active, "get_doc", None))
+		):
+			raise RuntimeError(
+				"DatabaseSubscriptionRefundStore requires an active Frappe site database."
+			)
+		return active
+
+	@staticmethod
+	def _commit_if_active(active: object) -> None:
+		flags = getattr(active, "flags", None)
+		if any(getattr(flags, flag, False) for flag in _MAINTENANCE_FLAGS):
+			return
+		commit_fn = getattr(getattr(active, "db", None), "commit", None)
+		if callable(commit_fn):
+			commit_fn()
+
+	def list_amounts(self, payment_number: str) -> Sequence[Decimal]:
+		active = self._active_runtime()
+		rows = active.db.get_all(
+			SUBSCRIPTION_REFUND_DOCTYPE,
+			filters={"payment_number": payment_number},
+			fields=["refund_amount"],
+			order_by="creation asc",
+		)
+		return tuple(
+			_exact_amount(str(_read_row_field(row, "refund_amount")))
+			for row in rows
+			if _read_row_field(row, "refund_amount") is not None
+		)
+
+	def count(self, payment_number: str | None = None) -> int:
+		active = self._active_runtime()
+		query_filters = {"payment_number": payment_number} if payment_number is not None else None
+		return int(active.db.count(SUBSCRIPTION_REFUND_DOCTYPE, query_filters))
+
+	def _find_by_key(self, active: object, cleaned_key: str) -> tuple[str, Decimal, Decimal] | None:
+		stored_row = active.db.get_value(
+			SUBSCRIPTION_REFUND_DOCTYPE,
+			_subscription_refund_row_name(cleaned_key),
+			["payment_number", "refund_amount", "remaining_amount"],
+			as_dict=True,
+		)
+		if not stored_row:
+			return None
+		stored_payment = str(_read_row_field(stored_row, "payment_number") or "")
+		stored_amount = _exact_amount(str(_read_row_field(stored_row, "refund_amount")))
+		stored_remaining = _exact_amount(
+			str(_read_row_field(stored_row, "remaining_amount")),
+			allow_zero=True,
+		)
+		return stored_payment, stored_amount, stored_remaining
+
+	def record_refund(
+		self,
+		*,
+		payment_number: str,
+		refund_amount: Decimal,
+		paid_amount: Decimal,
+		idempotency_key: str | None = None,
+	) -> dict[str, str]:
+		cleaned_key = _clean_subscription_refund_key(idempotency_key)
+		with self._lock:
+			active = self._active_runtime()
+			if cleaned_key is not None:
+				existing = self._find_by_key(active, cleaned_key)
+				if existing is not None:
+					stored_payment, stored_amount, stored_remaining = existing
+					if stored_payment != payment_number or stored_amount != refund_amount:
+						raise ValueError("this idempotency key was used for another subscription refund")
+					return {
+						"payment_number": payment_number,
+						"refunded": f"{stored_amount:.2f}",
+						"remaining": f"{stored_remaining:.2f}",
+					}
+			try:
+				locked_rows = active.db.get_all(
+					SUBSCRIPTION_REFUND_DOCTYPE,
+					filters={"payment_number": payment_number},
+					fields=["refund_amount"],
+					order_by="creation asc",
+					for_update=True,
+				)
+			except TypeError:
+				locked_rows = active.db.get_all(
+					SUBSCRIPTION_REFUND_DOCTYPE,
+					filters={"payment_number": payment_number},
+					fields=["refund_amount"],
+					order_by="creation asc",
+				)
+			already_refunded = sum(
+				(
+					_exact_amount(str(_read_row_field(row, "refund_amount")))
+					for row in locked_rows
+					if _read_row_field(row, "refund_amount") is not None
+				),
+				Decimal("0.00"),
+			)
+			left = paid_amount - already_refunded
+			if refund_amount > left:
+				raise RefundExceedsRemainingError(
+					f"the refund is larger than the remaining amount {left:.2f}"
+				)
+			remaining_after = left - refund_amount
+			effective_key = cleaned_key if cleaned_key is not None else uuid4().hex
+			row_name = _subscription_refund_row_name(effective_key)
+			document = active.get_doc(
+				{
+					"doctype": SUBSCRIPTION_REFUND_DOCTYPE,
+					"name": row_name,
+					"refund_key": effective_key,
+					"payment_number": payment_number,
+					"refund_amount": f"{refund_amount:.2f}",
+					"remaining_amount": f"{remaining_after:.2f}",
+				}
+			)
+			try:
+				document.db_insert()
+			except Exception as error:
+				if cleaned_key is None or not _is_duplicate_db_error(active, error):
+					raise
+				winner = self._find_by_key(active, cleaned_key)
+				if winner is None:
+					raise
+				stored_payment, stored_amount, stored_remaining = winner
+				if stored_payment != payment_number or stored_amount != refund_amount:
+					raise ValueError(
+						"this idempotency key was used for another subscription refund"
+					) from None
+				return {
+					"payment_number": payment_number,
+					"refunded": f"{stored_amount:.2f}",
+					"remaining": f"{stored_remaining:.2f}",
+				}
+			self._commit_if_active(active)
+			return {
+				"payment_number": payment_number,
+				"refunded": f"{refund_amount:.2f}",
+				"remaining": f"{remaining_after:.2f}",
+			}
+
+
 class SubscriptionRefunds:
-	"""Refunds of subscription payments, each bound to its original payment number (CC-171).
+	"""Refunds of subscription payments, each bound to its original payment number (CC-171, CC-P175).
 
 	`payments` maps an original payment number to its paid amount. The caller loads it from
-	the trusted payment source, for example the Press payment record. `refunds` keeps the
-	refunded amounts by payment number; it defaults to an in-memory book for one process.
+	the trusted payment source, for example the Press payment record. `store` persists the
+	refunded amounts by payment number in the site database (`PLT Subscription Refund`) by
+	default; pass `InMemorySubscriptionRefundStore` only in unit tests.
 	The book only tracks what is left to refund. Sales and accounting entries stay with the
 	accounting add-on. A refund never takes the remaining amount below zero.
 	"""
@@ -1932,14 +2370,29 @@ class SubscriptionRefunds:
 	def __init__(
 		self,
 		payments: Mapping[str, object],
-		refunds: dict[str, list[Decimal]] | None = None,
+		store: SubscriptionRefundStore | None = None,
 	) -> None:
+		if store is not None and not all(
+			callable(getattr(store, method_name, None))
+			for method_name in ("list_amounts", "count", "record_refund")
+		):
+			raise TypeError("SubscriptionRefunds requires a valid SubscriptionRefundStore.")
 		self._paid = {
 			str(number): _exact_amount(amount, allow_zero=True) for number, amount in payments.items()
 		}
-		self._refunds = refunds if refunds is not None else {}
+		self._store: SubscriptionRefundStore = (
+			DatabaseSubscriptionRefundStore() if store is None else store
+		)
 		# The remaining check and the write are one step inside this process.
 		self._lock = threading.RLock()
+
+	def __len__(self) -> int:
+		return self._store.count()
+
+	def count(self, payment_number: str | None = None) -> int:
+		if payment_number is not None:
+			self._paid_amount(payment_number)
+		return self._store.count(payment_number)
 
 	def _paid_amount(self, payment_number: str) -> Decimal:
 		paid = self._paid.get(payment_number) if isinstance(payment_number, str) else None
@@ -1951,23 +2404,25 @@ class SubscriptionRefunds:
 		"""Original amount minus every recorded refund of that payment."""
 		paid = self._paid_amount(payment_number)
 		with self._lock:
-			return paid - sum(self._refunds.get(payment_number, ()), Decimal("0.00"))
+			return paid - sum(self._store.list_amounts(payment_number), Decimal("0.00"))
 
-	def refund(self, payment_number: str, amount) -> dict[str, str]:
+	def refund(
+		self,
+		payment_number: str,
+		amount,
+		*,
+		idempotency_key: str | None = None,
+	) -> dict[str, str]:
 		"""Record a refund on its original payment and return the exact remaining amount."""
 		refund_amount = _exact_amount(amount)
+		paid = self._paid_amount(payment_number)
 		with self._lock:
-			left = self.remaining(payment_number)
-			if refund_amount > left:
-				raise RefundExceedsRemainingError(
-					f"the refund is larger than the remaining amount {left:.2f}"
-				)
-			self._refunds.setdefault(payment_number, []).append(refund_amount)
-			return {
-				"payment_number": payment_number,
-				"refunded": f"{refund_amount:.2f}",
-				"remaining": f"{left - refund_amount:.2f}",
-			}
+			return self._store.record_refund(
+				payment_number=payment_number,
+				refund_amount=refund_amount,
+				paid_amount=paid,
+				idempotency_key=idempotency_key,
+			)
 
 
 def membership_limit() -> int | None:
@@ -2139,7 +2594,7 @@ class PaymentNoticeInbox:
 
 
 def apply_subscription_event(event: SubscriptionEvent) -> None:
-	"""Drop the cached plan snapshot, so the next decision reads the plan Press confirmed."""
+	"""Drop the cached plan snapshot and synchronize module workspace visibility."""
 	subscription_update_hook()
 
 
@@ -2151,3 +2606,250 @@ def payment_notice(app=None, plan=None, enabled=None) -> dict:
 	inbox = PaymentNoticeInbox(PressNoticeVerifier(), apply_subscription_event)
 	inbox.receive(app, plan, enabled)
 	return {"accepted": True}
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspaceRecord:
+	"""One shared workspace belonging to an installed module on the active site."""
+
+	name: str
+	module: str
+	app: str
+	standard: bool
+	visible: bool
+
+
+class WorkspaceVisibilityStore(Protocol):
+	"""Persistence port reading and updating module workspace visibility on the current site."""
+
+	def list_workspaces(self, app: str) -> Sequence[WorkspaceRecord]: ...
+
+	def set_visibility(self, workspace: WorkspaceRecord, *, visible: bool) -> bool: ...
+
+	def invalidate_navigation(self) -> None: ...
+
+
+def _to_flag(raw_flag: object) -> bool:
+	if isinstance(raw_flag, bool):
+		return raw_flag
+	if isinstance(raw_flag, (int, float)):
+		return bool(int(raw_flag))
+	if isinstance(raw_flag, str) and raw_flag.strip().isdigit():
+		return bool(int(raw_flag.strip()))
+	return bool(raw_flag)
+
+
+class FrappeWorkspaceVisibilityStore:
+	"""Reads and updates site-local module workspace visibility through Frappe's workspace layer."""
+
+	def __init__(self, runtime: object = None) -> None:
+		self._runtime = runtime
+
+	def _active_runtime(self):
+		return frappe if self._runtime is None else self._runtime
+
+	@staticmethod
+	def _custom_workspace_tools(active: object):
+		if getattr(active, "__file__", None) is None:
+			return None, None
+		try:
+			from frappe.desk.doctype.custom_workspace.custom_workspace import (
+				get_customization,
+				upsert_property_customization,
+			)
+		except ImportError:
+			return None, None
+		return get_customization, upsert_property_customization
+
+	@staticmethod
+	def _layer_visibility(active: object, workspace_name: str, get_customization) -> str | None:
+		if callable(get_customization):
+			customization = get_customization(workspace_name)
+			if customization is not None:
+				raw_vis = _read_row_field(customization, "visibility")
+				return raw_vis if isinstance(raw_vis, str) else None
+			return None
+		database = getattr(active, "db", None)
+		reader = getattr(database, "get_value", None)
+		if callable(reader):
+			stored_vis = reader("Custom Workspace", workspace_name, "visibility")
+			return stored_vis if isinstance(stored_vis, str) else None
+		return None
+
+	def list_workspaces(self, app: str) -> Sequence[WorkspaceRecord]:
+		if not isinstance(app, str) or not app or app in _CORE_MODULE_APPS:
+			return ()
+		active = self._active_runtime()
+		query_all = getattr(active, "get_all", None)
+		if not callable(query_all):
+			return ()
+		# list-limit: the module definitions of one installed application, fixed by its code.
+		defined_modules = set(query_all("Module Def", filters={"app_name": app}, pluck="name") or ())
+		if not defined_modules:
+			return ()
+		# list-limit: the shared workspaces of one installed application on this site.
+		pages = query_all(
+			"Workspace",
+			filters={"public": 1, "module": ["in", sorted(defined_modules)]},
+			fields=["name", "module", "is_hidden", "standard", "public"],
+		)
+		get_customization, _unused_upsert = self._custom_workspace_tools(active)
+		records: list[WorkspaceRecord] = []
+		for page in pages or ():
+			page_name = _read_row_field(page, "name")
+			module_name = _read_row_field(page, "module")
+			if not isinstance(page_name, str) or not page_name or not isinstance(module_name, str):
+				continue
+			is_standard = _to_flag(_read_row_field(page, "standard"))
+			base_hidden = _to_flag(_read_row_field(page, "is_hidden"))
+			currently_visible = not base_hidden
+			if is_standard:
+				layer_vis = self._layer_visibility(active, page_name, get_customization)
+				if layer_vis == "Hidden":
+					currently_visible = False
+				elif layer_vis == "Visible":
+					currently_visible = True
+			records.append(
+				WorkspaceRecord(
+					name=page_name,
+					module=module_name,
+					app=app,
+					standard=is_standard,
+					visible=currently_visible,
+				)
+			)
+		return tuple(records)
+
+	def set_visibility(self, workspace: WorkspaceRecord, *, visible: bool) -> bool:
+		if workspace.visible == visible:
+			return False
+		active = self._active_runtime()
+		target_visibility = "Visible" if visible else "Hidden"
+		_unused_get, upsert_customization = self._custom_workspace_tools(active)
+		if workspace.standard:
+			if callable(upsert_customization):
+				upsert_customization(workspace.name, visibility=target_visibility)
+				return True
+			database = getattr(active, "db", None)
+			setter = getattr(database, "set_value", None)
+			if callable(setter):
+				setter("Custom Workspace", workspace.name, "visibility", target_visibility)
+				return True
+			return False
+		database = getattr(active, "db", None)
+		setter = getattr(database, "set_value", None)
+		if not callable(setter):
+			return False
+		setter("Workspace", workspace.name, "is_hidden", 0 if visible else 1, update_modified=False)
+		cache_service = getattr(active, "cache", None)
+		delete_key = getattr(cache_service, "delete_key", None)
+		if callable(delete_key):
+			delete_key("bootinfo")
+		return True
+
+	def invalidate_navigation(self) -> None:
+		active = self._active_runtime()
+		cache_service = getattr(active, "cache", None)
+		setter = getattr(cache_service, "set_value", None)
+		if callable(setter):
+			setter(_SHELL_PERMISSION_VERSION_KEY, uuid4().hex)
+		local_ctx = getattr(active, "local", None)
+		local_flags = getattr(local_ctx, "flags", None)
+		if isinstance(local_flags, dict):
+			local_flags.pop("platform_core_site_cache_changed", None)
+		req_cache = getattr(local_ctx, "request_cache", None)
+		if isinstance(req_cache, dict):
+			req_cache.pop("get_workspaces", None)
+
+
+class ModuleWorkspaceVisibilityService:
+	"""Synchronize site-local module workspace visibility from plan capabilities (CC-P253)."""
+
+	def __init__(
+		self,
+		gate: SubscriptionGate,
+		store: WorkspaceVisibilityStore,
+	) -> None:
+		if gate is None or not callable(getattr(gate, "workspace_visible", None)):
+			raise MissingServiceError(
+				"ModuleWorkspaceVisibilityService needs a SubscriptionGate with workspace_visible()."
+			)
+		if store is None or not (
+			callable(getattr(store, "list_workspaces", None))
+			and callable(getattr(store, "set_visibility", None))
+			and callable(getattr(store, "invalidate_navigation", None))
+		):
+			raise MissingServiceError(
+				"ModuleWorkspaceVisibilityService needs a WorkspaceVisibilityStore."
+			)
+		self._gate = gate
+		self._store = store
+
+	def sync_app(self, app: str) -> dict[str, bool]:
+		"""Apply plan-capability visibility to every shared workspace of `app` on this site."""
+		if not isinstance(app, str) or app not in _settings():
+			return {}
+		workspaces = self._store.list_workspaces(app)
+		if not workspaces:
+			return {}
+		decisions: dict[str, bool] = {}
+		changed = False
+		for workspace in workspaces:
+			visible = bool(self._gate.workspace_visible(app, workspace.name))
+			decisions[workspace.name] = visible
+			if self._store.set_visibility(workspace, visible=visible):
+				changed = True
+		if changed:
+			self._store.invalidate_navigation()
+		return decisions
+
+	def sync_all(self) -> dict[str, dict[str, bool]]:
+		"""Synchronize workspace visibility for every subscription-managed app on this site."""
+		outcomes: dict[str, dict[str, bool]] = {}
+		for app in tuple(_settings()):
+			app_decisions = self.sync_app(app)
+			if app_decisions:
+				outcomes[app] = app_decisions
+		return outcomes
+
+
+def workspace_visibility_service() -> ModuleWorkspaceVisibilityService:
+	"""Build the production workspace visibility service with the subscription gate and site store."""
+	return ModuleWorkspaceVisibilityService(
+		subscription_gate(),
+		FrappeWorkspaceVisibilityStore(),
+	)
+
+
+def _sync_managed_workspaces(app: str | None = None) -> dict[str, dict[str, bool]]:
+	if getattr(_WORKSPACE_SYNC_STATE, "active", False):
+		return {}
+	_WORKSPACE_SYNC_STATE.active = True
+	try:
+		service = workspace_visibility_service()
+		if app is not None:
+			decisions = service.sync_app(app)
+			return {app: decisions} if decisions else {}
+		return service.sync_all()
+	finally:
+		_WORKSPACE_SYNC_STATE.active = False
+
+
+def sync_module_workspaces(app: str | None = None) -> dict[str, dict[str, bool]]:
+	"""Synchronize module workspace visibility on the current site from plan capabilities."""
+	return _sync_managed_workspaces(app)
+
+
+def managed_subscription_apps() -> frozenset[str]:
+	"""Return application names configured under `platform_subscriptions` on the current site."""
+	return frozenset(app for app in _settings() if isinstance(app, str) and app not in _CORE_MODULE_APPS)
+
+
+def module_workspace_visible(app: str, workspace: str | None = None) -> bool:
+	"""Return whether `app`'s workspace is visible on the current site under its active plan."""
+	return subscription_gate().workspace_visible(app, workspace)
+
+
+def module_endpoints_open(app: str, action: str | None = None) -> bool:
+	"""Return whether `app`'s endpoints are authorized under its active plan, independent of UI visibility."""
+	return subscription_gate().module_open(app, action)

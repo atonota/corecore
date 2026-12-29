@@ -2,10 +2,21 @@
 # Back up one environment from its running release and print the backup folder.
 # Usage: backup <env> <release folder>
 # Holds: every tenant site (database and files), the Keycloak database, the identity-sync database.
+# The append-only account deletion ledger is never placed in the dated backup folder. When offsite
+# storage is configured, it is encrypted with GnuPG (ATONOTA_IDENTITY_BACKUP_RECIPIENT) and copied
+# to a separate offsite folder ($ATONOTA_OFFSITE_REMOTE/<env>/deletion-ledger) (CC-P187).
+# When Press runs (press_data in common.sh) it also holds the Press site database and the Press
+# Agent job database (CC-P176). Both are encrypted with GnuPG, each with a digest file beside it.
+# Their settings are in $ATONOTA_ETC/<env>/press-backup.env.
 # Needs running: tenant-web and keycloak-db. identity-sync may be stopped (remote/apply stops it first).
 # A tenantless release (common.sh) has no tenant site here: Press backs the site up. The backup
 # then holds only the Keycloak database and the identity-sync database.
 # With ATONOTA_REQUIRE_OFFSITE_BACKUP=1 the copy to the offsite store must succeed too.
+# The two identity files go into the backup encrypted for ATONOTA_IDENTITY_BACKUP_RECIPIENT
+# (CC-P182): keycloak.dump.gpg and identity-sync.sqlite3.gpg. The data flows straight into gpg,
+# so no plain copy is written to the disk. With an offsite copy the recipient is required; without
+# it the backup stops before it reads any data. Without an offsite copy and without a recipient the
+# two files stay plain, on this server only.
 # This script runs only when a person or a deployment starts it. It is not scheduled.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,9 +27,75 @@ env="${1:?usage: backup <env> <release folder>}"
 folder="${2:?usage: backup <env> <release folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
+umask 077
+# The offsite settings come first: they name the key of the identity files.
+offsite=0
+if [[ -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
+    load_host_env "$ATONOTA_ETC/$env/offsite.env"
+    offsite=1
+elif [[ "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 ]]; then
+    fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
+fi
+recipient="${ATONOTA_IDENTITY_BACKUP_RECIPIENT:-}"
+if [[ "$offsite" == 1 && -z "$recipient" ]]; then
+    fail "$env copies its backup offsite, but ATONOTA_IDENTITY_BACKUP_RECIPIENT is missing in $ATONOTA_ETC/$env/offsite.env"
+fi
+if [[ -n "$recipient" ]]; then
+    [[ "$recipient" =~ ^[A-Fa-f0-9]{40}$ ]] || fail "ATONOTA_IDENTITY_BACKUP_RECIPIENT is not a full GPG fingerprint"
+fi
+
+# identity_file <name>: write standard input as <name>.gpg, encrypted for the recipient, or as
+# <name> when no recipient is set. gpg reads the plain data from the pipe and writes only ciphertext.
+identity_file() {
+    if [[ -n "$recipient" ]]; then
+        gpg --batch --yes --trust-model always --recipient "$recipient" --output "$out/$1.gpg" --encrypt
+    else
+        cat >"$out/$1"
+    fi
+}
+
+press=0
+if press_data "$folder"; then
+    press=1
+    load_press_backup_settings
+fi
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+since="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
 out="$ATONOTA_ROOT/$env/backups/$stamp"
 install -d -m 0700 "$out"
+
+# Encrypt standard input for the Press backup key into the file $1.
+encrypt_to() {
+    gpg --batch --yes --no-tty --trust-model always --recipient "$ATONOTA_PRESS_BACKUP_RECIPIENT" \
+        --output "$1" --encrypt
+}
+
+# backup_press <release folder> <backup folder>: the two Press dumps and their digest files.
+# A plain copy never lands in the backup folder: the dumps go straight into GnuPG.
+backup_press() {
+    local folder="$1" out="$2" db plain
+    db="$(press_db_name "$folder")"
+    # One transaction gives one consistent view of the InnoDB tables, without a lock.
+    press_sql "$folder" mariadb-dump --single-transaction --quick --routines --triggers \
+        --default-character-set=utf8mb4 "$db" | encrypt_to "$out/press-db.sql.gpg"
+    # Agent keeps its jobs in SQLite. The backup interface of SQLite copies a consistent state,
+    # even while Agent writes. The copy lives in a private folder until it is encrypted.
+    plain="$(mktemp -d)"
+    python3 -I -c 'import pathlib, sqlite3, sys
+source = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
+copy = sqlite3.connect(sys.argv[2])
+source.backup(copy)
+copy.close()
+source.close()' "$ATONOTA_PRESS_AGENT_DB" "$plain/agent.sqlite3" ||
+        { rm -rf -- "$plain"; fail "the Press Agent database $ATONOTA_PRESS_AGENT_DB could not be read"; }
+    encrypt_to "$out/press-agent.sqlite3.gpg" <"$plain/agent.sqlite3" || { rm -rf -- "$plain"; exit 1; }
+    rm -rf -- "$plain"
+    local name
+    for name in "${PRESS_DUMPS[@]}"; do
+        (cd "$out" && sha256sum -- "$name" >"$name.sha256")
+    done
+}
+
 {
     sites="$ATONOTA_TENANT_SITES"
     if tenantless "$folder"; then
@@ -34,7 +111,7 @@ install -d -m 0700 "$out"
         stack "$folder" exec -T --user frappe tenant-web tar -C "$inside" -cf - . | tar -xf - -C "$out/tenant/$site"
         stack "$folder" exec -T --user frappe tenant-web rm -rf "$inside"
     done
-    stack "$folder" exec -T keycloak-db pg_dump --username keycloak --format custom keycloak >"$out/keycloak.dump"
+    stack "$folder" exec -T keycloak-db pg_dump --username keycloak --format custom keycloak | identity_file keycloak.dump
     # A one-off container reads the identity-sync volume, so the service itself can stay stopped.
     stack "$folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
 import sqlite3, sys
@@ -43,17 +120,70 @@ copy = sqlite3.connect("/tmp/backup.sqlite3")
 source.backup(copy)
 copy.close()
 with open("/tmp/backup.sqlite3", "rb") as data:
-    sys.stdout.buffer.write(data.read())' >"$out/identity-sync.sqlite3"
+    sys.stdout.buffer.write(data.read())' | identity_file identity-sync.sqlite3
+    if [[ "$press" == 1 ]]; then
+        backup_press "$folder" "$out"
+    fi
     json_field "$folder/release.json" release_id >"$out/release-id"
+    printf '%s\n' "$since" >"$out/created-at"
     (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum >"$out.sums" && mv "$out.sums" SHA256SUMS)
 } >&2
 
+# backup_deletion_ledger <env> <release folder> <stamp>: encrypt and copy the deletion ledger to
+# its own offsite folder, outside the dated backup folder.
+backup_deletion_ledger() {
+    local target_env="$1" release_folder="$2" snapshot_stamp="$3" work cipher remote_folder
+    work="$(mktemp -d)"
+    chmod 0700 "$work"
+    stack "$release_folder" run --rm --no-deps -T --entrypoint python identity-sync -c '
+import fcntl, os, sys
+from identity_sync.deletion_ledger import default_ledger_path
+path = os.environ.get("IDENTITY_SYNC_DELETION_LEDGER", "").strip() or default_ledger_path(os.environ.get("IDENTITY_SYNC_DB", "/data/identity_sync.sqlite3"))
+if os.path.isfile(path):
+    lock = os.open(path + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        with open(path, "rb") as stream:
+            sys.stdout.buffer.write(stream.read())
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        os.close(lock)' >"$work/plain.jsonl" ||
+        { rm -rf -- "$work"; fail "the account deletion ledger could not be read"; }
+    if [[ -z "${ATONOTA_IDENTITY_BACKUP_RECIPIENT:-}" ]]; then
+        if [[ -s "$work/plain.jsonl" ]]; then
+            rm -rf -- "$work"
+            fail "$ATONOTA_ETC/$target_env/offsite.env: ATONOTA_IDENTITY_BACKUP_RECIPIENT is required for the offsite deletion ledger"
+        fi
+        rm -rf -- "$work"
+        return 0
+    fi
+    [[ "$ATONOTA_IDENTITY_BACKUP_RECIPIENT" =~ ^[A-Fa-f0-9]{40}$ ]] || {
+        rm -rf -- "$work"
+        fail "$ATONOTA_ETC/$target_env/offsite.env: ATONOTA_IDENTITY_BACKUP_RECIPIENT is not a 40 character GPG fingerprint"
+    }
+    install -d -m 0700 "$work/stage"
+    cipher="$snapshot_stamp-deletion-ledger.jsonl.gpg"
+    gpg --batch --yes --no-tty --trust-model always --recipient "$ATONOTA_IDENTITY_BACKUP_RECIPIENT" \
+        --output "$work/stage/$cipher" --encrypt <"$work/plain.jsonl" || { rm -rf -- "$work"; exit 1; }
+    (cd "$work/stage" && sha256sum -- "$cipher" >"$cipher.sha256") || { rm -rf -- "$work"; exit 1; }
+    remote_folder="${ATONOTA_OFFSITE_REMOTE%/}/$target_env/deletion-ledger"
+    rclone copy --immutable "$work/stage" "$remote_folder" >&2 || { rm -rf -- "$work"; exit 1; }
+    rclone check --one-way "$work/stage" "$remote_folder" >&2 || { rm -rf -- "$work"; exit 1; }
+    rm -rf -- "$work"
+}
+
 # Offsite copy: rclone remote from $ATONOTA_ETC/<env>/offsite.env (Hetzner Object Storage).
-if [[ -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
-    load_host_env "$ATONOTA_ETC/$env/offsite.env"
+offsite_checked=0
+if [[ "$offsite" == 1 ]]; then
     rclone copy --immutable "$out" "${ATONOTA_OFFSITE_REMOTE:?}/$env/$stamp" >&2
     rclone check "$out" "$ATONOTA_OFFSITE_REMOTE/$env/$stamp" >&2
-elif [[ "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 ]]; then
-    fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
+    backup_deletion_ledger "$env" "$folder" "$stamp"
+    offsite_checked=1
+fi
+if [[ -n "${ATONOTA_TEXTFILE_COLLECTOR_DIR:-}" ]]; then
+    write_backup_metric backup "$env"
+    if [[ "$offsite_checked" == 1 ]]; then
+        write_backup_metric offsite_backup "$env"
+    fi
 fi
 printf '%s\n' "$out"

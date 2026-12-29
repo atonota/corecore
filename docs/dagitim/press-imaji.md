@@ -141,7 +141,7 @@ Bu servislerin hepsi `press` profilindedir. `remote/apply` betiği profili iki k
 1. Sürüm paketinde Press imajı vardır. `build-release` imajı her pakete koyar.
 2. Ortam dosyasında `ATONOTA_PRESS_ENABLED=1` yazılıdır.
 
-Anahtar bütün ortamlarda bugün 0'dır. Press sitesi açılmadan profil açılırsa `press-web` sağlıklı olmaz. O zaman dağıtım düşer. rc ve prod'da anahtar 1 olamaz. `release.py` bunu Jenkins tarafında reddeder. Sunucudaki `remote/apply` de reddeder. Biri `apply` betiğini sunucuda elle çalıştırsa da kural geçerlidir. Nedeni şudur: dağıtım betikleri Press sitesini henüz yedeklemez (E-2).
+Anahtar bütün ortamlarda bugün 0'dır. Press sitesi açılmadan profil açılırsa `press-web` sağlıklı olmaz. O zaman dağıtım düşer. rc ve prod'da anahtar 1 olamaz. `release.py` bunu Jenkins tarafında reddeder. Sunucudaki `remote/apply` de reddeder. Biri `apply` betiğini sunucuda elle çalıştırsa da kural geçerlidir. Dağıtım betikleri artık Press sitesini yedekler, geri yükler ve migrate eder (CC-P176, CC-P181). rc ve prod kararını proje sahibi ve DevOps sorumlusu verir (E-2).
 
 Sağlık denetimi aynı kuralı kullanır. Anahtar 0 ise Press denetimi `not_run` yazar.
 

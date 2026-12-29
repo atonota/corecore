@@ -27,6 +27,8 @@ python3.14 -B -m unittest discover -s dev/press
 docker --context "$press_context" cp "$repo_app/press_tr/." "$container:$container_app/press_tr/"
 docker --context "$press_context" cp "$repo_app/tests/." "$container:$container_app/tests/"
 docker --context "$press_context" cp contracts/press_tr.openapi.yaml "$container:$container_app/tests/"
+# CC-P184 reads Press with the identity-sync client and compares with its reconcile code.
+docker --context "$press_context" cp identity/identity_sync/identity_sync "$container:$container_app/tests/"
 docker --context "$press_context" exec -i -e PRESS_TEST_PORT -e PRESS_TEST_PANEL_URL \
     -e PRESS_TEST_MEASURE_ANONYMIZATION "$container" bash -s <<'BENCH'
 set -eu
@@ -58,6 +60,10 @@ if not frappe.db.exists("User", email):
 assert frappe.db.get_value("User", email, "user_type") == "System User"
 # The run copies app files without a migrate. The trial request table is new (G-79).
 frappe.reload_doc("press_identity", "doctype", "ptr_trial_signup", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_bank_transfer", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_iyzico_payment_record", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_iyzico_refund", force=True)
+frappe.reload_doc("press_billing", "doctype", "ptr_withholding_certificate", force=True)
 frappe.db.commit()
 PY
 

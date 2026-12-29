@@ -12,22 +12,33 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_system_timezone
 
-from platform_core import market_gate
+from platform_core import locale_chain, market_gate
 from platform_core.shell import session_locale
 from platform_core.shell.bootstrap import _bootstrap_cache_key, compact_bootstrap, get_bootstrap
 from platform_core.shell.cache import bump_permission_version
 from platform_core.tests.test_shell_contract import SCHEMA_FILE, matches
 
 LOCALE_FIELDS = {
+	"formatting_preferences",
+	"content_language",
+	"jurisdiction",
 	"language_tag",
 	"language",
 	"region",
 	"time_zone",
 	"transaction_currency",
+	"display_currency",
+	"settlement_currency",
+	"reporting_currency",
 	"billing_country",
 	"measurement_system",
+	"text_direction",
+	"trend_colors",
+	"density_hint",
 	"selected_market",
 	"open_markets",
+	"fallback_chain",
+	"formats",
 }
 
 
@@ -39,9 +50,24 @@ class TestSessionLocale(IntegrationTestCase):
 		self.keep_user_value("language")
 		self.keep_user_value("time_zone")
 		self.keep_tenant_language()
-		for key in ("market", "measurement_system"):
+		for key in (
+			"market",
+			"country",
+			"measurement_system",
+			"density_hint",
+			"formatting_preferences",
+			"content_language",
+			"jurisdiction",
+		):
 			self.keep_default(key, self.user)
-		for key in ("market", "transaction_currency", "billing_country"):
+		for key in (
+			"market",
+			"transaction_currency",
+			"display_currency",
+			"settlement_currency",
+			"reporting_currency",
+			"billing_country",
+		):
 			self.keep_default(key, "__default")
 		bump_permission_version()
 
@@ -80,12 +106,18 @@ class TestSessionLocale(IntegrationTestCase):
 	def test_user_setting_comes_before_tenant_setting(self):
 		self.set_languages(None, "tr")
 		self.assertEqual(self.locale()["language_tag"], "tr")
+		self.set_languages("en-US", "tr")
+		self.assertEqual(self.locale()["language_tag"], "en-US")
+
+	def test_closed_user_language_gives_the_company_language_then_en_gb(self):
 		self.set_languages("de-DE", "tr")
-		self.assertEqual(self.locale()["language_tag"], "de-DE")
+		self.assertEqual(self.locale()["language_tag"], "tr")
+		self.set_languages("de-DE", None)
+		self.assertEqual(self.locale()["language_tag"], "en-GB")
 
 	def test_each_locale_value_is_a_separate_field(self):
-		# German interface, Turkish billing address and euro prices in the same session.
-		self.set_languages("de-DE", None)
+		# American English interface, Turkish billing address and euro prices in the same session.
+		self.set_languages("en-US", None)
 		frappe.db.set_value("User", self.user, "time_zone", "Europe/Istanbul")
 		frappe.db.set_default("billing_country", "TR")
 		frappe.db.set_default("transaction_currency", "EUR")
@@ -95,15 +127,35 @@ class TestSessionLocale(IntegrationTestCase):
 		self.assertEqual(
 			locale,
 			{
-				"language_tag": "de-DE",
-				"language": "de",
-				"region": "DE",
+				"language_tag": "en-US",
+				"language": "en",
+				"formatting_preferences": {},
+				"content_language": "en",
+				"jurisdiction": None,
+				"region": "US",
 				"time_zone": "Europe/Istanbul",
 				"transaction_currency": "EUR",
+				"display_currency": "EUR",
+				"settlement_currency": "EUR",
+				"reporting_currency": "EUR",
 				"billing_country": "TR",
 				"measurement_system": "metric",
+				"text_direction": "ltr",
+				"trend_colors": {"increase": "green", "decrease": "red"},
+				"density_hint": "comfortable",
 				"selected_market": "TR",
 				"open_markets": ["TR"],
+				"fallback_chain": ["en-US", "en", "en-GB"],
+				"formats": {
+					"locale": "en-US",
+					"date_format": "mm/dd/yyyy",
+					"time_format": "HH:mm",
+					"hour_cycle": "h12",
+					"number_format": "#,###.##",
+					"currency": "USD",
+					"first_day_of_the_week": "Sunday",
+					"paper_size": "Letter",
+				},
 			},
 		)
 		self.assertTrue(matches(locale, self.components["Locale"], self.components), locale)
@@ -112,14 +164,32 @@ class TestSessionLocale(IntegrationTestCase):
 		frappe.db.set_value("User", self.user, "time_zone", "Mars/Olympus_Mons")
 		self.assertEqual(self.locale()["time_zone"], get_system_timezone())
 
-	def test_region_selects_the_measurement_system(self):
-		self.set_languages("en-GB", None)
+	def test_country_selects_the_measurement_system(self):
+		# The language region never decides. A user without a country gets metric (CC-P247).
+		self.set_languages("en-US", None)
+		self.assertEqual(self.locale()["measurement_system"], "metric")
+		frappe.db.set_default("country", "US", self.user)
 		self.assertEqual(self.locale()["measurement_system"], "imperial")
-		self.set_languages("tr-TR", None)
+		frappe.db.set_default("country", "TR", self.user)
 		self.assertEqual(self.locale()["measurement_system"], "metric")
 
-	def test_user_choice_of_metric_wins_over_region_gb(self):
-		self.set_languages("en-GB", None)
+	def test_script_region_and_choice_give_direction_colours_and_density(self):
+		# CC-P275: the language script gives the direction. The country gives colours and density.
+		# Arabic is closed for users. The test opens it to keep the direction rule checked.
+		opened = patch.object(locale_chain, "OPEN_LANGUAGES", ("en", "tr", "ar"))
+		opened.start()
+		self.addCleanup(opened.stop)
+		self.set_languages("ar-EG", None)
+		frappe.db.set_default("country", "JP", self.user)
+		locale = self.locale()
+		self.assertEqual(locale["text_direction"], "rtl")
+		self.assertEqual(locale["trend_colors"], {"increase": "red", "decrease": "green"})
+		self.assertEqual(locale["density_hint"], "compact")
+		session_locale.set_density_hint(self.user, "comfortable")
+		self.assertEqual(self.locale()["density_hint"], "comfortable")
+
+	def test_user_choice_of_metric_wins_over_country_gb(self):
+		frappe.db.set_default("country", "GB", self.user)
 		session_locale.set_measurement_system(self.user, "metric")
 		self.assertEqual(frappe.db.get_default("measurement_system", self.user), "metric")
 		self.assertEqual(self.locale()["measurement_system"], "metric")

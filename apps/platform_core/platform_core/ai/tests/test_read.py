@@ -96,20 +96,39 @@ class TestReadTools(AiTestCase):
 		self.assert_denied(by_order, "secret_field")
 
 	def test_schema_describes_fields_and_marks_secrets(self):
-		client_a = self.login(USER_A)
+		manager_client = self.login(MANAGER)
 
-		result = self.call_tool(client_a, "plt_get_doctype_schema", {"doctype": DOCTYPE})
+		schema_reply = self.call_tool(manager_client, "plt_get_doctype_schema", {"doctype": DOCTYPE})
 
-		self.assertFalse(result["isError"], result)
-		schema = result["structuredContent"]
+		self.assertFalse(schema_reply["isError"], schema_reply)
+		schema = schema_reply["structuredContent"]
 		fields = {field["fieldname"]: field for field in schema["fields"]}
 		self.assertEqual(fields["title"]["description"], "Short title.")
 		self.assertTrue(fields["vault_code"]["secret"])
 		self.assertTrue(fields["access_token"]["secret"])
-		self.assertFalse(fields["internal_note"]["readable"])
+		self.assertTrue(fields["internal_note"]["readable"])
 		self.assertTrue(fields["title"]["writable"])
 		self.assertFalse(fields["vault_code"]["writable"])
 		self.assertTrue(schema["permissions"]["read"])
+
+	def test_schema_leaves_out_fields_hidden_from_the_role(self):
+		"""CC-P718: the AI schema lists only the fields that the shell metadata shows the role."""
+		from platform_core.shell.api import user_shown_fieldnames
+
+		client_a = self.login(USER_A)
+
+		schema_reply = self.call_tool(client_a, "plt_get_doctype_schema", {"doctype": DOCTYPE})
+
+		self.assertFalse(schema_reply["isError"], schema_reply)
+		fields = {field["fieldname"]: field for field in schema_reply["structuredContent"]["fields"]}
+		self.assertNotIn("internal_note", fields)
+		self.assertTrue(fields["title"]["writable"])
+		frappe.set_user(USER_A)
+		try:
+			shown = user_shown_fieldnames(frappe.get_meta(DOCTYPE), USER_A)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertLessEqual(set(fields), shown)
 
 	def test_doctype_without_permission_is_denied_and_logged(self):
 		client_a = self.login(USER_A)

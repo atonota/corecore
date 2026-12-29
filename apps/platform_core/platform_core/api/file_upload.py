@@ -13,8 +13,17 @@ import binascii
 import frappe
 
 from platform_core.access import files
+from platform_core.company_rate_limit import company_rate_limit
 
 TRANSLATION_CONTEXT = "platform_core.access"
+
+# CC-P199: company limits per 60 seconds. All users of one company share them.
+# The limit runs before the endpoint, so a refused request writes no chunk and no file.
+COMPANY_WINDOW_SECONDS = 60
+START_COMPANY_LIMIT = 120
+CHUNK_COMPANY_LIMIT = 2400
+STATUS_COMPANY_LIMIT = 600
+COMPLETE_COMPANY_LIMIT = 120
 
 
 def _mark_private_response() -> None:
@@ -82,6 +91,7 @@ def _read_chunk_bytes(encoded_content: str | None) -> bytes:
 
 
 @frappe.whitelist(methods=["POST"])
+@company_rate_limit(limit=START_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def start_file_upload(
 	file_name: str,
 	chunk_count: int,
@@ -107,6 +117,7 @@ def start_file_upload(
 
 
 @frappe.whitelist(methods=["POST"])
+@company_rate_limit(limit=CHUNK_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def upload_file_chunk(
 	upload_id: str,
 	chunk_index: int,
@@ -127,6 +138,7 @@ def upload_file_chunk(
 
 
 @frappe.whitelist(methods=["GET"])
+@company_rate_limit(limit=STATUS_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def get_file_upload_status(upload_id: str) -> dict[str, object]:
 	"""Return received and missing chunk indices for `upload_id`."""
 	user = frappe.session.user
@@ -138,6 +150,7 @@ def get_file_upload_status(upload_id: str) -> dict[str, object]:
 
 
 @frappe.whitelist(methods=["POST"])
+@company_rate_limit(limit=COMPLETE_COMPANY_LIMIT, seconds=COMPANY_WINDOW_SECONDS)
 def complete_file_upload(upload_id: str) -> dict[str, object]:
 	"""Assemble all chunks in index order, verify file content and save the target File record."""
 	user = frappe.session.user
@@ -146,3 +159,20 @@ def complete_file_upload(upload_id: str) -> dict[str, object]:
 	_mark_private_response()
 	completed = files.default_resumable_upload_service().complete_upload(upload_id=upload_id)
 	return completed.to_dict()
+
+
+@frappe.whitelist(methods=["POST"])
+def purge_expired_file_uploads() -> dict[str, object]:
+	"""Remove expired upload sessions of the active company site and their chunks (System Manager only).
+
+	The service refuses every caller without the "System Manager" role before it reads any upload.
+	"""
+	user = frappe.session.user
+	if not frappe.has_permission("User", "read", doc=user, user=user):
+		frappe.throw(
+			frappe._("No permission to remove expired uploads.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	purged = files.default_resumable_upload_service().purge_expired_uploads()
+	return purged.to_dict()

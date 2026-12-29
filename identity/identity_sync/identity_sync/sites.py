@@ -258,11 +258,12 @@ class PressClient:
                 timeout=self._anonymize_timeout,
             )
 
-    def ensure_team(self, action: PressEnsureTeam) -> None:
+    def ensure_team(self, action: PressEnsureTeam) -> str:
         body = asdict(action)
         if not action.organization_name:
             del body["organization_name"]  # optional field
-        self._call("press_tr.api.identity.ensure_team", body, _is_team)
+        reply_message = self._call("press_tr.api.identity.ensure_team", body, _is_team)
+        return _text(reply_message, "team") or ""
 
     def remove_team_member(self, action: PressRemoveTeamMember) -> None:
         """Remove the user from one organization's team, or from every team.
@@ -380,7 +381,7 @@ class TenantClient:
             missing_identity_is_success=True,
         )
 
-    def anonymize_user(self, action: TenantAnonymizeUser) -> None:
+    def anonymize_user(self, action: TenantAnonymizeUser) -> bool:
         """Close the tenant user and anonymize the personal fields.
 
         O-43: only 200 with `anonymized` and `found` is a result. An unknown identity gets 200 with
@@ -388,7 +389,7 @@ class TenantClient:
         while the anonymization is still unfinished. So a 404 leaves the outcome unknown.
         """
         with _not_found_is_unknown():
-            self._call(
+            reply_message = self._call(
                 action.tenant,
                 "platform_core.api.identity.anonymize_user",
                 self._body(action),
@@ -396,6 +397,7 @@ class TenantClient:
                 retry_statuses=ANONYMIZE_RETRY_STATUSES,
                 timeout=self._anonymize_timeout,
             )
+        return isinstance(reply_message, Mapping) and reply_message.get("found") is True
 
     def list_identities(self, tenant: str) -> list[Identity]:
         method = "platform_core.api.identity.list_identities"

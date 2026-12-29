@@ -13,6 +13,7 @@ from werkzeug.routing.exceptions import RequestRedirect
 from werkzeug.utils import redirect
 
 from platform_core.config import backup_encryption
+from platform_core.development_access import guard_builder_page
 
 OPERATOR_ROLE = "Platform Operator"
 PANEL_ROUTE = "panel"
@@ -73,6 +74,7 @@ def resolve_website_path(path: str) -> str:
 		# Frappe handles this redirect only when no resolver hook is set, so it is done here.
 		frappe.flags.redirect_location = e.new_url
 		raise frappe.Redirect(e.code) from e
+	guard_builder_page(endpoint)
 	if is_desk_path(endpoint) and _must_leave_desk():
 		frappe.flags.redirect_location = PANEL_PATH
 		raise frappe.Redirect(302)

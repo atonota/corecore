@@ -1,0 +1,69 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 00:20:00.000000",
+ "description": "Frozen snapshot of an issued tax invoice stored in the site database. Number and amounts cannot change after creation.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "invoice_number",
+  "issued_on",
+  "currency",
+  "gross_amount",
+  "snapshot_json"
+ ],
+ "fields": [
+  {
+   "description": "Issued invoice number. Remains immutable after creation.",
+   "fieldname": "invoice_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Invoice Number",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Issue date of the frozen invoice in ISO-8601 format.",
+   "fieldname": "issued_on",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Issued On",
+   "read_only": 1
+  },
+  {
+   "description": "Three-letter currency code of the frozen invoice.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Currency",
+   "read_only": 1
+  },
+  {
+   "description": "Frozen gross total as exact decimal text. Remains immutable after creation.",
+   "fieldname": "gross_amount",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Gross Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Canonical JSON representation of the issued invoice snapshot.",
+   "fieldname": "snapshot_json",
+   "fieldtype": "Long Text",
+   "label": "Frozen Snapshot JSON",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 00:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access",
+ "name": "PLT Tax Invoice",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

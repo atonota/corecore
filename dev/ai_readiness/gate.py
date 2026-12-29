@@ -11,7 +11,8 @@ import tokenize
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from contracts import METHOD_PATH, operations
+from contracts import METHOD_PATH, PUBLIC_METHOD, operations
+from ai_coverage import Coverage
 from dependencies import FRAPPE_VERSION, dependency_checks
 from forbidden_name import (
     find_path_code,
@@ -49,6 +50,7 @@ from source import (
     tool_declarations,
     walk,
 )
+from sdk_source_language import sdk_source_language_checks
 from translations import translation_checks
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "security"))
@@ -288,7 +290,7 @@ def doctype_checks(path, emit):
         document = json.loads(source)
     except json.JSONDecodeError as error:
         emit(path, error.lineno, "input", "Invalid JSON file.")
-        return
+        return None
     records = document if isinstance(document, list) else [document]
     for record in records:
         if not isinstance(record, dict):
@@ -308,13 +310,13 @@ def doctype_checks(path, emit):
         elif record_type == "Notification" and record.get("event") in ("Days Before", "Days After"):
             emit(path, 1, "scheduler", "Date based Notification is forbidden.")
     if not isinstance(document, dict) or document.get("doctype") != "DocType":
-        return
+        return document
     if not has_text(document.get("description")):
         emit(path, 1, "doctype", "DocType description is missing.")
     fields = document.get("fields", [])
     if not isinstance(fields, list):
         emit(path, 1, "input", "DocType fields must be a list.")
-        return
+        return document
     for field in fields:
         if not isinstance(field, dict):
             emit(path, 1, "input", "DocType field must be an object.")
@@ -325,6 +327,7 @@ def doctype_checks(path, emit):
         key = re.search(r'"fieldname"\s*:\s*' + re.escape(json.dumps(fieldname)), source)
         line = source.count("\n", 0, key.start()) + 1 if key else 1
         emit(path, line, "doctype", f"Field {fieldname!r} needs a description.")
+    return document
 
 
 def boundary_policy(root):
@@ -589,7 +592,7 @@ def hook_checks(path, tree, bindings, emit, relative=None, imported=frozenset())
             entries = entry.elts if isinstance(entry, (ast.List, ast.Tuple)) else [entry]
             for target in entries:
                 name = string(target, bindings)
-                if name and METHOD_PATH.fullmatch(name) and METHOD_PATH.fullmatch(public):
+                if name and METHOD_PATH.fullmatch(name) and PUBLIC_METHOD.fullmatch(public):
                     overrides.setdefault(public, []).append((name, path, target.lineno))
                 else:
                     emit(path, target.lineno, "endpoint", "Cannot resolve whitelist override target.")
@@ -660,6 +663,20 @@ TOOL_FIELDS = {
     "preview",
     "prepare",
     "versioned",
+    "risk_level",
+    "specialist",
+    "non_goals",
+    "connection_type",
+    "output_schema",
+    "max_risk_level",
+    "identity_propagation",
+    "license",
+    "version",
+    "data_destination",
+    "timeout_seconds",
+    "max_cost",
+    "fallback_specialist",
+    "enabled",
 }
 
 
@@ -689,7 +706,8 @@ def preview_uses_execution(callbacks, functions, sources, reexports):
     )
 
 
-def tool_registration_checks(registered, functions, sources, reexports, endpoints, emit):
+def tool_registration_checks(registered, functions, sources, reexports, endpoints, emit, roles):
+    """Check `ai_tools` declarations. `roles` receives each resolved function's tool role."""
     targets = {}
     for name, (hook, line) in registered.items():
         function = tool_function(name, functions, sources, reexports)
@@ -697,6 +715,7 @@ def tool_registration_checks(registered, functions, sources, reexports, endpoint
             emit(hook, line, "ai-tool", f"No callable registration function for {name}.")
             continue
         targets[function] = hook, line
+        roles.setdefault(function, "registration")
         module, fn = functions[function]
         path, _, tree, _, _, _ = sources[module]
         if not has_text(ast.get_docstring(fn)):
@@ -732,6 +751,8 @@ def tool_registration_checks(registered, functions, sources, reexports, endpoint
                 else:
                     callbacks[key] = callback
                     targets[callback] = path, entry[key].lineno
+                    if roles.get(callback) != "handler":
+                        roles[callback] = key
             if kind != "write":
                 continue
             if "preview" not in entry or (
@@ -977,7 +998,7 @@ def shellcheck_checks(root, excluded_roots, findings):
     return "warn"
 
 
-def scan(root, commit_base=None, frappe_root=None):
+def scan(root, commit_base=None, frappe_root=None, coverage=None):
     findings = set()
     functions = {}
     endpoints = {}
@@ -992,6 +1013,7 @@ def scan(root, commit_base=None, frappe_root=None):
     module_writes = {}
     referenced = set()
     providers = PROVIDERS
+    coverage = Coverage() if coverage is None else coverage
 
     def emit(path, line, rule, message):
         findings.add(Finding(path.relative_to(root).as_posix(), line, rule, message))
@@ -1030,7 +1052,7 @@ def scan(root, commit_base=None, frappe_root=None):
             translation_paths.append(path)
         try:
             if path.suffix == ".json":
-                doctype_checks(path, emit)
+                coverage.json_file(path, doctype_checks(path, emit))
             if path.suffix in MODEL_ASSETS:
                 model_checks(path, path.read_text(encoding="utf-8"), emit)
             if path.suffix in (".pyc", ".pyo"):
@@ -1042,9 +1064,12 @@ def scan(root, commit_base=None, frappe_root=None):
             tree = ast.parse(source, filename=str(path))
         except (OSError, UnicodeError, SyntaxError, ValueError) as error:
             emit(path, getattr(error, "lineno", None) or 1, "input", "Could not read or parse source.")
+            coverage.unreadable(path, path.suffix == ".py" and test_module(module_name(path, root)))
             continue
 
         module = module_name(path, root)
+        if not test_module(module):
+            coverage.module(tree, module, path.relative_to(root / "apps").parts[0])
         package = module if path.stem == "__init__" else module.rpartition(".")[0]
         aliases = imported_aliases(ast.walk(tree), package)
         bindings = dict(pair for item in tree.body for pair in assignments(item))
@@ -1108,7 +1133,11 @@ def scan(root, commit_base=None, frappe_root=None):
         override_candidates,
         emit,
     )
-    targets = tool_registration_checks(registered, functions, sources, stable_reexports, endpoints, emit)
+    roles = {}
+    targets = tool_registration_checks(
+        registered, functions, sources, stable_reexports, endpoints, emit, roles
+    )
+    coverage.link(roles)
 
     referenced.update(tool_sql_checks(targets, functions, sources, reexports, emit))
 
@@ -1187,6 +1216,7 @@ def scan(root, commit_base=None, frappe_root=None):
         findings.add(Finding(path, line, "forbidden-name", message))
     checks = naming_checks(root, findings)
     checks["translation_core"] = translation_checks(translation_paths, frappe_package, emit)
+    checks["sdk_source_language"] = sdk_source_language_checks(root, emit)
     checks.update(dependency_checks(app_manifests, frappe_manifest, frappe_package, root, emit))
     checks["shellcheck"] = shellcheck_checks(root, excluded_roots, findings)
     return sorted(findings, key=lambda item: (item.owner is not None, item.owner or "", item)), checks
@@ -1251,7 +1281,8 @@ def main():
         return 0
     frappe_source = args.frappe_root or os.environ.get("FRAPPE_SOURCE")
     frappe_root = Path(frappe_source).expanduser().resolve() if frappe_source else None
-    raw_findings, checks = scan(root, args.commit_base, frappe_root)
+    coverage = Coverage()
+    raw_findings, checks = scan(root, args.commit_base, frappe_root, coverage)
     findings = [
         Finding(
             redact_path(finding.path),
@@ -1268,7 +1299,9 @@ def main():
             {key: value for key, value in asdict(finding).items() if value is not None}
             for finding in findings
         ]
-        print(json.dumps({"findings": records, "checks": checks}))
+        inventory = coverage.inventory(lambda text: "redacted" if any(match_lines([text])) else text)
+        report = {"findings": records, "checks": checks, "coverage": coverage.report()}
+        print(json.dumps(report | {"inventory": inventory}))
     else:
         if checks["naming"] == "not_run":
             print("naming: not_run (checker unavailable)", file=sys.stderr)
@@ -1280,6 +1313,7 @@ def main():
             print(f"dependency_core: not_run (Frappe {FRAPPE_VERSION} manifest unavailable)", file=sys.stderr)
         if checks["shellcheck"] == "not_run":
             print("shellcheck: not_run (pinned container unavailable or no shell scripts)", file=sys.stderr)
+        print(coverage.summary(), file=sys.stderr)
         owner = None
         for finding in findings:
             if finding.owner is not None and finding.owner != owner:

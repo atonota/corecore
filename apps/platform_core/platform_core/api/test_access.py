@@ -139,6 +139,56 @@ class TestAccessEndpoints(AccessRuleTestCase):
 		response = self.api(self.login(EMPLOYEE_1), "POST", "deliver_audit_events", body={})
 		self.assertEqual(response.status_code, 403)
 
+	def test_verify_audit_chain_guest_denied(self):
+		response = self.api(self.anonymous(), "POST", "verify_audit_chain", body={})
+		self.assertEqual(response.status_code, 403)
+
+	def test_verify_audit_chain_foreign_data_denied(self):
+		response = self.api(self.login(EMPLOYEE_1), "POST", "verify_audit_chain", body={})
+		self.assertEqual(response.status_code, 403)
+
+	def test_create_api_key_guest_denied(self):
+		response = self.api(
+			self.anonymous(),
+			"POST",
+			"create_api_key",
+			body={"service_user": EMPLOYEE_2, "operations": ["ToDo:read"]},
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_create_api_key_foreign_data_denied(self):
+		response = self.api(
+			self.login(EMPLOYEE_1),
+			"POST",
+			"create_api_key",
+			body={"service_user": EMPLOYEE_2, "operations": ["ToDo:read"]},
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_api_keys_guest_denied(self):
+		response = self.api(self.anonymous(), "GET", "list_api_keys")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_api_keys_foreign_data_denied(self):
+		response = self.api(self.login(EMPLOYEE_1), "GET", "list_api_keys")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_revoke_api_key_guest_denied(self):
+		response = self.api(self.anonymous(), "POST", "revoke_api_key", body={"key_id": "another-users-key"})
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_revoke_api_key_foreign_data_denied(self):
+		response = self.api(
+			self.login(EMPLOYEE_1), "POST", "revoke_api_key", body={"key_id": "another-users-key"}
+		)
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
 	def test_list_permission_logs_guest_denied(self):
 		response = self.api(self.anonymous(), "GET", "list_permission_logs", query={"for_doctype": DOCTYPE})
 
@@ -182,6 +232,44 @@ class TestAccessEndpoints(AccessRuleTestCase):
 
 				self.assertEqual(response.status_code, 403)
 				self.assertNotIn("message", response.json)
+
+	def test_list_audit_records_guest_denied(self):
+		response = self.api(self.anonymous(), "GET", "list_audit_records", query={"record_type": "Version"})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_audit_records_foreign_data_denied(self):
+		"""CC-P228: an employee reads no audit row, not even its own changes."""
+		client = self.login(EMPLOYEE_1)
+
+		for user in (EMPLOYEE_1, EMPLOYEE_2):
+			for record_type in ("Version", "Activity Log", "Access Log"):
+				with self.subTest(user=user, record_type=record_type):
+					query = {"record_type": record_type, "user": user}
+					response = self.api(client, "GET", "list_audit_records", query=query)
+
+					self.assertEqual(response.status_code, 403)
+					self.assertNotIn("message", response.json)
+
+	def test_export_audit_records_guest_denied(self):
+		response = self.api(self.anonymous(), "GET", "export_audit_records", query={"record_type": "Version"})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn(b"record_type,name", response.data)
+
+	def test_export_audit_records_foreign_data_denied(self):
+		"""CC-P228: an employee gets no CSV file, not even of its own changes."""
+		client = self.login(EMPLOYEE_1)
+
+		for user in (EMPLOYEE_1, EMPLOYEE_2):
+			with self.subTest(user=user):
+				query = {"record_type": "Version", "user": user}
+				response = self.api(client, "GET", "export_audit_records", query=query)
+
+				self.assertEqual(response.status_code, 403)
+				self.assertNotIn(b"record_type,name", response.data)
+				self.assertNotIn("attachment", response.headers.get("Content-Disposition", ""))
 
 
 # The record type is governed by the access rule engine. A role without a rule reads nothing,

@@ -30,7 +30,8 @@ REQUIRED = {
     "web": ("panel",),
 }
 # Environments that may run Press (ATONOTA_PRESS_ENABLED=1). remote/backup, remote/restore and
-# remote/apply do not cover the Press site yet (blocker E-2), so rc and prod never run it.
+# remote/apply cover the Press site (CC-P176, CC-P181). rc and prod stay closed until the project
+# owner and the DevOps owner decide (blocker E-2).
 PRESS_ENVIRONMENTS = ("alpha", "beta")
 ENV_KEYS = {
     "ATONOTA_ENV",
@@ -58,6 +59,7 @@ OPTIONAL_ENV_KEYS = {
     "ATONOTA_REGISTRATION_ALLOWED": "true",
     "ATONOTA_EDGE_MODE": "public",
     "ATONOTA_EDGE_PORT": "",
+    "ATONOTA_SECURITY_CONTACT": "",
 }
 # One settings example per environment (AJA-7096, plan AJA-6767 section 21). It shows where each value
 # comes from: the environment name from environments/<env>.env, both domains from brand.env and
@@ -65,6 +67,11 @@ OPTIONAL_ENV_KEYS = {
 EXAMPLE_KEYS = ("ATONOTA_ENV", "BRAND_DOMAIN", "IDENTITY_DOMAIN", "ATONOTA_SMTP_FROM")
 # One mail address: a plain local part, "@" and a DNS name. remote/settings.py has the same rule.
 MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)" + LABEL.pattern + r"(?:\." + LABEL.pattern + r")+")
+SECURITY_HTTPS_CONTACT = re.compile(
+    r"https://(?=.{1,253}(?:/|$))[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}"
+    r"(?:/[A-Za-z0-9._~:/?\[\]@!$&'()*+,;=%-]*)?"
+)
 # The file for the proxy of the server. It is not part of a release (host_proxy_text).
 HOST_PROXY_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
 EDGE_MODES = ("public", "loopback")
@@ -120,13 +127,15 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         if settings["ATONOTA_PRESS_ENABLED"] not in ("0", "1"):
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED must be 0 or 1")
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
-            raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED=1 is refused; Press is not backed up there yet (E-2)")
+            raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED=1 is refused; the project owner has not opened Press there (E-2)")
         label = settings["ATONOTA_HOST_LABEL"]
         if label != ("" if name == LAST else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
         settings.update(host_names(label, brand))
         check_tenant_sites(name, settings["ATONOTA_TENANT_SITES"].split(), settings["ATONOTA_TENANT_ZONE"])
         settings["PRODUCT_NAME"] = brand["PRODUCT_NAME"]
+        contact_uri = settings["ATONOTA_SECURITY_CONTACT"] or f"mailto:security@{brand['BRAND_DOMAIN']}"
+        settings["ATONOTA_SECURITY_CONTACT"] = check_security_contact(contact_uri, f"{name}.env")
         environments[name] = settings
     return environments
 
@@ -168,6 +177,17 @@ def check_sender(sender, where):
     if not MAIL_ADDRESS.fullmatch(sender or ""):
         raise ReleaseError(f"{where}: ATONOTA_SMTP_FROM must be one mail address")
     return sender
+
+
+def check_security_contact(contact, where):
+    """The security.txt contact is one team mailto: or https:// URI without person names (CC-P236)."""
+    if not contact or any(ch.isspace() for ch in contact) or "<" in contact or ">" in contact:
+        raise ReleaseError(f"{where}: ATONOTA_SECURITY_CONTACT must be one mailto: or https:// URI")
+    if contact.startswith("mailto:") and MAIL_ADDRESS.fullmatch(contact[len("mailto:") :]):
+        return contact
+    if "#" not in contact and SECURITY_HTTPS_CONTACT.fullmatch(contact):
+        return contact
+    raise ReleaseError(f"{where}: ATONOTA_SECURITY_CONTACT must be one mailto: or https:// URI")
 
 
 def read_environment_example(path):
@@ -384,6 +404,7 @@ DEPLOY_PATTERNS = (
     "compose/Caddyfile",
     "compose/edge.loopback.yaml",
     "compose/Caddyfile.inner",
+    "compose/security.txt",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "environments/*.env",
@@ -393,13 +414,14 @@ DEPLOY_PATTERNS = (
 # Production setting lists (blocker E-4). remote/apply checks the server against them.
 SETTING_LISTS = (
     "tenant", "tenant-db", "tenant-site", "keycloak", "keycloak-db", "identity-sync", "press",
-    "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
+    "press-backup", "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
 )
 NEEDED = (
     "compose/stack.yaml",
     "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
+    "compose/security.txt",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "remote/apply",
@@ -421,6 +443,7 @@ NEEDED = (
 # the edge behind the proxy of the server.
 IDENTITY_HA_FILES = ("remote/identity-backup", "settings/keycloak-db-replica.production.env.example")
 BINLOG_BACKUP_FILES = ("remote/binlog-backup",)
+SECURITY_TXT_FILES = ("compose/security.txt",)
 
 INNER_EDGE_FILES = (
     "compose/edge.loopback.yaml",
@@ -484,7 +507,10 @@ def check_deploy(release_folder):
     missing = [
         name
         for name in NEEDED
-        if name not in files and name not in IDENTITY_HA_FILES and name not in BINLOG_BACKUP_FILES
+        if name not in files
+        and name not in IDENTITY_HA_FILES
+        and name not in BINLOG_BACKUP_FILES
+        and name not in SECURITY_TXT_FILES
     ]
     if missing:
         raise ReleaseError(f"deploy files are not listed: {', '.join(missing)}")
@@ -515,6 +541,10 @@ def check_deploy(release_folder):
         missing = [name for name in BINLOG_BACKUP_FILES if name not in files]
         if missing:
             raise ReleaseError(f"binlog backup deploy files are not listed: {', '.join(missing)}")
+    if "(security_txt)" in (folder / "compose/Caddyfile").read_text(encoding="utf-8"):
+        missing = [name for name in SECURITY_TXT_FILES if name not in files]
+        if missing:
+            raise ReleaseError(f"security.txt deploy files are not listed: {', '.join(missing)}")
     manifest = read_json(Path(release_folder) / "release.json")
     # A backend release and its deploy files come from one commit. A web release comes from the
     # atonota-web repository; its deploy files come from this repository at build time.

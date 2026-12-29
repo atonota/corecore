@@ -2047,7 +2047,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.core.doctype.user.user.reset_password\": \"platform_core.identity.login_policy.reset_password\",",
-    "statementSha256": "b2ab776c5ada19b4090fd7cc11c20410d0c7fd9f70d5108e9dd7e25e1c453d81",
+    "statementSha256": "5b78266d8a5952df9e86831475e2a8b7fed91748bf27ca91a05ffb0d91a70a48",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -2056,7 +2056,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.core.doctype.user.user.update_password\": \"platform_core.identity.login_policy.update_password\",",
-    "statementSha256": "b2ab776c5ada19b4090fd7cc11c20410d0c7fd9f70d5108e9dd7e25e1c453d81",
+    "statementSha256": "5b78266d8a5952df9e86831475e2a8b7fed91748bf27ca91a05ffb0d91a70a48",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -2065,7 +2065,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.www.login.login_via_token\": \"platform_core.identity.login_policy.login_via_token\",",
-    "statementSha256": "b2ab776c5ada19b4090fd7cc11c20410d0c7fd9f70d5108e9dd7e25e1c453d81",
+    "statementSha256": "5b78266d8a5952df9e86831475e2a8b7fed91748bf27ca91a05ffb0d91a70a48",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -4616,7 +4616,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
     "code": "\"token_type_hint\": \"refresh_token\",",
-    "statementSha256": "dceb8dd52bc1fa42d368df74666518e396bde488b0b377761bb4960ef35b2218",
+    "statementSha256": "7b726cb0ca063d495b8f2b2e1c7b2601bba45bf7f64b0028cdadae20191455ef",
     "reason": "The flagged string \"refresh_token\" is the fixed token_type_hint value of the RFC 7662 introspection request. It names the kind of token and is not a token; the real refresh token travels in the separate token field.",
     "owner": "platform-core-kimlik",
     "ignoreUntil": "2027-02-24"
@@ -5360,5 +5360,104 @@
     "reason": "Runs the policy script by an absolute path with a synthetic address and the test listener port.",
     "owner": "Team B DevOps",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_cc_p176.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the deploy scripts it checks (CC-P176).",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p176.py",
+    "code": "return subprocess.run([program, *command[1:]], capture_output=True, timeout=120, **options)",
+    "statementSha256": "f5223cb9c7ff8a8db2292dc71f9d6175271758b3e49370cd2572ed97ddad5180",
+    "reason": "Test runs the repository's own backup scripts, gpg and sha256sum by a resolved path, with fixed arguments and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_cc_p235.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_cc_p235.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "37e303b908cfcfd23c035ebfa85f121fdd021a7baf7a1f0a295132fc7500383d",
+    "reason": "The helper runs the identity sync step script read from the repository's own CI workflow in Bash without profile files, as a list. Fake sudo, unshare, setpriv and ip scripts that the test writes come first on PATH. It runs in a temporary folder with a copy of the identity sync package.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_cc_p235.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "37e303b908cfcfd23c035ebfa85f121fdd021a7baf7a1f0a295132fc7500383d",
+    "reason": "Bash is found on PATH on purpose, as on the CI runner. The arguments are a fixed list and the script is the repository's own CI step.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the pinned edge image it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "ready = subprocess.run([*docker, \"image\", \"inspect\", image], capture_output=True, timeout=60).returncode == 0",
+    "statementSha256": "d39b651bb627cb161739a59431f01ca19e56b551943d45f34ea06fbd0802a5de",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "ready = ready or subprocess.run([*docker, \"pull\", image], capture_output=True, timeout=300).returncode == 0",
+    "statementSha256": "a77bfa0c9189745408fed502f69b0b17f6c65e028ea60359551b595f84aeb902",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_cc_p196.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "150af05122a95926a99469601fcf05c7899773dc5670b4819203dbe478b5ec87",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "apps/platform_core/platform_core/tests/test_cc_p277.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "CC-P277 live font check starts the Chrome binary named by CC_P277_CHROME inside a test container.",
+    "owner": "cc-p277",
+    "ignoreUntil": "2027-06-30"
+  },
+  {
+    "rule": "B603",
+    "file": "apps/platform_core/platform_core/tests/test_cc_p277.py",
+    "code": "subprocess.run(",
+    "statementSha256": "bb4cdc43f62d79409795328ff2a9c0590d0f2d0e040e2ddcdae9eae6ca85ec66",
+    "reason": "Fixed argv without a shell: the Chrome path from CC_P277_CHROME and two temporary file paths. The test is skipped without that variable.",
+    "owner": "cc-p277",
+    "ignoreUntil": "2027-06-30"
   }
 ]

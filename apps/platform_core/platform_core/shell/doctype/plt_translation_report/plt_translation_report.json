@@ -1,0 +1,119 @@
+{
+ "actions": [],
+ "autoname": "PTR-.#####",
+ "creation": "2026-12-27 12:00:00.000000",
+ "description": "A wrong translation reported by a signed-in user, with the reviewer's MQM errors (CC-P312). The score adds the error weights per language.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_text",
+  "language",
+  "context",
+  "suggestion",
+  "status",
+  "reported_by",
+  "report_key",
+  "errors"
+ ],
+ "fields": [
+  {
+   "description": "The English source text whose translation is wrong. Written by the user who reported it.",
+   "fieldname": "source_text",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Source Text",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Language code of the wrong translation, for example tr. The score is grouped by this code.",
+   "fieldname": "language",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Language",
+   "length": 20,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Where the text appears, for example a screen or a translation context. Empty when the user did not give one.",
+   "fieldname": "context",
+   "fieldtype": "Data",
+   "label": "Context",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "description": "The translation the user suggests instead of the current one.",
+   "fieldname": "suggestion",
+   "fieldtype": "Small Text",
+   "label": "Suggestion",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "Open",
+   "description": "Open until a reviewer marks the errors. Reviewed after the MQM errors are saved.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Open\nReviewed",
+   "reqd": 1
+  },
+  {
+   "description": "The signed-in user who wrote the report. The score endpoint never returns this field.",
+   "fieldname": "reported_by",
+   "fieldtype": "Link",
+   "label": "Reported By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Hash of the user, language, context and source text. It keeps one report per user and text.",
+   "fieldname": "report_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Report Key",
+   "length": 64,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "description": "The errors the reviewer marked. Each row has an MQM error type, a severity and its weight.",
+   "fieldname": "errors",
+   "fieldtype": "Table",
+   "label": "MQM Errors",
+   "options": "PLT Translation Error"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-27 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Translation Report",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "source_text",
+ "track_changes": 1
+}

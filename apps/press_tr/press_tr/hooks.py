@@ -90,7 +90,12 @@ after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
+	# CC-P218: the suspension and archival periods in "Press Settings".
+	"press_tr.lifecycle_periods.sync_settings_fields",
+	# CC-P349: the customer credit accounting classes in "Press Settings" and "Balance Transaction".
+	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 # G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
@@ -99,7 +104,10 @@ after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
+	"press_tr.lifecycle_periods.sync_settings_fields",
+	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
@@ -277,7 +285,8 @@ before_request = [
 	# CC-31: a share link of a closed company shows no record.
 	"press_tr.press_identity.share_links.guard_share_link",
 ]
-before_job = ["press_tr.ansible_bridge.activate"]
+# CC-P218: a Press scheduled job reads its suspension and archival period from "Press Settings".
+before_job = ["press_tr.ansible_bridge.activate", "press_tr.lifecycle_periods.before_job"]
 
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
@@ -291,6 +300,19 @@ auth_hooks = [
 before_login = "press_tr.press_identity.request_policy.block_native_login"
 on_logout = "press_tr.press_identity.sessions.remove_mapping"
 doc_events = {
+	"Remote File": {"after_insert": "press_tr.press_identity.organization_closure.on_remote_file"},
+	"Site Backup": {"on_update": "press_tr.press_identity.organization_closure.on_backup_update"},
+	"Press Settings": {
+		"validate": [
+			"press_tr.lifecycle_periods.validate_settings",
+			"press_tr.press_billing.credit_accounting.validate_credit_accounting_settings",
+		]
+	},
+	# CC-P349: every credit movement carries its accounting class from "Press Settings".
+	"Balance Transaction": {
+		"validate": "press_tr.press_billing.credit_accounting.classify_balance_transaction",
+		"before_submit": "press_tr.press_billing.credit_accounting.classify_balance_transaction",
+	},
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
@@ -305,15 +327,22 @@ doc_events = {
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
+	# CC-P189: a saved Active site, or a saved settings job, ends the company site setup request.
 	"Site": {
 		"validate": "press_tr.backup_keys.validate_site_keys",
-		"on_update": "press_tr.setup_wizard.start_setup_wizard",
+		"on_update": [
+			"press_tr.setup_wizard.start_setup_wizard",
+			"press_tr.site_setup.settle_site_setup",
+		],
 	},
+	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
+	# CC-P337: an invoice in another currency keeps the ECB rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
-		"validate": "press_tr.exchange_rates.set_invoice_rate",
+		"validate": ["press_tr.exchange_rates.set_invoice_rate", "press_tr.ecb_rates.set_invoice_ecb_rate"],
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
+		"on_change": "press_tr.gib_delivery.enqueue_invoice",
 	},
 	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
 	"Site Plan": {
@@ -322,7 +351,15 @@ doc_events = {
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
 	# G-10: a new Turkish team opens in Turkish lira.
-	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
+	"Address": {"validate": "press_tr.billing_address.validate_address"},
+	# CC-P217 (G-25): its spending limit and budget alert are lira amounts turned into US dollars.
+	"Team": {
+		"before_insert": [
+			"press_tr.pricing.set_team_currency",
+			"press_tr.team_limits.set_new_team_limits",
+		],
+		"validate": "press_tr.team_limits.convert_budget_alert_threshold",
+	},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
@@ -330,8 +367,19 @@ extend_doctype_class = {
 	"Subscription": ["press_tr.renewal.SubscriptionPeriod"],
 	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
-	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	# CC-P220: a trial site moves to a paid plan only with a stored card.
+	"Site": ["press_tr.support.service.SiteSupportPolicy", "press_tr.trial_upgrade.TrialUpgradeCardPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
+	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
+	# CC-P207 (G-20): an iyzico team's "Card" invoice is charged from its stored card.
+	# CC-P336: Canadian and Australian GST lines, and US sales tax from a provider.
+	"Invoice": [
+		"press_tr.invoice_tax.InvoiceVat",
+		"press_tr.sales_tax.InvoiceSalesTax",
+		"press_tr.invoice_charge.InvoiceCardCharge",
+		# The outermost step: no country is invoiced with a silent zero tax.
+		"press_tr.country_tax.InvoiceCountryTaxCheck",
+	],
 }
 
 override_whitelisted_methods = {
@@ -346,6 +394,7 @@ override_whitelisted_methods = {
 	# B4b (AJA-5545): the identity server and the payment provider send their notices to neutral
 	# names too. The methods keep their rate limits and checks; only the address changes.
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"email.feedback": "press_tr.outbound_email.feedback.receive",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 	# AJA-5545: the trial pages post to neutral names (G-79).
 	"trial.request": "press_tr.api.trial.request_signup",
@@ -362,22 +411,44 @@ override_whitelisted_methods = {
 	# CC-70: the panel shows the setup progress through a neutral name.
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
+	# CC-P173: a team admin starts a plan payment and reads its status.
+	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
+	"billing.checkout_status": "press_tr.api.billing.get_checkout_status",
+	# CC-P212: a team admin downloads the approved e-invoice PDF.
+	"billing.invoice_pdf": "press_tr.api.billing.download_e_invoice_pdf",
+	# CC-P206: a team admin lists and removes the team's stored cards.
+	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
+	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
+	# CC-P209: a team admin reads the installment terms of a plan for a card prefix.
+	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CW-P40: a team owner lists the open support requests of the own teams.
+	"support.list_access": "press_tr.api.support_requests.list_open_requests",
+	# CW-P47: the panel band reads the service announcements.
+	"service.announcements": "press_tr.api.announcements.list_service_announcements",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
 
 ai_write_closed_doctypes = [
+	"PTR Bank Transfer",
 	"PTR Deletion History",
 	"PTR Identity Link",
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
+	"PTR ECB Rate",
+	"PTR Revenue Line",
 	"PTR Iyzico Payment Record",
+	"PTR Iyzico Stored Card",
+	"PTR Iyzico Refund",
 	"PTR Iyzico Webhook Log",
+	"PTR Email Suppression",
 	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
+	"PTR Status Announcement",
 	"PTR Subscription Period",
+	"PTR Withholding Certificate",
 ]
 
 fixtures = [
@@ -395,7 +466,10 @@ fixtures = [
 					"encryption_key",
 					"host_name",
 					"identity_brand_name",
+					"identity_console_url",
 					"identity_keycloak_only",
+					"identity_oidc_extra_hosts",
+					"identity_oidc_issuer",
 					"identity_service_azp",
 					"keycloak_client_id",
 					"keycloak_client_secret",
@@ -433,6 +507,7 @@ fixtures = [
 ]
 
 # G-17 and G-47 (AJA-103, O-69): checked delivery and Turkish subjects for outgoing e-mail.
+notification_email_blocked = "press_tr.outbound_email.hooks.is_blocked"
 override_email_send = "press_tr.outbound_email.hooks.send_queued"
 make_email_body_message = "press_tr.outbound_email.hooks.localize_subject"
 # G-17: the e-mail templates check their own data and links, because Press renders them directly.

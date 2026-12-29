@@ -2,14 +2,16 @@
  "actions": [],
  "autoname": "hash",
  "creation": "2026-11-24 18:00:00.000000",
- "description": "Membership of one user in one organisation (G-160). Membership evidence and the enterprise-sso-required role come from an active record. A user has at most one active record in one organisation. The record holds no secret.",
+ "description": "Membership of one user in one organisation (G-160, CC-P346). idpass is the single source of truth; identity-sync derives and writes this record, and manual changes are refused. Membership evidence and the enterprise-sso-required role come from an active record. A user has at most one active record in one organisation. The record holds no secret.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "organization",
   "user",
   "status",
-  "added_by"
+  "added_by",
+  "ended_on",
+  "anonymized_on"
  ],
  "fields": [
   {
@@ -36,27 +38,43 @@
   },
   {
    "default": "active",
-   "description": "active: the user is a member now. suspended: the membership is paused and gives nothing until an administrator sets it to active again. ended: the membership is over and gives nothing.",
+   "description": "active: the user is a member now. suspended: the membership is paused and gives nothing until identity-sync activates it again. ended: the membership is over and gives nothing.",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
    "options": "active\nsuspended\nended",
+   "read_only": 1,
    "reqd": 1
   },
   {
-   "description": "The user who added the membership. The system writes it.",
+   "description": "The service account that recorded the membership. Only identity-sync writes it.",
    "fieldname": "added_by",
    "fieldtype": "Link",
    "label": "Added By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "description": "The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",
+   "fieldname": "ended_on",
+   "fieldtype": "Datetime",
+   "label": "Ended On",
+   "read_only": 1
+  },
+  {
+   "description": "The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",
+   "fieldname": "anonymized_on",
+   "fieldtype": "Datetime",
+   "label": "Anonymized On",
+   "read_only": 1
   }
  ],
+ "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-24 20:00:00.000000",
+ "modified": "2026-12-26 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "PLT Organization Membership",
@@ -64,12 +82,13 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "create": 1,
+   "create": 0,
+   "delete": 0,
    "export": 1,
    "read": 1,
    "report": 1,
    "role": "System Manager",
-   "write": 1
+   "write": 0
   }
  ],
  "search_fields": "user,organization",

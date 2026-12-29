@@ -12,6 +12,7 @@
 #      front, workers, socket and scheduler, identity-sync and Keycloak
 #   3. back up the sites, Keycloak and identity-sync (remote/backup); nothing writes any more
 #   4. migrate: Keycloak migrates its own database at start; then "bench migrate" per site
+#      and on the Press site when the Press profile is on (CC-P181)
 #   5. start the new release, wait for healthy containers, end maintenance mode
 #   6. move the links: backend-previous <- old current, backend-current <- new, drop backend-pending
 # A failure stops the script. The "phase" file of the release tells rollback how far it got.
@@ -252,7 +253,7 @@ if [[ "$resume" == 0 ]]; then
     switch_link "releases/$id" "$pending"
     phase "$folder" preparing
     cp "$incoming"/{release.json,stack.yaml,stack.tenantless.yaml,edge.yaml,Caddyfile} "$folder/"
-    for name in edge.loopback.yaml Caddyfile.inner; do
+    for name in edge.loopback.yaml Caddyfile.inner security.txt; do
         [[ ! -f "$incoming/$name" ]] || cp "$incoming/$name" "$folder/"
     done
     cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
@@ -279,15 +280,18 @@ PY
     # Each environment has its own edge network, so one environment cannot reach another's services.
     network="atonota-edge-$env"
     docker network create "$network" >/dev/null 2>&1 || docker network inspect "$network" >/dev/null
-    # The identity service believes proxy headers from the edge network of this environment only.
-    # Its only other member is the edge. The running release is still untouched here.
+    # Resolve trust before starting any service. Keycloak accepts a list, nginx a single CIDR.
+    edge_subnet="$(network_field Subnet "$network")" || exit 1
     if tenantless "$folder"; then
-        edge_subnet="$(network_field Subnet "$network")" || exit 1
-        # shellcheck disable=SC2086  # the answer is a list of words
-        identity_trust="$(python3 -I "$here/settings.py" edge-trust subnet $edge_subnet)" ||
-            fail "the edge network $network has no small subnet for the identity service to trust"
-        printf 'ATONOTA_KEYCLOAK_TRUSTED_PROXY=%s\n' "$identity_trust" >>"$folder/release.env"
+        trust_mode=subnet
+        trust_name=ATONOTA_KEYCLOAK_TRUSTED_PROXY
+    else
+        trust_mode=frontend
+        trust_name=ATONOTA_EDGE_SUBNET
     fi
+    trusted_subnet="$(python3 -I "$here/settings.py" edge-trust "$trust_mode" "$edge_subnet")" ||
+        fail "the edge network $network has no suitable subnet for $trust_mode"
+    printf '%s=%s\n' "$trust_name" "$trusted_subnet" >>"$folder/release.env"
     # Stop now when the edge would trust nothing or two addresses. The check reads the networks of
     # every environment with a site file, before a service starts.
     if [[ "$edge_mode" != public ]]; then
@@ -318,9 +322,13 @@ PY
     fi
 
     # Older releases have one Keycloak writer. Stop the peer too when the current release has it.
+    tenant_workers=(tenant-worker)
     identity_writers=(identity-sync keycloak)
     if [[ -L "$current" ]]; then
         current_services="$(stack "$current" config --services)"
+        if grep -Fxq tenant-worker-long <<<"$current_services"; then
+            tenant_workers+=(tenant-worker-long)
+        fi
         if grep -Fxq keycloak-peer <<<"$current_services"; then
             identity_writers+=(keycloak-peer)
         fi
@@ -339,7 +347,7 @@ PY
         phase "$folder" stopping
         say "maintenance mode on"
         stack "$current" exec -T --user frappe tenant-web bench --site all set-maintenance-mode on
-        stack "$current" stop tenant-frontend tenant-socket tenant-worker "${identity_writers[@]}"
+        stack "$current" stop tenant-frontend tenant-socket "${tenant_workers[@]}" "${identity_writers[@]}"
         stack "$current" stop tenant-scheduler 2>/dev/null || true
         say "back up $env before $id"
         phase "$folder" backing-up
@@ -358,7 +366,13 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
         migrate_sites=()
         stack "$folder" up --detach --wait --wait-timeout 600 keycloak-db keycloak
     else
-        stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue keycloak-db keycloak
+        # CC-P181: the Press site needs its own Redis for "bench migrate" (press_data in common.sh).
+        press_services=()
+        if press_data "$folder"; then
+            press_services=(press-redis-cache press-redis-queue)
+        fi
+        stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue \
+            ${press_services[@]+"${press_services[@]}"} keycloak-db keycloak
         # G-97: a failed job keeps its arguments in tenant-redis-queue, which writes to disk (AOF).
         # A personal data download job carries every record of the person. Frappe keeps failed
         # jobs 7 days by default; one hour is enough to read the error. Error Log keeps the trace.
@@ -392,6 +406,12 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
             fail "cannot read enable_scheduler for site $site"
         [[ "$scheduler_enabled" == 1 ]] || fail "site $site requires System Settings.enable_scheduler=1"
     done
+    # CC-P181: with the Press profile on, the Press site migrates too. It runs on the tenant
+    # MariaDB of this stack; a tenantless release has no Press here (press_data in common.sh).
+    if press_data "$folder"; then
+        say "migrate the Press site $ATONOTA_PRESS_HOST"
+        stack "$folder" run --rm --no-deps press-web bench --site "$ATONOTA_PRESS_HOST" migrate
+    fi
     phase "$folder" migrated
 fi
 
@@ -410,6 +430,17 @@ else
 fi
 
 # Edge proxy: one Caddy file per environment, then a reload without downtime.
+if [[ -f "$folder/security.txt" ]]; then
+    security_contact="$ATONOTA_SECURITY_CONTACT"
+    if [[ "$edge_mode" == public && -r "$ATONOTA_ETC/edge.env" ]]; then
+        security_contact="$(python3 -I "$here/settings.py" security-contact "$ATONOTA_ETC/edge.env" "$ATONOTA_SECURITY_CONTACT")"
+    fi
+    install -d -m 0755 "$ATONOTA_ROOT/web/$env" "$ATONOTA_ROOT/web/$env/.well-known"
+    python3 -I "$here/settings.py" render-security-txt "$folder/security.txt" "$security_contact" \
+        >"$ATONOTA_ROOT/web/$env/.well-known/security.txt.next"
+    chmod 0644 "$ATONOTA_ROOT/web/$env/.well-known/security.txt.next"
+    mv -T "$ATONOTA_ROOT/web/$env/.well-known/security.txt.next" "$ATONOTA_ROOT/web/$env/.well-known/security.txt"
+fi
 install -d -m 0755 "$edge_root/sites"
 cp "$folder/$edge_file" "$edge_root/edge.yaml"
 cp "$folder/$edge_config" "$edge_root/Caddyfile"
@@ -421,7 +452,14 @@ if [[ "$edge_mode" != public ]]; then
     for site in "${sites[@]}"; do
         inner_sites+="${inner_sites:+, }http://$site:$ATONOTA_EDGE_PORT"
     done
-    address=(-e "/^__[A-Z_]*__ {\$/{s|__TENANT_SITES__|$inner_sites|;s|__\([A-Z_]*\)__|http://__\1__:$ATONOTA_EDGE_PORT|g;}")
+    address=(
+        -e '/^https:\/\/ {$/,/^}$/d'
+        -e '/^http:\/\/127\.0\.0\.1:2020 {$/,/^}$/d'
+        -e "/^__[A-Z_]*__ {\$/{s|__TENANT_SITES__|$inner_sites|;s|__\([A-Z_]*\)__|http://__\1__:$ATONOTA_EDGE_PORT|g;}"
+    )
+elif [[ "$env" != prod && -f "$edge_root/sites/prod.caddy" ]]; then
+    # Shared server (HZ-42): prod owns the single catch-all custom-domain and loopback ask blocks.
+    address=(-e '/^https:\/\/ {$/,/^}$/d' -e '/^http:\/\/127\.0\.0\.1:2020 {$/,/^}$/d')
 fi
 sed ${address[@]+"${address[@]}"} -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
     -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__ID_API_HOST__/$ATONOTA_ID_API_HOST/g" \
@@ -430,6 +468,16 @@ sed ${address[@]+"${address[@]}"} -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATO
     -e "s/__SITE_UPSTREAM__/$upstream/g" \
     "$folder/$template" >"$edge_root/sites/$env.caddy.next"
 mv -T "$edge_root/sites/$env.caddy.next" "$edge_root/sites/$env.caddy"
+if [[ "$edge_mode" == public && "$env" == prod ]]; then
+    for sibling in "$edge_root"/sites/*.caddy; do
+        [[ ! -f "$sibling" || "$sibling" == "$edge_root/sites/prod.caddy" ]] && continue
+        if grep -q '^https:// {$' "$sibling"; then
+            sed -e '/^https:\/\/ {$/,/^}$/d' -e '/^http:\/\/127\.0\.0\.1:2020 {$/,/^}$/d' \
+                "$sibling" >"$sibling.next"
+            mv -T "$sibling.next" "$sibling"
+        fi
+    done
+fi
 # The edge joins the network of every environment that has a site file on this server.
 {
     printf '# Generated by remote/apply from sites/*.caddy; do not edit.\nservices:\n  caddy:\n    networks:\n'

@@ -95,6 +95,27 @@ Dosyadaki her kullanıcı da bu kuruluşlardan birinin Keycloak üyesi olmalıd�
 
 Komut rolü dosyada olmayan kuruluş üyesinden geri alır. Örneğin üyeliği biten kullanıcı rolü kaybeder. Dosya kullanıcıyı yalnız Keycloak kullanıcı numarasıyla anar. Dosyada e-posta yoktur. Bu yüzden aynı e-postalı ikinci hesap rol almaz. Dosya başka bir rol taşıyamaz. Dosya sır taşımaz ve Git'e girmez.
 
+### Üyeliğin esas kaynağıyla karşılaştırma
+
+Kuruluş üyeliğinin tek esas kaynağı giriş ürününün (`brand.env`) kendi içindeki Keycloak kuruluşudur (CC-P346, AJA-392). Frappe'deki `PLT Organization Membership` kaydı yalnız `identity-sync` tarafından bu kaynaktan türetilir ve elle değiştirilemez. Karşılaştırma komutu iki taraf arasındaki farkı ve insan onayı gerektiren düzeltme önerisini yazar (CC-P183, CC-P346).
+
+DevOps sorumlusu karşılaştırmayı iki adımla yapar:
+
+1. `bench --site <site> export-organization-memberships --path <dosya>` komutu etkin üyelikleri dosyaya yazar.
+2. `bin/atonota-login compare-memberships --from-env --memberships <dosya> --organization <kimlik>` komutu dosyayı Keycloak kuruluş üyeleriyle karşılaştırır.
+
+Aynı listeyi `platform_core.identity.enterprise_sync.active_memberships` ucu da verir. Ucu yalnız `System Manager` rolü çağırabilir. Başka kullanıcı 403 yanıtı alır. Komut ucun yanıtını da dosya olarak kabul eder.
+
+DevOps sorumlusu beklenen kuruluşu `--organization` seçeneğiyle verir. Değeri Press'teki takımın `Team.keycloak_org_id` alanından alır. Dosya başka bir kuruluşu adlandırırsa komut Keycloak'ı okumadan durur. Hata kodu `organization_not_allowed` olur. Böylece bir kiracının dosyası başka kiracının üyelerini göstermez.
+
+Komut farkı iki yönde yazar ve her fark için `identity-sync` üzerinden uygulanacak düzeltme önerisi üretir:
+
+- Kullanıcı Keycloak kuruluşundan çıkmış olabilir. Frappe kaydı ise etkin kalmış olabilir. Komut bu üyeyi "not in Keycloak" satırıyla yazar ve Frappe üyeliğini kapatıp kurumsal rolleri geri alan düzeltme önerisini üretir.
+- Kullanıcı Keycloak kuruluşunda olabilir. Frappe'de etkin kaydı ise olmayabilir. Komut bu üyeyi "not in Frappe" satırıyla yazar ve Frappe üyeliğini açan düzeltme önerisini üretir.
+- Frappe üyesinin Keycloak hesabı henüz olmayabilir. Komut bu kaydı "no Keycloak account" satırıyla yazar ve bağsız kaydı kapatan düzeltme önerisini üretir.
+
+Komut yalnız okur. Keycloak'a ve Frappe'ye doğrudan hiçbir şey yazmaz. Hiçbir rolü vermez ve geri almaz. Her düzeltme önerisi `proposal_digest` özeti taşır ve insan onayı gerektirir. Operatör `--approval-id <kimlik> --proposal-digest <özet>` seçenekleriyle öneriyi onaylayabilir; özet değişmişse komut `proposal_changed` hatasıyla durur. Fark yoksa komut 0 koduyla biter. Fark varsa 3 koduyla biter. Komut bir hatayla durursa 1 koduyla biter. Dosyada ve çıktıda e-posta yoktur. Kullanıcıyı Keycloak kullanıcı numarası ve üyelik kaydının adı anlatır. Zamanlanmış iş bu komutu çalıştırmaz.
+
 Kurumsal sağlayıcılar kayıtta yoktur. `apply` komutu onları değiştirmez. Komut her kurumsal sağlayıcıyı şu sırayla denetler (G-160):
 
 1. `trustEmail` açıksa komut hata verir.

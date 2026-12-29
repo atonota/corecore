@@ -18,12 +18,21 @@ import datetime
 import threading
 import unittest
 
-from platform_core.tax_invoice import InvoiceBook, PurchaseBlockedError, purchase
+from platform_core.tax_invoice import (
+	InMemoryInvoiceStore,
+	InvoiceBook,
+	PurchaseBlockedError,
+	purchase,
+)
 from platform_core.tax_quote import quote
 from platform_core.tests.test_tax_quote import COMPONENTS, LINE_A, LINE_B, RULES, SCHEMA, validate
 
 OPERATION_ID = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 ISSUED = datetime.date(2026, 11, 27)
+
+
+def memory_book() -> InvoiceBook:
+	return InvoiceBook(InMemoryInvoiceStore())
 
 
 def buy(book, rules, number="INV-TEST-0001", **extra):
@@ -57,7 +66,7 @@ class TaxServiceDownTest(unittest.TestCase):
 		self.assertNotIn('"0.00"', repr([line["tax"] for line in down_quote["lines"]]))
 
 	def test_purchase_does_not_finish_when_service_down(self):
-		book = InvoiceBook()
+		book = memory_book()
 		with self.assertRaises(PurchaseBlockedError) as caught:
 			buy(book, rules=None)
 		self.assertEqual(caught.exception.tax_status, "service_unavailable")
@@ -68,7 +77,7 @@ class TaxServiceDownTest(unittest.TestCase):
 			book.open("INV-TEST-0001")
 
 	def test_purchase_does_not_finish_when_tax_not_calculated(self):
-		book = InvoiceBook()
+		book = memory_book()
 		with self.assertRaises(PurchaseBlockedError) as caught:
 			purchase(
 				[LINE_A],
@@ -87,23 +96,23 @@ class TaxServiceDownTest(unittest.TestCase):
 
 	def test_purchase_needs_an_idempotency_key(self):
 		with self.assertRaises(ValueError):
-			buy(InvoiceBook(), rules=RULES, idempotency_key=None)
+			buy(memory_book(), rules=RULES, idempotency_key=None)
 
 	def test_idempotency_key_with_trailing_newline_is_refused(self):
-		book = InvoiceBook()
+		book = memory_book()
 		with self.assertRaises(ValueError):
 			buy(book, rules=RULES, idempotency_key=OPERATION_ID + "\n")
 		self.assertEqual(len(book), 0)
 
 	def test_invoice_number_must_be_text(self):
-		book = InvoiceBook()
+		book = memory_book()
 		for bad_number in (123, "", None):
 			with self.subTest(invoice_number=bad_number), self.assertRaises(ValueError):
 				buy(book, rules=RULES, number=bad_number)
 		self.assertEqual(len(book), 0)
 
 	def test_purchase_works_when_service_is_up(self):
-		book = InvoiceBook()
+		book = memory_book()
 		receipt = buy(book, rules=RULES)
 		validate(receipt, SCHEMA)
 		self.assertEqual(receipt["operation"], "purchase")
@@ -116,7 +125,7 @@ class TaxServiceDownTest(unittest.TestCase):
 
 class OldInvoiceTest(unittest.TestCase):
 	def test_rate_change_keeps_old_invoice(self):
-		book = InvoiceBook()
+		book = memory_book()
 		buy(book, rules=RULES)
 
 		# The fictional rates change after the invoice was issued.
@@ -138,14 +147,14 @@ class OldInvoiceTest(unittest.TestCase):
 		self.assertEqual(old["totals"]["gross"]["value"], "153.00")
 
 	def test_changing_rule_table_after_issue_does_not_reach_invoice(self):
-		book = InvoiceBook()
+		book = memory_book()
 		rules = copy.deepcopy(RULES)
 		buy(book, rules=rules)
 		rules["ZZ"]["reduced"]["rate"] = "99"
 		self.assertEqual(book.open("INV-TEST-0001")["lines"][0]["tax_rate"], "10")
 
 	def test_opening_is_a_read_and_cannot_edit_the_invoice(self):
-		book = InvoiceBook()
+		book = memory_book()
 		buy(book, rules=RULES)
 		first = book.open("INV-TEST-0001")
 		first["totals"]["gross"]["value"] = "1.00"
@@ -155,7 +164,7 @@ class OldInvoiceTest(unittest.TestCase):
 		self.assertEqual(again["lines"][0]["tax_rate"], "10")
 
 	def test_invoice_number_cannot_be_reissued_with_new_amounts(self):
-		book = InvoiceBook()
+		book = memory_book()
 		buy(book, rules=RULES)
 		new_rules = copy.deepcopy(RULES)
 		new_rules["ZZ"]["reduced"]["rate"] = "25"
@@ -175,8 +184,7 @@ class OldInvoiceTest(unittest.TestCase):
 					first_lookup_may_end.wait(5)
 				return super().get(*args)
 
-		book = InvoiceBook()
-		book._frozen = SlowFirstLookup()
+		book = InvoiceBook(InMemoryInvoiceStore(SlowFirstLookup()))
 		refused = []
 
 		def issue(gross):

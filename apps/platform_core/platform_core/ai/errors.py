@@ -11,9 +11,11 @@ class ToolDenied(Exception):
 	The `code` value comes from the `DenyReason` list in the contract and is written to the log.
 	"""
 
-	def __init__(self, code: str, message: str):
+	def __init__(self, code: str, message: str, *, tool_name: str | None = None):
 		super().__init__(message)
 		self.code = code
+		# Set when another tool than the called one is to blame, for example a fallback specialist.
+		self.tool_name = tool_name
 
 
 # Server log of the layer. A file under the bench's `logs` folder, shared by all sites.

@@ -1,0 +1,77 @@
+# Press finans uygulaması
+
+`press_tr_finance` operasyon sitesine kurulur. Operasyon sitesi ERPNext 16 çalıştırır.
+Kod MIT lisanslıdır.
+
+Press ödenmiş faturayı `create-fc-invoice` adıyla gönderir.
+Uygulama bu adı `override_whitelisted_methods` kancasıyla kendi işlevine bağlar.
+İşlevin yolu `press_tr_finance.api.invoice.create_fc_invoice` şeklindedir.
+
+Uygulama şu işleri yapar:
+
+- Uygulama takım, adres ve fatura bilgisini JSON metni olarak alır.
+- Uygulama her Press takımı için bir müşteri açar.
+- Uygulama her Press faturası için en çok bir belge açar.
+- Aynı fatura ikinci kez gelirse uygulama ilk belgenin adını döner.
+- Uygulama belgeleri taslak olarak bırakır. Muhasebe ekibi belgeyi inceler ve onaylar.
+
+Olay ve belge eşlemesi `contracts/press_tr_finance-events.md` dosyasındadır.
+
+## Kurulum sonrası ayar
+
+Sistem yöneticisi “PTF Settings” kaydını açar ve şu alanları doldurur:
+
+1. “Company” alanında şirketi seçin.
+2. “Sales Item” alanında satış kalemini seçin.
+3. Kredi yüklemesi gelecekse “Credit Top-up Document Type” alanını seçin.
+
+“Credit Top-up Document Type” alanı ilk kurulumda boştur.
+Alan boşken gelen kredi yüklemesi reddedilir. Uygulama hiçbir belge yazmaz.
+Uygulama kredi yüklemesinin vergi yorumunu seçmez. Bu seçim muhasebe ekibinindir.
+
+## e-Fatura ve e-Arşiv
+
+Muhasebe ekibi satış faturasını onaylayınca uygulama bir e-belge gönderir.
+e-Fatura ve e-Arşiv, Gelir İdaresine giden elektronik belgelerdir.
+Sağlayıcı (entegratör) belgeyi Gelir İdaresine iletir.
+
+- Müşteride “Registered for E-Invoice” seçiliyse ve vergi numarası (VKN) 10 haneliyse uygulama e-Fatura gönderir.
+- Öteki durumda uygulama e-Arşiv gönderir. 11 haneli kişi numarası VKN sayılmaz.
+- Uygulama belge kimliğini (ETTN), türü ve durumu faturaya yazar.
+- XML ve PDF dosyaları faturaya özel ek olarak kaydedilir.
+
+Sağlayıcı arayüzü `press_tr_finance/e_document/provider.py` dosyasındaki `EDocumentProvider` sınıfıdır.
+Arayüz belge gönderme, durum sorma ve PDF alma işlerini tanımlar.
+Uygulamada yalnız sahte sağlayıcı (`FakeProvider`) vardır. Sahte sağlayıcı ağa bağlanmaz.
+
+Sahte sağlayıcıyı site ayarıyla açın:
+
+```bash
+bench --site cc-p211.localhost set-config press_tr_finance_provider fake
+```
+
+Ayar yoksa uygulama belge göndermez. Hata denemek için `press_tr_finance_fake_fail` ayarını `1` yapın.
+
+### Yeniden deneme kuyruğu
+
+Gönderim başarısız olursa faturanın e-belge durumu “Pending” kalır. Bu faturalar kuyruğu oluşturur.
+Kuyruğu zamanlanmış bir iş çalıştırmaz. Kuyruğu elle başlatın:
+
+```bash
+bench --site cc-p211.localhost execute press_tr_finance.api.e_document.retry_e_documents
+```
+
+Aynı işlem `POST /api/method/press_tr_finance.api.e_document.retry_e_documents` ucunda çalışır.
+`invoice` alanı verilirse yalnız o fatura denenir.
+Alan verilmezse işlem en eski 100 faturayı dener. Kalan faturalar sonraki çalıştırmayı bekler.
+Yeniden deneme aynı ETTN değerini kullanır ve belgeyi bir kez gönderir.
+Kullanıcının faturada onaylama izni olmalıdır.
+
+## Test
+
+Testleri depo kökünden çalıştırın:
+
+```bash
+python3.14 -B -m unittest apps/press_tr_finance/tests/test_cc_p210.py
+python3.14 -B -m unittest apps/press_tr_finance/tests/test_cc_p211.py
+```

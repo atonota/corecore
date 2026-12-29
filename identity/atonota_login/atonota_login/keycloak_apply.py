@@ -28,17 +28,19 @@ explicit expected host, so the command cannot reach a wrong environment by mista
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import ipaddress
 import json
+import re
 import socket
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from types import ModuleType
-from typing import Callable, Mapping, Sequence
 
 from atonota_login import platforms
 from atonota_login.platforms import Platform, RegistryError
@@ -242,6 +244,334 @@ def apply_realm_roles(call: Callable, document: Mapping, allowed_organizations: 
                     raise ApplyError(f"Writing role {role} failed. HTTP {status}.")
         report.append({"role": role, "added": len(added), "removed": len(removed), "kept": kept})
     return report
+
+
+MEMBER_FIELDS = frozenset({"organization", "subject", "membership"})
+MEMBERSHIPS_FILE_FIELDS = frozenset({"organizations", "members"})
+MEMBERSHIP_SOURCE_OF_TRUTH = "idpass"
+MEMBERSHIP_WRITER = "identity-sync"
+APPROVAL_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+PROPOSAL_DIGEST_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+
+
+def read_only_caller(call: Callable) -> Callable:
+    """Wrap ``call`` so that only GET reaches Keycloak. Any other method stops the command."""
+
+    def guarded(method, path, payload=None):
+        if method != "GET":
+            raise ApplyError("The comparison only reads Keycloak: read_only.", "read_only")
+        return call(method, path, payload)
+
+    return guarded
+
+
+def checked_memberships_file(document: object) -> dict:
+    """Check the membership file of one tenant site and return it (CC-P183).
+
+    The file is ``{"organizations": [...], "members": [...]}``, the answer of the Frappe endpoint
+    ``platform_core.identity.enterprise_sync.active_memberships``. The endpoint wraps it in
+    ``{"message": ...}``; that form is accepted too. Each member holds only the organisation, the
+    Keycloak user id (``subject``, null without an identity link) and the membership record name.
+    """
+    if isinstance(document, dict) and set(document) == {"message"}:
+        document = document["message"]
+    invalid = ApplyError("The memberships file is not the Frappe membership list: invalid_memberships_file.",
+                         "invalid_memberships_file")
+    if not isinstance(document, dict) or set(document) != MEMBERSHIPS_FILE_FIELDS:
+        raise invalid
+    organizations, members = document["organizations"], document["members"]
+    if (not isinstance(organizations, list) or not organizations
+            or not all(isinstance(organization_id, str) and organization_id for organization_id in organizations)
+            or len(set(organizations)) != len(organizations) or not isinstance(members, list)):
+        raise invalid
+    seen = set()
+    for entry in members:
+        if (not isinstance(entry, dict) or set(entry) != MEMBER_FIELDS
+                or entry["organization"] not in organizations
+                or not (entry["subject"] is None or (isinstance(entry["subject"], str) and entry["subject"]))
+                or not isinstance(entry["membership"], str) or not entry["membership"]):
+            raise invalid
+        # One active membership per user and organisation (AJA-368). A repeat would hide a record.
+        key = (entry["organization"], entry["subject"] or entry["membership"])
+        if key in seen:
+            raise ApplyError("The memberships file names a user twice in one organisation: duplicate_user.",
+                             "duplicate_user")
+        seen.add(key)
+    return document
+
+
+def read_memberships(path: Path) -> dict:
+    """Read the file of ``bench export-organization-memberships``. See ``checked_memberships_file``."""
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ApplyError("The memberships file cannot be read as JSON: invalid_memberships_file.",
+                         "invalid_memberships_file") from None
+    return checked_memberships_file(document)
+
+
+def _checked_approval_arguments(approval_id: str | None, expected_digest: str | None) -> tuple[str | None, str | None]:
+    if approval_id is None and expected_digest is None:
+        return None, None
+    if not approval_id or not expected_digest:
+        raise ApplyError(
+            "Approving a membership remediation proposal needs both --approval-id and --proposal-digest: "
+            "invalid_approval.",
+            "invalid_approval",
+        )
+    if not APPROVAL_ID_PATTERN.fullmatch(approval_id) or not PROPOSAL_DIGEST_PATTERN.fullmatch(expected_digest):
+        raise ApplyError(
+            "The approval id or proposal digest format is not valid: invalid_approval.",
+            "invalid_approval",
+        )
+    return approval_id, expected_digest
+
+
+class MembershipComparisonService:
+    """Compare Frappe memberships against idpass (Keycloak) and build an approval-gated remediation proposal."""
+
+    def __init__(self, keycloak_caller: Callable) -> None:
+        self._read = read_only_caller(keycloak_caller)
+
+    def compare(
+        self,
+        document: Mapping,
+        allowed_organizations: Sequence[str],
+        *,
+        approval_id: str | None = None,
+        expected_digest: str | None = None,
+    ) -> dict:
+        checked_approval, checked_digest = _checked_approval_arguments(approval_id, expected_digest)
+        checked = checked_memberships_file(document)
+        allowed = {
+            organization_id
+            for organization_id in allowed_organizations or ()
+            if isinstance(organization_id, str) and organization_id
+        }
+        if not allowed:
+            raise ApplyError("No expected organisation was given: organizations_missing.", "organizations_missing")
+        if not set(checked["organizations"]) <= allowed:
+            raise ApplyError(
+                "The memberships file names an organisation of another tenant: organization_not_allowed.",
+                "organization_not_allowed",
+            )
+        report: dict[str, object] = {
+            "not_in_keycloak": [],
+            "not_in_frappe": [],
+            "no_keycloak_account": [],
+            "missing_organizations": [],
+        }
+        for organization in sorted(checked["organizations"]):
+            rows = [entry for entry in checked["members"] if entry["organization"] == organization]
+            for entry in sorted(rows, key=lambda row: row["membership"]):
+                if entry["subject"] is None:
+                    report["no_keycloak_account"].append(
+                        {"organization": organization, "membership": entry["membership"]}
+                    )
+            linked = {entry["subject"]: entry["membership"] for entry in rows if entry["subject"]}
+            status, _ = self._read("GET", f"/organizations/{_quoted(organization)}")
+            if status == 404:
+                report["missing_organizations"].append(organization)
+                continue
+            if status != 200:
+                raise ApplyError(f"Reading a Keycloak organisation failed. HTTP {status}.")
+            members = _user_ids(self._read, f"/organizations/{_quoted(organization)}/members", "organisation members")
+            for subject in sorted(set(linked) - members):
+                report["not_in_keycloak"].append(
+                    {"organization": organization, "subject": subject, "membership": linked[subject]}
+                )
+            for subject in sorted(members - set(linked)):
+                report["not_in_frappe"].append({"organization": organization, "subject": subject})
+        report["remediation"] = self._build_remediation(
+            report,
+            organizations=sorted(checked["organizations"]),
+            approval_id=checked_approval,
+            expected_digest=checked_digest,
+        )
+        return report
+
+    @staticmethod
+    def _build_remediation(
+        report: Mapping,
+        *,
+        organizations: list[str],
+        approval_id: str | None,
+        expected_digest: str | None,
+    ) -> dict:
+        actions: list[dict[str, object]] = []
+        for organization in report["missing_organizations"]:
+            actions.append(
+                {
+                    "operation": "end_missing_organization_memberships_and_revoke_roles",
+                    "target": "frappe",
+                    "via": MEMBERSHIP_WRITER,
+                    "organization": organization,
+                    "subject": None,
+                    "membership": None,
+                    "destructive": True,
+                    "requires_approval": True,
+                    "summary": (
+                        f"End active Frappe memberships of missing organization {organization} "
+                        f"and revoke corporate roles via {MEMBERSHIP_WRITER}."
+                    ),
+                }
+            )
+        for row in report["not_in_keycloak"]:
+            actions.append(
+                {
+                    "operation": "end_frappe_membership_and_revoke_roles",
+                    "target": "frappe",
+                    "via": MEMBERSHIP_WRITER,
+                    "organization": row["organization"],
+                    "subject": row["subject"],
+                    "membership": row["membership"],
+                    "destructive": True,
+                    "requires_approval": True,
+                    "summary": (
+                        f"End Frappe membership {row['membership']} and revoke corporate roles for "
+                        f"{row['subject']} in organization {row['organization']} via {MEMBERSHIP_WRITER}."
+                    ),
+                }
+            )
+        for row in report["not_in_frappe"]:
+            actions.append(
+                {
+                    "operation": "provision_frappe_membership",
+                    "target": "frappe",
+                    "via": MEMBERSHIP_WRITER,
+                    "organization": row["organization"],
+                    "subject": row["subject"],
+                    "membership": None,
+                    "destructive": False,
+                    "requires_approval": True,
+                    "summary": (
+                        f"Provision active Frappe membership for {row['subject']} in organization "
+                        f"{row['organization']} from {MEMBERSHIP_SOURCE_OF_TRUTH} via {MEMBERSHIP_WRITER}."
+                    ),
+                }
+            )
+        for row in report["no_keycloak_account"]:
+            actions.append(
+                {
+                    "operation": "end_unlinked_frappe_membership_and_revoke_roles",
+                    "target": "frappe",
+                    "via": MEMBERSHIP_WRITER,
+                    "organization": row["organization"],
+                    "subject": None,
+                    "membership": row["membership"],
+                    "destructive": True,
+                    "requires_approval": True,
+                    "summary": (
+                        f"End unlinked Frappe membership {row['membership']} in organization "
+                        f"{row['organization']} and revoke corporate roles via {MEMBERSHIP_WRITER}."
+                    ),
+                }
+            )
+        if not actions:
+            if expected_digest is not None:
+                raise ApplyError(
+                    "The membership remediation proposal changed after review: proposal_changed.",
+                    "proposal_changed",
+                )
+            return {
+                "source_of_truth": MEMBERSHIP_SOURCE_OF_TRUTH,
+                "writer": MEMBERSHIP_WRITER,
+                "requires_approval": False,
+                "status": "in_sync",
+                "proposal_digest": None,
+                "actions": [],
+            }
+        canonical = json.dumps(
+            {
+                "source_of_truth": MEMBERSHIP_SOURCE_OF_TRUTH,
+                "writer": MEMBERSHIP_WRITER,
+                "organizations": organizations,
+                "actions": actions,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        proposal_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if expected_digest is not None:
+            if expected_digest != proposal_digest:
+                raise ApplyError(
+                    "The membership remediation proposal changed after review: proposal_changed.",
+                    "proposal_changed",
+                )
+            return {
+                "source_of_truth": MEMBERSHIP_SOURCE_OF_TRUTH,
+                "writer": MEMBERSHIP_WRITER,
+                "requires_approval": True,
+                "status": "approved",
+                "approval_id": approval_id,
+                "proposal_digest": proposal_digest,
+                "actions": actions,
+            }
+        return {
+            "source_of_truth": MEMBERSHIP_SOURCE_OF_TRUTH,
+            "writer": MEMBERSHIP_WRITER,
+            "requires_approval": True,
+            "status": "pending_approval",
+            "proposal_digest": proposal_digest,
+            "actions": actions,
+        }
+
+
+def compare_memberships(
+    call: Callable,
+    document: Mapping,
+    allowed_organizations: Sequence[str],
+    *,
+    approval_id: str | None = None,
+    expected_digest: str | None = None,
+) -> dict:
+    """Compare the Frappe membership list with the Keycloak organisation members (CC-P183, CC-P346).
+
+    ``allowed_organizations`` comes from the operator, not from the file: the Keycloak organisation
+    ids of the tenant's Press team. A file naming any other organisation is refused before Keycloak
+    is read (AJA-391).
+
+    idpass (whose underlying service is Keycloak) is the single source of truth, and Frappe records
+    are derived solely by ``identity-sync`` (CC-P346). The command stays read-only on Keycloak and
+    produces a ``remediation`` proposal bound to ``proposal_digest`` requiring human approval.
+    """
+    return MembershipComparisonService(call).compare(
+        document,
+        allowed_organizations,
+        approval_id=approval_id,
+        expected_digest=expected_digest,
+    )
+
+
+def difference_lines(report: Mapping) -> list[str]:
+    """One printable line per difference of ``compare_memberships``."""
+    lines = [f"organization {organization}: not in Keycloak" for organization in report["missing_organizations"]]
+    lines += [f"organization {row['organization']}: not in Keycloak: {row['subject']} "
+              f"(membership {row['membership']})" for row in report["not_in_keycloak"]]
+    lines += [f"organization {row['organization']}: not in Frappe: {row['subject']}"
+              for row in report["not_in_frappe"]]
+    lines += [f"organization {row['organization']}: no Keycloak account: membership {row['membership']}"
+              for row in report["no_keycloak_account"]]
+    return lines
+
+
+def remediation_lines(report: Mapping) -> list[str]:
+    """Printable remediation proposal lines for differences found by ``compare_memberships`` (CC-P346)."""
+    remediation = report.get("remediation")
+    if not isinstance(remediation, Mapping) or not remediation.get("actions"):
+        return []
+    status = remediation.get("status", "pending_approval")
+    if status == "approved":
+        state_label = f"approved {remediation.get('approval_id')}"
+    else:
+        state_label = "approval required"
+    lines = [
+        f"proposal ({state_label}, source {remediation['source_of_truth']}, via {remediation['writer']}): "
+        f"{action['summary']}"
+        for action in remediation["actions"]
+    ]
+    lines.append(f"proposal digest: {remediation['proposal_digest']} ({state_label})")
+    return lines
 
 
 def social_names(registry: Sequence[Platform], rules: ModuleType | None = None) -> tuple[set[str], set[str]]:

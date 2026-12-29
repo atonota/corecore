@@ -1,0 +1,117 @@
+openapi: 3.1.0
+info:
+  title: Platform Core public article search API
+  version: 0.1.0
+  description: |
+    CC-P445. A visitor searches the public help articles of the tenant site without signing in.
+    The articles are Frappe Wiki pages ("Wiki Page"). Only a page that is published and open to
+    guests (allow_guest) is searched. A team page never appears, and the answer never tells that
+    it exists: a word found only in a team page gives the same empty answer as an unknown word.
+    Matching uses the shell search rule: Turkish suffixes and accents are recognized.
+    Frappe Wiki has no language field. When the site adds a `language` field to Wiki Page,
+    results in the reader's language come first, then the fallback languages of the locale chain
+    (for tr-TR: tr-TR, tr, en-GB), then pages without a language. A page in a language outside the
+    chain is left out. The search text is never stored and no record is written.
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+paths:
+  /platform_core.api.articles.search_public_articles:
+    get:
+      operationId: searchPublicArticles
+      summary: Search the public articles in the reader's language
+      description: |
+        Open to guests and to signed-in users. Both see only public pages. Without the language
+        parameter the locale chain of the session is used. A closed or invalid language is
+        ignored the same way. Each visitor address may send 30 requests per 60 seconds. The site
+        accepts 600 requests per 60 seconds in total. The site_config key
+        company_request_limits can lower or raise the site limit for this endpoint. Over a limit
+        the server answers 429 with a Retry-After header. The answer has Cache-Control no-store.
+        Changes no record.
+      security: []
+      parameters:
+        - name: query
+          in: query
+          description: Search text in the reader's language. A blank text returns no result.
+          schema:
+            type: string
+            maxLength: 200
+        - name: language
+          in: query
+          description: Language tag of the reader, for example tr-TR. Defaults to the session language.
+          schema:
+            type: string
+            maxLength: 35
+        - name: limit
+          in: query
+          description: Number of results. Defaults to 10.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The matching public articles, the reader's language first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/ArticleSearch'
+              example:
+                message:
+                  language: tr-TR
+                  fallback_chain: [tr-TR, tr, en-GB]
+                  results:
+                    - name: invoice-guide
+                      title: Fatura kesme rehberi
+                      route: help/invoice-guide
+                      language: tr
+                      fallback: false
+        '417':
+          description: The search text is longer than 200 characters, or limit is out of range.
+        '429':
+          description: The visitor address or the site exceeded its request limit. Retry-After gives the wait in seconds.
+components:
+  schemas:
+    ArticleSearch:
+      type: object
+      required: [language, fallback_chain, results]
+      additionalProperties: false
+      properties:
+        language:
+          type: string
+          description: The first language tag of the chain used for the search.
+        fallback_chain:
+          type: array
+          description: Language tags in result order.
+          items:
+            type: string
+        results:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ArticleHit'
+    ArticleHit:
+      type: object
+      required: [name, title, route, language, fallback]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Name of the Wiki Page.
+        title:
+          type: string
+        route:
+          type: string
+          description: Site-relative route of the public page.
+        language:
+          type: [string, 'null']
+          description: Language tag of the page. Null when the page has no language.
+        fallback:
+          type: boolean
+          description: True when the page is in a fallback language, not the reader's language.

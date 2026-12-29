@@ -1,30 +1,48 @@
 openapi: 3.1.0
 info:
-  title: Electronic document delivery
+  title: Press finance receiver on the operations site
   version: 0.1.0
+  description: >-
+    CC-P210. Press posts a paid invoice to the operations ERPNext site. The press_tr_finance app
+    binds the Press method name create-fc-invoice through override_whitelisted_methods.
+    The event and document table is contracts/press_tr_finance-events.md.
+    CC-P211. A submitted Sales Invoice is sent as e-Fatura or e-Arsiv through the site's
+    e-document provider. Failed sends stay queued until retry_e_documents runs.
+security:
+  - apiToken: []
 paths:
-  /api/method/press_tr_finance.delivery.retry:
+  /api/method/press_tr_finance.api.invoice.create_fc_invoice:
     post:
-      operationId: press_tr_finance.delivery.retry
-      summary: Retry one pending Sales Invoice on the current site
-      description: Requires submit permission on the invoice and read access to its company and customer.
-      security:
-        - cookieAuth: []
-        - tokenAuth: []
+      x-frappe-original: [create-fc-invoice]
+      operationId: createPressFinanceDocument
+      summary: Turns one paid Press invoice into at most one ERPNext document.
+      description: >-
+        Press sends /api/method/create-fc-invoice with three JSON text fields. A Subscription,
+        Service, Summary or Partnership Fees invoice opens a draft Sales Invoice. A Prepaid
+        Credits invoice opens the document type chosen in PTF Settings. While that choice is
+        empty the call fails and writes nothing. The Press invoice name is the idempotency key:
+        a second delivery writes nothing and returns the first document name. The caller needs
+        create permission on PTF Press Invoice, Customer, Address and the target document type.
       requestBody:
         required: true
         content:
-          application/json:
+          application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [invoice]
+              required: [team, invoice]
               properties:
+                team:
+                  type: string
+                  description: JSON text of the Press Team document.
+                address:
+                  type: string
+                  description: JSON text of the Press billing Address document, or an empty JSON string.
                 invoice:
                   type: string
-                  minLength: 1
+                  description: JSON text of the paid Press Invoice document.
       responses:
-        '200':
-          description: The document was sent, remains pending or was skipped.
+        "200":
+          description: Name of the ERPNext document made for the Press invoice.
           content:
             application/json:
               schema:
@@ -33,20 +51,69 @@ paths:
                 properties:
                   message:
                     type: string
-                    enum: [Sent, Pending, Skipped]
-        '403':
-          description: The session or record permission is missing.
-        '404':
+                    description: Sales Invoice or Payment Entry name.
+              examples:
+                salesInvoice:
+                  value: {message: ACC-SINV-2026-00001}
+        "403":
+          description: The caller may not create one of the documents. Nothing is written.
+        "417":
+          description: >-
+            Validation failed and nothing is written. For example the credit top-up document
+            type is not chosen, the invoice is not Paid or a JSON field is not an object.
+  /api/method/press_tr_finance.api.e_document.retry_e_documents:
+    post:
+      operationId: retryPressFinanceEDocuments
+      summary: Retries queued e-Fatura and e-Arsiv documents on the operations site.
+      description: >-
+        A submitted Sales Invoice whose e-document status is Pending waits in the queue. With
+        invoice the call retries that invoice. Without it the call retries the oldest 100 queued
+        invoices the caller may submit. Each retry keeps the ETTN and the document type, locks the row
+        and sends the document once. The caller needs submit permission on the Sales Invoice
+        and read permission on its company and customer. The same function runs from bench
+        execute. Only the provider named in the press_tr_finance_provider site config is used;
+        this app ships only the fake provider.
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  description: Name of one Sales Invoice. Leave it out to retry the whole queue.
+      responses:
+        "200":
+          description: Result for each retried invoice.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    description: Sales Invoice name mapped to its result.
+                    additionalProperties:
+                      type: string
+                      enum: [Sent, Pending, Skipped]
+                      description: >-
+                        Sent, or another provider status, after a successful send. Pending when
+                        the provider failed again. Skipped when the invoice is not queued, is
+                        not submitted or the site has no provider.
+              examples:
+                retried:
+                  value: {message: {ACC-SINV-2026-00003: Sent}}
+        "403":
+          description: The caller is a guest or lacks permission on the invoice, company or customer.
+        "404":
           description: The invoice does not exist.
 components:
   securitySchemes:
-    cookieAuth:
-      type: apiKey
-      in: cookie
-      name: sid
-      description: Frappe session; POST also requires X-Frappe-CSRF-Token
-    tokenAuth:
+    apiToken:
       type: apiKey
       in: header
       name: Authorization
-      description: Native Frappe token credentials for an authorized account
+      description: Frappe token of the operations site integration user.

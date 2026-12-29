@@ -27,7 +27,8 @@ RUN pip install --no-cache-dir /src/oidc_verify /src/identity_sync \
 # The container listens on every interface. Publish the port on 127.0.0.1 only.
 ENV IDENTITY_SYNC_HOST=0.0.0.0 \
     IDENTITY_SYNC_PORT=6115 \
-    IDENTITY_SYNC_DB=/data/identity_sync.sqlite3
+    IDENTITY_SYNC_DB=/data/identity_sync.sqlite3 \
+    IDENTITY_SYNC_DELETION_LEDGER=/data/deletion_ledger.jsonl
 
 USER identity
 VOLUME /data

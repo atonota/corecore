@@ -1,0 +1,127 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 00:20:00.000000",
+ "description": "Immutable record of one idempotent tax invoice line refund and its accounting totals.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "idempotency_key",
+  "request_digest",
+  "invoice_number",
+  "refund_number",
+  "issued_on",
+  "currency",
+  "net_amount",
+  "tax_amount",
+  "gross_amount",
+  "line_ids_json",
+  "snapshot_json"
+ ],
+ "fields": [
+  {
+   "description": "Lowercase UUID version 4 key identifying this refund operation.",
+   "fieldname": "idempotency_key",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Idempotency Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "SHA-256 digest of the refunded invoice number and sorted line identifiers.",
+   "fieldname": "request_digest",
+   "fieldtype": "Data",
+   "label": "Request Digest",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Number of the original issued invoice being refunded.",
+   "fieldname": "invoice_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Invoice Number",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Document number assigned to the issued refund.",
+   "fieldname": "refund_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Refund Number",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Issue date of the refund document in YYYY-MM-DD format.",
+   "fieldname": "issued_on",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Issued On",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Three-letter currency code copied from the frozen invoice.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Refunded net total as exact decimal text.",
+   "fieldname": "net_amount",
+   "fieldtype": "Data",
+   "label": "Net Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Refunded tax total as exact decimal text.",
+   "fieldname": "tax_amount",
+   "fieldtype": "Data",
+   "label": "Tax Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Refunded gross total as exact decimal text.",
+   "fieldname": "gross_amount",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Gross Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "JSON list of refunded invoice line identifiers.",
+   "fieldname": "line_ids_json",
+   "fieldtype": "Long Text",
+   "label": "Refunded Line IDs JSON",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Canonical JSON representation of the refund TaxResult response.",
+   "fieldname": "snapshot_json",
+   "fieldtype": "Long Text",
+   "label": "Refund Snapshot JSON",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 00:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access",
+ "name": "PLT Tax Refund",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import http.client
 import json
 import math
 import sys
@@ -32,6 +33,7 @@ import urllib.request
 from collections.abc import Callable, Sequence
 
 from identity_sync.auth import TokenRejected
+from identity_sync.deletion_ledger import DeletionLedgerEntry
 from identity_sync.events import Event
 from identity_sync.server import make_server
 
@@ -242,6 +244,9 @@ class _Bench:
         body = {"email": f"{self.fresh('trial')}@example.test", "request_id": self.fresh("trial-request")}
         return self.call("POST", "/v1/trial-signups", body, PRESS)
 
+    def list_deletion_outcomes(self) -> Callable[[], int]:
+        return self.call("GET", "/v1/deletion-outcomes?team=tenant1", None, PRESS)
+
     def preview_reconcile(self) -> Callable[[], int]:
         return self.call("POST", "/v1/reconcile", {"dry_run": True}, OPERATOR)
 
@@ -262,6 +267,22 @@ class _Bench:
     def list_dead_letters(self) -> Callable[[], int]:
         return self.call("GET", "/v1/dead-letters", None, OPERATOR)
 
+    def read_metrics(self) -> Callable[[], int]:
+        port = self.httpd.server_address[1]
+        headers = {"Authorization": f"Bearer token-of-{OPERATOR}"}
+
+        def scrape() -> int:
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+            try:
+                connection.request("GET", "/metrics", headers=headers)
+                reply = connection.getresponse()
+                reply.read()
+                return reply.status
+            finally:
+                connection.close()
+
+        return scrape
+
     def preview_replay(self) -> Callable[[], int]:
         return self.call("POST", "/v1/dead-letters/replay", {"dry_run": True}, OPERATOR)
 
@@ -270,6 +291,30 @@ class _Bench:
         _status, preview = self.request("POST", "/v1/dead-letters/replay", {"dry_run": True}, OPERATOR)
         body = {"dry_run": False, "preview_digest": preview["preview_digest"], "approval_id": self.fresh("onay")}
         return self.call("POST", "/v1/dead-letters/replay", body, OPERATOR)
+
+    def preview_deletion_replay(self) -> Callable[[], int]:
+        return self.call("POST", "/v1/deletions/replay", {"dry_run": True, "since": "2026-11-18T00:00:00Z"}, OPERATOR)
+
+    def execute_deletion_replay(self) -> Callable[[], int]:
+        subject = self.fresh("ledger-gone")
+        self.add_account(subject)
+        self.stack.app.ledger.record(
+            DeletionLedgerEntry(
+                issuer=self.issuer,
+                subject=subject,
+                team="tenant1",
+                deleted_at="2026-11-18T03:33:20Z",
+            )
+        )
+        since = "2026-11-18T00:00:00Z"
+        _status, preview = self.request("POST", "/v1/deletions/replay", {"dry_run": True, "since": since}, OPERATOR)
+        body = {
+            "dry_run": False,
+            "since": since,
+            "preview_digest": preview["preview_digest"],
+            "approval_id": self.fresh("onay"),
+        }
+        return self.call("POST", "/v1/deletions/replay", body, OPERATOR)
 
     def open_operation(self) -> str:
         operation_id = self.fresh("op")
@@ -308,7 +353,13 @@ class _Bench:
 
 
 # One approved plan runs at a time on these endpoints. See `_measure`.
-ONE_AT_A_TIME = frozenset({"POST /v1/reconcile (execute)", "POST /v1/dead-letters/replay (execute)"})
+ONE_AT_A_TIME = frozenset(
+    {
+        "POST /v1/reconcile (execute)",
+        "POST /v1/dead-letters/replay (execute)",
+        "POST /v1/deletions/replay (execute)",
+    }
+)
 
 
 def _measure(
@@ -360,8 +411,10 @@ def _measure(
         + (one_at_a_time and 200 not in statuses),
         "concurrent_conflicts": sum(status == 409 for status in statuses) if one_at_a_time else 0,
         "concurrent_total_ms": round((time.perf_counter() - started) * 1000, 2),
-        # How long a caller waits when 20 arrive at once. The server handles one request at a
-        # time, so this includes the queue. It is reported, not judged: the limit is server time.
+        # How long a caller waits when 20 arrive at once (CC-P191). Reads run side by side, up to
+        # the server's thread cap. Writes share one lock and run in turn, so for a write this
+        # includes the wait for the earlier writes. Requests beyond the thread cap also wait for a
+        # free thread. It is reported, not judged: the limit is server time.
         "concurrent_wait_p95_ms": round(percentile(waits, 95), 2),
     }
 
@@ -375,7 +428,7 @@ def run(
     write_limit_ms: float = WRITE_LIMIT_MS,
 ) -> dict[str, object]:
     # Every row costs samples + concurrency requests. A row with an execute form costs a preview too.
-    bench = _Bench(users, requests_needed=20 * (samples + concurrency))
+    bench = _Bench(users, requests_needed=32 * (samples + concurrency))
     try:
         store = bench.stack.app.store
         plan: list[tuple[str, str, Callable[[], Callable[[], int]]]] = [
@@ -385,6 +438,8 @@ def run(
             ("POST /v1/invitations (preview)", "read", bench.preview_invitation),
             ("GET /v1/login-providers", "read", bench.login_providers),
             ("POST /v1/linked-accounts", "read", bench.linked_accounts),
+            ("GET /v1/deletion-outcomes", "read", bench.list_deletion_outcomes),
+            ("POST /v1/deletions/replay (preview)", "read", bench.preview_deletion_replay),
         ]
         rows = [{"endpoint": name, "kind": kind, **_measure(prepare, samples, concurrency)} for name, kind, prepare in plan]
         # The two list endpoints and the replay preview are measured on a filled queue and journal.
@@ -392,6 +447,7 @@ def run(
             bench.queue_event()
             bench.open_operation()
         filled = [
+            ("GET /metrics", "read", bench.read_metrics),
             ("GET /v1/dead-letters", "read", bench.list_dead_letters),
             ("GET /v1/operations", "read", bench.list_operations),
             ("POST /v1/dead-letters/replay (preview)", "read", bench.preview_replay),
@@ -401,6 +457,7 @@ def run(
             store.remove_dead_letter(letter.event.id)
         writes = [
             ("POST /v1/dead-letters/replay (execute)", "write", bench.execute_replay),
+            ("POST /v1/deletions/replay (execute)", "write", bench.execute_deletion_replay),
             ("POST /v1/operations/{operation_id}/resolve", "write", bench.resolve_operation),
             ("POST /v1/events", "write", bench.event),
             ("POST /v1/invitations (execute)", "write", bench.execute_invitation),

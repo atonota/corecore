@@ -23,9 +23,14 @@ import uuid
 from decimal import Decimal
 
 from platform_core.invoice_export import to_csv
-from platform_core.tax_invoice import InvoiceBook, PurchaseBlockedError, purchase
+from platform_core.tax_invoice import (
+	InMemoryInvoiceStore,
+	InvoiceBook,
+	PurchaseBlockedError,
+	purchase,
+)
 from platform_core.tax_quote import quote
-from platform_core.tax_refund import RefundLedger, refund
+from platform_core.tax_refund import InMemoryRefundStore, RefundLedger, refund
 from platform_core.tests.test_tax_quote import LINE_A, LINE_B, RULES, SCHEMA, validate
 
 ISSUED_ON = datetime.date(2026, 1, 15)
@@ -75,7 +80,8 @@ def csv_totals(invoice):
 class TaxAcceptanceTest(unittest.TestCase):
 	# Test 1 (AJA-1756): every result follows the shared contract.
 	def test_1_quote_purchase_and_refund_follow_the_contract(self):
-		book, ledger = InvoiceBook(), RefundLedger()
+		book = InvoiceBook(InMemoryInvoiceStore())
+		ledger = RefundLedger(InMemoryRefundStore())
 		bought = buy(book)
 		returned = refund(
 			bought,
@@ -111,7 +117,8 @@ class TaxAcceptanceTest(unittest.TestCase):
 
 	# Test 5 (AJA-1758): a refund is recorded once per idempotency key.
 	def test_5_refund_repeated_with_the_same_key_is_recorded_once(self):
-		bought, ledger = buy(InvoiceBook()), RefundLedger()
+		bought = buy(InvoiceBook(InMemoryInvoiceStore()))
+		ledger = RefundLedger(InMemoryRefundStore())
 		first = refund(
 			bought,
 			["B"],
@@ -135,7 +142,7 @@ class TaxAcceptanceTest(unittest.TestCase):
 
 	# Test 6 (AJA-1759): service down, slow service and a lost purchase answer.
 	def test_6_service_down_and_timeout_block_and_a_lost_answer_is_safe(self):
-		book = InvoiceBook()
+		book = InvoiceBook(InMemoryInvoiceStore())
 		with self.assertRaises(PurchaseBlockedError) as down:
 			buy(book, rules=None)
 		self.assertEqual(down.exception.reason_codes, ["TAX_SERVICE_UNAVAILABLE"])
@@ -160,7 +167,8 @@ class TaxAcceptanceTest(unittest.TestCase):
 
 	# Test 7 (AJA-1760): the screen, the document and the accounting record show the same amount.
 	def test_7_screen_document_and_ledger_show_the_same_amount(self):
-		book, ledger = InvoiceBook(), RefundLedger()
+		book = InvoiceBook(InMemoryInvoiceStore())
+		ledger = RefundLedger(InMemoryRefundStore())
 		shown = totals(screen())
 		bought = buy(book)
 		document = book.open("INV-1762")

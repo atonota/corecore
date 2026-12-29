@@ -60,14 +60,34 @@ class Row:
     right_status: int
     wrong_azp: str
     other_tenant: int | None = 403
+    query: str = ""
 
 
 ROWS = (
+    Row("metrics", "GET", "/metrics", None, OPERATOR, 200, AGENT),
     Row("reconcile preview", "POST", "/v1/reconcile", {"dry_run": True}, OPERATOR, 200, AGENT),
     Row("reconcile execute", "POST", "/v1/reconcile", STALE, OPERATOR, 409, AGENT),
     Row("dead-letters list", "GET", "/v1/dead-letters", None, OPERATOR, 200, AGENT),
     Row("replay preview", "POST", "/v1/dead-letters/replay", {"dry_run": True}, OPERATOR, 200, AGENT),
     Row("replay execute", "POST", "/v1/dead-letters/replay", STALE, OPERATOR, 409, AGENT),
+    Row(
+        "deletion replay preview",
+        "POST",
+        "/v1/deletions/replay",
+        {"dry_run": True, "since": "2026-11-18T00:00:00Z"},
+        OPERATOR,
+        200,
+        AGENT,
+    ),
+    Row(
+        "deletion replay execute",
+        "POST",
+        "/v1/deletions/replay",
+        {"since": "2026-11-18T00:00:00Z", **STALE},
+        OPERATOR,
+        409,
+        AGENT,
+    ),
     Row("operations list", "GET", "/v1/operations", None, OPERATOR, 200, AGENT),
     Row("operation resolve", "POST", "/v1/operations/o-1/resolve", {"resolution": "abandoned"}, SITE, 200, AGENT),
     Row("invitation preview", "POST", "/v1/invitations", {**INVITATION, "dry_run": True}, SITE, 200, PRESS, 403),
@@ -81,6 +101,8 @@ ROWS = (
     Row("recovery key removal", "POST", "/v1/recovery-key-removals", None, PRESS, 200, SITE, 403),
     # G-79: Press asks for a trial account. The fake directory finds no user, so the service opens one.
     Row("trial signup", "POST", "/v1/trial-signups", {"email": "ayse@example.test", "request_id": "trial-1"}, PRESS, 200, SITE, 403),
+    # CC-P185: Press reads completed deletion outcomes of one company team.
+    Row("deletion outcomes", "GET", "/v1/deletion-outcomes", None, PRESS, 200, SITE, 403, query="?team=tenant1"),
     # Last: the right client of this row deletes the sample user that the rows above read.
     Row("account deletion", "POST", "/v1/account-deletions", None, PRESS, 200, SITE, 403),
 )
@@ -139,7 +161,9 @@ class MatrixCase(unittest.TestCase):
         all_headers = {"Content-Type": "application/json", **(headers or {})}
         if authorization is not None:
             all_headers["Authorization"] = authorization
-        request = urllib.request.Request(self.base + row.path, data=self.body_of(row), method=row.method, headers=all_headers)
+        request = urllib.request.Request(
+            self.base + row.path + row.query, data=self.body_of(row), method=row.method, headers=all_headers
+        )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return response.status

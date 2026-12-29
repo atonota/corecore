@@ -20,6 +20,7 @@ from platform_core.tax_quote import quote
 from platform_core.tax_refund import (
 	IdempotencyKeyMissingError,
 	IdempotencyKeyReusedError,
+	InMemoryRefundStore,
 	RefundLedger,
 	refund,
 )
@@ -65,7 +66,7 @@ class MeetingLedger(RefundLedger):
 	"""
 
 	def __init__(self) -> None:
-		super().__init__()
+		super().__init__(InMemoryRefundStore())
 		self.meeting = threading.Barrier(2, timeout=0.5)
 
 	def refunded_line_ids(self, invoice_number: str) -> set[str]:
@@ -81,7 +82,7 @@ class MeetingLedger(RefundLedger):
 class TaxRefundTest(unittest.TestCase):
 	def setUp(self):
 		self.invoice = purchase_invoice()
-		self.ledger = RefundLedger()
+		self.ledger = RefundLedger(InMemoryRefundStore())
 
 	def refund_b(self, key=REFUND_KEY, line_ids=("B",), number="CRN-0001", issued_on="2026-02-01"):
 		refund_result = refund(

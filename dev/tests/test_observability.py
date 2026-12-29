@@ -58,8 +58,10 @@ class FakeResponse:
 class ObservabilityTestCase(unittest.TestCase):
     def setUp(self):
         self.frappe = fake_frappe()
-        self.saved = {name: sys.modules.get(name) for name in ("frappe",)}
+        self.saved = {name: sys.modules.get(name) for name in ("frappe", "frappe.utils")}
         sys.modules["frappe"] = self.frappe
+        # rum reads the market rules, and these import now_datetime from frappe.utils (CC-P329).
+        sys.modules["frappe.utils"] = types.SimpleNamespace(now_datetime=lambda: None)
         sys.path.insert(0, str(APP))
         for name in list(sys.modules):
             if name.startswith("platform_core"):

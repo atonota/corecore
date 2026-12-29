@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import provider_setup, session_policy
+from platform_core.identity import provider_setup, session_policy, support_session
 from platform_core.identity.tests import helpers as h
 
 EMPLOYEE = "calisan.ornek@example.test"
@@ -149,6 +149,24 @@ class TestSessionPolicy(FrappeAPITestCase):
 		answer = h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
 		self.assertEqual(answer.status_code, 401, answer.data[:300])
 		self.assertEqual(answer.json.get("exc_type"), "SessionExpired")
+
+	def test_a_support_link_needs_the_real_session_row(self):
+		# This reads the real `Sessions` table. A fake database cannot show a wrong column.
+		response = h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE))
+		self.assertEqual(response.status_code, 302, response.data[:300])
+		sid = self.client.get_cookie("sid", domain=frappe.local.site).value
+		record_name = "support-link-test"
+		open_key, bound_key = support_session.OPEN_PREFIX + record_name, support_session.CACHE_PREFIX + sid
+		self.addCleanup(frappe.cache.delete_value, [open_key, bound_key])
+		frappe.cache.set_value(open_key, sid, expires_in_sec=60)
+		frappe.cache.set_value(
+			bound_key, {"record_name": record_name, "session_key": "press-key"}, expires_in_sec=60
+		)
+		h.refresh()
+		self.assertEqual(support_session.open_session_key(record_name), "press-key")
+
+		frappe.db.delete("Sessions", {"sid": sid})
+		self.assertIsNone(support_session.open_session_key(record_name))
 
 	def test_idle_session_answers_401_session_expired(self):
 		# Frappe's own activity is recent, but the last real request was over an hour ago.

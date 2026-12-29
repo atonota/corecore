@@ -12,7 +12,6 @@ import unittest
 from pathlib import Path
 
 PACK = Path(__file__).resolve().parents[1] / "pack"
-CORE = "a652520b3cca1687eac4882176ab601694c970d7"
 WEB = "fb024120bd2272e4374e11ff1adb7ef417dcf621"
 
 
@@ -25,6 +24,8 @@ def load_packer():
 
 
 PACKER = load_packer()
+# The packer must work on the commit under test. A pinned old commit hides a removed app.
+CORE = PACKER.git("rev-parse", "HEAD").decode().strip()
 
 
 class PackTest(unittest.TestCase):
@@ -69,7 +70,7 @@ class PackTest(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
         self.assertEqual(head, PACKER.git("rev-parse", "HEAD"))
         self.assertEqual(sorted(p.name for p in self.output.iterdir()),
-                         ["hrms_tr", "platform_core", "tr_localization"])
+                         ["platform_core", "tr_localization"])
         for app in self.output.iterdir():
             self.assertEqual(tomllib.loads((app / "pyproject.toml").read_text())["project"]["name"],
                              app.name)

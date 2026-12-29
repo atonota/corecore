@@ -39,7 +39,7 @@ class Identity:
 
     `organization_ids` is filled by Press: one id per team membership. `None` means the target
     did not say, and then team memberships are not compared. An empty `email` means the same
-    for the e-mail. The shared contract lets a list row carry only issuer, subject and state.
+    for the e-mail. A Press row carries both (CC-P184). A tenant row may leave them out.
     """
 
     issuer: str

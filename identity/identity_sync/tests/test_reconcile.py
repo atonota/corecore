@@ -135,8 +135,8 @@ class PressDifferenceTest(unittest.TestCase):
                 self.assertEqual(differences([], [record], []), [Difference("press", "a", "deleted_in_keycloak")])
 
     def test_rows_without_email_and_teams_report_no_false_difference(self) -> None:
-        # docs/sozlesmeler.md, section 7: a `list_identities` row carries only issuer, subject and
-        # the enabled state. Then e-mail and team differences cannot be seen, and none is invented.
+        # docs/sozlesmeler.md, section 7: a tenant `list_identities` row may carry only issuer, subject
+        # and the enabled state. Then e-mail and team differences cannot be seen, and none is invented.
         users, _press, _tenant = in_sync()
         bare = Identity(issuer=ISSUER, subject="a", email="", enabled=True, organization_ids=None)
 

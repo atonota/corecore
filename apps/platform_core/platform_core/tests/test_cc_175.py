@@ -150,9 +150,7 @@ def _ensure_imports():
 		Session=object,
 		adapters=requests_adapters,
 	)
-	urllib3_connection = _make_module(
-		"urllib3.connection", HTTPConnection=object, HTTPSConnection=object
-	)
+	urllib3_connection = _make_module("urllib3.connection", HTTPConnection=object, HTTPSConnection=object)
 	urllib3_pool = _make_module(
 		"urllib3.connectionpool", HTTPConnectionPool=object, HTTPSConnectionPool=object
 	)
@@ -253,6 +251,28 @@ class _LeaseLock:
 		return None
 
 
+class SiteCounterRows:
+	"""Quota counter rows of one site database. The cases run one request at a time (CC-P179)."""
+
+	def __init__(self) -> None:
+		self.totals: dict[str, int] = {}
+
+	def lock(self, name: str, _key: str) -> int:
+		return self.totals.setdefault(name, 0)
+
+	def write(self, name: str, used: int) -> None:
+		self.totals[name] = used
+
+	def read(self, name: str) -> int | None:
+		return self.totals.get(name)
+
+	def on_commit(self, callback) -> None:
+		callback()
+
+	def on_rollback(self, _callback) -> None:
+		return None
+
+
 class TenantSiteArena:
 	"""Isolated company site state inside one cc-175 sandbox."""
 
@@ -283,6 +303,7 @@ class TenantSiteArena:
 			"platform_subscriptions": shared_subscriptions,
 		}
 		self.cache_entries: dict[str, tuple[object, float]] = {}
+		self.counter_rows = SiteCounterRows()
 		self.usage_rows: list[SimpleNamespace] = []
 		self.provider_calls = 0
 
@@ -443,6 +464,8 @@ class CC175Sandbox:
 				transaction_writes=0,
 				commit=lambda: None,
 				rollback=lambda **_kwargs: None,
+				# The site has no billing country. Any other default is unexpected and raises KeyError.
+				get_default={"billing_country": None}.__getitem__,
 			),
 			PermissionError=StandInPermissionError,
 			ValidationError=StandInValidationError,
@@ -509,7 +532,9 @@ class CC175Sandbox:
 				runtime=subscription.FrappeSubscriptionRuntime(),
 				exception_source=subscription.FrappeContractExceptionSource(),
 				clock=self.clock,
-				usage_store=subscription.FrappeQuotaUsageStore(),
+				usage_store=subscription.FrappeQuotaUsageStore(
+					subscription.quota_counter.DurableCounter(arena.counter_rows, cache_double)
+				),
 			)
 
 		with ExitStack() as stack:
@@ -532,6 +557,10 @@ class CC175Sandbox:
 			stack.enter_context(patch.object(gateway, "frappe", frappe_double))
 			if hasattr(gateway, "residency"):
 				stack.enter_context(patch.object(gateway.residency, "frappe", frappe_double))
+				# The site's own file names no data region. The test never reads a file of the host.
+				stack.enter_context(
+					patch.object(gateway.residency.data_region, "own_site_config", return_value={})
+				)
 			stack.enter_context(patch.object(gateway.policy, "require_user"))
 			stack.enter_context(patch.object(gateway, "require_enabled"))
 			stack.enter_context(patch.object(gateway, "route_targets", return_value=(None, [target])))

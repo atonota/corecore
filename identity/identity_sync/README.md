@@ -49,6 +49,7 @@ Komutları `identity/identity_sync` klasöründe çalıştırın. Her komut elle
 | `python3 -m identity_sync resolve-operation` | Yarıda kalan bir işi kapatır. | `POST /v1/operations/<kimlik>/resolve` |
 | `python3 -m identity_sync dead-letters` | Bekleme kuyruğunu listeler. | `GET /v1/dead-letters` |
 | `python3 -m identity_sync replay-dead-letters` | Bekleyen olayları bir kez yeniden işler. | `POST /v1/dead-letters/replay` |
+| `python3 -m identity_sync replay-deletions --since <UTC>` | Silme defterindeki tamamlanmış silmeleri verilen zamandan itibaren yeniden uygular. | `POST /v1/deletions/replay` |
 
 `replay-dead-letters` komutu varsayılan olarak yalnız önizler. Yürütme için şu sırayı izleyin:
 
@@ -196,6 +197,8 @@ Mutabakat hedeflerin kullanıcı listesini `list_identities` ucundan okur:
 - Servis bütün sayfaları okur. Farkları ancak son sayfadan sonra hesaplar.
 - Yanıt beklenen biçimde değilse ya da sayfalama bitmiyorsa servis hata verir. Yarım listeden sonuç çıkarmaz.
 - Keycloak'ta silinen hesabın farkı `job_id` taşır. Hesabın ham kimliği yanıtta yer almaz.
+- Press satırı `email` ve `organization_ids` alanlarını taşır (CC-P184). Servis bu alanlarla e-posta farkını ve fazla takım üyeliğini bulur.
+- Satırda bu alanlardan biri yoksa servis o farkı karşılaştırmaz.
 
 ## Yarıda kalan iş
 
@@ -338,7 +341,7 @@ Olay yolunun ek sınırları şunlardır:
 - Veritabanı yalnız şu anda denenebilecek işleri seçer. Bir olay en çok 3 iş okur. Uzun kuyruk baştan sona okunmaz.
 - Kuyruk sorgusu da son anda durur. Uygun iş bulamasa bile süreyi aşmaz.
 - Servis hedefi çağırırken iş kilidini tutmaz. Böylece elle çalışan komutlar beklemez.
-- Servis HTTP isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır öteki istekleri de korur.
+- Servis yazma isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır öteki yazmaları da korur. Okuma istekleri bu sırayı beklemez.
 
 Aynı iş için iki çağrı aynı anda çalışmaz:
 
@@ -467,9 +470,12 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST /v1/reconcile`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/reconcile`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |
+| `GET /metrics` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `GET /v1/dead-letters` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/dead-letters/replay`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/dead-letters/replay`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |
+| `POST /v1/deletions/replay`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
+| `POST /v1/deletions/replay`, yürütme | 401 | 401 | 403 | 401 | 401 | 403 | Kabul |
 | `GET /v1/operations` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/operations/{kimlik}/resolve` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/invitations`, önizleme | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
@@ -480,6 +486,7 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | `POST /v1/linked-accounts/unlink` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/recovery-key-removals` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/trial-signups` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
+| `GET /v1/deletion-outcomes` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/account-deletions` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/events` | 401 | 401 | 401 | 401 | 401 | 401 | 202, imzayla |
 | `GET /healthz` | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
@@ -610,7 +617,23 @@ docker --context colima-factory build -f identity/identity_sync/Dockerfile -t fs
 Bu imaj 22 Kasım 2026 Pazar günü `colima-factory` profilinde derlendi ve ağsız denendi. Deneme imajı ve container'ı sonra silindi.
 
 ## Performans ölçümü
-Sunucu işleri sırayla yürütür. Bağlantı kuyruğunun sınırı 128 olarak ayarlanır.
+### Aynı anda gelen istekler
+
+Sunucu her isteği ayrı bir iş parçacığında çalıştırır. İş parçacığı, aynı anda yürüyen ayrı bir iş koludur.
+
+- Okuma uçları birbirini ve yazmaları beklemez. Okuma uçları şunlardır: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`, `GET /v1/dead-letters`, `GET /v1/operations` ve `GET /v1/deletion-outcomes`.
+- Öteki bütün uçlar yazma ucudur. Yazma uçları ortak bir kilitle sırayla çalışır.
+- Örneğin Keycloak bir oturum silmeyi 3 saniye geciktirebilir. Bu sırada giriş yolları okuması yine hemen döner.
+- Aynı anda en çok 16 iş parçacığı çalışır. Sınırı `server.py` içindeki `MAX_REQUEST_THREADS` değeri belirler.
+- Sınırdan fazla istek gelirse fazla istekler bağlantı kuyruğunda bekler. Bir iş parçacığı boşalınca sıradaki istek çalışır.
+- Kilidi bekleyen yazma isteği iş parçacığı sınırına sayılmaz. Bu yüzden bekleyen yazmalar okumaları durdurmaz.
+- Aynı anda en çok 64 yazma isteği kilidi bekler. Fazladan gelen yazma isteği 503 `busy` yanıtı alır. İstemci isteği sonra yeniden gönderir.
+- Sunucu kapanırken kilidi bekleyen yazma başlamaz. Bu istek de 503 `busy` yanıtı alır.
+- Her iş parçacığı kendi SQLite bağlantısını açar. İstek bitince sunucu bu bağlantıyı kapatır.
+- `:memory:` veritabanı yalnız testte kullanılır. Bu veritabanında bütün iş parçacıkları tek bağlantıyı sırayla kullanır.
+- `tests.test_cc_p191` testi bu üç davranışı sahte Keycloak ile sınar. Test ağa çıkmaz.
+
+Bağlantı kuyruğunun sınırı 128 olarak ayarlanır.
 Bu kuyruk, aynı anda gelen 20 bağlantıya yer bırakır.
 Python sunucusunun varsayılan sınırı 5 olduğunda bağlantılar yanıt gelmeden kopabilir.
 `tests.test_connection_queue` testi, sunucu beklerken 20 bağlantı açar. Sonra her bağlantıda 200 yanıtını doğrular.
@@ -651,7 +674,10 @@ Sonucu okurken şunları bilin:
 - Süre istemcide ölçülür. Yani sunucu süresine yerel ağ gidiş dönüşü eklenir.
 - Sahte hedefler hemen yanıt verir. Sayılar bu servisin maliyetini gösterir. Keycloak, Press ve kiracı sitesinin süresini göstermez.
 - Mutabakat ve yeniden işletme uçları aynı anda tek onaylı planı yürütür. Aynı önizleme için verilen 20 onaydan biri çalışır. Ötekiler 409 alır ve hiçbir şey yazmaz. Rapor bunları hata saymaz, `concurrent_conflicts` alanında verir.
-- Sunucu istekleri tek tek işler. 20 istek aynı anda gelirse sonuncusu öncekileri bekler. Rapor bu bekleme süresini `concurrent_wait_p95_ms` alanında verir. Bu alan sınırla karşılaştırılmaz.
+- Rapor, 20 istek aynı anda gelince bir isteğin bekleme süresini `concurrent_wait_p95_ms` alanında verir. Bu alan sınırla karşılaştırılmaz.
+- Okuma uçları aynı anda çalışır. Okumada bu süre çoğunlukla tek isteğin süresine yakındır.
+- Yazma uçları sırayla çalışır. Yazmada bu süre önceki yazmaların bekleme süresini de içerir.
+- İş parçacığı sınırını aşan istek, boş bir iş parçacığını da bekler.
 
 ## Container doğrulaması
 
@@ -690,5 +716,4 @@ Bu sonuç bütün servislerin birlikte canlı çalıştığını göstermez.
 Bu maddeler bilerek bırakılan eksiklerdir. Her biri bir teknik borçtur. `BORC(mvp)` işareti, eksiğin MVP seviyesini tamamlamayı engellediğini gösterir.
 
 - `BORC(mvp)`: Servis canlı Keycloak, Press ve kiracıyla birlikte denenmedi. Gerçek Keycloak eklentisinin olay gönderimi ayrıca doğrulandı. Etki: Sahte hedeflerin kaçırdığı bir uyumsuzluk üretimde ortaya çıkabilir. Sorumlu: integration-e2e işi. Kapanma koşulu: Uçtan uca test gerçek servislerle geçer.
-- `BORC(mvp)`: `list_identities` satırı e-posta ve takım taşımaz. Etki: Mutabakat, var olan kaydın e-posta farkını ve fazla takım üyeliğini göremez. Sorumlu: orkestratör. Kapanma koşulu: Bu iki farkın nasıl bulunacağı sözleşmeye yazılır ya da farklar kapsam dışı sayılır.
 - `BORC(mvp)`: Bu servisin testleri ve biçim denetimi CI'da koşmaz. Etki: Bozulma yalnız elle çalıştırılan testte görülür. Sorumlu: DevOps sorumlusu. Kapanma koşulu: CI bu klasörün testlerini her değişiklikte koşar.

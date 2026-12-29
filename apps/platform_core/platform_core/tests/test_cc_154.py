@@ -22,7 +22,7 @@ class UsageRetentionTest(unittest.TestCase):
 		self.site.get_roles.return_value = ["System Manager"]
 		self.site.qb.get_query.side_effect = self.query
 		self.site.delete_doc.side_effect = self.delete
-		self.enterContext(patch.object(maintenance, "_", str))
+		self.enterContext(patch.object(maintenance, "_", lambda text, context=None: text))
 		self.enterContext(patch.object(policy, "require_user"))
 		self.enterContext(patch.object(maintenance, "now_datetime", return_value=self.now))
 

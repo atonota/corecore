@@ -24,20 +24,27 @@ Hazırlık sunucusu, üretimden önce yığını denediğimiz sunucudur. Ortamla
 4. DevOps sorumlusu kayıtların sunucuya ulaştığını doğrular.
 5. DevOps sorumlusu TLS sertifikasını alır.
 6. DevOps sorumlusu Keycloak, Press, bir kiracı ve identity-sync servisini kurar.
-7. integration-e2e işi testlerin hedef adresini ayara bağlar.
+7. integration-e2e işi `E2E_TARGET_DOMAIN` ayarına hazırlık sunucusunun alan adını yazar.
 8. integration-e2e işi testleri yalnız örnek hesaplarla çalıştırır. Hesap adresleri `example.test` ile biter.
 9. integration-e2e işi giriş, çıkış, kullanıcı eşitleme ve Press girişi akışlarını dener.
 10. integration-e2e işi sonucu ve komutları bir kanıt dosyasına yazar.
 11. DevOps sorumlusu bu borcun kapanış kararını proje kaydına yazdırır.
 
-## Bilinen engel
+## Sunucu hedefi
 
-Bugünkü testler yalnız yerel yığında çalışır. Bunu iki dosya gösterir:
+Testler artık hazırlık sunucusunda da çalışabilir.
+Hedefi `E2E_TARGET_DOMAIN` ayarı seçer. Ayarı okuyan kod `e2e/local.ts` dosyasındadır.
 
-- `e2e/local.ts` adresi her zaman `http://<ad>.localhost:<port>` biçiminde kurar.
-- `e2e/README.md` inceleme hesabı komutunun yerel olmayan adreste durduğunu yazar.
+- Ayar boşsa testler yerel yığında çalışır. Adres `http://<ad>.localhost:<port>` olur.
+- Ayar doluysa `<ad>.localhost` adresi `https://<ad>.<alan adı>` olur.
+- Örneğin `E2E_TARGET_DOMAIN=staging.example.test` ise `tenant1.localhost` adresi `https://tenant1.staging.example.test` olur.
+- `127.0.0.1` adresindeki yardımcı servisler yerelde kalır.
+- Ayar küçük harfli bir alan adı değilse test hemen durur.
 
-Bu yüzden 7. adım ayrı bir geliştirme işidir. İş, Team B PO ajanına açılmalıdır. İş yerel korumayı kaldırmaz. Sunucu hedefi ayrı ve açık bir ayarla seçilir.
+Kullanım `e2e/README.md` dosyasının “Hazırlık sunucusunda çalıştırma” bölümündedir.
+Yerel koruma kalkmadı. İnceleme hesabı komutu yerel olmayan adreste hâlâ durur.
+Bu yüzden 7. adımın kod işi bitti. Bu açık kayıt 27 Aralık 2026 Pazar günü kapandı (CC-P237).
+Sunucuda gerçek koşu yapılmadı. Koşunun sonucu `not_run` durumundadır.
 
 ## Bağımlılıklar
 

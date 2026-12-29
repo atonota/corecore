@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+{#-
+  Service recovery announcement template (CC-P316, key: status.recovery_announcement).
+  Uses shared tokens from design/shared/tokens.json with static CSS and inline e-mail fallbacks.
+  Loads no external script or asset and names no underlying framework or vendor.
+-#}
+<html lang="{{ lang | e }}" dir="{{ text_direction | e }}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<meta name="referrer" content="no-referrer">
+	<title>{{ subject | e }}</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--color-bg-layout: #f4f5f7;
+			--color-bg-panel-alt: #eef0f3;
+			--color-badge-tint: rgba(21, 128, 61, 0.12);
+			--color-text: #1b1f24;
+			--color-text-quiet: #4b5563;
+			--font-ui: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+			--font-body: 1rem;
+			--font-min: 0.875rem;
+			--line-height: 1.5;
+			--line-height-tight: 1.25;
+			--radius: 5px;
+			--card-radius: 10px;
+			--space-xs: 0.5rem;
+			--space-sm: 0.75rem;
+			--space-md: 1rem;
+			--space-lg: 1.5rem;
+		}
+
+		@media (prefers-color-scheme: dark) {
+			:root {
+				--color-bg-layout: #17171a;
+				--color-bg-panel-alt: #1f1f23;
+				--color-badge-tint: rgba(74, 222, 128, 0.12);
+				--color-text: #ececf0;
+				--color-text-quiet: #a8a8b3;
+			}
+		}
+
+		body {
+			margin: 0;
+			padding: 24px 16px;
+			padding-block: var(--space-lg);
+			padding-inline: var(--space-md);
+			box-sizing: border-box;
+			background: #f4f5f7;
+			background: var(--color-bg-layout);
+			color: #1b1f24;
+			color: var(--color-text);
+			font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+			font-family: var(--font-ui);
+			font-size: 16px;
+			font-size: var(--font-body);
+			line-height: 1.5;
+			line-height: var(--line-height);
+		}
+
+		.announcement {
+			max-width: 36rem;
+			max-inline-size: 36rem;
+			margin: 0 auto;
+			margin-inline: auto;
+		}
+
+		.announcement__badge {
+			display: inline-block;
+			margin: 0 0 16px;
+			margin-block-end: var(--space-md);
+			padding: 4px 10px;
+			border-radius: 5px;
+			border-radius: var(--radius);
+			background: rgba(21, 128, 61, 0.12);
+			background: var(--color-badge-tint);
+			color: #1b1f24;
+			color: var(--color-text);
+			font-size: 14px;
+			font-size: var(--font-min);
+			font-weight: 600;
+		}
+
+		.announcement__title {
+			margin: 0 0 12px;
+			margin-block-end: var(--space-sm);
+			font-size: 24px;
+			font-size: clamp(1.375rem, 1.15rem + 1.2vw, 1.625rem);
+			line-height: 1.25;
+			line-height: var(--line-height-tight);
+			overflow-wrap: break-word;
+		}
+
+		.announcement__lead {
+			margin: 0 0 16px;
+			margin-block-end: var(--space-md);
+			overflow-wrap: break-word;
+		}
+
+		.announcement__schedule {
+			margin: 0 0 16px;
+			margin-block-end: var(--space-md);
+			padding: 16px;
+			padding: var(--space-md);
+			border-radius: 10px;
+			border-radius: var(--card-radius);
+			background: #eef0f3;
+			background: var(--color-bg-panel-alt);
+		}
+
+		.announcement__row + .announcement__row {
+			margin-top: 12px;
+			margin-block-start: var(--space-sm);
+		}
+
+		.announcement__row dt {
+			font-size: 14px;
+			font-size: var(--font-min);
+			color: #4b5563;
+			color: var(--color-text-quiet);
+		}
+
+		.announcement__row dd {
+			margin: 2px 0 0;
+			font-weight: 600;
+			overflow-wrap: break-word;
+		}
+
+		.announcement__guidance {
+			margin: 0 0 16px;
+			margin-block-end: var(--space-md);
+		}
+
+		.announcement__guidance p {
+			margin: 0;
+		}
+
+		.announcement__guidance p + p {
+			margin-top: 8px;
+			margin-block-start: var(--space-xs);
+		}
+
+		.announcement__footer {
+			margin: 0;
+			font-size: 14px;
+			font-size: var(--font-min);
+			color: #4b5563;
+			color: var(--color-text-quiet);
+		}
+	</style>
+</head>
+<body>
+	<main class="announcement" aria-labelledby="announcement-title" style="max-width:36rem;margin:0 auto;">
+		<p class="announcement__badge" style="display:inline-block;margin:0 0 16px;padding:4px 10px;border-radius:5px;background:rgba(21,128,61,0.12);font-size:14px;font-weight:600;">{{ _("Status: Restored", context="press_tr.announcement") | e }}</p>
+		<h1 class="announcement__title" id="announcement-title" style="margin:0 0 12px;line-height:1.25;overflow-wrap:break-word;">{{ _("Service restored: {service}", context="press_tr.announcement").format(service=service) | e }}</h1>
+		<p class="announcement__lead" style="margin:0 0 16px;overflow-wrap:break-word;">{{ _("The issue affecting {service} is resolved and the service is working again.", context="press_tr.announcement").format(service=service) | e }}</p>
+		<dl class="announcement__schedule" style="margin:0 0 16px;padding:16px;border-radius:10px;background:#eef0f3;">
+			<div class="announcement__row" style="margin:0 0 12px;">
+				<dt style="font-size:14px;color:#4b5563;">{{ _("Resolved time", context="press_tr.announcement") | e }}</dt>
+				<dd style="margin:2px 0 0;font-weight:600;overflow-wrap:break-word;">{{ resolved_date | e }}, {{ resolved_time | e }}</dd>
+			</div>
+			<div class="announcement__row" style="margin:0;">
+				<dt style="font-size:14px;color:#4b5563;">{{ _("Time zone", context="press_tr.announcement") | e }}</dt>
+				<dd style="margin:2px 0 0;font-weight:600;overflow-wrap:break-word;">{{ time_zone_label | e }}</dd>
+			</div>
+		</dl>
+		<section class="announcement__guidance" style="margin:0 0 16px;">
+			<p style="margin:0 0 8px;">{{ _("You can sign in now and continue your work.", context="press_tr.announcement") | e }}</p>
+			<p style="margin:0;">{{ _("Contact support if a problem continues on your screen.", context="press_tr.announcement") | e }}</p>
+		</section>
+		<p class="announcement__footer" style="margin:0;font-size:14px;color:#4b5563;">{{ _("You receive this service announcement because you hold an active account.", context="press_tr.announcement") | e }}</p>
+	</main>
+</body>
+</html>

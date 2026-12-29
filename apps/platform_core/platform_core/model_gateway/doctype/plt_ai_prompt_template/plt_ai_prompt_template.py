@@ -5,20 +5,28 @@ from hashlib import sha256
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint
 
 from platform_core.model_gateway import prompt_templates
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 
 TEMPLATE_DOCTYPE = prompt_templates.DOCTYPE
-UNIQUE_FIELDS = ("template_id", "version")
+UNIQUE_FIELDS = ("template_id", "locale", "version")
 
 
-class PLTAIPromptTemplate(Document):
+class PLTAIPromptTemplate(UUIDNamedDocument):
 	def validate(self):
 		self.template_id = (self.template_id or "").strip()
 		if not prompt_templates.valid_template_id(self.template_id):
 			frappe.throw(_("Enter a valid prompt template identifier.", context=TEMPLATE_DOCTYPE))
+		raw_locale = getattr(self, "locale", None)
+		if raw_locale is None or (isinstance(raw_locale, str) and not raw_locale.strip()):
+			normalized_locale = prompt_templates.DEFAULT_LOCALE
+		else:
+			normalized_locale = prompt_templates.normalize_locale(raw_locale)
+		if normalized_locale is None:
+			frappe.throw(_("Enter a valid prompt template locale.", context=TEMPLATE_DOCTYPE))
+		self.locale = normalized_locale
 		parsed_version = cint(self.version)
 		if not prompt_templates.valid_version(parsed_version):
 			frappe.throw(_("Prompt template version must be at least 1.", context=TEMPLATE_DOCTYPE))
@@ -34,6 +42,7 @@ class PLTAIPromptTemplate(Document):
 			TEMPLATE_DOCTYPE,
 			filters={
 				"template_id": self.template_id,
+				"locale": self.locale,
 				"version": self.version,
 				"name": ("!=", self.name or ""),
 			},
@@ -44,8 +53,13 @@ class PLTAIPromptTemplate(Document):
 			frappe.throw(_("This prompt template version already exists.", context=TEMPLATE_DOCTYPE))
 		before = self.get_doc_before_save()
 		if before is not None and getattr(before, "status", None) == prompt_templates.PUBLISHED:
+			before_locale = (
+				prompt_templates.normalize_locale(getattr(before, "locale", None))
+				or prompt_templates.DEFAULT_LOCALE
+			)
 			if (
 				self.template_id != getattr(before, "template_id", None)
+				or self.locale != before_locale
 				or self.version != cint(getattr(before, "version", 0))
 				or self.message_role != getattr(before, "message_role", None)
 				or self.prompt_content != getattr(before, "prompt_content", None)
@@ -78,5 +92,5 @@ def on_doctype_update():
 	frappe.db.add_unique(
 		TEMPLATE_DOCTYPE,
 		list(UNIQUE_FIELDS),
-		constraint_name=f"unique_prompt_template_{database_key}",
+		constraint_name=f"unique_prompt_template_locale_{database_key}",
 	)

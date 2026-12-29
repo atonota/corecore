@@ -1,0 +1,178 @@
+Live Press change 0004: Frappe 16 builds, usage charts and the GitHub App form.
+Purpose: Frappe 16 apps use Python 3.14 for syntax checks. The image build installs the whole app
+set again and checks it. A missing log server returns an empty list. The GitHub App form opens
+once, and the manifest uses the panel's own address.
+The live panel uses another GitHub App name. This file has a neutral name in that line.
+Base: Press v0.156.3. License: AGPL-3.0. Not applied by any image in this repository.
+
+diff --git a/press/api/analytics.py b/press/api/analytics.py
+index 8a82b3059..0012e46c1 100644
+--- a/press/api/analytics.py
++++ b/press/api/analytics.py
+@@ -1470,7 +1470,7 @@ class GenerateReportReports(BackgroundJobGroupByChart):
+ def get_usage(site: str, type: str, timezone: str, start: datetime, end: datetime, timegrain: int):
+ 	log_server = frappe.db.get_single_value("Press Settings", "log_server")
+ 	if not log_server:
+-		return {"datasets": [], "labels": []}
++		return []
+ 
+ 	url = f"https://{log_server}/elasticsearch/filebeat-*/_search"
+ 	password = get_decrypted_password("Log Server", log_server, "kibana_password")
+@@ -1513,7 +1513,7 @@ def get_usage(site: str, type: str, timezone: str, start: datetime, end: datetim
+ 	buckets: list[UsagePoint] = []
+ 
+ 	if not response.get("aggregations"):
+-		return {"datasets": [], "labels": []}
++		return []
+ 
+ 	for bucket in response["aggregations"]["date_histogram"]["buckets"]:
+ 		buckets.append(
+diff --git a/press/docker/Dockerfile b/press/docker/Dockerfile
+index 68252cf7b..d8b5a9b62 100644
+--- a/press/docker/Dockerfile
++++ b/press/docker/Dockerfile
+@@ -336,6 +336,13 @@ RUN --mount=type=bind,source=app_updates/{{ app.app }},target=/home/frappe/conte
+ {% endfor %}
+ 
+ 
++{% if doc.get_dependency_version("python") == "3.14" %}
++# Resolve the complete v16 app set after sequential get-app installs.
++RUN --mount=type=cache,sharing=locked,target=/home/frappe/.cache,uid=1000,gid=1000 \
++    uv pip install --python env/bin/python{% for app in doc.apps %} --editable apps/{{ app.app }}{% endfor %} \
++    && uv pip check --python env/bin/python
++{% endif %}
++
+ COPY --chown=frappe:frappe config /home/frappe/frappe-bench/config
+ COPY --chown=frappe:frappe apps.txt /home/frappe/frappe-bench/sites/apps.txt
+ 
+diff --git a/press/press/doctype/app_release/app_release.py b/press/press/doctype/app_release/app_release.py
+index 95e66e5f8..c5cd515a0 100644
+--- a/press/press/doctype/app_release/app_release.py
++++ b/press/press/doctype/app_release/app_release.py
+@@ -616,21 +616,30 @@ def run(command, cwd):
+ 
+ 
+ def get_python_path(dirpath: str) -> str:
+-	"""Check for python version in the pyproject.toml file if present else return bench python path"""
++	"""Select Python using the app's Python and Frappe requirements."""
+ 	pyproject_path = os.path.join(dirpath, "pyproject.toml")
+ 	if os.path.isfile(pyproject_path):
+-		# To handle broken toml files or missing fields
+ 		with open(pyproject_path, "rb") as f, contextlib.suppress(Exception):
++			from packaging.specifiers import SpecifierSet
++			from packaging.version import Version
++
+ 			pyproject_data = tomli.load(f)
+-			requires_python = pyproject_data.get("project", {}).get("requires-python")
+-			if requires_python:
+-				version_spec = sv.SimpleSpec(requires_python)
+-				if version_spec.match(sv.Version("3.14.0")):
+-					# try to resolve python3.14 path
+-					python_path = shutil.which("python3.14")
+-					if python_path:
+-						return python_path
+-					return "/usr/bin/python3.14"  # Temporary hardcoding until python 3.14 until we move to build server
++			requires_python = pyproject_data.get("project", {}).get("requires-python", "*")
++			version_spec = sv.SimpleSpec(requires_python)
++			frappe_dependencies = (
++				pyproject_data.get("tool", {}).get("bench", {}).get("frappe-dependencies", {})
++			)
++			frappe_spec = SpecifierSet(frappe_dependencies.get("frappe", ""))
++			requires_frappe_v16 = any(
++				spec.operator in (">=", ">", "~=", "==")
++				and Version(spec.version.rstrip(".*")).major == 16
++				for spec in frappe_spec
++			)
++			if version_spec.match(sv.Version("3.14.0")) and (
++				not version_spec.match(sv.Version("3.10.0")) or requires_frappe_v16
++			):
++				# Frappe v16 itself requires Python 3.14, including for app syntax checks.
++				return shutil.which("python3.14") or "/usr/local/bin/python3.14"
+ 
+ 	return _get_python_path()
+ 
+diff --git a/press/press/doctype/app_release/test_python_version_selection_v16.py b/press/press/doctype/app_release/test_python_version_selection_v16.py
+new file mode 100644
+index 000000000..f936e8d7b
+--- /dev/null
++++ b/press/press/doctype/app_release/test_python_version_selection_v16.py
+@@ -0,0 +1,47 @@
++import tempfile
++import unittest
++from pathlib import Path
++from unittest.mock import patch
++from press.press.doctype.app_release import app_release as module
++
++
++class TestPythonVersionSelectionV16(unittest.TestCase):
++    def test_v16_requires_python314(self):
++        with tempfile.TemporaryDirectory() as directory:
++            Path(directory, "pyproject.toml").write_text('[project]\nrequires-python = ">=3.14,<3.15"\n')
++            self.assertIn("python3.14", module.get_python_path(directory))
++
++    def test_hrms_v16_uses_frappe_requirement(self):
++        with tempfile.TemporaryDirectory() as directory:
++            Path(directory, "pyproject.toml").write_text(
++                '[project]\nrequires-python = ">=3.10"\n'
++                '[tool.bench.frappe-dependencies]\nfrappe = ">=16.0.0-dev,<17.0.0"\n'
++            )
++            self.assertIn("python3.14", module.get_python_path(directory))
++            Path(directory, "sample.py").write_text('value = f"{dict().get("key")}"\n')
++            self.assertEqual(module.check_python_syntax(directory), "")
++
++    def test_v15_preserves_panel_python(self):
++        with tempfile.TemporaryDirectory() as directory, patch.object(module, "_get_python_path", return_value="/usr/bin/python3.10"):
++            Path(directory, "pyproject.toml").write_text('[project]\nrequires-python = ">=3.10"\n')
++            self.assertEqual(module.get_python_path(directory), "/usr/bin/python3.10")
++
++    def test_v15_and_v16_app_preserves_legacy_python(self):
++        with tempfile.TemporaryDirectory() as directory, patch.object(module, "_get_python_path", return_value="/usr/bin/python3.10"):
++            Path(directory, "pyproject.toml").write_text(
++                '[project]\nrequires-python = ">=3.10"\n'
++                '[tool.bench.frappe-dependencies]\nfrappe = ">=15.116.1,<17.0.0"\n'
++            )
++            self.assertEqual(module.get_python_path(directory), "/usr/bin/python3.10")
++
++    def test_missing_pyproject_preserves_panel_python(self):
++        with tempfile.TemporaryDirectory() as directory, patch.object(module, "_get_python_path", return_value="/usr/bin/python3.10"):
++            self.assertEqual(module.get_python_path(directory), "/usr/bin/python3.10")
++
++    def test_python314_syntax_and_actual_errors(self):
++        with tempfile.TemporaryDirectory() as directory:
++            Path(directory, "pyproject.toml").write_text('[project]\nrequires-python = ">=3.14,<3.15"\n')
++            Path(directory, "sample.py").write_text("type Item = str\ntry:\n    pass\nexcept ValueError, TypeError:\n    pass\n")
++            self.assertEqual(module.check_python_syntax(directory), "")
++            Path(directory, "broken.py").write_text("def broken(:\n    pass\n")
++            self.assertIn("SyntaxError", module.check_python_syntax(directory))
+diff --git a/press/press/doctype/press_settings/press_settings.js b/press/press/doctype/press_settings/press_settings.js
+index 613ee362b..ecf1fd876 100644
+--- a/press/press/doctype/press_settings/press_settings.js
++++ b/press/press/doctype/press_settings/press_settings.js
+@@ -10,7 +10,6 @@ frappe.ui.form.on('Press Settings', {
+ 			method: 'get_github_app_manifest',
+ 			doc: frm.doc,
+ 			callback: (response) => {
+-				window.location.href = response.message;
+ 				let $form = $('<form>', {
+ 					action: 'https://github.com/settings/apps/new',
+ 					method: 'post',
+diff --git a/press/press/doctype/press_settings/press_settings.py b/press/press/doctype/press_settings/press_settings.py
+index 935821a42..b675c4fef 100644
+--- a/press/press/doctype/press_settings/press_settings.py
++++ b/press/press/doctype/press_settings/press_settings.py
+@@ -328,13 +328,10 @@ class PressSettings(Document):
+ 
+ 	@frappe.whitelist()
+ 	def get_github_app_manifest(self):
+-		if frappe.conf.developer_mode:
+-			app_name = f"Frappe Cloud {frappe.generate_hash(length=6).upper()}"
+-		else:
+-			app_name = "Frappe Cloud"
++		app_name = f"Press {frappe.generate_hash(length=6).upper()}"
+ 		return {
+ 			"name": app_name,
+-			"url": "https://frappe.cloud",
++			"url": get_url(),
+ 			"hook_attributes": {"url": get_url("api/method/press.api.github.hook")},
+ 			"redirect_url": get_url("github/redirect"),
+ 			"description": "Managed Frappe Hosting",

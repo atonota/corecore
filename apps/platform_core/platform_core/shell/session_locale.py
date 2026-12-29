@@ -5,51 +5,188 @@ default. Choosing a language does not open a market or change the currency.
 
 Settings live in Frappe defaults. They need no new DocType field:
 
-- The user writes `market` and `measurement_system` with the user as parent.
-- The tenant writes `market`, `transaction_currency` and `billing_country` as global defaults.
-- The interface language comes from `User.language`, then from `System Settings.language`.
+- The user writes `market`, `country`, `measurement_system` and `density_hint` with the user as
+  parent.
+- The user's country selects the measurement system from `config/measurement_systems.json`, a
+  copy of `contracts/locales.json` (CC-P247). An unknown country gives metric.
+- The tenant writes `market`, `transaction_currency`, `display_currency`,
+  `settlement_currency`, `reporting_currency` and `billing_country` as global defaults.
+  Empty `display_currency`, `settlement_currency` and `reporting_currency` values fall back to
+  `transaction_currency` (CC-P288).
+- The interface language comes from one chain (CC-P268): the session (`_lang`), the user
+  (`User.language`), the department (`locale_layer_resolvers` hook, empty in the core), the
+  tenant (`System Settings.language`), the system (`default_language` in the site
+  configuration) and en-GB. A closed session language is skipped. Its CLDR parents and en-GB
+  form `fallback_chain`. Labels and notification emails read the same chain.
 - The time zone comes from `User.time_zone`, then from the site time zone.
+
+The script of the language gives `text_direction` (CC-P275). The user's country, then the language
+region, gives `trend_colors` and the default `density_hint`.
+
+The user's country gives `formats`: date, time, number, currency, first day of the week and paper
+size (D-20). The language never decides them when the country is known. The rows are in
+`config/country_formats.json`. Without a known country the chosen locale gives the formats from
+`config/locale_formats.json` (CC-P334). A locale without a row uses the default locale of its
+language, then en-GB. Both files are copies of `contracts/locales.json`.
 
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
-Labels shown to a user are translated into the user's language, then the company's language
-(CC-159). A label without a translation shows its readable source title, never a raw key.
+Labels shown to a user are translated along the fallback chain of the user's locale (CC-159,
+CC-P268). A label without a translation shows its readable source title, never a raw key.
 """
 
+import json
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from functools import cache
+from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 import frappe
 
+from platform_core.collation import (
+	ALPHABET_RANKS,
+	DOTTED_I_CASE,
+	SEARCH_CASE_RULES,
+	TURKISH_ALPHABET,
+	TURKISH_CIRCUMFLEX,
+	TURKISH_LETTER_RANK,
+)
+from platform_core.locale_chain import (
+	DEFAULT_LANGUAGE_TAG,
+	fallback_chain,
+	is_open_language,
+	parse_language_tag,
+	resolve_locale_chain,
+	unicode_keywords,
+)
 from platform_core.market_gate import open_markets
+from platform_core.sdk.search import SearchAnalyzer, TurkishStemmer, WordSegmenter
+from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
 
-# Decision 44: British English when the user and the tenant have no language.
-DEFAULT_LANGUAGE_TAG = "en-GB"
-# Currency of a market. A market without a row gives no currency.
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
-# Regions whose road distances use miles. Every other region uses the metric system.
-IMPERIAL_REGIONS = frozenset({"GB", "US"})
 MEASUREMENT_SYSTEMS = ("metric", "imperial")
+# Copy of `measurement_systems` in contracts/locales.json. The app is installed without that folder.
+# CC-P275: regions where a rising value is red and the screen is dense by default.
+RED_RISE_REGIONS = frozenset({"CN", "JP", "KR"})
+COMPACT_REGIONS = frozenset({"CN", "JP", "KR"})
+DENSITY_HINTS = ("comfortable", "compact")
+CURRENCY_ROLE_KEYS = (
+	"transaction_currency",
+	"display_currency",
+	"settlement_currency",
+	"reporting_currency",
+)
+MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
+# Copy of `contracts/currencies.json` for ISO 4217 minor units and cash rounding (CC-P262).
+CURRENCIES_FILE = Path(__file__).resolve().parents[1] / "config" / "currencies.json"
+# Copy of `locale_formats` in contracts/locales.json (CC-P334). One row per market locale.
+LOCALE_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "locale_formats.json"
+# Copy of `country_formats` in contracts/locales.json (D-20). One row per country in scope.
+COUNTRY_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "country_formats.json"
 
 TENANT = "__default"
-LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9]{3}))?$")
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
-# Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
-NUMBER_MARKS = {"tr": (".", ",")}
 # Country names that a site may store instead of the two-letter code (CC-162).
 COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
-# Sign and minor-unit digits of a currency (CC-156). A code without a row is refused.
-# An unknown code is never shown as lira.
-CURRENCY_SIGNS = {"TRY": ("₺", 2), "EUR": ("€", 2), "GBP": ("£", 2)}
+# Phone numbers in Northern Cyprus are +90 numbers. The private code has no numbering plan (D-20).
+PHONE_REGIONS = {"QN": "TR"}
+MAX_CURRENCY_MINOR_UNITS = 4
+UNDETERMINED_LANGUAGES = frozenset({"und", "root", "mul", "zxx", "mis"})
+BCP47_VARIANT = re.compile(r"^(?:[0-9][0-9a-z]{3}|[0-9a-z]{5,8})$")
+BCP47_SUBTAG = re.compile(r"^[0-9a-z]{1,8}$")
+ASCII_DIGITS = "0123456789"
+_CLDR_DIGIT_ZERO_CODEPOINTS = {
+	"adlm": 0x1E950,
+	"ahom": 0x11730,
+	"arab": 0x0660,
+	"arabext": 0x06F0,
+	"bali": 0x1B50,
+	"beng": 0x09E6,
+	"bhks": 0x11C50,
+	"brah": 0x11066,
+	"cakm": 0x11136,
+	"cham": 0xAA50,
+	"deva": 0x0966,
+	"diak": 0x11950,
+	"fullwide": 0xFF10,
+	"gara": 0x10D40,
+	"gong": 0x11DA0,
+	"gonm": 0x11D50,
+	"gujr": 0x0AE6,
+	"gukh": 0x16130,
+	"guru": 0x0A66,
+	"hmng": 0x16B50,
+	"hmnp": 0x1E140,
+	"java": 0xA9D0,
+	"kali": 0xA900,
+	"kawi": 0x11F50,
+	"khmr": 0x17E0,
+	"knda": 0x0CE6,
+	"krai": 0x16D70,
+	"lana": 0x1A80,
+	"lanatham": 0x1A90,
+	"laoo": 0x0ED0,
+	"latn": 0x0030,
+	"lepc": 0x1C40,
+	"limb": 0x1946,
+	"mathbold": 0x1D7CE,
+	"mathdbl": 0x1D7D8,
+	"mathmono": 0x1D7F6,
+	"mathsanb": 0x1D7EC,
+	"mathsans": 0x1D7E2,
+	"mlym": 0x0D66,
+	"modi": 0x11650,
+	"mong": 0x1810,
+	"mroo": 0x16A60,
+	"mtei": 0xABF0,
+	"mymr": 0x1040,
+	"mymrepka": 0x116DA,
+	"mymrpao": 0x116D0,
+	"mymrshan": 0x1090,
+	"mymrtlng": 0xA9F0,
+	"nagm": 0x1E4F0,
+	"newa": 0x11450,
+	"nkoo": 0x07C0,
+	"olck": 0x1C50,
+	"onao": 0x1E5F1,
+	"orya": 0x0B66,
+	"osma": 0x104A0,
+	"outlined": 0x1CCF0,
+	"rohg": 0x10D30,
+	"saur": 0xA8D0,
+	"segment": 0x1FBF0,
+	"shrd": 0x111D0,
+	"sind": 0x112F0,
+	"sinh": 0x0DE6,
+	"sora": 0x110F0,
+	"sund": 0x1BB0,
+	"sunu": 0x11BF0,
+	"takr": 0x116C0,
+	"talu": 0x19D0,
+	"tamldec": 0x0BE6,
+	"telu": 0x0C66,
+	"thai": 0x0E50,
+	"tibt": 0x0F20,
+	"tirh": 0x114D0,
+	"tnsa": 0x16AC0,
+	"vaii": 0xA620,
+	"wara": 0x118E0,
+	"wcho": 0x1E2F0,
+}
+CLDR_NUMBERING_DIGITS: dict[str, str] = {
+	system_code: "".join(chr(zero_point + offset) for offset in range(10))
+	for system_code, zero_point in _CLDR_DIGIT_ZERO_CODEPOINTS.items()
+}
+CLDR_NUMBERING_DIGITS["hanidec"] = "〇一二三四五六七八九"
 # Order of day, month and year in a written date, and the mark between them (CC-160).
 DATE_FORMATS = {"tr": ("dmy", ".")}
 # Source text is written in British English, so an English reader sees the source (Decision 44).
@@ -57,21 +194,54 @@ SOURCE_LANGUAGE = "en"
 # A translation key such as "platform_core.label.due_date". A readable title has spaces or capitals.
 TRANSLATION_KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
-# Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
-DOTTED_I_CASE = {"İ": "i", "I": "ı"}
-SEARCH_CASE_RULES = {"tr": DOTTED_I_CASE, "az": DOTTED_I_CASE}
-TURKISH_ALPHABET = "0123456789abcçdefgğhıijklmnoöpqrsştuüvwxyz"
-TURKISH_LETTER_RANK = {letter: rank for rank, letter in enumerate(TURKISH_ALPHABET)}
-TURKISH_CIRCUMFLEX = str.maketrans({"â": "a", "î": "i", "û": "u"})
+# Shared collation tables live in platform_core.collation so mobile and shell sort rules stay aligned.
 DEFAULT_DISTRICT_CATALOGUE_DOCTYPE = "TRL District"
 DEFAULT_DISTRICT_CATALOGUE_APP = "tr_localization"
 ADDRESS_CATALOGUE_READY_KEY = "trl_address_catalogue_ready"
 MAX_ADDRESS_CATALOGUE_ROWS = 2000
 
 
+def _base_language(language_tag: str) -> str:
+	parsed = parse_language_tag(language_tag)
+	if parsed:
+		return parsed[1]
+	parsed_extended = parse_formatting_locale_tag(language_tag)
+	return parsed_extended.language if parsed_extended else ""
+
+
+def upper(text: str, language_tag: str) -> str:
+	"""Apply Turkic dotted I before Unicode uppercasing."""
+	if _base_language(language_tag) in SEARCH_CASE_RULES:
+		text = unicodedata.normalize("NFC", text).replace("i", "İ")
+	return text.upper()
+
+
+def lower(text: str, language_tag: str) -> str:
+	"""Lowercase the whole word to preserve contextual forms such as final sigma."""
+	rule = SEARCH_CASE_RULES.get(_base_language(language_tag))
+	if rule:
+		text = unicodedata.normalize("NFC", text).translate(str.maketrans(rule))
+	return text.lower()
+
+
+def collation_key(text: str, language_tag: str) -> tuple:
+	"""Use dictionary order for German and distinct letter ranks for local alphabets."""
+	language = _base_language(language_tag)
+	text = unicodedata.normalize("NFC", text)
+	if language == "de":
+		folded = text.casefold()
+		base = "".join(c for c in unicodedata.normalize("NFD", folded) if not unicodedata.combining(c))
+		return base, folded
+	if ranks := ALPHABET_RANKS.get(language):
+		folded = fold_search_text(text, language_tag)
+		if language == "tr":
+			folded = folded.translate(TURKISH_CIRCUMFLEX)
+		return tuple((ranks.get(letter, len(ranks)), ord(letter)) for letter in folded)
+	return (text,)
+
+
 def _turkish_sort_key(place_name: str) -> tuple[tuple[int, int], ...]:
-	folded = fold_search_text(place_name, "tr-TR").translate(TURKISH_CIRCUMFLEX)
-	return tuple((TURKISH_LETTER_RANK.get(letter, len(TURKISH_ALPHABET)), ord(letter)) for letter in folded)
+	return collation_key(place_name, "tr")
 
 
 def _clean_place_name(raw_place: object) -> str:
@@ -574,9 +744,7 @@ class IdentityTailFormatter:
 		return isinstance(candidate, str) and self._mask_char in candidate
 
 	def mask(self, raw_identity: object, visible_tail_digits: int = DEFAULT_VISIBLE_TAIL_DIGITS) -> object:
-		if type(visible_tail_digits) is not int or not (
-			0 <= visible_tail_digits <= MAX_VISIBLE_TAIL_DIGITS
-		):
+		if type(visible_tail_digits) is not int or not (0 <= visible_tail_digits <= MAX_VISIBLE_TAIL_DIGITS):
 			raise ValueError("visible_tail_digits must be an integer between 0 and 4.")
 		if raw_identity is None:
 			return None
@@ -705,13 +873,24 @@ def mask_identity_for_view(
 
 @dataclass(frozen=True, slots=True)
 class StandardizedPhoneNumber:
-	"""Canonical E.164 stored value kept separate from its human-readable display text (CC-162)."""
+	"""Canonical E.164 stored value kept separate from local and international display text (CC-162, CC-P266)."""
 
 	region: str
 	country_code: str
 	national_number: str
 	standard: str
 	display: str
+	local_display: str = ""
+	international_display: str = ""
+
+	def __post_init__(self) -> None:
+		if not self.international_display and self.display:
+			object.__setattr__(self, "international_display", self.display)
+		if not self.display and self.international_display:
+			object.__setattr__(self, "display", self.international_display)
+
+
+E164_PHONE = re.compile(r"^\+[1-9][0-9]{1,14}$", re.ASCII)
 
 
 @dataclass(frozen=True, slots=True)
@@ -726,15 +905,29 @@ class PhoneRegionRule:
 	national_pattern: re.Pattern[str]
 	display_groups: tuple[int, ...]
 
-	def format_display(self, national_number: str) -> str:
-		parts = []
+	def _group_national_digits(self, national_number: str) -> list[str]:
+		parts: list[str] = []
 		cursor = 0
 		for width in self.display_groups:
 			parts.append(national_number[cursor : cursor + width])
 			cursor += width
 		if cursor < len(national_number):
 			parts.append(national_number[cursor:])
+		return parts
+
+	def format_local_display(self, national_number: str) -> str:
+		parts = self._group_national_digits(national_number)
+		if not parts:
+			return self.trunk_prefix
+		first_group = f"{self.trunk_prefix}{parts[0]}"
+		return " ".join([first_group, *parts[1:]])
+
+	def format_international_display(self, national_number: str) -> str:
+		parts = self._group_national_digits(national_number)
 		return f"+{self.country_code} " + " ".join(parts)
+
+	def format_display(self, national_number: str) -> str:
+		return self.format_international_display(national_number)
 
 
 TURKEY_PHONE_RULE = PhoneRegionRule(
@@ -747,6 +940,7 @@ TURKEY_PHONE_RULE = PhoneRegionRule(
 	display_groups=(3, 3, 2, 2),
 )
 PHONE_REGION_RULES: dict[str, PhoneRegionRule] = {"TR": TURKEY_PHONE_RULE}
+_DEFAULT_PHONE_PROVIDER = object()
 
 
 class RegionReader(Protocol):
@@ -755,17 +949,42 @@ class RegionReader(Protocol):
 	def region_for(self, user: str | None = None) -> str | None: ...
 
 
+class PhoneNumberProvider(Protocol):
+	"""Service that parses and validates phone numbers for countries outside static rules (CC-P266)."""
+
+	def parse(self, raw_phone: str, region: str | None = None) -> StandardizedPhoneNumber: ...
+
+
+def _resolve_country_setting(db: Any, raw_country: object) -> str | None:
+	if not isinstance(raw_country, str) or not raw_country.strip():
+		return None
+	cleaned_country = raw_country.strip()
+	if cleaned_country in COUNTRY_NAMES:
+		return COUNTRY_NAMES[cleaned_country]
+	if country_code := _code(cleaned_country, COUNTRY):
+		return country_code
+	if db is not None and hasattr(db, "get_value"):
+		return _code(db.get_value("Country", cleaned_country, "code"), COUNTRY)
+	return None
+
+
 class SessionRegionReader:
 	"""Read the active phone region from user and tenant settings without coupling to UI language."""
 
 	def region_for(self, user: str | None = None) -> str | None:
+		region = self._stored_region(user)
+		return PHONE_REGIONS.get(region, region)
+
+	def _stored_region(self, user: str | None) -> str | None:
 		active_user = user or getattr(getattr(frappe, "session", None), "user", None)
 		db = getattr(frappe, "db", None)
 		if db is not None and hasattr(db, "get_default"):
 			if active_user:
+				if user_country_code := _resolve_country_setting(db, db.get_default("country", active_user)):
+					return user_country_code
 				if user_market := _code(db.get_default("market", active_user), COUNTRY):
 					return user_market
-			if billing_country := _code(db.get_default("billing_country"), COUNTRY):
+			if billing_country := _resolve_country_setting(db, db.get_default("billing_country")):
 				return billing_country
 			if tenant_market := _code(db.get_default("market", TENANT), COUNTRY):
 				return tenant_market
@@ -775,12 +994,8 @@ class SessionRegionReader:
 			)
 			if not raw_country and hasattr(db, "get_default"):
 				raw_country = db.get_default("country")
-			if isinstance(raw_country, str):
-				cleaned_country = raw_country.strip()
-				if cleaned_country in COUNTRY_NAMES:
-					return COUNTRY_NAMES[cleaned_country]
-				if country_code := _code(cleaned_country, COUNTRY):
-					return country_code
+			if resolved_country := _resolve_country_setting(db, raw_country):
+				return resolved_country
 			for raw_language in (
 				db.get_value("User", active_user, "language")
 				if active_user and hasattr(db, "get_value")
@@ -795,57 +1010,173 @@ class SessionRegionReader:
 		if len(markets) == 1:
 			return markets[0]
 		if active_user and db is not None:
-			return _language(active_user)[2]
+			return resolve_locale_chain(active_user, site=frappe, with_session=False).region
 		return None
 
 
-class PhoneNumberParser:
-	"""Parse phone text for an explicit region without inventing missing digits (CC-162)."""
+class PhonenumbersProvider:
+	"""Multi-country phone provider backed by Frappe 16's installed `phonenumbers` library (CC-P266)."""
 
-	def __init__(self, rules: Mapping[str, PhoneRegionRule] | None = None) -> None:
+	def __init__(self, backend: Any | None = None) -> None:
+		if backend is not None and not callable(getattr(backend, "parse", None)):
+			raise TypeError("PhonenumbersProvider needs a backend with a parse() function.")
+		self._backend = backend
+
+	def _load_backend(self) -> Any:
+		if self._backend is not None:
+			return self._backend
+		try:
+			import phonenumbers as phonenumbers_backend
+		except ModuleNotFoundError as error:
+			raise ValueError("No phone rule for this region.") from error
+		return phonenumbers_backend
+
+	def parse(self, raw_phone: str, region: str | None = None) -> StandardizedPhoneNumber:
+		region_code = _resolve_phone_region(region)
+		has_plus, digits = _extract_phone_digits(raw_phone)
+		if not has_plus and region_code is None:
+			raise ValueError("No phone rule for this region.")
+		backend = self._load_backend()
+		supported = getattr(backend, "supported_regions", None)
+		if not has_plus and callable(supported) and region_code not in supported():
+			raise ValueError("No phone rule for this region.")
+		candidate = f"+{digits}" if has_plus else digits
+		parse_region = None if has_plus else region_code
+		parse_error = getattr(backend, "NumberParseException", ValueError)
+		try:
+			parsed_number = backend.parse(candidate, parse_region)
+		except parse_error as error:
+			raise ValueError("The phone number could not be parsed for this region.") from error
+		if not backend.is_valid_number(parsed_number):
+			raise ValueError("The phone number is incomplete or invalid for this region.")
+		formats = backend.PhoneNumberFormat
+		e164_number = backend.format_number(parsed_number, formats.E164)
+		if not E164_PHONE.fullmatch(e164_number):
+			raise ValueError("The phone number is not valid E.164.")
+		if has_plus and e164_number != f"+{digits}":
+			raise ValueError("The phone number is malformed for international format.")
+		valid_for_region = getattr(backend, "is_valid_number_for_region", None)
+		if (
+			region_code is not None
+			and callable(valid_for_region)
+			and valid_for_region(parsed_number, region_code)
+		):
+			number_region = region_code
+		else:
+			number_region = backend.region_code_for_number(parsed_number)
+		if not isinstance(number_region, str) or not COUNTRY.match(number_region):
+			raise ValueError("Unsupported phone country code.")
+		national_digits = backend.national_significant_number(parsed_number)
+		local_text = backend.format_number(parsed_number, formats.NATIONAL)
+		international_text = backend.format_number(parsed_number, formats.INTERNATIONAL)
+		return StandardizedPhoneNumber(
+			region=number_region,
+			country_code=str(parsed_number.country_code),
+			national_number=national_digits,
+			standard=e164_number,
+			display=international_text,
+			local_display=local_text,
+			international_display=international_text,
+		)
+
+
+class PhoneNumberParser:
+	"""Parse phone text for an explicit region without inventing missing digits (CC-162, CC-P266)."""
+
+	def __init__(
+		self,
+		rules: Mapping[str, PhoneRegionRule] | None = None,
+		provider: Any = _DEFAULT_PHONE_PROVIDER,
+	) -> None:
 		if rules is not None and not isinstance(rules, Mapping):
 			raise TypeError("PhoneNumberParser rules must be a mapping.")
+		if provider is _DEFAULT_PHONE_PROVIDER:
+			resolved_provider: PhoneNumberProvider | None = PhonenumbersProvider()
+		elif provider is None:
+			resolved_provider = None
+		elif callable(getattr(provider, "parse", None)):
+			resolved_provider = provider
+		else:
+			raise TypeError("PhoneNumberParser needs a provider with a parse() method.")
 		source_rules = PHONE_REGION_RULES if rules is None else rules
 		self._rules = dict(source_rules)
 		self._by_country_code = {rule.country_code: rule for rule in self._rules.values()}
+		self._provider = resolved_provider
 
 	def parse(self, raw_phone: object, region: object = None) -> StandardizedPhoneNumber:
 		region_code = _resolve_phone_region(region)
 		has_plus, digits = _extract_phone_digits(raw_phone)
 		if has_plus:
-			rule, national_digits = self._split_country_code(digits)
-		else:
-			rule = self._rules.get(region_code) if region_code else None
-			if rule is None:
+			matched = self._match_country_code(digits)
+			if matched is not None:
+				rule, national_digits = matched
+				return self._build_from_rule(rule, national_digits)
+			if self._provider is None:
+				raise ValueError("Unsupported phone country code.")
+			return self._parse_with_provider(f"+{digits}", region_code)
+		rule = self._rules.get(region_code) if region_code else None
+		if rule is None:
+			if region_code is None or self._provider is None:
 				raise ValueError("No phone rule for this region.")
-			if rule.international_prefix and digits.startswith(rule.international_prefix):
-				after_prefix = digits[len(rule.international_prefix) :]
-				rule, national_digits = self._split_country_code(after_prefix)
-			elif rule.trunk_prefix and digits.startswith(rule.trunk_prefix):
-				national_digits = digits[len(rule.trunk_prefix) :]
-			else:
-				national_digits = digits
+			return self._parse_with_provider(str(raw_phone), region_code)
+		if rule.international_prefix and digits.startswith(rule.international_prefix):
+			after_prefix = digits[len(rule.international_prefix) :]
+			if not after_prefix:
+				raise ValueError("The phone number is incomplete or invalid for this region.")
+			matched = self._match_country_code(after_prefix)
+			if matched is not None:
+				target_rule, national_digits = matched
+				return self._build_from_rule(target_rule, national_digits)
+			if self._provider is None:
+				raise ValueError("Unsupported phone country code.")
+			return self._parse_with_provider(f"+{after_prefix}", None)
+		if rule.trunk_prefix and digits.startswith(rule.trunk_prefix):
+			national_digits = digits[len(rule.trunk_prefix) :]
+		else:
+			national_digits = digits
+		return self._build_from_rule(rule, national_digits)
+
+	def _match_country_code(self, digits: str) -> tuple[PhoneRegionRule, str] | None:
+		for code, rule in self._by_country_code.items():
+			if digits.startswith(code):
+				return rule, digits[len(code) :]
+		return None
+
+	@staticmethod
+	def _build_from_rule(rule: PhoneRegionRule, national_digits: str) -> StandardizedPhoneNumber:
 		if len(national_digits) != rule.national_length or not rule.national_pattern.fullmatch(
 			national_digits
 		):
 			raise ValueError("The phone number is incomplete or invalid for this region.")
+		e164_number = f"+{rule.country_code}{national_digits}"
+		if not E164_PHONE.fullmatch(e164_number):
+			raise ValueError("The phone number is not valid E.164.")
+		local_text = rule.format_local_display(national_digits)
+		international_text = rule.format_international_display(national_digits)
 		return StandardizedPhoneNumber(
 			region=rule.region,
 			country_code=rule.country_code,
 			national_number=national_digits,
-			standard=f"+{rule.country_code}{national_digits}",
-			display=rule.format_display(national_digits),
+			standard=e164_number,
+			display=international_text,
+			local_display=local_text,
+			international_display=international_text,
 		)
 
-	def _split_country_code(self, digits: str) -> tuple[PhoneRegionRule, str]:
-		for code, rule in self._by_country_code.items():
-			if digits.startswith(code):
-				return rule, digits[len(code) :]
-		raise ValueError("Unsupported phone country code.")
+	def _parse_with_provider(self, raw_phone: str, region_code: str | None) -> StandardizedPhoneNumber:
+		if self._provider is None:
+			raise ValueError("No phone rule for this region.")
+		parsed = self._provider.parse(raw_phone, region_code)
+		if not E164_PHONE.fullmatch(parsed.standard):
+			raise ValueError("The phone number is not valid E.164.")
+		static_rule = self._rules.get(parsed.region)
+		if static_rule is not None:
+			return self._build_from_rule(static_rule, parsed.national_number)
+		return parsed
 
 
 class PhoneStandardizer:
-	"""Standardize phone numbers using constructor-injected parser and region services (CC-162)."""
+	"""Standardize phone numbers using constructor-injected parser and region services (CC-162, CC-P266)."""
 
 	def __init__(
 		self,
@@ -878,6 +1209,24 @@ class PhoneStandardizer:
 	) -> str:
 		return self.standardize(raw_phone, region=region, user=user).standard
 
+	def for_local_display(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).local_display
+
+	def for_international_display(
+		self,
+		raw_phone: object,
+		*,
+		region: str | None = None,
+		user: str | None = None,
+	) -> str:
+		return self.standardize(raw_phone, region=region, user=user).international_display
+
 	def for_display(
 		self,
 		raw_phone: object,
@@ -888,24 +1237,315 @@ class PhoneStandardizer:
 		return self.standardize(raw_phone, region=region, user=user).display
 
 
+@dataclass(frozen=True, slots=True)
+class TenantCurrencyRoles:
+	"""Four distinct currency roles configured for a tenant site (CC-P288)."""
+
+	transaction_currency: str | None
+	display_currency: str | None
+	settlement_currency: str | None
+	reporting_currency: str | None
+
+	def to_dict(self) -> dict[str, str | None]:
+		return {
+			"transaction_currency": self.transaction_currency,
+			"display_currency": self.display_currency,
+			"settlement_currency": self.settlement_currency,
+			"reporting_currency": self.reporting_currency,
+		}
+
+
+class TenantDefaultStore(Protocol):
+	"""Port reading and writing tenant-wide currency role defaults."""
+
+	def read_default(self, key: str) -> object: ...
+
+	def write_default(self, key: str, currency_code: str | None) -> None: ...
+
+
+class SiteTenantDefaultStore:
+	"""Frappe global-defaults adapter for tenant currency role settings."""
+
+	def __init__(self, runtime: Any = None) -> None:
+		self._runtime = runtime
+
+	def _database(self) -> Any:
+		active = frappe if self._runtime is None else self._runtime
+		return getattr(active, "db", None)
+
+	def read_default(self, key: str) -> object:
+		database = self._database()
+		if database is None or not callable(getattr(database, "get_default", None)):
+			return None
+		return database.get_default(key)
+
+	def write_default(self, key: str, currency_code: str | None) -> None:
+		database = self._database()
+		if database is None or not callable(getattr(database, "set_default", None)):
+			raise RuntimeError("SiteTenantDefaultStore requires an active Frappe site database.")
+		database.set_default(key, currency_code)
+
+
+class TenantCurrencyResolver:
+	"""Resolve and update the four currency roles of a tenant through an injected store (CC-P288).
+
+	`display_currency`, `settlement_currency` and `reporting_currency` each read their own
+	tenant setting first and fall back to `transaction_currency` when empty.
+	"""
+
+	def __init__(
+		self,
+		store: TenantDefaultStore | None = None,
+		market_currencies: Mapping[str, str] | None = None,
+	) -> None:
+		if store is not None and not callable(getattr(store, "read_default", None)):
+			raise TypeError("TenantCurrencyResolver needs a store with a read_default(key) method.")
+		if market_currencies is not None and not isinstance(market_currencies, Mapping):
+			raise TypeError("TenantCurrencyResolver market_currencies must be a mapping.")
+		self._store: TenantDefaultStore = SiteTenantDefaultStore() if store is None else store
+		self._market_currencies = (
+			dict(MARKET_CURRENCIES) if market_currencies is None else dict(market_currencies)
+		)
+
+	def resolve(self, *, market: str | None = None) -> TenantCurrencyRoles:
+		transaction = _code(self._store.read_default("transaction_currency"), CURRENCY) or (
+			self._market_currencies.get(market) if market else None
+		)
+		display = _code(self._store.read_default("display_currency"), CURRENCY) or transaction
+		settlement = _code(self._store.read_default("settlement_currency"), CURRENCY) or transaction
+		reporting = _code(self._store.read_default("reporting_currency"), CURRENCY) or transaction
+		return TenantCurrencyRoles(
+			transaction_currency=transaction,
+			display_currency=display,
+			settlement_currency=settlement,
+			reporting_currency=reporting,
+		)
+
+	def set_currency_role(self, role: str, currency_code: str | None) -> None:
+		if role not in CURRENCY_ROLE_KEYS:
+			frappe.throw(
+				frappe._("Unknown tenant currency role.", context="platform_core.locale"),
+				frappe.ValidationError,
+			)
+		if currency_code is None or (isinstance(currency_code, str) and not currency_code.strip()):
+			self._store.write_default(role, None)
+			return
+		cleaned = _code(currency_code, CURRENCY)
+		if cleaned is None:
+			frappe.throw(
+				frappe._("Enter a three-letter ISO 4217 currency code.", context="platform_core.locale"),
+				frappe.ValidationError,
+			)
+		self._store.write_default(role, cleaned)
+
+
+def set_tenant_currency(role: str, currency_code: str | None) -> None:
+	"""Write or clear one of the four tenant currency role defaults (CC-P288)."""
+	TenantCurrencyResolver().set_currency_role(role, currency_code)
+
+
 def get_locale(user: str) -> dict:
 	"""Locale of the session as the contract's Locale component. Reads only."""
-	language_tag, language, region = _language(user)
+	chain = resolve_locale_chain(user, site=frappe)
+	language_tag, language, region = chain.language_tag, chain.language, chain.region
+	content = parse_language_tag(frappe.db.get_default("content_language", user))
 	# One list for the bootstrap and the purchase gate: `config/open_markets.json` (AJA-1932).
 	markets = open_markets()
 	market = _market(user, markets)
+	cultural_region = user_region(user, region)
+	currencies = TenantCurrencyResolver().resolve(market=market)
 	return {
 		"language_tag": language_tag,
+		"formatting_preferences": _formatting_preferences(language_tag, user),
+		"content_language": content[1] if content else language,
+		"jurisdiction": _code(frappe.db.get_default("jurisdiction", user), COUNTRY),
 		"language": language,
 		"region": region,
 		"time_zone": _time_zone(user),
-		"transaction_currency": _code(frappe.db.get_default("transaction_currency"), CURRENCY)
-		or MARKET_CURRENCIES.get(market),
+		**currencies.to_dict(),
 		"billing_country": _code(frappe.db.get_default("billing_country"), COUNTRY),
-		"measurement_system": _measurement_system(user, region),
+		"measurement_system": MeasurementSystemResolver().for_user(user),
+		"text_direction": text_direction(language_tag),
+		"trend_colors": trend_colors(cultural_region),
+		"density_hint": density_hint(user, cultural_region),
 		"selected_market": market,
 		"open_markets": markets,
+		"fallback_chain": list(chain.fallback_chain),
+		"formats": user_formats(user, language_tag),
 	}
+
+
+@cache
+def measurement_system_table() -> tuple[str, Mapping[str, str]]:
+	"""Default system and the system of each country, as listed in contracts/locales.json."""
+	table = json.loads(MEASUREMENT_SYSTEMS_FILE.read_text(encoding="utf-8"))
+	return table["default"], dict(table["countries"])
+
+
+@cache
+def locale_format_table() -> tuple[Mapping[str, str], Mapping[str, Mapping[str, str]]]:
+	"""Default locale of each language and the formats of each locale, as in contracts/locales.json."""
+	table = json.loads(LOCALE_FORMATS_FILE.read_text(encoding="utf-8"))
+	return dict(table["language_defaults"]), {tag: dict(row) for tag, row in table["locales"].items()}
+
+
+def formats_tag(user: str, language_tag: str) -> str:
+	"""Tag that gives the regional formats: the interface language, or a closed stored language.
+
+	A user or a company may have stored German before it closed (D-19). The texts then come from an
+	open language. The dates and numbers stay German, so 1.234,56 never turns into 1,234.56.
+	"""
+	language_defaults, _locales = locale_format_table()
+	for stored in (
+		frappe.db.get_value("User", user, "language"),
+		frappe.db.get_single_value("System Settings", "language"),
+	):
+		if parsed := parse_language_tag(stored):
+			known = parsed[1] in language_defaults or parsed[2] in country_format_table()
+			keeps_formats = known and not is_open_language(parsed[0])
+			return parsed[0] if keeps_formats else language_tag
+	return language_tag
+
+
+def regional_formats(language_tag) -> dict[str, str]:
+	"""Default formats of a locale (CC-P334). Reads only.
+
+	The fallback chain of the tag is searched first: de-CH gives its own row. Then the default
+	locale of the tag's language: de-AT gives de-DE. A tag without either gives en-GB.
+	`locale` names the row that was used.
+	"""
+	language_defaults, locales = locale_format_table()
+	parsed = parse_language_tag(language_tag)
+	candidates = list(fallback_chain(parsed[0])) if parsed else []
+	if parsed and parsed[1] in language_defaults:
+		candidates.insert(len(candidates) - 1, language_defaults[parsed[1]])
+	candidates.append(DEFAULT_LANGUAGE_TAG)
+	tag = next(candidate for candidate in candidates if candidate in locales)
+	return {"locale": tag, **locales[tag]}
+
+
+@cache
+def country_format_table() -> Mapping[str, Mapping[str, str]]:
+	"""Formats of each country in scope, as in contracts/locales.json."""
+	table = json.loads(COUNTRY_FORMATS_FILE.read_text(encoding="utf-8"))
+	return {country: dict(row) for country, row in table["countries"].items()}
+
+
+def country_formats(country: str | None, language_tag: str) -> dict[str, str] | None:
+	"""Formats of a country (D-20), or None when no table has the country.
+
+	A country with several languages has a row for each in the locale table: Canada gives fr-CA to a
+	French reader and en-CA to everyone else.
+	"""
+	if not country:
+		return None
+	parsed = parse_language_tag(language_tag)
+	_defaults, locales = locale_format_table()
+	tag = f"{parsed[1]}-{country}" if parsed else ""
+	if tag in locales:
+		return {"locale": tag, **locales[tag]}
+	row = country_format_table().get(country)
+	return dict(row) if row else None
+
+
+def user_formats(user: str, language_tag: str) -> dict[str, str]:
+	"""Formats of a user (D-20): the user's country first.
+
+	Without a known country the region of a closed stored language decides, such as KR for ko-KR.
+	Then the language of `formats_tag` decides, so a user with the stored language de keeps the
+	German formats and a user without any setting gets the formats of the interface language.
+	"""
+	if formats := country_formats(user_country(user), language_tag):
+		return formats
+	tag = formats_tag(user, language_tag)
+	parsed = parse_language_tag(tag)
+	if parsed and not is_open_language(tag) and (formats := country_formats(parsed[2], tag)):
+		return formats
+	return regional_formats(tag)
+
+
+class MeasurementSystemResolver:
+	"""Pick the measurement system of a user from the user's country (CC-P247).
+
+	The user's own choice comes first. Then the system of the user's country. A user whose country
+	is missing or not in the table gets the default, metric. The interface language never decides.
+	"""
+
+	def __init__(
+		self,
+		table: tuple[str, Mapping[str, str]] | None = None,
+		country_reader: Callable[[str], str | None] | None = None,
+	) -> None:
+		default, countries = measurement_system_table() if table is None else table
+		if default not in MEASUREMENT_SYSTEMS or any(
+			system not in MEASUREMENT_SYSTEMS for system in countries.values()
+		):
+			raise ValueError("A measurement system must be metric or imperial.")
+		self._default = default
+		self._countries = countries
+		self._country_reader = user_country if country_reader is None else country_reader
+
+	def for_country(self, country: str | None) -> str:
+		code = _code(country, COUNTRY)
+		return self._countries.get(code, self._default) if code else self._default
+
+	def for_user(self, user: str) -> str:
+		choice = frappe.db.get_default("measurement_system", user)
+		if choice in MEASUREMENT_SYSTEMS:
+			return choice
+		return self.for_country(self._country_reader(user))
+
+
+def user_country(user: str) -> str | None:
+	"""ISO 3166-1 alpha-2 code of the user's own country setting, or None when it is unknown.
+
+	The setting may hold the code, such as "US", or a Frappe Country name, such as "United States".
+	"""
+	raw_country = frappe.db.get_default("country", user)
+	if not isinstance(raw_country, str) or not raw_country.strip():
+		return None
+	cleaned = raw_country.strip()
+	if cleaned in COUNTRY_NAMES:
+		return COUNTRY_NAMES[cleaned]
+	if code := _code(cleaned, COUNTRY):
+		return code
+	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
+
+
+def user_region(user: str, language_region: str | None = None) -> str | None:
+	"""Region of the user for cultural defaults: the user's country, then the language region.
+
+	Without `language_region` the region of the user's stored language is read from the locale
+	chain (CC-P268), such as "TR" for tr-TR. The CSV export reads its decimal mark this way (CC-P276).
+	"""
+	if language_region is None:
+		language_region = resolve_locale_chain(user, site=frappe, with_session=False).region
+	return user_country(user) or _code(language_region, COUNTRY)
+
+
+def trend_colors(region: str | None) -> dict[str, str]:
+	"""Colours of a rise and a fall (CC-P275). A rise is red in CN, JP and KR, green elsewhere."""
+	if region in RED_RISE_REGIONS:
+		return {"increase": "red", "decrease": "green"}
+	return {"increase": "green", "decrease": "red"}
+
+
+def density_hint(user: str, region: str | None) -> str:
+	"""Suggested screen density (CC-P275). The user's choice first, then the region default."""
+	choice = frappe.db.get_default("density_hint", user)
+	if choice in DENSITY_HINTS:
+		return choice
+	return "compact" if region in COMPACT_REGIONS else "comfortable"
+
+
+def set_density_hint(user: str, density: str) -> None:
+	"""Write the user's own choice of screen density to the user setting."""
+	if density not in DENSITY_HINTS:
+		frappe.throw(
+			frappe._("Choose comfortable or compact.", context="platform_core.locale"),
+			frappe.ValidationError,
+		)
+	frappe.db.set_default("density_hint", density, user)
 
 
 def show_instant(instant, user: str) -> dict[str, str]:
@@ -926,30 +1566,384 @@ def set_measurement_system(user: str, system: str) -> None:
 	frappe.db.set_default("measurement_system", system, user)
 
 
-def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
-	"""Read number text written in the language's format as an exact Decimal (CC-155).
+@dataclass(frozen=True, slots=True)
+class ParsedFormattingLocaleTag:
+	"""Normalized BCP 47 base tag and optional `-u-nu` numbering system extension (CC-P262)."""
 
-	In Turkish the dot groups thousands and the comma marks the decimals, so "1.234,50" is 1234.50.
-	Groups have exactly three digits. Text that fits no single reading, such as "1,2,3", raises
-	ValueError. The value is never rounded through a float.
-	"""
-	parsed = parse_language_tag(language_tag)
-	marks = NUMBER_MARKS.get(parsed[1]) if parsed else None
-	if marks is None:
-		raise ValueError("No number format for this language.")
-	if not isinstance(raw_text, str):
-		raise ValueError("The number must be text.")
-	group, decimal = (re.escape(mark) for mark in marks)
-	pattern = rf"([+-]?)([0-9]{{1,3}}(?:{group}[0-9]{{3}})+|[0-9]+)(?:{decimal}([0-9]+))?"
-	match = re.fullmatch(pattern, raw_text.strip(), re.ASCII)
-	if not match:
-		raise ValueError("The number is not in the language's format.")
-	sign, whole, fraction = match.groups()
-	digits = sign + whole.replace(marks[0], "") + ("." + fraction if fraction else "")
-	try:
-		return Decimal(digits)
-	except InvalidOperation as error:
-		raise ValueError("The number is not in the language's format.") from error
+	base_tag: str
+	language: str
+	region: str | None
+	numbering_system: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CldrLocaleFormat:
+	"""Resolved CLDR number and currency format rules for one locale and numbering system (CC-P262)."""
+
+	locale_tag: str
+	numbering_system: str
+	digits: str
+	decimal_mark: str
+	group_mark: str
+	decimal_grouping: tuple[int, int]
+	decimal_prefix: tuple[str, str]
+	decimal_suffix: tuple[str, str]
+	currency_grouping: tuple[int, int]
+	currency_prefix: tuple[str, str]
+	currency_suffix: tuple[str, str]
+
+
+class CldrFormatProvider(Protocol):
+	"""Service that supplies CLDR number patterns, symbols and currency signs."""
+
+	def resolve(self, language_tag: str) -> CldrLocaleFormat: ...
+
+	def currency_symbol(self, currency_code: str, locale_tag: str) -> str: ...
+
+
+def parse_formatting_locale_tag(raw_tag: object) -> ParsedFormattingLocaleTag | None:
+	"""Parse a BCP 47 tag with optional `-u-` extensions, extracting `-u-nu` when present."""
+	if not isinstance(raw_tag, str) or not raw_tag.strip():
+		return None
+	raw_parts = raw_tag.strip().replace("_", "-").split("-")
+	if any(
+		not subtag or not subtag.isascii() or not BCP47_SUBTAG.fullmatch(subtag.lower())
+		for subtag in raw_parts
+	):
+		return None
+	language = raw_parts[0].lower()
+	if not re.fullmatch(r"[a-z]{2,3}", language) or language in UNDETERMINED_LANGUAGES:
+		return None
+	cursor = 1
+	base_parts = [language]
+	if cursor < len(raw_parts) and len(raw_parts[cursor]) == 4 and raw_parts[cursor].isalpha():
+		base_parts.append(raw_parts[cursor].title())
+		cursor += 1
+	region: str | None = None
+	if cursor < len(raw_parts) and (
+		(len(raw_parts[cursor]) == 2 and raw_parts[cursor].isalpha())
+		or (len(raw_parts[cursor]) == 3 and raw_parts[cursor].isdigit())
+	):
+		region_subtag = raw_parts[cursor].upper()
+		base_parts.append(region_subtag)
+		if region_subtag.isalpha():
+			region = region_subtag
+		cursor += 1
+	while cursor < len(raw_parts) and BCP47_VARIANT.fullmatch(raw_parts[cursor].lower()):
+		cursor += 1
+	numbering_system: str | None = None
+	seen_singletons: set[str] = set()
+	while cursor < len(raw_parts):
+		singleton = raw_parts[cursor].lower()
+		if len(singleton) != 1 or singleton in seen_singletons:
+			return None
+		seen_singletons.add(singleton)
+		cursor += 1
+		if singleton == "x":
+			if cursor >= len(raw_parts):
+				return None
+			cursor = len(raw_parts)
+			break
+		extension_subtags: list[str] = []
+		while cursor < len(raw_parts) and len(raw_parts[cursor]) >= 2:
+			extension_subtags.append(raw_parts[cursor].lower())
+			cursor += 1
+		if not extension_subtags:
+			return None
+		if singleton == "u":
+			ext_index = 0
+			while ext_index < len(extension_subtags) and len(extension_subtags[ext_index]) >= 3:
+				ext_index += 1
+			seen_keys: set[str] = set()
+			while ext_index < len(extension_subtags):
+				ext_key = extension_subtags[ext_index]
+				if len(ext_key) != 2 or ext_key in seen_keys:
+					return None
+				seen_keys.add(ext_key)
+				ext_index += 1
+				type_parts: list[str] = []
+				while ext_index < len(extension_subtags) and len(extension_subtags[ext_index]) >= 3:
+					type_parts.append(extension_subtags[ext_index])
+					ext_index += 1
+				if ext_key == "nu":
+					if len(type_parts) != 1 or type_parts[0] not in CLDR_NUMBERING_DIGITS:
+						return None
+					numbering_system = type_parts[0]
+	return ParsedFormattingLocaleTag(
+		base_tag="-".join(base_parts),
+		language=language,
+		region=region,
+		numbering_system=numbering_system,
+	)
+
+
+class BabelCldrFormatProvider:
+	"""Read CLDR number patterns, symbols and currency signs from Babel (CC-P262)."""
+
+	def resolve(self, language_tag: str) -> CldrLocaleFormat:
+		parsed_tag = parse_formatting_locale_tag(language_tag)
+		if parsed_tag is None:
+			raise ValueError("No number format for this language.")
+		from babel.core import Locale, UnknownLocaleError
+		from babel.numbers import get_decimal_symbol, get_group_symbol
+
+		try:
+			locale = Locale.parse(parsed_tag.base_tag, sep="-")
+		except (UnknownLocaleError, ValueError) as error:
+			raise ValueError("No number format for this language.") from error
+		if parsed_tag.region and (parsed_tag.region == "ZZ" or parsed_tag.region not in locale.territories):
+			raise ValueError("No number format for this language.")
+		active_system = parsed_tag.numbering_system or locale.default_numbering_system or "latn"
+		digits = CLDR_NUMBERING_DIGITS.get(active_system)
+		if digits is None or active_system not in locale.number_symbols:
+			raise ValueError("Unsupported numbering system.")
+		decimal_pattern = locale.decimal_formats.get(None)
+		currency_pattern = locale.currency_formats.get("standard")
+		if decimal_pattern is None or currency_pattern is None:
+			raise ValueError("No number format for this language.")
+		return CldrLocaleFormat(
+			locale_tag=parsed_tag.base_tag,
+			numbering_system=active_system,
+			digits=digits,
+			decimal_mark=get_decimal_symbol(locale, numbering_system=active_system),
+			group_mark=get_group_symbol(locale, numbering_system=active_system),
+			decimal_grouping=tuple(decimal_pattern.grouping),
+			decimal_prefix=tuple(decimal_pattern.prefix),
+			decimal_suffix=tuple(decimal_pattern.suffix),
+			currency_grouping=tuple(currency_pattern.grouping),
+			currency_prefix=tuple(currency_pattern.prefix),
+			currency_suffix=tuple(currency_pattern.suffix),
+		)
+
+	def currency_symbol(self, currency_code: str, locale_tag: str) -> str:
+		from babel.core import Locale
+		from babel.numbers import get_currency_symbol
+
+		locale = Locale.parse(locale_tag, sep="-")
+		return get_currency_symbol(currency_code, locale=locale)
+
+
+class CurrencyTable:
+	"""ISO 4217 currency minor-unit digits and cash rounding increments (CC-P262)."""
+
+	def __init__(
+		self,
+		minor_units: Mapping[str, int] | None = None,
+		cash_increments: Mapping[str, Decimal | str] | None = None,
+	) -> None:
+		if minor_units is None and cash_increments is None:
+			loaded_units, loaded_increments = _read_currencies_file()
+		else:
+			if not isinstance(minor_units, Mapping):
+				raise TypeError("CurrencyTable minor_units must be a mapping.")
+			loaded_units = dict(minor_units)
+			loaded_increments = dict(cash_increments or {})
+		validated_units: dict[str, int] = {}
+		for code, minor_digits in loaded_units.items():
+			if not isinstance(code, str) or not CURRENCY.fullmatch(code):
+				raise ValueError("Each currency code must be three capital ASCII letters.")
+			if type(minor_digits) is not int or not (0 <= minor_digits <= MAX_CURRENCY_MINOR_UNITS):
+				raise ValueError("Each minor-unit count must be an integer between 0 and 4.")
+			validated_units[code] = minor_digits
+		validated_increments: dict[str, Decimal] = {}
+		for code, raw_step in loaded_increments.items():
+			if code not in validated_units:
+				raise ValueError("Cash rounding currency must exist in minor_units.")
+			try:
+				step = raw_step if isinstance(raw_step, Decimal) else Decimal(str(raw_step))
+			except InvalidOperation as error:
+				raise ValueError("Invalid cash rounding increment.") from error
+			minor = Decimal(1).scaleb(-validated_units[code])
+			if not step.is_finite() or step <= 0 or step.quantize(minor) != step:
+				raise ValueError("Cash rounding increment must be a positive multiple of the minor unit.")
+			validated_increments[code] = step
+		self._minor_units = validated_units
+		self._cash_increments = validated_increments
+
+	def minor_units_for(self, currency_code: object) -> int:
+		if not isinstance(currency_code, str) or currency_code not in self._minor_units:
+			raise ValueError("The currency code is unknown.")
+		return self._minor_units[currency_code]
+
+	def cash_increment_for(self, currency_code: object) -> Decimal:
+		minor_digits = self.minor_units_for(currency_code)
+		return self._cash_increments.get(currency_code, Decimal(1).scaleb(-minor_digits))
+
+	def minor_units_map(self) -> dict[str, int]:
+		return dict(self._minor_units)
+
+	def cash_increments_map(self) -> dict[str, Decimal]:
+		return dict(self._cash_increments)
+
+
+def _read_currencies_file() -> tuple[dict[str, int], dict[str, str]]:
+	payload = json.loads(CURRENCIES_FILE.read_text(encoding="utf-8"))
+	return dict(payload["minor_units"]), dict(payload.get("cash_increments", {}))
+
+
+@cache
+def currency_table() -> CurrencyTable:
+	"""Cached ISO 4217 currency table copied from `contracts/currencies.json` (CC-P262)."""
+	return CurrencyTable()
+
+
+def _exact_decimal(amount: object) -> Decimal:
+	if isinstance(amount, bool) or not isinstance(amount, Decimal | int):
+		raise ValueError("The amount must be a Decimal or an integer.")
+	exact = Decimal(amount)
+	if not exact.is_finite():
+		raise ValueError("The amount must be a finite number.")
+	return exact
+
+
+def _group_integer_digits(whole_digits: str, grouping: tuple[int, int], group_mark: str) -> str:
+	primary, secondary = grouping[0], grouping[1]
+	if primary <= 0 or primary >= 100 or len(whole_digits) <= primary:
+		return whole_digits
+	step = secondary if 0 < secondary < 100 else primary
+	chunks = [whole_digits[-primary:]]
+	remaining = whole_digits[:-primary]
+	while len(remaining) > step:
+		chunks.append(remaining[-step:])
+		remaining = remaining[:-step]
+	if remaining:
+		chunks.append(remaining)
+	return group_mark.join(reversed(chunks))
+
+
+def _transliterate_digits(number_text: str, target_digits: str) -> str:
+	if target_digits == ASCII_DIGITS:
+		return number_text
+	return number_text.translate(str.maketrans(ASCII_DIGITS, target_digits))
+
+
+class CashRounder:
+	"""Round cash amounts to the currency's physical cash increment using constructor services (CC-P262)."""
+
+	def __init__(self, currency_table: CurrencyTable | None = None) -> None:
+		if currency_table is not None and not isinstance(currency_table, CurrencyTable):
+			raise TypeError("CashRounder currency_table must be a CurrencyTable.")
+		self._currencies = globals()["currency_table"]() if currency_table is None else currency_table
+
+	def round_amount(self, amount: object, currency_code: object) -> Decimal:
+		minor_digits = self._currencies.minor_units_for(currency_code)
+		step = self._currencies.cash_increment_for(currency_code)
+		exact = _exact_decimal(amount)
+		minor = Decimal(1).scaleb(-minor_digits)
+		steps = (exact / step).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+		rounded = (steps * step).quantize(minor)
+		return Decimal(0).quantize(minor) if rounded == 0 else rounded
+
+
+class LocaleNumberFormatter:
+	"""Format and parse locale numbers using a constructor-injected CLDR provider (CC-P262)."""
+
+	def __init__(self, format_provider: CldrFormatProvider | None = None) -> None:
+		if format_provider is not None and not callable(getattr(format_provider, "resolve", None)):
+			raise TypeError("LocaleNumberFormatter needs a format_provider with a resolve() method.")
+		self._provider = BabelCldrFormatProvider() if format_provider is None else format_provider
+
+	def format_number(self, amount: object, language_tag: str = "tr-TR") -> str:
+		cldr_format = self._provider.resolve(language_tag)
+		exact = _exact_decimal(amount)
+		is_negative = 1 if exact < 0 else 0
+		magnitude = abs(exact)
+		exponent = magnitude.as_tuple().exponent
+		if isinstance(exponent, int) and exponent < 0:
+			scale = -exponent
+			whole_digits, fraction_digits = f"{magnitude:.{scale}f}".split(".")
+		else:
+			whole_digits, fraction_digits = f"{int(magnitude)}", ""
+		grouped = _group_integer_digits(whole_digits, cldr_format.decimal_grouping, cldr_format.group_mark)
+		body = f"{grouped}{cldr_format.decimal_mark}{fraction_digits}" if fraction_digits else grouped
+		localized_body = _transliterate_digits(body, cldr_format.digits)
+		return f"{cldr_format.decimal_prefix[is_negative]}{localized_body}{cldr_format.decimal_suffix[is_negative]}"
+
+	def parse_number(self, raw_text: object, language_tag: str = "tr-TR") -> Decimal:
+		cldr_format = self._provider.resolve(language_tag)
+		if not isinstance(raw_text, str):
+			raise ValueError("The number must be text.")
+		digit_class = f"[{re.escape(cldr_format.digits)}]"
+		group_escaped = re.escape(cldr_format.group_mark)
+		decimal_escaped = re.escape(cldr_format.decimal_mark)
+		primary, secondary = cldr_format.decimal_grouping[0], cldr_format.decimal_grouping[1]
+		if 0 < primary < 100:
+			step = secondary if 0 < secondary < 100 else primary
+			grouped_whole = (
+				rf"{digit_class}{{1,{step}}}(?:{group_escaped}{digit_class}{{{step}}})*"
+				rf"{group_escaped}{digit_class}{{{primary}}}"
+			)
+			whole_pattern = rf"(?:{grouped_whole}|{digit_class}+)"
+		else:
+			whole_pattern = rf"{digit_class}+"
+		pattern = rf"([+-]?)({whole_pattern})(?:{decimal_escaped}({digit_class}+))?"
+		match = re.fullmatch(pattern, raw_text.strip())
+		if not match:
+			raise ValueError("The number is not in the language's format.")
+		sign, whole_part, fraction_part = match.groups()
+		to_ascii = str.maketrans(cldr_format.digits, ASCII_DIGITS)
+		clean_whole = whole_part.replace(cldr_format.group_mark, "").translate(to_ascii)
+		clean_fraction = fraction_part.translate(to_ascii) if fraction_part else ""
+		canonical = sign + clean_whole + ("." + clean_fraction if clean_fraction else "")
+		try:
+			return Decimal(canonical)
+		except InvalidOperation as error:
+			raise ValueError("The number is not in the language's format.") from error
+
+
+class LocaleMoneyFormatter:
+	"""Format money using constructor-injected ISO 4217 table and CLDR provider (CC-P262)."""
+
+	def __init__(
+		self,
+		currency_table: CurrencyTable | None = None,
+		format_provider: CldrFormatProvider | None = None,
+	) -> None:
+		if currency_table is not None and not isinstance(currency_table, CurrencyTable):
+			raise TypeError("LocaleMoneyFormatter currency_table must be a CurrencyTable.")
+		if format_provider is not None and not callable(getattr(format_provider, "resolve", None)):
+			raise TypeError("LocaleMoneyFormatter needs a format_provider with a resolve() method.")
+		self._currencies = globals()["currency_table"]() if currency_table is None else currency_table
+		self._provider = BabelCldrFormatProvider() if format_provider is None else format_provider
+
+	def format_money(self, amount: object, currency_code: object, language_tag: str = "tr-TR") -> str:
+		cldr_format = self._provider.resolve(language_tag)
+		minor_digits = self._currencies.minor_units_for(currency_code)
+		exact = _exact_decimal(amount)
+		minor = Decimal(1).scaleb(-minor_digits)
+		if exact.quantize(minor) != exact:
+			raise ValueError("The amount has more digits than the currency's minor unit.")
+		is_negative = 1 if exact < 0 else 0
+		magnitude = abs(exact)
+		if minor_digits == 0:
+			whole_digits = f"{int(magnitude.quantize(minor))}"
+			body = _group_integer_digits(whole_digits, cldr_format.currency_grouping, cldr_format.group_mark)
+		else:
+			whole_digits, fraction_digits = f"{magnitude:.{minor_digits}f}".split(".")
+			grouped = _group_integer_digits(
+				whole_digits, cldr_format.currency_grouping, cldr_format.group_mark
+			)
+			body = f"{grouped}{cldr_format.decimal_mark}{fraction_digits}"
+		localized_body = _transliterate_digits(body, cldr_format.digits)
+		sign_symbol = self._provider.currency_symbol(str(currency_code), cldr_format.locale_tag)
+		prefix = cldr_format.currency_prefix[is_negative].replace("¤", sign_symbol)
+		suffix = cldr_format.currency_suffix[is_negative].replace("¤", sign_symbol)
+		return f"{prefix}{localized_body}{suffix}"
+
+
+def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
+	"""Read number text written in the language's CLDR format as an exact Decimal (CC-155, CC-P262)."""
+	return LocaleNumberFormatter().parse_number(raw_text, language_tag)
+
+
+def format_locale_number(amount, language_tag: str = "tr-TR") -> str:
+	"""Format an exact number using the language's CLDR grouping and `-u-nu` digit system (CC-P262)."""
+	return LocaleNumberFormatter().format_number(amount, language_tag)
+
+
+def round_cash_amount(amount, currency_code: str) -> Decimal:
+	"""Round an exact amount to the currency's physical cash increment (CC-P262)."""
+	return CashRounder().round_amount(amount, currency_code)
 
 
 def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
@@ -960,17 +1954,111 @@ def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 	"""
 	if not isinstance(raw_text, str):
 		raise ValueError("The search text must be text.")
-	parsed = parse_language_tag(language_tag)
-	rule = SEARCH_CASE_RULES.get(parsed[1], {}) if parsed else {}
-	text = unicodedata.normalize("NFC", raw_text)
-	for capital, small in rule.items():
-		text = text.replace(capital, small)
+	text = lower(unicodedata.normalize("NFC", raw_text), language_tag)
 	return unicodedata.normalize("NFC", text.casefold())
 
 
-def search_text_matches(query, title, language_tag: str = "tr-TR") -> bool:
-	"""True when the query is found in the title. Both texts pass the same case rule (CC-158)."""
-	return fold_search_text(query, language_tag).strip() in fold_search_text(title, language_tag)
+class SimpleTurkishStemmer:
+	"""Small stand-in for a morphological provider. Only strip known suffixes."""
+
+	def stem(self, word: str) -> str:
+		for suffix in ("lardan", "lerden", "lar", "ler", "dan", "den"):
+			if word.endswith(suffix) and len(word) >= len(suffix) + 3:
+				return word.removesuffix(suffix)
+		return word
+
+
+class SimpleWordSegmenter:
+	"""Stand-in for dictionary segmentation. Keep combining marks with their base."""
+
+	def segment(self, text: str, language: str) -> tuple[str, ...]:
+		parts = []
+		for char in text:
+			if parts and unicodedata.category(char).startswith("M"):
+				parts[-1] += char
+			elif char.isalnum():
+				parts.append(char)
+		return tuple(parts)
+
+
+class DefaultSearchAnalyzer:
+	def __init__(
+		self,
+		*,
+		ignore_accents: bool = False,
+		stemmer: TurkishStemmer | None = None,
+		segmenter: WordSegmenter | None = None,
+		synonyms: Mapping[str, list[str]] | None = None,
+	):
+		self.ignore_accents = ignore_accents
+		self.stemmer = stemmer or SimpleTurkishStemmer()
+		self.segmenter = segmenter or SimpleWordSegmenter()
+		self.synonyms = synonyms or {}
+
+	def normalize(self, text: str, language_tag: str) -> str:
+		folded = fold_search_text(text, language_tag)
+		if not self.ignore_accents:
+			return folded
+		# Fold Turkic I before decomposing accents. Keep marks in non-Latin scripts.
+		letters = []
+		latin = False
+		for char in unicodedata.normalize("NFD", folded):
+			if not unicodedata.category(char).startswith("M"):
+				latin = unicodedata.name(char, "").startswith("LATIN ")
+			elif latin:
+				continue
+			letters.append(char)
+		return unicodedata.normalize("NFC", "".join(letters))
+
+	def analyze(self, text: str, language_tag: str) -> tuple[frozenset[str], ...]:
+		language = _base_language(language_tag)
+		folded = self.normalize(text, language_tag)
+		if language in {"ja", "zh", "th"}:
+			words = self.segmenter.segment(folded, language)
+		else:
+			words = re.findall(r"\w+", folded)
+
+		def key(word: str) -> str:
+			return self.stemmer.stem(word) if language == "tr" else word
+
+		groups = {}
+		for name, aliases in self.synonyms.items():
+			if not isinstance(name, str) or not isinstance(aliases, list):
+				continue
+			group = {
+				key(self.normalize(alias.strip(), language_tag))
+				for alias in (name, *aliases)
+				if isinstance(alias, str) and alias.strip()
+			}
+			for member in group:
+				groups.setdefault(member, set()).update(group)
+		return tuple(frozenset(groups.get(root, (root,))) for root in map(key, words))
+
+
+def search_text_matches(
+	query,
+	title,
+	language_tag: str = "tr-TR",
+	*,
+	ignore_accents: bool = False,
+	analyzer: SearchAnalyzer | None = None,
+) -> bool:
+	"""Preserve substring search and match contiguous sequences of equivalent words."""
+	if analyzer is None:
+		synonyms = (getattr(frappe, "conf", None) or {}).get("search_synonyms")
+		default = DefaultSearchAnalyzer(
+			ignore_accents=ignore_accents,
+			synonyms=synonyms if isinstance(synonyms, Mapping) else None,
+		)
+		if default.normalize(query, language_tag).strip() in default.normalize(title, language_tag):
+			return True
+		analyzer = default
+	query_keys = analyzer.analyze(query, language_tag)
+	title_keys = analyzer.analyze(title, language_tag)
+	return bool(query_keys) and any(
+		all(keys & title_keys[start + offset] for offset, keys in enumerate(query_keys))
+		for start in range(len(title_keys) - len(query_keys) + 1)
+	)
 
 
 def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
@@ -1000,44 +2088,28 @@ def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
 
 
 def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> str:
-	"""Show an amount in the language's number format with its own currency sign (CC-156).
+	"""Show an amount in the language's CLDR format with ISO 4217 minor-unit digits (CC-156, CC-P262).
 
-	The amount and the currency code arrive separately. In Turkish 1250.05 TRY is "₺1.250,05",
-	the same pattern as `Intl.NumberFormat("tr-TR", {style: "currency"})`. The minor unit always
-	has its full digits, so 1250.5 becomes "₺1.250,50". An unknown code raises ValueError.
-	The amount is never rounded: more digits than the minor unit, or a float, raise ValueError.
+	The amount and the currency code arrive separately. Minor-unit digits come from
+	`contracts/currencies.json` (`config/currencies.json`), and grouping, separators, currency signs
+	and `-u-nu` digit systems come from CLDR. An unknown code or language raises ValueError.
+	The amount is never rounded: use `round_cash_amount` explicitly for cash rounding.
 	"""
-	parsed = parse_language_tag(language_tag)
-	marks = NUMBER_MARKS.get(parsed[1]) if parsed else None
-	if marks is None:
-		raise ValueError("No number format for this language.")
-	currency = CURRENCY_SIGNS.get(currency_code) if isinstance(currency_code, str) else None
-	if currency is None:
-		raise ValueError("The currency code is unknown.")
-	if isinstance(amount, bool) or not isinstance(amount, Decimal | int):
-		raise ValueError("The amount must be a Decimal or an integer.")
-	exact = Decimal(amount)
-	if not exact.is_finite():
-		raise ValueError("The amount must be a finite number.")
-	sign, digits = currency
-	minor = Decimal(1).scaleb(-digits)
-	if exact.quantize(minor) != exact:
-		raise ValueError("The amount has more digits than the currency's minor unit.")
-	whole, fraction = f"{abs(exact):.{digits}f}".split(".")
-	grouped = f"{int(whole):,}".replace(",", marks[0])
-	return f"{'-' if exact < 0 else ''}{sign}{grouped}{marks[1]}{fraction}"
+	return LocaleMoneyFormatter().format_money(amount, currency_code, language_tag)
 
 
-def label_translator(user: str):
+def label_translator(user: str, *, misses=None):
 	"""Return a function that translates a label for the user (CC-159).
 
-	The user's language comes first, then the company's language. An English language ends the
-	search, because the source text is English. A missing translation gives the readable source
+	The fallback chain of `resolve_locale_chain` is tried in order (CC-P268). For example de-AT,
+	then de. An English language ends the search, because the source text is English. A missing translation gives the readable source
 	title. A label that is a raw translation key gives `fallback_title` instead of the key.
 	"""
-	languages = _label_languages(user)
+	languages = resolve_locale_chain(user, site=frappe).fallback_chain
 
-	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
+	def translate(
+		source: str, *, context: str | None = None, fallback_title: str = "", is_label: bool = True
+	) -> str:
 		if not isinstance(source, str) or not source.strip():
 			return source
 		readable = (fallback_title or _key_title(source)) if is_translation_key(source) else source
@@ -1049,6 +2121,8 @@ def label_translator(user: str):
 				translated = catalog.get(lookup)
 				if isinstance(translated, str) and translated.strip() and not is_translation_key(translated):
 					return translated
+		if is_label and misses is not None and languages and languages[0].split("-")[0] != SOURCE_LANGUAGE:
+			misses[languages[0]] += 1
 		return readable
 
 	return translate
@@ -1116,57 +2190,44 @@ def _resolve_phone_region(region: object) -> str | None:
 	if not isinstance(region, str) or not region.strip():
 		raise ValueError("Invalid phone region.")
 	if country := _code(region, COUNTRY):
-		return country
+		return PHONE_REGIONS.get(country, country)
 	if (parsed := parse_language_tag(region)) and parsed[2]:
 		return parsed[2]
 	raise ValueError("Invalid phone region.")
 
 
-def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:
-	"""Split a language tag such as en-GB or en-gb into the tag, language and region."""
-	if not isinstance(raw_tag, str) or not raw_tag.strip():
-		return None
-	parts = raw_tag.strip().replace("_", "-").split("-")
-	normal = [parts[0].lower()]
-	for part in parts[1:]:
-		normal.append(part.title() if len(part) == 4 else part.upper())
-	tag = "-".join(normal)
-	match = LANGUAGE_TAG.match(tag)
-	if not match:
-		return None
-	return tag, match.group(1), match.group(3) if match.group(3) and match.group(3).isalpha() else None
+PREFERENCE_PATTERNS = {
+	"hc": re.compile(r"h11|h12|h23|h24"),
+	"fw": re.compile(r"mon|tue|wed|thu|fri|sat|sun"),
+	"nu": re.compile(r"[a-z0-9]{3,8}"),
+	"ca": re.compile(r"[a-z0-9]{3,8}(?:-[a-z0-9]{3,8})*"),
+	"ms": re.compile(r"metric|ussystem|uksystem"),
+}
 
 
-def _language(user: str) -> tuple[str, str, str | None]:
-	for raw_language in (
-		frappe.db.get_value("User", user, "language"),
-		frappe.db.get_single_value("System Settings", "language"),
-	):
-		if parsed := parse_language_tag(raw_language):
-			return parsed
-	return parse_language_tag(DEFAULT_LANGUAGE_TAG)
+def _formatting_preferences(tag: str, user: str) -> dict[str, str]:
+	extension = tag.partition("-u-")[2]
+	keywords = unicode_keywords(extension) if extension else {}
+	stored = frappe.db.get_default("formatting_preferences", user)
+	if isinstance(stored, str):
+		try:
+			stored = json.loads(stored)
+		except ValueError:
+			stored = None
+	preferences = {}
+	for source in (keywords, stored):
+		if isinstance(source, dict):
+			for key, pattern in PREFERENCE_PATTERNS.items():
+				preference = source.get(key)
+				if isinstance(preference, str) and pattern.fullmatch(preference):
+					preferences[key] = preference
+	return preferences
 
 
-def _label_languages(user: str) -> list[str]:
-	"""Frappe language codes to try, each followed by its root such as "tr" for "tr-TR".
-
-	A language the request names with `_lang` comes first, as in Frappe. Then the user's language,
-	then the company's language from System Settings.
-	"""
-	form = getattr(frappe.local, "form_dict", None) or {}
-	codes = []
-	for raw_language in (
-		form.get("_lang"),
-		frappe.db.get_value("User", user, "language"),
-		frappe.db.get_single_value("System Settings", "language"),
-	):
-		if parse_language_tag(raw_language) is None:
-			continue
-		code = raw_language.strip()
-		for candidate in (code, code.split("-")[0].lower()):
-			if candidate not in codes:
-				codes.append(candidate)
-	return codes
+def user_decimal_mark(user: str) -> str:
+	"""Decimal mark of an exported file. It is the mark of `locale.formats`, which the screen uses."""
+	formats = user_formats(user, resolve_locale_chain(user, site=frappe).language_tag)
+	return "," if formats["number_format"].rstrip("#").endswith(",") else "."
 
 
 def _key_title(key: str) -> str:
@@ -1201,13 +2262,6 @@ def _market(user: str, markets: list[str]) -> str | None:
 	if stored is None:
 		return markets[0] if markets else None
 	return stored if stored in markets else None
-
-
-def _measurement_system(user: str, region: str | None) -> str:
-	choice = frappe.db.get_default("measurement_system", user)
-	if choice in MEASUREMENT_SYSTEMS:
-		return choice
-	return "imperial" if region in IMPERIAL_REGIONS else "metric"
 
 
 def _code(raw_code, pattern: re.Pattern) -> str | None:

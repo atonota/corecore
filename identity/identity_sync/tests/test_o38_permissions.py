@@ -91,7 +91,9 @@ class TenantOperatorHttpTest(ServerCase):
         self.assertEqual(self.keycloak_writes(), [])
 
     def test_only_operator_can_access_platform_routes(self):
-        routes = (("GET", "/v1/dead-letters"), ("GET", "/v1/operations"),
+        import http.client
+
+        routes = (("GET", "/metrics"), ("GET", "/v1/dead-letters"), ("GET", "/v1/operations"),
                   ("POST", "/v1/reconcile"), ("POST", "/v1/dead-letters/replay"))
         for method, path in routes:
             for client in (SITE, OTHER_SITE, "ai-agent", "press-service"):
@@ -99,6 +101,14 @@ class TenantOperatorHttpTest(ServerCase):
                     result = (self.call(method, path, headers=self.bearer(client)) if method == "GET"
                               else self.post_json(path, {"dry_run": True}, client))
                     self.assertEqual(result[0], 403)
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            connection.request("GET", "/metrics", headers=self.bearer(OPERATOR))
+            metrics_reply = connection.getresponse()
+            metrics_reply.read()
+            self.assertEqual(metrics_reply.status, 200)
+        finally:
+            connection.close()
         self.assertEqual(self.call("GET", "/v1/operations", headers=self.bearer(OPERATOR))[0], 200)
         self.assertEqual(self.post_json("/v1/dead-letters/replay", {"dry_run": True}, OPERATOR)[0], 200)
 

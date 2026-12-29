@@ -65,7 +65,6 @@ Maximum requests in a minute. Zero removes this limit.,Bağlantı bir dakikada e
 Maximum tokens in a minute. Zero removes this limit.,Bağlantı bir dakikada en çok bu kadar token kullanır. Sıfır sınırı kaldırır.,
 Method used to authenticate the API request.,Geçit API isteğinde bu yöntemle kimliğini doğrular.,
 Model,Model,
-Model Gecidi,Model Geçidi,
 Model Price Currency,Model Fiyatının Para Birimi,
 Model selected for this attempt.,Geçit bu denemede bu modeli seçti.,
 Monthly Budget,Aylık Bütçe,
@@ -142,7 +141,7 @@ Failure Code,Hata Kodu,
 Fixed provider failure code recorded when an attempt outcome is uncertain.,Geçit denemenin sonucu bilinmiyorsa bu hata kodunu yazar.,
 Attempt result before a manager reconciled the cost.,Yönetici tutarı doğrulamadan önceki deneme sonucu.,
 Previous Result,Önceki Sonuç,
-PLT AI Route Target,PLT Yapay Zekâ Yol Hedefi,
+PLT AI Route Target,Yapay Zekâ Yol Hedefi,
 Model record used by this route target.,Bu hedefin kullandığı model kaydı.,
 API connection used by this route target.,Bu hedefin kullandığı API bağlantısı.,
 Stores a provider account and its optional monthly spending limit.,Sağlayıcı hesabını ve varsa aylık harcama sınırını tutar.,
@@ -163,13 +162,20 @@ Create a model provider account.,Model sağlayıcısı hesabı oluşturun.,
 Update model provider account settings.,Model sağlayıcısı hesabının ayarlarını güncelleyin.,
 Clear the affected API credentials before changing the provider destination.,Sağlayıcı adresini değiştirmeden önce ilgili API anahtarlarını silin.,
 Admin panel,Yönetim paneli,shell.panel
-The panel is not available yet.,Panel henüz kullanıma açık değil.,shell.panel
+The admin panel is loading.,Yönetim paneli yükleniyor.,shell.panel
+Please wait a moment.,Lütfen kısa bir süre bekleyin.,shell.panel
+The admin panel could not be opened right now.,Yönetim paneli şu anda açılamadı.,shell.panel
+What you can do,Ne yapabilirsiniz?,shell.panel
+Try opening this page again at the same address.,Bu sayfayı aynı adreste yeniden deneyin.,shell.panel
+"If the problem continues, go to the site home page.",Sorun sürerse sitenin ana sayfasına gidin.,shell.panel
+Try again,Tekrar deneyin,shell.panel
+JavaScript is turned off,JavaScript kapalı,shell.panel
+"After turning on JavaScript in your browser settings, try this page again.",Tarayıcı ayarlarından JavaScript'i açtıktan sonra bu sayfayı yeniden deneyin.,shell.panel
 Log in to access this resource.,Bu sayfaya erişmek için giriş yapın.,shell.session
 A valid DocType name is required.,Kayıt türü için geçerli bir ad girin.,shell.metadata
 You cannot read this DocType.,Bu kayıt türünü okuma izniniz yok.,shell.metadata
 Skip to main content,Ana içeriğe geçin,shell.panel
 Go to site home,Sitenin ana sayfasına gidin,shell.panel
-The panel files are not installed on this site.,Panelin dosyaları bu siteye kurulmamış.,shell.panel
 Turn on JavaScript to use the panel.,Paneli kullanmak için JavaScript'i açın.,shell.panel
 A valid metadata surface is required.,Tanım için geçerli bir kullanım alanı seçin.,shell.metadata
 {0} is required.,{0} alanını doldurun.,shell.metadata
@@ -192,7 +198,6 @@ The UTC time when the installation last completed its delivery audit.,Kurulumun 
 List mobile installations for a user.,Kullanıcının telefon kurulumlarını listele.,
 Propose revoking one mobile installation.,Bir telefon kurulumunu iptal etmeyi öner.,
 Propose revoking all mobile installations for a user.,Kullanıcının bütün telefon kurulumlarını iptal etmeyi öner.,
-Request approval to run mobile cleanup in dry-run mode.,Temizlik denemesi için onay iste.,
 Only a System Manager can administer mobile installations.,Telefon kurulumlarını yalnız sistem yöneticisi yönetebilir.,
 The mobile account is unavailable.,Telefon hesabına erişilemiyor.,
 The mobile installation is unavailable.,Telefon kurulumuna erişilemiyor.,
@@ -200,7 +205,6 @@ Revoke one installation and request Keycloak session closure.,Bir kurulumu iptal
 Revoke all installations and request Keycloak session closure.,Bütün kurulumları iptal et ve Keycloak oturumlarının kapanmasını iste.,
 A prepared mobile revocation is required.,Önce telefon kurulumu için iptal önerisi hazırlayın.,
 Count expired mobile records without deleting them.,Süresi dolan mobil kayıtları say.,
-A prepared mobile cleanup preview is required.,Önce mobil temizlik önerisi hazırlayın.,
 PLT Mobile Revoked Session,İptal Edilen Mobil Oturum,
 Prevents a revoked Keycloak session from accessing mobile sync.,İptal edilen Keycloak oturumunun eşitlemeye erişimini engeller.,PLT Mobile Revoked Session
 Session key,Oturum anahtarı,PLT Mobile Revoked Session
@@ -393,9 +397,7 @@ A page of installations for the authenticated account.,Oturum açan hesabın kur
 Unix time of the last reported interactive action for this installation.,Bu kurulumda bildirilen son kullanıcı işleminin Unix zamanı.,PLT Mobile Installation
 Unix time when the server last scheduled remote session closure.,Sunucunun son kapatma isteğini sıraya aldığı Unix zamanı.,PLT Mobile Revoked Session
 Unix time used as the idle baseline for the current authenticated session.,Geçerli oturumun boşta kalma hesabında kullanılan Unix zamanı.,PLT Mobile Installation
-"Lists installations for the verified account, ordered by installation ID.",Doğrulanmış hesabın kurulumlarını kimliğe göre sıralar.,Mobile sync API
 "Lists installations for the signed-in account, ordered by installation ID.",Oturum açan hesabın kurulumlarını kimliğe göre sıralar.,Mobile sync API
-Revokes one owned installation and requests closure of its Keycloak session when present.,Hesabın kurulumunu iptal eder. Keycloak oturumu varsa kapatılmasını ister.,Mobile sync API
 "Revokes one owned installation. The Frappe browser session stays open.
 A browser with a valid session can register a replacement installation.
 ","Hesabın bir kurulumunu iptal eder. Frappe tarayıcı oturumu açık kalır.
@@ -560,7 +562,6 @@ No permission to change role permissions.,Rol izinlerini değiştirme izniniz yo
 No permission to create Access Rules.,Erişim kuralı oluşturma izniniz yok.,
 No permission to read Access Rules.,Erişim kurallarını okuma izniniz yok.,
 No permission to read {0}.,{0} kayıt türünü okuma izniniz yok.,
-No permission to search {0}.,{0} kayıt türünde arama izniniz yok.,
 Only a System Manager can explain another user's permission.,Başka kullanıcının iznini yalnız System Manager açıklayabilir.,
 Operator {0} needs a non-empty list of values.,{0} işleci boş olmayan bir değer listesi ister.,
 Permission level must be between 0 and {0}.,İzin seviyesi 0 ile {0} arasında olmalıdır.,
@@ -593,45 +594,12 @@ Report {0} refers to a report that cannot be found.,{0} raporu bulunamayan bir r
 Roles listed in roles_without_access can no longer read this document type once the rule is active.,Kural etkin olunca roles_without_access listesindeki roller bu kayıt türünü okuyamaz.,
 Change Access Rule {0} ({1}) on {2}: {3}.,{2} türündeki {0} ({1}) adlı Access Rule kaydını değiştir. Değişen alanlar: {3}.,
 Roles listed in roles_without_access can no longer read this document type once the change is saved.,Değişiklik kaydedilince roles_without_access listesindeki roller bu kayıt türünü okuyamaz.,
-"The phone sends pending operations and receives changes when connectivity returns.
-Request bodies may be at most 256 KiB. Larger requests return 413.
-The server accepts up to 60 requests per account per minute. Further requests return 429.
-This version starts with an empty allowlist. The server does not accept files.
-","Telefon, bağlantı gelince bekleyen işleri gönderir ve değişiklikleri alır.
-İstek gövdesi en çok 256 KiB olabilir. Aşımda 413 döner.
-Sunucu her hesaba dakikada en çok 60 istek işler. Aşımda 429 döner.
-Bu sürümde izin listesi boş başlar. Sunucu dosya kabul etmez.
-",OpenAPI mobile.info.description
-"Binds the installation to a verified Keycloak session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Telefon kurulumunu doğrulanmış Keycloak oturumuna bağlar.
-İptal edilen kurulum yeniden açılamaz. Yeni oturum yeni kurulum kimliği ister.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Hesabın bir kurulumunu veya bütün etkin kurulumlarını iptal eder.
-Yanıttaki sayı yerel iptali gösterir. Sunucu daha sonra oturum kapatma isteği gönderir.
-Başka bir geçerli oturumla tekli iptal yinelenebilir.
-",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description
 "Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
 For an operation with the same ID and content, the server returns the original committed result.
 ","En çok 20 işi sırayla işler. Bir iş başarısız olursa bütün grubu geri alır.
 Sunucu aynı kimlik ve içerikle gelen işe ilk kesinleşen sonucu verir.
 ",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description
 Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,İmleç yoksa ilk kopyayı başlatır. Sonraki çağrılar sunucunun verdiği imleci kullanır.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description
-"Registers the mobile installation using a same-origin Frappe session.
-A revoked installation cannot be reactivated. A new session requires a new installation ID.
-","Telefon kurulumunu aynı kökendeki Frappe oturumuyla kaydeder.
-İptal edilen kurulum yeniden açılamaz. Yeni oturum yeni kurulum kimliği ister.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description
-"Revokes one installation or all active installations for the account.
-The returned count reflects local revocations. The server then requests session closure.
-A single-installation revocation can be retried from another valid session.
-","Hesabın bir kurulumunu veya bütün etkin kurulumlarını iptal eder.
-Yanıttaki sayı yerel iptali gösterir. Sunucu daha sonra oturum kapatma isteği gönderir.
-Başka bir geçerli oturumla tekli iptal yinelenebilir.
-",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description
 Stores the original operation result for retries.,İlk iş sonucunu yeniden gönderim için saklar.,Mobile Operation.description
 "The server derives the key from the site, account, and operation ID.","Sunucu anahtarı site, hesap ve işlem kimliğinden üretir.",Mobile Operation.fields.operation_key.description
 The server uses this digest to compare the contents of a repeated request.,Sunucu bu özeti kullanarak yinelenen isteğin içeriğini karşılaştırır.,Mobile Operation.fields.content_digest.description
@@ -640,7 +608,6 @@ Tracks the sync sequence for the site.,Sitenin eşitleme sırasını tutar.,Mobi
 The site's only counter record uses this key.,Site için tek sayaç kaydı bu anahtarı taşır.,Mobile Sequence.fields.sequence_key.description
 The server assigns each new change a sequence number higher than this value.,Sunucu her yeni değişikliğe bu sayıdan büyük bir sıra numarası verir.,Mobile Sequence.fields.sequence.description
 The server rejects requests with a cursor below this sequence number.,Sunucu daha eski sıra numarası olan imleçle gelen isteği reddeder.,Mobile Sequence.fields.retention_floor.description
-Revokes one owned installation without signing out the current browser.,Hesabın bir kurulumunu iptal eder. Tarayıcı oturumu açık kalır.,Mobile sync API
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.ai
 This action cannot run inside a transaction with pending writes.,"Bu işlem, bekleyen yazı taşıyan bir işlemin içinde çalışamaz.",platform_core.ai
 "Send either a session cookie or an agent token, not both.",Oturum çerezini ya da aracı belirtecini gönderin. İkisini birlikte göndermeyin.,platform_core.ai
@@ -665,6 +632,24 @@ The preview of tool {0} must be an object.,{0} aracının önizlemesi bir nesne 
 The preview of tool {0} is not valid: {1},{0} aracının önizlemesi geçersiz: {1},platform_core.ai
 The preview of versioned tool {0} must return {1}.,Sürüm denetimi isteyen {0} aracının önizlemesi şunları döndürmeli: {1}.,platform_core.ai
 The retention period is between {0} and {1} days.,Saklama süresi {0} ile {1} gün arasında olmalı.,platform_core.ai
+The record changed. Review the changes again.,Kayıt değişti. Değişiklikleri yeniden inceleyin.,platform_core.ai
+Send between 1 and 50 field changes.,1 ile 50 arasında alan değişikliği gönderin.,platform_core.ai
+A field cannot be accepted and rejected together.,Bir alan aynı anda hem kabul hem reddedilemez.,platform_core.ai
+The decision names a field that was not offered.,"Karar, öneride olmayan bir alanı içeriyor.",platform_core.ai
+Send the field ids as a list.,Alan kimliklerini liste olarak gönderin.,platform_core.ai
+The offer has no valid changes.,Öneride geçerli değişiklik yok.,platform_core.ai
+Field {0} has no valid precision.,{0} alanının ondalık basamak ayarı geçerli değil.,platform_core.ai
+Field {0} takes a number.,{0} alanına sayı yazın.,platform_core.ai
+Field {0} keeps {1} decimal places. The value has more. It was not rounded.,{0} alanı {1} ondalık basamak tutar. Değerde daha çok basamak var. Değer yuvarlanmadı.,platform_core.ai
+Field {0} has an invalid value.,{0} alanının değeri geçerli değil.,platform_core.ai
+Unknown field.,Bilinmeyen alan.,platform_core.ai
+Field summary is not permitted.,Bu alanı özetleme izniniz yok.,platform_core.ai
+The field has no text.,Alanda metin yok.,platform_core.ai
+No summary route is configured.,Özetleme için model yolu ayarlanmamış.,platform_core.ai
+The summary requested a tool.,Özetleme sırasında model bir araç çağırmak istedi. İşlem durduruldu.,platform_core.ai
+Expected a boolean dry_run value.,dry_run değeri true ya da false olmalıdır.,
+Provide the unique record names from the purge preview.,Silme önizlemesindeki kayıt adlarını birer kez yazın.,
+Purge eligibility changed. Preview the records again.,Silinebilecek kayıtlar değişti. Önizlemeyi yeniden alın.,
 You may not create custom fields.,Özel alan oluşturma izniniz yok.,platform_core.ai
 Select and Link fields need options.,Select ve Link türündeki alanlar seçenek ister.,platform_core.ai
 insert_after names a field that does not exist.,insert_after değeri var olmayan bir alanı gösteriyor.,platform_core.ai
@@ -721,7 +706,6 @@ User on whose behalf the action ran.,İşlemin adına yapıldığı kullanıcı.
 Principal,Kimlik türü,PLT AI Action Log
 "How the caller proved its identity: a human session, an agent token or MCP OAuth.","Çağrıyı yapan taraf kimliğini kullanıcı oturumu, aracı belirteci veya MCP OAuth ile doğrular.",PLT AI Action Log
 Session ID,Konuşma kimliği,PLT AI Action Log
-SHA-256 of the conversation id the client sent. The id itself is not stored. Rows of one conversation share this value.,İstemcinin gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın satırları bu değeri paylaşır.,PLT AI Action Log
 Client Info,İstemci bilgisi,PLT AI Action Log
 "Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","Katman istemciyi tanıyorsa istemcinin sabit adı, tanımıyorsa ""other"". İstemcinin kendi metni saklanmaz.",PLT AI Action Log
 Stage,Adım,PLT AI Action Log
@@ -758,7 +742,6 @@ User who asked for the write. Only this user gives the first approval.,Yazmayı 
 Principal,Kimlik türü,PLT AI Action Proposal
 Identity type that opened the proposal.,Öneriyi açan kimlik türü.,PLT AI Action Proposal
 Session ID,Konuşma kimliği,PLT AI Action Proposal
-SHA-256 of the conversation id the client sent. The id itself is not stored.,İstemcinin gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz.,PLT AI Action Proposal
 Tool,Araç,PLT AI Action Proposal
 Name of the write tool that will run after approval.,Onaydan sonra çalışacak yazma aracının adı.,PLT AI Action Proposal
 Tool Class,Araç türü,PLT AI Action Proposal
@@ -893,6 +876,7 @@ Only a grant record waiting for approval can be approved.,Yalnız onay bekleyen 
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.identity
 Connected App,Bağlı Uygulamalar,
 You cannot open this exception record.,Bu istisna kaydını açamazsınız.,platform_core.identity
+You cannot read the organisation memberships.,Kuruluş üyeliklerini okuyamazsınız.,platform_core.identity
 The sign-in service is not available. Try again later.,Giriş hizmeti şu anda çalışmıyor. Biraz sonra yeniden deneyin.,platform_core.identity
 This sign-in information cannot be read on this site.,Bu giriş bilgisi bu sitede okunamaz.,platform_core.identity
 This endpoint takes no parameters.,Bu işlem ek bilgi almaz.,platform_core.identity
@@ -925,7 +909,6 @@ Result,Sonuç,PLT AI File Chunk
 File Job,Dosya İşi,PLT AI Usage Log
 Chunk Index,Parça Sırası,PLT AI Usage Log
 Session ID,Konuşma kimliği,PLT AI Usage Log
-SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,İstemcinin model çağrısıyla gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın işlem günlüğü satırları bu değeri paylaşır. İstemci kimlik göndermediyse alan boş kalır.,PLT AI Usage Log
 No permission to explain permissions.,İzinleri açıklama yetkiniz yok.,
 Not permitted,İzin verilmedi,
 Not permitted,İzin verilmedi,platform_core.identity
@@ -1087,14 +1070,14 @@ PLT Bulk Job,Toplu İş,
 PLT Bulk Job Row,Toplu İş Satırı,
 Each row needs its own key.,Her satırın kendi anahtarı olmalı.,platform_core.idempotency
 Bulk job records are internal.,Toplu iş kayıtları sistemin iç kaydıdır.,platform_core.idempotency
-Conversation Digest,Konuşma izi,
-"SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
 This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
 New task: {title},Yeni iş: {title},platform_core.notification
 You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {title}. Son gün: {due_date}.,platform_core.notification
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
+The notification delivery record could not be saved.,Bildirimin teslim kaydı kaydedilemedi.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
+This module is not available in the market of this company.,Bu modül bu şirketin pazarında kullanılamaz.,platform_core.market_gate
 The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,
 The RUM beacon has a field that is not allowed.,Ölçüm kaydında izin verilmeyen bir alan var.,
 "The route must be a route template, such as /panel/leave-application/:name.","Sayfa yolu bir şablon olmalı. Örneğin /panel/leave-application/:name yazın.",
@@ -1125,6 +1108,7 @@ The user who accepted the terms is missing.,Koşulu kabul eden kullanıcı eksik
 The language of the shown terms is not valid.,Gösterilen koşul metninin dili geçerli değil.,platform_core.identity
 The terms are not offered in this language.,Koşul metni bu dilde sunulmuyor.,platform_core.identity
 This terms version is not published.,Bu koşul sürümü yayımlanmadı.,platform_core.identity
+Accept the current terms of use to continue.,Devam etmek için güncel kullanım koşullarını kabul edin.,platform_core.identity
 PLT Terms Version,Koşul Sürümü,
 PLT Terms Acceptance,Koşul Kabul Kaydı,
 PLT Tour Progress,Tur İlerlemesi,PLT Tour Progress
@@ -1173,7 +1157,6 @@ Primary Color,Birincil Renk,PLT Tenant Branding
 Accent Color,Vurgu Rengi,PLT Tenant Branding
 "Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Kiracının isteğe bağlı vurgu rengi. Renk altı haneli onaltılık sayıyla yazılır. Örnek: #b35c1e. Alan boşsa ürünün vurgu rengi kullanılır.",PLT Tenant Branding
 Use a public image file of this site as the logo.,Logo için bu sitenin herkese açık bir görsel dosyasını seçin.,shell.branding
-"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Birincil rengi altı haneli onaltılık sayıyla yazın. Örnek: #0a7d5a.",shell.branding
 {0} must be a six-digit hex color such as #12ab34.,{0} değeri #12ab34 gibi altı haneli onaltılık renk kodu olmalıdır.,shell.branding
 Logo file does not exist on this site.,Logo dosyası bu sitede bulunamadı.,shell.branding
 "Logo must be a PNG, JPEG, WebP or GIF image.","Logo PNG, JPEG, WebP veya GIF görseli olmalıdır.",shell.branding
@@ -1361,8 +1344,20 @@ Removed Roles,Kaldırılan roller,PLT Role Change
 Only a private file address can be requested.,Yalnız özel dosya adresi istenebilir.,platform_core.access
 "The request must name a member, not Administrator.","İstek bir üyeyi adlandırmalı, Administrator olamaz.",platform_core.access
 The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access
+A type can have at most {0} custom fields.,Bir kayıt türünde en çok {0} özel alan olabilir.,
+The file is not a customization export.,Bu dosya bir özelleştirme dosyası değil.,
+The file version {0} is not supported.,{0} dosya sürümü desteklenmiyor.,
+The fields and the properties of the file must be lists.,Dosyadaki alanlar ve özellikler liste olmalıdır.,
+A field of the file has a setting that cannot be imported.,Dosyadaki bir alanda içe aktarılamayan bir ayar var.,
+"A field of the file has no type, name or field type.","Dosyadaki bir alanın kayıt türü, adı ya da alan türü eksik.",
+The field name {0} must start with {1}.,{0} alan adı {1} ile başlamalıdır.,
+A property of the file has wrong keys.,Dosyadaki bir özelliğin anahtarları yanlış.,
+Only the label and the hidden flag of a field can be imported.,Bir alanın yalnız etiketi ve gizli olma ayarı içe aktarılabilir.,
+Only a System Manager can read the upgrade report.,Yükseltme raporunu yalnız System Manager okuyabilir.,
 Module {0} works only with core versions {1}. This site's core version is {2}.,{0} modülü yalnız {1} çekirdek sürümleriyle çalışır. Bu sitenin çekirdek sürümü {2}.,platform_core.shell
 Module {0} does not declare which core versions it supports.,{0} modülü hangi çekirdek sürümleriyle çalıştığını bildirmiyor.,platform_core.shell
+Module {0} works only with SDK versions {1}. This site's SDK version is {2}.,{0} modülü yalnız {1} SDK sürümleriyle çalışır. Bu sitenin SDK sürümü {2}.,platform_core.sdk
+Module {0} does not declare a valid SDK range.,{0} modülü geçerli bir SDK aralığı bildirmiyor.,platform_core.sdk
 This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
@@ -1506,6 +1501,12 @@ Expected base64 chunk content or an uploaded chunk file.,Base64 parça içeriği
 No permission to import this document type.,Bu kayıt türüne veri aktarma izniniz yok.,
 Send the table as text.,Tabloyu metin olarak gönderin.,
 The table file is too large to preview.,Tablo dosyası önizleme için çok büyük.,
+Send the table either as text or as file bytes.,Tabloyu ya metin ya da dosya baytları olarak gönderin.,
+Send the file bytes as base64 text.,Dosya baytlarını base64 metni olarak gönderin.,
+The file bytes are not valid base64.,Dosya baytları geçerli bir base64 metni değil.,
+The file is not a table file.,Bu dosya bir tablo dosyası değil.,
+The file cannot be read in the chosen or any supported text encoding.,Dosya seçilen kodlamayla da desteklenen kodlamalarla da okunamıyor.,
+The text encoding of the file is not certain. Choose one of the encodings shown.,Dosyanın metin kodlaması kesin değil. Gösterilen kodlamalardan birini seçin.,
 The file has no header row.,Dosyada başlık satırı yok.,
 The file has more than {0} rows.,Dosyada {0} satırdan fazla satır var.,
 No field matches the column {0}.,{0} sütunu hiçbir alanla eşleşmiyor.,
@@ -1520,6 +1521,7 @@ The row has more cells than the header.,Satırda başlıktan fazla hücre var.,
 "{0} must be one of: {1}.","{0} alanına şunlardan birini yazın: {1}.",
 You can mark only your own notification as read.,Yalnız kendi bildiriminizi okundu yapabilirsiniz.,platform_core.notification
 Sign in to see your notifications.,Bildirimlerinizi görmek için giriş yapın.,platform_core.notification
+The notification limit must be a whole number.,Bildirim sınırı tam sayı olmalı.,platform_core.notification
 This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platform_core.identity
 You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
@@ -1539,3 +1541,926 @@ The DNS record does not hold the current verification value.,DNS kaydında günc
 Request a new verification value for this domain.,Bu alan adı için yeni doğrulama değeri isteyin.,platform_core.net
 This domain belongs to another site.,Bu alan adı başka bir siteye ait.,platform_core.net
 The DNS service is not set up.,DNS hizmeti ayarlanmamış.,platform_core.net
+PLT Tax Invoice,Vergi Faturası,DocType
+Invoice Number,Fatura Numarası,PLT Tax Invoice
+Issued On,Düzenlenme Tarihi,PLT Tax Invoice
+Currency,Para Birimi,PLT Tax Invoice
+Gross Amount,Brüt Tutar,PLT Tax Invoice
+Frozen Snapshot JSON,Donmuş Kopya JSON,PLT Tax Invoice
+PLT Tax Refund,Vergi İadesi,DocType
+Idempotency Key,Tekillik Anahtarı,PLT Tax Refund
+Request Digest,İstek Özeti,PLT Tax Refund
+Invoice Number,Fatura Numarası,PLT Tax Refund
+Refund Number,İade Numarası,PLT Tax Refund
+Issued On,Düzenlenme Tarihi,PLT Tax Refund
+Currency,Para Birimi,PLT Tax Refund
+Net Amount,Net Tutar,PLT Tax Refund
+Tax Amount,Vergi Tutarı,PLT Tax Refund
+Gross Amount,Brüt Tutar,PLT Tax Refund
+Refunded Line IDs JSON,İade Edilen Satır Kimlikleri JSON,PLT Tax Refund
+Refund Snapshot JSON,İade Kopyası JSON,PLT Tax Refund
+PLT Subscription Refund,Abonelik İadesi,DocType
+Refund Key,İade Anahtarı,PLT Subscription Refund
+Payment Number,Ödeme Numarası,PLT Subscription Refund
+Refund Amount,İade Tutarı,PLT Subscription Refund
+Remaining Amount,Kalan Tutar,PLT Subscription Refund
+An issued invoice cannot be modified.,Düzenlenen fatura değiştirilemez.,platform_core.billing
+An issued invoice cannot be renamed.,Düzenlenen fatura yeniden adlandırılamaz.,platform_core.billing
+An issued invoice cannot be deleted.,Düzenlenen fatura silinemez.,platform_core.billing
+A recorded refund cannot be modified.,Kaydedilen iade değiştirilemez.,platform_core.billing
+A recorded refund cannot be renamed.,Kaydedilen iade yeniden adlandırılamaz.,platform_core.billing
+A recorded refund cannot be deleted.,Kaydedilen iade silinemez.,platform_core.billing
+Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
+PLT Activity Event,Etkinlik Kaydı,PLT Activity Event
+Site activity rendered in the language of each reader.,Sitedeki etkinliğin kaydı. Her okur kaydı kendi dilinde görür.,PLT Activity Event
+Reference DocType,Kayıt Türü,PLT Activity Event
+Type of the record that controls access to this event.,Bu etkinliği kimin görebileceğini belirleyen kaydın türü.,PLT Activity Event
+Reference Name,Kayıt Adı,PLT Activity Event
+Record that the reader must be allowed to open.,Okurun açma izni olması gereken kayıt.,PLT Activity Event
+Event Code,Etkinlik Kodu,PLT Activity Event
+Stable key for the source message in the activity catalog.,Etkinlik listesindeki ana metnin değişmeyen anahtarı.,PLT Activity Event
+Parameters,Değerler,PLT Activity Event
+Ordered JSON values inserted after translation.,Çeviriden sonra metne sırayla yerleştirilen JSON değerleri.,PLT Activity Event
+Recorded At,Kayıt Zamanı,PLT Activity Event
+Time when the audit entry was written.,Denetim kaydının yazıldığı zaman.,PLT Activity Event
+PLT Country Review,Ülke İncelemesi,PLT Country Review
+A purchase whose billing country differs from its card country or usage country (CC-P329). The purchase went on. An operator looks at the record and closes it. The server opens these records; no role creates them by hand. Two EU countries never open a record. No network address is kept.,"Fatura ülkesi, kart ülkesinden ya da kullanım ülkesinden farklı olan satın alma (CC-P329). Satın alma tamamlandı. Bir operatör kayda bakar ve kaydı kapatır. Bu kayıtları sunucu açar. Hiçbir rol elle kayıt açamaz. İki AB ülkesi arasındaki fark kayıt açmaz. Ağ adresi saklanmaz.",PLT Country Review
+The document type of the purchase record.,Satın alma kaydının türü.,PLT Country Review
+The purchase record that was compared.,Karşılaştırılan satın alma kaydı.,PLT Country Review
+Two letter code of the billing country of the purchase.,Satın almanın fatura ülkesinin iki harfli kodu.,PLT Country Review
+Two letter code of the card country (BIN country) from the answer of the payment provider.,Kart ülkesinin iki harfli kodu (BIN ülkesi). Kodu ödeme sağlayıcısının yanıtı verir.,PLT Country Review
+"Two letter code of the country where the product is used, when the caller gave it. Empty when not known.",Ürünün kullanıldığı ülkenin iki harfli kodu. Yalnız çağıran bildirdiyse yazılır. Bilinmiyorsa boş kalır.,PLT Country Review
+"The sides that differ from the billing country: card, usage or both.","Fatura ülkesinden farklı olan taraflar: kart, kullanım ya da ikisi.",PLT Country Review
+Open until an operator has looked at the purchase. Closed after the review.,Bir operatör satın almaya bakana kadar açık kalır. İncelemeden sonra kapanır.,PLT Country Review
+PLT Quota Counter,Kota Sayacı,PLT Quota Counter
+Internal durable quota counter that changes what this site pays. The row name is a digest of the counter key.,"Bu sitenin ödeyeceği tutarı etkileyen kalıcı iç kota sayacı. Satırın adı, sayaç anahtarının özetidir.",PLT Quota Counter
+"Quota key of the counter: site, application, metric and, when present, billing period.","Sayacın kota anahtarı: site, uygulama, ölçü ve varsa fatura dönemi.",PLT Quota Counter
+Units reserved under the counter key.,Sayaç anahtarına ayrılan birim sayısı.,PLT Quota Counter
+PLT Service Key,Servis Anahtarı,PLT Service Key
+A manager-issued service credential restricted to named operations on this site.,Bir yöneticinin verdiği servis anahtarı. Anahtar bu sitede yalnız adı yazılı işlemleri yapabilir.,PLT Service Key
+Service user,Servis kullanıcısı,PLT Service Key
+The configured service user whose record permissions apply to each request.,Ayarlanmış servis kullanıcısı. Her istekte bu kullanıcının kayıt izinleri geçerlidir.,PLT Service Key
+Operations,İşlemler,PLT Service Key
+The record operations the issuing manager selected for this key.,Anahtarı veren yöneticinin bu anahtar için seçtiği kayıt işlemleri.,PLT Service Key
+Token hash,Anahtarın özeti,PLT Service Key
+SHA-256 digest of the random secret. The original secret is never stored.,Rastgele üretilen sırrın SHA-256 özeti. Sırrın kendisi hiç saklanmaz.,PLT Service Key
+Revoked at,İptal zamanı,PLT Service Key
+The time the key was revoked. An empty value means it has not been revoked.,Anahtarın iptal edildiği zaman. Boşsa anahtar iptal edilmemiştir.,PLT Service Key
+PLT Subscription Period,Abonelik Dönemi,PLT Subscription Period
+One renewal confirmed by Press for this site's application. Repeated deliveries share a primary key.,Bu sitenin uygulaması için Press'in onayladığı bir yenileme. Yinelenen bildirimler aynı ana anahtarı kullanır.,PLT Subscription Period
+Subscription Key,Abonelik Anahtarı,PLT Subscription Period
+"Digest of the application name and its configured initial expiry, scoped to this site.",Uygulama adının ve ayarlanan ilk bitiş zamanının özeti. Özet yalnız bu site için geçerlidir.,PLT Subscription Period
+Provider Period ID,Sağlayıcı Dönem Kimliği,PLT Subscription Period
+Identifier returned by Press for the renewed period.,Yenilenen dönem için Press'in verdiği kimlik.,PLT Subscription Period
+Period End (Unix Seconds),Dönem Sonu (Unix Saniyesi),PLT Subscription Period
+Exclusive end of the confirmed period in Unix seconds.,"Onaylanan dönemin bittiği an, Unix saniyesi olarak. Bu an döneme dahil değildir.",PLT Subscription Period
+PLT Subscription Refund,Abonelik İadesi,PLT Subscription Refund
+Immutable record of a refund applied against an original subscription payment.,İlk abonelik ödemesine karşı yapılan iadenin değişmez kaydı.,PLT Subscription Refund
+Unique idempotency key or generated identifier of this subscription refund.,Bu abonelik iadesinin tekil anahtarı ya da üretilmiş kimliği. Aynı istek ikinci iade açmaz.,PLT Subscription Refund
+Identifier of the original subscription payment being refunded.,İade edilen ilk abonelik ödemesinin kimliği.,PLT Subscription Refund
+Refunded amount as exact two-decimal text.,İade edilen tutar. İki ondalık basamaklı kesin metin olarak yazılır.,PLT Subscription Refund
+Remaining refundable balance of the payment right after this refund.,Bu iadeden hemen sonra ödemeden iade edilebilecek kalan tutar.,PLT Subscription Refund
+PLT Tax Invoice,Vergi Faturası,PLT Tax Invoice
+Frozen snapshot of an issued tax invoice stored in the site database. Number and amounts cannot change after creation.,Kesilmiş vergi faturasının site veritabanında saklanan sabit kopyası. Numara ve tutarlar oluşturulduktan sonra değişmez.,PLT Tax Invoice
+Issued invoice number. Remains immutable after creation.,Kesilen faturanın numarası. Oluşturulduktan sonra değişmez.,PLT Tax Invoice
+Issue date of the frozen invoice in ISO-8601 format.,Sabitlenen faturanın kesim tarihi. Biçimi ISO-8601'dir.,PLT Tax Invoice
+Three-letter currency code of the frozen invoice.,Sabitlenen faturanın üç harfli para birimi kodu.,PLT Tax Invoice
+Frozen gross total as exact decimal text. Remains immutable after creation.,Sabitlenen vergiler dahil toplam. Kesin ondalık metin olarak yazılır. Oluşturulduktan sonra değişmez.,PLT Tax Invoice
+Canonical JSON representation of the issued invoice snapshot.,Kesilen fatura kopyasının standart JSON biçimi.,PLT Tax Invoice
+PLT Tax Refund,Vergi İadesi,PLT Tax Refund
+Immutable record of one idempotent tax invoice line refund and its accounting totals.,Vergi faturası satırları için yapılan bir iadenin ve muhasebe toplamlarının değişmez kaydı. Aynı istek ikinci iade açmaz.,PLT Tax Refund
+Lowercase UUID version 4 key identifying this refund operation.,Bu iade işlemini tanıtan küçük harfli UUID sürüm 4 anahtarı.,PLT Tax Refund
+SHA-256 digest of the refunded invoice number and sorted line identifiers.,İade edilen fatura numarasının ve sıralı satır kimliklerinin SHA-256 özeti.,PLT Tax Refund
+Number of the original issued invoice being refunded.,İade edilen ilk faturanın numarası.,PLT Tax Refund
+Document number assigned to the issued refund.,Kesilen iadeye verilen belge numarası.,PLT Tax Refund
+Issue date of the refund document in YYYY-MM-DD format.,İade belgesinin kesim tarihi. Biçimi YYYY-MM-DD'dir.,PLT Tax Refund
+Three-letter currency code copied from the frozen invoice.,Sabitlenen faturadan alınan üç harfli para birimi kodu.,PLT Tax Refund
+Refunded net total as exact decimal text.,İade edilen vergisiz toplam. Kesin ondalık metin olarak yazılır.,PLT Tax Refund
+Refunded tax total as exact decimal text.,İade edilen vergi toplamı. Kesin ondalık metin olarak yazılır.,PLT Tax Refund
+Refunded gross total as exact decimal text.,İade edilen vergiler dahil toplam. Kesin ondalık metin olarak yazılır.,PLT Tax Refund
+JSON list of refunded invoice line identifiers.,İade edilen fatura satırlarının kimliklerini tutan JSON listesi.,PLT Tax Refund
+Canonical JSON representation of the refund TaxResult response.,İade için dönen vergi sonucunun (TaxResult) standart JSON biçimi.,PLT Tax Refund
+Counter Key,Sayaç Anahtarı,PLT Quota Counter
+Used Units,Kullanılan Birim,PLT Quota Counter
+Only a legal hold manager can change a legal hold.,Yasal bekletmeyi yalnız yasal bekletme yöneticisi değiştirebilir.,platform_core.privacy
+This record is under legal hold and cannot be deleted.,Bu kayıt yasal bekletmede. Kayıt silinemez.,platform_core.privacy
+You are not allowed to erase this record.,Bu kaydı silme yetkiniz yok.,platform_core.privacy
+Name the document type and the record.,Belge türünü ve kaydı yazın.,platform_core.privacy
+Choose the scope of the legal hold.,Yasal bekletmenin kapsamını seçin.,platform_core.privacy
+Write the reason of the legal hold.,Yasal bekletmenin nedenini yazın.,platform_core.privacy
+Choose the person under legal hold.,Yasal bekletmedeki kişiyi seçin.,platform_core.privacy
+Choose the document type under legal hold.,Yasal bekletmedeki belge türünü seçin.,platform_core.privacy
+Choose the record under legal hold.,Yasal bekletmedeki kaydı seçin.,platform_core.privacy
+Write why the legal hold is released.,Yasal bekletmenin neden kaldırıldığını yazın.,platform_core.privacy
+"A legal hold is released, never deleted.","Yasal bekletme kaldırılır, silinmez.",platform_core.privacy
+Only the release of an active legal hold can change it.,Etkin yasal bekletmede yalnız kaldırma işlemi yapılabilir.,platform_core.privacy
+PLT Legal Hold,Yasal Bekletme,
+PLT Legal Hold Manager,Yasal Bekletme Yöneticisi,
+Scope,Kapsam,PLT Legal Hold
+Status,Durum,PLT Legal Hold
+User,Kullanıcı,PLT Legal Hold
+Reference Document Type,Başvuru Belge Türü,PLT Legal Hold
+Reference Name,Başvuru Adı,PLT Legal Hold
+Reason,Neden,PLT Legal Hold
+Started At,Başlangıç Zamanı,PLT Legal Hold
+Started By,Başlatan,PLT Legal Hold
+Released At,Kaldırılma Zamanı,PLT Legal Hold
+Released By,Kaldıran,PLT Legal Hold
+Release Reason,Kaldırma Nedeni,PLT Legal Hold
+Person,Kişi,PLT Legal Hold
+Document Type,Belge Türü,PLT Legal Hold
+Record,Kayıt,PLT Legal Hold
+Active,Etkin,PLT Legal Hold
+Released,Kaldırıldı,PLT Legal Hold
+You are not allowed to do this.,Bu işlem için yetkiniz yok.,platform_core.privacy
+Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+AI tool {0} failed,Yapay zekâ aracı {0} hata verdi,platform_core.ai
+AI tool {0} failed during execution,Yapay zekâ aracı {0} çalışırken hata verdi,platform_core.ai
+Tax number service did not answer,Vergi numarası hizmeti yanıt vermedi,platform_core.billing_identity
+Bulk job lock was not released,Toplu iş kilidi bırakılmadı,platform_core.idempotency
+Identity provider keys unavailable,Kimlik sağlayıcısının anahtarları alınamadı,platform_core.identity
+Enterprise network setting is invalid,Kurumsal ağ ayarı geçersiz,platform_core.identity.network_policy
+Identity endpoint failed: {0},Kimlik ucu hata verdi: {0},platform_core.identity
+Session activity key cleanup failed,Oturum etkinlik anahtarı silinemedi,platform_core.identity
+Session token cleanup failed,Oturumun giriş anahtarları silinemedi,platform_core.identity
+Support session key cleanup failed,Destek oturumu anahtarı silinemedi,platform_core.identity
+Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,platform_core.identity
+Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
+Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell
+Module event listener failed: {0},Modül olayı dinleyicisi hata verdi: {0},platform_core.shell
+Panel cache generation update failed,Panel önbellek sürümü güncellenemedi,platform_core.shell
+Discovery rule of {0} is not valid: {1},{0} uygulamasının keşif kuralı geçersiz: {1},platform_core.shell
+Review the webhook delivery,Bildirim teslimini inceleyin,platform_core.sdk
+PLT Consent Preference,Ölçüm İzni Kaydı,
+Consent ID,İzin Kimliği,PLT Consent Preference
+Performance,Performans,PLT Consent Preference
+Product Analytics,Ürün Analitiği,PLT Consent Preference
+Advertising Measurement,Reklam Ölçümü,PLT Consent Preference
+Personalization,Kişiselleştirme,PLT Consent Preference
+Updated At (UTC),Güncellenme Zamanı (UTC),PLT Consent Preference
+Withdrawn At (UTC),Geri Alınma Zamanı (UTC),PLT Consent Preference
+Send the consent choices as an object.,İzin seçimlerini bir nesne olarak gönderin.,platform_core.identity
+A consent purpose is not known.,Bu izin amacı tanınmıyor.,platform_core.identity
+A consent choice must be true or false.,İzin seçimi true ya da false olmalıdır.,platform_core.identity
+The measurement event is not valid.,Ölçüm olayı geçerli değil.,platform_core.identity
+The metrics endpoint accepts no parameters.,Ölçüm ucu parametre kabul etmez.,
+The table file has no data rows.,Tablo dosyasında veri satırı yok.,
+events must be a list of audit event objects.,events bir denetim kaydı listesi olmalı.,platform_core.access
+PLT Support Session,Destek oturumu,PLT Support Session
+Immutable audit record of one customer-approved support session on this company's site. The server writes it when the session opens and stamps its end time when the session ends. Nobody edits or deletes it. It holds no session key.,Bu şirketin sitesinde müşteri onaylı bir destek oturumunun değiştirilemez denetim kaydı. Sunucu oturum açılınca kaydı yazar ve oturum bitince bitiş zamanını işler. Kimse kaydı değiştirmez ve silmez. Kayıtta oturum anahtarı bulunmaz.,PLT Support Session
+Consent,Rıza kimliği,PLT Support Session
+Identifier of the approved Press customer support consent bound to this session.,Bu oturuma bağlı onaylı Press müşteri destek rızasının kimliği.,PLT Support Session
+Consent Version,Rıza sürümü,PLT Support Session
+Policy version of the customer consent verified when the support session opened.,Destek oturumu açılırken doğrulanan müşteri rızası kuralının sürümü.,PLT Support Session
+Operator Issuer,Operatör kimlik sunucusu,PLT Support Session
+Verified Keycloak issuer URL (iss) of the support operator.,Destek operatörünün doğrulanmış Keycloak kimlik sunucusu adresi (iss).,PLT Support Session
+Operator Subject,Operatör kimliği,PLT Support Session
+Verified permanent Keycloak subject identifier (sub) of the support operator.,Destek operatörünün doğrulanmış kalıcı Keycloak kullanıcı kimliği (sub).,PLT Support Session
+Keycloak Session ID,Keycloak oturum kimliği,PLT Support Session
+Identifier of the support operator's active Keycloak session when the support session opened.,Destek oturumu açıldığında destek operatörünün etkin Keycloak oturumunun kimliği.,PLT Support Session
+Scope,Kapsam,PLT Support Session
+"Approved read-only record scope on this site, formatted as DocType/RecordName lines.",Bu sitede onaylanan salt okunur kayıt kapsamı. Her satır BelgeTürü/KayıtAdı biçimindedir.,PLT Support Session
+Started At,Başlangıç zamanı,PLT Support Session
+Date and time when the consented support session opened on this site.,İzinli destek oturumunun bu sitede açıldığı tarih ve saat.,PLT Support Session
+Expires At,Rıza bitiş sınırı,PLT Support Session
+Maximum end date and time granted by the customer consent when the session opened.,Oturum açıldığında müşteri rızasının tanıdığı en geç bitiş tarihi ve saati.,PLT Support Session
+Ended At,Bitiş zamanı,PLT Support Session
+"Date and time when the support session ended due to revocation, expiry or closure.","Destek oturumunun iptal, süre dolumu veya kapanış nedeniyle sona erdiği tarih ve saat.",PLT Support Session
+No permission to manage event subscriptions.,Olay bildirimi aboneliklerini yönetme izniniz yok.,platform_core.webhooks
+The receiver address is not allowed. Use a public HTTPS address.,Alıcı adresine izin verilmiyor. Herkese açık bir HTTPS adresi girin.,platform_core.webhooks
+"Event name, company and receiver address are required.","Olay adı, şirket ve alıcı adresi zorunludur.",platform_core.webhooks
+The undelivered notification was not found.,Teslim edilemeyen bildirim bulunamadı.,platform_core.webhooks
+This notification is already queued or already redelivered.,Bu bildirim zaten sırada ya da yeniden gönderildi.,platform_core.webhooks
+No permission to receive the events of this company.,Bu şirketin olaylarını alma izniniz yok.,platform_core.webhooks
+Event Name,Olay Adı,PLT Event Subscription
+Company,Şirket,PLT Event Subscription
+Receiver URL,Alıcı Adresi,PLT Event Subscription
+Enabled,Etkin,PLT Event Subscription
+Signing Secret,İmza Anahtarı,PLT Event Subscription
+Subscription,Abonelik,PLT Undelivered Event
+Event Name,Olay Adı,PLT Undelivered Event
+Company,Şirket,PLT Undelivered Event
+Delivery ID,Teslim Kimliği,PLT Undelivered Event
+Body,İçerik,PLT Undelivered Event
+Attempts,Deneme Sayısı,PLT Undelivered Event
+Last HTTP Status,Son HTTP Durumu,PLT Undelivered Event
+Status,Durum,PLT Undelivered Event
+Pending,Bekliyor,PLT Undelivered Event
+Queued,Sırada,PLT Undelivered Event
+Redelivered,Yeniden Gönderildi,PLT Undelivered Event
+Queued At,Sıraya Alınma Zamanı,PLT Undelivered Event
+Module,Modül,PLT Module Payment
+Request Digest,İstek Özeti,PLT Module Payment
+Provider,Sağlayıcı,PLT Module Payment
+Region,Bölge,PLT Module Payment
+Provider Payment ID,Sağlayıcı Ödeme Kimliği,PLT Module Payment
+Payment URL,Ödeme Adresi,PLT Module Payment
+Status,Durum,PLT Module Payment
+pending,Bekliyor,PLT Module Payment
+paid,Ödendi,PLT Module Payment
+failed,Başarısız,PLT Module Payment
+cancelled,İptal Edildi,PLT Module Payment
+partially_refunded,Kısmen İade Edildi,PLT Module Payment
+refunded,İade Edildi,PLT Module Payment
+Amount,Tutar,PLT Module Payment
+Currency,Para Birimi,PLT Module Payment
+Refunded Amount,İade Edilen Tutar,PLT Module Payment
+Refunds,İadeler,PLT Module Payment
+You can only read or change your own profile.,Yalnız kendi profilinizi okuyabilir ve değiştirebilirsiniz.,platform_core.identity
+The e-mail address cannot be changed here. Change it on the account page.,E-posta adresi burada değişmez. Adresi hesap sayfasında değiştirin.,platform_core.identity
+Send at least one profile field.,En az bir profil alanı gönderin.,platform_core.identity
+The first name is required and has at most 140 characters.,Ad zorunludur. Ad en çok 140 karakter olabilir.,platform_core.identity
+The last name has at most 140 characters.,Soyadı en çok 140 karakter olabilir.,platform_core.identity
+The profile image must be a file uploaded to this site.,Profil resmi bu siteye yüklenmiş bir dosya olmalıdır.,platform_core.identity
+This language is not open.,Bu dil açık değil.,platform_core.identity
+This time zone is not known.,Bu saat dilimi bilinmiyor.,platform_core.identity
+Send at least one notification setting.,En az bir bildirim ayarı gönderin.,platform_core.identity
+A notification setting is true or false.,Bildirim ayarı yalnız açık ya da kapalı olabilir.,platform_core.identity
+This upload has expired. Start a new upload.,Bu yüklemenin süresi doldu. Yeni bir yükleme başlatın.,platform_core.access
+No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkiniz yok.,platform_core.access
+No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
+The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
+Not permitted.,Bu işlem için yetkiniz yok.,platform_core.support
+Helpdesk is not installed on this site. Support tickets are unavailable.,Bu sitede Helpdesk kurulu değil. Destek kayıtları kullanılamıyor.,platform_core.support
+Enter a valid support ticket identifier.,Geçerli bir destek kaydı kimliği girin.,platform_core.support
+Enter a reply message.,Bir yanıt metni girin.,platform_core.support
+Reply message is too long.,Yanıt metni çok uzun.,platform_core.support
+Attachment list is not valid.,Ek listesi geçerli değil.,platform_core.support
+Expected an integer field.,Tam sayı alanı bekleniyor.,platform_core.support
+Expected base64 chunk content or an uploaded chunk file.,Base64 parça içeriği veya yüklenmiş parça dosyası bekleniyor.,platform_core.support
+File key is not valid.,Dosya anahtarı geçerli değil.,platform_core.support
+Enter the current ticket version.,Kaydın geçerli sürümünü girin.,platform_core.support
+Enter at least one ticket field to update.,Güncellenecek en az bir kayıt alanı girin.,platform_core.support
+Enter a valid ticket subject.,Geçerli bir kayıt başlığı girin.,platform_core.support
+Enter a valid ticket description.,Geçerli bir kayıt açıklaması girin.,platform_core.support
+Ticket status must be Open or Closed.,Kayıt durumu Open veya Closed olmalıdır.,platform_core.support
+The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüyle uyuşmuyor.,platform_core.support
+The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,platform_core.support
+Unexpected ticket fields are not allowed.,Beklenmeyen destek kaydı alanlarına izin verilmiyor.,platform_core.support
+The requested DocType does not exist.,İstenen belge türü bulunamadı.,shell.text_normalization
+{0} is not valid.,{0} geçerli değil.,platform_core.panel_reports
+The report filters are too large.,Rapor süzgeçleri çok büyük.,platform_core.panel_reports
+The report filters are not valid.,Rapor süzgeçleri geçerli değil.,platform_core.panel_reports
+You may not read this report result.,Bu rapor sonucunu okuma izniniz yok.,platform_core.panel_reports
+You may not run report {0}.,{0} raporunu çalıştırma izniniz yok.,platform_core.panel_reports
+You may not print this record.,Bu kaydı yazdırma izniniz yok.,platform_core.panel_reports
+This print format cannot print this record.,Bu yazdırma biçimi bu kaydı yazdıramaz.,platform_core.panel_reports
+Report {0} does not show the company of its rows.,{0} raporu satırlarının şirketini göstermiyor.,platform_core.panel_reports
+PLT Work Calendar,İş Takvimi,PLT Work Calendar
+"Business days of one country in one year: the working days of the week, public holidays and make-up working days. The SDK functions is_business_day and add_business_days read these records.","Bir ülkenin bir yıldaki iş günleri. Kayıt haftanın çalışma günlerini, resmi tatilleri ve telafi iş günlerini tutar. SDK işlevleri is_business_day ve add_business_days bu kayıtları okur.",PLT Work Calendar
+Country,Ülke,PLT Work Calendar
+Country of the calendar. Business days are always asked for one country.,Takvimin ülkesi. İş günü her zaman tek bir ülke için sorulur.,PLT Work Calendar
+Year,Yıl,PLT Work Calendar
+Calendar year. One record holds one country and one year.,Takvim yılı. Bir kayıt bir ülkeyi ve bir yılı tutar.,PLT Work Calendar
+Working Days,Çalışma Günleri,PLT Work Calendar
+Weekdays that are working days in a normal week. Exception days below override this week.,Olağan bir haftada çalışılan günler. Aşağıdaki istisna günleri bu haftanın yerine geçer.,PLT Work Calendar
+Monday,Pazartesi,PLT Work Calendar
+Tuesday,Salı,PLT Work Calendar
+Wednesday,Çarşamba,PLT Work Calendar
+Thursday,Perşembe,PLT Work Calendar
+Friday,Cuma,PLT Work Calendar
+Saturday,Cumartesi,PLT Work Calendar
+Sunday,Pazar,PLT Work Calendar
+Tick when Monday is a working day in a normal week of this country.,Bu ülkede olağan haftada Pazartesi çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Tuesday is a working day in a normal week of this country.,Bu ülkede olağan haftada Salı çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Wednesday is a working day in a normal week of this country.,Bu ülkede olağan haftada Çarşamba çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Thursday is a working day in a normal week of this country.,Bu ülkede olağan haftada Perşembe çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Friday is a working day in a normal week of this country.,Bu ülkede olağan haftada Cuma çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Saturday is a working day in a normal week of this country.,Bu ülkede olağan haftada Cumartesi çalışılıyorsa işaretleyin.,PLT Work Calendar
+Tick when Sunday is a working day in a normal week of this country.,Bu ülkede olağan haftada Pazar çalışılıyorsa işaretleyin.,PLT Work Calendar
+Exception Days,İstisna Günleri,PLT Work Calendar
+Public holidays and make-up working days of the year. A holiday is a day off. A make-up working day is worked although the normal week has it off.,"Yılın resmi tatilleri ve telafi iş günleri. Tatil, çalışılmayan gündür. Telafi iş günü, olağan haftada boş olduğu hâlde çalışılan gündür.",PLT Work Calendar
+Exception days of this year. Each date is listed once. The import from the holiday source replaces this list.,Bu yılın istisna günleri. Her tarih bir kez yazılır. Tatil kaynağından içe aktarma bu listenin yerine yenisini yazar.,PLT Work Calendar
+PLT Work Calendar Exception,İş Takvimi İstisna Günü,PLT Work Calendar Exception
+One public holiday or make-up working day of a work calendar.,İş takviminin bir resmi tatili ya da telafi iş günü.,PLT Work Calendar Exception
+Date,Tarih,PLT Work Calendar Exception
+Date of the exception day. It must fall in the year of the calendar.,İstisna gününün tarihi. Tarih takvimin yılı içinde olmalıdır.,PLT Work Calendar Exception
+Exception Type,İstisna Türü,PLT Work Calendar Exception
+Holiday,Tatil,PLT Work Calendar Exception
+Working Day,Telafi İş Günü,PLT Work Calendar Exception
+Holiday makes the date a day off. Working Day makes the date a make-up working day.,Tatil seçilirse o tarihte çalışılmaz. Telafi İş Günü seçilirse o tarihte çalışılır.,PLT Work Calendar Exception
+Description,Açıklama,PLT Work Calendar Exception
+"Short name of the day, for example the name of the public holiday.",Günün kısa adı. Örneğin resmi tatilin adı.,PLT Work Calendar Exception
+Invalid work calendar,Geçersiz iş takvimi,platform_core.sdk.work_calendar
+No permission to import work calendars.,İş takvimini içe aktarma izniniz yok.,platform_core.api.work_calendar
+Select a valid country.,Geçerli bir ülke seçin.,platform_core.api.work_calendar
+Enter the year as a whole number.,Yılı tam sayı olarak girin.,platform_core.api.work_calendar
+The holiday source has no calendar for this country and year.,Tatil kaynağında bu ülke ve yıl için takvim yok.,platform_core.api.work_calendar
+The site has no holiday source.,Sitede tatil kaynağı yok.,platform_core.sdk.work_calendar
+Select the country of the work calendar.,İş takviminin ülkesini seçin.,platform_core.sdk.work_calendar
+Enter the year of the work calendar.,İş takviminin yılını girin.,platform_core.sdk.work_calendar
+Select at least one working day of the week.,Haftanın en az bir çalışma gününü seçin.,platform_core.sdk.work_calendar
+An exception day is a holiday or a working day.,İstisna günü tatil ya da telafi iş günü olur.,platform_core.sdk.work_calendar
+The holiday source answered for another country or year.,Tatil kaynağı başka bir ülke ya da yıl için yanıt verdi.,platform_core.sdk.work_calendar
+Enter a valid exception date.,Geçerli bir istisna tarihi girin.,platform_core.sdk.work_calendar
+Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,{0} alanında bir sözcük Latin harfleriyle Kiril ya da Yunan harflerini karıştırıyor.,platform_core.identity
+Another user of this site has a name that looks the same.,Bu sitede adı aynı görünen başka bir kullanıcı var.,platform_core.identity
+Field {0} contains an invisible character.,{0} alanında görünmeyen bir karakter var.,platform_core.identity
+Choose a valid country.,Geçerli bir ülke seçin.,platform_core.privacy
+No data protection rule is recorded for this country.,Bu ülke için kayıtlı bir veri koruma kuralı yok.,platform_core.privacy
+The law of this country asks that personal data is first stored in the country.,Bu ülkenin yasası kişisel verinin önce bu ülkede saklanmasını ister.,platform_core.privacy
+The sub-processor entry has unknown fields.,Alt işleyen kaydında bilinmeyen alanlar var.,platform_core.privacy
+The sub-processor entry is not valid.,Alt işleyen kaydı geçerli değil.,platform_core.privacy
+Enter the name of the sub-processor.,Alt işleyenin adını girin.,platform_core.privacy
+No sub-processor list is published.,Yayımlanmış bir alt işleyen listesi yok.,platform_core.privacy
+This sub-processor list version does not exist.,Alt işleyen listesinin bu sürümü yok.,platform_core.privacy
+This sub-processor is already on the list.,Bu alt işleyen listede zaten var.,platform_core.privacy
+A published sub-processor list cannot be changed.,Yayımlanmış alt işleyen listesi değiştirilemez.,platform_core.privacy
+A published sub-processor list cannot be deleted.,Yayımlanmış alt işleyen listesi silinemez.,platform_core.privacy
+PLT Subprocessor List,Alt İşleyen Listesi,
+List Version,Liste Sürümü,PLT Subprocessor List
+Published At,Yayım Zamanı,PLT Subprocessor List
+Sub-processors,Alt İşleyenler,PLT Subprocessor List
+Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
+Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+Locale,Dil Etiketi,PLT AI Prompt Template
+"BCP 47 locale tag of this prompt template, such as en-GB, tr, or tr-TR.","Bu istem şablonunun en-GB, tr veya tr-TR gibi BCP 47 dil etiketi.",PLT AI Prompt Template
+Enter a valid prompt template locale.,Geçerli bir istem şablonu dil etiketi girin.,PLT AI Prompt Template
+Locale,Dil Etiketi,PLT AI Usage Log
+BCP 47 locale tag active for the calling user during this attempt.,Bu deneme sırasında çağıran kullanıcı için etkin BCP 47 dil etiketi.,PLT AI Usage Log
+Template Locale,Şablon Dil Etiketi,PLT AI Usage Log
+"BCP 47 locale tag of the published prompt template pinned for this attempt, if any.",Varsa bu deneme için sabitlenen yayınlanmış istem şablonunun BCP 47 dil etiketi.,PLT AI Usage Log
+The RUM locale is not open.,Ölçüm kaydındaki dil açık değil.,
+The RUM market is not open.,Ölçüm kaydındaki pazar açık değil.,
+PLT Content Translation,İçerik çevirisi,PLT Content Translation
+"One translation per record, field and language. Access follows the source record.","Her kayıt, alan ve dil için tek çeviri saklanır. Kaynak kaydın izinleri çeviride de geçerlidir.",PLT Content Translation
+Source DocType,Kaynak kayıt türü,PLT Content Translation
+Document type containing the original text.,Özgün metnin bulunduğu kayıt türünü belirtir.,PLT Content Translation
+Source Name,Kaynak kayıt adı,PLT Content Translation
+Name of the record containing the original text.,Özgün metnin bulunduğu kaydın adını belirtir.,PLT Content Translation
+Source Field,Kaynak alan,PLT Content Translation
+Field name on the source record.,Kaynak kayıttaki alanın adını belirtir.,PLT Content Translation
+Language,Dil,PLT Content Translation
+"Language tag of the translation, such as de or de-DE.",Çevirinin dil kodunu belirtir. Örneğin Almanca için de kullanılır.,PLT Content Translation
+Translated Value,Çeviri,PLT Content Translation
+Text to return for this field in the selected language.,Sistem seçilen dilde bu metni gösterir.,PLT Content Translation
+Source Hash,Kaynak özeti,PLT Content Translation
+Digest of the original text when the translation was saved.,Sistem çeviriyi kaydederken özgün metnin özetini hesaplar.,PLT Content Translation
+The archive is too large when unpacked or cannot be read.,Arşiv açılınca çok büyüyor ya da okunamıyor.,
+The virus scan found harmful content in the file.,Virüs taraması dosyada zararlı içerik buldu.,
+The virus scan is not available. The file was not saved.,Virüs taraması şu an çalışmıyor. Dosya kaydedilmedi.,
+"{count, plural, one {# new task} other {# new tasks}}","{count, plural, one {# yeni iş} other {# yeni iş}}",platform_core.notification
+"{assigner} gave you {count, plural, one {# task} other {# tasks}}: {titles}. {assigner_gender, select, female {She waits for your answer.} male {He waits for your answer.} other {They wait for your answer.}}","{assigner} size {count, plural, one {# iş} other {# iş}} verdi: {titles}. {assigner_gender, select, other {Yanıtınızı bekliyor.}}",platform_core.notification
+Enter at most {0} characters.,En çok {0} karakter girin.,platform_core.shell
+This purchase cannot continue due to sanctions and export control screening.,Bu satın alma yaptırım ve ihracat kontrolü taraması nedeniyle sürdürülemiyor.,platform_core.sanctions_screening
+The sanctions screening service did not answer. Try again later.,Yaptırım tarama servisi yanıt vermedi. Daha sonra yeniden deneyin.,platform_core.sanctions_screening
+Enter the billing country and organisation name and payment country before you buy.,Satın almadan önce fatura ülkesi ile kurum adını ve ödeme ülkesini girin.,platform_core.sanctions_screening
+Only identity-sync can write organization memberships.,Kuruluş üyeliklerini yalnız identity-sync yazabilir.,platform_core.identity
+"Membership of one user in one organisation (G-160, CC-P346). idpass is the single source of truth; identity-sync derives and writes this record, and manual changes are refused. Membership evidence and the enterprise-sso-required role come from an active record. A user has at most one active record in one organisation. The record holds no secret.","Bir kullanıcının bir kuruluştaki üyeliğidir (G-160, CC-P346). Esas kaynak idpass'tir; bu kaydı yalnız identity-sync türetir ve yazar, elle değişiklikler reddedilir. Üyelik kanıtı ve enterprise-sso-required rolü etkin kayıttan gelir. Bir kullanıcının bir kuruluşta en çok bir etkin kaydı olur. Kayıt gizli bilgi tutmaz.",PLT Organization Membership
+"active: the user is a member now. suspended: the membership is paused and gives nothing until identity-sync activates it again. ended: the membership is over and gives nothing.","active: kullanıcı şu anda üyedir. suspended: üyelik duraklatılmıştır ve identity-sync yeniden etkinleştirene kadar yetki vermez. ended: üyelik sona ermiştir ve yetki vermez.",PLT Organization Membership
+"The service account that recorded the membership. Only identity-sync writes it.","Üyeliği kaydeden hizmet hesabıdır. Bu alanı yalnız identity-sync yazar.",PLT Organization Membership
+Task,Görev,PLT AI Route
+Gateway task served by this route: completion or translation.,Bu yolun sunduğu geçit görevi: tamamlama ya da çeviri.,PLT AI Route
+Select a valid gateway task.,Geçerli bir geçit görevi seçin.,PLT AI Route
+PLT AI Translation Job,Yapay Zekâ Çeviri İşi,
+"Stores masked machine translation jobs, quality scores, and human review state.","Maskeli makine çevirisi işlerini, kalite puanlarını ve insan inceleme durumunu saklar.",PLT AI Translation Job
+Route,Yol,PLT AI Translation Job
+Route used to dispatch the machine translation request.,Makine çevirisi isteğini iletmek için kullanılan yol.,PLT AI Translation Job
+Source Language,Kaynak Dil,PLT AI Translation Job
+Optional BCP 47 language tag of the source text.,Kaynak metnin isteğe bağlı BCP 47 dil etiketi.,PLT AI Translation Job
+Target Language,Hedef Dil,PLT AI Translation Job
+Target BCP 47 language tag requested for the translation.,Çeviri için istenen hedef BCP 47 dil etiketi.,PLT AI Translation Job
+Review Status,İnceleme Durumu,PLT AI Translation Job
+"Review status of the translation job: Draft when awaiting review, or Approved.","Çeviri işinin inceleme durumu: inceleme beklerken Taslak ya da Onaylandı.",PLT AI Translation Job
+Draft,Taslak,PLT AI Translation Job
+Approved,Onaylandı,PLT AI Translation Job
+Review Required,İnceleme Gerekli,PLT AI Translation Job
+Whether the translation fell below the quality threshold and awaits human review.,Çevirinin kalite eşiğinin altında kalıp insan incelemesi bekleyip beklemediği.,PLT AI Translation Job
+Quality Score,Kalite Puanı,PLT AI Translation Job
+Quality score between 0 and 1 reported for this machine translation.,Bu makine çevirisi için bildirilen 0 ile 1 arasındaki kalite puanı.,PLT AI Translation Job
+Quality Threshold,Kalite Eşiği,PLT AI Translation Job
+Minimum quality score required on this site to pass without human review.,Bu sitede insan incelemesi olmadan geçmek için gereken en düşük kalite puanı.,PLT AI Translation Job
+Source Text,Kaynak Metin,PLT AI Translation Job
+Original source text submitted for machine translation.,Makine çevirisi için gönderilen özgün kaynak metin.,PLT AI Translation Job
+Translated Text,Çevrilmiş Metin,PLT AI Translation Job
+Unmasked translation text produced by the model gateway.,Model geçidinin ürettiği maskesi geri açılmış çeviri metni.,PLT AI Translation Job
+Enter a valid source language tag.,Geçerli bir kaynak dil etiketi girin.,PLT AI Translation Job
+Enter a valid target language tag.,Geçerli bir hedef dil etiketi girin.,PLT AI Translation Job
+Select a valid translation review status.,Geçerli bir çeviri inceleme durumu seçin.,PLT AI Translation Job
+Quality score must be between 0 and 1.,Kalite puanı 0 ile 1 arasında olmalıdır.,PLT AI Translation Job
+Quality threshold must be between 0 and 1.,Kalite eşiği 0 ile 1 arasında olmalıdır.,PLT AI Translation Job
+Enter source text.,Kaynak metni girin.,PLT AI Translation Job
+Enter translated text.,Çevrilmiş metni girin.,PLT AI Translation Job
+Speech Locales,Konuşma bölgeleri,PLT AI Model
+"JSON array of speech locales the model hears and speaks, each a language and a region such as de-CH or ar-SA. A speech request with a locale goes only to a model that lists it.","Modelin anladığı ve konuştuğu dil ve bölgeleri JSON listesi olarak yazın. Örneğin de-CH ya da ar-SA yazın. Bölgesi belli bir ses isteği yalnız bu bölgeyi yazan modele gider.",
+"{0} must contain only a language and a region, such as de-CH.","{0} listesinde her öğe bir dil ve bir bölge olmalı. Örneğin de-CH yazın.",
+{0} contains duplicate locales.,{0} listesinde her bölge bir kez yer alabilir.,
+Enter a valid postal code for the selected billing country.,Seçilen fatura ülkesi için geçerli bir posta kodu yazın.,platform_core.billing_identity
+Select a province and district from the installed district catalogue.,Yüklü listeden bir il ve ilçe seçin.,platform_core.billing_identity
+Unsupported request parameters.,Desteklenmeyen istek alanları gönderildi.,platform_core.billing_identity
+Record {0} was approved.,{0} kaydı onaylandı.,platform_core.activity
+Link {0} was created.,{0} bağlantısı oluşturuldu.,platform_core.activity
+Link {0} was revoked.,{0} bağlantısı iptal edildi.,platform_core.activity
+Access request {0} was submitted.,{0} erişim isteği gönderildi.,platform_core.activity
+Approval step {1} for record {0} was completed.,{0} kaydının {1}. onay adımı tamamlandı.,platform_core.activity
+"There is no data region for market {0}. The registration was stopped. The tenant's data may not be stored outside the allowed regions.","{0} pazarı için veri bölgesi yok. Kayıt durduruldu. Kiracının verisi izin verilen bölgelerin dışında saklanamaz.",platform_core.data_region
+The data region list is not valid: {0},Veri bölgesi listesi geçerli değil: {0},platform_core.data_region
+Market,Pazar,
+Data Region,Veri Bölgesi,
+Data Provider,Sunucu Sağlayıcısı,
+No permission to verify this file.,Bu dosyayı doğrulama izniniz yok.,platform_core.signature_verification
+Enter the file record to verify.,Doğrulanacak dosya kaydını girin.,platform_core.signature_verification
+Only files stored on this site can be verified.,Yalnız bu sitede saklanan dosyalar doğrulanabilir.,platform_core.signature_verification
+The stored file could not be read.,Saklanan dosya okunamadı.,platform_core.signature_verification
+The site has no signature verifier.,Sitede imza doğrulayıcısı yok.,platform_core.signature_verification
+The signature verifier of this site is not set up correctly.,Bu sitenin imza doğrulayıcısı doğru ayarlanmamış.,platform_core.signature_verification
+PLT Support Session,Destek Oturumu,
+The impersonation session could not be opened.,Temsil oturumu açılamadı.,platform_core.identity
+Support session {0} started an impersonation session on your account.,{0} destek oturumu hesabınızda bir temsil oturumu başlattı.,platform_core.identity
+This user account cannot be impersonated.,Bu kullanıcı hesabı temsil edilemez.,platform_core.identity
+A System Manager account cannot be impersonated.,Sistem yöneticisi hesabı temsil edilemez.,platform_core.identity
+Impersonation consent requires a direct user session.,Temsil rızası için doğrudan kullanıcı oturumu gerekir.,platform_core.identity
+An active support session with impersonation scope is required.,Temsil kapsamı taşıyan etkin bir destek oturumu gerekir.,platform_core.identity
+Impersonation consent duration is not valid.,Temsil rızası süresi geçerli değil.,platform_core.identity
+The impersonation consent could not be revoked. Try again.,Temsil rızası geri alınamadı. Yeniden deneyin.,platform_core.identity
+No active impersonation consent was found.,Etkin bir temsil rızası bulunamadı.,platform_core.identity
+Enter a valid reason for impersonation.,Temsil için geçerli bir gerekçe girin.,platform_core.identity
+Target user consent is required for impersonation.,Temsil işlemi için hedef kullanıcının rızası gerekir.,platform_core.identity
+The impersonation session has ended.,Temsil oturumu sona erdi.,platform_core.identity
+This operation is not permitted during impersonation.,Temsil sırasında bu işleme izin verilmez.,platform_core.identity
+This record type cannot be modified during impersonation.,Temsil sırasında bu kayıt türü değiştirilemez.,platform_core.identity
+PLT Upload Incident,Yükleme güvenlik kaydı,PLT Upload Incident
+One panel upload that the virus scanner found infected (CC-P354). The file was deleted before it was saved. The system writes this record. Nobody edits or deletes it.,Virüs tarayıcısının zararlı bulduğu bir panel yüklemesi (CC-P354). Dosya kaydedilmeden silindi. Bu kaydı sistem yazar. Kimse bu kaydı değiştirmez ve silmez.,PLT Upload Incident
+Site,Site,PLT Upload Incident
+Name of the Frappe site that received the upload.,Yüklemeyi alan Frappe sitesinin adı.,PLT Upload Incident
+Uploaded By,Yükleyen,PLT Upload Incident
+The panel account that sent the file.,Dosyayı gönderen panel hesabı.,PLT Upload Incident
+Detected At,Bulunma zamanı,PLT Upload Incident
+Date and time when the virus scanner found the threat.,Virüs tarayıcısının tehdidi bulduğu tarih ve saat.,PLT Upload Incident
+File Name,Dosya adı,PLT Upload Incident
+Name of the deleted file as the uploader sent it.,Silinen dosyanın yükleyenin verdiği adı.,PLT Upload Incident
+File Size,Dosya boyutu,PLT Upload Incident
+Size of the deleted file in bytes.,Silinen dosyanın bayt cinsinden boyutu.,PLT Upload Incident
+Content Hash,İçerik özeti,PLT Upload Incident
+SHA-256 digest of the deleted file. It identifies the same file again without keeping it.,Silinen dosyanın SHA-256 özeti. Bu özet dosyayı saklamadan aynı dosyayı yeniden tanır.,PLT Upload Incident
+Threat Name,Tehdit adı,PLT Upload Incident
+Name of the threat that the virus scanner reported. Empty when the scanner gave no name.,Virüs tarayıcısının bildirdiği tehdidin adı. Tarayıcı ad vermezse alan boş kalır.,PLT Upload Incident
+Attached To Document Type,Bağlı belge türü,PLT Upload Incident
+Document type of the record that the file was meant for. Empty when the file had no record.,Dosyanın eklenmek istendiği kaydın belge türü. Dosyanın kaydı yoksa alan boş kalır.,PLT Upload Incident
+Attached To Name,Bağlı kayıt,PLT Upload Incident
+Record that the file was meant for. Empty when the file had no record.,Dosyanın eklenmek istendiği kayıt. Dosyanın kaydı yoksa alan boş kalır.,PLT Upload Incident
+Upload incident records cannot be changed or deleted.,Yükleme güvenlik kayıtları değiştirilemez ve silinemez.,platform_core.access
+The file contains a virus. It was deleted and a security record was opened.,Dosyada virüs var. Dosya silindi ve bir güvenlik kaydı açıldı.,platform_core.access
+"The virus scanner did not answer, so the file was not saved. Try again later.","Virüs tarayıcısı yanıt vermedi. Bu yüzden dosya kaydedilmedi. Daha sonra yeniden deneyin.",platform_core.access
+Attach one file in the file field.,Dosya alanına bir dosya ekleyin.,platform_core.access
+Only a company administrator may manage marketplace applications.,Uygulama mağazasını yalnız şirket yöneticisi yönetebilir.,platform_core.marketplace
+The marketplace service is temporarily unavailable.,Uygulama mağazası hizmeti geçici olarak kullanılamıyor.,platform_core.marketplace
+Enter a valid application name.,Geçerli bir uygulama adı girin.,platform_core.marketplace
+Enter a valid plan name.,Geçerli bir plan adı girin.,platform_core.marketplace
+The limit must be a whole number between 1 and 100.,Sınır 1 ile 100 arasında bir tam sayı olmalıdır.,platform_core.marketplace
+The confirm flag must be true or false.,Onay alanı doğru ya da yanlış olmalıdır.,platform_core.marketplace
+The requested application is not available in the marketplace.,İstenen uygulama mağazada kullanılamıyor.,platform_core.marketplace
+The selected plan is not available for this application.,Seçilen plan bu uygulama için kullanılamıyor.,platform_core.marketplace
+PLT Release Note,Sürüm Notu,PLT Release Note
+Release note of one product version in one language. Signed-in users read the latest notes in their language. A version without a note in that language shows its en-GB note.,Bir ürün sürümünün tek dildeki notu. Oturum açan kullanıcı son notları kendi dilinde okur. Sürümün o dilde notu yoksa en-GB notu görünür.,PLT Release Note
+Version,Sürüm,PLT Release Note
+"Product version the note describes, for example 1.10.0. Newer versions are shown first.","Notun anlattığı ürün sürümü. Örneğin 1.10.0 yazın. Yeni sürümler önce görünür.",PLT Release Note
+Language,Dil,PLT Release Note
+"Language of the note. Each version has at most one note per language. Write an en-GB note for every version: it is shown when the reader's language has no note.",Notun dili. Bir sürümün her dilde en çok bir notu olur. Her sürüm için en-GB notu yazın. Okurun dilinde not yoksa bu not görünür.,PLT Release Note
+Content,İçerik,PLT Release Note
+"Release note in plain text. Do not write record data, personal data or secrets here.","Sürüm notunu düz metin olarak yazın. Buraya kayıt verisi, kişisel veri ya da gizli bilgi yazmayın.",PLT Release Note
+Version {0} already has a note in {1}. Edit that note instead.,{0} sürümünün {1} dilinde notu zaten var. Bunun yerine o notu düzenleyin.,
+The note count must be a whole number from 1 to 50.,Not sayısı 1 ile 50 arasında bir tam sayı olmalı.,shell.help
+A valid language code is required.,Geçerli bir dil kodu gerekir.,shell.help
+PLT Translation Report,Çeviri Hatası Bildirimi,
+PLT Translation Error,Çeviri Hatası,
+Source Text,Kaynak Metin,PLT Translation Report
+Language,Dil,PLT Translation Report
+Context,Bağlam,PLT Translation Report
+Suggestion,Öneri,PLT Translation Report
+Status,Durum,PLT Translation Report
+Reported By,Bildiren,PLT Translation Report
+Report Key,Bildirim Anahtarı,PLT Translation Report
+MQM Errors,MQM Hataları,PLT Translation Report
+Open,Açık,PLT Translation Report
+Reviewed,Gözden Geçirildi,PLT Translation Report
+Error Type,Hata Türü,PLT Translation Error
+Severity,Ağırlık Düzeyi,PLT Translation Error
+Weight,Ağırlık,PLT Translation Error
+Accuracy,Doğruluk,PLT Translation Error
+Fluency,Akıcılık,PLT Translation Error
+Terminology,Terim,PLT Translation Error
+Style,Üslup,PLT Translation Error
+Design,Tasarım,PLT Translation Error
+Minor,Küçük,PLT Translation Error
+Major,Büyük,PLT Translation Error
+Critical,Kritik,PLT Translation Error
+Enter the text as plain text.,Metni düz metin olarak yazın.,shell.translation_report
+"Enter the source text, the language and your suggestion.","Kaynak metni, dili ve önerinizi yazın.",shell.translation_report
+The text is too long.,Metin çok uzun.,shell.translation_report
+Enter a valid language code. For example: tr.,Geçerli bir dil kodu yazın. Örneğin: tr.,shell.translation_report
+Send the errors as a list.,Hataları liste olarak gönderin.,shell.translation_report
+Send the errors as a list of at most 50 items.,Hataları en çok 50 öğelik bir liste olarak gönderin.,shell.translation_report
+Select a valid MQM error type.,Geçerli bir MQM hata türü seçin.,shell.translation_report
+Select a valid MQM severity.,Geçerli bir MQM ağırlık düzeyi seçin.,shell.translation_report
+Select a translation report.,Bir çeviri hatası bildirimi seçin.,shell.translation_report
+Select a valid MQM error type and severity.,Geçerli bir MQM hata türü ve ağırlık düzeyi seçin.,shell.translation_report
+Country / Region,Ülke / Bölge,
+"Enter an ISO 3166-1, ISO 3166-2 or UN M.49 code.","ISO 3166-1, ISO 3166-2 ya da UN M.49 kodu girin.",
+The Country / Region catalogue has no such code.,Ülke / Bölge kataloğunda bu kod yok.,
+The site's boundary policy is not set up correctly.,Sitenin sınır politikası doğru kurulmamış.,
+World,Dünya,
+Africa,Afrika,
+Americas,Amerika,
+Asia,Asya,
+Europe,Avrupa,
+Oceania,Okyanusya,
+Northern Africa,Kuzey Afrika,
+Northern America,Kuzey Amerika,
+Central Asia,Orta Asya,
+Western Asia,Batı Asya,
+Azerbaijan,Azerbaycan,
+Bulgaria,Bulgaristan,
+Cyprus,Kıbrıs,
+Germany,Almanya,
+Egypt,Mısır,
+France,Fransa,
+United Kingdom of Great Britain and Northern Ireland,Birleşik Krallık,
+Georgia,Gürcistan,
+Greece,Yunanistan,
+Iraq,Irak,
+Kazakhstan,Kazakistan,
+Netherlands,Hollanda,
+Syrian Arab Republic,Suriye,
+United States of America,Amerika Birleşik Devletleri,
+Argentina,Arjantin,
+Australia,Avustralya,
+Brazil,Brezilya,
+Canada,Kanada,
+China,Çin,
+India,Hindistan,
+Indonesia,Endonezya,
+Italy,İtalya,
+Japan,Japonya,
+Mexico,Meksika,
+Russia,Rusya,
+Saudi Arabia,Suudi Arabistan,
+South Africa,Güney Afrika,
+South Korea,Güney Kore,
+Northern Cyprus,Kuzey Kıbrıs,
+Latin America and the Caribbean,Latin Amerika ve Karayipler,
+South America,Güney Amerika,
+Central America,Orta Amerika,
+Sub-Saharan Africa,Sahra Altı Afrika,
+Southern Africa,Güney Afrika Bölgesi,
+Eastern Asia,Doğu Asya,
+Southern Asia,Güney Asya,
+South-eastern Asia,Güneydoğu Asya,
+Australia and New Zealand,Avustralya ve Yeni Zelanda,
+Eastern Europe,Doğu Avrupa,
+Northern Europe,Kuzey Avrupa,
+Southern Europe,Güney Avrupa,
+Western Europe,Batı Avrupa,
+Enter a lowercase language code.,Dil kodunu küçük harflerle girin.,
+No permission to read user records.,Kullanıcı kayıtlarını okuma izniniz yok.,
+PLT Wall Clock Event,Duvar Saati Etkinliği,PLT Wall Clock Event
+"One future event kept as the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB rule change the command recalculate-wall-clock-events calculates the UTC instant again from the wall time (CC-P260).","Kullanıcının seçtiği duvar saatiyle tutulan ileri tarihli bir etkinlik. Kayıt duvar saatini, IANA saat dilimini ve bunlardan hesaplanan UTC anını tutar. Saat dilimi kuralı değişince recalculate-wall-clock-events komutu UTC anını duvar saatinden yeniden hesaplar (CC-P260).",PLT Wall Clock Event
+Wall Time,Duvar Saati,PLT Wall Clock Event
+Repeated Hour,Tekrarlanan Saat,PLT Wall Clock Event
+UTC Instant,UTC Anı,PLT Wall Clock Event
+"Short name of the event, such as Weekly team meeting.",Etkinliğin kısa adı. Örnek: Haftalık ekip toplantısı.,PLT Wall Clock Event
+"Local date and time the user chose, without a time zone, in the form 2027-10-25T09:00:00. It never changes when the time zone rules change.",Kullanıcının seçtiği yerel tarih ve saat. Saat dilimi bilgisi taşımaz. Biçim 2027-10-25T09:00:00 şeklindedir. Saat dilimi kuralı değişince bu değer değişmez.,PLT Wall Clock Event
+"IANA time zone name of the wall time, such as Europe/London.",Duvar saatinin IANA saat dilimi adı. Örnek: Europe/London.,PLT Wall Clock Event
+"Which of two instants a wall time means when the clocks go back and the hour happens twice. 0 is the first, 1 is the second. Empty when the wall time happens once.","Saatler geri alınınca aynı saat iki kez yaşanır. Bu alan hangi anın seçildiğini gösterir. 0 ilk anı, 1 ikinci anı gösterir. Saat bir kez yaşanıyorsa alan boş kalır.",PLT Wall Clock Event
+Repeat rule. Empty for a one-off event. Weekly: each occurrence is on the same weekday at the same wall time.,Tekrar kuralı. Tek seferlik etkinlikte alan boş kalır. Haftalık seçilirse etkinlik her hafta aynı gün ve aynı duvar saatinde olur.,PLT Wall Clock Event
+"UTC instant calculated from the wall time and the time zone, in the form 2027-10-25T08:00:00+00:00. It is written on save and by the recalculation command only.",Duvar saati ve saat diliminden hesaplanan UTC anı. Biçim 2027-10-25T08:00:00+00:00 şeklindedir. Bu değeri yalnız kaydetme işlemi ve yeniden hesaplama komutu yazar.,PLT Wall Clock Event
+Pass apply as 0 for a preview or 1 to write.,"Önizleme için apply değerini 0, yazmak için 1 gönderin.",platform_core.wall_clock
+Choose a wall time that happens once in {0}: {1},{0} saat diliminde bir kez yaşanan bir duvar saati seçin: {1},platform_core.wall_clock
+You may not recalculate wall-time events.,Duvar saati etkinliklerini yeniden hesaplama yetkiniz yok.,platform_core.wall_clock
+PLT Reseller Commission Rate,Bayi Komisyon Oranı,DocType
+Effective From,Geçerlilik Başlangıcı,PLT Reseller Commission Rate
+Commission Rate,Komisyon Oranı,PLT Reseller Commission Rate
+Decision Note,Karar Notu,PLT Reseller Commission Rate
+PLT Reseller Commission Entry,Bayi Hakediş Satırı,DocType
+Entry Key,Satır Anahtarı,PLT Reseller Commission Entry
+Reseller Tenant,Bayi Sitesi,PLT Reseller Commission Entry
+Customer Tenant,Müşteri Sitesi,PLT Reseller Commission Entry
+Invoice Number,Fatura Numarası,PLT Reseller Commission Entry
+Entry Type,Satır Türü,PLT Reseller Commission Entry
+Earned,Kazanılan,PLT Reseller Commission Entry
+Reversal,Geri Alma,PLT Reseller Commission Entry
+Currency,Para Birimi,PLT Reseller Commission Entry
+Net Amount,Vergisiz Net Tutar,PLT Reseller Commission Entry
+Commission Rate,Komisyon Oranı,PLT Reseller Commission Entry
+Commission Amount,Hakediş Tutarı,PLT Reseller Commission Entry
+Occurred On,İşlem Tarihi,PLT Reseller Commission Entry
+Payment Reference,Ödeme Referansı,PLT Reseller Commission Entry
+A recorded commission rate cannot be modified.,Kaydedilen komisyon oranı değiştirilemez.,platform_core.reseller
+A recorded commission rate cannot be renamed.,Kaydedilen komisyon oranı yeniden adlandırılamaz.,platform_core.reseller
+A recorded commission rate cannot be deleted.,Kaydedilen komisyon oranı silinemez.,platform_core.reseller
+A recorded commission entry cannot be modified.,Kaydedilen hakediş satırı değiştirilemez.,platform_core.reseller
+A recorded commission entry cannot be renamed.,Kaydedilen hakediş satırı yeniden adlandırılamaz.,platform_core.reseller
+A recorded commission entry cannot be deleted.,Kaydedilen hakediş satırı silinemez.,platform_core.reseller
+No earned commission entry exists for this invoice.,Bu fatura için kazanılmış bir hakediş satırı bulunmuyor.,platform_core.reseller
+No reseller commission rate is configured for the payment date.,Ödeme tarihi için tanımlı bir bayi komisyon oranı bulunmuyor.,platform_core.reseller
+This invoice commission has already been reversed.,Bu faturanın hakedişi zaten geri alındı.,platform_core.reseller
+Commission rate must be between 0.00 and 100.00.,Komisyon oranı 0.00 ile 100.00 arasında olmalıdır.,platform_core.reseller
+Invoice net amount must be greater than zero.,Faturanın vergisiz net tutarı sıfırdan büyük olmalıdır.,platform_core.reseller
+Invoice number is already recorded with different payment values.,Bu fatura numarası farklı ödeme bilgileriyle zaten kaydedilmiş.,platform_core.reseller
+Refund net amount must be greater than zero.,İade edilen vergisiz net tutar sıfırdan büyük olmalıdır.,platform_core.reseller
+Refund net amount exceeds the remaining unreversed invoice net amount.,İade edilen net tutar faturanın kalan tutarını aşıyor.,platform_core.reseller
+Refund reference was already used with a different refund amount.,Bu iade referansı daha önce farklı bir tutarla kullanıldı.,platform_core.reseller
+Sign in to manage push notifications.,Anlık bildirimleri yönetmek için giriş yapın.,platform_core.notification
+You can manage only your own push notifications.,Yalnız kendi anlık bildirim ayarınızı değiştirebilirsiniz.,platform_core.notification
+You have no active membership on this site.,Bu sitede etkin üyeliğiniz yok.,platform_core.notification
+The push endpoint must be a public HTTPS address.,Bildirim adresi herkese açık bir HTTPS adresi olmalıdır.,platform_core.notification
+The push subscription keys are invalid.,Bildirim aboneliğinin anahtarları geçersiz.,platform_core.notification
+The push expiration time must be a whole number.,Abonelik bitiş zamanı tam sayı olmalıdır.,platform_core.notification
+"Unknown push subscription field: {0}.","Bilinmeyen bildirim alanı: {0}.",platform_core.notification
+You have reached the maximum number of push subscriptions.,En çok izin verilen bildirim aboneliği sayısına ulaştınız.,platform_core.notification
+The data region of this organization is not set up correctly.,Bu kurumun veri bölgesi doğru kurulmamış.,platform_core.data_region
+The target {0} is outside the data region {1} of this organization. Nothing was written.,{0} hedefi bu kurumun {1} veri bölgesinin dışında. Hiçbir şey yazılmadı.,platform_core.data_region
+The backup target of this organization is not set up correctly.,Bu kurumun yedek hedefi doğru kurulmamış.,platform_core.backup_target
+The backup target of this organization has no connection.,Bu kurumun yedek hedefine bağlantı yok.,platform_core.backup_target
+This organization has selected no backup target.,Bu kurum bir yedek hedefi seçmedi.,platform_core.backup_target
+Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target
+You cannot read the settings of this site.,Bu sitenin ayarlarını okuyamazsınız.,platform_core.data_region
+AI generated this response.,Bu yanıtı yapay zekâ oluşturdu.,
+PLT AI Action Count,Yapay zekâ çağrı sayacı,
+Calls,Çağrı sayısı,PLT AI Action Count
+Number of human AI calls allowed for monitoring by the location rule.,Konum kuralının izlemeye izin verdiği kullanıcı çağrılarının sayısı.,PLT AI Action Count
+Site-local count of human AI calls. The name is a keyed digest. No event details are retained.,Site kullanıcıların yapay zekâ çağrılarını sayar. Sayaç adı gizli anahtarla üretilir. Sayaç işlem ayrıntılarını saklamaz.,PLT AI Action Count
+PLT Translation Job,Çeviri İşi,
+Machine translation is closed for tier 1 text.,1. katman metinde makine çevirisi kapalıdır.,PLT Translation Job
+"Legal, price and brand text must be tier 1.","Hukuk, fiyat ve marka metni 1. katmanda olmalıdır.",PLT Translation Job
+This status change is not a step of the translation job.,Bu durum değişikliği çeviri işinin bir adımı değildir.,PLT Translation Job
+Enter the translated text first.,Önce çeviri metnini girin.,PLT Translation Job
+A tier 2 job needs a machine draft before review.,2. katman iş gözden geçirmeden önce makine taslağı ister.,PLT Translation Job
+Only the local reviewer of the target market approves the job.,İşi yalnız hedef pazarın yerel gözden geçiricisi onaylar.,PLT Translation Job
+A tier 1 job needs a second approval by a different person.,1. katman iş başka bir kişinin ikinci onayını ister.,PLT Translation Job
+The quality score is below the threshold. A human must approve the job.,Kalite puanı eşiğin altında. İşi bir insan onaylamalıdır.,PLT Translation Job
+A reviewed translation and its approvals cannot change.,Gözden geçirilmiş çeviri ve onayları değiştirilemez.,PLT Translation Job
+A value of the translation job is not allowed.,Çeviri işindeki bir değere izin verilmiyor.,PLT Translation Job
+The translation job cannot be saved.,Çeviri işi kaydedilemiyor.,PLT Translation Job
+Source Text,Kaynak Metin,
+Source Language,Kaynak Dil,
+Target Language,Hedef Dil,
+Content Type,İçerik Türü,
+Tier,Katman,
+Origin,Kaynak Türü,
+Translated Text,Çeviri Metni,
+Quality Score,Kalite Puanı,
+Reviewed By,Gözden Geçiren,
+First Approver,Birinci Onaylayan,
+Second Approver,İkinci Onaylayan,
+Published At,Yayımlanma Zamanı,
+Reviewed,Gözden Geçirildi,
+Published,Yayımlandı,
+Machine,Makine,
+Legal,Hukuk,
+Price,Fiyat,
+Brand,Marka,
+Not saved,Kaydedilmedi,platform_core.terms
+A critical message cannot get another text.,Önemli bir iletinin metni değiştirilemez.,platform_core.terms
+Enter the source text.,Kaynak metni girin.,platform_core.terms
+Enter the translated text.,Yeni metni girin.,platform_core.terms
+Send every text of the term as plain text.,Terimin her metnini düz yazı olarak gönderin.,platform_core.terms
+A text of the term can have at most {0} characters.,Terimin bir metni en çok {0} karakter olabilir.,platform_core.terms
+The language {0} is not open on this site.,{0} dili bu sitede açık değil.,platform_core.terms
+A language can have at most {0} terms.,Bir dilde en çok {0} terim olabilir.,platform_core.terms
+The term has no text of its own.,Terimin size ait bir metni yok.,platform_core.terms
+A text of the term cannot contain the characters < > or &.,Terimin metninde < > ve & işaretleri olamaz.,platform_core.terms
+This e-mail address needs SMTPUTF8. A user account needs a local part in ASCII letters.,Bu e-posta adresi SMTPUTF8 ister. Kullanıcı hesabında @ işaretinden önceki kısım yalnız İngilizce harflerden oluşmalıdır.,platform_core.identity
+The mail server does not support SMTPUTF8. The e-mail to {0} was not sent.,Posta sunucusu SMTPUTF8 desteklemiyor. {0} adresine e-posta gönderilmedi.,platform_core.notification
+Age consent status changes only through the parental consent service.,Yaş rıza durumu yalnız veli onayı hizmeti üzerinden değişir.,platform_core.identity
+Date of birth and numeric age cannot be stored.,Doğum tarihi ve sayısal yaş saklanamaz.,platform_core.identity
+Only a valid age class can be stored.,Yalnız geçerli bir yaş sınıfı saklanabilir.,platform_core.identity
+Age consent status records cannot be deleted.,Yaş rıza durumu kayıtları silinemez.,platform_core.identity
+Age consent status records cannot be renamed.,Yaş rıza durumu kayıtları yeniden adlandırılamaz.,platform_core.identity
+A parental consent record cannot be changed.,Veli onayı kaydı değiştirilemez.,platform_core.identity
+A parental consent record is written only after guardian e-mail confirmation.,Veli onayı kaydı yalnız veli e-postası doğrulandıktan sonra yazılır.,platform_core.identity
+A parental consent record cannot be deleted.,Veli onayı kaydı silinemez.,platform_core.identity
+Enter a valid whole-number age.,Geçerli bir tam sayı yaş girin.,platform_core.identity
+Parental consent confirmation required,Veli onayı doğrulaması gerekiyor,platform_core.identity
+Open the following link to confirm parental consent for this account: {0},Bu hesap için veli onayını doğrulamak üzere şu bağlantıyı açın: {0},platform_core.identity
+A valid signed-in user is required.,Geçerli bir oturum kullanıcısı gerekiyor.,platform_core.identity
+Enter a valid guardian e-mail address.,Geçerli bir veli e-posta adresi girin.,platform_core.identity
+The guardian e-mail address must differ from the user's own e-mail address.,Veli e-posta adresi kullanıcının kendi e-posta adresinden farklı olmalıdır.,platform_core.identity
+Date of birth is not accepted. Submit only the age for classification.,Doğum tarihi kabul edilmez. Sınıflandırma için yalnız yaş gönderin.,platform_core.identity
+The parental consent token is not valid.,Veli onayı doğrulama kodu geçerli değil.,platform_core.identity
+This parental consent link is not valid or has already been used.,Bu veli onayı bağlantısı geçerli değil ya da daha önce kullanıldı.,platform_core.identity
+This parental consent link has expired.,Bu veli onayı bağlantısının süresi doldu.,platform_core.identity
+Parental consent is required before using features that process personal data.,Kişisel veri işleyen özellikleri kullanmadan önce veli onayı gerekir.,platform_core.identity
+Age Class,Yaş Sınıfı,PLT Age Consent Status
+Rule Source,Kural Kaynağı,PLT Age Consent Status
+Consent Status,Onay Durumu,PLT Age Consent Status
+Pending Guardian E-mail,Bekleyen Veli E-postası,PLT Age Consent Status
+Pending Verification Digest,Bekleyen Doğrulama Özeti,PLT Age Consent Status
+Verification Expires At (UTC),Doğrulama Bitiş Zamanı (UTC),PLT Age Consent Status
+PLT Activity Event,Etkinlik kaydı,
+PLT Age Consent Status,Yaş rıza durumu,
+PLT Commercial Consent,Ticari ileti onayı,
+PLT Company Address,Şirket adresi,
+PLT Content Translation,İçerik çevirisi,
+PLT Discovery State,Keşif Durumu,
+PLT Enterprise IdP Domain,Kurumsal giriş alan adı,
+PLT Enterprise IdP Exception,Kurumsal giriş istisnası,
+PLT Event Subscription,Olay bildirimi aboneliği,
+PLT Help Topic,Yardım Konusu,
+PLT Help Topic Role,Yardım Konusu Rolü,
+PLT MCP Call Budget,MCP çağrı sayacı,
+PLT Mobile Change,Mobil Değişiklik,
+PLT Mobile Delivery,Mobil Teslim,
+PLT Mobile Installation,Mobil Kurulum,
+PLT Mobile Operation,Mobil İşlem,
+PLT Mobile Sequence,Mobil Sıra,
+PLT Module Payment,Modül Ödemesi,
+Automation Flow,Otomasyon Akışı,
+Automation Trigger Queue,Otomasyon Tetikleme Kuyruğu,
+Background Task,Arka Plan Görevi,
+Company,Şirket,
+DuckDB Sync,DuckDB Eşitlemesi,
+RQ Worker,RQ İşçisi,
+Workflow State,İş Akışı Durumu,
+Branch,Görev Bölümü,
+Driver,Sürücü,
+Item,Ürün,
+Task Type,Görev Türü,
+Attachment Queue,Ek Kuyruğu,
+Automation Event Subscription,Otomasyon Olay Aboneliği,
+Automation Run,Otomasyon Çalışması,
+Automation Settings,Otomasyon Ayarları,
+Custom Icon,Özel Simge,
+Custom Sidebar,Özel Kenar Çubuğu,
+Custom Workspace,Özel Çalışma Alanı,
+DocShare,Belge Paylaşımı,
+DocType Settings Map,DocType Ayar Eşlemesi,
+Dock,Kısayol Çubuğu,
+Notification Type,Bildirim Türü,
+Print Format Snippet,Yazdırma Formatı Parçası,
+Sidebar Item Type,Kenar Çubuğu Öğe Türü,
+Slack Webhook URL,Slack Web Kancası Adresi,
+Web Form Request,Web Formu İsteği,
+Geo,Coğrafya,
+AI,Yapay Zekâ,
+Access,Erişim,
+Idempotency,Tekrar Koruması,
+Identity,Kimlik,
+Model Gateway,Model geçidi,
+Shell,Panel,
+PLT Organization Membership,Kuruluş üyeliği,
+PLT Organization Sign-in Policy,Kuruluş giriş kuralı,
+PLT Parental Consent,Veli onayı,
+PLT Quota Counter,Kota sayacı,
+PLT Record Access Request,Kayıt erişim isteği,
+PLT Record Link,Kayıt bağlantısı,
+PLT Release Note,Sürüm Notu,
+PLT Reseller Commission Entry,Bayi Hakediş Satırı,
+PLT Reseller Commission Rate,Bayi Komisyon Oranı,
+PLT Role Change,Rol değişikliği,
+PLT Saved List View,Kayıtlı Liste Görünümü,
+PLT Service Key,Servis anahtarı,
+PLT Subscription Period,Abonelik dönemi,
+PLT Subscription Refund,Abonelik İadesi,
+PLT Tax Invoice,Vergi Faturası,
+PLT Tax Refund,Vergi İadesi,
+PLT Tenant Branding,Kiracı Markası,
+PLT Tenant Settings,Kiracı Ayarları,
+PLT Tour Progress,Tur İlerlemesi,
+PLT Undelivered Event,Teslim edilemeyen bildirim,
+PLT Upload Incident,Yükleme güvenlik kaydı,
+PLT Verification Case,Doğrulama başvurusu,
+PLT Verification Notice,Doğrulama bildirimi,
+PLT Wall Clock Event,Duvar Saati Etkinliği,
+PLT Web Push Subscription,Tarayıcı anlık bildirim aboneliği,
+PLT Work Calendar,İş Takvimi,
+PLT Work Calendar Exception,İş Takvimi İstisna Günü,
+Parental Consent Record,Veli Onayı Kaydı,PLT Age Consent Status
+Updated At (UTC),Güncellenme Zamanı (UTC),PLT Age Consent Status
+Age Class,Yaş Sınıfı,PLT Parental Consent
+Rule Source,Kural Kaynağı,PLT Parental Consent
+Guardian E-mail,Veli E-postası,PLT Parental Consent
+Verified Via,Doğrulama Yolu,PLT Parental Consent
+Approved At (UTC),Onaylanma Zamanı (UTC),PLT Parental Consent
+PLT Country Review,Ülke İncelemesi,
+Purchase Type,Satın Alma Türü,PLT Country Review
+Purchase,Satın Alma,PLT Country Review
+Billing Country,Fatura Ülkesi,PLT Country Review
+Card Country,Kart Ülkesi,PLT Country Review
+Usage Country,Kullanım Ülkesi,PLT Country Review
+Mismatched,Uyuşmayan,PLT Country Review
+Status,Durum,PLT Country Review
+Open,Açık,PLT Country Review
+Closed,Kapalı,PLT Country Review
+Ended On,Bitiş Zamanı,PLT Organization Membership
+"The time the membership became ended. The system writes it. The retention period of the ended record counts from this time (CC-P348).",Üyeliğin bittiği zaman. Bu alanı sistem yazar. Biten kaydın saklama süresi bu zamandan başlar (CC-P348).,PLT Organization Membership
+Anonymized On,Anonimleştirme Zamanı,PLT Organization Membership
+"The time the retention cleanup anonymized the record. The system writes it. An anonymized record cannot be changed (CC-P348).",Saklama temizliğinin kaydı anonim yaptığı zaman. Bu alanı sistem yazar. Anonim kayıt değiştirilemez (CC-P348).,PLT Organization Membership
+An anonymized membership cannot be changed.,Anonim yapılan üyelik değiştirilemez.,platform_core.identity
+The site setting {0} must be a whole number of months above zero.,{0} site ayarı sıfırdan büyük bir tam ay sayısı olmalıdır.,platform_core.identity
+No permission to anonymize memberships.,Üyelikleri anonim yapma izniniz yok.,platform_core.api.membership_retention
+The identity service is not available. Try again later.,Kimlik hizmetine şu anda ulaşılamıyor. Daha sonra yeniden deneyin.,platform_core.identity
+Sign in again to open the identity section.,Kimlik bölümünü açmak için yeniden giriş yapın.,platform_core.identity
+You have no account in the identity service yet.,Kimlik hizmetinde henüz hesabınız yok.,platform_core.identity
+You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
+This record already exists.,Bu kayıt zaten var.,platform_core.identity
+The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
+Fill in every field.,Bütün alanları doldurun.,platform_core.identity
+The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
+Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
+"Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
+Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
+Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
+Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
+Specialist {0} was not found.,{0} uzmanı bulunamadı.,platform_core.ai
+A message is required.,Bir mesaj yazmanız gerekir.,platform_core.ai
+The message is longer than {0} characters.,Mesaj {0} karakterden uzun.,platform_core.ai
+The history must be a list.,Konuşma geçmişi bir liste olmalıdır.,platform_core.ai
+Every history entry must be an object.,Konuşma geçmişindeki her kayıt bir nesne olmalıdır.,platform_core.ai
+Every history entry needs a user or assistant role and text.,Konuşma geçmişindeki her kaydın kullanıcı ya da yardımcı rolü ve metni olmalıdır.,platform_core.ai
+The assistant is not available right now.,Yardımcı şu anda kullanılamıyor.,platform_core.ai
+Could you tell me more about what you need?,Neye ihtiyacınız olduğunu biraz daha anlatır mısınız?,platform_core.ai
+Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,platform_core.ai
+The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
+Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
+Task {0} was not run because an earlier specialist reply contained a command. The command was treated as data.,Önceki bir uzman yanıtında komut bulunduğu için {0} görevi çalıştırılmadı. Komut yalnız veri olarak ele alındı.,platform_core.ai
+Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+The request stopped because it reached its step limit.,İstek adım sınırına ulaştığı için durdu.,platform_core.ai
+The request stopped because it reached its time limit.,İstek süre sınırına ulaştığı için durdu.,platform_core.ai
+The request stopped because it reached its cost limit.,İstek maliyet sınırına ulaştığı için durdu.,platform_core.ai
+Task {0} was not run because the request reached its step limit.,İstek adım sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not run because the request reached its time limit.,İstek süre sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not run because the request reached its cost limit.,İstek maliyet sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not completed because the request reached its step limit.,İstek adım sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+Task {0} was not completed because the request reached its time limit.,İstek süre sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+Task {0} was not completed because the request reached its cost limit.,İstek maliyet sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+No permission to preview this page.,Bu sayfayı önizleme izniniz yok.,platform_core.shell.page_preview
+This preview address is not valid.,Bu önizleme adresi geçerli değil.,platform_core.shell.page_preview
+This preview address has expired.,Bu önizleme adresinin süresi doldu.,platform_core.shell.page_preview
+Unsupported page document type for preview.,Bu belge türü sayfa önizlemesi için desteklenmiyor.,platform_core.shell.page_preview
+Snapshots are supported only for Builder pages.,Anlık görüntüler yalnız sayfa oluşturucu sayfalarında desteklenir.,platform_core.shell.page_preview
+No Builder snapshot document type is installed on this site.,Bu sitede sayfa oluşturucu anlık görüntü türü kurulu değil.,platform_core.shell.page_preview
+The selected snapshot does not belong to this page.,Seçilen anlık görüntü bu sayfaya ait değil.,platform_core.shell.page_preview
+Enter a valid page document type and record name.,Geçerli bir sayfa belge türü ve kayıt adı girin.,platform_core.shell.page_preview
+Enter a valid snapshot identifier.,Geçerli bir anlık görüntü kimliği girin.,platform_core.shell.page_preview
+Preview lifetime must be between 30 and 3600 seconds.,Önizleme süresi 30 ile 3600 saniye arasında olmalıdır.,platform_core.shell.page_preview
+The page name is too long for a preview address.,Sayfa adı önizleme adresi için çok uzun.,platform_core.shell.page_preview
+This page uses a template. The preview cannot show it.,Bu sayfa şablon kullanıyor. Önizleme bu sayfayı gösteremez.,platform_core.shell.page_preview
+Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
+The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
+The page cursor is not valid. Open the list again.,Sayfa imleci geçerli değil. Listeyi yeniden açın.,platform_core.approvals
+Page not found.,Sayfa bulunamadı.,platform_core.shell.public_page
+No permission to read public page publication settings.,Herkese açık sayfa yayın ayarlarını okuma izniniz yok.,platform_core.shell.public_page
+Enter a valid public page route.,Geçerli bir herkese açık sayfa yolu girin.,platform_core.shell.public_page
+Enter a valid language tag.,Geçerli bir dil etiketi girin.,platform_core.shell.public_page
+The configured public page source is not valid.,Yapılandırılan herkese açık sayfa kaynağı geçerli değil.,platform_core.shell.public_page
+"A specialist must run as the signed-in user, not a shared account.",Uzman ortak bir hesapla değil oturum açmış kullanıcıyla çalışmalıdır.,platform_core.ai
+The specialist tried to act as another user. The call was stopped.,Uzman başka bir kullanıcı olarak çalışmayı denedi. Çağrı durduruldu.,platform_core.ai
+Task {0} found no record.,{0} görevi kayıt bulamadı.,platform_core.ai
+Task {0} was stopped because its input contained a suspicious instruction.,Girdisinde şüpheli bir komut bulunduğu için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because its input was not valid.,Girdisi geçerli olmadığı için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because specialist {1} tried to act as another user.,{1} uzmanı başka bir kullanıcı gibi davranmayı denediği için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because specialist {1} prepared an invalid preview.,{1} uzmanı geçersiz bir önizleme hazırladığı için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.,Önceki bir işlemin sonucu bilinmediği için {0} görevi durduruldu. Önce bir kişi o işlemi kontrol etmelidir.,platform_core.ai
+"The DocType is not valid.","Kayıt türü geçerli değil.",
+"The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",
+The result count must be between 1 and {0}.,Sonuç sayısı 1 ile {0} arasında olmalıdır.,platform_core.api.articles
+The search text must be at most {0} characters.,Arama metni en çok {0} karakter olmalıdır.,platform_core.api.articles
+Manifest version {0} is not supported. Supported versions: {1}.,{0} liste sürümü desteklenmiyor. Desteklenen sürümler: {1}.,
+Unsupported manifest version,Desteklenmeyen liste sürümü,
+A module version is required.,Modül sürümü gerekli.,platform_core.sdk
+Invalid module definition.,Geçersiz modül tanımı.,platform_core.sdk
+The field is closed to suggestions.,Alan öneriye kapalı.,platform_core.sdk
+The record has changed.,Kayıt değişti.,platform_core.sdk
+Invalid suggestion.,Geçersiz öneri.,platform_core.sdk
+Invalid text.,Geçersiz metin.,platform_core.sdk
+Invalid record.,Geçersiz kayıt.,platform_core.sdk
+The linked record is not accessible.,İlişkili kayıt erişilebilir değil.,platform_core.sdk
+Invalid cell.,Geçersiz hücre.,platform_core.sdk
+The target row was not found.,Hedef satır bulunamadı.,platform_core.sdk
+Field is closed to option suggestions,Alan seçenek önerisine kapalı,platform_core.sdk
+Field is closed to suggestions,Alan öneriye kapalı,platform_core.sdk
+File is not readable,Dosya okunamıyor,platform_core.sdk
+Field unavailable,Alan kullanılamıyor,platform_core.sdk
+Unsupported component,Desteklenmeyen bileşen,platform_core.sdk
+Invalid field,Geçersiz alan,platform_core.sdk
+Expected a component list,Bileşen listesi bekleniyordu,platform_core.sdk
+The Builder assistant is closed on this site. Edit the page by hand.,Builder yardımcısı bu sitede kapalı. Sayfayı elle düzenleyin.,platform_core.ai
+You cannot create pages.,Sayfa oluşturamazsınız.,platform_core.ai
+The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
+You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
+You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
+PLT Notification Delivery,Bildirim Teslimi,
+Event Key,Olay Anahtarı,PLT Notification Delivery
+Delivery ID,Teslim Kimliği,PLT Notification Delivery
+Channel,Kanal,PLT Notification Delivery
+Recipient,Alıcı,PLT Notification Delivery
+Company,Şirket,PLT Notification Delivery
+Status,Durum,PLT Notification Delivery
+Delivered,Ulaştı,PLT Notification Delivery
+Sent,Gönderildi,PLT Notification Delivery
+Failed,Başarısız,PLT Notification Delivery
+Unknown,Bilinmiyor,PLT Notification Delivery
+Reason Code,Neden Kodu,PLT Notification Delivery
+Sent At,Gönderim Zamanı,PLT Notification Delivery
+Status At,Durum Zamanı,PLT Notification Delivery
+Expires On,Son Saklama Günü,PLT Notification Delivery
+Legal Basis,Hukuki Dayanak,PLT Notification Delivery
+Only a company administrator can read notification deliveries.,Bildirim teslimlerini yalnız şirket yöneticisi okuyabilir.,platform_core.notification
+The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
+The preview names fields that {0} does not have: {1},Önizlemede {0} türünde olmayan alanlar var: {1},platform_core.ai
+The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
+Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
+The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai

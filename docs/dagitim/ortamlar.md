@@ -114,7 +114,7 @@ Gerekçe şudur:
 
 - Elle kurulum yinelenemez. Kurulumun adımları ve sürümü depoda yazılı değildir.
 - Sürüm paketi imajı özetiyle çağırır. Elle kurulumun özeti yoktur. Bu yüzden elle kurulum bir sonraki ortama taşınamaz.
-- Compose içindeki Press henüz tam değildir. Yedek, geri yükleme ve `migrate` adımları Press sitesini kapsamaz (E-2).
+- Compose içindeki Press henüz tam değildir. Yedek, geri yükleme ve `migrate` adımları artık Press sitesini kapsar (CC-P176, CC-P181). Ama imaj sunucuda denenmedi (E-2).
 - Bu yüzden bugün taşınacak hazır bir hedef yoktur.
 - Dört sunucu uzun süredir çalışır ve 7 bench taşır. Bu sunucular yalnız MVP için yeni alınmış görünmez.
 - Siteler deneme sitesidir, ama çalışır durumdadır. Bu yüzden takım onay olmadan veri yazmaz.
@@ -334,13 +334,13 @@ Bellek hesabı şu varsayımları kullanır:
 
 | Ortam başına ayrılan pay | Bellek hesabı | Bellekten çıkan üst sınır |
 | --- | --- | --- |
-| Kiracı web işçileri için 6 GB | `6 / 1 = 6` | 6 işçi |
+| Kiracı web işçileri için 4 GB | `4 / 1 = 4` | 4 işçi |
 | Press web işçileri için 2 GB | `2 / 1 = 2` | 2 işçi |
-| İki kuyruk servisi için toplam 4 GB | `4 / 2 = 2` | Toplam 2 süreç |
+| Üç kuyruk servisi için toplam 6 GB | `6 / 2 = 3` | Toplam 3 süreç |
 
 `C_t`, kiracı web işçilerine ayrılan çekirdek payıdır.
 `C_p`, Press web işçilerine ayrılan çekirdek payıdır.
-`C_q`, iki kuyruk servisine ayrılan toplam çekirdek payıdır.
+`C_q`, üç kuyruk servisine ayrılan toplam çekirdek payıdır.
 `C_env`, diğer servislerden sonra ortama ayrılan çekirdek payıdır.
 `C_s`, zamanlayıcının çekirdek payıdır. `C_b`, yedek işinin çekirdek payıdır.
 Bu iki işlemci payı da doğrulanmadı. Sayıları ölçüm belirler.
@@ -357,9 +357,9 @@ Sorumlu, yedek çalışırken bu koşulu ayrıca doğrular.
 
 | Ayar veya süreç grubu | Önerilen hesap |
 | --- | --- |
-| `ATONOTA_GUNICORN_WORKERS` | `min(2 * C_t + 1, 6)` |
+| `ATONOTA_GUNICORN_WORKERS` | `min(2 * C_t + 1, 4)` |
 | `ATONOTA_PRESS_GUNICORN_WORKERS` | `min(2 * C_p + 1, 2)` |
-| `tenant-worker` ve `press-worker` toplamı | `min(C_q, 2)` |
+| `tenant-worker`, `tenant-worker-long` ve `press-worker` toplamı | `min(C_q, 3)` |
 
 `min`, çekirdek ve bellek sınırlarından küçük olanı seçer.
 Kesirli sonuç aşağı yuvarlanır.
@@ -372,20 +372,21 @@ Bellek varsayımı dört kolu birlikte kapsar.
 Mevcut geçici değerler kiracı için `4`, Press için `2` olarak korunur.
 Çekirdek sayısı bilinmediğinden bu değerler formül sonucu değildir.
 Her kuyruk servisi için geçici öneri bir süreçtir.
-Press açıksa toplam iki kuyruk süreci için `C_q` en az 2 olmalıdır.
-Her süreç `bench worker --queue short,default,long` komutunu kullanır.
-Üç kuyruk adı, üç ayrı süreç anlamına gelmez.
-Uzun işler kısa işlerin beklemesini artırabilir. DevOps sorumlusu bekleme sürelerini ayrı ölçer.
+Press açıksa üç kuyruk süreci için `C_q` en az 3 olmalıdır.
+`tenant-worker` kısa ve normal işleri çalıştırır.
+`tenant-worker-long` yalnız uzun işleri çalıştırır.
+`press-worker` kendi üç kuyruğunu dinler.
+DevOps sorumlusu bekleme sürelerini ayrı ölçer.
 Press kapalıysa Press süreçleri çalışmaz. Ayrılan pay kiracıya otomatik aktarılmaz.
 
 Press açıkken geçici değerlerin hesabı aşağıdadır. Zamanlayıcı ve yedek aynı anda çalışıyor kabul edilir.
 
 | Hesap | Toplam |
 | --- | --- |
-| Bir ortamın geçici değerleri | `(4 + 2) * 1 + 2 * 2 + 1 + 3 = 14 GB` |
-| Dört ortam ve diğer servisler | `64 + 4 * 14 = 120 GB` |
-| Sunucuda kalan bellek | `128 - 120 = 8 GB` |
-| Bir ortamın işçi bellek sınırları | `(6 + 2) * 1 + 2 * 2 + 1 + 3 = 16 GB` |
+| Bir ortamın geçici değerleri | `(4 + 2) * 1 + 3 * 2 + 1 + 3 = 16 GB` |
+| Dört ortam ve diğer servisler | `64 + 4 * 16 = 128 GB` |
+| Sunucuda kalan bellek | `128 - 128 = 0 GB` |
+| Bir ortamın işçi bellek sınırları | `(4 + 2) * 1 + 3 * 2 + 1 + 3 = 16 GB` |
 | Dört ortam bellek sınırındayken sunucu | `64 + 4 * 16 = 128 GB` |
 
 İşçilere ayrılan pay toplam `4 * 12 = 48 GB` olur.
@@ -648,6 +649,7 @@ Sayfa şöyle çalışır:
 5. Ön vekil `/panel/assets/` dosyalarını `/srv/web/<ortam>/current/assets/` klasöründen verir. Dosya yoksa ön vekil 404 döner. İstek Frappe'ye gitmez.
 6. `/panel/<yol>` biçimindeki adresler de aynı sayfayı açar. Böylece arayüzün kendi sayfaları doğrudan açılabilir.
 7. Oturumsuz istek giriş sayfasına yönlenir. Giriş sonrası kullanıcı aynı adrese döner.
+8. Panelin üst satırı ortamın türünü gösterir: “Deneme” ya da “Canlı”. Deneme sitesinin ayarına `site_environment` yazılır, örneğin `alpha`. Ayar yoksa site canlı sayılır. `live`, `prod` ve `production` da canlı demektir.
 
 Geliştirme ortamında ön vekil yoktur. Bu yüzden `/panel/assets/` istekleri de Frappe'ye gider. Frappe bu isteklere dosya yerine panel sayfasının HTML'ini verir. Bu davranış beklenir. Yerelde arayüz dosyalarını Vite'ın kendi sunucusu verir. Canlıda ön vekil bu yolu Frappe'den önce karşılar.
 
@@ -1067,7 +1069,7 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 | No | Engel | Önerilen çözüm | Sahibi |
 | --- | --- | --- | --- |
 | E-1 | Press'in sunucu kurma akışı Frappe 16'da çalışmıyor. 23 Kasım 2026 Pazartesi günü üretim imajında ansible-core 2.21.6 yerel bir oyunu çalıştırdı. Gerçek sunucu kurma denenmedi | MVP'de Press sunucu kurmaz. DevOps sorumlusu ilk kurulumda `deploy/host/hardening.yml` dosyasını çalıştırır. Kiracı sitesini DevOps sorumlusu ilk kurulumda elle açar. Kurma akışı hazırlık sunucusunda ayrıca sınanır | press-tr işi ve DevOps sorumlusu |
-| E-2 | Press üretim imajı yazıldı ve Colima'da denendi ([Press imajı belgesi](press-imaji.md)). Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır. Anahtar bütün ortamlarda bugün 0'dır. Kalan iş şudur: `remote/backup`, `remote/restore` ve `remote/apply` Press sitesini yedeklemez, geri yüklemez ve Press sitesinde `migrate` çalıştırmaz. `remote/site-probe.py` Press sitesinin ayarlarını denetlemez. Press'in migrate adımı Press'in kendi denetimi için internetten chromedriver indirmeye çalışır. İmaj sunucuda ve amd64'te denenmedi. Telegram yaması (0004) Press'in uyarılarını kapatır. Uyarı yalnız hata kaydına düşer. Örneğin bir sunucu düşerse kimse uyarıyı görmez | press-tr işi betiklere Press sitesini ekler. Ekleme bitmeden `release.py` rc ve prod'da anahtarı reddeder. Sunucudaki `remote/apply` de aynı kuralı yeniden denetler. Press açılmadan önce başka bir uyarı kanalı belirlenir. Kanal belirlenmeden hiçbir ortamda `ATONOTA_PRESS_ENABLED=1` yazılmaz. DevOps sorumlusu Press sitesini alpha'da elle açar. Açılışta üç denemeyi yapar. Press Keycloak'a genel adresle ulaşmalıdır (`keycloak_internal_url` boştur). `press-web` identity-sync'e `press-identity` ağından ulaşmalıdır. Masa Tailscale'den açılmalı ve birkaç ekran çalışmalıdır. `press_tr`, yolun yöntemini adlandırmayan `cmd` alanını reddeder (O-55). Bir ekran bu yüzden bozulursa ekran ve istek bu satıra yazılır. Sonucu bu satıra yazar | press-tr işi ve DevOps sorumlusu. Uyarı kanalının sahibi DevOps sorumlusudur |
+| E-2 | Press üretim imajı yazıldı ve Colima'da denendi ([Press imajı belgesi](press-imaji.md)). Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır. Anahtar bütün ortamlarda bugün 0'dır. `remote/backup` Press sitesini yedekler (CC-P176). Press açıkken `remote/apply` Press sitesinde de `bench migrate` çalıştırır. `remote/restore` iki Press veritabanını geri yükler. Yedekte Press dosyası yoksa geri yükleme hiçbir şeyi değiştirmeden durur (CC-P181). Kalan iş şudur: `remote/site-probe.py` Press sitesinin ayarlarını denetlemez. Press'in migrate adımı Press'in kendi denetimi için internetten chromedriver indirmeye çalışır. İmaj sunucuda ve amd64'te denenmedi. Telegram yaması (0004) Press'in uyarılarını kapatır. Uyarı yalnız hata kaydına düşer. Örneğin bir sunucu düşerse kimse uyarıyı görmez | press-tr işi betiklere Press sitesini ekler. Ekleme bitmeden `release.py` rc ve prod'da anahtarı reddeder. Sunucudaki `remote/apply` de aynı kuralı yeniden denetler. Press açılmadan önce başka bir uyarı kanalı belirlenir. Kanal belirlenmeden hiçbir ortamda `ATONOTA_PRESS_ENABLED=1` yazılmaz. DevOps sorumlusu Press sitesini alpha'da elle açar. Açılışta üç denemeyi yapar. Press Keycloak'a genel adresle ulaşmalıdır (`keycloak_internal_url` boştur). `press-web` identity-sync'e `press-identity` ağından ulaşmalıdır. Masa Tailscale'den açılmalı ve birkaç ekran çalışmalıdır. `press_tr`, yolun yöntemini adlandırmayan `cmd` alanını reddeder (O-55). Bir ekran bu yüzden bozulursa ekran ve istek bu satıra yazılır. Sonucu bu satıra yazar | press-tr işi ve DevOps sorumlusu. Uyarı kanalının sahibi DevOps sorumlusudur |
 | E-3 | Arka uç tarafı hazır. `/panel` sayfası Vite listesini okur ve `/panel/assets/` dosyalarını yükler. Arayüz henüz bu adrese göre ayarlanmadı | atonota-web işi altı ayar yapar. (1) Yönlendiricinin kök yolu `/panel` olur. (2) Ant Design `ConfigProvider` nonce'u `csp-nonce` öğesinin `.nonce` özelliğinden alır. (3) Küçük dosyalar `data:` adresine çevrilmez. Gerekirse `build.assetsInlineLimit: 0` verilir. (4) Kök öğenin kimliği `root` olur. (5) `public/` klasörü kullanılmaz. Ön vekil `/panel/<ad>` adresini sunmaz. (6) Yerel derleme de `--base=/panel/ --manifest` kullanır. Jenkins bu seçenekleri zaten verir. Ayrıca atonota-web işi tarayıcıda politika ihlali olup olmadığını denetler. Örneğin `setAttribute('style', ...)` ile yazılan stil engellenir | atonota-web işi |
 | E-4 | Çözüldü. Listeler `deploy/settings/` klasöründedir. Dağıtım eksik ayarda durur ("Üretim ayarları" bölümü). Gerçek değerleri sunucuya yazmak kaldı | DevOps sorumlusu sırları sunucuya yazar | DevOps sorumlusu |
 | E-5 | CI'da güvenlik kapısı yok (O-29) | `docs/handoff/ci-security.md` işleri Jenkins kapılarına eklenir | DevOps sorumlusu |
