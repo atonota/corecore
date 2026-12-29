@@ -2464,3 +2464,4 @@ The preview names fields that {0} does not have: {1},Önizlemede {0} türünde o
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+"Cannot upgrade {0}: field {1} on {2} has type {3}, which conflicts with incoming type {4}.","{0} yükseltilemez: {2} üzerindeki {1} alanının türü {3}, gelen {4} türüyle çakışıyor.",platform_core.access.tenant_customizations

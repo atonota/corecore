@@ -155,9 +155,11 @@ after_install = [
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
+# CC-P719: refuse upgrades with field type conflicts and restore tenant customizations after migrate.
 before_migrate = [
 	"platform_core.net.frappe_egress.install",
 	"platform_core.shell.approved_extensions.keep_approved_versions",
+	"platform_core.access.tenant_customizations.guard_upgrade_customizations",
 ]
 after_migrate = [
 	"platform_core.setup.support.ensure_fields",
@@ -177,6 +179,7 @@ after_migrate = [
 	"platform_core.config.pdf_settings.apply",
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
+	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
