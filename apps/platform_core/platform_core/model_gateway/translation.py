@@ -741,6 +741,8 @@ class TranslationTaskService:
 			response_payload["template_id"] = completion["template_id"]
 		if "template_version" in completion:
 			response_payload["template_version"] = completion["template_version"]
+		if "usage_log" in completion:
+			response_payload["usage_log"] = completion["usage_log"]
 		return response_payload
 
 	def complete_messages(

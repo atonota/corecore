@@ -520,6 +520,11 @@ def open_specialist_proposal(tool: AiTool, validated_arguments: dict) -> tuple[d
 	return specialist_orchestrator().open_write_proposal(tool, validated_arguments)
 
 
+def call_tool(tool_name: str, raw_arguments: dict | None = None) -> Any:
+	"""Execute a registered non-specialist AI tool and record its action in the active conversation."""
+	return specialist_orchestrator().call_tool(tool_name, raw_arguments)
+
+
 def list_specialists(*, include_inactive: bool = False) -> list[dict]:
 	"""List registered specialists visible to the current user."""
 	return specialist_registry().list_specialists(include_inactive=include_inactive)
@@ -566,6 +571,7 @@ __all__ = [
 	"AiTool",
 	"ToolArguments",
 	"all_tools",
+	"call_tool",
 	"clear_tool_cache",
 	"definitions",
 	"find",
