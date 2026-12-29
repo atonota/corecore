@@ -229,6 +229,21 @@ class RestoreIsolationTest(unittest.TestCase):
 		self.assertEqual(self.backup_target.fetch_backup_files([key_a]), [os.path.realpath(path)])
 		self.assertEqual(self.backups(SITE_A), {os.path.basename(path): b"company A records"})
 
+	def test_a_file_that_appears_during_the_transfer_is_kept(self):
+		key_a, path = self.copy_backup_of_site(SITE_A, b"company A records")
+		os.remove(path)
+		fetch = SampleBackupStore.get
+
+		def slow(store, key, target_path):
+			fetch(store, key, target_path)
+			with open(path, "wb") as stream:
+				stream.write(b"newer backup")
+
+		self.frappe.open_request(SITE_A, f"manager@{SITE_A}")
+		with patch.object(SampleBackupStore, "get", slow), self.assertRaises(FileExistsError):
+			self.backup_target.fetch_backup_files([key_a])
+		self.assertEqual(self.backups(SITE_A), {os.path.basename(path): b"newer backup"})
+
 
 if __name__ == "__main__":
 	unittest.main()

@@ -447,7 +447,8 @@ paths:
         unallocated_amount and allocated invoice references directly from ERPNext without separate
         calculation. paid_amount is in `paid_currency` and received_amount is in `received_currency`.
         unallocated_amount and allocated amounts are in `currency`, the currency of the party account.
-        The currency filter keeps a payment when either side is in that currency.
+        The currency filter keeps a payment when either side is in that currency. The top-level
+        `currency` then repeats the filter, so read the currency of each amount from its row.
       security:
         - frappeSession: []
       parameters:

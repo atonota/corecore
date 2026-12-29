@@ -164,5 +164,6 @@ def fetch_backup_files(keys: list[str]) -> list[str]:
 			received[path] = os.path.join(incoming, os.path.basename(path))
 			target.get(key, received[path])
 		for path, incoming_path in received.items():
-			os.replace(incoming_path, path)
+			# A link fails when the name exists. A file that came during the transfer is never replaced.
+			os.link(incoming_path, path)
 	return list(paths.values())
