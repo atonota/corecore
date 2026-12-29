@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Parallel sign-ins of one user (frappe/frappe#46566)."""
 
 import frappe
