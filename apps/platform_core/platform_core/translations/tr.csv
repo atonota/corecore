@@ -2464,3 +2464,6 @@ The preview names fields that {0} does not have: {1},Önizlemede {0} türünde o
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
+{0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
+{0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
