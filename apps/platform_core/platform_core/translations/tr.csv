@@ -2467,3 +2467,6 @@ The preview of specialist {0} must list each change with a field name and a new 
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
 The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
+{0}: {1}. Source report: {2}. Period: {3} to {4}. Filters: {5}.,{0}: {1}. Kaynak rapor: {2}. Dönem: {3} - {4}. Süzgeçler: {5}.,platform_core.ai
+none,yok,platform_core.ai
+"No report you may run answers this question, so no figure is given. Ask your administrator for a report that covers it.",Bu soruyu yanıtlayan ve çalıştırabileceğiniz bir rapor yok. Bu yüzden sayı verilmedi. Bunu kapsayan bir rapor için yöneticinize başvurun.,platform_core.ai

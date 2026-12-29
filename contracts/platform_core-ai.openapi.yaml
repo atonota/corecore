@@ -396,6 +396,14 @@ paths:
         A report that is only malformed gives `invalid_specialist_output` and closes nothing. An answer from the gateway cache is reported as `{"cached": true}`.
         A read specialist cannot open a write proposal through a tool. That call is refused with `agent_context`.
         If the site has no trace index and the client sends no header, `conversation_id` is a fresh value that no stored record carries.
+        Report questions (CC-P376): when an installed app declares answerable reports with the `ai_report_answers` hook,
+        the conductor's model first sees only the declared reports the user may run (Report role, report right, the access engine's report gate).
+        Its structured choice names a report, a period key (`today`, `yesterday`, `this_month`, `last_month`, `this_year`, `last_year`) and only the declared filters.
+        The choice has no field for a number, a query or SQL. A choice with any other key is refused.
+        The server turns the period into dates, runs the report on the user's own report path, keeps only the rows of the user's companies
+        and adds up the declared value column itself. The answer and the `report` object name the report, the period and the filters.
+        When no permitted report fits a question that asks for a figure, the answer says so. It carries no number and no report name, and `report.status` is `no_report`.
+        A question that does not ask for a figure, or a site without declarations, goes to the conductor unchanged.
       security: [{humanSession: []}]
       parameters:
         - name: Mcp-Conversation-Id
@@ -1040,6 +1048,25 @@ components:
             message: {type: string, description: "Why the work stopped, in the user's language."}
             done: {type: array, items: {type: string}, description: Tasks that finished or opened a proposal.}
             remaining: {type: array, items: {type: string}, description: Tasks that were not completed.}
+        report:
+          type: object
+          description: |
+            Set only when a report question was answered from a report (CC-P376). `no_report` carries no other key.
+            `value` is the decimal text the server added up from the report's rows. No model writes it.
+          required: [status]
+          properties:
+            status: {type: string, enum: [answered, no_report]}
+            name: {type: string, description: Name of the source report.}
+            period:
+              type: object
+              required: [key, from_date, to_date]
+              properties:
+                key: {type: string, enum: [today, yesterday, this_month, last_month, this_year, last_year]}
+                from_date: {type: string, format: date}
+                to_date: {type: string, format: date}
+            filters: {type: object, description: Filters the model chose from the report's declared filters.}
+            value_field: {type: string, description: Report column the server added up.}
+            value: {type: string, description: Decimal total of the value column.}
         budget:
           type: [object, "null"]
           description: Limits and usage of this request. Null when the limit setting is invalid.
