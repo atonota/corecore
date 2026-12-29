@@ -464,6 +464,7 @@ paths:
                 language: {type: string, pattern: "^[a-z]{2,3}(-[A-Z]{2})?$", description: Language of the page, such as tr or en.}
                 slug: {type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$", description: Last part of the page route.}
       responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
         "200":
           description: The draft page.
           content:
@@ -496,6 +497,7 @@ paths:
         Bob is closed on a site until a probe passes. System Manager only.
       security: [{humanSession: []}]
       responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
         "200":
           description: The probe result.
           content:
@@ -534,6 +536,7 @@ paths:
               properties:
                 page: {type: string, description: Name of the Builder Page.}
       responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
         "200":
           description: The published route.
           content:
@@ -964,6 +967,8 @@ components:
         - not_applied
         - not_revertable
         - record_changed
+        - stale_record
+        - file_not_permitted
         - source_not_verified
         - specialist_disabled
         - identity_propagation_missing
