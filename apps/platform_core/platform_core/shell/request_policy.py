@@ -36,6 +36,13 @@ class CalculationQuery(MetadataQuery):
 	values: dict | str
 
 
+class PublicPageQuery(BootstrapQuery):
+	"""CC-P618: public page publication accepts only `route` and optional `language`."""
+
+	route: object = Field(default="", description="Public route slug of the published page.")
+	language: object = Field(default=None, description="Optional open BCP 47 language tag.")
+
+
 def validate_query(schema: type[BootstrapQuery]) -> None:
 	query = {key: value for key, value in frappe.form_dict.items() if key not in FRAMEWORK_PARAMETERS}
 	try:
