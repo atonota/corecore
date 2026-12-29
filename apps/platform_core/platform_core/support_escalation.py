@@ -84,6 +84,9 @@ class SupportEscalationGateway(Protocol):
 	def list_open_sla_tickets(self) -> tuple[Mapping[str, object], ...]:
 		"""Return the raw fields of the open tickets that carry a Helpdesk SLA."""
 
+	def lock_ticket(self, ticket: str) -> Mapping[str, object] | None:
+		"""Lock one ticket and return its current fields, or `None` when it was deleted."""
+
 	def keep_ticket(self) -> None:
 		"""Commit the rows of the current ticket. Its notification is queued only now."""
 
@@ -171,6 +174,16 @@ class FrappeSupportEscalationGateway:
 			fields=list(self.TICKET_FIELDS),
 		)
 		return tuple(rows)
+
+	def lock_ticket(self, ticket: str) -> Mapping[str, object] | None:
+		"""Lock one ticket and return its current fields. Do not wait for a ticket that is being saved now."""
+		try:
+			return frappe.db.get_value(
+				TICKET_DOCTYPE, ticket, list(self.TICKET_FIELDS), as_dict=True, for_update=True, wait=False
+			)
+		except frappe.QueryDeadlockError as error:
+			# The ticket changed after this transaction started, so the transaction is gone.
+			raise TransactionLostError(ticket) from error
 
 	def keep_ticket(self) -> None:
 		frappe.db.commit()
@@ -319,7 +332,12 @@ class SupportEscalationService:
 		"""Check one ticket in its own transaction. Try once more when the database dropped it."""
 		for last_attempt in (False, True):
 			try:
-				outcome = self.check_ticket(record_from_ticket(frappe._dict(ticket)))
+				listed = record_from_ticket(frappe._dict(ticket))
+				if self.breach_of(listed, self._clock.now()) is None:
+					return "on_time"
+				# The list is from the start of the run. The team can have answered the ticket since then.
+				current = self._gateway.lock_ticket(listed.name)
+				outcome = "on_time" if current is None else self.check_ticket(record_from_ticket(frappe._dict(current)))
 				self._gateway.keep_ticket()
 				return outcome
 			except Exception as error:

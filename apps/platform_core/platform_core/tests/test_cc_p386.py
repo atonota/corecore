@@ -181,7 +181,11 @@ def open_cc_p386_trial():
 
 		def get_value(doctype, filters=None, fieldname=None, **kwargs):
 			if doctype == "HD Ticket":
-				return filters if filters in helpdesk.tickets else None
+				row = helpdesk.tickets.get(filters)
+				if isinstance(fieldname, list):
+					trial.before_lock(filters)
+					return row and frappe_runtime._dict({key: getattr(row, key, None) for key in fieldname})
+				return filters if row else None
 			return original_get_value(doctype, filters, fieldname, **kwargs)
 
 		frappe_utils = importlib.import_module("frappe.utils")
@@ -241,6 +245,7 @@ def open_cc_p386_trial():
 		stack.enter_context(
 			patch.dict(frappe_runtime.conf, {"support_sla_escalation_contacts": {SLA_NAME: SUPPORT_LEAD}})
 		)
+		trial.before_lock = lambda _ticket: None
 		trial.frappe_records = frappe_records
 		trial.escalation_roles = roles
 		yield trial
@@ -429,6 +434,27 @@ class TestCcP386SlaEscalation(unittest.TestCase):
 			self.assertEqual((summary["escalated"], summary["failed"]), ([first, broken], []))
 			self.assertEqual([note["document_name"] for note in records.notifications], [first, broken])
 			self.assertEqual(records.error_logs, [])
+
+	def test_cc_p386_d_ticket_answered_during_the_run_is_not_escalated(self):
+		"""The team answers after the run listed the tickets, or while the first attempt is refused."""
+		for refused in (False, True):
+			with self.subTest(first_attempt_refused=refused), open_cc_p386_trial() as trial:
+				first, answered = self.open_overdue_tickets(trial, 2)
+				records = trial.frappe_records
+
+				def answer(name, answered=answered, refused=refused, trial=trial, records=records):
+					ticket = trial.helpdesk_records.tickets[name]
+					if name == answered and ticket.first_responded_on is None:
+						ticket.first_responded_on = trial.clock.now().replace(tzinfo=None)
+						if refused:
+							records.deadlock(QueryDeadlockError)
+
+				trial.before_lock = answer
+				summary = self.run_check(trial)
+
+				self.assertEqual((summary["escalated"], summary["failed"]), ([first], []))
+				self.assertEqual([todo["reference_name"] for todo in records.todos], [first])
+				self.assertEqual([note["document_name"] for note in records.notifications], [first])
 
 	def test_cc_p386_d_unreadable_ticket_or_contact_does_not_stop_the_others(self):
 		for label in ("date", "contact"):
