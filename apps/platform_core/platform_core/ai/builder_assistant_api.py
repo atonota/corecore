@@ -59,7 +59,8 @@ class SiteLedger:
 	"""
 
 	def count(self):
-		frappe.db.commit()  # nosemgrep: read rows that the gateway committed in this request
+		# A new transaction also reads the rows that the gateway committed in this request.
+		access.commit_own_writes()
 		return store.count_usage_logs(frappe.session.user)
 
 

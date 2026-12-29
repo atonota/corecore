@@ -4,15 +4,16 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import frappe
-from frappe import _
 from frappe.mcp.tools import CompactJsonSchema, ToolArguments
 from pydantic import BaseModel
 
 from platform_core.ai import policy, risk
-from platform_core.ai.errors import CONTEXT, ToolDenied
+
+if TYPE_CHECKING:
+	from platform_core.ai.errors import ToolDenied
 
 APP_TOOL_NAME = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 SPECIALIST_KEYS = frozenset(
@@ -512,7 +513,7 @@ def refresh_specialist_switches() -> None:
 	specialists.refresh_switches()
 
 
-def blamed_tool_name(tool: AiTool, denied: ToolDenied) -> str:
+def blamed_tool_name(tool: AiTool, denied: "ToolDenied") -> str:
 	"""Name the tool that caused a denial: the called one, or its declared fallback specialist."""
 	from platform_core.ai import specialists
 
@@ -554,6 +555,10 @@ def get_specialist(specialist_name: str) -> dict | None:
 def set_specialist_enabled(specialist_name: str, enabled: bool) -> dict:
 	"""Open or close a registered specialist on the current company site. Only an administrator may."""
 	frappe.only_for("System Manager")
+	from frappe import _
+
+	from platform_core.ai.errors import CONTEXT
+
 	# Frappe lets a number through where a boolean is declared.
 	if not isinstance(enabled, bool):
 		frappe.throw(_("The tool refused the input.", context=CONTEXT))

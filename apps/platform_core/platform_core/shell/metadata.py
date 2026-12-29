@@ -313,6 +313,18 @@ def user_shown_fieldnames(meta, user: str, *, parenttype: str | None = None) -> 
 	return readable
 
 
+def user_secret_fieldnames(meta, user: str, *, parenttype: str | None = None) -> set[str]:
+	"""Return the `Password` fields that a system user's role may read.
+
+	No metadata shows them, and a website user never learns of them. The AI schema names them
+	as secret, without a value, so the AI does not ask the user for one.
+	"""
+	if not is_system_user(user):
+		return set()
+	permitted = permitted_fields(meta, user, "read", parenttype=parenttype)
+	return {field.fieldname for field in meta.fields if field.fieldtype == "Password"} & permitted
+
+
 def parents_showing_table(child_doctype: str, user: str) -> list[str]:
 	"""Return the DocTypes that show the user a table of `child_doctype`.
 
