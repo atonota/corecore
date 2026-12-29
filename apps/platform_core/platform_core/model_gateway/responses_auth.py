@@ -9,12 +9,21 @@ user's roles stay the same. The hook acts only on POST requests to the Responses
 """
 
 import frappe
-from frappe.auth import validate_api_key_secret
+
+from platform_core.model_gateway.policy import BEARER_KEY_FLAG
 
 ENDPOINT = "/api/method/platform_core.api.model.responses"
 # The client appends this suffix to its base address. Frappe calls the method before the slash.
 PATHS = frozenset({ENDPOINT, ENDPOINT + "/responses"})
-FLAG = "model_responses_bearer"
+FLAG = BEARER_KEY_FLAG
+
+
+def validate_api_key_secret(api_key, api_secret):
+	"""Check the key pair with Frappe's own rule. It names the user or raises AuthenticationError."""
+	# Loaded on use, so modules that import the gateway policy need no full Frappe install.
+	from frappe.auth import validate_api_key_secret as frappe_check
+
+	frappe_check(api_key, api_secret)
 
 
 def is_endpoint(request):

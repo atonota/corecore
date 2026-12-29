@@ -8,7 +8,6 @@ from urllib.parse import urlsplit
 
 import frappe
 
-from platform_core.model_gateway import responses_auth
 from platform_core.privacy.masking import mask_text
 
 MAX_BYTES = 256 * 1024
@@ -25,6 +24,8 @@ SPEECH_LOCALE = re.compile(r"([A-Za-z]{2,3})-([A-Za-z]{2}|[0-9]{3})\Z")
 MAX_PARTS = 16
 BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
 TASKS = frozenset({"completion", "translation"})
+# Set by the Responses key hook after Frappe checked a bearer key pair (CC-P372).
+BEARER_KEY_FLAG = "model_responses_bearer"
 
 
 def _mask_metadata(value):
@@ -229,7 +230,7 @@ def require_session(*, allow_api_key=False, allow_bearer_key=False):
 	if sid and sid != "Guest" and sid == frappe.session.sid and not auth:
 		return
 	schemes = {"token", "basic"}
-	if allow_bearer_key and responses_auth.bearer_key_used():
+	if allow_bearer_key and (getattr(frappe.local, "flags", None) or {}).get(BEARER_KEY_FLAG):
 		schemes = schemes | {"bearer"}
 	if (
 		(allow_api_key or allow_bearer_key)

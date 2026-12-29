@@ -1166,13 +1166,18 @@ components:
             framework:
               value: {exc_type: AuthenticationError}
     ResponsesPermissionError:
-      description: Route role, disabled AI or data policy denial
+      description: Route role, disabled AI or data policy denial. Frappe answers a guest with its own envelope before the endpoint runs.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ResponsesError'
-          example:
-            error: {message: Fixture message., type: permission_error, code: permission_denied, param: null}
+            oneOf:
+              - $ref: '#/components/schemas/ResponsesError'
+              - $ref: '#/components/schemas/Error'
+          examples:
+            gateway:
+              value: {error: {message: Fixture message., type: permission_error, code: permission_denied, param: null}}
+            framework:
+              value: {exc_type: PermissionError}
     ResponsesConflict:
       description: The caller has an open database transaction
       content:
