@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Module layout tests of the reseller commission code (CC-P500).
 
 `commissions.py` was one 1172-line file. Each part must stay within 999 lines, and every public
