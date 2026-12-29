@@ -34,6 +34,16 @@ def english():
 			job.lang_resolved = before
 
 
+@contextlib.contextmanager
+def _next_plain_mail(template):
+	"""Marks the sender. The subject alone could also belong to a mail that a person wrote."""
+	frappe.flags.corecore_plain_mail = template
+	try:
+		yield
+	finally:
+		frappe.flags.pop("corecore_plain_mail", None)
+
+
 class EnglishAccountMail(Document):
 	"""Extends User. The subject is translated before the template runs, so the whole step is switched."""
 
@@ -52,7 +62,7 @@ class EnglishAccountMail(Document):
 		return super().send_login_mail(subject, template, add_args, **options)
 
 	def set_new_password(self, new_password=None):
-		with english():
+		with english(), _next_plain_mail("corecore_password_changed"):
 			return super().set_new_password(new_password)
 
 
@@ -140,6 +150,14 @@ def _wrap(module, name, build):
 	setattr(module, name, wrapped)
 
 
+def _in_product_words(original):
+	def wrapped(*args, **kwargs):
+		with english():
+			return _reword(original(*args, **kwargs))
+
+	return wrapped
+
+
 def _in_english(original):
 	def wrapped(*args, **kwargs):
 		with english():
@@ -166,8 +184,10 @@ def _install_mails():
 	_wrap(frappe, "sendmail", _with_corecore_shell)
 	_wrap(twofactor, "enqueue", _with_named_sendmail)
 	_wrap(user, "notify_admin_access_to_system_manager", _in_english)
-	for name in ("send_token_via_email", "get_email_subject_for_qr_code", "get_email_body_for_qr_code"):
+	for name in ("send_token_via_email", "get_email_body_for_qr_code"):
 		_wrap(twofactor, name, _in_english)
+	for name in ("get_email_subject_for_2fa", "get_email_subject_for_qr_code"):
+		_wrap(twofactor, name, _in_product_words)
 	try:
 		from suite.suite_core.security import notifications
 	except ImportError:
@@ -190,7 +210,9 @@ def _with_named_sendmail(original):
 
 
 def send_queued_mail(**kwargs):
-	return frappe.sendmail(**kwargs)
+	"""Only the reset of an authenticator app queues `sendmail` in `frappe.twofactor`."""
+	with _next_plain_mail("corecore_authenticator_reset"):
+		return frappe.sendmail(**kwargs)
 
 
 SHELL = "templates/emails/auth_email.html"
@@ -203,6 +225,7 @@ SUITE_TEMPLATES = {
 }
 
 
+REWORDED_TEMPLATES = ("login_with_email_link", "administrator_logged_in")
 REWORDED = (
 	(r"Administrator Logged In", "New login to the Administrator account"),
 	(r"Login To (.+)", r"Log in to \1"),
@@ -232,7 +255,8 @@ PERSONAL_DATA = {
 	),
 	"delete_data_confirmation": (
 		f"Confirm the deletion of your {PRODUCT} account",
-		f"We received a request to delete your {PRODUCT} account {{email}}. This removes your data for good.",
+		f"We received a request to delete your {PRODUCT} account {{email}}. This removes your data for good. "
+		"The link expires in 7 days.",
 		"Confirm deletion",
 		"If you didn't request this, don't open the link. Your account stays as it is.",
 	),
@@ -243,8 +267,8 @@ PERSONAL_DATA = {
 		None,
 	),
 	"account_deletion_notification": (
-		f"Your {PRODUCT} account was deleted",
-		"Your account {email} and its data were permanently deleted, as you requested.",
+		f"Your {PRODUCT} account is closed",
+		"We closed your account {email}, as you requested. We're now removing your personal data.",
 		None,
 		None,
 	),
@@ -271,7 +295,7 @@ def _personal_data(kwargs, args):
 
 def _export_notice(args, what, result):
 	new = {**args, "title": f"Your {what} export is ready", "button": "Open export page"}
-	new["description"] = "Open the export page to see the details."
+	new["description"] = "Open the export page to download your file."
 	if result == "Failed":
 		new["title"] = f"We couldn't export your {what}"
 		new["description"] = "Open the export page to see what went wrong, then try again."
@@ -307,14 +331,14 @@ def _with_corecore_shell(original):
 def _corecore_mail(kwargs):
 	"""Returns the mail with the corecore template. Any other mail comes back unchanged."""
 	template, args = kwargs.get("template"), kwargs.get("args") or {}
-	subject = _reword(kwargs.get("subject"))
-	if subject != kwargs.get("subject"):
-		kwargs = {**kwargs, "subject": subject}
+	if template in REWORDED_TEMPLATES:
+		return {**kwargs, "subject": _reword(kwargs.get("subject"))}
 	if template in PERSONAL_DATA:
 		return _personal_data(kwargs, args)
 	if template in SUITE_TEMPLATES:
 		args = {name: _reword(value) for name, value in args.items()}
 		new = {"template": SUITE_TEMPLATES[template], "wrapper": SHELL, "args": args}
+		new["subject"] = _reword(kwargs.get("subject"))
 		if template == "security_notice":
 			new["subject"] = args["heading"]
 		if template == "reset_password":
@@ -330,13 +354,11 @@ def _corecore_mail(kwargs):
 			new["subject"] = f"Your {PRODUCT} verification code"
 			new["args"] = {**args, "title": "Your verification code", "code": code[1]}
 		return {**kwargs, **new}
-	plain = {
-		f"Your {PRODUCT} password was changed": "corecore_password_changed",
-		f"Your {PRODUCT} authenticator app was reset": "corecore_authenticator_reset",
-	}.get(subject)
+	plain = frappe.flags.get("corecore_plain_mail")
 	if plain and not template:
 		rest = {k: v for k, v in kwargs.items() if k not in ("content", "message")}
-		return {**rest, "template": plain, "args": {}, "wrapper": SHELL}
+		subject = _reword(kwargs.get("subject"))
+		return {**rest, "subject": subject, "template": plain, "args": {}, "wrapper": SHELL}
 	return kwargs
 
 

@@ -10,6 +10,10 @@ import unittest
 from unittest import mock
 
 
+class Flags(dict):
+	__setattr__ = dict.__setitem__
+
+
 def fake_frappe(sent: list, logged: list):
 	frappe = types.ModuleType("frappe")
 	frappe.sendmail = lambda **mail: sent.append(mail)
@@ -18,7 +22,7 @@ def fake_frappe(sent: list, logged: list):
 	frappe.utils = types.SimpleNamespace(cint=int)
 	frappe.get_system_settings = lambda name: 900
 	frappe._ = lambda text: text
-	frappe.flags, frappe.local = {}, types.SimpleNamespace(job=None)
+	frappe.flags, frappe.local = Flags(), types.SimpleNamespace(job=None)
 	document, translate = types.ModuleType("frappe.model.document"), types.ModuleType("frappe.translate")
 	jinja = types.ModuleType("frappe.utils.jinja")
 	jinja.get_email_from_template = lambda template, args: ("", "")
@@ -65,8 +69,18 @@ class TestAccountMail(unittest.TestCase):
 		self.assertEqual([mail["template"] for mail in self.sent], ["generic"])
 
 	def test_another_mail_stays_the_same(self):
-		mail = {"subject": "Invoice", "message": "x"}
-		self.assertIs(self.mail._corecore_mail(mail), mail)
+		for subject in ("Invoice", "Security Alert: Your password has been changed.", "Login To the bank"):
+			with self.subTest(subject=subject):
+				mail = {"subject": subject, "message": "Written by a person"}
+				self.assertIs(self.mail._corecore_mail(mail), mail)
+
+	def test_the_password_alert_is_known_by_its_sender(self):
+		alert = {"subject": "Security Alert: Your password has been changed.", "content": "x"}
+		with self.mail._next_plain_mail("corecore_password_changed"):
+			new = self.mail._corecore_mail(alert)
+		self.assertEqual(new["subject"], "Your corecore password was changed")
+		self.assertEqual(new["template"], "corecore_password_changed")
+		self.assertNotIn("content", new)
 
 	def test_the_words_of_the_product_replace_the_other_brand(self):
 		for before, after in (
@@ -75,7 +89,7 @@ class TestAccountMail(unittest.TestCase):
 			("Ayşe invited you to join Acme on Suite", "Ayşe invited you to join Acme on corecore"),
 		):
 			with self.subTest(before=before):
-				self.assertEqual(self.mail._corecore_mail({"subject": before})["subject"], after)
+				self.assertEqual(self.mail._reword(before), after)
 
 	def test_a_personal_data_mail_does_not_name_the_site(self):
 		args = {"user": "ayse@example.test", "user_name": "Ayşe", "link": "/x", "host_name": "site.internal"}
@@ -89,6 +103,10 @@ class TestAccountMail(unittest.TestCase):
 		new = self.mail._corecore_mail({"template": "generic", "args": args})
 		self.assertEqual(new["subject"], "We couldn't export your contacts")
 		self.assertIn("try again", new["args"]["description"])
+
+	def test_an_invitation_names_the_product(self):
+		mail = {"template": "account_invitation", "subject": "You are invited to join Suite", "args": {}}
+		self.assertEqual(self.mail._corecore_mail(mail)["subject"], "You're invited to join corecore")
 
 	def test_the_sign_up_code_is_shown_apart(self):
 		args = {"title": "Your verification code is 482913."}
