@@ -1210,12 +1210,15 @@ Accounting class or account code written when customer credit is applied to an i
 Credit Refund Accounting Class,Kredi İadesi Muhasebe Sınıfı,Press Settings
 Accounting class or account code written when customer credit is refunded from the advance.,Müşteri kredisi avanstan iade edildiğinde yazılan muhasebe sınıfı veya hesap kodu.,Press Settings
 Accounting Movement Kind,Muhasebe Hareket Türü,Balance Transaction
-"Credit movement category: advance_receipt, revenue_transfer or credit_refund.","Kredi hareketi sınıfı: advance_receipt, revenue_transfer veya credit_refund.",Balance Transaction
+Gift Credit Accounting Class,Hediye Kredi Muhasebe Sınıfı,Press Settings
+Accounting class or account code written when the seller gives free credit to a customer.,Satıcı müşteriye ücretsiz kredi verdiğinde yazılan muhasebe sınıfı veya hesap kodu.,Press Settings
+"Credit movement category: advance_receipt, revenue_transfer, credit_refund or gift_credit.","Kredi hareketi sınıfı: advance_receipt, revenue_transfer, credit_refund veya gift_credit.",Balance Transaction
 Accounting Class,Muhasebe Sınıfı,Balance Transaction
 Accounting class or account code read from Press Settings for this credit movement.,Bu kredi hareketi için Press Settings kaydından okunan muhasebe sınıfı veya hesap kodu.,Balance Transaction
 Advance Receipt,Avans Girişi,press_tr
 Revenue Transfer,Gelire Aktarım,press_tr
 Credit Refund,Kredi İadesi,press_tr
+Gift Credit,Hediye Kredi,press_tr
 Refund unused customer credit from the advance balance.,Kullanılmamış müşteri kredisini avans bakiyesinden iade edin.,press_tr.openapi
 "A registered human billing operator with the Press Ops Billing role refunds positive unused credit from one team (CC-P349). Press locks the team, verifies that the requested amount does not exceed the team's unallocated credit balance, creates and submits one negative Adjustment Balance Transaction classified with the credit refund accounting class from Press Settings, deducts the refunded amount from unallocated advances, and records the operator and mandatory reason on the transaction comment.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi bir takımın kullanılmamış pozitif kredisini iade eder (CC-P349). Press takımı kilitler, istenen tutarın takımın tahsis edilmemiş kredi bakiyesini aşmadığını doğrular, Press Settings içindeki kredi iadesi muhasebe sınıfıyla sınıflandırılmış eksi tutarlı bir Adjustment Balance Transaction kaydı oluşturup onaylar, iade tutarını tahsis edilmemiş avanslardan düşer ve görevli ile zorunlu nedeni işlem yorumuna yazar.",press_tr.openapi
 Name of the Press team whose unused credit is refunded.,Kullanılmamış kredisi iade edilen Press takımının adı.,press_tr.openapi
@@ -1228,7 +1231,7 @@ Credit movement category of the refund row.,İade satırının kredi hareketi t�
 Credit refund accounting class read from Press Settings.,Press Settings kaydından okunan kredi iadesi muhasebe sınıfı.,press_tr.openapi
 The requested credit refund exceeds the team's unallocated credit balance.,İstenen kredi iadesi takımın tahsis edilmemiş kredi bakiyesini aşıyor.,press_tr.openapi
 Export customer credit movements with accounting classes on separate rows.,Müşteri kredi hareketlerini muhasebe sınıflarıyla ayrı satırlarda dışa aktarın.,press_tr.openapi
-"A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi onaylanmış müşteri kredi hareketlerini dışa aktarır (CC-P349). Her avans girişi, faturaya gelire aktarım ve kredi iadesi Press Settings kaydından okunan etkin muhasebe sınıfıyla hem yapılandırılmış satırlar hem de formül korumalı CSV metni olarak ayrı satırda verilir. Gerçek muhasebe yazılımına bağlantı kurulmaz.",press_tr.openapi
+"A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, gift credit, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.","Press Ops Billing rolüne sahip kayıtlı bir fatura görevlisi onaylanmış müşteri kredi hareketlerini dışa aktarır (CC-P349). Her avans girişi, hediye kredi, faturaya gelire aktarım ve kredi iadesi Press Settings kaydından okunan etkin muhasebe sınıfıyla hem yapılandırılmış satırlar hem de formül korumalı CSV metni olarak ayrı satırda verilir. Gerçek muhasebe yazılımına bağlantı kurulmaz.",press_tr.openapi
 Optional Press team name filter.,İsteğe bağlı Press takım adı filtresi.,press_tr.openapi
 Optional inclusive start date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde isteğe bağlı kapsayıcı başlangıç tarihi.,press_tr.openapi
 Optional inclusive end date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde isteğe bağlı kapsayıcı bitiş tarihi.,press_tr.openapi
@@ -1438,5 +1441,10 @@ VAT Base in Turkish Lira,Türk Lirası KDV Matrahı,Invoice
 VAT in Turkish Lira,Türk Lirası KDV,Invoice
 "VAT of an invoice in another currency, at the TCMB buying rate.",Dövizli faturanın KDV tutarıdır. TCMB döviz alış kuruyla hesaplanır.,Invoice
 VAT in Credit Movement,Kredi Hareketindeki KDV,Balance Transaction
-VAT part of the credit that paid an invoice. The rest is the net service amount and any gift credit discount.,Faturayı ödeyen kredinin KDV kısmıdır. Kalan tutar hizmetin net bedeli ile varsa hediye kredi indirimidir.,Balance Transaction
-"VAT part of a credit movement that paid an invoice, or 0.00.",Faturayı ödeyen kredi hareketinin KDV kısmıdır. KDV yoksa değer 0.00 olur.,press_tr.openapi
+VAT part of the credit that paid an invoice. It is negative on credit returned from a cancelled invoice.,Faturayı ödeyen kredinin KDV kısmıdır. İptal edilen faturadan dönen kredide eksi yazılır.,Balance Transaction
+Gift Discount in Credit Movement,Kredi Hareketindeki Hediye İndirimi,Balance Transaction
+"Gift credit that lowered the invoice price, with VAT. It is negative on credit returned from a cancelled invoice.",Faturanın fiyatını düşüren KDV dahil hediye kredidir. İptal edilen faturadan dönen kredide eksi yazılır.,Balance Transaction
+The returned credit rows of the cancelled invoice were not found.,İptal edilen faturadan dönen kredi satırları bulunamadı.,press_tr
+"VAT part of a credit movement that paid an invoice, or 0.00. It is negative on credit returned from a cancelled invoice.",Faturayı ödeyen kredi hareketinin KDV kısmıdır. KDV yoksa değer 0.00 olur. İptal edilen faturadan dönen kredide eksi yazılır.,press_tr.openapi
+"Gift credit that lowered the invoice price, with VAT, or 0.00. It is negative on credit returned from a cancelled invoice.",Faturanın fiyatını düşüren KDV dahil hediye kredidir. İndirim yoksa değer 0.00 olur. İptal edilen faturadan dönen kredide eksi yazılır.,press_tr.openapi
+Accounting class configured for credit that the seller gives for free.,Satıcının ücretsiz verdiği kredi için ayarlanan muhasebe sınıfı.,press_tr.openapi

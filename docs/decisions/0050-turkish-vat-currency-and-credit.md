@@ -44,6 +44,16 @@ Kredi faturanın bir kısmını ödeyince de KDV eksik çıkıyordu. Kod KDV'yi 
 - Hizmetin tamamını hediye kredi öderse KDV tam kalır. Yanıt, otomatik yüzde 100 indirim yapılmamasını istiyor.
 - Diğer kredi kaynakları KDV'yi düşürmez.
 
+### Muhasebe dışa aktarımı
+
+- Hediye kredi avans değildir. Dışa aktarım onu `gift_credit` türüyle gösterir.
+- Hesap adı “Press Settings” kaydındaki “Gift Credit Accounting Class” alanından gelir. Alan boşsa “Gift Credit” yazılır.
+- `discount_amount` sütunu faturadaki hediye kredi indirimini KDV dahil gösterir.
+- Fatura iptal edilince iade satırları KDV'yi ve indirimi eksi yazar. Böylece takımın toplamında bu faturanın KDV'si ve indirimi sıfır olur.
+- Press iade satırının `invoice` alanını boş bırakır. Fatura adı satırın açıklamasında yazar.
+- Eski hediye kredi kaydı değişmez. Dışa aktarım türü kredinin kaynağından yeniden okur.
+- Bu düzeltmeden önce iptal edilen faturaların iade satırları değişmez.
+
 ### Önceki faturalar
 
 - Bu karardan önce kesilen fatura değişmez. Ödenmemiş eski fatura da eski tutarıyla kapanır.
@@ -60,12 +70,15 @@ Kredi faturanın bir kısmını ödeyince de KDV eksik çıkıyordu. Kod KDV'yi 
 2. Hizmetin tamamını hediye kredi ödeyince KDV'nin tam hesaplanması.
 3. Vergi günü olarak hizmet döneminin son gününün alınması.
 4. “Referral Bonus” ve “Transferred Credits” kredilerinin ödeme sayılması.
+5. Hediye kredi sınıfının hesap adı.
+6. İptalde dönen kredinin yeni giriş sayılması. Satın alınmış kredi avans, hediye kredi hediye görünür.
+7. Hediye kredi indirim değil ödeme olduğunda kaydın nasıl tutulacağı. Dışa aktarım bu payı ayrı göstermez.
+8. Görevlinin geri aldığı hediye kredinin sınıfı. Dışa aktarım bunu kredi iadesi olarak gösterir.
 
 ## Kapsam dışı
 
 - Dövizli fatura için e-Fatura gönderimi yoktur. Gönderim yalnız TL faturada çalışır.
-- Muhasebe dışa aktarımı hediye krediyi hâlâ avans girişi olarak gösterir. Bu ayrım ayrı bir iştir.
-- İptal edilen faturanın kredisi geri gelir. Dışa aktarım bu iadede KDV kısmını göstermez.
+- Bu düzeltmeden önce yazılan kredi hareketinde indirim payı yoktur. Dışa aktarım orada 0.00 yazar.
 - TL fiyat yalnız Site Plan kaydında vardır. Press öteki planlarda dolar sayısını TL olarak yazar. Bu hata daha önce de vardı.
 - Kod kuru faturayı keserken indirir. Merkez Bankası yavaş yanıt verirse fatura kesimi bekler.
 - Geçmişte KDV'siz kesilen faturalar taranmadı. Koddan bu bilgi çıkmaz.

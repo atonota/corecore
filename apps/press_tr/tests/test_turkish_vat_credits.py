@@ -6,8 +6,8 @@ belongs to the service. The invoice therefore works out VAT before any credit is
 the credit pays the total with VAT. The invoice currency never removes the VAT.
 
 ``LedgerInvoice`` copies the Press v0.154.1 steps that take part
-(``press/press/doctype/invoice/invoice.py``: ``finalize_invoice``, ``calculate_amount_due`` and
-``apply_credit_balance``). Set ``PRESS_SOURCE`` to a Press checkout to run the same cases with the
+(``press/press/doctype/invoice/invoice.py``: ``finalize_invoice``, ``calculate_amount_due``,
+``apply_credit_balance`` and ``on_cancel``). Set ``PRESS_SOURCE`` to a Press checkout to run the same cases with the
 methods of the real file. All teams, amounts and names are made up.
 
 Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_turkish_vat_credits.py' -v
@@ -29,7 +29,13 @@ from test_cc_p208 import InvoiceVatCase, PressInvoice, flt
 
 BALANCE = "Balance Transaction"
 TEAM = "team-tr-cc-p208"
-PRESS_METHODS = ("finalize_invoice", "calculate_values", "calculate_amount_due", "apply_credit_balance")
+PRESS_METHODS = (
+	"finalize_invoice",
+	"calculate_values",
+	"calculate_amount_due",
+	"apply_credit_balance",
+	"on_cancel",
+)
 
 
 class Ledger:
@@ -37,14 +43,20 @@ class Ledger:
 
 	def __init__(self):
 		self.rows = {}
+		self.after_add = {}
 
-	def add(self, amount, source="Prepaid Credits"):
+	def add(self, amount, source="Prepaid Credits", **values):
 		name = f"bt-{len(self.rows) + 1}"
 		self.rows[name] = {
+			"name": name,
+			"team": TEAM,
+			"docstatus": 1,
 			"type": "Adjustment",
 			"source": source,
 			"amount": amount,
 			"unallocated_amount": amount,
+			**values,
+			**self.after_add,
 		}
 		return name
 
@@ -53,8 +65,8 @@ class Ledger:
 
 	def open_rows(self):
 		return [
-			SimpleNamespace(name=name, **row)
-			for name, row in self.rows.items()
+			SimpleNamespace(**row)
+			for row in self.rows.values()
 			if row["type"] == "Adjustment" and row["unallocated_amount"] > 0
 		]
 
@@ -64,10 +76,27 @@ class Ledger:
 
 	def apply(self, invoice, amount):
 		name = f"bt-{len(self.rows) + 1}"
-		self.rows[name] = {"type": "Applied To Invoice", "invoice": invoice, "amount": amount, "source": None}
+		self.rows[name] = {
+			"name": name,
+			"team": TEAM,
+			"docstatus": 1,
+			"type": "Applied To Invoice",
+			"invoice": invoice,
+			"amount": amount,
+			"source": None,
+		}
 
 	def movements(self, invoice):
 		return [row for row in self.rows.values() if row.get("invoice") == invoice]
+
+	def reversals(self, invoice):
+		text = f"Reversed on cancel of Invoice {invoice}"
+		return [row for row in self.rows.values() if row.get("description") == text]
+
+	def query(self, filters):
+		return [
+			row for row in self.rows.values() if all(row.get(field) == filters[field] for field in filters)
+		]
 
 
 class LedgerInvoice(PressInvoice):
@@ -122,6 +151,12 @@ class LedgerInvoice(PressInvoice):
 		self.applied_credits = sum(row.amount for row in self.credit_allocations)
 		self.calculate_values()
 
+	def on_cancel(self):
+		for row in self.credit_allocations:
+			self._store.ledger.add(
+				row.amount, row.source, description=f"Reversed on cancel of Invoice {self.name}"
+			)
+
 
 class CreditVatCase(InvoiceVatCase):
 	def setUp(self):
@@ -142,10 +177,25 @@ class CreditVatCase(InvoiceVatCase):
 				return names[-1] if names else None
 			return plain_get_value(doctype, name, *args, **kwargs)
 
+		plain_get_all = sys.modules["frappe"].get_all
+
+		def get_all(doctype, filters=None, fields=None, **kwargs):
+			if doctype == BALANCE:
+				rows = self.fake.ledger.query(filters)
+				# Frappe lists the newest record first when the caller asks for no order.
+				if not str(kwargs.get("order_by")).startswith("creation asc"):
+					rows.reverse()
+				return [SimpleNamespace(**{field: row.get(field) for field in fields}) for row in rows]
+			return plain_get_all(doctype, filters=filters, fields=fields, **kwargs)
+
+		sys.modules["frappe"].get_all = get_all
 		database.get_value = get_value
-		database.set_value = lambda doctype, name, field, amount: self.fake.ledger.rows[name].update(
-			{field: amount}
-		)
+
+		def set_value(doctype, name, field, amount=None):
+			values = field if isinstance(field, dict) else {field: amount}
+			self.fake.ledger.rows[name].update(values)
+
+		database.set_value = set_value
 		self.invoice_class = type("Invoice", (*self.invoice_class.__bases__[:-1], self.press_class()), {})
 
 	def press_class(self):
@@ -287,6 +337,117 @@ class GiftCreditTest(CreditVatCase):
 		self.assert_amounts(invoice, base=1000.0, vat=200.0, due=0, status="Paid")
 
 
+class CreditMovementPartsTest(CreditVatCase):
+	"""The accounting export reads the VAT part and the discount part of each credit movement."""
+
+	def paid_invoice(self, *credits, amount="1000.00"):
+		for credit in credits:
+			self.fake.ledger.add(*credit)
+		invoice = self.credit_invoice(amount)
+		invoice.finalize_invoice()
+		return invoice
+
+	def parts(self, rows):
+		return [(row["amount"], row.get("ptr_vat_amount"), row.get("ptr_discount_amount")) for row in rows]
+
+	def assert_cancel_clears_the_parts(self, invoice):
+		rows = self.fake.ledger.movements(invoice.name) + self.fake.ledger.reversals(invoice.name)
+		for field in ("amount", "ptr_vat_amount", "ptr_discount_amount"):
+			with self.subTest(field=field):
+				self.assertEqual(flt(sum(row[field] for row in rows), 2), 0)
+
+	def test_a_movement_shows_the_gift_discount_apart_from_the_vat(self):
+		invoice = self.paid_invoice((120.0, "Free Credits"), (500.0,))
+		self.fake.ledger.add(580.0)
+		invoice.finalize_invoice()
+		movements = self.fake.ledger.movements(invoice.name)
+		self.assertEqual(self.parts(movements), [(-620.0, 83.33, 120.0), (-580.0, 96.67, 0)])
+
+	def test_gift_credit_that_only_pays_is_not_a_discount(self):
+		invoice = self.paid_invoice((5000.0, "Discount"))
+		self.assertEqual(self.parts(self.fake.ledger.movements(invoice.name)), [(-1200.0, 200.0, 0)])
+
+	def test_cancel_takes_back_the_vat_of_purchased_credit(self):
+		invoice = self.paid_invoice((1200.0,))
+		invoice.on_cancel()
+		self.assertEqual(self.parts(self.fake.ledger.reversals(invoice.name)), [(1200.0, -200.0, 0)])
+		self.assert_cancel_clears_the_parts(invoice)
+
+	def test_cancel_takes_back_the_discount_from_the_gift_row_only(self):
+		invoice = self.paid_invoice((120.0, "Free Credits"), (1080.0,))
+		invoice.on_cancel()
+		self.assertEqual(
+			self.parts(self.fake.ledger.reversals(invoice.name)), [(120.0, 0, -120.0), (1080.0, -180.0, 0)]
+		)
+		self.assert_cancel_clears_the_parts(invoice)
+
+	def test_cancel_shares_the_vat_without_a_rounding_rest(self):
+		invoice = self.paid_invoice((0.07,), (33.34,), (0.05, "Referral Bonus"), (333.33,))
+		self.fake.ledger.add(2000.0)
+		invoice.finalize_invoice()
+		invoice.on_cancel()
+		self.assertEqual(len(self.fake.ledger.reversals(invoice.name)), 5)
+		self.assert_cancel_clears_the_parts(invoice)
+
+	def test_cancel_treats_gift_credit_given_after_issue_as_a_payment(self):
+		invoice = self.paid_invoice((120.0, "Free Credits"))
+		self.fake.ledger.add(60.0, "Free Credits")
+		self.fake.ledger.add(1020.0)
+		invoice.finalize_invoice()
+		invoice.on_cancel()
+		self.assertEqual(
+			self.parts(self.fake.ledger.reversals(invoice.name)),
+			[(120.0, 0, -120.0), (60.0, -10.0, 0), (1020.0, -170.0, 0)],
+		)
+		self.assert_cancel_clears_the_parts(invoice)
+
+	def test_cancel_of_a_service_paid_only_with_gift_credit(self):
+		invoice = self.paid_invoice((1200.0, "Free Credits"))
+		invoice.on_cancel()
+		self.assertEqual(self.parts(self.fake.ledger.reversals(invoice.name)), [(1200.0, -200.0, 0)])
+
+	def test_cancel_of_an_invoice_without_recorded_parts_writes_nothing(self):
+		self.fake.ledger.add(1200.0)
+		invoice = self.credit_invoice(status="Unpaid", vat_base=0, vat_rate=0, vat_amount=0)
+		invoice.finalize_invoice()
+		invoice.on_cancel()
+		self.assertEqual(self.parts(self.fake.ledger.reversals(invoice.name)), [(1000.0, None, None)])
+
+	def test_cancel_does_not_take_back_a_discount_that_was_never_recorded(self):
+		# The movement was written before the discount field existed.
+		invoice = self.paid_invoice((120.0, "Free Credits"), (1080.0,))
+		del self.fake.ledger.movements(invoice.name)[0]["ptr_discount_amount"]
+		invoice.on_cancel()
+		self.assertEqual(
+			self.parts(self.fake.ledger.reversals(invoice.name)), [(120.0, 0, 0), (1080.0, -180.0, 0)]
+		)
+
+	def test_cancel_finds_gift_rows_between_purchased_rows(self):
+		invoice = self.paid_invoice((108.0,), (60.0, "Discount"), (432.0,), (60.0, "Free Credits"), (540.0,))
+		invoice.on_cancel()
+		self.assertEqual(
+			self.parts(self.fake.ledger.reversals(invoice.name)),
+			[(108.0, -18.0, 0), (60.0, 0, -60.0), (432.0, -72.0, 0), (60.0, 0, -60.0), (540.0, -90.0, 0)],
+		)
+		self.assert_cancel_clears_the_parts(invoice)
+
+	def test_cancel_stops_when_a_returned_row_is_not_the_expected_one(self):
+		for field, changed in (("amount", 119.0), ("source", "Prepaid Credits")):
+			with self.subTest(field=field):
+				self.fake.ledger = Ledger()
+				invoice = self.paid_invoice((120.0, "Free Credits"), (1080.0,))
+				self.fake.ledger.after_add = {field: changed}
+				with self.assertRaisesRegex(Rejected, "credit rows"):
+					invoice.on_cancel()
+
+	def test_cancel_stops_when_the_returned_credit_is_not_found(self):
+		invoice = self.paid_invoice((1200.0,))
+		plain_add = self.fake.ledger.add
+		self.fake.ledger.add = lambda amount, source=None, **_values: plain_add(amount, source)
+		with self.assertRaisesRegex(Rejected, "credit rows"):
+			invoice.on_cancel()
+
+
 class CurrencyTest(CreditVatCase):
 	def test_currency_does_not_remove_vat(self):
 		for mode in ("Card", "Prepaid Credits"):
@@ -349,7 +510,7 @@ class AbroadTest(CreditVatCase):
 
 
 @unittest.skipUnless(os.getenv("PRESS_SOURCE"), "PRESS_SOURCE does not name a Press checkout")
-class RealPressStepsTest(PurchasedCreditTest, GiftCreditTest, IssuedBeforeTest):
+class RealPressStepsTest(PurchasedCreditTest, GiftCreditTest, CreditMovementPartsTest, IssuedBeforeTest):
 	"""Run the same cases with the methods of the real Press file."""
 
 	def press_class(self):
@@ -372,7 +533,15 @@ class RealPressStepsTest(PurchasedCreditTest, GiftCreditTest, IssuedBeforeTest):
 				document.append = lambda _table, row: ledger().allocate(name, row["amount"])
 				return document
 			document = SimpleNamespace(submit=lambda: None)
-			document.insert = lambda: (ledger().apply(values["invoice"], values["amount"]), document)[1]
+
+			def insert():
+				if values["type"] == "Adjustment":
+					ledger().add(values["amount"], values["source"], description=values["description"])
+				else:
+					ledger().apply(values["invoice"], values["amount"])
+				return document
+
+			document.insert = insert
 			return document
 
 		frappe = SimpleNamespace(
@@ -396,6 +565,7 @@ class RealPressStepsTest(PurchasedCreditTest, GiftCreditTest, IssuedBeforeTest):
 				"ensure_next_invoice_exists",
 				"calculate_discounts",
 				"add_comment",
+				"publish_partner_onboarding_mrr_update",
 			)
 		}
 		fields = {"stripe_invoice_id": None, "razorpay_payment_id": None, "amount_paid": 0}

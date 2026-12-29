@@ -3198,7 +3198,7 @@ paths:
     post:
       operationId: exportCreditAccounting
       summary: Export customer credit movements with accounting classes on separate rows.
-      description: A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.
+      description: A registered human billing operator with the Press Ops Billing role exports submitted customer credit movements (CC-P349). Each advance receipt, gift credit, revenue transfer to an invoice, and credit refund is emitted on its own separate row with the active accounting class read from Press Settings, both as structured rows and as formula-safe CSV text. No external accounting software connection is made.
       security:
         - billingOperatorSession: []
       requestBody:
@@ -3250,7 +3250,7 @@ paths:
                       classes:
                         type: object
                         additionalProperties: false
-                        required: [advance_receipt, revenue_transfer, credit_refund]
+                        required: [advance_receipt, revenue_transfer, credit_refund, gift_credit]
                         description: Active accounting class names read from Press Settings.
                         properties:
                           advance_receipt:
@@ -3262,6 +3262,9 @@ paths:
                           credit_refund:
                             type: string
                             description: Accounting class configured for credit refund rows.
+                          gift_credit:
+                            type: string
+                            description: Accounting class configured for credit that the seller gives for free.
                       columns:
                         type: array
                         description: Ordered column names of the CSV credit accounting export.
@@ -3273,7 +3276,7 @@ paths:
                         items:
                           type: object
                           additionalProperties: false
-                          required: [transaction, recorded_on, team, movement_kind, accounting_class, amount, signed_amount, currency, invoice, source, description, vat_amount]
+                          required: [transaction, recorded_on, team, movement_kind, accounting_class, amount, signed_amount, currency, invoice, source, description, vat_amount, discount_amount]
                           properties:
                             transaction:
                               type: string
@@ -3286,7 +3289,7 @@ paths:
                               description: Press team of the credit movement.
                             movement_kind:
                               type: string
-                              enum: [advance_receipt, revenue_transfer, credit_refund]
+                              enum: [advance_receipt, revenue_transfer, credit_refund, gift_credit]
                               description: Credit movement category of the exported row.
                             accounting_class:
                               type: string
@@ -3314,8 +3317,12 @@ paths:
                               description: Description recorded on the Balance Transaction.
                             vat_amount:
                               type: string
-                              pattern: '^[0-9]{1,12}[.][0-9]{2}$'
-                              description: VAT part of a credit movement that paid an invoice, or 0.00.
+                              pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                              description: VAT part of a credit movement that paid an invoice, or 0.00. It is negative on credit returned from a cancelled invoice.
+                            discount_amount:
+                              type: string
+                              pattern: '^-?[0-9]{1,12}[.][0-9]{2}$'
+                              description: Gift credit that lowered the invoice price, with VAT, or 0.00. It is negative on credit returned from a cancelled invoice.
                       csv:
                         type: string
                         description: Formula-safe CSV export containing the header and one row per credit movement.

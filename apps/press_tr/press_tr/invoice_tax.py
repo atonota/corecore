@@ -30,15 +30,13 @@ from the credit balance stays for these countries. Other countries get no VAT he
 import frappe
 from frappe import _
 
+from press_tr.credit_sources import GIFT_CREDIT_SOURCES
 from press_tr.pricing import CURRENCY, TURKEY_COUNTRY_NAMES
 from press_tr.vat_rules import CrossBorderVat, TEAM_VAT_NUMBER, TEAM_VAT_NUMBER_VALID, cross_border_vat
 
 SETTINGS = "Press Settings"
 RATE_FIELD = "vat_percentage"
 CREDIT_DOCTYPE = "Balance Transaction"
-# Credit that the seller gives for free. Other sources, for example "Transferred Credits" and
-# "Referral Bonus", may stand for a payment. They do not lower the VAT.
-GIFT_CREDIT_SOURCES = ("Free Credits", "Discount")
 # Press writes off a smaller rest (``Invoice.calculate_amount_due``).
 WRITE_OFF_LIMIT = 0.1
 
@@ -143,10 +141,11 @@ class InvoiceVat:
 		super().apply_credit_balance()
 		if (self.applied_credits or 0) == credit_before:
 			return
-		self._record_credit_vat(credit_before)
+		self._record_credit_parts(credit_before)
 
-	def _record_credit_vat(self, credit_before: float):
-		"""Write the VAT part of the new credit movement for the accounting export."""
+	def _record_credit_parts(self, credit_before: float):
+		"""Write the VAT and discount parts of the new credit movement for the accounting export."""
+		flt = frappe.utils.flt
 		taxed_before = max(credit_before - self.gift_discount, 0)
 		taxed_after = max(self.applied_credits - self.gift_discount, 0)
 		part = vat_inside(taxed_after, self.vat_rate) - vat_inside(taxed_before, self.vat_rate)
@@ -156,7 +155,62 @@ class InvoiceVat:
 			"name",
 			order_by="creation desc",
 		)
-		frappe.db.set_value(CREDIT_DOCTYPE, movement, "ptr_vat_amount", frappe.utils.flt(part, 2))
+		discount = self.applied_credits - credit_before - (taxed_after - taxed_before)
+		frappe.db.set_value(
+			CREDIT_DOCTYPE,
+			movement,
+			{"ptr_vat_amount": flt(part, 2), "ptr_discount_amount": flt(discount, 2)},
+		)
+
+	def on_cancel(self):
+		super().on_cancel()
+		self._return_credit_parts()
+
+	def _return_credit_parts(self):
+		"""Take back the recorded VAT and discount on the credit rows that Press just returned."""
+		flt = frappe.utils.flt
+		# list-limit: the credit movements of one invoice, one for each payment from the balance.
+		movements = frappe.get_all(
+			CREDIT_DOCTYPE,
+			filters={"invoice": self.name, "type": "Applied To Invoice", "docstatus": 1},
+			fields=["ptr_vat_amount", "ptr_discount_amount"],
+		)
+		vat = flt(sum(row.ptr_vat_amount or 0 for row in movements), 2)
+		has_discount = any(row.ptr_discount_amount for row in movements)
+		if not vat and not has_discount:
+			return
+		# Press writes one row for each allocation, in the same order. Only the text names the invoice.
+		# list-limit: the returned credit rows of one cancelled invoice.
+		returned = frappe.get_all(
+			CREDIT_DOCTYPE,
+			filters={
+				"team": self.team,
+				"type": "Adjustment",
+				"docstatus": 1,
+				"description": f"Reversed on cancel of Invoice {self.name}",
+			},
+			fields=["name", "amount", "source"],
+			order_by="creation asc, name asc",
+		)
+		expected = [(flt(row.amount, 2), row.source or "") for row in self.credit_allocations]
+		if [(flt(row.amount, 2), row.source or "") for row in returned] != expected:
+			frappe.throw(_("The returned credit rows of the cancelled invoice were not found.", context="press_tr"))
+		gift_left = self.gift_discount or 0
+		taxed_total = sum(row.amount for row in self.credit_allocations) - gift_left
+		taxed = vat_returned = 0
+		for allocation, row in zip(self.credit_allocations, returned, strict=True):
+			# Gift credit used at issue comes first and was a discount. Later gift credit was a payment.
+			gift = min(allocation.amount, gift_left) if allocation.source in GIFT_CREDIT_SOURCES else 0
+			gift_left = flt(gift_left - gift, 2)
+			taxed += allocation.amount - gift
+			# The running total keeps the rounding rest out of the sum.
+			vat_so_far = flt(vat * taxed / taxed_total, 2) if taxed_total else 0
+			parts = {
+				"ptr_vat_amount": flt(vat_returned - vat_so_far, 2),
+				"ptr_discount_amount": -gift if has_discount else 0,
+			}
+			vat_returned = vat_so_far
+			frappe.db.set_value(CREDIT_DOCTYPE, row.name, parts)
 
 	def add_vat(self, rate: float):
 		self.vat_rate = rate

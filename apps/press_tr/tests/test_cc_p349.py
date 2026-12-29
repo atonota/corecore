@@ -478,6 +478,103 @@ class CreditAccountingTests(unittest.TestCase):
 		fields = [field["fieldname"] for field in credit_accounting.BALANCE_TRANSACTION_CUSTOM_FIELDS]
 		self.assertIn("ptr_vat_amount", fields)
 
+	def test_gift_credit_is_not_exported_as_an_advance(self):
+		site = FakeCreditAccountingSite()
+		_framework, credit_accounting, ops_endpoint = self.load_modules(site)
+		kinds = {
+			"Free Credits": "gift_credit",
+			"Discount": "gift_credit",
+			"Prepaid Credits": "advance_receipt",
+			"Transferred Credits": "advance_receipt",
+			"Referral Bonus": "advance_receipt",
+		}
+		for source in kinds:
+			ops_endpoint.allocate_credit(team="team-alpha", amount="120.00", source=source, reason="Sample")
+
+		stored = site.records[BALANCE_TRANSACTION_DOCTYPE].values()
+		self.assertEqual({row["source"]: row["ptr_accounting_kind"] for row in stored}, kinds)
+		exported = ops_endpoint.export_credit_accounting(team="team-alpha")
+		self.assertEqual({row["source"]: row["movement_kind"] for row in exported["rows"]}, kinds)
+		self.assertEqual(exported["rows"][0]["accounting_class"], "Gift Credit")
+		kind_field = next(
+			field
+			for field in credit_accounting.BALANCE_TRANSACTION_CUSTOM_FIELDS
+			if field["fieldname"] == "ptr_accounting_kind"
+		)
+		self.assertIn("gift_credit", kind_field["options"].split("\n"))
+
+	def test_gift_credit_class_is_read_from_press_settings(self):
+		site = FakeCreditAccountingSite()
+		_framework, credit_accounting, ops_endpoint = self.load_modules(site)
+		settings = FakeDocument(site, {"doctype": PRESS_SETTINGS_DOCTYPE, "ptr_gift_credit_class": " Sample 1 "})
+		site.run_doc_event(settings, "validate")
+		self.assertEqual(settings.ptr_gift_credit_class, "Sample 1")
+		site.set_single_values(PRESS_SETTINGS_DOCTYPE, {"ptr_gift_credit_class": "Sample 1"})
+		ops_endpoint.allocate_credit(
+			team="team-alpha", amount="120.00", source="Free Credits", reason="Sample"
+		)
+		exported = ops_endpoint.export_credit_accounting(team="team-alpha")
+		self.assertEqual(exported["rows"][0]["accounting_class"], "Sample 1")
+		self.assertEqual(exported["classes"]["gift_credit"], "Sample 1")
+		fields = [field["fieldname"] for field in credit_accounting.SETTINGS_CUSTOM_FIELDS]
+		self.assertIn("ptr_gift_credit_class", fields)
+
+	def test_an_earlier_gift_row_is_exported_as_a_gift_and_its_record_stays(self):
+		site = FakeCreditAccountingSite()
+		_framework, _accounting, ops_endpoint = self.load_modules(site)
+		reply = ops_endpoint.allocate_credit(
+			team="team-alpha", amount="120.00", source="Free Credits", reason="Sample"
+		)
+		record = site.records[BALANCE_TRANSACTION_DOCTYPE][reply["name"]]
+		record.update(ptr_accounting_kind="advance_receipt", ptr_accounting_class="Advance Receipt")
+		before = copy.deepcopy(record)
+
+		exported = ops_endpoint.export_credit_accounting(team="team-alpha")
+
+		self.assertEqual(exported["rows"][0]["movement_kind"], "gift_credit")
+		self.assertEqual(exported["rows"][0]["accounting_class"], "Gift Credit")
+		self.assertEqual(record, before)
+
+	def test_discount_and_cancelled_vat_are_exported(self):
+		site = FakeCreditAccountingSite()
+		_framework, credit_accounting, ops_endpoint = self.load_modules(site)
+		ops_endpoint.allocate_credit(
+			team="team-alpha", amount="120.00", source="Free Credits", reason="Sample"
+		)
+		ops_endpoint.allocate_credit(
+			team="team-alpha", amount="1080.00", source="Prepaid Credits", reason="Sample"
+		)
+		movement = site.apply_credit_to_invoice(
+			team_name="team-alpha", invoice_name="INV-GIFT", invoice_total=Decimal("1200.00")
+		)
+		# press_tr.invoice_tax writes these values when credit pays the invoice and when it is cancelled.
+		records = site.records[BALANCE_TRANSACTION_DOCTYPE]
+		records[movement].update(ptr_vat_amount=180.0, ptr_discount_amount=120.0)
+		for source, amount, vat, discount in (
+			("Free Credits", "120.00", 0, -120.0),
+			("Prepaid Credits", "1080.00", -180.0, 0),
+		):
+			reply = ops_endpoint.allocate_credit(
+				team="team-alpha", amount=amount, source=source, reason="Sample return"
+			)
+			records[reply["name"]].update(ptr_vat_amount=vat, ptr_discount_amount=discount)
+
+		exported = ops_endpoint.export_credit_accounting(team="team-alpha")
+
+		expected = [
+			("gift_credit", "0.00", "0.00"),
+			("advance_receipt", "0.00", "0.00"),
+			("revenue_transfer", "180.00", "120.00"),
+			("gift_credit", "0.00", "-120.00"),
+			("advance_receipt", "-180.00", "0.00"),
+		]
+		for rows in (exported["rows"], self.parse_csv_rows(exported["csv"])):
+			self.assertEqual(
+				[(row["movement_kind"], row["vat_amount"], row["discount_amount"]) for row in rows], expected
+			)
+		fields = [field["fieldname"] for field in credit_accounting.BALANCE_TRANSACTION_CUSTOM_FIELDS]
+		self.assertIn("ptr_discount_amount", fields)
+
 	def test_cc_p349_c_credit_refund_deducts_from_advance_and_writes_refund_row(self):
 		"""CC-P349-C: credit is refunded -> credit refund class and separate export row written."""
 		site = FakeCreditAccountingSite()
@@ -611,6 +708,7 @@ class CreditAccountingTests(unittest.TestCase):
 				"advance_receipt": "340.01 Received Advances",
 				"revenue_transfer": "600.01 Subscription Revenue",
 				"credit_refund": "340.02 Advance Refunds",
+				"gift_credit": "Gift Credit",
 			},
 		)
 		self.assertEqual(
