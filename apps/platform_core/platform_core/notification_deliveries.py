@@ -15,9 +15,8 @@ means it did not leave. `Unknown` means the channel gave no answer.
 The retention rule `notification_delivery` sets `expires_on`. The list hides an expired record and
 Frappe's own Log Settings clean-up removes it. This app adds no scheduled job.
 
-Only Administrator, a "System Manager" or a "Tenant Admin" reads the list. A company record shows
-only to an administrator of that company: their "Company" user permissions and default company.
-A record without a company belongs to the whole site.
+Only Administrator, a "System Manager" or a "Tenant Admin" reads the list. A company record shows only
+to an administrator of that company. A record without a company belongs to the whole site.
 """
 
 from __future__ import annotations
@@ -35,7 +34,7 @@ CHANNELS = (IN_APP, EMAIL, WEB_PUSH, SMS)
 REASON_NO_ANSWER = "CHANNEL_NO_ANSWER"
 MANAGER_ROLES = frozenset({"System Manager", "Tenant Admin"})
 DEFAULT_PAGE_LENGTH, MAX_PAGE_LENGTH, MAX_NAME = 20, 100, 140
-TIME_COLUMNS = ("sent_at", "status_at", "expires_on")
+TIME_COLUMNS = ("sent_at", "expires_on")
 COLUMNS = ("name", "event_key", "delivery_id", "channel", "recipient", "company", "status", "reason_code", *TIME_COLUMNS)
 
 
@@ -101,7 +100,7 @@ class NotificationDeliveryLog:
 		now = self._clock()
 		name = self._store.find(delivery_id, channel)
 		if name is not None:
-			self._store.update(name, {"status": status, "reason_code": reason_code, "status_at": now})
+			self._store.update(name, {"status": status, "reason_code": reason_code})
 			return name
 		rule = self._retention.rule(RETENTION_RECORD_TYPE)
 		expires_on = now.date() + datetime.timedelta(days=rule["days"])
@@ -109,7 +108,7 @@ class NotificationDeliveryLog:
 			dict(
 				event_key=event_key, delivery_id=delivery_id, channel=channel, recipient=recipient,
 				company=(company or "").strip(), status=status, reason_code=reason_code, sent_at=now,
-				status_at=now, expires_on=expires_on, legal_basis=rule["legal_basis"],
+				expires_on=expires_on, legal_basis=rule["legal_basis"],
 			)
 		)  # fmt: skip
 
@@ -121,10 +120,7 @@ class NotificationDeliveryLog:
 		if name is None:
 			return False
 		status = DELIVERED if delivered else FAILED
-		self._store.update(
-			name,
-			{"status": status, "reason_code": None if delivered else reason_code, "status_at": self._clock()},
-		)
+		self._store.update(name, {"status": status, "reason_code": None if delivered else reason_code})
 		return True
 
 

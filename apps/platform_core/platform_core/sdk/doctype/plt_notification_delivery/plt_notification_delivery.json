@@ -13,7 +13,6 @@
   "status",
   "reason_code",
   "sent_at",
-  "status_at",
   "expires_on",
   "legal_basis"
  ],
@@ -78,13 +77,6 @@
    "fieldname": "sent_at",
    "fieldtype": "Datetime",
    "label": "Sent At",
-   "read_only": 1
-  },
-  {
-   "description": "Time of the last status change.",
-   "fieldname": "status_at",
-   "fieldtype": "Datetime",
-   "label": "Status At",
    "read_only": 1
   },
   {

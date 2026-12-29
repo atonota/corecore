@@ -2389,7 +2389,6 @@ Failed,Başarısız,PLT Notification Delivery
 Unknown,Bilinmiyor,PLT Notification Delivery
 Reason Code,Neden Kodu,PLT Notification Delivery
 Sent At,Gönderim Zamanı,PLT Notification Delivery
-Status At,Durum Zamanı,PLT Notification Delivery
 Expires On,Son Saklama Günü,PLT Notification Delivery
 Legal Basis,Hukuki Dayanak,PLT Notification Delivery
 Only a company administrator can read notification deliveries.,Bildirim teslimlerini yalnız şirket yöneticisi okuyabilir.,platform_core.notification

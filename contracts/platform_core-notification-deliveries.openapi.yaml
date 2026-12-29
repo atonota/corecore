@@ -2,7 +2,6 @@ openapi: 3.1.0
 info:
   title: platform_core notification delivery results
   version: 0.1.0
-  summary: The result of each notification on each channel (CC-P433).
   description: |
     Every channel (`in_app`, `email`, `web_push`, `sms`) of a notification writes one
     `PLT Notification Delivery` record with the event key, the delivery id, the recipient, the
@@ -82,5 +81,4 @@ components:
         status: {type: string, enum: [Delivered, Sent, Failed, Unknown], description: Delivery status.}
         reason_code: {type: [string, "null"], description: Code of the failure or of the missing answer.}
         sent_at: {type: string, description: "Time of the delivery try, such as 2026-12-28 09:30:00."}
-        status_at: {type: [string, "null"], description: Time of the last status change.}
         expires_on: {type: string, format: date, description: Last day of the record by the retention rule.}
