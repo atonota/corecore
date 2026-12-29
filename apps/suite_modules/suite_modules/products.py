@@ -76,7 +76,7 @@ def product_of(path: str, methods: Iterable[object] = ()) -> str | None:
 
 
 def is_suite_sign_in(path: str, methods: Iterable[object] = ()) -> bool:
-	"""True for Suite's own sign-in and second factor. With the gate on, idp pass owns both."""
+	"""True for Suite's own sign-in and second factor. With the gate on, the central sign-in owns both."""
 	names = [name for name in methods if isinstance(name, str)]
 	names += [path[len(prefix) :] for prefix in METHOD_PREFIXES if path.startswith(prefix)]
 	if path.rstrip("/") in SIGN_IN_READS or any(name.endswith(".security_status_get") for name in names):
