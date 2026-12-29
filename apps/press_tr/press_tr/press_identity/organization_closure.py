@@ -9,7 +9,7 @@ open organization keep their sessions for that organization. One closure record 
 """
 
 import json
-from datetime import timedelta
+from press_tr.press_identity.closure_periods import deletion_date
 
 import frappe
 from frappe import _
@@ -175,18 +175,18 @@ class OrganizationClosure:
 				)
 			return self.summary(team, existing.name, revoked, kept, repeated=True)
 		closed_at = self.clock()
-		field = "custom_ptr_closure_retention_days"
-		days = frappe.db.get_single_value("Press Settings", field)
-		if not days:
-			days = frappe.get_meta("Press Settings").get_field(field).default
-		if int(days) <= 0:
-			frappe.throw(_("Set a positive closure retention period.", context="press_tr"))
+		# Two Press Settings periods set the deletion date (CC-P760). The withdrawal period
+		# comes first. The customer may withdraw the closure and download the data in it.
+		# The live data is deleted when it ends. The backup erasure period starts on that day.
+		# Backups are deleted when it ends, unless a legal hold keeps them.
+		# Each period must be positive. An empty setting uses the field default.
+		# See press_tr.press_identity.closure_periods.
 		# list-limit: only sites owned by this team at closure.
 		sites = frappe.get_all("Site", filters={"team": team, "status": ["!=", "Archived"]}, pluck="name")
 		values = {
 			"organization_id": organization_id,
 			"closed_at": closed_at,
-			"delete_on": closed_at.date() + timedelta(days=int(days)),
+			"delete_on": deletion_date(closed_at),
 			"pending_backups": json.dumps(dict.fromkeys(sites)),
 			"revoked_session_count": revoked,
 			"kept_member_count": kept,

@@ -581,8 +581,14 @@ Legal Hold,Yasal Koruma,PTR Organization Closure
 Keep the data beyond the deletion date for legal reasons.,Yasal nedenlerle verileri silme gününden sonra da saklayın.,PTR Organization Closure
 Pending Backups,Bekleyen Yedekler,PTR Organization Closure
 Sites awaiting offsite backup verification.,Bu sitelerin dış depodaki yedekleri doğrulama bekliyor.,PTR Organization Closure
-Organization Closure Retention (Days),Kurum Kapandıktan Sonra Saklama Süresi (Gün),Press Settings
-Set a positive closure retention period.,Kapanış için sıfırdan büyük bir saklama süresi girin.,press_tr
+Closure Withdrawal Period (Days),Kapanıştan Vazgeçme Süresi (Gün),Press Settings
+Days after an organization closes in which the customer may withdraw the closure and download its data. Sites are not deleted in this period.,Kurum kapandıktan sonra müşterinin kapanıştan vazgeçebileceği ve verisini indirebileceği gün sayısı. Bu sürede siteler silinmez.,Press Settings
+Backup Erasure Period (Days),Yedek Silme Süresi (Gün),Press Settings
+Days after the live data is deleted by which the backups of a closed organization are deleted.,Canlı veri silindikten sonra kapanan kurumun yedeklerinin en geç silineceği gün sayısı.,Press Settings
+Enable Real Tenant Erasure,Gerçek Kiracı Silmeyi Aç,Press Settings
+"Off: closed tenants are never erased, only a dry run is possible. Keep it off until the new contract text with the 180 day backup period is published.","Kapalıyken kapanan kiracı silinmez, yalnız kuru deneme yapılır. 180 günlük yedek süresini yazan yeni sözleşme metni yayına girene kadar bu ayarı kapalı tutun.",Press Settings
+Set a positive closure period.,Kapanış için sıfırdan büyük bir süre girin.,press_tr
+Real tenant erasure is turned off in Press Settings. Nothing was erased.,Press ayarlarında gerçek kiracı silme kapalıdır. Hiçbir şey silinmedi.,press_tr
 Team,Takım,PTR Organization Closure
 Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organization Closure
 Organization ID,Kurum Kimliği,PTR Organization Closure
@@ -928,7 +934,7 @@ Name of the PTR Organization Closure record to erase.,Silinecek “PTR Organizat
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Silme sonucu. Hiçbir şey silinmediyse `erased` yanlış olur ve neden yazılır.,press_tr.openapi
 Name of the signed PTR Tenant Erasure record.,İmzalı “PTR Tenant Erasure” kaydının adı.,press_tr.openapi
 Why nothing was deleted.,Hiçbir şeyin silinmeme nedeni.,press_tr.openapi
-The caller is not a System Manager.,Çağıran kişi Sistem Yöneticisi değildir.,press_tr.openapi
+"The caller is not a System Manager, or real tenant erasure is turned off in Press Settings. Nothing is erased.",Çağıran kişi Sistem Yöneticisi değildir ya da Press ayarlarında gerçek kiracı silme kapalıdır. Hiçbir şey silinmez.,press_tr.openapi
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Kapanış adı eksiktir, kapanış yoktur, Keycloak yönetici servis hesabı girilmemiştir ya da Keycloak bir isteği reddetmiştir.",press_tr.openapi
 Your card payment did not go through,Kartınızdan ödeme alınamadı,press_tr
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,{1} numaralı fatura için kayıtlı kartınızdan {0} TL alamadık. Ödemeyi yeniden deneyeceğiz. Ödemeyi fatura sayfasından da yapabilirsiniz.,press_tr

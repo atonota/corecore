@@ -4,15 +4,40 @@
   "custom_fields": [
     {
       "doctype": "Custom Field",
-      "name": "Press Settings-custom_ptr_closure_retention_days",
+      "name": "Press Settings-custom_ptr_closure_withdrawal_days",
       "dt": "Press Settings",
-      "fieldname": "custom_ptr_closure_retention_days",
+      "fieldname": "custom_ptr_closure_withdrawal_days",
       "fieldtype": "Int",
-      "label": "Organization Closure Retention (Days)",
+      "label": "Closure Withdrawal Period (Days)",
       "insert_after": "trial_sites_count",
-      "default": "30",
+      "default": "32",
+      "description": "Days after an organization closes in which the customer may withdraw the closure and download its data. Sites are not deleted in this period.",
       "non_negative": 1,
       "reqd": 1
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Press Settings-custom_ptr_backup_erasure_days",
+      "dt": "Press Settings",
+      "fieldname": "custom_ptr_backup_erasure_days",
+      "fieldtype": "Int",
+      "label": "Backup Erasure Period (Days)",
+      "insert_after": "custom_ptr_closure_withdrawal_days",
+      "default": "180",
+      "description": "Days after the live data is deleted by which the backups of a closed organization are deleted.",
+      "non_negative": 1,
+      "reqd": 1
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Press Settings-custom_ptr_real_erasure_enabled",
+      "dt": "Press Settings",
+      "fieldname": "custom_ptr_real_erasure_enabled",
+      "fieldtype": "Check",
+      "label": "Enable Real Tenant Erasure",
+      "insert_after": "custom_ptr_backup_erasure_days",
+      "default": "0",
+      "description": "Off: closed tenants are never erased, only a dry run is possible. Keep it off until the new contract text with the 180 day backup period is published."
     }
   ],
   "property_setters": [],

@@ -4,7 +4,8 @@
 An organization closure (CC-30) stops access. The archive step (CC-P224) backs up and archives the
 tenant's sites and writes ``delete_on`` and ``legal_hold`` on the ``PTR Organization Closure``
 record. This module runs the last step. An operator starts it by hand for one closure through
-``press_tr.api.tenant_erasure.erase_closed_tenant``. No scheduled job runs it.
+``press_tr.api.tenant_erasure.erase_closed_tenant``. No scheduled job runs it. The endpoint refuses
+every request while the real erasure setting in Press Settings is off.
 
 The erasure runs only when all of these are true:
 
@@ -40,6 +41,8 @@ CONFIRMATION_DOCTYPE = "PTR Tenant Erasure"
 OPERATOR_ROLE = "System Manager"
 ARCHIVED = "Archived"
 PAGE_SIZE = 500
+# Off by default. While it is off no tenant is erased, by hand or otherwise (CC-P760).
+REAL_ERASURE_SETTING = "custom_ptr_real_erasure_enabled"
 # Site configuration keys that name the tenant's Keycloak clients (see the tenant site compose file).
 CLIENT_KEYS = ("keycloak_client_id", "keycloak_service_client_id")
 TENANT_CLIENT = re.compile(r"site-[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -66,6 +69,10 @@ def as_date(stored) -> date | None:
 	if isinstance(stored, str) and stored:
 		return date.fromisoformat(stored[:10])
 	return None
+
+
+def real_erasure_enabled() -> bool:
+	return bool(frappe.db.get_single_value("Press Settings", REAL_ERASURE_SETTING))
 
 
 def canonical(payload: dict) -> bytes:
