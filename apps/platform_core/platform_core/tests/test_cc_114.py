@@ -425,7 +425,7 @@ class FakeMeta:
 	def get_field(self, fieldname: str) -> FakeField | None:
 		return next((entry for entry in self.fields if entry.fieldname == fieldname), None)
 
-	def get_permitted_fieldnames(self, parenttype=None, permission_type: str = "read") -> list[str]:
+	def get_permitted_fieldnames(self, parenttype=None, permission_type: str = "read", **_options) -> list[str]:
 		allowed_levels = self._readable_levels if permission_type == "read" else self._writable_levels
 		return [
 			entry.fieldname
@@ -434,7 +434,7 @@ class FakeMeta:
 			and (entry.permlevel or 0) in allowed_levels
 		]
 
-	def get_permlevel_access(self, permission_type: str = "read") -> list[int]:
+	def get_permlevel_access(self, permission_type: str = "read", **_options) -> list[int]:
 		return sorted(self._readable_levels if permission_type == "read" else self._writable_levels)
 
 	def get_table_fields(self) -> list[FakeField]:
@@ -658,6 +658,8 @@ class CC114Sandbox:
 			patch.object(frappe_mod, "get_hooks", lambda *_a, **_k: [], create=True),
 			patch.object(frappe_mod, "get_request_header", lambda *_a, **_k: None, create=True),
 			patch.object(frappe_mod, "clear_messages", lambda: None, create=True),
+			# The sandbox member is a desk user. The shell metadata reads the user type (CC-P718).
+			patch("platform_core.shell.metadata.is_system_user", lambda *_a, **_k: True),
 			patch.object(frappe_mod, "log_error", record_error, create=True),
 			patch.object(frappe_mod, "logger", make_logger, create=True),
 			patch.object(ai_store, "insert_log", insert_log, create=True),

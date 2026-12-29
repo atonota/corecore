@@ -21,6 +21,7 @@ from platform_core.shell.list_search_metrics import (
 	has_list_search_filter,
 	observe_document_list_response,
 )
+from platform_core.shell.metadata import user_shown_fieldnames
 from platform_core.shell.page_preview import (
 	DEFAULT_PREVIEW_SECONDS,
 	MAX_PREVIEW_SECONDS,
@@ -215,4 +216,5 @@ __all__ = [
 	"round_cash_amount",
 	"search_text_matches",
 	"show_instant",
+	"user_shown_fieldnames",
 ]
