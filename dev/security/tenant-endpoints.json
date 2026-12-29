@@ -2338,6 +2338,15 @@
       "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
     },
     {
+      "route": "/api/method/platform_core.api.notification_deliveries.list_notification_deliveries",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P433 (contracts/platform_core-notification-deliveries.openapi.yaml). Only the two manager roles read; rows are narrowed to the caller's companies. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.list_audit_records",
       "methods": [
         "GET"

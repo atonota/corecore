@@ -51,6 +51,7 @@ SECRET_FIELDS = {"notification_token", "session_key"}
 
 EXPECTED = [
     {"doctype": "PLT Discovery State", "filter_by": "user"},
+    {"doctype": "PLT Notification Delivery", "filter_by": "recipient"},
     {
         "doctype": "PLT AI Action Log",
         "filter_by": "user",

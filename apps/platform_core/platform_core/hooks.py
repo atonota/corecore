@@ -257,6 +257,8 @@ ai_write_closed_doctypes = [
 	"PLT Parental Consent",
 	# CC-P329: a country review is opened only by the purchase check in country_check.
 	"PLT Country Review",
+	# CC-P433: delivery results are written only by the notification channels.
+	"PLT Notification Delivery",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -264,6 +266,7 @@ ai_write_closed_doctypes = [
 # G-70: a saved list view keeps the label, search text and filter value the user typed.
 user_data_fields = [
 	{"doctype": "PLT Discovery State", "filter_by": "user"},
+	{"doctype": "PLT Notification Delivery", "filter_by": "recipient"},  # CC-P433
 	{
 		"doctype": "PLT AI Action Log",
 		"filter_by": "user",
@@ -490,6 +493,8 @@ website_user_allowed_methods = [
 	# CC-P228: the panel's audit records and their CSV export. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_audit_records",
 	"platform_core.api.access.export_audit_records",
+	# CC-P433: notification delivery results. The endpoint refuses everyone but the two manager roles.
+	"platform_core.api.notification_deliveries.list_notification_deliveries",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
@@ -542,6 +547,9 @@ clear_cache = [
 	"platform_core.shell.cache.clear_cache",
 	"platform_core.subscription.subscription_update_hook",
 ]
+
+# CC-P433: Frappe's Log Settings clean-up removes expired delivery results. This app adds no scheduled job.
+default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).

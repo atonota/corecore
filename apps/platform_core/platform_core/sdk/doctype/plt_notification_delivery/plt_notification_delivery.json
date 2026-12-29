@@ -1,0 +1,124 @@
+{
+ "actions": [],
+ "creation": "2026-12-28 12:00:00.000000",
+ "description": "Result of one channel of one notification (CC-P433). The record never keeps the text of the notification.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_key",
+  "delivery_id",
+  "channel",
+  "recipient",
+  "company",
+  "status",
+  "reason_code",
+  "sent_at",
+  "status_at",
+  "expires_on",
+  "legal_basis"
+ ],
+ "fields": [
+  {
+   "description": "Key of the notification event. Every channel of one notification has the same key.",
+   "fieldname": "event_key",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Event Key",
+   "read_only": 1
+  },
+  {
+   "description": "Fixed id of the notification for one recipient, such as the Message-Id of the email.",
+   "fieldname": "delivery_id",
+   "fieldtype": "Data",
+   "label": "Delivery ID",
+   "read_only": 1
+  },
+  {
+   "description": "Channel that carried the notification.",
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Channel",
+   "options": "in_app\nemail\nweb_push\nsms",
+   "read_only": 1
+  },
+  {
+   "description": "User who should receive the notification.",
+   "fieldname": "recipient",
+   "fieldtype": "Link",
+   "label": "Recipient",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Company of the notification. Only an administrator of this company reads the record. Empty means the whole site.",
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "label": "Company",
+   "read_only": 1
+  },
+  {
+   "description": "Delivered: the message reached the recipient. Sent: the provider accepted it and no delivery receipt came. Failed: it did not leave. Unknown: the channel gave no answer.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Delivered\nSent\nFailed\nUnknown",
+   "read_only": 1
+  },
+  {
+   "description": "Code of the failure or of the missing answer, such as SMS_SENDER_NAME_MISSING.",
+   "fieldname": "reason_code",
+   "fieldtype": "Data",
+   "label": "Reason Code",
+   "read_only": 1
+  },
+  {
+   "description": "Time of the delivery try.",
+   "fieldname": "sent_at",
+   "fieldtype": "Datetime",
+   "label": "Sent At",
+   "read_only": 1
+  },
+  {
+   "description": "Time of the last status change.",
+   "fieldname": "status_at",
+   "fieldtype": "Datetime",
+   "label": "Status At",
+   "read_only": 1
+  },
+  {
+   "description": "Last day of the record. The retention rule notification_delivery of the tenant's country sets it.",
+   "fieldname": "expires_on",
+   "fieldtype": "Date",
+   "label": "Expires On",
+   "read_only": 1
+  },
+  {
+   "description": "Code of the legal basis of the retention period, such as KVKK-7.",
+   "fieldname": "legal_basis",
+   "fieldtype": "Data",
+   "label": "Legal Basis",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-28 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Notification Delivery",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

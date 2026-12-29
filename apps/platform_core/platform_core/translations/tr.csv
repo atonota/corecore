@@ -2441,3 +2441,21 @@ You cannot create pages.,Sayfa oluşturamazsınız.,platform_core.ai
 The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
 You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
 You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
+PLT Notification Delivery,Bildirim Teslimi,
+Event Key,Olay Anahtarı,PLT Notification Delivery
+Delivery ID,Teslim Kimliği,PLT Notification Delivery
+Channel,Kanal,PLT Notification Delivery
+Recipient,Alıcı,PLT Notification Delivery
+Company,Şirket,PLT Notification Delivery
+Status,Durum,PLT Notification Delivery
+Delivered,Ulaştı,PLT Notification Delivery
+Sent,Gönderildi,PLT Notification Delivery
+Failed,Başarısız,PLT Notification Delivery
+Unknown,Bilinmiyor,PLT Notification Delivery
+Reason Code,Neden Kodu,PLT Notification Delivery
+Sent At,Gönderim Zamanı,PLT Notification Delivery
+Status At,Durum Zamanı,PLT Notification Delivery
+Expires On,Son Saklama Günü,PLT Notification Delivery
+Legal Basis,Hukuki Dayanak,PLT Notification Delivery
+Only a company administrator can read notification deliveries.,Bildirim teslimlerini yalnız şirket yöneticisi okuyabilir.,platform_core.notification
+The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
