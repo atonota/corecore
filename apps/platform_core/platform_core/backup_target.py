@@ -19,6 +19,11 @@ object store, and reports its region through `region`. `copy_backup_files` is th
 the target. It refuses a target outside `data_region` before the target is reached, and it builds
 every key under the site name, so a backend never chooses a path outside the organization.
 
+TEN-12: `fetch_backup_files` is the only way to read a backup back from the target before a restore.
+It takes only keys under the site's own name, so one company can never restore the backup of another
+company over its records. A System Manager of the site may call it. The file goes into the site's own
+`private/backups` folder and never replaces a file there.
+
 Frappe writes the backup files under the site's own `private/backups` folder. This module does not
 make backups and runs no scheduled job. The caller hands it the files to copy.
 """
@@ -26,6 +31,7 @@ make backups and runs no scheduled job. The caller hands it the files to copy.
 from __future__ import annotations
 
 import os
+import tempfile
 
 import frappe
 from frappe import _
@@ -35,6 +41,7 @@ from platform_core.file_storage import tenant_name
 
 SETTING = "backup_target"
 HOOK = "backup_target_backends"
+RESTORE_ROLE = "System Manager"
 
 
 class BackupTargetUnavailableError(frappe.ValidationError):
@@ -67,6 +74,10 @@ class BackupTarget:
 
 	def put(self, key: str, path: str) -> None:
 		"""Copy the file at `path` to the target under `key`."""
+		raise NotImplementedError
+
+	def get(self, key: str, path: str) -> None:
+		"""Copy the object under `key` to the new file at `path`."""
 		raise NotImplementedError
 
 
@@ -103,12 +114,16 @@ def selected_target() -> BackupTarget:
 	return target
 
 
+def _backups_folder() -> str:
+	return os.path.realpath(frappe.get_site_path("private", "backups"))
+
+
 def copy_backup_files(paths: list[str]) -> list[str]:
 	"""Copy backup files of this site to its backup target. Returns the keys that were written.
 
 	Only files in the site's own `private/backups` folder are sent.
 	"""
-	folder = os.path.realpath(frappe.get_site_path("private", "backups"))
+	folder = _backups_folder()
 	files = []
 	for path in paths:
 		real = os.path.realpath(path)
@@ -122,3 +137,33 @@ def copy_backup_files(paths: list[str]) -> list[str]:
 		target.put(key, real)
 		keys.append(key)
 	return keys
+
+
+def fetch_backup_files(keys: list[str]) -> list[str]:
+	"""Copy backups of this site from its backup target into its backup folder for a restore (TEN-12).
+
+	Every key must be one that `copy_backup_files` wrote for this site. A key of another site is
+	refused before the target is reached. The files get their names only after every transfer ended, so
+	a broken transfer leaves nothing behind and can run again. Returns the paths of the new files.
+	"""
+	frappe.only_for(RESTORE_ROLE)
+	tenant = tenant_name()
+	folder = _backups_folder()
+	paths = {}
+	for key in keys:
+		owner, separator, name = key.partition("/") if isinstance(key, str) else ("", "", "")
+		if owner != tenant or not separator or name in ("", ".", "..") or os.path.basename(name) != name:
+			frappe.throw(_("Only backups of this site can be restored."), exc=frappe.PermissionError)
+		paths[key] = os.path.join(folder, name)
+	if any(os.path.lexists(path) for path in paths.values()):
+		frappe.throw(_("A backup file with this name is already on this site."), exc=frappe.ValidationError)
+	target = selected_target()
+	with tempfile.TemporaryDirectory(prefix=".fetch-", dir=folder) as incoming:
+		received = {}
+		for key, path in paths.items():
+			received[path] = os.path.join(incoming, os.path.basename(path))
+			target.get(key, received[path])
+		for path, incoming_path in received.items():
+			# A link fails when the name exists. A file that came during the transfer is never replaced.
+			os.link(incoming_path, path)
+	return list(paths.values())

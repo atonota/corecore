@@ -406,10 +406,21 @@ class SiteCustomizationSource:
 		editable_keys = tuple(key for key in (*FIELD_KEYS, "length") if key not in ("dt", "fieldname"))
 		if custom_name:
 			doc = frappe.get_doc("Custom Field", custom_name)
+			desired = {key: field_row.get(key) for key in editable_keys}
+			current_spec = {
+				"fieldtype": doc.get("fieldtype"),
+				"options": doc.get("options"),
+				"length": cint(doc.get("length")),
+			}
+			if is_compatible_fieldtype_change(field_row, current_spec) and not is_compatible_fieldtype_change(
+				current_spec, field_row
+			):
+				for widened_key in ("fieldtype", "options", "length"):
+					desired[widened_key] = doc.get(widened_key)
 			changed = cint(doc.get("is_system_generated")) != 0
 			for key in editable_keys:
 				current_attr = doc.get(key)
-				target_attr = field_row.get(key)
+				target_attr = desired.get(key)
 				if current_attr in (None, "", 0) and target_attr in (None, "", 0):
 					continue
 				if current_attr != target_attr:
@@ -417,7 +428,7 @@ class SiteCustomizationSource:
 					break
 			if not changed:
 				return False
-			doc.update({key: field_row.get(key) for key in editable_keys})
+			doc.update(desired)
 			doc.is_system_generated = 0
 			doc.save()
 			frappe.clear_cache(doctype=doctype)

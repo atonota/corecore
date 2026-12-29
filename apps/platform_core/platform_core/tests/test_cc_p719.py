@@ -652,6 +652,8 @@ class TrialTenantSite:
 			store.pop(name, None)
 
 	def _store_for(self, doctype: str) -> dict[str, dict]:
+		if doctype == "DocType":
+			return self.doctypes
 		if doctype == "Custom Field":
 			return self.custom_fields
 		if doctype == "Property Setter":
@@ -911,10 +913,17 @@ class TestTenantCustomizationAppUpgrade(unittest.TestCase):
 			self.assertFalse(meta_b.has_field(CUSTOM_FIELD_NAME))
 			self.assertEqual(meta_b.get_field("reference").label, "Default Synced Reference")
 			self.assertEqual(access_api.export_tenant_customizations(DOCTYPE)["fields"], [])
-			self.assertEqual(
-				self.site_b.records["ORD-B-001"],
-				{"name": "ORD-B-001", "title": "Second Tenant Order", "reference": "PO-200"},
-			)
+			self.assertEqual(self.site_b.records["ORD-B-001"], {"name": "ORD-B-001", "title": "Second Tenant Order", "reference": "PO-200"})
+
+		self.bench.write_release(
+			"1.1.5",
+			fields=[_docfield("title", "Data", label="Title", reqd=1), _docfield("reference", "Data", label="External Reference"), _docfield("priority", "Select", label="Priority", options="Normal\nHigh")],
+			synced_custom_fields=[{"dt": DOCTYPE, "fieldname": CUSTOM_FIELD_NAME, "fieldtype": "Small Text", "label": "Synced Delivery Note"}],
+		)
+		self.assertEqual(StagedSiteUpgrade(self.provider, "custom01-115", "1.1.5", [SITE_A]).run_next_group()["status"], GROUP_DONE)
+		with self.site_a.enter(TENANT_ADMIN_USER):
+			self.assertEqual(frappe.get_meta(DOCTYPE).get_field(CUSTOM_FIELD_NAME).fieldtype, "Small Text")
+			self.assertEqual(frappe.get_meta(DOCTYPE).get_field(CUSTOM_FIELD_NAME).label, "Gate Delivery Note")
 
 		self.bench.write_release(
 			"1.2.0",
@@ -948,11 +957,7 @@ class TestTenantCustomizationAppUpgrade(unittest.TestCase):
 
 		self.bench.write_release(
 			"2.0.0",
-			fields=[
-				_docfield("title", "Data", label="Title", reqd=1),
-				_docfield("reference", "Data", label="Reference"),
-				_docfield(CUSTOM_FIELD_NAME, "Int", label="Delivery Slot Number"),
-			],
+			fields=[_docfield("title", "Data", label="Title", reqd=1), _docfield("reference", "Data", label="Reference"), _docfield(CUSTOM_FIELD_NAME, "Int", label="Delivery Slot Number")],
 		)
 		with self.site_a.enter(ADMIN_USER):
 			report = tenant_customizations.upgrade_report()
@@ -964,27 +969,14 @@ class TestTenantCustomizationAppUpgrade(unittest.TestCase):
 		self.assertEqual(self.site_a.snapshot_state(), site_a_before)
 		self.assertEqual(self.site_a.records["ORD-A-001"]["custom_delivery_note"], "Gate 3 before noon")
 
-		rollout = StagedSiteUpgrade(self.provider, "custom01-200", "2.0.0", [SITE_B, SITE_A], group_size=2)
-		outcome = rollout.run_next_group()
-		self.assertEqual(outcome["status"], GROUP_FAILED)
-		self.assertEqual(outcome["reason"], REASON_INCOMPATIBLE)
-		self.assertEqual(outcome["failed_sites"], [SITE_A])
-		self.assertEqual(outcome["upgraded"], [])
+		outcome = StagedSiteUpgrade(self.provider, "custom01-200", "2.0.0", [SITE_B, SITE_A], group_size=2).run_next_group()
+		self.assertEqual((outcome["status"], outcome["reason"], outcome["failed_sites"], outcome["upgraded"]), (GROUP_FAILED, REASON_INCOMPATIBLE, [SITE_A], []))
 		self.assertEqual(self.site_a.snapshot_state(), site_a_before)
 		self.assertEqual(self.site_b.snapshot_state(), site_b_before)
 
-		self.bench.write_release(
-			"2.1.0",
-			fields=[
-				_docfield("title", "Data", label="Title", reqd=1),
-				_docfield("reference", "Int", label="Numeric Reference"),
-			],
-		)
-		second_outcome = StagedSiteUpgrade(
-			self.provider, "custom01-210", "2.1.0", [SITE_A, SITE_B], group_size=2
-		).run_next_group()
-		self.assertEqual(second_outcome["status"], GROUP_FAILED)
-		self.assertEqual(second_outcome["failed_sites"], [SITE_A])
+		self.bench.write_release("2.1.0", fields=[_docfield("title", "Data", label="Title", reqd=1), _docfield("reference", "Int", label="Numeric Reference")])
+		second_outcome = StagedSiteUpgrade(self.provider, "custom01-210", "2.1.0", [SITE_A, SITE_B], group_size=2).run_next_group()
+		self.assertEqual((second_outcome["status"], second_outcome["failed_sites"]), (GROUP_FAILED, [SITE_A]))
 		self.assertEqual(self.site_a.snapshot_state(), site_a_before)
 		self.assertEqual(self.site_b.snapshot_state(), site_b_before)
 
