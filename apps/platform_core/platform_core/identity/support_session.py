@@ -62,6 +62,14 @@ REDEEM_METHOD = "press_tr.api.support.redeem_tenant_session"
 CHECK_METHOD = "press_tr.api.support.check_tenant_session"
 DOCINFO_METHOD = "frappe.desk.form.load.get_docinfo"
 DOCINFO_PATH = f"/api/method/{DOCINFO_METHOD}"
+# CC-P361: the tenant administrator's own approval opens the masked access audit report in a “view” session.
+# No site setting opens it. The names match `access/audit_records.py`.
+AUDIT_REPORT_TARGET = ("Access Audit Report", "kvkk")
+AUDIT_REPORT_METHOD = "platform_core.api.access.list_operator_audit_records"
+AUDIT_REPORT_PATH = f"/api/method/{AUDIT_REPORT_METHOD}"
+AUDIT_REPORT_FIELDS = frozenset(
+	{"record_type", "from_date", "to_date", "reference_doctype", "start", "page_length", "cmd"}
+)
 ADMINISTRATOR_ROLES = frozenset({"Administrator", "System Manager", "Tenant Admin"})
 TIMEOUT_SECONDS = 3
 MAX_RESPONSE_BYTES = 16 * 1024
@@ -336,6 +344,27 @@ def _moment_from_epoch(epoch_seconds: float) -> datetime:
 	return datetime.fromtimestamp(epoch_seconds)
 
 
+def _is_audit_report_approved() -> bool:
+	"""True while the tenant administrator lets this site's support user read the access audit report."""
+	from platform_core.identity import api
+
+	doctype, record_name = AUDIT_REPORT_TARGET
+	return api.support_access_service().allows_record(
+		doctype=doctype, record_name=record_name, user=frappe.conf.get(SUPPORT_USER_KEY)
+	)
+
+
+def _is_audit_report_query(form_fields: object) -> bool:
+	"""True when the query holds only the report's own filters and names no other method."""
+	if not form_fields:
+		return True
+	return (
+		isinstance(form_fields, dict)
+		and set(form_fields) <= AUDIT_REPORT_FIELDS
+		and form_fields.get("cmd", AUDIT_REPORT_METHOD) == AUDIT_REPORT_METHOD
+	)
+
+
 class TenantSupportScopeGuard:
 	"""Enforces the active single support scope (`view` or `follow`) on every tenant HTTP request."""
 
@@ -350,7 +379,13 @@ class TenantSupportScopeGuard:
 	) -> tuple[tuple[str, str], ...]:
 		if not isinstance(access_scope, str) or access_scope not in ENABLED_SUPPORT_SCOPES:
 			deny()
-		return _approved_targets(consent, access_scope=access_scope, required=required)
+		report_approved = access_scope == SCOPE_VIEW and _is_audit_report_approved()
+		targets = _approved_targets(
+			consent, access_scope=access_scope, required=required and not report_approved
+		)
+		if report_approved and AUDIT_REPORT_TARGET not in targets:
+			return (*targets, AUDIT_REPORT_TARGET)
+		return targets
 
 	def verify_request(
 		self, *, consent: str, access_scope: str, scopes: tuple[str, ...] = ()
@@ -362,13 +397,17 @@ class TenantSupportScopeGuard:
 		# The consented impersonation switch keeps its own user consent and Press check (CC-P231).
 		if IMPERSONATE_SCOPE in scopes and _is_impersonate_request(request, active):
 			return
-		targets = _approved_targets(consent, access_scope=access_scope)
 		if not request or getattr(request, "method", None) != "GET":
 			deny()
 		request_path = getattr(request, "path", None)
 		if not isinstance(request_path, str) or not request_path:
 			deny()
 		form_fields = getattr(active, "form_dict", None)
+		if access_scope == SCOPE_VIEW and request_path == AUDIT_REPORT_PATH:
+			if not _is_audit_report_query(form_fields) or not _is_audit_report_approved():
+				deny()
+			return
+		targets = _approved_targets(consent, access_scope=access_scope)
 
 		if access_scope == SCOPE_VIEW:
 			allowed_view_paths = {
