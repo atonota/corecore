@@ -2417,3 +2417,5 @@ Task {0} was stopped because the result of an earlier action is unknown. A perso
 "The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",
 The result count must be between 1 and {0}.,Sonuç sayısı 1 ile {0} arasında olmalıdır.,platform_core.api.articles
 The search text must be at most {0} characters.,Arama metni en çok {0} karakter olmalıdır.,platform_core.api.articles
+Manifest version {0} is not supported. Supported versions: {1}.,{0} liste sürümü desteklenmiyor. Desteklenen sürümler: {1}.,
+Unsupported manifest version,Desteklenmeyen liste sürümü,

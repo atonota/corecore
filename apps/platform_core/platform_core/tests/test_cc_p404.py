@@ -3,9 +3,14 @@
 
 The tests call the HTTP entry point `get_manifest`. A fake module "demo_screens" with one screen is
 installed on a trial site. Its public folder is a temporary directory, so the server reads a real file.
+
+CC-P464: old and versioned declarations stay compatible for a client without a version and a client
+that asks for manifest version 1. The request goes through `frappe.call`, so its fields are filtered
+the way an HTTP request is filtered.
 """
 
 import hashlib
+import frappe
 import tempfile
 from inspect import unwrap
 from pathlib import Path
@@ -13,6 +18,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from platform_core.api.app_modules import get_manifest
+from platform_core.shell.manifest_version import UnsupportedManifestVersion
 
 APP = "demo_screens"
 SCRIPT = b"export default function overview() { return 'Overview'; }\n"
@@ -49,7 +55,7 @@ class ManifestCase(TestCase):
 	def _app_path(self, app, *parts):
 		return str(self.roots[app].joinpath(*parts))
 
-	def manifest(self, screens, roles=("demo_screens.read",), installed=(APP,), closed=()):
+	def manifest(self, screens, roles=("demo_screens.read",), installed=(APP,), closed=(), request=None):
 		with (
 			patch("platform_core.api.app_modules.require_session"),
 			patch("platform_core.api.app_modules.app_tool_references", return_value={}),
@@ -64,7 +70,7 @@ class ManifestCase(TestCase):
 			patch("platform_core.shell.app_modules.frappe.get_roles", return_value=list(roles)),
 			patch("platform_core.shell.app_modules.closed_modules", return_value=set(closed)),
 		):
-			return unwrap(get_manifest)()
+			return frappe.call(unwrap(get_manifest), **(request or {}))
 
 	def app(self, manifest) -> dict:
 		return next(entry for entry in manifest["apps"] if entry["name"] == APP)
@@ -164,3 +170,60 @@ class TestOldDeclarationAndClosedModule(ManifestCase):
 		manifest = self.manifest([_screen()], installed=(APP, "frappe"), closed=(APP,))
 		self.assertEqual([entry["name"] for entry in manifest["apps"]], ["frappe"])
 		self.assertEqual(manifest["closed_apps"], [{"name": APP, "reason": "closed_by_site"}])
+
+
+LEGACY = {"id": "legacy", "title": "Legacy", "internal": "dropped"}
+LEGACY_FIELDS = {"id": "legacy", "title": "Legacy"}
+VERSIONED_FIELDS = {
+	"id": "overview",
+	"title": "Overview",
+	"route": "/panel/demo-screens/overview",
+	"file": f"/assets/{APP}/screens/overview.js",
+	"version": "1.2.0",
+	"sha256": DIGEST,
+	"permission": "demo_screens.read",
+}
+
+
+class TestManifestCompatibility(ManifestCase):
+	"""CC-P464: one compatibility table for old and versioned declarations (CC-P463 included)."""
+
+	def test_cc_p464_a_old_client_gets_the_same_fields(self):
+		"""CC-P464-A: a client without a version and a version 1 client read the same v1 fields."""
+		clients = {"versionless": {}, "v1 text": {"version": "1"}, "v1 number": {"version": 1}}
+		declarations = {
+			"old id and title": ([LEGACY], [LEGACY_FIELDS]),
+			"versioned": ([_screen()], [VERSIONED_FIELDS]),
+			"unknown optional field": ([_screen(preview_image="/assets/demo_screens/a.png")], [VERSIONED_FIELDS]),
+			"old and versioned": ([LEGACY, _screen()], [LEGACY_FIELDS, VERSIONED_FIELDS]),
+		}
+		for client, request in clients.items():
+			for name, (screens, expected) in declarations.items():
+				with self.subTest(client=client, declaration=name):
+					manifest = self.manifest(screens, request={**request, "unknown_option": "ignored"})
+					self.assertEqual(manifest["version"], 1)
+					self.assertEqual(sorted(manifest), ["apps", "closed_apps", "version"])
+					app = self.app(manifest)
+					self.assertEqual(sorted(app), ["help_topics", "name", "screens", "tools"])
+					self.assertEqual(app["screens"], expected)
+
+	def test_cc_p464_b_unsupported_required_version_is_refused_with_a_clear_error(self):
+		"""CC-P464-B: a client that requires a version the server cannot build gets a clear error."""
+		for version in ("2", 2, "0", "1.0", "latest", "", True, ["1"]):
+			with self.subTest(version=version):
+				with self.assertRaises(UnsupportedManifestVersion) as caught:
+					self.manifest([LEGACY, _screen()], request={"version": version})
+				self.assertEqual(caught.exception.http_status_code, 400)
+				message = str(caught.exception)
+				self.assertIn("is not supported", message)
+				self.assertIn("Supported versions: 1", message)
+
+	def test_cc_p464_b_session_is_checked_before_the_version(self):
+		"""CC-P464-B: without a session the server refuses access and does not discuss versions."""
+		with (
+			patch("platform_core.api.app_modules.require_session", side_effect=frappe.PermissionError),
+			patch("platform_core.api.app_modules.manifest_service") as service,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				frappe.call(unwrap(get_manifest), version="2")
+		service.assert_not_called()

@@ -44,12 +44,22 @@ paths:
         `closed_by_site` means a site owner closed the module and the market rule allows it.
 
         The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
-        Only GET is accepted. The request has no parameters and no body.
+        Only GET is accepted. The request has no body.
+        The optional `version` query parameter names the manifest version the client requires (CC-P464).
+        A client without `version` and a client with `version=1` get the same version 1 fields.
+        The server ignores other query parameters. It ignores unknown keys of a hook entry too.
+        Any other `version` is refused with 400 and `UnsupportedManifestVersion` after the session check and before any app data is read.
         The limit is 120 requests per minute per signed-in user. Over the limit the server returns 429.
         The endpoint does not change data. The endpoint does not do paid work.
       x-yikici: false
       security:
         - frappeSession: []
+      parameters:
+        - name: version
+          in: query
+          required: false
+          description: Manifest version the client requires. Only `1` is supported. Without it the server builds version 1.
+          schema: {type: string, enum: ["1"]}
       responses:
         "200":
           description: The manifest of the current site.
@@ -94,6 +104,11 @@ paths:
                             - {name: sample_list}
                       closed_apps:
                         - {name: payroll, reason: market_not_allowed}
+        "400":
+          description: The required `version` is not supported. The `exc_type` value is `UnsupportedManifestVersion`. The message names the supported versions.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           description: The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`.
           content:

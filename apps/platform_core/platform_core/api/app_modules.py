@@ -38,6 +38,7 @@ from platform_core.shell.app_modules import (
 from platform_core.shell.approved_extensions import ApprovedExtensions, approved_extensions
 from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
+from platform_core.shell.manifest_version import required_manifest_version
 from platform_core.subscription import module_endpoints_open
 
 
@@ -77,9 +78,14 @@ def _active_account(session_user: object) -> str:
 # require_session authenticates the site's session cookie. No record selector is accepted.
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
-def get_manifest() -> dict:
-	"""Return public module metadata for the current site and user's visible tools."""
+def get_manifest(version: str | int | None = None) -> dict:
+	"""Return public module metadata for the current site and user's visible tools.
+
+	`version` is the manifest version the client requires. Without it the current version is built.
+	An unsupported version is refused before any app data is read (CC-P464).
+	"""
 	require_session()
+	required_manifest_version(version)
 	manifest = manifest_service().read(app_tool_references())
 	generated_at = manifest.pop("generated_at")
 	headers = getattr(frappe.local, "response_headers", None)
