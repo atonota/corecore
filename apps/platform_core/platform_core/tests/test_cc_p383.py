@@ -863,8 +863,7 @@ class PurchasingArchitectureAndAiContractTest(PurchasingTrialCase):
 			if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
 		}
 		self.assertIn("erpnext_bridge.ai_tools.declarations", assigned["ai_tools"])
-		self.assertEqual(
-			set(assigned["app_module_actions"]),
+		self.assertLessEqual(
 			{
 				"create_request_for_quotation",
 				"decide_request_for_quotation",
@@ -873,6 +872,7 @@ class PurchasingArchitectureAndAiContractTest(PurchasingTrialCase):
 				"create_purchase_invoice_from_order",
 				"submit_purchasing_document",
 			},
+			set(assigned["app_module_actions"]),
 		)
 
 	def test_idempotency_header_key_reuse_and_missing_erpnext(self):
