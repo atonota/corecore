@@ -2302,6 +2302,13 @@
             },
             "description": "Display names, in the profile language, of the record types that `sidebars` does not name. The key is the DocType name. A user gets the types they can read. A user who manages permissions gets every type. Child tables are left out. Older servers and the short response do not send it."
           },
+          "role_names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Display names of the roles, in the profile language. The key is the Role name. A user who manages permissions gets every role. Other users get only their own roles. Older servers and the short response do not send it."
+          },
           "environment": {
             "type": "string",
             "enum": ["live", "test"],
