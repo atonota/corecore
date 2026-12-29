@@ -1,0 +1,138 @@
+openapi: 3.1.0
+info:
+  title: Platform Core party address API
+  version: 0.1.0
+  description: >-
+    PARTY-05 (CC-P593). A party keeps its billing and shipping addresses apart.
+    The addresses are Frappe Address records. Their Dynamic Link rows link
+    them to the party. The Address field is_primary_address marks the
+    preferred billing address. The Address field is_shipping_address marks
+    the preferred shipping address. Updating the shipping address never
+    changes the billing address. Each company has its own site, so a party of
+    another company is not reachable.
+x-implementation-status: implemented
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+paths:
+  /platform_core.api.party_address.get_preferred_addresses:
+    get:
+      operationId: getPreferredPartyAddresses
+      summary: Read the billing and shipping address of a party
+      description: >-
+        Returns the names of the party's preferred billing and shipping Address
+        records. Both values come from the Frappe Address marks. A disabled
+        Address does not count. One Address can carry both marks. The caller
+        needs a session and the read permission on the party. Frappe Address
+        permissions also apply. The endpoint changes no record.
+      parameters:
+        - name: link_doctype
+          in: query
+          required: true
+          description: Document type of the party, for example Customer.
+          schema:
+            type: string
+          example: Customer
+        - name: link_name
+          in: query
+          required: true
+          description: Name of the party record.
+          schema:
+            type: string
+          example: Ada Traders
+      responses:
+        '200':
+          description: The preferred addresses of the party.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/PreferredAddresses'
+        '403':
+          description: No session or no read permission on the party.
+  /platform_core.api.party_address.update_shipping_address:
+    post:
+      operationId: updatePartyShippingAddress
+      summary: Update the shipping address of a party
+      description: >-
+        Sets the party's shipping address to the sent fields. When the current
+        shipping Address belongs only to this party and is not its billing
+        Address, that record changes. Otherwise a new Address of type Shipping
+        is inserted for the party and Frappe moves the shipping mark to it. The
+        billing Address keeps every field and its billing mark. The caller
+        needs a session, the write permission on the party and the Address
+        permission that the save needs. The request cannot set the marks, the
+        address type or the links.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [link_doctype, link_name, address]
+              properties:
+                link_doctype:
+                  type: string
+                  description: Document type of the party, for example Customer.
+                link_name:
+                  type: string
+                  description: Name of the party record.
+                address:
+                  $ref: '#/components/schemas/ShippingAddressFields'
+      responses:
+        '200':
+          description: The shipping address is set. The billing address did not change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/ShippingUpdate'
+        '403':
+          description: No session, no write permission on the party or no Address permission.
+        '417':
+          description: The address is empty, is not valid JSON or holds a field that cannot be set.
+components:
+  schemas:
+    PreferredAddresses:
+      type: object
+      required: [billing, shipping]
+      properties:
+        billing:
+          type: [string, 'null']
+          description: Name of the Address with is_primary_address set, or null.
+        shipping:
+          type: [string, 'null']
+          description: Name of the Address with is_shipping_address set, or null.
+    ShippingUpdate:
+      type: object
+      required: [billing, shipping]
+      properties:
+        shipping:
+          type: string
+          description: Name of the shipping Address after the change.
+        billing:
+          type: [string, 'null']
+          description: Name of the unchanged billing Address, or null.
+    ShippingAddressFields:
+      type: object
+      description: Address fields. Any other field returns 417. The value may also be JSON text.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        address_title: {type: string, description: Title of the Address.}
+        address_line1: {type: string, description: First address line.}
+        address_line2: {type: string, description: Second address line.}
+        city: {type: string, description: City or town.}
+        county: {type: string, description: County.}
+        state: {type: string, description: State or province.}
+        pincode: {type: string, description: Postal code.}
+        country: {type: string, description: Country record name.}
+        email_id: {type: string, description: Email address of the Address.}
+        phone: {type: string, description: Phone number of the Address.}
+        fax: {type: string, description: Fax number of the Address.}

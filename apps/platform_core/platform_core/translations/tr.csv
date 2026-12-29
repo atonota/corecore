@@ -2481,3 +2481,7 @@ The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.a
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
 {0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
+Address values are required.,Adres bilgileri gereklidir.,platform_core.party
+These address fields cannot be set here: {0},Bu adres alanları burada değiştirilemez: {0},platform_core.party
+Not permitted.,İzin verilmedi.,platform_core.party
+Sign in to continue.,Devam etmek için oturum açın.,platform_core.party
