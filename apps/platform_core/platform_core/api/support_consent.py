@@ -16,6 +16,8 @@ from platform_core.identity import api as identity_api
 from platform_core.identity import support_access
 
 TRANSLATION_CONTEXT = "platform_core.identity"
+# To give someone access to the site's records is the right to manage “User Permission” records.
+ACCESS_DOCTYPE = "User Permission"
 SECONDS_PER_HOUR = 3600
 MAX_HOURS = support_access.MAX_APPROVAL_SECONDS // SECONDS_PER_HOUR
 INVALID_INPUT_REASONS = frozenset({"invalid_reason", "invalid_expiry"})
@@ -66,6 +68,11 @@ def _hours(raw_hours: object) -> int:
 @frappe.whitelist(methods=["POST"])
 def allow_operator_audit_report(reason: object = None, hours: object = 1) -> dict:
 	"""Let the support operator of this site read the masked access audit report for `hours`."""
+	if not frappe.has_permission(ACCESS_DOCTYPE, "write"):
+		frappe.throw(
+			_("Only a company administrator can decide on support access.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	service = _require_tenant_administrator()
 	expires_at = time.time() + _hours(hours) * SECONDS_PER_HOUR
 	try:
@@ -91,6 +98,11 @@ def _refuse_unavailable() -> None:
 @frappe.whitelist(methods=["GET"])
 def list_operator_audit_report_approvals() -> list[dict]:
 	"""The active approvals of this site for the access audit report."""
+	if not frappe.has_permission(ACCESS_DOCTYPE, "read"):
+		frappe.throw(
+			_("Only a company administrator can decide on support access.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	service = _require_tenant_administrator()
 	return [
 		approval.to_dict()
@@ -103,6 +115,11 @@ def list_operator_audit_report_approvals() -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def revoke_operator_audit_report(approval_id: object = None) -> dict:
 	"""Take an active approval for the access audit report back. The next read is refused."""
+	if not frappe.has_permission(ACCESS_DOCTYPE, "write"):
+		frappe.throw(
+			_("Only a company administrator can decide on support access.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	service = _require_tenant_administrator()
 	active = service.active_approvals(operator=_support_operator(), target=audit_records.OPERATOR_REPORT_SCOPE)
 	try:

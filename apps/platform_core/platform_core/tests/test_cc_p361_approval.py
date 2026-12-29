@@ -38,6 +38,13 @@ class ReportConsentTest(base.OperatorTest):
 		patcher = patch.object(consent, "frappe", site.frappe)
 		patcher.start()
 		self.addCleanup(patcher.stop)
+		# “Tenant Admin” has full rights on “User Permission” (`access/tenant_admin.py`, `GRANTS`).
+		site.withdrawn = set()
+		site.frappe.has_permission = lambda doctype, ptype: (
+			doctype == "User Permission"
+			and "Tenant Admin" in site.frappe.get_roles()
+			and ptype not in site.withdrawn
+		)
 		members = {base.APPROVER: "Tenant Admin", base.MEMBER: "Employee"}
 		patcher = patch.object(
 			base.identity_api.site_membership, "active_membership", lambda user, _organization: members.get(user)
@@ -105,6 +112,8 @@ class ReportConsentTest(base.OperatorTest):
 	def test_only_a_tenant_administrator_of_this_company_decides(self):
 		site = self.make_site("cc-p361-f.localhost")
 		given = consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=2)
+		# A “Tenant Admin” role without an active membership of this company is not enough.
+		site.roles["cc-p361.yabanci@example.test"] = ["Tenant Admin"]
 		for user in (base.MEMBER, base.OPERATOR, "Guest", "Administrator", "cc-p361.yabanci@example.test"):
 			site.frappe.session.user = user
 			with self.subTest(user=user):
@@ -113,6 +122,12 @@ class ReportConsentTest(base.OperatorTest):
 				self.assert_status(403, consent.revoke_operator_audit_report, approval_id=given["approval_id"])
 		site.frappe.session.user = base.APPROVER
 		self.assertEqual(len(consent.list_operator_audit_report_approvals()), 1)
+
+	def test_an_administrator_without_the_document_right_is_refused(self):
+		site = self.make_site("cc-p361-j.localhost")
+		site.withdrawn.add("write")
+		self.assert_status(403, consent.allow_operator_audit_report, reason="KVKK", hours=1)
+		self.assertEqual(consent.list_operator_audit_report_approvals(), [])
 
 	def test_the_endpoint_takes_back_only_approvals_of_the_report(self):
 		site = self.make_site("cc-p361-g.localhost")
