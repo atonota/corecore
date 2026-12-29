@@ -146,6 +146,13 @@ A billing operator can refund unused customer credit from the advance balance
 (`press_tr.api.ops.refund_credit`) and export credit movements on separate rows
 (`press_tr.api.ops.export_credit_accounting`) without connecting to external accounting software.
 
+A subscription invoice of a team in Türkiye always has VAT (`press_tr/invoice_tax.py`). The invoice
+currency and the payment from credit do not remove it. A credit top-up has no VAT. The VAT is worked
+out before credit is used, and the credit pays the total with VAT. Gift credit ("Free Credits" and
+"Discount") used when the invoice is issued is a discount before VAT. An invoice in another currency
+keeps the TCMB buying rate of its tax day and its lira amounts. Invoices issued before this rule do
+not change. See `docs/decisions/0050-turkish-vat-currency-and-credit.md`.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.

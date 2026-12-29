@@ -253,7 +253,6 @@ You cannot change the invoice exchange rate.,Et voi muuttaa laskun valuuttakurss
 Invoice has no Turkish lira rate,Laskulla ei ole Turkin liiran kurssia,press_tr,needs_review
 Invoice e-mail was not sent,Laskun sähköpostia ei lähetetty,press_tr,needs_review
 Turkish Lira Rate,Turkin liiran kurssi,press_tr,needs_review
-US dollar selling rate on the invoice day.,Yhdysvaltain dollarin myyntikurssi laskupäivänä.,press_tr,needs_review
 Turkish Lira Rate Date,Turkin liiran kurssin päivämäärä,press_tr,needs_review
 Turkish Lira Rate Source,Turkin liiran kurssin lähde,press_tr,needs_review
 Total in Turkish Lira,Yhteensä Turkin liiroina,press_tr,needs_review
@@ -622,7 +621,6 @@ VAT,ALV,Invoice,needs_review
 VAT Rate,ALV-kanta,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,"Tässä laskussa käytetty ALV-prosentti. Nolla, kun ALV:tä ei sovelleta.",Invoice,needs_review
 VAT Percentage,ALV-prosentti,Press Settings,needs_review
-VAT percentage for Turkish lira invoices of teams in Türkiye.,ALV-prosentti Turkissa sijaitsevien tiimien Turkin liiran laskuille.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Aseta ALV-prosentti Press Settingsissä.,press_tr,needs_review
 Settings Job,Asetustyö,PTR Site Setup Request,needs_review
 Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,"Agent Job, joka kirjoittaa sivuston alkuasetukset. Pyyntö päättyy, kun tämä työ päättyy (CC-P189).",PTR Site Setup Request,needs_review

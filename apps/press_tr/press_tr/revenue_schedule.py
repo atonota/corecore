@@ -49,6 +49,7 @@ INVOICE_FIELDS = (
 	"status",
 	"currency",
 	"total",
+	"vat_base",
 	"period_start",
 	"period_end",
 	"ecb_rate",
@@ -179,7 +180,9 @@ class RevenueSchedule:
 
 	def lines_for(self, invoice) -> list[dict]:
 		"""Return the revenue lines of one paid invoice. Nothing is written here."""
-		total = exchange_rates.commercial_round(Decimal(str(_field(invoice, "total"))))
+		# Gift credit is a discount, so the taxed amount without VAT is the revenue in Turkey.
+		net = _field(invoice, "vat_base") or _field(invoice, "total")
+		total = exchange_rates.commercial_round(Decimal(str(net)))
 		if not _field(invoice, "period_start") or not _field(invoice, "period_end"):
 			raise RevenueLineError("Invoice has no service period.")
 		months = service_months(

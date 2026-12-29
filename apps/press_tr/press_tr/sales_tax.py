@@ -265,6 +265,9 @@ class InvoiceSalesTax:
 		self.sales_tax_source = None
 		if self.payment_mode == "Prepaid Credits" or self.type != "Subscription":
 			return
+		if self.get("vat_base"):
+			# Issued with Turkish VAT before the team moved here. It gets no second tax.
+			return
 		country = self._sales_tax_country()
 		if not country:
 			return

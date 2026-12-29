@@ -89,6 +89,18 @@ class InvoiceEmailTest(unittest.TestCase):
 		module.send_invoice_email(invoice("Paid", "Draft", try_total="1062.50"))
 		self.assertEqual(frappe.sendmail.call_args.kwargs["args"]["amount"], "1062.50 TRY")
 
+	def test_amount_of_a_turkish_invoice_includes_vat(self):
+		frappe, module = self.load()
+		frappe.utils.flt = lambda amount: float(amount or 0)
+		tax = {"vat_base": 1000.0, "vat_amount": 200.0}
+		for values, expected in (
+			({"currency": "TRY", **tax}, "1200.00 TRY"),
+			({**tax, "vat_base_try": "40000.00", "vat_amount_try": "8000.00"}, "48000.00 TRY"),
+		):
+			with self.subTest(expected=expected):
+				module.send_invoice_email(invoice("Unpaid", "Draft", **values))
+				self.assertEqual(frappe.sendmail.call_args.kwargs["args"]["amount"], expected)
+
 	def test_owner_gets_the_email_when_there_is_no_billing_address(self):
 		frappe, module = self.load()
 		module.send_invoice_email(invoice("Unpaid", "Draft", billing_email=None))

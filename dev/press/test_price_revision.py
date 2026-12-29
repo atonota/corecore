@@ -296,6 +296,13 @@ class PriceRevisionTest(unittest.TestCase):
             ("EUR", 20.99),
         )
 
+    def test_turkey_always_shows_the_lira_price(self):
+        site = SimpleNamespace(get_site_plans=lambda: [Record(name="new", price_usd=6)])
+        self.frappe.get_all.return_value = [{"name": "new", "price_try": 125.5}]
+        with patch.dict(sys.modules, {"press.api": SimpleNamespace(site=site)}):
+            plan = self.pricing.get_panel_plans("TR", "USD")[0]
+        self.assertEqual((plan.currency, plan.price, plan.price_try), ("TRY", 125.5, 125.5))
+
     def test_missing_book_keeps_usd(self):
         self.assertEqual(self.regional_plan("FR"), ("USD", 20))
 
@@ -331,7 +338,11 @@ class PriceRevisionTest(unittest.TestCase):
         self.assertEqual(hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
         self.assertIn("press_tr.pricing.SitePlanPricing", hooks.extend_doctype_class["Site Plan"])
         self.assertEqual(
-            hooks.doc_events["Subscription"]["validate"], "press_tr.pricing.reject_early_subscription"
+            hooks.doc_events["Subscription"]["validate"],
+            [
+                "press_tr.pricing.reject_early_subscription",
+                "press_tr.pricing.require_lira_subscription",
+            ],
         )
 
     def test_rejects_missing_try_price_for_existing_paid_plan(self):

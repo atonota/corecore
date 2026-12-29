@@ -101,7 +101,19 @@ class CountryTaxCase(InvoiceVatCase):
 		invoice.finalize_invoice()
 		self.assertEqual((invoice.status, invoice.gst), ("Unpaid", 180))
 
-	def test_turkish_invoices_do_not_change(self):
+	def test_issued_turkish_invoice_keeps_only_its_vat_after_the_team_moves(self):
+		team = "team-tr-cc-p208"
+		for country in ("Australia", "Nauru"):
+			with self.subTest(country=country):
+				self.fake.records["Team"][team]["country"] = "Türkiye"
+				invoice = self.invoice(team, "TRY", "1000.00")
+				invoice.finalize_invoice()
+				self.fake.records["Team"][team]["country"] = country
+				invoice.finalize_invoice()
+				self.assertEqual((invoice.vat_amount, invoice.amount_due_with_tax), (200.0, 1200.0))
+				self.assertEqual(invoice.sales_tax_amount, 0)
+
+	def test_turkish_invoices_have_vat_in_every_currency(self):
 		for team in ("team-tr-cc-p208", "team-old-tr-cc-p208"):
 			with self.subTest(team):
 				invoice = self.invoice(team, "TRY")
@@ -110,7 +122,7 @@ class CountryTaxCase(InvoiceVatCase):
 				self.assertEqual((invoice.status, invoice.amount_due_with_tax), ("Unpaid", 1200))
 		invoice = self.invoice("team-Türkiye", "USD")
 		invoice.finalize_invoice()
-		self.assertEqual((invoice.status, invoice.amount_due_with_tax), ("Unpaid", 1000))
+		self.assertEqual((invoice.status, invoice.amount_due_with_tax), ("Unpaid", 1200))
 
 
 class RegisterTest(unittest.TestCase):
