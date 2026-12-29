@@ -211,6 +211,24 @@ class RestoreIsolationTest(unittest.TestCase):
 			self.backup_target.fetch_backup_files([key_a])
 		self.assertEqual(SampleBackupStore.reads, [key_a])
 
+	def test_a_broken_transfer_leaves_no_file_and_can_run_again(self):
+		key_a, path = self.copy_backup_of_site(SITE_A, b"company A records")
+		os.remove(path)
+		second = f"{SITE_A}/second.sql.gz"
+
+		def broken(_store, key, target_path):
+			with open(target_path, "xb") as stream:
+				stream.write(b"part")
+			if key == second:
+				raise ConnectionError("the target closed the connection")
+
+		self.frappe.open_request(SITE_A, f"manager@{SITE_A}")
+		with patch.object(SampleBackupStore, "get", broken), self.assertRaises(ConnectionError):
+			self.backup_target.fetch_backup_files([key_a, second])
+		self.assertEqual(self.backups(SITE_A), {})
+		self.assertEqual(self.backup_target.fetch_backup_files([key_a]), [os.path.realpath(path)])
+		self.assertEqual(self.backups(SITE_A), {os.path.basename(path): b"company A records"})
+
 
 if __name__ == "__main__":
 	unittest.main()

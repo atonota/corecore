@@ -100,8 +100,9 @@ GET_ALL_CHANNELS = _named("raven.api.raven_channel", "get_all_channels", lambda:
 GET_MESSAGES = _named("raven.api.chat_stream", "get_messages", lambda channel_id: [])
 GET_VALUE = _named("frappe.client", "get_value", lambda doctype, fieldname, filters=None: None)
 DELETE_DOC = _named("frappe.client", "delete", lambda doctype, name: None)
+UPLOAD_FILE = _named("frappe.handler", "upload_file", lambda: None)
 METHODS = {f"{function.__module__}.{function.__name__}": function for function in (
-	GET_ALL_CHANNELS, GET_MESSAGES, GET_VALUE, DELETE_DOC)}
+	GET_ALL_CHANNELS, GET_MESSAGES, GET_VALUE, DELETE_DOC, UPLOAD_FILE)}
 
 
 class TrialSite:
@@ -428,6 +429,14 @@ class SameSessionTest(RavenTrialTestCase):
 				self.harness.serve(self.site_a, MEMBER, "/api/method/" + method, sid="s1", form=form)
 				with self.assertRaises(_PermissionError):
 					self.native_metadata.guard_native_metadata()
+		# `upload_file` runs the method that its form names, so a file upload must not open another method.
+		upload = "/api/method/frappe.handler.upload_file"
+		self.harness.serve(self.site_a, MEMBER, upload, sid="s1", form={"doctype": "Raven Channel"})
+		self.native_metadata.guard_native_metadata()
+		form = {"doctype": "Raven Channel", "method": "frappe.client.get_list"}
+		self.harness.serve(self.site_a, MEMBER, upload, sid="s1", form=form)
+		with self.assertRaises(_PermissionError):
+			self.native_metadata.guard_native_metadata()
 		self.site_a.roles[MEMBER] = []
 		self.harness.serve(self.site_a, MEMBER, "/api/method/raven.api.raven_channel.get_all_channels", sid="s1")
 		with self.assertRaises(_PermissionError):
@@ -471,6 +480,13 @@ class MembershipEndTest(RavenTrialTestCase):
 		self.assertEqual(self.listed("Raven Message", COLLEAGUE), [OLD_MESSAGE])
 		self.harness.serve(self.site_a, MEMBER, "/api/method/platform_core.api.auth.logout")
 		self.run_auth_hook()
+
+	def test_a_request_outside_raven_reads_no_membership(self) -> None:
+		raven_access = importlib.import_module("platform_core.access.raven_access")
+		self.harness.serve(self.site_a, COLLEAGUE, "/api/method/platform_core.api.auth.logout")
+		with patch.object(raven_access, "membership_closed", side_effect=AssertionError("membership was read")):
+			raven_access.guard_request()
+			self.assertFalse(raven_access.method_allowed(importlib.import_module))
 
 
 class OtherCompanyChannelTest(RavenTrialTestCase):

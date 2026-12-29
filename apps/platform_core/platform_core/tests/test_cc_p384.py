@@ -68,21 +68,29 @@ class FakeDoesNotExistError(Exception):
 	http_status_code = 404
 
 
-class TrialRecord(dict):
-	"""In-memory Frappe document with attribute access and permission check."""
+class TrialRecord:
+	"""In-memory Frappe document. Like `frappe.model.document.Document` it is not a dict: fields are read
+	as attributes or with `get`, `record["field"]` fails, and child rows are documents too."""
 
 	def __init__(self, site: AccountingTrialSite, fields: dict):
-		super().__init__(fields)
 		self._site = site
+		self._fields = {
+			key: [TrialRecord(site, row) for row in stored]
+			if isinstance(stored, list) and all(isinstance(row, dict) for row in stored)
+			else stored
+			for key, stored in fields.items()
+		}
+
+	def get(self, key: str, default: object = None) -> object:
+		return self._fields.get(key, default)
 
 	def __getattr__(self, key: str):
-		try:
-			return self[key]
-		except KeyError as missing:
-			raise AttributeError(key) from missing
+		if key.startswith("_") or key not in self._fields:
+			raise AttributeError(key)
+		return self._fields[key]
 
 	def check_permission(self, ptype: str = "read") -> None:
-		self._site.has_permission(self["doctype"], ptype, doc=self, throw=True)
+		self._site.has_permission(self.doctype, ptype, doc=self, throw=True)
 
 
 class TrialReportRecord(TrialRecord):
@@ -360,7 +368,7 @@ class AccountingTrialSite:
 				return doc
 			stored = self.tables.get(doctype, {}).get(doc)
 			return stored.get("company") if stored else None
-		if isinstance(doc, dict):
+		if isinstance(doc, dict | TrialRecord):
 			if doctype == "Company":
 				return doc.get("name")
 			return doc.get("company")
@@ -402,6 +410,7 @@ class AccountingTrialSite:
 		fields: list[str] | None = None,
 		order_by: str | None = None,
 		limit_page_length: int = 20,
+		or_filters: dict | None = None,
 	) -> list[dict]:
 		self.has_permission(doctype, "read", throw=True)
 		active_filters = filters or {}
@@ -410,6 +419,8 @@ class AccountingTrialSite:
 			if not self.has_permission(doctype, "read", doc=stored, throw=False):
 				continue
 			if not _matches_filters(stored, active_filters):
+				continue
+			if or_filters and not any(_matches_filters(stored, {key: or_filters[key]}) for key in or_filters):
 				continue
 			if fields:
 				matched_rows.append({field_name: copy.deepcopy(stored.get(field_name)) for field_name in fields})
@@ -435,7 +446,7 @@ class AccountingTrialSite:
 		report_doc = self.get_doc("Report", report_name)
 		if not report_doc.is_permitted():
 			raise FakePermissionError("Report role check refused the report.")
-		self.has_permission(report_doc["ref_doctype"], "report", throw=True)
+		self.has_permission(report_doc.ref_doctype, "report", throw=True)
 
 		is_receivable = report_name == "Accounts Receivable Summary"
 		invoice_doctype = "Sales Invoice" if is_receivable else "Purchase Invoice"
@@ -719,6 +730,66 @@ class PartyAccountSummaryAcceptanceTest(AccountingTrialCase):
 		self.assertEqual(first_payment["paid_amount"], "900.00")
 		self.assertEqual(first_payment["references"][0]["reference_name"], SALES_INVOICE_ALPHA)
 		self.assertEqual(first_payment["references"][0]["allocated_amount"], "900.00")
+
+	def test_every_amount_names_its_own_currency(self):
+		"""ERPNext keeps an invoice balance in the party account currency, and a payment in two currencies."""
+		site = AccountingTrialSite()
+		invoice = site.tables["Sales Invoice"][SALES_INVOICE_ALPHA]
+		invoice.update(currency="USD", party_account_currency="TRY", grand_total=60.0)
+		payment = site.tables["Payment Entry"][CUSTOMER_PAYMENT_ALPHA]
+		payment.update(paid_to_account_currency="USD", received_amount=20.0)
+		query = {
+			"company": COMPANY_ALPHA,
+			"party_kind": "customer",
+			"from_date": "2026-12-01",
+			"to_date": "2026-12-31",
+		}
+
+		row = self.call_bridge(site, "list_invoices", **query)["invoices"][0]
+		self.assertEqual((row["grand_total"], row["currency"]), ("60.00", "USD"))
+		self.assertEqual((row["outstanding_amount"], row["outstanding_currency"]), ("1600.00", "TRY"))
+
+		row = self.call_bridge(site, "list_payments", **query)["payments"][0]
+		self.assertEqual((row["paid_amount"], row["paid_currency"]), ("900.00", "TRY"))
+		self.assertEqual((row["received_amount"], row["received_currency"]), ("20.00", "USD"))
+		# The party account of a "Receive" payment is `paid_from`. Unallocated and allocated amounts follow it.
+		self.assertEqual(row["currency"], "TRY")
+
+	def test_currency_filter_finds_an_older_payment_behind_newer_ones(self):
+		site = AccountingTrialSite()
+		payments = site.tables["Payment Entry"]
+		older = copy.deepcopy(payments[CUSTOMER_PAYMENT_ALPHA])
+		older.update(
+			name="ACC-PAY-2026-00090",
+			posting_date="2026-12-02",
+			paid_from_account_currency="USD",
+			paid_to_account_currency="USD",
+		)
+		payments[older["name"]] = older
+		reply = self.call_bridge(
+			site,
+			"list_payments",
+			company=COMPANY_ALPHA,
+			from_date="2026-12-01",
+			to_date="2026-12-31",
+			currency="USD",
+			limit=1,
+		)
+		self.assertEqual([row["name"] for row in reply["payments"]], ["ACC-PAY-2026-00090"])
+
+	def test_summary_names_the_day_of_the_balance(self):
+		"""The built-in summary reports are balances on one day. `from_date` does not limit the amounts."""
+		site = AccountingTrialSite()
+		summary = self.call_bridge(
+			site,
+			"get_party_account_summary",
+			company=COMPANY_ALPHA,
+			party_kind="customer",
+			party=CUSTOMER_ALPHA,
+			from_date="2026-12-01",
+			to_date="2026-12-31",
+		)
+		self.assertEqual(summary["as_of"], "2026-12-31")
 
 
 class UnauthorizedAccountAccessAcceptanceTest(AccountingTrialCase):

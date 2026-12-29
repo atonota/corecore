@@ -132,6 +132,10 @@ def _resolve_period(from_date: object, to_date: object) -> dict[str, str]:
 	return {"from_date": resolved_start, "to_date": resolved_end}
 
 
+def _currency_code(stored: object, fallback: object) -> str:
+	return str(stored or fallback).strip().upper()
+
+
 def _decimal_text(raw_amount: object) -> str:
 	if raw_amount in (None, ""):
 		return "0.00"
@@ -368,6 +372,8 @@ class ErpnextAccountingService:
 			"balance_direction": spec["direction"],
 			"currency": primary["currency"],
 			"period": period,
+			# The built-in summary reports are balances on this day. `from_date` does not limit them.
+			"as_of": period["to_date"],
 			"invoiced_amount": primary["invoiced_amount"],
 			"paid_amount": primary["paid_amount"],
 			"return_amount": primary["return_amount"],
@@ -430,6 +436,7 @@ class ErpnextAccountingService:
 				"posting_date",
 				"due_date",
 				"currency",
+				"party_account_currency",
 				"grand_total",
 				"outstanding_amount",
 				"status",
@@ -463,6 +470,7 @@ class ErpnextAccountingService:
 					"currency": invoice_currency,
 					"grand_total": _decimal_text(row.get("grand_total")),
 					"outstanding_amount": _decimal_text(row.get("outstanding_amount")),
+					"outstanding_currency": _currency_code(row.get("party_account_currency"), invoice_currency),
 					"status": row.get("status") or "Submitted",
 				}
 			)
@@ -524,10 +532,17 @@ class ErpnextAccountingService:
 			query_filters["party_type"] = PARTY_SPECS[normalized_kind]["party_doctype"]
 		if clean_party is not None:
 			query_filters["party"] = clean_party
+		# A payment has two sides. The filter runs in the query, before the limit, on both of them.
+		currency_filters = (
+			{"paid_from_account_currency": requested_currency, "paid_to_account_currency": requested_currency}
+			if requested_currency is not None
+			else None
+		)
 
 		rows = frappe.get_list(
 			PAYMENT_ENTRY_DOCTYPE,
 			filters=query_filters,
+			or_filters=currency_filters,
 			fields=["name", "company", "posting_date"],
 			order_by="posting_date desc, name desc",
 			limit_page_length=page_limit,
@@ -546,14 +561,11 @@ class ErpnextAccountingService:
 				continue
 			frappe.has_permission(PAYMENT_ENTRY_DOCTYPE, "read", doc=payment_doc, throw=True)
 			payment_type = payment_doc.get("payment_type")
-			currency_field = (
-				"paid_to_account_currency" if payment_type == "Receive" else "paid_from_account_currency"
-			)
-			payment_currency = str(
-				payment_doc.get(currency_field) or payment_doc.get("currency") or fallback_currency
-			).strip().upper()
-			if requested_currency is not None and payment_currency != requested_currency:
-				continue
+			paid_currency = _currency_code(payment_doc.get("paid_from_account_currency"), fallback_currency)
+			received_currency = _currency_code(payment_doc.get("paid_to_account_currency"), fallback_currency)
+			# The party account is the source of a "Receive" payment and the target of a "Pay" payment.
+			# ERPNext keeps the unallocated and allocated amounts in the currency of that account.
+			payment_currency = paid_currency if payment_type == "Receive" else received_currency
 			seen_currencies.add(payment_currency)
 			doc_party_type = payment_doc.get("party_type")
 			row_party_kind = (
@@ -568,12 +580,11 @@ class ErpnextAccountingService:
 					"allocated_amount": _decimal_text(ref_row.get("allocated_amount")),
 				}
 				for ref_row in (payment_doc.get("references") or [])
-				if isinstance(ref_row, Mapping)
 			]
 			payments.append(
 				{
 					"doctype": PAYMENT_ENTRY_DOCTYPE,
-					"name": payment_doc["name"],
+					"name": payment_doc.name,
 					"company": clean_company,
 					"payment_type": payment_type,
 					"party_kind": row_party_kind,
@@ -581,7 +592,9 @@ class ErpnextAccountingService:
 					"posting_date": str(payment_doc.get("posting_date")),
 					"currency": payment_currency,
 					"paid_amount": _decimal_text(payment_doc.get("paid_amount")),
+					"paid_currency": paid_currency,
 					"received_amount": _decimal_text(payment_doc.get("received_amount")),
+					"received_currency": received_currency,
 					"unallocated_amount": _decimal_text(payment_doc.get("unallocated_amount")),
 					"reference_no": payment_doc.get("reference_no"),
 					"status": payment_doc.get("status") or "Submitted",

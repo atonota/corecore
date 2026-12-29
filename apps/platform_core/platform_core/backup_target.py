@@ -31,6 +31,7 @@ make backups and runs no scheduled job. The caller hands it the files to copy.
 from __future__ import annotations
 
 import os
+import tempfile
 
 import frappe
 from frappe import _
@@ -142,7 +143,8 @@ def fetch_backup_files(keys: list[str]) -> list[str]:
 	"""Copy backups of this site from its backup target into its backup folder for a restore (TEN-12).
 
 	Every key must be one that `copy_backup_files` wrote for this site. A key of another site is
-	refused before the target is reached. Returns the paths of the new files.
+	refused before the target is reached. The files get their names only after every transfer ended, so
+	a broken transfer leaves nothing behind and can run again. Returns the paths of the new files.
 	"""
 	frappe.only_for(RESTORE_ROLE)
 	tenant = tenant_name()
@@ -156,6 +158,11 @@ def fetch_backup_files(keys: list[str]) -> list[str]:
 	if any(os.path.lexists(path) for path in paths.values()):
 		frappe.throw(_("A backup file with this name is already on this site."), exc=frappe.ValidationError)
 	target = selected_target()
-	for key, path in paths.items():
-		target.get(key, path)
+	with tempfile.TemporaryDirectory(prefix=".fetch-", dir=folder) as incoming:
+		received = {}
+		for key, path in paths.items():
+			received[path] = os.path.join(incoming, os.path.basename(path))
+			target.get(key, received[path])
+		for path, incoming_path in received.items():
+			os.replace(incoming_path, path)
 	return list(paths.values())

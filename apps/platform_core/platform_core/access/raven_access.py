@@ -48,6 +48,7 @@ RECORD_METHODS = frozenset(
 		"frappe.handler.upload_file",
 	}
 )
+UPLOAD_METHOD = "frappe.handler.upload_file"
 # Raven's own model calls would send field data around the model gateway. They stay off.
 MODEL_SETTINGS = ("enable_ai_integration", "enable_openai_services", "enable_local_llm", "enable_google_apis")
 CONTEXT = "platform_core.access"
@@ -92,11 +93,10 @@ def guard_request() -> None:
 
 	The answer is the same 404 for every Raven address, so it shows no channel or message.
 	"""
-	user = frappe.session.user
-	if not membership_closed(user):
-		return
 	request = getattr(frappe.local, "request", None)
 	if request is None or not is_raven_request(getattr(request, "path", "") or "", frappe.form_dict):
+		return
+	if not membership_closed(frappe.session.user):
 		return
 	frappe.throw(_("The page or record was not found.", context=CONTEXT), frappe.DoesNotExistError)
 
@@ -109,15 +109,17 @@ def _dotted_name(target) -> str:
 
 def method_allowed(target) -> bool:
 	"""Website User allowlist addition for Raven. Raven still checks its own permissions."""
+	name = _dotted_name(target)
+	if not name.startswith(RAVEN_APP + "."):
+		if name not in RECORD_METHODS or not is_raven_doctype(frappe.form_dict.get("doctype")):
+			return False
+		# `upload_file` runs the method that its form names. That would open every other method.
+		if name == UPLOAD_METHOD and frappe.form_dict.get("method"):
+			return False
 	user = frappe.session.user
 	if not user or user in EXEMPT_USERS or membership_closed(user):
 		return False
-	if RAVEN_ROLE not in frappe.get_roles(user):
-		return False
-	name = _dotted_name(target)
-	if name.startswith(RAVEN_APP + "."):
-		return True
-	return name in RECORD_METHODS and is_raven_doctype(frappe.form_dict.get("doctype"))
+	return RAVEN_ROLE in frappe.get_roles(user)
 
 
 def apply_settings(app_name: str | None = None) -> None:

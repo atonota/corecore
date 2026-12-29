@@ -297,7 +297,8 @@ paths:
         invoice document type and Report.is_permitted() on ERPNext built-in Accounts Receivable
         Summary or Accounts Payable Summary. Reads invoiced, paid, return, advance and remaining
         outstanding amounts verbatim from ERPNext query_report.run without separate calculation,
-        includes currency and period in the reply, and never modifies ledger entries. Refusals
+        includes currency and period in the reply, and never modifies ledger entries. The amounts are
+        balances on the `as_of` day, which is to_date. from_date does not limit them. Refusals
         return HTTP 403 without exposing any amounts.
       security:
         - frappeSession: []
@@ -366,7 +367,8 @@ paths:
         Invoice records after checking session, Company read permission, Sales Invoice or Purchase
         Invoice read permission, and optional Customer or Supplier read permission. Includes
         currency, period, grand_total, outstanding_amount and payment status directly from ERPNext
-        without separate calculation.
+        without separate calculation. grand_total is in `currency`. outstanding_amount is in
+        `outstanding_currency`, the currency of the party account.
       security:
         - frappeSession: []
       parameters:
@@ -443,7 +445,9 @@ paths:
         session, Company read permission, Payment Entry read permission, and optional Customer or
         Supplier read permission. Includes currency, period, paid_amount, received_amount,
         unallocated_amount and allocated invoice references directly from ERPNext without separate
-        calculation.
+        calculation. paid_amount is in `paid_currency` and received_amount is in `received_currency`.
+        unallocated_amount and allocated amounts are in `currency`, the currency of the party account.
+        The currency filter keeps a payment when either side is in that currency.
       security:
         - frappeSession: []
       parameters:
