@@ -12,7 +12,14 @@ from types import SimpleNamespace
 from platform_core.identity import impersonation
 
 ACCESS_API = "platform_core.api.access."
-RAW_AUDIT_METHODS = (ACCESS_API + "list_audit_records", ACCESS_API + "export_audit_records")
+# The last two are older entries of the same list. A tail on the path opened them too.
+REFUSED_METHODS = (
+	ACCESS_API + "list_audit_records",
+	ACCESS_API + "export_audit_records",
+	ACCESS_API + "list_ai_action_logs",
+	ACCESS_API + "create_api_key",
+	"platform_core.api.ai.issue_agent_token",
+)
 PATH_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 
 
@@ -45,11 +52,13 @@ class RecordingGateway(impersonation.FrappeImpersonationSessionGateway):
 
 class ImpersonatedAuditRecordsTest(unittest.TestCase):
 	def requests(self, method: str):
-		yield from ((prefix + method, {}) for prefix in PATH_PREFIXES)
+		# The router runs the first part of the path and ignores the rest.
+		for tail in ("", "/", "/x", "/x/y"):
+			yield from ((prefix + method + tail, {}) for prefix in PATH_PREFIXES)
 		yield "/", {"cmd": method}
 
-	def test_the_raw_audit_records_are_refused_in_every_call_form(self):
-		for method in RAW_AUDIT_METHODS:
+	def test_the_methods_are_refused_in_every_call_form(self):
+		for method in REFUSED_METHODS:
 			for path, form_fields in self.requests(method):
 				with self.subTest(path=path, form_fields=form_fields):
 					gateway = RecordingGateway(path, form_fields)
@@ -67,7 +76,7 @@ class ImpersonatedAuditRecordsTest(unittest.TestCase):
 					)
 
 	def test_an_ordinary_read_stays_open(self):
-		for path, form_fields in self.requests(ACCESS_API + "get_my_permissions"):
+		for path, form_fields in self.requests(ACCESS_API + "list_audit_records_summary"):
 			with self.subTest(path=path, form_fields=form_fields):
 				self.assertFalse(RecordingGateway(path, form_fields).is_forbidden_impersonated_request())
 
