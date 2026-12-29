@@ -138,7 +138,7 @@ class TestImpersonationWriteHooks(IntegrationTestCase):
 		queued = job.kwargs
 		frappe.set_user(user or queued["user"])
 		frappe.local.cache = {}
-		self.addCleanup(setattr, frappe.local, "plt_support_job", False)
+		self.addCleanup(support_jobs.clear_state)
 		reply = press_reply or {"return_value": {"consent": "test-consent", "expires_in": 600}}
 		with (
 			patch("rq.get_current_job", return_value=job),
