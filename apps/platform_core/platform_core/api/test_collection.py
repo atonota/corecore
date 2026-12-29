@@ -28,6 +28,7 @@ EXPORT_DOCTYPE = "Shell Export Test"
 ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
 LIST_PATH = "/api/method/platform_core.api.collection.list_records"
+VIEWS_PATH = "/api/method/platform_core.api.collection.list_views"
 SAVE_PATH = "/api/method/platform_core.api.collection.save_record"
 REORDER_PATH = "/api/method/platform_core.api.collection.reorder_rows"
 PACKAGE_PATH = "/api/method/platform_core.api.collection.organization_package"
@@ -512,6 +513,30 @@ class TestListExport(ShellHTTPFixture):
 		status, response = self.list_records(None)
 		self.assertEqual(status, 403, response)
 		self.assertNotIn("Own first", json.dumps(response))
+
+	def list_views(self, sid, doctype=EXPORT_DOCTYPE):
+		query = urlencode({"doctype": doctype})
+		status, _unused_headers, body = self.request(f"{VIEWS_PATH}?{query}", sid)
+		return status, json.loads(body)
+
+	def test_list_views_foreign_data_denied(self):
+		# CC-P411: a DocType the reader cannot read gives no view definition.
+		status, response = self.list_views(self.reader_sid, PROTECTED_DOCTYPE)
+		self.assertEqual(status, 403, response)
+		self.assertNotIn("closed_views", json.dumps(response))
+
+		# No module declares a view for the test DocType, so only the table view returns.
+		status, response = self.list_views(self.reader_sid)
+		self.assertEqual(status, 200, response)
+		self.assertEqual(
+			response["message"],
+			{"doctype": EXPORT_DOCTYPE, "views": [{"view": "table", "fields": {}}], "closed_views": []},
+		)
+
+	def test_list_views_guest_denied(self):
+		status, response = self.list_views(None)
+		self.assertEqual(status, 403, response)
+		self.assertNotIn("closed_views", json.dumps(response))
 
 	def save_record(self, sid, title, values):
 		"""Send the versioned save of CC-34 for the row with this title."""

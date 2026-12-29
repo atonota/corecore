@@ -212,33 +212,47 @@ class _SessionObject:
 
 
 class _Memberships:
-	"""Adds, ends and deletes membership records the way an administrator does."""
+	"""Adds, ends and deletes membership records through the authorized identity-sync path."""
 
 	def add(self, organization: str) -> str:
 		if REAL_FRAPPE:
-			return (
-				frappe.get_doc(
-					{"doctype": MEMBERSHIP, "organization": organization, "user": MEMBER, "status": "active"}
+			from platform_core.identity import enterprise_membership
+
+			with enterprise_membership.identity_sync_write():
+				return (
+					frappe.get_doc(
+						{
+							"doctype": MEMBERSHIP,
+							"organization": organization,
+							"user": MEMBER,
+							"status": "active",
+						}
+					)
+					.insert()
+					.name
 				)
-				.insert()
-				.name
-			)
 		name = f"cc10-{organization}"
 		frappe.db.rows[name] = {"organization": organization, "user": MEMBER, "status": "active"}
 		return name
 
 	def end(self, name: str) -> None:
 		if REAL_FRAPPE:
-			doc = frappe.get_doc(MEMBERSHIP, name)
-			doc.status = "ended"
-			doc.save()  # The controller calls `site_membership.close_membership` on update.
+			from platform_core.identity import enterprise_membership
+
+			with enterprise_membership.identity_sync_write():
+				doc = frappe.get_doc(MEMBERSHIP, name)
+				doc.status = "ended"
+				doc.save()  # The controller calls `site_membership.close_membership` on update.
 			return
 		frappe.db.rows[name]["status"] = "ended"
 		site_membership.close_membership(_Dict(name=name, **frappe.db.rows[name]))
 
 	def delete(self, name: str) -> None:
 		if REAL_FRAPPE:
-			frappe.delete_doc(MEMBERSHIP, name)  # The controller calls `membership_deleted` on trash.
+			from platform_core.identity import enterprise_membership
+
+			with enterprise_membership.identity_sync_write():
+				frappe.delete_doc(MEMBERSHIP, name)  # The controller calls `membership_deleted` on trash.
 			return
 		# Frappe calls `on_trash` before it removes the row.
 		site_membership.membership_deleted(_Dict(name=name, **frappe.db.rows[name]))

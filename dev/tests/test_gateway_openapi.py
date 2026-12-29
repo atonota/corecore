@@ -128,3 +128,113 @@ class GatewayContractTests(unittest.TestCase):
             with self.subTest(operation=name, code=code):
                 path = f"/api/method/platform_core.api.model.{name}"
                 self.contract.validate_response(path, "post", status, {"message": {"error": code}})
+
+    def test_usage_summary_and_completion_declare_locale_fields(self):
+        summary_path = "/api/method/platform_core.api.model.usage_summary"
+        self.contract.validate_response(
+            summary_path,
+            "post",
+            200,
+            {
+                "message": {
+                    "period_start": "2026-12-01T00:00:00",
+                    "as_of": "2026-12-26T12:00:00",
+                    "team": [
+                        {
+                            "currency": "USD",
+                            "requests": 2,
+                            "input_tokens": 44,
+                            "output_tokens": 17,
+                            "usage_unknown": 0,
+                            "cost": "0.0078",
+                            "reserved_cost": "0",
+                            "cost_unknown": 0,
+                        }
+                    ],
+                    "users": [],
+                    "accounts": [],
+                    "locales": [
+                        {
+                            "locale": "tr-TR",
+                            "currency": "USD",
+                            "requests": 1,
+                            "input_tokens": 28,
+                            "output_tokens": 11,
+                            "usage_unknown": 0,
+                            "cost": "0.005",
+                            "reserved_cost": "0",
+                            "cost_unknown": 0,
+                        },
+                        {
+                            "locale": "en-GB",
+                            "currency": "USD",
+                            "requests": 1,
+                            "input_tokens": 16,
+                            "output_tokens": 6,
+                            "usage_unknown": 0,
+                            "cost": "0.0028",
+                            "reserved_cost": "0",
+                            "cost_unknown": 0,
+                        },
+                    ],
+                }
+            },
+        )
+        complete_path = "/api/method/platform_core.api.model.complete"
+        self.contract.validate_response(
+            complete_path,
+            "post",
+            200,
+            {
+                "message": {
+                    "ai_generated": True,
+                    "disclosure_key": "ai_generated",
+                    "text": "Fixture response.",
+                    "tool_calls": [],
+                    "usage": {"input": 16, "output": 6},
+                    "api": "fixture-api",
+                    "model": "fixture-model",
+                    "template_id": "shipment-brief",
+                    "template_version": 1,
+                    "template_locale": "tr",
+                }
+            },
+        )
+
+    def test_translation_task_requests_and_responses_match_the_contract(self):
+        path = "/api/method/platform_core.api.model.complete"
+        request_payload = {
+            "route": "fixture-translation-route",
+            "messages": [{"role": "user", "content": "Order confirmed."}],
+            "task": "translation",
+            "source_language": "en-GB",
+            "target_language": "tr-TR",
+            "limit": 128,
+        }
+        self.contract.validate_request(path, "post", request_payload)
+        draft_reply = {
+            "ai_generated": True,
+            "disclosure_key": "ai_generated",
+            "text": "Siparis onaylandi.",
+            "tool_calls": [],
+            "usage": {"input": 10, "output": 8},
+            "model": "fixture-model",
+            "api": "fixture-api",
+            "task": "translation",
+            "job": "fixture-translation-job",
+            "status": "Draft",
+            "review_required": True,
+            "quality_score": 0.62,
+            "quality_threshold": 0.85,
+            "source_language": "en-GB",
+            "target_language": "tr-TR",
+        }
+        self.contract.validate_response(path, "post", 200, {"message": draft_reply})
+        self.contract.validate_response(path, "post", 400, {"message": {"error": "unsafe_translation"}})
+        with self.assertRaises(ValidationError):
+            self.contract.validate_response(
+                path,
+                "post",
+                200,
+                {"message": {**draft_reply, "quality_score": 1.5}},
+            )

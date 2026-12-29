@@ -15,6 +15,10 @@ from platform_core.api.app_modules import (
 	check_module_approval,
 	check_module_install,
 	get_manifest,
+	get_marketplace_app_plans,
+	install_marketplace_app,
+	list_marketplace_apps,
+	preview_market_closures,
 	preview_module_removal,
 	register_module_fields,
 	run_module_setup,
@@ -66,6 +70,7 @@ class TestAppModules(TestCase):
 							"tools": [{"name": "sample_list"}],
 						},
 					],
+					"closed_apps": [],
 				},
 			)
 
@@ -180,6 +185,23 @@ class TestAppModules(TestCase):
 			self.assertRaises(frappe.PermissionError),
 		):
 			unwrap(preview_module_removal)("foreign_app")
+		preview.assert_not_called()
+
+	def test_preview_market_closures_guest_denied(self):
+		with patch("platform_core.api.app_modules.market_closure_preview") as preview:
+			self._guest_denied(preview_market_closures)
+		preview.assert_not_called()
+
+	def test_preview_market_closures_foreign_data_denied(self):
+		# A signed-in user without the System Manager role reads no module or tenant market data.
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch("platform_core.market_gate.frappe.only_for", side_effect=frappe.PermissionError) as only_for,
+			patch("platform_core.api.app_modules.market_closure_preview") as preview,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(preview_market_closures)()
+		only_for.assert_called_once_with("System Manager")
 		preview.assert_not_called()
 
 	def test_run_module_setup_guest_denied(self):
@@ -369,3 +391,66 @@ class TestAppModules(TestCase):
 		self.assertNotIn(get_manifest, frappe.guest_methods)
 		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[get_manifest], ["GET"])
 		self.assertIn(METHOD, hooks.website_user_allowed_methods)
+
+	def test_list_marketplace_apps_guest_denied(self):
+		with patch("platform_core.api.app_modules.marketplace_controller") as controller:
+			self._guest_denied(list_marketplace_apps)
+		controller.assert_not_called()
+
+	def test_list_marketplace_apps_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="admin@foreign.example.test"),
+			patch.object(frappe, "conf", frappe._dict(keycloak_organization_id="org-own")),
+			patch.object(frappe.local, "site", "own.localhost"),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "_", lambda message, **kwargs: message),
+			patch.object(frappe, "get_roles", return_value=["Tenant Admin"]),
+			patch.object(frappe, "has_permission", return_value=True),
+			patch("platform_core.identity.site_membership.active_membership", return_value=None),
+			patch("platform_core.marketplace.PRESS_HTTP_POST") as press_http,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(list_marketplace_apps)()
+		press_http.assert_not_called()
+
+	def test_get_marketplace_app_plans_guest_denied(self):
+		with patch("platform_core.api.app_modules.marketplace_controller") as controller:
+			self._guest_denied(get_marketplace_app_plans, "crm_tr")
+		controller.assert_not_called()
+
+	def test_get_marketplace_app_plans_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="admin@foreign.example.test"),
+			patch.object(frappe, "conf", frappe._dict(keycloak_organization_id="org-own")),
+			patch.object(frappe.local, "site", "own.localhost"),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "_", lambda message, **kwargs: message),
+			patch.object(frappe, "get_roles", return_value=["Tenant Admin"]),
+			patch.object(frappe, "has_permission", return_value=True),
+			patch("platform_core.identity.site_membership.active_membership", return_value=None),
+			patch("platform_core.marketplace.PRESS_HTTP_POST") as press_http,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(get_marketplace_app_plans)("crm_tr")
+		press_http.assert_not_called()
+
+	def test_install_marketplace_app_guest_denied(self):
+		with patch("platform_core.api.app_modules.marketplace_controller") as controller:
+			self._guest_denied(install_marketplace_app, "crm_tr")
+		controller.assert_not_called()
+
+	def test_install_marketplace_app_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="admin@foreign.example.test"),
+			patch.object(frappe, "conf", frappe._dict(keycloak_organization_id="org-own")),
+			patch.object(frappe.local, "site", "own.localhost"),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "_", lambda message, **kwargs: message),
+			patch.object(frappe, "get_roles", return_value=["Tenant Admin"]),
+			patch.object(frappe, "has_permission", return_value=True),
+			patch("platform_core.identity.site_membership.active_membership", return_value=None),
+			patch("platform_core.marketplace.PRESS_HTTP_POST") as press_http,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(install_marketplace_app)("crm_tr", "crm-pro", True)
+		press_http.assert_not_called()

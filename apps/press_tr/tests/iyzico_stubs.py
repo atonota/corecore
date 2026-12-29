@@ -24,9 +24,19 @@ from unittest.mock import patch
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 30, 14, 0, 0)
+# CC-P214: made-up addresses and versions of the texts a payment needs. The texts are not real.
+TERMS_CONF = {
+	"press_distance_sales_contract_url": "https://texts.example.test/mesafeli-satis/",
+	"press_distance_sales_contract_version": "2026-12-01",
+	"press_preliminary_information_url": "https://texts.example.test/on-bilgilendirme/",
+	"press_preliminary_information_version": "2026-12-02",
+	"press_privacy_notice_url": "https://texts.example.test/aydinlatma/",
+	"press_privacy_notice_version": "2026-12-03",
+}
 # Unique indexes the real DocTypes declare. The name is always unique.
 UNIQUE_INDEXES = {
 	"PTR Iyzico Payment Record": (("team", "idempotency_key"), ("token",)),
+	"PTR Iyzico Stored Card": (("card_token",),),
 	"PTR Subscription Period": (("payment_record",), ("payment_id",)),
 }
 
@@ -102,9 +112,15 @@ class FakeFrappe:
 	"""Holds the records and builds a ``frappe`` module that reads and writes them."""
 
 	def __init__(self, conf):
-		self.records = {"Team": {"team-a": {"user": "owner@example.test"}}}
+		self.records = {
+			"Team": {
+				"team-a": {"user": "owner@example.test", "billing_address": "address-a", "country": "Türkiye"}
+			},
+			"Address": {"address-a": {"country": "Türkiye"}},
+		}
 		self.committed = copy.deepcopy(self.records)
-		self.conf = dict(conf)
+		# CC-P214: a payment needs the contract texts. A test may replace or remove them.
+		self.conf = {**TERMS_CONF, **conf}
 		self.after_commit = AfterCommit()
 		self.errors = []
 		# Background jobs as (method, keyword arguments). The test runs them itself.
@@ -114,6 +130,8 @@ class FakeFrappe:
 		self.hide_next_lookup = False
 		# The body and headers of the HTTP request that the endpoint reads.
 		self.request = FakeRequest()
+		# Roles of the signed-in user. ``only_for`` refuses a user without the role.
+		self.roles = set()
 
 	@property
 	def mails(self):
@@ -126,6 +144,9 @@ class FakeFrappe:
 				operator, operand = expected
 				if operator == "is" and operand == "not set":
 					if actual not in (None, ""):
+						return False
+				elif operator == "is" and operand == "set":
+					if actual in (None, ""):
 						return False
 				elif operator == "<":
 					if actual is None or not actual < operand:
@@ -150,6 +171,8 @@ class FakeFrappe:
 		names = sorted(name for name, row in rows.items() if self._matches(name, row, filters))
 		if pluck == "name":
 			return names
+		if pluck:
+			return [rows[name].get(pluck) for name in names]
 		return [{"name": name, **rows[name]} for name in names]
 
 	def get_doc(self, doctype_or_values, name=None, for_update=False):
@@ -166,6 +189,8 @@ class FakeFrappe:
 		if not values.get("name"):
 			self.counter += 1
 			values["name"] = document.name = f"conv-{self.counter:04d}"
+		# Frappe stamps a new row with the time of the insert.
+		values.setdefault("creation", NOW)
 		rows = self.records.setdefault(doctype, {})
 		if values["name"] in rows:
 			raise FakeDuplicateEntryError(values["name"])
@@ -186,16 +211,31 @@ class FakeFrappe:
 			"remark": remark,
 		}
 
-	def get_value(self, doctype, filters, field, for_update=False):
+	def get_value(self, doctype, filters, field, as_dict=False, for_update=False):
 		rows = self.records.get(doctype, {})
 		if isinstance(filters, str):
+			matched_name = filters if filters in rows else None
 			row = rows.get(filters)
 		else:
-			found = [row for name, row in rows.items() if self._matches(name, row, filters)]
-			row = found[0] if found else None
+			found = [(name, row) for name, row in rows.items() if self._matches(name, row, filters)]
+			matched_name, row = found[0] if found else (None, None)
 		if row is None:
 			return None
-		return row.get(field)
+		if isinstance(field, (list, tuple)):
+			picked = {key: (matched_name if key == "name" else row.get(key)) for key in field}
+			return picked if as_dict else tuple(picked[key] for key in field)
+		picked_value = matched_name if field == "name" else row.get(field)
+		return {field: picked_value} if as_dict else picked_value
+
+	def count(self, doctype, filters=None):
+		rows = self.records.get(doctype, {})
+		return sum(1 for name, row in rows.items() if self._matches(name, row, filters))
+
+	def delete_doc(self, doctype, name, ignore_permissions=False, delete_permanently=False):
+		rows = self.records.get(doctype, {})
+		if name not in rows:
+			raise FakeDoesNotExistError(f"{doctype} {name}")
+		del rows[name]
 
 	def set_value(self, doctype, name, field, new_value=None, update_modified=True):
 		"""Like Frappe: a dict ``name`` is the filter of one UPDATE statement, a dict ``field`` sets
@@ -236,6 +276,11 @@ class FakeFrappe:
 	def log_error(self, title=None, message=None, **_kwargs):
 		self.errors.append(title)
 
+	def only_for(self, roles, message=False):
+		roles = {roles} if isinstance(roles, str) else set(roles)
+		if not roles & self.roles:
+			raise PermissionError("not allowed")
+
 	def throw(self, message, exc=None, *args, **kwargs):
 		raise (exc or Rejected)(message)
 
@@ -243,8 +288,10 @@ class FakeFrappe:
 		frappe = ModuleType("frappe")
 		frappe._ = lambda message, *args, **kwargs: message
 		frappe.throw = self.throw
+		frappe.only_for = self.only_for
 		frappe.get_all = self.get_all
 		frappe.get_doc = self.get_doc
+		frappe.delete_doc = self.delete_doc
 		frappe.get_conf = lambda: SimpleNamespace(**self.conf)
 		frappe.conf = SimpleNamespace(**self.conf)
 		frappe.sendmail = self.sendmail
@@ -253,12 +300,14 @@ class FakeFrappe:
 		frappe.whitelist = lambda **_options: lambda function: function
 		frappe.request = self.request
 		frappe.get_request_header = lambda name, default=None: self.request.headers.get(name, default)
-		frappe.local = SimpleNamespace(response={})
+		# CC-P214: Frappe sets the address of every web request. The tests use a documentation address.
+		frappe.local = SimpleNamespace(response={}, request_ip="192.0.2.10")
 		rate_limiter = ModuleType("frappe.rate_limiter")
 		rate_limiter.rate_limit = lambda **_options: lambda function: function
 		frappe.rate_limiter = rate_limiter
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
+			count=self.count,
 			get_value=self.get_value,
 			set_value=self.set_value,
 			commit=self.commit,
@@ -300,17 +349,29 @@ class FakeIyzico:
 	RequestException = FakeTimeout
 	INITIALIZE = "/payment/iyzipos/checkoutform/initialize/auth/ecom"
 	RETRIEVE = "/payment/iyzipos/checkoutform/auth/ecom/detail"
+	CARD_STORAGE = "/cardstorage/card"
+	# CC-P207: a payment from a stored card, without a form.
+	CHARGE = "/payment/auth"
 
 	def __init__(self, base_url):
 		self.base_url = base_url
 		self.forms = {}
+		self.stored_cards = {}
 		self.calls = []
+		self.delete_calls = []
 		self.lose_next_initialize = False
 		self.retrieve_down = False
+		self.delete_down = False
+		self.save_card = True
 		self.payment_status = "SUCCESS"
+		# paymentId per form token. A form without an entry is paid as "pay-1".
+		self.payment_ids = {}
 		self.counter = 0
 		# A test sets this to run code while iyzico works on a form request, like a second tab.
 		self.during_initialize = None
+		# CC-P207: True makes the bank decline the next stored card charges.
+		self.decline_charge = False
+		self.charges = []
 
 	def post(self, url, headers=None, **options):
 		path = url.removeprefix(self.base_url)
@@ -322,12 +383,19 @@ class FakeIyzico:
 				during()
 			self.counter += 1
 			token = f"token-{self.counter}"
+			register_card = body.get("registerCard") == 1
+			card_user_key = body.get("cardUserKey") or f"card-user-{self.counter}"
+			card_token = f"card-token-{self.counter}"
 			self.forms[token] = {
 				"conversationId": body["conversationId"],
+				"paymentId": f"pay-{self.counter}",
 				"basketId": body["basketId"],
 				"paidPrice": body["paidPrice"],
 				"currency": body["currency"],
 				"itemIds": [line["id"] for line in body.get("basketItems", ())],
+				"registerCard": register_card,
+				"cardUserKey": card_user_key,
+				"cardToken": card_token,
 			}
 			if self.lose_next_initialize:
 				self.lose_next_initialize = False
@@ -344,13 +412,20 @@ class FakeIyzico:
 			if self.retrieve_down:
 				raise FakeTimeout("connect timed out")
 			form = self.forms[body["token"]]
+			card_fields = {}
+			if self.payment_status == "SUCCESS" and form["registerCard"] and self.save_card:
+				self.stored_cards[(form["cardUserKey"], form["cardToken"])] = True
+				card_fields = {
+					"cardUserKey": form["cardUserKey"],
+					"cardToken": form["cardToken"],
+				}
 			return FakeResponse(
 				{
 					"status": "success",
 					"paymentStatus": self.payment_status,
 					"token": body["token"],
 					"conversationId": form["conversationId"],
-					"paymentId": "pay-1",
+					"paymentId": self.payment_ids.get(body["token"], form["paymentId"]),
 					"price": form["paidPrice"],
 					"paidPrice": form["paidPrice"],
 					"currency": form["currency"],
@@ -358,6 +433,52 @@ class FakeIyzico:
 					"itemTransactions": [{"itemId": item_id} for item_id in form["itemIds"]],
 					"iyziCommissionRateAmount": "2.50",
 					"iyziCommissionFee": "0.25",
+					**card_fields,
+				}
+			)
+		if path == self.CHARGE:
+			return self.charge(body)
+		return FakeResponse({"status": "failure", "errorMessage": "unknown path"}, 404)
+
+	def charge(self, body):
+		card = body.get("paymentCard") or {}
+		if (card.get("cardUserKey"), card.get("cardToken")) not in self.stored_cards:
+			return FakeResponse({"status": "failure", "errorCode": "10012", "errorMessage": "card not found"})
+		if self.decline_charge:
+			return FakeResponse({"status": "failure", "errorCode": "10051", "errorMessage": "Insufficient funds"})
+		self.counter += 1
+		self.charges.append(body)
+		return FakeResponse(
+			{
+				"status": "success",
+				"conversationId": body["conversationId"],
+				"paymentId": f"pay-{self.counter}",
+				"price": body["price"],
+				"paidPrice": body["paidPrice"],
+				"currency": body["currency"],
+				"basketId": body["basketId"],
+				"iyziCommissionRateAmount": "2.50",
+				"iyziCommissionFee": "0.25",
+			}
+		)
+
+	def delete(self, url, headers=None, **options):
+		path = url.removeprefix(self.base_url)
+		body = json.loads(options["data"])
+		self.calls.append((path, body, headers or {}))
+		self.delete_calls.append((path, body, headers or {}))
+		if path == self.CARD_STORAGE:
+			if self.delete_down:
+				raise FakeTimeout("connect timed out")
+			card_pair = (body.get("cardUserKey"), body.get("cardToken"))
+			if card_pair not in self.stored_cards:
+				return FakeResponse({"status": "failure", "errorMessage": "card not found"})
+			del self.stored_cards[card_pair]
+			return FakeResponse(
+				{
+					"status": "success",
+					"locale": body.get("locale", "en"),
+					"conversationId": body.get("conversationId"),
 				}
 			)
 		return FakeResponse({"status": "failure", "errorMessage": "unknown path"}, 404)
@@ -371,6 +492,7 @@ def load(test, fake, iyzico, *modules):
 	frappe = fake.module()
 	requests = ModuleType("requests")
 	requests.post = iyzico.post
+	requests.delete = iyzico.delete
 	requests.RequestException = FakeTimeout
 	for patcher in (
 		patch.object(sys, "path", [str(APP_ROOT), *sys.path]),
@@ -378,6 +500,9 @@ def load(test, fake, iyzico, *modules):
 	):
 		patcher.start()
 		test.addCleanup(patcher.stop)
+	# The package also holds module attributes. Keep each payment test on its own fake database.
+	for name in ("press_tr", "press_tr.iyzico", "press_tr.entitlement", "press_tr.billing_address"):
+		sys.modules.pop(name, None)
 	# press_tr.api/__init__.py needs a real Frappe. The endpoint module does not use it.
 	api = ModuleType("press_tr.api")
 	api.__path__ = [str(APP_ROOT / "press_tr/api")]
@@ -385,8 +510,13 @@ def load(test, fake, iyzico, *modules):
 	patcher = patch.dict(sys.modules, {"press_tr.api": api})
 	patcher.start()
 	test.addCleanup(patcher.stop)
-	for name in modules:
+	# CC-P214: press_tr.iyzico imports press_tr.terms. A copy from another test holds another frappe.
+	for name in ("press_tr.terms", "press_tr.iyzico", *modules):
 		sys.modules.pop(name, None)
+		# `from press_tr import terms` reads the package attribute first. A stale one wins.
+		parent, _dot, child = name.rpartition(".")
+		if parent in sys.modules and child in vars(sys.modules[parent]):
+			delattr(sys.modules[parent], child)
 	return [importlib.import_module(name) for name in modules]
 
 

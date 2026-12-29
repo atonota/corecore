@@ -15,9 +15,21 @@ import json
 
 import frappe
 
-from platform_core.identity import helpers, site_settings
+from platform_core.identity import helpers, oidc_endpoints, site_settings
 
 AUTH_URL_DATA = {"response_type": "code", "scope": "openid"}
+
+
+def _other_addresses(settings) -> dict:
+	"""Addresses of another provider. They replace the idpass addresses of the record."""
+	if not settings.other_provider:
+		return {}
+	return {
+		"base_url": settings.issuer,
+		"authorize_url": oidc_endpoints.authorization_endpoint(settings),
+		"access_token_url": oidc_endpoints.token_url(settings),
+		"api_endpoint": settings.issuer,
+	}
 
 
 def ensure_social_login_key() -> dict:
@@ -48,6 +60,7 @@ def ensure_social_login_key() -> dict:
 			"auth_url_data": json.dumps(AUTH_URL_DATA),
 		}
 	)
+	doc.update(_other_addresses(settings))
 	if doc.is_new():
 		doc.insert()
 	else:

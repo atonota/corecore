@@ -24,6 +24,8 @@ from urllib.parse import urlsplit
 import frappe
 from frappe import _
 
+from platform_core.text_direction import with_root_direction
+
 MESSAGE = "This document loads a file from an address that is not allowed, so the PDF was not created."
 _INLINE_SCHEMES = frozenset({"data", "about"})
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -158,12 +160,28 @@ def _check_or_throw(html) -> None:
 		frappe.throw(_(MESSAGE), title=_("PDF not created"))
 
 
+def _with_print_direction(args: tuple, kwargs: dict, position: int) -> tuple[tuple, dict]:
+	"""Write the direction of the print language to the root of the document (CC-P275).
+
+	Frappe sets frappe.local.lang to the print language before it renders the document.
+	"""
+	in_args = len(args) > position
+	html = args[position] if in_args else kwargs.get("html")
+	if not isinstance(html, str):
+		return args, kwargs
+	html = with_root_direction(html, getattr(getattr(frappe, "local", None), "lang", None))
+	if in_args:
+		return (*args[:position], html, *args[position + 1 :]), kwargs
+	return args, {**kwargs, "html": html}
+
+
 def _guard_chrome(original):
 	@functools.wraps(original)
 	def get_chrome_pdf(*args, **kwargs):
 		generator = args[4] if len(args) > 4 else kwargs.get("pdf_generator")
 		if generator == "chrome":
 			_check_or_throw(args[1] if len(args) > 1 else kwargs.get("html"))
+		args, kwargs = _with_print_direction(args, kwargs, 1)
 		return original(*args, **kwargs)
 
 	get_chrome_pdf.__pdf_guard__ = True
@@ -174,6 +192,7 @@ def _guard_wkhtmltopdf(original):
 	@functools.wraps(original)
 	def get_pdf(*args, **kwargs):
 		_check_or_throw(args[0] if args else kwargs.get("html"))
+		args, kwargs = _with_print_direction(args, kwargs, 0)
 		return original(*args, **kwargs)
 
 	get_pdf.__pdf_guard__ = True

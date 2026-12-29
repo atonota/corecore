@@ -18,7 +18,8 @@ from types import MappingProxyType
 
 from frappe import _
 
-from platform_core.identity import jwks
+from platform_core.identity import jwks, oidc_endpoints
+from platform_core.identity.exceptions import IdentityProviderUnavailable
 
 LEEWAY = 30
 
@@ -80,7 +81,7 @@ class IdentityProvider(ABC):
 
 
 class KeycloakIdentityProvider(IdentityProvider):
-	"""The provider of the sites: Keycloak with the idpass login theme.
+	"""The provider of the sites: idpass by default, or the standard OIDC provider of the settings.
 
 	`exchange` is the code exchange, `(settings, code, verifier, redirect_uri) -> dict`. It raises
 	`exchange_error` when the token endpoint gives no token.
@@ -120,7 +121,7 @@ class KeycloakIdentityProvider(IdentityProvider):
 		try:
 			claims = verify_id_token(
 				id_token,
-				cache=jwks.jwks_cache(self.settings.jwks_url),
+				cache=jwks.jwks_cache(oidc_endpoints.jwks_url(self.settings)),
 				issuer=self.settings.issuer,
 				client_id=self.settings.client_id,
 				nonce=attempt["nonce"],
@@ -134,7 +135,7 @@ class KeycloakIdentityProvider(IdentityProvider):
 				),
 			) from error
 		except Exception as error:
-			if not jwks.is_keys_unavailable(error):
+			if not (jwks.is_keys_unavailable(error) or isinstance(error, IdentityProviderUnavailable)):
 				raise
 			raise IdentityNotVerifiedError(
 				503, _("The identity provider keys are not available.", context="platform_core.identity")

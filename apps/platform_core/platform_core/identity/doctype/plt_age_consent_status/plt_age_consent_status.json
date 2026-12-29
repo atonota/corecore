@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 15:30:00.000000",
+ "description": "Current digital consent age classification and parental consent state of one user account (CC-P325). Date of birth and numeric age are never stored; only age_class is stored.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "age_class",
+  "country",
+  "rule_source",
+  "consent_status",
+  "pending_guardian_email",
+  "pending_token_hash",
+  "token_expires_at",
+  "parental_consent",
+  "updated_at"
+ ],
+ "fields": [
+  {
+   "description": "Account identifier of the user to whom this age classification applies.",
+   "fieldname": "user",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "description": "Stored age class evaluated against the digital consent age rule: minor or adult. Date of birth and numeric age are never stored.",
+   "fieldname": "age_class",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Age Class",
+   "options": "minor\nadult",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Two-letter country code evaluated for the digital consent age rule, when set.",
+   "fieldname": "country",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Country",
+   "length": 8,
+   "read_only": 1
+  },
+  {
+   "description": "Whether the applied digital consent age threshold came from a country rule or the platform default.",
+   "fieldname": "rule_source",
+   "fieldtype": "Select",
+   "label": "Rule Source",
+   "options": "country\nplatform_default",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Current parental consent state of the account.",
+   "fieldname": "consent_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Consent Status",
+   "options": "not_required\npending_parental_consent\napproved",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Guardian e-mail address awaiting confirmation while parental consent is pending.",
+   "fieldname": "pending_guardian_email",
+   "fieldtype": "Data",
+   "label": "Pending Guardian E-mail",
+   "length": 140,
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "description": "SHA-256 digest of the active single-use guardian confirmation token.",
+   "fieldname": "pending_token_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Pending Verification Digest",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "description": "UTC ISO 8601 expiration timestamp of the active guardian confirmation token.",
+   "fieldname": "token_expires_at",
+   "fieldtype": "Data",
+   "label": "Verification Expires At (UTC)",
+   "length": 32,
+   "read_only": 1
+  },
+  {
+   "description": "Record id of the verified PLT Parental Consent record once guardian confirmation succeeds.",
+   "fieldname": "parental_consent",
+   "fieldtype": "Data",
+   "label": "Parental Consent Record",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "description": "UTC ISO 8601 timestamp of the last status transition.",
+   "fieldname": "updated_at",
+   "fieldtype": "Data",
+   "label": "Updated At (UTC)",
+   "length": 32,
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 15:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Age Consent Status",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

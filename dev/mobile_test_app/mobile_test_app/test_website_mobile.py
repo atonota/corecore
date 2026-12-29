@@ -1,5 +1,7 @@
 """Exercise bearer-authenticated Website Users with the real shell gate."""
 
+import gzip
+import json
 from time import time
 from unittest.mock import patch
 from uuid import uuid4
@@ -19,6 +21,7 @@ from .fixture import SERVICE_TARGET, WEBSITE
 PHONE_METHODS = (
     "v1_register",
     "v1_activity",
+    "v1_language_pack",
     "v1_push",
     "v1_pull",
     "v1_list_installations",
@@ -86,6 +89,8 @@ class WebsiteMobileTest(IntegrationTestCase):
             return {"dry_run": True}
         if endpoint == "v1_list_installations":
             return {}
+        if endpoint == "v1_language_pack":
+            return {"installation_id": installation, "language": "tr"}
         body = {"installation_id": installation}
         if endpoint == "v1_push":
             body["operations"] = [
@@ -218,6 +223,8 @@ class WebsiteMobileTest(IntegrationTestCase):
         self.assertEqual(
             response.status_code, 200, http_diagnostic(response.status_code, response.get_json(silent=True))
         )
+        if response.headers.get("Content-Encoding") == "gzip":
+            return json.loads(gzip.decompress(response.data).decode("utf-8"))["message"]
         return response.json["message"]
 
     def test_website_user_can_call_all_seven_mobile_methods(self):
@@ -228,6 +235,8 @@ class WebsiteMobileTest(IntegrationTestCase):
         self.assertEqual(self.expect_success("v1_register", current, sid), current)
         self.assertEqual(self.expect_success("v1_register", other, second_sid), other)
         self.assertIn("last_user_activity_at", self.expect_success("v1_activity", current, sid))
+        pack = self.expect_success("v1_language_pack", dict(current, language="tr"), sid, caller=installation)
+        self.assertEqual((pack["language"], pack["root_language"]), ("tr", "tr"))
         self.assertIn("changes", self.expect_success("v1_pull", current, sid))
         operation = {
             "operation_id": str(uuid4()),

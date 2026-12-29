@@ -10,7 +10,7 @@ request that carries a Bearer header while the user stays Guest (frappe/auth.py:
 import frappe
 from frappe import _
 
-from platform_core.identity import helpers, jwks, site_settings
+from platform_core.identity import helpers, jwks, oidc_endpoints, site_settings
 from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTokenRejected
 
 LEEWAY = 30
@@ -20,7 +20,13 @@ IDENTITY_ENDPOINTS = frozenset(
 )
 # Service endpoints of other modules that identity-sync calls with its service token (docs/sozlesmeler.md
 # section 7). They are checked before the mobile path rule, so a service token is never read as a phone token.
-OTHER_SERVICE_ENDPOINTS = frozenset(("/api/method/platform_core.api.mobile.revoke_user_installations",))
+# CC-P193: Prometheus scrapes the company metrics with the `platform-metrics` service token.
+OTHER_SERVICE_ENDPOINTS = frozenset(
+	(
+		"/api/method/platform_core.api.mobile.revoke_user_installations",
+		"/api/method/platform_core.api.observability.get_metrics",
+	)
+)
 SERVICE_ENDPOINTS = IDENTITY_ENDPOINTS | OTHER_SERVICE_ENDPOINTS
 CLAIMS_ATTR = "identity_service_claims"
 # Service operations run as the administrator. The path and azp restrictions confine the token to these endpoints.
@@ -67,10 +73,14 @@ def validate() -> None:
 	from oidc_verify import TokenError, verify_access_token
 
 	settings = site_settings.get()
+	if settings.other_provider:
+		# Service tokens belong to idpass. A foreign provider's `azp` must never act as Administrator.
+		_refuse(_("Service token rejected: {0}", context="platform_core.identity").format("no_service"))
+	jwks_url = oidc_endpoints.jwks_url(settings)
 	try:
 		claims = verify_access_token(
 			token,
-			cache=jwks.jwks_cache(settings.jwks_url),
+			cache=jwks.jwks_cache(jwks_url),
 			issuer=settings.issuer,
 			audience=settings.client_id,
 			allowed_azp=settings.service_azp,
@@ -81,7 +91,7 @@ def validate() -> None:
 	except Exception as error:
 		if not jwks.is_keys_unavailable(error):
 			raise
-		jwks.report_keys_unavailable(settings.jwks_url)
+		jwks.report_keys_unavailable(jwks_url)
 		frappe.throw(
 			_("Identity provider keys are not available.", context="platform_core.identity"),
 			KeycloakKeysUnavailable,

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 DEPLOY = Path(__file__).resolve().parents[1]
 BACKEND = DEPLOY.parent
@@ -91,7 +92,7 @@ class ComposeTest(unittest.TestCase):
     def test_started_services_exist_in_the_stack(self):
         parity = load_parity()
         self.assertLessEqual(set(parity.STACK_SERVICES), self.stack.keys())
-        for name in ("tenant-web", "tenant-socket", "tenant-worker", "tenant-frontend", "tenant-db"):
+        for name in ("tenant-web", "tenant-socket", "tenant-worker", "tenant-worker-long", "tenant-frontend", "tenant-db"):
             self.assertIn(name, parity.STACK_SERVICES)
 
     def test_edge_uses_the_image_of_the_production_edge(self):
@@ -115,6 +116,19 @@ class ComposeTest(unittest.TestCase):
         for port in ports:
             self.assertTrue(port.startswith("127.0.0.1:"), port)
         self.assertNotRegex(read(PARITY / "compose.yaml"), r"(?m)^\s+network_mode:")
+
+    def test_compose_uses_the_actual_edge_network(self):
+        parity = load_parity()
+        with patch.object(parity, "docker") as docker:
+            docker.return_value.stdout = "172.29.42.0/24 "
+            parity.compose("up", "tenant-frontend")
+            self.assertEqual(docker.call_args_list[0].args[-1], f"atonota-edge-{parity.ENV}")
+            self.assertEqual(docker.call_args.kwargs["environment"]["ATONOTA_EDGE_SUBNET"], "172.29.42.0/24")
+            docker.reset_mock()
+            docker.return_value.stdout = ""
+            with self.assertRaises(settings.SettingsError):
+                parity.compose("up", "tenant-frontend")
+            docker.assert_called_once()
 
     def test_compose_accepts_the_two_files(self):
         parity = load_parity()
@@ -203,8 +217,8 @@ class SiteSettingsTest(unittest.TestCase):
             ["git", "-C", str(BACKEND), "check-ignore", "-q", "deploy/parity/.state/tenant.env"])
         self.assertEqual(ignored.returncode, 0)
 
-    def test_app_list_is_the_list_of_the_production_image(self):
-        tenant = read(DEPLOY / "images/tenant.Dockerfile")
+    def test_app_list_is_the_production_list_and_the_trial_apps(self):
+        tenant = read(DEPLOY / "images/tenant.Dockerfile") + read(DEPLOY / "images/tenant-trial.Dockerfile")
         added = [app for group in re.findall(r"printf '((?:\\n\w+)+)\\n' >> sites/apps.txt", tenant)
                  for app in group.split("\\n") if app]
         self.assertEqual(self.parity.APPS, ["frappe", "erpnext", *added])

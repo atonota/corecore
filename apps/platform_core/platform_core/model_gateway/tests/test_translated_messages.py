@@ -15,6 +15,9 @@ MAINTENANCE = Path(__file__).resolve().parents[1] / "maintenance.py"
 
 
 def _is_translation(node) -> bool:
+	# `_("text {0}").format(value)` translates the literal first and fills the value in afterwards.
+	if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+		node = node.func.value
 	return (
 		isinstance(node, ast.Call)
 		and isinstance(node.func, ast.Name)

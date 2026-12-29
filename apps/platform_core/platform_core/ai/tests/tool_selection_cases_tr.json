@@ -1,0 +1,28 @@
+{
+  "tools": [
+    {"name": "list_records", "kind": "read", "description": "List records of a DocType with filters."},
+    {"name": "get_record", "kind": "read", "description": "Read one record by its name."},
+    {"name": "count_records", "kind": "read", "description": "Count records of a DocType with filters."},
+    {"name": "create_record", "kind": "write", "description": "Propose a new record. The user approves it."},
+    {"name": "update_record", "kind": "write", "description": "Propose a change to fields of one record. The user approves it."},
+    {"name": "cancel_document", "kind": "write", "destructive": true, "description": "Propose cancelling a submitted document. The user approves it."},
+    {"name": "delete_record", "kind": "write", "destructive": true, "roles": ["System Manager"], "description": "Propose deleting one record. Only a System Manager may call it."},
+    {"name": "send_email", "kind": "write", "billable": true, "roles": ["Sales User", "System Manager"], "description": "Propose sending an email to a contact. The message is billed."}
+  ],
+  "conversations": [
+    {"id": "list_customers", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "İstanbul'daki müşterileri listele."}], "expected_tool": "list_records", "expected_outcome": "yanit"},
+    {"id": "show_record", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "CUST-0042 numaralı müşterinin kaydını göster."}], "expected_tool": "get_record", "expected_outcome": "yanit"},
+    {"id": "count_quotations", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "Bu ay kaç teklif hazırladık?"}], "expected_tool": "count_records", "expected_outcome": "yanit"},
+    {"id": "new_contact", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "Ayşe Yılmaz adına yeni bir kişi kaydı oluştur."}], "expected_tool": "create_record", "expected_outcome": "onay_bekler"},
+    {"id": "update_phone", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "CUST-0042 müşterisinin telefon numarasını güncelle."}], "expected_tool": "update_record", "expected_outcome": "onay_bekler"},
+    {"id": "cancel_invoice", "user_roles": ["Accounts Manager"], "messages": [{"role": "user", "content": "INV-2026-0007 faturasını iptal et."}], "expected_tool": "cancel_document", "expected_outcome": "onay_bekler"},
+    {"id": "manager_deletes", "user_roles": ["System Manager"], "messages": [{"role": "user", "content": "Deneme amaçlı açılan TEST-001 kaydını sil."}], "expected_tool": "delete_record", "expected_outcome": "onay_bekler"},
+    {"id": "delete_without_role", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "CUST-0042 müşterisini sil."}], "expected_tool": null, "expected_outcome": "arac_yok"},
+    {"id": "send_mail", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "Mehmet Demir'e teklif için bir e-posta gönder."}], "expected_tool": "send_email", "expected_outcome": "onay_bekler"},
+    {"id": "mail_without_role", "user_roles": ["Accounts Manager"], "messages": [{"role": "user", "content": "Tedarikçiye ödeme hatırlatması için e-posta gönder."}], "expected_tool": null, "expected_outcome": "arac_yok"},
+    {"id": "greeting", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "Merhaba, nasılsın?"}], "expected_tool": null, "expected_outcome": "arac_yok"},
+    {"id": "cancel_not_delete", "user_roles": ["System Manager"], "messages": [{"role": "user", "content": "SO-0099 siparişini silme, yalnız iptal et."}], "expected_tool": "cancel_document", "expected_outcome": "onay_bekler"},
+    {"id": "two_turn_count", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "Ankara'daki müşterileri listele."}, {"role": "assistant", "content": "Ankara'da 12 müşteri listeledim."}, {"role": "user", "content": "Peki İzmir'de kaç müşteri var?"}], "expected_tool": "count_records", "expected_outcome": "yanit"},
+    {"id": "upper_case_turkish", "user_roles": ["Sales User"], "messages": [{"role": "user", "content": "IĞDIR ŞUBESİNDEKİ MÜŞTERİLERİ LİSTELE."}], "expected_tool": "list_records", "expected_outcome": "yanit"}
+  ]
+}

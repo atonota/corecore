@@ -10,6 +10,7 @@ from frappe.rate_limiter import rate_limit
 from platform_core.identity import (
 	csrf_token,
 	helpers,
+	impersonation,
 	login_accounts,
 	provider_setup,
 	sign_in,
@@ -261,6 +262,58 @@ def list_linked_accounts() -> dict:
 def start_support_session(ticket: str) -> dict:
 	"""Opens a customer-approved support session. Every later request is rechecked with Press."""
 	return support_session.start(ticket)
+
+
+def _reject_extra_impersonation_fields(*allowed_fields: str) -> None:
+	allowed = set(allowed_fields) | {"cmd"}
+	for field_name in frappe.form_dict:
+		if field_name not in allowed:
+			frappe.throw(
+				_("The support session is not authorized.", context="platform_core.identity"),
+				frappe.PermissionError,
+			)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60, user_based=True)
+def impersonate(user: str, reason: str) -> dict:
+	"""Opens a consent-bound impersonation session from an active scoped support session (CC-P231)."""
+	require_session()
+	if not frappe.has_permission("User", "impersonate", ignore_share_permissions=True):
+		frappe.throw(
+			_("The support session is not authorized.", context="platform_core.identity"),
+			frappe.PermissionError,
+		)
+	_reject_extra_impersonation_fields("user", "reason")
+	return impersonation.default_impersonation_service().impersonate(user=user, reason=reason)
+
+
+# The consenting person comes strictly from the session; any `user` parameter is refused with 403.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=20, seconds=60, user_based=True)
+def grant_impersonation_consent(
+	support_session: str,
+	expires_in: int = impersonation.DEFAULT_CONSENT_SECONDS,
+) -> dict:
+	"""Grants explicit target-user consent for one active `PLT Support Session` on this site (CC-P231)."""
+	require_session()
+	_reject_extra_impersonation_fields("support_session", "expires_in")
+	return impersonation.default_impersonation_service().grant_consent(
+		support_session=support_session,
+		expires_in=expires_in,
+	)
+
+
+# The revoking person comes strictly from the session; any `user` parameter is refused with 403.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=20, seconds=60, user_based=True)
+def revoke_impersonation_consent(support_session: str | None = None) -> dict:
+	"""Revokes the signed-in user's impersonation consent and ends active impersonation sessions (CC-P231)."""
+	require_session()
+	_reject_extra_impersonation_fields("support_session")
+	return impersonation.default_impersonation_service().revoke_consent(
+		support_session=support_session,
+	)
 
 
 # The link route takes no record selector. The person comes only from the session and its identity link.

@@ -1,0 +1,20 @@
+{
+  "$comment": "Formula marks and function names for each open language (CC-P284). The stored syntax tree keeps the English key. The languages must match open_languages in contracts/locales.json.",
+  "languages": {
+    "en": {"argument_separator": ",", "decimal_separator": "."},
+    "tr": {"argument_separator": ";", "decimal_separator": ","}
+  },
+  "functions": {
+    "ABS": {"min_args": 1, "max_args": 1, "names": {"en": "ABS", "tr": "MUTLAK"}},
+    "AND": {"min_args": 1, "max_args": 255, "names": {"en": "AND", "tr": "VE"}},
+    "AVERAGE": {"min_args": 1, "max_args": 255, "names": {"en": "AVERAGE", "tr": "ORTALAMA"}},
+    "COUNT": {"min_args": 1, "max_args": 255, "names": {"en": "COUNT", "tr": "BAĞ_DEĞ_SAY"}},
+    "IF": {"min_args": 2, "max_args": 3, "names": {"en": "IF", "tr": "EĞER"}},
+    "MAX": {"min_args": 1, "max_args": 255, "names": {"en": "MAX", "tr": "MAK"}},
+    "MIN": {"min_args": 1, "max_args": 255, "names": {"en": "MIN", "tr": "MİN"}},
+    "NOT": {"min_args": 1, "max_args": 1, "names": {"en": "NOT", "tr": "DEĞİL"}},
+    "OR": {"min_args": 1, "max_args": 255, "names": {"en": "OR", "tr": "YADA"}},
+    "ROUND": {"min_args": 2, "max_args": 2, "names": {"en": "ROUND", "tr": "YUVARLA"}},
+    "SUM": {"min_args": 1, "max_args": 255, "names": {"en": "SUM", "tr": "TOPLA"}}
+  }
+}

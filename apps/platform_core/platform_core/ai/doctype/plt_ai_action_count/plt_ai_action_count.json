@@ -1,0 +1,34 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 00:00:00.000000",
+ "description": "Site-local count of human AI calls. The name is a keyed digest. No event details are retained.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "calls"
+ ],
+ "fields": [
+  {
+   "description": "Number of human AI calls allowed for monitoring by the location rule.",
+   "fieldname": "calls",
+   "fieldtype": "Long Int",
+   "label": "Calls",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AI",
+ "name": "PLT AI Action Count",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "name",
+ "sort_order": "ASC",
+ "states": []
+}

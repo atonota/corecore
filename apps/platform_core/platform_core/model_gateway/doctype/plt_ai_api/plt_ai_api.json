@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "UUID",
+ "autoname": "",
  "description": "Stores a provider connection, its authentication settings, and its usage limits.",
  "doctype": "DocType",
  "engine": "InnoDB",

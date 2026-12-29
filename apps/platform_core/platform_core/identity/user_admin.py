@@ -25,6 +25,10 @@ DocPerm rows, or its Custom DocPerm rows for a DocType that has them (Frappe `ge
 Every right of the profile roles must be a right of the admin's roles on the same DocType and level.
 A right the admin holds only on own records covers only the same owner-only right. A System Manager
 and the Administrator are not limited by this rule.
+
+CC-P256: an invitation whose name or e-mail local part mixes Latin letters with Cyrillic or Greek
+letters in one word gets 400 before identity-sync is called. A name that looks like another user's
+name is sent, and the reply carries the `similar_name` warning.
 """
 
 import re
@@ -34,7 +38,7 @@ import frappe
 from frappe import _
 from frappe.utils import validate_email_address
 
-from platform_core.identity import site_settings
+from platform_core.identity import person_name, site_settings
 from platform_core.identity.exceptions import (
 	IdentityConflict,
 	IdentityServiceUnavailable,
@@ -42,6 +46,8 @@ from platform_core.identity.exceptions import (
 )
 from platform_core.identity.login_accounts import _TRANSPORT_ERRORS, _identity_sync_origin, _send
 from platform_core.identity.service_client import identity_sync_bearer, invalidate_identity_sync_bearer
+from platform_core.sdk import PersonName
+from platform_core.sdk import idn
 
 LINK = "PLT Identity Link"
 WEBSITE_USER = "Website User"
@@ -392,13 +398,26 @@ def invite_user(
 	last_name: object = None,
 	dry_run: object = None,
 	preview_digest: object = None,
+	*,
+	second_last_name: object = None,
+	title: object = None,
+	pronunciation: object = None,
+	language: object = None,
+	name_order: object = None,
 ) -> dict:
 	"""Previews or runs the invitation of one person into the tenant's organization."""
 	require_manager()
 	if not isinstance(email, str) or len(email) > MAX_EMAIL or not _EMAIL.fullmatch(email.strip()):
 		frappe.throw(_("email must be an e-mail address.", context="platform_core.identity"), InvalidInput)
-	email = email.strip().lower()
-	if not validate_email_address(email):
+	# CC-P278: the domain is stored in Punycode (IDNA2008). A user account needs an ASCII local part.
+	try:
+		address = idn.parse_email(email)
+	except idn.InvalidEmailError:
+		address = None
+	if address is None or address.smtputf8:
+		frappe.throw(_("email must be an e-mail address.", context="platform_core.identity"), InvalidInput)
+	email = f"{address.local.lower()}@{address.domain}"
+	if validate_email_address(email) != email:
 		frappe.throw(_("email must be an e-mail address.", context="platform_core.identity"), InvalidInput)
 	run = not _flag(dry_run)
 	if run and (not isinstance(preview_digest, str) or not _DIGEST.fullmatch(preview_digest)):
@@ -406,7 +425,30 @@ def invite_user(
 			_("A run needs the preview_digest of its preview.", context="platform_core.identity"),
 			InvalidInput,
 		)
-	first, last = _name(first_name, "first_name"), _name(last_name, "last_name")
+	person_name.check_email(email)
+	locale = _name(language, "language")
+	try:
+		name = PersonName(
+			first_name=_name(first_name, "first_name"),
+			last_name=_name(last_name, "last_name"),
+			second_last_name=_name(second_last_name, "second_last_name"),
+			title=_name(title, "title"),
+			pronunciation=_name(pronunciation, "pronunciation"),
+			name_order="auto" if name_order is None else _name(name_order, "name_order"),
+		)
+	except ValueError:
+		frappe.throw(_("Invalid name order.", context="platform_core.identity"), InvalidInput)
+	if (
+		not locale
+		and name.name_order == "auto"
+		and name.first_name
+		and (name.last_name or name.second_last_name)
+	):
+		locale = frappe.local.lang or ""
+	# CC-P256: every name part gets the look-alike check, the new parts too.
+	for field in ("first_name", "last_name", "second_last_name", "title", "pronunciation"):
+		person_name.check_name(getattr(name, field), field)
+	display_name = name.display_name(locale)
 	# G-16: a desk account is never made a panel user (exception to G-3: a system check).
 	user_type = frappe.db.get_value("User", {"name": email}, "user_type")
 	if user_type and user_type != WEBSITE_USER:
@@ -415,10 +457,13 @@ def invite_user(
 			IdentityConflict,
 		)
 	payload = {"email": email}
-	if first:
-		payload["first_name"] = first
-	if last:
-		payload["last_name"] = last
+	for field in ("first_name", "last_name", "second_last_name", "title", "pronunciation"):
+		if name_part := getattr(name, field):
+			payload[field] = name_part
+	if locale:
+		payload["language"] = locale
+	if name.name_order != "auto":
+		payload["name_order"] = name.name_order
 	payload.update({"organization_id": _organization(), "dry_run": not run})
 	if run:
 		# The person's second call is the approval. Each run has a new, single-use approval id.
@@ -430,7 +475,15 @@ def invite_user(
 	subject = reply.get("subject")
 	if subject is not None and (not isinstance(subject, str) or len(subject) > 128):
 		raise _unavailable("invalid_reply")
-	result = {"dry_run": not run, "subject": subject, "previews": _previews(reply.get("previews"))}
+	result = {
+		"display_name": display_name,
+		"dry_run": not run,
+		"subject": subject,
+		"previews": _previews(reply.get("previews")),
+		"warnings": person_name.similar_name_warnings(
+			person_name.full_name(name.first_name, name.last_name, name.second_last_name), email
+		),
+	}
 	if run:
 		frappe.logger("platform_core.identity").info("invitation executed: approval=%s", approval)
 		return result

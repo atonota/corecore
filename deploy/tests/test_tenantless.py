@@ -203,11 +203,24 @@ class Rule4ServedNames(unittest.TestCase):
         ])
 
     def test_on_demand_tls_is_off(self):
-        for path in sorted(COMPOSE.iterdir()):
+        tenantless_files = (
+            TEMPLATE,
+            STACK,
+            COMPOSE / "Caddyfile.inner",
+            COMPOSE / "edge.loopback.yaml",
+        )
+        for path in tenantless_files:
             with self.subTest(file=path.name):
                 text = "\n".join(code_lines(path))
                 self.assertNotIn("on_demand", text)
+        for path in sorted(COMPOSE.iterdir()):
+            with self.subTest(file=path.name):
+                text = "\n".join(code_lines(path))
                 self.assertNotRegex(text, r"(?m)^\s*\*\.")
+        # Full-stack edge enables on-demand TLS only behind the internal verification ask check (CC-P353).
+        caddy_text = "\n".join(code_lines(COMPOSE / "Caddyfile"))
+        self.assertIn("on_demand_tls {", caddy_text)
+        self.assertIn("ask http://127.0.0.1:2020/_internal/tls-domain", caddy_text)
 
     def test_no_wildcard_or_catch_all_site(self):
         for address in site_blocks(TEMPLATE.read_text(encoding="utf-8")):

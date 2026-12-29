@@ -17,9 +17,10 @@ from typing import TextIO
 from identity_sync.app import App, build_app
 from identity_sync.auth import build_verifier, reject_all
 from identity_sync.config import ConfigError, load_settings
+from identity_sync.deletion_ledger import LedgerError, parse_utc_timestamp
 from identity_sync.events import RESOURCE_ID
 from identity_sync.httpjson import HttpError, TransportError
-from identity_sync.pipeline import PreviewChanged, replay_report
+from identity_sync.pipeline import PreviewChanged, deletion_replay_report, replay_report
 from identity_sync.store import Busy
 
 EXIT_OK, EXIT_FOUND, EXIT_ERROR = 0, 1, 2
@@ -58,11 +59,33 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also re-run events whose outcome is unknown. Check the target first: this repeats the write.",
     )
+    deletion_replay = commands.add_parser(
+        "replay-deletions",
+        help="Replay completed account deletions from the deletion ledger since a given UTC time. Previews by default.",
+    )
+    deletion_replay.add_argument(
+        "--since",
+        required=True,
+        help="UTC timestamp (YYYY-MM-DDTHH:MM:SSZ). Replay deletions at or after this time.",
+    )
+    deletion_replay.add_argument(
+        "--dry-run", action="store_true", help="Only show the planned actions. This is the default."
+    )
+    deletion_replay.add_argument(
+        "--execute", action="store_true", help="Run the previewed work. Needs the two options below."
+    )
+    deletion_replay.add_argument("--preview-digest", help="The preview_digest of the preview a human approved.")
+    deletion_replay.add_argument("--approval-id", help="The id of that approval. It works once.")
     args_check = parser.parse_args
 
     def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
         args = args_check(argv)
-        if args.command in ("reconcile", "replay-dead-letters") and args.execute:
+        if args.command == "replay-deletions":
+            try:
+                parse_utc_timestamp(args.since)
+            except ValueError:
+                parser.error("replay-deletions --since must be a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)")
+        if args.command in ("reconcile", "replay-dead-letters", "replay-deletions") and args.execute:
             # Work that cannot be undone runs only after a preview a human approved.
             well_formed = _DIGEST.fullmatch(args.preview_digest or "") and RESOURCE_ID.fullmatch(args.approval_id or "")
             if args.dry_run or not well_formed:
@@ -155,6 +178,8 @@ def _run(args: argparse.Namespace, app: App) -> int:
     if args.command == "dead-letters":
         _print({"dead_letters": [app.processor.listed(letter) for letter in app.store.dead_letters()]})
         return EXIT_OK
+    if args.command == "replay-deletions":
+        return _replay_deletions(args, app)
     return _replay(args, app)
 
 
@@ -179,6 +204,29 @@ def _replay(args: argparse.Namespace, app: App) -> int:
     return EXIT_OK if all(result.status == "processed" for _id, result in results) else EXIT_FOUND
 
 
+def _replay_deletions(args: argparse.Namespace, app: App) -> int:
+    if not args.execute:
+        outcomes = app.processor.replay_deletions(since=args.since, dry_run=True)
+        _print(
+            {
+                "since": args.since,
+                "results": deletion_replay_report(outcomes),
+                "preview_digest": app.processor.deletion_replay_digest(args.since, outcomes),
+            }
+        )
+        return EXIT_OK if all(entry.outcome.status in ("preview", "duplicate") for entry in outcomes) else EXIT_FOUND
+    if not app.store.claim_approval(args.approval_id, args.preview_digest, "replay_deletions"):
+        print("approval was already used; get a new preview and a new approval", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        outcomes = app.processor.replay_deletions(since=args.since, expected_digest=args.preview_digest)
+    except PreviewChanged:
+        print("preview changed; nothing was written. Preview again and get a new approval", file=sys.stderr)
+        return EXIT_ERROR
+    _print({"since": args.since, "results": deletion_replay_report(outcomes)})
+    return EXIT_OK if all(entry.outcome.status in ("processed", "duplicate") for entry in outcomes) else EXIT_FOUND
+
+
 def main(argv: Sequence[str] | None = None, *, env: Mapping[str, str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -191,6 +239,9 @@ def main(argv: Sequence[str] | None = None, *, env: Mapping[str, str] | None = N
         return _run(args, app)
     except (HttpError, TransportError) as error:
         print(f"upstream error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    except LedgerError as error:
+        print(f"storage error: {error}", file=sys.stderr)
         return EXIT_ERROR
     except Busy:
         print("busy: another process is working on an event; try again", file=sys.stderr)

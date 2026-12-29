@@ -4,6 +4,8 @@ Bu not önce site deposunda yazıldı. Orada numarası 0023 idi. Bu depoda 0023 
 
 Not 30 Kasım 2026 Pazartesi günü yazıldı. Notu Team SAFe System Architect yazdı. Kaynak görev AJA-4525 kaydıdır. Bu bir T-2 notudur: ürün sınırını, bağımlılık yönünü ve adres sözleşmesini belirler.
 
+Ürün sahipliği [0047 numaralı not](0047-idpass-corecore-ownership.md) ile düzeltildi. Giriş, hesap ve üyelik idpass'indir. Kiracı ve kayıt izinleri Corecore'undur. Ticari kullanım giriş bağımlılığı değildir. Aşağıdaki 3. açık soru o notta kapandı.
+
 Bu not bir karar önerisidir. Uygulama işi başlamadı. Orkestratör notu proje sahibine iletir. Not ilk sürümde "corecore, idp pass'i dış müşteri gibi kullanır" diyordu. Proje sahibi bunu değiştirdi. Bu sürüm yeni karara göredir.
 
 ## Proje sahibinin kararı (30 Kasım 2026 Pazartesi)
@@ -175,7 +177,7 @@ Süre yazılmadı. Sıra yalnız bağımlılıktır.
 - Canlı sunucuya dokunulmadı. Lisans konusu açılmadı (KM-17 açık).
 - Kod, klasör ve değişken adları için yeni ad kararı yoktur.
 - Organization ayrımı gerçek Keycloak ile denenmedi (`not_run`).
-- Sağlayıcı değişikliği (başka OIDC ile giriş) denenmedi (`not_run`).
+- Sağlayıcı değişikliği 27 Aralık 2026 Pazar günü sahte bir OIDC sunucusuyla denendi (`pass`). Gerçek bir dış sağlayıcıyla denenmedi (`not_run`). Ayrıntı [0046 numaralı nottadır](0046-identity-provider-and-console.md).
 
 ## Proje sahibinin son iki kararı (30 Kasım 2026 Pazartesi)
 

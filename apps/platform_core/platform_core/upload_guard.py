@@ -11,10 +11,16 @@ would record the wrong content type.
 constructor. It inspects the uploaded bytes, rejects programs, active browser markup and mismatched
 signatures, compares the detected content type against the permitted types, and records the
 verified `file_type` and `content_type` on `File` before any bytes are written to disk.
+
+CC-P240: after the type check, `UploadScreening` (`platform_core.upload_screening`) refuses an
+archive over the site limits for unpacked size, member count or compression ratio. It reads only
+the table of contents. Then it runs the virus scanner the site selected. No scanner selected means
+no scan.
 """
 
 from __future__ import annotations
 
+import hashlib
 import mimetypes
 import os
 import struct
@@ -23,6 +29,8 @@ from dataclasses import dataclass
 
 import frappe
 from frappe import _
+
+from platform_core import upload_screening
 
 ZIP = (b"PK\x03\x04", b"PK\x05\x06")
 OLE = (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",)
@@ -344,6 +352,34 @@ class UploadContentGuard:
 	def _content_verifier(self) -> FileContentVerifier:
 		return FileContentVerifier(SiteAllowedFileTypes(), FileContentInspector())
 
+	def _upload_screening(self) -> upload_screening.UploadScreening:
+		return upload_screening.UploadScreening(
+			upload_screening.SiteArchiveLimits(), upload_screening.SiteMalwareScanner()
+		)
+
+	def _screen_or_throw(self, raw_bytes: bytes) -> None:
+		"""CC-P240: archive limits and the selected virus scanner, once for the same bytes."""
+		digest = hashlib.sha256(raw_bytes).hexdigest()
+		if getattr(self, "_screened_digest", None) == digest:
+			return
+		from frappe.core.doctype.file.exceptions import FileTypeNotAllowed
+
+		try:
+			self._upload_screening().screen(self.file_name, raw_bytes)
+		except upload_screening.ArchiveLimitError:
+			frappe.throw(
+				_("The archive is too large when unpacked or cannot be read."),
+				exc=FileTypeNotAllowed,
+			)
+		except upload_screening.MalwareFoundError:
+			frappe.throw(_("The virus scan found harmful content in the file."), exc=FileTypeNotAllowed)
+		except upload_screening.ScannerUnavailableError:
+			frappe.throw(
+				_("The virus scan is not available. The file was not saved."),
+				exc=frappe.ValidationError,
+			)
+		self._screened_digest = digest
+
 	def _uploaded_bytes(self, content=None, *, decode: bool = False) -> bytes | None:
 		raw = self.get("content") if content is None else content
 		if not raw:
@@ -372,7 +408,7 @@ class UploadContentGuard:
 
 	def _verify_or_throw(self, raw_bytes: bytes) -> VerifiedContentType:
 		try:
-			return self._content_verifier().verify(self.file_name, raw_bytes)
+			verified = self._content_verifier().verify(self.file_name, raw_bytes)
 		except ContentMismatchError:
 			from frappe.core.doctype.file.exceptions import FileTypeNotAllowed
 
@@ -389,6 +425,8 @@ class UploadContentGuard:
 				_("The {0} file type is not allowed.").format(disallowed.detected_type),
 				exc=FileTypeNotAllowed,
 			)
+		self._screen_or_throw(raw_bytes)
+		return verified
 
 	def set_file_type(self):
 		super().set_file_type()

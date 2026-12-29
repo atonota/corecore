@@ -32,6 +32,13 @@ from identity_sync.events import (
     is_handled,
 )
 from identity_sync.deadline import deadline, remaining
+from identity_sync.deletion_ledger import (
+    DeletionLedger,
+    DeletionLedgerEntry,
+    parse_utc_timestamp,
+    sanitize_ledger_teams,
+    utc_timestamp,
+)
 from identity_sync.httpjson import HttpError, TransportError, UnknownOutcome
 from identity_sync.keycloak_admin import KeycloakAdmin
 from identity_sync.mapping import (
@@ -115,6 +122,28 @@ def replay_report(results: ReplayResults) -> list[dict[str, object]]:
     return [{"event_id": event_id, **result.to_dict()} for event_id, result in results]
 
 
+@dataclass(frozen=True)
+class DeletionReplayOutcome:
+    """Replay outcome of one completed deletion entry from the append-only ledger."""
+
+    job_id: str
+    deleted_at: str
+    team: str
+    outcome: EventResult
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "event_id": self.job_id,
+            "deleted_at": self.deleted_at,
+            "team": self.team,
+            **self.outcome.to_dict(),
+        }
+
+
+def deletion_replay_report(outcomes: Sequence[DeletionReplayOutcome]) -> list[dict[str, object]]:
+    return [entry.to_dict() for entry in outcomes]
+
+
 class PreviewChanged(Exception):
     """The plan is not the approved one. The approval belongs to the old plan. Nothing is written."""
 
@@ -152,6 +181,7 @@ class Processor:
         tenant_client: TenantClient,
         store: Store,
         digest_key: bytes,
+        ledger: DeletionLedger | None = None,
         max_attempts: int = 3,
         sleep: Callable[[float], object] = time.sleep,
         anonymize_timeout: float = 30.0,
@@ -164,6 +194,7 @@ class Processor:
         self._tenant_client = tenant_client
         self._store = store
         self._digest_key = digest_key
+        self._ledger = DeletionLedger(":memory:") if ledger is None else ledger
         self._max_attempts = max_attempts
         self._sleep = sleep
         # The longest wait for one anonymize call. A claim lasts this long plus a margin.
@@ -398,7 +429,19 @@ class Processor:
         # A finished account job and the cleanup of the account's id are one transaction.
         # The job's own id is a keyed digest, so the finished record does not name the user.
         forget = event.user_id if event.type in JOB_TYPES else None
-        self._store.mark_processed(event.id, "processed", forget_subject=forget)
+        completed_at: float | None = None
+        if forget:
+            completed_at = self._store.clock_time()
+            teams_for_ledger = self._store.resolved_deletion_teams(event.id, forget)
+            self._ledger.record(
+                DeletionLedgerEntry(
+                    issuer=self._issuer,
+                    subject=forget,
+                    team=sanitize_ledger_teams(teams_for_ledger),
+                    deleted_at=utc_timestamp(completed_at),
+                )
+            )
+        self._store.mark_processed(event.id, "processed", forget_subject=forget, completed_at=completed_at)
         return EventResult("processed", actions=tuple(names))
 
     def _run_claimed(self, job: Event, planned: tuple[Action, ...] | None, *, limited: bool) -> EventResult:
@@ -534,6 +577,62 @@ class Processor:
         """Put the results in queue order. The digest depends on this order."""
         order = {letter.event.id: index for index, letter in enumerate(self._store.dead_letters())}
         return sorted(results, key=lambda item: order.get(item[0], len(order)))
+
+    def _deletion_replay_previews(
+        self, entries: Sequence[DeletionLedgerEntry]
+    ) -> tuple[list[DeletionReplayOutcome], dict[str, tuple[DeletionLedgerEntry, _Planned]]]:
+        previews: list[DeletionReplayOutcome] = []
+        plans: dict[str, tuple[DeletionLedgerEntry, _Planned]] = {}
+        for entry in entries:
+            job = self.account_job(entry.subject, time=0)
+            if self._store.is_processed(job.id):
+                previews.append(DeletionReplayOutcome(job.id, entry.deleted_at, entry.team, EventResult("duplicate")))
+                continue
+            preview_outcome, planned = self._preview(job)
+            previews.append(DeletionReplayOutcome(job.id, entry.deleted_at, entry.team, preview_outcome))
+            if planned is not None:
+                plans[job.id] = (entry, planned)
+        return previews, plans
+
+    def deletion_replay_digest(self, since: str, outcomes: Sequence[DeletionReplayOutcome]) -> str:
+        """Keyed digest binding `since` and the planned replay operations."""
+        return digest_of({"since": since, "results": deletion_replay_report(outcomes)}, self._digest_key)
+
+    def replay_deletions(
+        self,
+        *,
+        since: str,
+        dry_run: bool = False,
+        expected_digest: str | None = None,
+    ) -> list[DeletionReplayOutcome]:
+        """Replay completed deletions from the external ledger at or after `since` (CC-P186)."""
+        parse_utc_timestamp(since)
+        if dry_run:
+            selected_entries = self._ledger.entries(since=since, issuer=self._issuer)
+            return self._deletion_replay_previews(selected_entries)[0]
+        with self._store.work_lock():
+            selected_entries = self._ledger.entries(since=since, issuer=self._issuer)
+            previews, plans = self._deletion_replay_previews(selected_entries)
+            if expected_digest is not None and self.deletion_replay_digest(since, previews) != expected_digest:
+                raise PreviewChanged
+            outcomes: list[DeletionReplayOutcome] = []
+            for entry in selected_entries:
+                job = self.account_job(entry.subject, time=int(self._store.clock_time() * 1000))
+                if self._store.is_processed(job.id):
+                    self._store.remove_dead_letter(job.id)
+                    outcomes.append(
+                        DeletionReplayOutcome(job.id, entry.deleted_at, entry.team, EventResult("duplicate"))
+                    )
+                    continue
+                planned_entry = plans.get(job.id)
+                if planned_entry is None:
+                    outcomes.append(DeletionReplayOutcome(job.id, entry.deleted_at, entry.team, EventResult("failed")))
+                    continue
+                for team_name in entry.teams():
+                    self._store.add_pending_deletion_team(job.id, team_name)
+                job_outcome = self._handle_job(job, True, planned_entry[1].actions)
+                outcomes.append(DeletionReplayOutcome(job.id, entry.deleted_at, entry.team, job_outcome))
+            return outcomes
 
     def run_actions(self, actions: Sequence[Action]) -> list[dict[str, str]]:
         """Run a list of actions and report each outcome. Used by the reconcile repair.

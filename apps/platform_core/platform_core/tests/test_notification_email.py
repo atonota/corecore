@@ -26,7 +26,7 @@ from platform_core.notification_email import TASK_ASSIGNED, choose_locale, forma
 TURKISH_USER = "aja1783-tr@example.test"
 ENGLISH_ADMIN = "aja1783-admin-en@example.test"
 NO_LANGUAGE_USER = "aja1783-none@example.test"
-GERMAN_USER = "aja1783-de@example.test"
+POLISH_USER = "aja1783-pl@example.test"
 DUE = date(2026, 11, 27)
 # A long company title must reach the email whole. It is not cut.
 LONG_TITLE = "Anadolu Uzun Unvanlı Gıda Tarım Hayvancılık İnşaat Sanayi ve Ticaret Anonim Şirketi"
@@ -55,7 +55,7 @@ class NotificationEmailTest(IntegrationTestCase):
 		_user(TURKISH_USER, "tr")
 		_user(ENGLISH_ADMIN, "en", roles=("System Manager",))
 		_user(NO_LANGUAGE_USER, None)
-		_user(GERMAN_USER, "de")
+		_user(POLISH_USER, "pl")
 		frappe.db.delete("Email Queue", {"message_id": ("like", "notification-%")})
 
 	def tearDown(self):
@@ -121,7 +121,7 @@ class NotificationEmailTest(IntegrationTestCase):
 
 	def test_language_that_is_not_open_counts_as_empty(self):
 		self._set_tenant_language("tr")
-		email = self._send(GERMAN_USER, "aja1783-test-closed").call_args.kwargs
+		email = self._send(POLISH_USER, "aja1783-test-closed").call_args.kwargs
 		self.assertEqual(email["email_headers"]["Content-Language"], "tr")
 
 	def test_same_event_sends_one_email(self):
@@ -147,8 +147,8 @@ class ChooseLocaleTest(IntegrationTestCase):
 			((None, "tr"), "tr"),
 			(("", ""), "en-GB"),
 			((None, None), "en-GB"),
-			(("de", "tr"), "tr"),
-			(("de", "fr"), "en-GB"),
+			(("pl", "tr"), "tr"),
+			(("pl", "ja"), "en-GB"),
 			(("tr-TR", None), "tr-TR"),
 			(("en-gb", None), "en-GB"),
 			(("  ", "tr"), "tr"),

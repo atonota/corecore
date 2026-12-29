@@ -1,4 +1,4 @@
-"""A burst must fit while the serial HTTP handler is busy."""
+"""A burst must fit while every request thread of the HTTP server is busy."""
 from contextlib import ExitStack
 from http.client import HTTPResponse
 import socket

@@ -1,92 +1,249 @@
 # SPDX-License-Identifier: MIT
-"""Customer support on a tenant site with the optional Helpdesk app."""
+"""HTTP entry points for customer support tickets: create, read, reply, attach and edit (CC-P234, CC-P315, CC-P385, SA-30).
 
-from typing import Protocol
+Domain rules, tenant scoping, chunked upload verification and version checks live in
+`platform_core.customer_support`. Contract: `contracts/platform_core-support.openapi.yaml`.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+from collections.abc import Sequence
 
 import frappe
-from frappe import _
-from frappe.model.document import Document
 
-from platform_core import __version__
-from platform_core.idempotency.core import idempotent
-from platform_core.identity.site_membership import active_membership, site_organization
+from platform_core import customer_support
+from platform_core.idempotency import write_guard
 
-TICKET = "HD Ticket"
-SUMMARY = ("name", "subject", "status")
+TICKET_DOCTYPE = customer_support.TICKET_DOCTYPE
+TRANSLATION_CONTEXT = customer_support.TRANSLATION_CONTEXT
 
 
-class TicketStore(Protocol):
-	def create(self, ticket_fields: dict) -> Document: ...
-	def list_tickets(self, filters: dict, start: int) -> list[dict]: ...
+def customer_support_service() -> customer_support.CustomerSupportService:
+	"""Return the production `CustomerSupportService` for the active tenant site."""
+	return customer_support.default_customer_support_service()
 
 
-class Helpdesk:
-	def create(self, ticket_fields: dict) -> Document:
-		return frappe.get_doc({"doctype": TICKET, **ticket_fields}).insert()
+def _mark_private_response() -> None:
+	headers = getattr(frappe.local, "response_headers", None)
+	if isinstance(headers, dict):
+		headers["Cache-Control"] = "private, no-store"
 
-	def list_tickets(self, filters: dict, start: int) -> list[dict]:
-		# Keep Helpdesk's record permissions in addition to the tenant filters.
-		return frappe.get_list(
-			TICKET,
-			filters=filters,
-			fields=list(SUMMARY),
-			start=start,
-			page_length=50,
-			order_by="creation desc, name desc",
+
+def _require_authenticated_user() -> str:
+	session = getattr(frappe.local, "session", None)
+	raw_user = (
+		getattr(session, "user", None) if session is not None else getattr(frappe.session, "user", None)
+	)
+	user = str(raw_user or "").strip()
+	if not user or user == "Guest":
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
 		)
+	# CC-P385: a site without the separate Helpdesk app answers with a clear HTTP 503 error.
+	customer_support.require_helpdesk_installed()
+	return user
 
 
-def _scope() -> dict:
-	company = site_organization()
-	site = frappe.local.site
-	if not site or not company or not active_membership(frappe.session.user, company):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	if "helpdesk" not in frappe.get_installed_apps():
-		frappe.throw(_("Support is unavailable on this site."))
-	return {"custom_platform_company": company, "custom_platform_site": site}
-
-
-def _summary(ticket: Document) -> dict:
-	if ticket.doctype != TICKET or any(
-		getattr(ticket, key, None) != expected for key, expected in _scope().items()
-	):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	return {field: getattr(ticket, field) for field in SUMMARY}
-
-
-class SupportService:
-	def __init__(self, store: TicketStore):
-		self.store = store
-
-	def create(self, subject: str, description: str) -> Document:
-		if not all(isinstance(text, str) and text.strip() for text in (subject, description)):
-			frappe.throw(_("Enter a subject and a description."))
-		return self.store.create(
-			{
-				**_scope(),
-				"subject": subject.strip(),
-				"description": description.strip(),
-				"raised_by": frappe.session.user,
-				"custom_platform_version": __version__,
-			}
+def _parse_int(raw_number: object) -> int:
+	if isinstance(raw_number, bool):
+		frappe.throw(
+			frappe._("Expected an integer field.", context=TRANSLATION_CONTEXT),
+			frappe.ValidationError,
 		)
+	if isinstance(raw_number, int):
+		return raw_number
+	if isinstance(raw_number, str) and raw_number.strip().lstrip("-").isdigit():
+		try:
+			return int(raw_number.strip(), 10)
+		except ValueError:
+			pass
+	frappe.throw(
+		frappe._("Expected an integer field.", context=TRANSLATION_CONTEXT),
+		frappe.ValidationError,
+	)
 
-	def list_tickets(self, start: int) -> list[dict]:
-		if not isinstance(start, int) or start < 0:
-			frappe.throw(_("Invalid page offset."))
-		return self.store.list_tickets(_scope(), start)
+
+def _parse_optional_int(raw_number: object) -> int | None:
+	if raw_number is None or raw_number == "":
+		return None
+	return _parse_int(raw_number)
+
+
+def _read_chunk_bytes(encoded_content: str | None) -> bytes:
+	request = getattr(frappe.local, "request", None) or getattr(frappe, "request", None)
+	uploaded_files = getattr(request, "files", None) if request is not None else None
+	if uploaded_files and "file" in uploaded_files:
+		stream = getattr(uploaded_files["file"], "stream", None)
+		if stream is not None:
+			return bytes(stream.read())
+	if isinstance(encoded_content, str) and encoded_content:
+		try:
+			return base64.b64decode(encoded_content, validate=True)
+		except (ValueError, binascii.Error):
+			frappe.throw(
+				frappe._(
+					"Expected base64 chunk content or an uploaded chunk file.",
+					context=TRANSLATION_CONTEXT,
+				),
+				frappe.ValidationError,
+			)
+	frappe.throw(
+		frappe._(
+			"Expected base64 chunk content or an uploaded chunk file.",
+			context=TRANSLATION_CONTEXT,
+		),
+		frappe.ValidationError,
+	)
 
 
 @frappe.whitelist(methods=["POST"])
-@idempotent(permission=_scope, render=_summary)
-def create_ticket(subject: str, description: str) -> Document:
-	if not frappe.has_permission(TICKET, "create"):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	return SupportService(Helpdesk()).create(subject, description)
+def create_ticket(
+	subject: str,
+	description: str,
+) -> dict[str, object]:
+	"""Open an idempotent company support ticket carrying customer locale and follow-the-sun queue."""
+	user = _require_authenticated_user()
+	if not frappe.has_permission(TICKET_DOCTYPE, "create", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	payload = write_guard.merged_request_payload(
+		{
+			"subject": subject,
+			"description": description,
+		}
+	)
+	return customer_support_service().create_ticket(
+		subject=subject,
+		description=description,
+		idempotency_key=write_guard.read_idempotency_header(),
+		request_payload=payload,
+	)
 
 
 @frappe.whitelist(methods=["GET"])
-def list_tickets(start: int = 0) -> list[dict]:
-	if not frappe.has_permission(TICKET, "read"):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	return SupportService(Helpdesk()).list_tickets(start)
+def get_ticket(ticket: str) -> dict[str, object]:
+	"""Return the caller's company support ticket with the customer and support team messages."""
+	user = _require_authenticated_user()
+	target_doc = ticket.strip() if isinstance(ticket, str) and ticket.strip() else None
+	if not frappe.has_permission(TICKET_DOCTYPE, "read", doc=target_doc, user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return customer_support_service().get_ticket(ticket=ticket)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_reply(
+	ticket: str,
+	message: str,
+	attachments: Sequence[str] | str | None = None,
+) -> dict[str, object]:
+	"""Add an idempotent customer reply to a company support ticket."""
+	user = _require_authenticated_user()
+	target_doc = ticket.strip() if isinstance(ticket, str) and ticket.strip() else None
+	if not frappe.has_permission(TICKET_DOCTYPE, "write", doc=target_doc, user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	payload = write_guard.merged_request_payload(
+		{
+			"ticket": ticket,
+			"message": message,
+			"attachments": attachments,
+		}
+	)
+	return customer_support_service().add_reply(
+		ticket=ticket,
+		message=message,
+		attachments=attachments,
+		idempotency_key=write_guard.read_idempotency_header(),
+		request_payload=payload,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_attachment_chunk(
+	ticket: str,
+	file_name: str | None = None,
+	chunk_index: int = 0,
+	chunk_count: int | None = None,
+	total_size: int | None = None,
+	upload_id: str | None = None,
+	file_key: str | None = None,
+	content: str | None = None,
+) -> dict[str, object]:
+	"""Store one private attachment chunk for a company support ticket and verify assembled bytes."""
+	user = _require_authenticated_user()
+	target_doc = ticket.strip() if isinstance(ticket, str) and ticket.strip() else None
+	if not frappe.has_permission(TICKET_DOCTYPE, "write", doc=target_doc, user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	parsed_index = _parse_int(chunk_index)
+	parsed_count = _parse_optional_int(chunk_count)
+	parsed_total = _parse_optional_int(total_size)
+	chunk_bytes = _read_chunk_bytes(content)
+	payload = write_guard.merged_request_payload(
+		{
+			"ticket": ticket,
+			"file_name": file_name,
+			"chunk_index": parsed_index,
+			"chunk_count": parsed_count,
+			"total_size": parsed_total,
+			"upload_id": upload_id,
+			"file_key": file_key,
+			"chunk_sha256": hashlib.sha256(chunk_bytes).hexdigest(),
+		}
+	)
+	payload.pop("content", None)
+	return customer_support_service().upload_attachment_chunk(
+		ticket=ticket,
+		chunk_bytes=chunk_bytes,
+		chunk_index=parsed_index,
+		chunk_count=parsed_count,
+		total_size=parsed_total,
+		file_name=file_name,
+		upload_id=upload_id,
+		file_key=file_key,
+		idempotency_key=write_guard.read_idempotency_header(),
+		request_payload=payload,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_ticket(
+	ticket: str,
+	version: str,
+	subject: str | None = None,
+	description: str | None = None,
+	status: str | None = None,
+) -> dict[str, str]:
+	"""Edit a company support ticket only when `version` matches its current modified timestamp."""
+	user = _require_authenticated_user()
+	target_doc = ticket.strip() if isinstance(ticket, str) and ticket.strip() else None
+	if not frappe.has_permission(TICKET_DOCTYPE, "write", doc=target_doc, user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return customer_support_service().update_ticket(
+		ticket=ticket,
+		version=version,
+		subject=subject,
+		description=description,
+		status=status,
+	)

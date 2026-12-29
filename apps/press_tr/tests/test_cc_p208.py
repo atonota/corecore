@@ -108,8 +108,8 @@ class InvoiceVatCase(unittest.TestCase):
 		self.fake = FakeFrappe(self)
 		self.fake.records["Team"] = {
 			"team-tr-cc-p208": {"country": "Türkiye", "currency": "TRY"},
-			"team-de-cc-p208": {"country": "Germany", "currency": "EUR"},
-			"team-de-try-cc-p208": {"country": "Germany", "currency": "TRY"},
+			"team-us-cc-p208": {"country": "United States", "currency": "USD"},
+			"team-us-try-cc-p208": {"country": "United States", "currency": "TRY"},
 			"team-old-tr-cc-p208": {"country": "Turkey", "currency": "TRY"},
 		}
 		self.fake.singles[(SETTINGS, "vat_percentage")] = 20
@@ -117,6 +117,9 @@ class InvoiceVatCase(unittest.TestCase):
 		load(self, self.fake, extra_modules=self.press_modules())
 		sys.modules["frappe"].utils.flt = flt
 		sys.modules["frappe"].whitelist = lambda **_kwargs: lambda function: function
+		# CC-P207: press_tr.iyzico, loaded by the Invoice hook list, declares Frappe error classes.
+		sys.modules["frappe"].ValidationError = type("ValidationError", (Exception,), {})
+		sys.modules["frappe"].PermissionError = PermissionError
 		self.invoice_class = self.extended_invoice()
 
 	def press_modules(self):
@@ -131,6 +134,8 @@ class InvoiceVatCase(unittest.TestCase):
 			"press.press.doctype.communication_info.communication_info": SimpleNamespace(
 				get_communication_info=Mock()
 			),
+			# CC-P207: the Invoice hook list also loads press_tr.invoice_charge, which imports requests.
+			"requests": SimpleNamespace(RequestException=Exception),
 		}
 
 	def extended_invoice(self):
@@ -167,11 +172,16 @@ class CcP208Test(InvoiceVatCase):
 		self.assertEqual(invoice.amount_due_with_tax, 1481.4)
 		self.assertEqual(invoice.gst, 0)
 
-	def test_cc_p208_b_german_team_invoice_has_no_vat(self):
-		for team, currency in (("team-de-cc-p208", "EUR"), ("team-de-try-cc-p208", "TRY")):
+	def test_cc_p208_b_team_outside_the_vat_markets_has_no_vat(self):
+		# CC-P335 gave Germany its own VAT rule, so a country without a VAT rule is used here.
+		# The draft has no VAT. The final invoice stops, because no rule covers the country.
+		for team, currency in (("team-us-cc-p208", "USD"), ("team-us-try-cc-p208", "TRY")):
 			with self.subTest(team=team):
 				invoice = self.invoice(team, currency)
-				invoice.finalize_invoice()
+				invoice.save()
+				with self.assertRaisesRegex(Rejected, "no tax rate"):
+					invoice.finalize_invoice()
+				self.assertEqual(invoice.status, "Draft")
 				self.assertEqual(invoice.vat_amount, 0)
 				self.assertEqual(invoice.vat_rate, 0)
 				self.assertEqual(invoice.amount_due_with_tax, 1000.0)

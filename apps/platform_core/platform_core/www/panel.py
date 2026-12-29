@@ -15,6 +15,33 @@ no_cache = 1
 sitemap = 0
 
 
+def _panel_retry_url() -> str:
+	"""Return a safe same-origin `/panel` URL preserving the requested sub-route and query string."""
+	request = getattr(frappe.local, "request", None)
+	raw_path = getattr(request, "path", None)
+	if not isinstance(raw_path, str) or not raw_path:
+		fallback_route = str(getattr(frappe.local, "path", None) or "panel").strip("/")
+		raw_path = "/" + (fallback_route or "panel")
+	if (
+		not (raw_path == "/panel" or raw_path.startswith("/panel/"))
+		or raw_path.startswith("//")
+		or "\\" in raw_path
+		or any(character in raw_path for character in ("\r", "\n", "\x00"))
+	):
+		return "/panel"
+
+	encoded_path = quote(raw_path, safe="/")
+	raw_query = getattr(request, "query_string", b"")
+	if isinstance(raw_query, bytes):
+		query_text = raw_query.decode("utf-8", errors="replace")
+	elif isinstance(raw_query, str):
+		query_text = raw_query
+	else:
+		query_text = ""
+	query_text = query_text.replace("\r", "").replace("\n", "").replace("\x00", "")
+	return f"{encoded_path}?{query_text}" if query_text else encoded_path
+
+
 def get_context(context):
 	frappe.local.response_headers.update(
 		{
@@ -42,6 +69,7 @@ def get_context(context):
 		raise frappe.Redirect(302)
 
 	context.panel_csrf_token = get_csrf_token()
+	context.panel_retry_url = _panel_retry_url()
 	context.panel_assets = current_panel_assets()
 	if context.panel_assets:
 		context.panel_csp_nonce = secrets.token_urlsafe(18)

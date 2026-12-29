@@ -1,91 +1,110 @@
 import { expect, test, type Page } from '@playwright/test';
 import { KC, screen, screens } from './helpers';
+import { LANGUAGES, LONG_TEXT_FACTOR, expectNoCutButtons, expectNoSidewaysOverflow, lengthenLabels } from './long-text';
 
 // Layout tests run in every view: 320, 360, 375, 390, landscape phone, tablet and desktop.
-for (const item of screens) {
-  test(`@matrix ${item.name}: taşma, yazı boyutu, yazı tipi ve kontrol ölçüsü`, async ({ page }) => {
-    const requests: string[] = [];
-    page.on('request', (request) => requests.push(request.url()));
-    await item.open(page);
-    await page.evaluate(() => document.fonts.ready);
+// They run in English and in Turkish (CC-P311). The browser asks for the language with Accept-Language.
+for (const language of LANGUAGES) {
+  test.describe(`[${language.code}]`, () => {
+    test.use({ locale: language.browserLocale });
+    for (const item of screens) {
+      test(`@matrix ${item.name}: taşma, yazı boyutu, yazı tipi ve kontrol ölçüsü`, async ({ page }) => {
+        const requests: string[] = [];
+        page.on('request', (request) => requests.push(request.url()));
+        await item.open(page);
+        await expect(page.locator('html')).toHaveAttribute('lang', language.code);
+        await page.evaluate(() => document.fonts.ready);
 
-    // The page does not overflow sideways.
-    const overflow = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
-      client: document.documentElement.clientWidth,
-    }));
-    expect(overflow.scroll, 'yatay taşma').toBeLessThanOrEqual(overflow.client);
+        // The page does not overflow sideways.
+        const overflow = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          client: document.documentElement.clientWidth,
+        }));
+        expect(overflow.scroll, 'yatay taşma').toBeLessThanOrEqual(overflow.client);
 
-    // Every readable text is at least 14 CSS pixels and is drawn in Outfit.
-    const text = await page.evaluate(() => {
-      const small: string[] = [];
-      const wrongFont: string[] = [];
-      const forcedBreak: string[] = [];
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      const seen = new Set<Element>();
-      while (walker.nextNode()) {
-        const node = walker.currentNode;
-        const element = node.parentElement;
-        if (!element || seen.has(element) || !node.textContent?.trim()) continue;
-        if (element.closest('script, style, noscript')) continue;
-        const style = getComputedStyle(element);
-        const box = element.getBoundingClientRect();
-        if (style.visibility === 'hidden' || style.display === 'none' || box.width === 0 || box.height === 0) continue;
-        if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-        seen.add(element);
-        const label = `${element.tagName.toLowerCase()}#${element.id}.${element.className} "${node.textContent.trim().slice(0, 30)}"`;
-        if (Number.parseFloat(style.fontSize) < 14) small.push(`${label} ${style.fontSize}`);
-        const mono = element.closest('pre, code, kbd, samp, #kc-totp-secret-key');
-        if (!mono && !/^"?Outfit/.test(style.fontFamily)) wrongFont.push(`${label} ${style.fontFamily}`);
-        if (style.overflowWrap === 'anywhere' || style.wordBreak === 'break-all') forcedBreak.push(label);
-      }
-      for (const control of document.querySelectorAll<HTMLElement>('input:not([type=hidden]), button, select, textarea')) {
-        const style = getComputedStyle(control);
-        if (control.offsetParent && Number.parseFloat(style.fontSize) < 14) small.push(`${control.tagName}#${control.id} ${style.fontSize}`);
-        if (control.offsetParent && !/^"?Outfit/.test(style.fontFamily)) wrongFont.push(`${control.tagName}#${control.id} ${style.fontFamily}`);
-      }
-      return { small, wrongFont, forcedBreak, outfitLoaded: document.fonts.check('16px "Outfit Variable"', 'Şifre ığüşöç') };
-    });
-    expect(text.small, '14 pikselden küçük metin').toEqual([]);
-    expect(text.wrongFont, 'Outfit dışı yazı tipi').toEqual([]);
-    expect(text.forcedBreak, 'zorlayıcı satır kırma').toEqual([]);
-    expect(text.outfitLoaded, 'Outfit yüklendi').toBe(true);
+        // Every readable text is at least 14 CSS pixels and is drawn in Outfit.
+        const text = await page.evaluate((sample) => {
+          const small: string[] = [];
+          const wrongFont: string[] = [];
+          const forcedBreak: string[] = [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          const seen = new Set<Element>();
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const element = node.parentElement;
+            if (!element || seen.has(element) || !node.textContent?.trim()) continue;
+            if (element.closest('script, style, noscript')) continue;
+            const style = getComputedStyle(element);
+            const box = element.getBoundingClientRect();
+            if (style.visibility === 'hidden' || style.display === 'none' || box.width === 0 || box.height === 0) continue;
+            if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+            seen.add(element);
+            const label = `${element.tagName.toLowerCase()}#${element.id}.${element.className} "${node.textContent.trim().slice(0, 30)}"`;
+            if (Number.parseFloat(style.fontSize) < 14) small.push(`${label} ${style.fontSize}`);
+            const mono = element.closest('pre, code, kbd, samp, #kc-totp-secret-key');
+            if (!mono && !/^"?Outfit/.test(style.fontFamily)) wrongFont.push(`${label} ${style.fontFamily}`);
+            if (style.overflowWrap === 'anywhere' || style.wordBreak === 'break-all') forcedBreak.push(label);
+          }
+          for (const control of document.querySelectorAll<HTMLElement>('input:not([type=hidden]), button, select, textarea')) {
+            const style = getComputedStyle(control);
+            if (control.offsetParent && Number.parseFloat(style.fontSize) < 14) small.push(`${control.tagName}#${control.id} ${style.fontSize}`);
+            if (control.offsetParent && !/^"?Outfit/.test(style.fontFamily)) wrongFont.push(`${control.tagName}#${control.id} ${style.fontFamily}`);
+          }
+          // The font loads only the letter sets the page needs. English pages need no Turkish letters.
+          return { small, wrongFont, forcedBreak, outfitLoaded: document.fonts.check('16px "Outfit Variable"', sample) };
+        }, language.code === 'tr' ? 'Şifre ığüşöç' : 'Password');
+        expect(text.small, '14 pikselden küçük metin').toEqual([]);
+        expect(text.wrongFont, 'Outfit dışı yazı tipi').toEqual([]);
+        expect(text.forcedBreak, 'zorlayıcı satır kırma').toEqual([]);
+        expect(text.outfitLoaded, 'Outfit yüklendi').toBe(true);
 
-    // Every request goes to Keycloak's own address. There is no external font or script.
-    const external = requests.filter((url) => !url.startsWith(KC) && !url.startsWith('data:') && !url.startsWith('blob:'));
-    expect(external, 'dış istek').toEqual([]);
-    const fonts = requests.filter((url) => /\.(woff2?|ttf|otf|eot)(\?|$)/.test(url));
-    expect(fonts.filter((url) => /RedHat|overpass/i.test(url)), 'tema dışı yazı tipi isteği').toEqual([]);
-    expect(fonts.some((url) => /outfit-latin-wght-normal\.woff2/.test(url)), 'Outfit isteği').toBe(true);
+        // Every request goes to Keycloak's own address. There is no external font or script.
+        const external = requests.filter((url) => !url.startsWith(KC) && !url.startsWith('data:') && !url.startsWith('blob:'));
+        expect(external, 'dış istek').toEqual([]);
+        const fonts = requests.filter((url) => /\.(woff2?|ttf|otf|eot)(\?|$)/.test(url));
+        expect(fonts.filter((url) => /RedHat|overpass/i.test(url)), 'tema dışı yazı tipi isteği').toEqual([]);
+        expect(fonts.some((url) => /outfit-latin-wght-normal\.woff2/.test(url)), 'Outfit isteği').toBe(true);
 
-    // The operating system's drop-down list is not used.
-    await expect(page.locator('select')).toHaveCount(0);
+        // The operating system's drop-down list is not used.
+        await expect(page.locator('select')).toHaveCount(0);
 
-    // A standalone control's effective area is at least 44 pixels. With a coarse pointer it is 48 pixels.
-    const minimum = await page.evaluate(() => (matchMedia('(any-pointer: coarse)').matches ? 48 : 44));
-    const smallTargets = await page.evaluate((min) => {
-      const found: string[] = [];
-      const selector =
-        'button, a[class*="c-button"], input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [data-at-standalone], .at-c-helper-text a, #at-registration a, #kc-registration a, .at-link-line a, .at-link-list a';
-      for (const control of document.querySelectorAll<HTMLElement>(selector)) {
-        if (!control.checkVisibility()) continue;
-        const box = control.getBoundingClientRect();
-        // For links the height is measured. A short link text may be narrower than 44 pixels.
-        const narrow = control.tagName !== 'A' && box.width < min - 0.5;
-        if (box.height < min - 0.5 || narrow) {
-          found.push(`${control.tagName.toLowerCase()}#${control.id} ${Math.round(box.width)}x${Math.round(box.height)}`);
-        }
-      }
-      for (const checkbox of document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) {
-        if (!checkbox.checkVisibility()) continue;
-        const boxes = [...(checkbox.labels ?? [])].map((label) => label.getBoundingClientRect());
-        if (!boxes.some((box) => box.width >= min - 0.5 && box.height >= min - 0.5)) {
-          found.push(`checkbox#${checkbox.id} has no label with a ${min}px touch target`);
-        }
-      }
-      return found;
-    }, minimum);
-    expect(smallTargets, 'küçük dokunma alanı').toEqual([]);
+        // A standalone control's effective area is at least 44 pixels. With a coarse pointer it is 48 pixels.
+        const minimum = await page.evaluate(() => (matchMedia('(any-pointer: coarse)').matches ? 48 : 44));
+        const smallTargets = await page.evaluate((min) => {
+          const found: string[] = [];
+          const selector =
+            'button, a[class*="c-button"], input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [data-at-standalone], .at-c-helper-text a, #at-registration a, #kc-registration a, .at-link-line a, .at-link-list a';
+          for (const control of document.querySelectorAll<HTMLElement>(selector)) {
+            if (!control.checkVisibility()) continue;
+            const box = control.getBoundingClientRect();
+            // For links the height is measured. A short link text may be narrower than 44 pixels.
+            const narrow = control.tagName !== 'A' && box.width < min - 0.5;
+            if (box.height < min - 0.5 || narrow) {
+              found.push(`${control.tagName.toLowerCase()}#${control.id} ${Math.round(box.width)}x${Math.round(box.height)}`);
+            }
+          }
+          for (const checkbox of document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) {
+            if (!checkbox.checkVisibility()) continue;
+            const boxes = [...(checkbox.labels ?? [])].map((label) => label.getBoundingClientRect());
+            if (!boxes.some((box) => box.width >= min - 0.5 && box.height >= min - 0.5)) {
+              found.push(`checkbox#${checkbox.id} has no label with a ${min}px touch target`);
+            }
+          }
+          return found;
+        }, minimum);
+        expect(smallTargets, 'küçük dokunma alanı').toEqual([]);
+      });
+
+      // Long text trial (CC-P311): every label is 40 percent longer. No button may be cut off.
+      test(`${item.name}: etiketler yüzde 40 uzayınca düğme kesilmez ve sayfa taşmaz`, async ({ page }) => {
+        await item.open(page);
+        await expect(page.locator('html')).toHaveAttribute('lang', language.code);
+        const expansion = await lengthenLabels(page);
+        expect(expansion.after, 'etiketler yüzde 40 uzadı').toBeGreaterThanOrEqual(expansion.before * LONG_TEXT_FACTOR);
+        await expectNoCutButtons(page);
+        await expectNoSidewaysOverflow(page);
+      });
+    }
   });
 }
 

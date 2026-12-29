@@ -182,6 +182,8 @@ class DomainSiteCase(unittest.TestCase):
 		"""Import the endpoint file as Frappe does, with the real service and router behind it."""
 		names = ("platform_core.net.site_routing", "platform_core.net.domain_ownership")
 		with patch.dict(sys.modules, self.stand_ins):
+			# A previous hook import can leave stale service attributes on the package.
+			sys.modules.pop("platform_core.net", None)
 			for name in names:
 				sys.modules.pop(name, None)
 			spec = importlib.util.spec_from_file_location("cc74_domains", ENDPOINTS)
@@ -216,7 +218,7 @@ class DomainOwnershipTest(DomainSiteCase):
 		self.now += timedelta(hours=1)
 		binding = self.endpoints.confirm_domain_verification(domain=DOMAIN)
 
-		self.assertEqual(binding, {"domain": DOMAIN, "bound": True})
+		self.assertEqual(binding, {"domain": DOMAIN, "display_domain": DOMAIN, "bound": True})
 		self.assertEqual(self.sites.config("site-a")["domains"], [DOMAIN])
 		self.assertTrue(self.opens(DOMAIN, "site-a"))
 		# The domain belongs to site A only. Site B keeps its own domain.

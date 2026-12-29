@@ -36,7 +36,9 @@ def response_schema(method: str, path: str, status: int) -> dict:
     response = operations()[(method, path)]["responses"][str(status)]
     if "$ref" in response:
         response = CONTRACT["components"]["responses"][response["$ref"].rsplit("/", 1)[-1]]
-    return response["content"]["application/json"]["schema"]
+    content = response["content"]
+    media = content.get("application/json") or next(iter(content.values()))
+    return media["schema"]
 
 
 def request_schema(method: str, path: str) -> dict:
@@ -45,7 +47,7 @@ def request_schema(method: str, path: str) -> dict:
 
 class DocumentationTest(unittest.TestCase):
     def test_contract_lists_operations(self) -> None:
-        self.assertEqual(len(operations()), 16)
+        self.assertEqual(len(operations()), 18)
 
     def test_every_operation_is_documented(self) -> None:
         # Every endpoint has a summary, description and destructive-action flag (`docs/sozlesmeler.md`, section 10).
@@ -273,6 +275,23 @@ class SchemaTest(ServerCase):
     def test_health(self) -> None:
         self.assert_response(self.call("GET", "/healthz"), "GET", "/healthz", 200)
 
+    def test_metrics(self) -> None:
+        import http.client
+
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            connection.request("GET", "/metrics", headers=self.bearer(OPERATOR_TOKEN))
+            reply = connection.getresponse()
+            metrics_text = reply.read().decode("utf-8")
+            metrics_status = reply.status
+        finally:
+            connection.close()
+        metrics_body = self.assert_response((metrics_status, metrics_text), "GET", "/metrics", 200)
+        self.assertIsInstance(metrics_body, str)
+        self.assert_response(self.call("GET", "/metrics?state=failed", None, self.bearer(OPERATOR_TOKEN)), "GET", "/metrics", 400)
+        self.assert_response(self.call("GET", "/metrics", None, self.bearer(PREVIEW_TOKEN)), "GET", "/metrics", 403)
+        self.assert_response(self.call("GET", "/metrics"), "GET", "/metrics", 401)
+
     def test_event_envelope_and_results(self) -> None:
         self.assert_request(EVENT, "POST", "/v1/events")
         self.assert_response(self.post_event(dry_run=True), "POST", "/v1/events", 200)
@@ -341,6 +360,47 @@ class SchemaTest(ServerCase):
             with self.subTest(rejected=rejected):
                 self.assertNotEqual(schema_errors(rejected, request_schema("POST", path), CONTRACT), [])
                 self.assertEqual(self.post_json(path, rejected)[0], 400)
+        self.assert_response(self.call("POST", path, b"{}"), "POST", path, 401)
+
+    def test_deletion_replay(self) -> None:
+        from identity_sync.deletion_ledger import DeletionLedgerEntry
+
+        path = "/v1/deletions/replay"
+        since = "2026-11-18T00:00:00Z"
+        self.stack.app.ledger.record(
+            DeletionLedgerEntry(
+                issuer=self.stack.issuer,
+                subject=SUBJECT,
+                team="tenant1",
+                deleted_at="2026-11-18T03:33:20Z",
+            )
+        )
+        preview_request = {"dry_run": True, "since": since}
+        self.assert_request(preview_request, "POST", path)
+        preview = self.assert_response(self.post_json(path, preview_request, OPERATOR_TOKEN), "POST", path, 200)
+        execute_request = {
+            "dry_run": False,
+            "since": since,
+            "preview_digest": preview["preview_digest"],
+            "approval_id": "approval-del-1",
+        }
+        self.assert_request(execute_request, "POST", path)
+        self.assert_response(self.post_json(path, execute_request, PREVIEW_TOKEN), "POST", path, 403)
+        stale = {**execute_request, "preview_digest": "0" * 64, "approval_id": "approval-del-0"}
+        self.assert_response(self.post_json(path, stale, OPERATOR_TOKEN), "POST", path, 409)
+        self.assert_response(self.post_json(path, execute_request, OPERATOR_TOKEN), "POST", path, 200)
+        reused = self.assert_response(self.post_json(path, execute_request, OPERATOR_TOKEN), "POST", path, 409)
+        self.assertEqual(reused, {"error": "approval_used"})
+        for rejected in (
+            {},
+            {"dry_run": True},
+            {"dry_run": True, "since": "bad-time"},
+            {"dry_run": False, "since": since},
+            {"dry_run": "true", "since": since},
+        ):
+            with self.subTest(rejected=rejected):
+                self.assertNotEqual(schema_errors(rejected, request_schema("POST", path), CONTRACT), [])
+                self.assertEqual(self.post_json(path, rejected, OPERATOR_TOKEN)[0], 400)
         self.assert_response(self.call("POST", path, b"{}"), "POST", path, 401)
 
     def test_invitation(self) -> None:

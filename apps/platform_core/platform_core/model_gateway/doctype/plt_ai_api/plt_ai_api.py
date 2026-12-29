@@ -1,13 +1,13 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint
 from frappe.utils.password import remove_encrypted_password
 
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 from platform_core.model_gateway.doctype.validation import encode_identifiers, validate_url
 
 
-class PLTAIAPI(Document):
+class PLTAIAPI(UUIDNamedDocument):
 	def validate(self):
 		self.allowed_models = encode_identifiers(self.allowed_models, "Allowed Models", self.doctype)
 		validate_url(self.base_url, "Base URL", self.doctype)

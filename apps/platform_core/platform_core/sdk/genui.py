@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from platform_core.sdk import schema
+from platform_core.sdk import schema, sdk_message
 
 # Model gateway error codes that mean no answer came from the model.
 UNREACHABLE_GATEWAY_CODES = frozenset({"timeout", "connect_failed", "endpoint_unavailable", "not_sent"})
@@ -41,9 +41,9 @@ class ComponentDefinition:
 	def build(self, field_node: dict) -> dict:
 		if self.requires_suggest:
 			if field_node.get("mode") != "suggest":
-				raise PermissionError("Field unavailable")
+				raise PermissionError(sdk_message("Field unavailable"))
 			if ("choices" in field_node) != self.choice_control:
-				raise ValueError("Unsupported component")
+				raise ValueError(sdk_message("Unsupported component"))
 			mode = "suggest"
 		else:
 			mode = "manual"
@@ -86,7 +86,7 @@ class ComponentCatalog:
 
 	def resolve(self, component_type: str) -> ComponentDefinition:
 		if not isinstance(component_type, str) or component_type not in self._entries:
-			raise ValueError("Unsupported component")
+			raise ValueError(sdk_message("Unsupported component"))
 		return self._entries[component_type]
 
 	def fallback_definition(self) -> ComponentDefinition:
@@ -113,24 +113,24 @@ class GenUiSchemaService:
 		if response is None:
 			return self.base_schema(permitted_nodes)
 		if not isinstance(response, list):
-			raise ValueError("Expected a component list")
+			raise ValueError(sdk_message("Expected a component list"))
 
 		parsed_requests: list[tuple[str, ComponentDefinition]] = []
 		seen_fields: set[str] = set()
 		for component_entry in response:
 			if not isinstance(component_entry, dict) or set(component_entry) != {"field", "type"}:
-				raise ValueError("Unsupported component")
+				raise ValueError(sdk_message("Unsupported component"))
 			definition = self.catalog.resolve(component_entry["type"])
 			fieldname = component_entry["field"]
 			if not isinstance(fieldname, str) or not fieldname.strip() or fieldname in seen_fields:
-				raise ValueError("Invalid field")
+				raise ValueError(sdk_message("Invalid field"))
 			seen_fields.add(fieldname)
 			parsed_requests.append((fieldname, definition))
 
 		validated_components: list[dict] = []
 		for fieldname, definition in parsed_requests:
 			if fieldname not in permitted_nodes:
-				raise PermissionError("Field unavailable")
+				raise PermissionError(sdk_message("Field unavailable"))
 			validated_components.append(definition.build(permitted_nodes[fieldname]))
 		return validated_components
 

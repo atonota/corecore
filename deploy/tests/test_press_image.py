@@ -128,8 +128,9 @@ class PressDockerfile(unittest.TestCase):
         self.assertIn("COPY --chown=1000:0 apps/press_tr /home/frappe/frappe-bench/apps/press_tr", text)
         self.assertIn("bundle('production', apps='press,press_tr')", text)
         self.assertIn("compile_translations(app) for app in ('press', 'press_tr')", text)
-        # The build skips the after_build hook runner only while no app declares such a hook.
-        self.assertIn("! grep -lE '^[[:space:]]*after_(app_)?build[[:space:]]*(\\+?=|:)' apps/*/*/hooks.py", text)
+        self.assertIn("from frappe.hooks import after_app_build", text)
+        self.assertIn("resolve_name(fn)(['press', 'press_tr']) for fn in after_app_build", text)
+        self.assertIn("! grep -lE '^[[:space:]]*after_(app_)?build[[:space:]]*(\\+?=|:)' apps/erpnext/*/hooks.py apps/press/*/hooks.py apps/press_tr/*/hooks.py", text)
         self.assertIn("('desk.bundle.js', 'erpnext.bundle.js', 'press.bundle.js')", text)
         self.assertIn("ARG UV_NO_CACHE=1", text)
         self.assertIn("printf '\\npress\\npress_tr\\n' >> sites/apps.txt", text)
@@ -408,6 +409,17 @@ class StackServesPress(unittest.TestCase):
         # CC-P173: a team admin starts a plan payment and reads its status.
         "/api/method/billing.start_plan_checkout",
         "/api/method/billing.checkout_status",
+        # CC-P212: a team admin downloads the approved e-invoice PDF.
+        "/api/method/billing.invoice_pdf",
+        # CC-P206: a team admin lists and removes the team's stored cards.
+        "/api/method/billing.list_stored_cards",
+        "/api/method/billing.delete_stored_card",
+        # CC-P209: a team admin reads the installment terms of a plan.
+        "/api/method/billing.installment_options",
+        # CW-P40: a team owner lists the open support requests of the own teams.
+        "/api/method/support.list_access",
+        # CW-P47: the panel band reads the service announcements.
+        "/api/method/service.announcements",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",
@@ -419,6 +431,7 @@ class StackServesPress(unittest.TestCase):
         "/api/method/trial.request",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
         "/api/method/billing.payment_notice",
+        "/api/method/email.feedback",
     }
 
     def test_trial_settings_are_documented_for_production(self):

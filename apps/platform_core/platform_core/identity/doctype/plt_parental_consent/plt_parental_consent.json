@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 15:30:00.000000",
+ "description": "Separate, append-only record of guardian e-mail confirmation for a user below the country's digital consent age (CC-P325). Shape: contracts/parental_consent.schema.json. Date of birth and numeric age are never stored.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "age_class",
+  "country",
+  "rule_source",
+  "guardian_email",
+  "verified_via",
+  "approved_at"
+ ],
+ "fields": [
+  {
+   "description": "Account identifier of the minor user for whom guardian consent was verified.",
+   "fieldname": "user",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "length": 140,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Stored age class of the user (minor). Date of birth and numeric age are never stored.",
+   "fieldname": "age_class",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Age Class",
+   "options": "minor",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Two-letter country code evaluated for the digital consent age rule, when set.",
+   "fieldname": "country",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Country",
+   "length": 8,
+   "read_only": 1
+  },
+  {
+   "description": "Whether the digital consent age came from a country rule or the platform default.",
+   "fieldname": "rule_source",
+   "fieldtype": "Select",
+   "label": "Rule Source",
+   "options": "country\nplatform_default",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Guardian e-mail address verified through the confirmation link.",
+   "fieldname": "guardian_email",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Guardian E-mail",
+   "length": 140,
+   "options": "Email",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Verification channel used to confirm parental consent (guardian_email).",
+   "fieldname": "verified_via",
+   "fieldtype": "Data",
+   "label": "Verified Via",
+   "length": 32,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Moment of guardian confirmation in UTC, ISO 8601 with a Z suffix.",
+   "fieldname": "approved_at",
+   "fieldtype": "Data",
+   "label": "Approved At (UTC)",
+   "length": 32,
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 15:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT Parental Consent",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Runbooks for backup, disaster recovery, rollback and alerts carry their required parts (G-114).
+"""Runbooks for backup, disaster recovery, rollback, alerts and data breach carry their required parts (G-114, G-116).
 
 Every runbook in deploy/runbooks/ must have these sections, in this order:
 purpose, owner, prerequisites, steps, verification.
@@ -24,6 +24,7 @@ REQUIRED = {
     "disaster-recovery.md": ("RTO", "tatbikat", "deploy/remote/restore"),
     "rollback.md": ("deploy/bin/rollback", "--restore-backup", "auto_rollback", "Keycloak"),
     "alerts.md": ("deploy/monitoring/prometheus/alerts.rules.json",),
+    "data-breach.md": ("72 saat", "Hukuk sorumlusu", "deploy/remote/backup"),
 }
 SECTIONS = ("Amaç", "Görev sahibi", "Ön koşullar", "Adımlar", "Doğrulama")
 OWNERS = ("DevOps sorumlusu", "alan adı sorumlusu")
