@@ -98,7 +98,6 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"frappe.utils": _module("frappe.utils"),
 		"frappe.utils.synchronization": _module("frappe.utils.synchronization", filelock=None),
-		"frappe.utils.password": _module("frappe.utils.password", get_encryption_key=None),
 		"platform_core.access": access_pkg,
 		"platform_core.api": _package("platform_core.api", "api"),
 		"platform_core.identity": identity_pkg,
@@ -134,9 +133,15 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		full = f"platform_core.access.{name}"
 		modules[full] = _module(full, ROLE="Tenant Admin")
 		setattr(access_pkg, name, modules[full])
-	for name in ("helpers", "jwks", "site_settings"):
+	for name in ("helpers", "jwks", "oidc_endpoints", "site_settings"):
 		full = f"platform_core.identity.{name}"
 		modules[full] = _module(full)
+	# `identity.api` names these classes in its signatures, so the stand-in carries them.
+	modules["platform_core.identity.parental_consent"] = _module(
+		"platform_core.identity.parental_consent",
+		DigitalConsentAgePolicy=type("DigitalConsentAgePolicy", (), {}),
+		ParentalConsentService=type("ParentalConsentService", (), {}),
+	)
 	for full, module in modules.items():
 		parent, _dot, name = full.rpartition(".")
 		if parent in ("platform_core.access", "platform_core.identity"):
@@ -255,9 +260,8 @@ class OperatorSite:
 		if not isinstance(values, dict):
 			raise AssertionError(f"unexpected read of {values}")
 		document = SimpleNamespace(**values)
-		document.insert = lambda ignore_permissions=False: self.inserted.append(
-			{**values, "ignore_permissions": ignore_permissions}
-		)
+		document.insert = lambda **_options: self.inserted.append({**values, "via": "insert"})
+		document.db_insert = lambda: self.inserted.append({**values, "via": "db_insert"})
 		return document
 
 	def _get_all(
@@ -288,7 +292,7 @@ class OperatorTest(unittest.TestCase):
 			patcher.start()
 			self.addCleanup(patcher.stop)
 		# Frappe keeps one encryption key for each site. The pseudonyms are made with it.
-		patcher = patch.object(access, "get_encryption_key", lambda: f"{name}-test-only-key")
+		patcher = patch.object(access, "_encryption_key", lambda: f"{name}-test-only-key")
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		return site
@@ -348,7 +352,8 @@ class TestCCP361ApprovedTenantReport(OperatorTest):
 		self.assertEqual(log["export_from"], "Activity Log")
 		self.assertEqual(log["report_name"], access.audit_records.OPERATOR_REPORT_NAME)
 		self.assertIn(approval.approval_id, log["filters"])
-		self.assertTrue(log["ignore_permissions"])
+		# An insert-only row: no permission flag is switched off for it.
+		self.assertEqual(log["via"], "db_insert")
 		self.assertTrue(site.frappe.local.flags.commit)
 
 	def test_every_read_is_logged_and_pseudonyms_stay_stable(self):

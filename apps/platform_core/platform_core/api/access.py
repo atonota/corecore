@@ -9,7 +9,6 @@ import frappe
 from frappe import _
 from frappe.permissions import is_system_user
 from frappe.rate_limiter import rate_limit
-from frappe.utils.password import get_encryption_key
 from frappe.utils.synchronization import filelock
 
 from platform_core.access import (
@@ -358,20 +357,28 @@ class AccessLogReadLog:
 				"filters": json.dumps(filters, sort_keys=True),
 			}
 		)
-		# ignore-permissions: the operator has no right on Access Log; writes only the audit row of its own approved read.
-		log.insert(ignore_permissions=True)
+		# Insert-only audit row, written the way Frappe's own `make_access_log` writes it
+		# (`frappe/core/doctype/access_log/access_log.py`). The operator has no right on Access Log.
+		log.db_insert()
 		# Frappe commits a GET request only when this flag is set (`frappe/app.py`, `sync_database`).
 		frappe.local.flags.commit = True
 
 
-def _site_secret() -> bytes:
+def _encryption_key() -> str:
 	"""The site's own encryption key. Frappe makes it once for each site."""
-	secret = get_encryption_key()
+	from frappe.utils.password import get_encryption_key
+
+	return get_encryption_key()
+
+
+def _site_secret() -> bytes:
+	"""The key that makes the report's pseudonyms on this site."""
+	secret = _encryption_key()
 	return secret.encode("utf-8") if isinstance(secret, str) else b""
 
 
 # `OperatorAuditReportService` refuses an operator without an active support approval first.
-@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@frappe.whitelist(methods=["GET"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def list_operator_audit_records(
 	record_type: object = None,
