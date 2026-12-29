@@ -816,6 +816,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.collection.list_views",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/collection.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.collection.save_record",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/collection.py",
@@ -1836,6 +1848,54 @@
         "GET"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.shell.create_page_preview_link",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.shell.open_page_preview",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.shell.get_public_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.shell.get_public_page_source",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "platform_core.api.tour.get_tour_progress",
@@ -3778,6 +3838,18 @@
       "version": "0.1.0",
       "methods": [
         "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.pending_approvals.list_pending_approvals",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/pending_approvals.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
       ],
       "access": "authenticated"
     },
