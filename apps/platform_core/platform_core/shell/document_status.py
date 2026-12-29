@@ -104,7 +104,7 @@ class DocumentStatusService:
 	def _change(self, change: StatusChange, user: str) -> dict[str, Any]:
 		request = self._read()
 		meta = frappe.get_meta(request.doctype)
-		if meta.istable or not meta.is_submittable:
+		if meta.istable:
 			invalid()
 		try:
 			doc = frappe.get_doc(request.doctype, request.name, for_update=True)
@@ -113,6 +113,10 @@ class DocumentStatusService:
 			# The detailed permission message may identify another company.
 			frappe.clear_messages()
 			frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+		# Frappe grants no `submit` right on a DocType that cannot be submitted. The permission is
+		# checked first, so a member without the right always gets the same 403 answer.
+		if not meta.is_submittable:
+			invalid()
 		check_version(
 			doc,
 			request.version,
