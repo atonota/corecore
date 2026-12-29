@@ -162,7 +162,7 @@ def _restore_link(record_name: str) -> None:
 	except frappe.PermissionError:
 		# Frappe logs no error of a `before_job` hook, and nothing commits here, so defer the insert.
 		frappe.log_error(
-			title="Support link of a background job is missing",
+			title=frappe._("Support link of a background job is missing", context="platform_core.identity"),
 			message=f"The job did not run. PLT Support Session: {record_name}",
 			defer_insert=True,
 		)
