@@ -63,8 +63,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "0f13e2e18035b23d08060be55acbd26a3d143813b3e37e0016bc27853738e465",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, vergi oranı kaydı: hooks.py faturaya press_tr.country_tax.InvoiceCountryTaxCheck adımını ekler. Bu adım yalnız faturayı durdurur, izin atlamaz ve uç açmaz. İstisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, paket güncellemesi: apps/press_tr/pyproject.toml yalnız derleme aracının (flit_core) sürüm aralığını genişletir. Çalışan kod değişmedi. İstisna eklenmedi, satırlar değişmedi.",
+  "sha256": "1e0b597cb83e31e263db3f587d3dda633894a1bb6b773a7bb7e1b860dc2fec6a",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, vergi oranı kaydı: hooks.py faturaya press_tr.country_tax.InvoiceCountryTaxCheck adımını ekler. Bu adım yalnız faturayı durdurur, izin atlamaz ve uç açmaz. İstisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, paket güncellemesi: apps/press_tr/pyproject.toml yalnız derleme aracının (flit_core) sürüm aralığını genişletir. Çalışan kod değişmedi. İstisna eklenmedi, satırlar değişmedi. 29 Aralık 2026 Salı günü, CC-P230: api/support.py, support/policy.py, support/service.py, support/tenant_session.py ve custom/support_access.json destek erişimini dört kapsama (view, follow, control, impersonate) ayırır. control ve impersonate kapsamları kapalı kalır. Kapsam her istekte doğrulanır. Yeni uç, izin atlayan yol ya da yeni Semgrep bulgusu yoktur. İstisna eklenmedi.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -520,8 +520,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "de683b9e631fa2ce8c68391d5ed7d4daa13557e19cd46ee7a56aa0af2f21b490",
-      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, ana dal alındı ve oturum yarışları kapatıldı. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı. market_languages.py kaydetme satırının gerekçesine kapatma işi de yazıldı. 27 Aralık 2026 Pazar günü, D-20: data_protection.py rıza yaşı belirtmeyen yasa kaydında boş yaşı kabul eder. Bu değişiklik uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P364: hooks.py yeni ask_conductor ucunu panel izin listesine ekler. Uç insan oturumunu access.require_human ile denetler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P406: hooks.py before_app_install listesine SDK aralığı denetimini ekler. Bu satır uç açmaz ve izin atlamaz. hooks.py için kayıtlı bulgu yoktur. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P419: sdk/payments.py modül ödemesini ekler. Kaydı sunucu kodu db_insert ile yazar. Bu çağrı izin denetlemez. Hizmetin HTTP ucu yoktur. Yeni uç ve yeni istisna yoktur. hooks.py içindeki iki yeni satır incelenen bir satırı kaydırmaz. 28 Aralık 2026 Pazartesi günü, CC-P379: sdk/business_documents.py iş kaydı sözleşmesini ekler. Bu dosya uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P589: hooks.py, kişi kaydının doğrulama adımına party.py içindeki SDK ad denetimini bağlar. Bu değişiklik uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P623: hooks.py ve kabuk uçları imzalı ve süreli sayfa önizlemesini tanımlar. İki uç da oturum ve okuma izni denetler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, TEN-06: api/webhooks.py abonelik ucuna şirket üyeliği denetimini ekler. Uç, rol denetiminden sonra başka şirketin adını 403 ile reddeder. İzin atlanmaz. İki kayıtlı satır yeni yerine taşındı. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P618: hooks.py ve kabuk uçları herkese açık sayfalar için yayın izdüşümünü ve yetkili kaynak özetini tanımlar. Yeni istisna eklenmedi, kayıtlı satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P411: api/collection.py yeni list_views ucunu, shell/collection_views.py görünüm bildirimini ekler. Uç oturumu, kayıt türü hakkını ve her alanın okuma hakkını denetler. hooks.py yeni ucu panel izin listesine ekler. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P589: hooks.py, kişi kaydının doğrulama adımına party.py içindeki SDK ad denetimini bağlar. Bu değişiklik uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P385: api/support.py get_ticket ucunu ekler. Uç has_permission ile kayıt okuma iznini, hizmet de şirket, site ve kayıt sahipliğini denetler. customer_support.py Helpdesk yoksa HTTP 503 döndürür ve mesajları sınırlı get_all ile okur. hooks.py ucu izin listesine ekler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P395: ai/builder_assistant_api.py üç uç açar. Her uç insan oturumunu ve Frappe iznini denetler. hooks.py before_request listesine Bob korumasını ekler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P433: notification_deliveries.py bildirimin kanal sonucunu PLT Notification Delivery kaydına yazar. Kaydı yalnız bildirim kanalları yazar. DocType'ın oluşturma izni yoktur. Yeni list_notification_deliveries ucu rolü ve şirketi kendisi denetler. İki istisna eklendi, öteki satırlar değişmedi. 29 Aralık 2026 Salı günü, CC-P439: access/hooks.py Raven kayıtlarını üyeliği bitmiş kullanıcıya kapatır. hooks.py Raven istek korumasını, Website User yöntem denetimini ve Raven ayar adımını ekler. Yöntem denetimi, Raven rolü olan etkin üyeye Raven yöntemlerini açar. Dosya yükleme, formda başka yöntem adı varsa kapalı kalır. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi.",
+      "sha256": "d5f8a6dec5b32d45a39aa4741da0b18cdd4c3d27b9c67372b16a7acc13a7f96a",
+      "reviewNote": "CC-P315 için hooks.py destek özel alan kurulumunu ve create_ticket müşteri ucunu tanımlar; yeni Semgrep bulgusu yoktur. 26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. 27 Aralık 2026 Pazar günü, CW-P42: hooks.py destek oturumu bağını denetler ve kaydeder. Site önbelleği temizlenince açık oturum anahtarını da korur. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, ana dal alındı ve oturum yarışları kapatıldı. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, D-19: market_languages.py kapalı dillerin kaydını site başına bir kez kapatır. term_overrides.py kapalı dil için istek kabul etmez. hooks.py kapalı dili istek ve iş başında açık dile çevirir. Yeni istisna eklenmedi, satırlar yeni yerlerine taşındı. market_languages.py kaydetme satırının gerekçesine kapatma işi de yazıldı. 27 Aralık 2026 Pazar günü, D-20: data_protection.py rıza yaşı belirtmeyen yasa kaydında boş yaşı kabul eder. Bu değişiklik uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P364: hooks.py yeni ask_conductor ucunu panel izin listesine ekler. Uç insan oturumunu access.require_human ile denetler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P406: hooks.py before_app_install listesine SDK aralığı denetimini ekler. Bu satır uç açmaz ve izin atlamaz. hooks.py için kayıtlı bulgu yoktur. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P419: sdk/payments.py modül ödemesini ekler. Kaydı sunucu kodu db_insert ile yazar. Bu çağrı izin denetlemez. Hizmetin HTTP ucu yoktur. Yeni uç ve yeni istisna yoktur. hooks.py içindeki iki yeni satır incelenen bir satırı kaydırmaz. 28 Aralık 2026 Pazartesi günü, CC-P379: sdk/business_documents.py iş kaydı sözleşmesini ekler. Bu dosya uç açmaz ve izin atlamaz. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P589: hooks.py, kişi kaydının doğrulama adımına party.py içindeki SDK ad denetimini bağlar. Bu değişiklik uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P623: hooks.py ve kabuk uçları imzalı ve süreli sayfa önizlemesini tanımlar. İki uç da oturum ve okuma izni denetler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, TEN-06: api/webhooks.py abonelik ucuna şirket üyeliği denetimini ekler. Uç, rol denetiminden sonra başka şirketin adını 403 ile reddeder. İzin atlanmaz. İki kayıtlı satır yeni yerine taşındı. İstisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P618: hooks.py ve kabuk uçları herkese açık sayfalar için yayın izdüşümünü ve yetkili kaynak özetini tanımlar. Yeni istisna eklenmedi, kayıtlı satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P411: api/collection.py yeni list_views ucunu, shell/collection_views.py görünüm bildirimini ekler. Uç oturumu, kayıt türü hakkını ve her alanın okuma hakkını denetler. hooks.py yeni ucu panel izin listesine ekler. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P589: hooks.py, kişi kaydının doğrulama adımına party.py içindeki SDK ad denetimini bağlar. Bu değişiklik uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, CC-P385: api/support.py get_ticket ucunu ekler. Uç has_permission ile kayıt okuma iznini, hizmet de şirket, site ve kayıt sahipliğini denetler. customer_support.py Helpdesk yoksa HTTP 503 döndürür ve mesajları sınırlı get_all ile okur. hooks.py ucu izin listesine ekler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P395: ai/builder_assistant_api.py üç uç açar. Her uç insan oturumunu ve Frappe iznini denetler. hooks.py before_request listesine Bob korumasını ekler. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 28 Aralık 2026 Pazartesi günü, CC-P433: notification_deliveries.py bildirimin kanal sonucunu PLT Notification Delivery kaydına yazar. Kaydı yalnız bildirim kanalları yazar. DocType'ın oluşturma izni yoktur. Yeni list_notification_deliveries ucu rolü ve şirketi kendisi denetler. İki istisna eklendi, öteki satırlar değişmedi. 29 Aralık 2026 Salı günü, CC-P439: access/hooks.py Raven kayıtlarını üyeliği bitmiş kullanıcıya kapatır. hooks.py Raven istek korumasını, Website User yöntem denetimini ve Raven ayar adımını ekler. Yöntem denetimi, Raven rolü olan etkin üyeye Raven yöntemlerini açar. Dosya yükleme, formda başka yöntem adı varsa kapalı kalır. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. 29 Aralık 2026 Salı günü 8 PR daha birleşti: 750, 913, 919, 1020, 1043, 1045, 1046 ve 1050. Bağımsız inceleme değişen üretim dosyalarını okudu. Test içeriklerini okumadı ve test çalıştırmadı. Semgrep taramasında yeni bulgu çıkmadı ve yeni istisna eklenmedi. api/access.py dosyasındaki dokuz bulgunun satır numarası üçer satır kaydı.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -610,55 +610,55 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 28,
+          "line": 31,
           "reason": "Lets only a System User or a “Tenant Admin” call it and checks DocType read permission (G-62). explain() refuses another user's explanation unless the caller is a System Manager."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 41,
+          "line": 44,
           "reason": "Checks DocType read permission before returning the session user’s access summary."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 67,
+          "line": 70,
           "reason": "Delegates to tenant_admin.list_role_permissions, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 73,
+          "line": 76,
           "reason": "Delegates to tenant_admin.set_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 86,
+          "line": 89,
           "reason": "Delegates to tenant_admin.remove_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 102,
+          "line": 105,
           "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 207,
+          "line": 210,
           "reason": "Only require_manager callers can issue a key. ServiceKeys.create checks the configured service account and both users’ operation permissions."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 213,
+          "line": 216,
           "reason": "ServiceKeys.list_keys checks require_manager before reading the site. Its column allowlist excludes both secret and digest."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/access.py",
-          "line": 219,
+          "line": 222,
           "reason": "ServiceKeys.revoke checks require_manager before locking the site key and recording revocation in the audit history."
         },
         {

@@ -7,15 +7,15 @@ from press_tr.support import service
 
 
 @frappe.whitelist(methods=["POST"])
-def request_access(site: str, reason: str, administrator: bool = False) -> dict:
-	"""Request one site and one purpose. Customer approval is a separate operation."""
+def request_access(site: str, reason: str, administrator: bool = False, scope: str | None = None) -> dict:
+	"""Request one site, one purpose and one support scope. Customer approval is separate."""
 	frappe.only_for("Press Support Agent")
 	if not frappe.has_permission("Support Access", ptype="create"):
 		frappe.throw(
 			frappe._("Valid customer consent is required for support access.", context="press_tr"),
 			frappe.PermissionError,
 		)
-	return service.request_access(site, reason, administrator)
+	return service.request_access(site, reason, administrator, scope=scope)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -23,10 +23,15 @@ from frappe import _
 from platform_core.identity import keycloak_session, login_accounts, site_settings
 from platform_core.identity.console_address import service_url
 from platform_core.identity.exceptions import (
+	IdentityConsoleApplicationDisabled,
 	IdentityConsoleConflict,
 	IdentityConsoleForbidden,
+	IdentityConsoleMailFailed,
+	IdentityConsoleMailRefused,
 	IdentityConsoleNoAccount,
 	IdentityConsoleNotConfigured,
+	IdentityConsolePersonLimit,
+	IdentityConsoleSenderLimit,
 	IdentityConsoleSignInAgain,
 	IdentityServiceUnavailable,
 	InvalidInput,
@@ -126,7 +131,47 @@ def _send(method: str, url: str, values: dict, token: str) -> tuple[int, object]
 	return status, json.loads(body)
 
 
+def _invitation_refusal(reason: object) -> Exception | None:
+	"""The service names the reason with a fixed word. An unknown word is not shown."""
+	if reason == "invitation_mail_failed":
+		frappe.logger("identity_console").warning(
+			"identity service call failed: operation=invite_member outcome=invitation_mail_failed"
+		)
+		return IdentityConsoleMailFailed(
+			_("The invitation e-mail could not be sent. Try again later.", context="platform_core.identity")
+		)
+	if reason == "invitation_sender_limit":
+		return IdentityConsoleSenderLimit(
+			_(
+				"You have reached the limit of invitation e-mails for 24 hours. Try again in 24 hours.",
+				context="platform_core.identity",
+			)
+		)
+	if reason == "invitation_person_limit":
+		return IdentityConsolePersonLimit(
+			_(
+				"Too many invitation e-mails were prepared for this person in the last 24 hours. Try again in 24 hours.",
+				context="platform_core.identity",
+			)
+		)
+	if reason == "invitation_mail_refused":
+		return IdentityConsoleMailRefused(
+			_(
+				"No e-mail can be sent to this address. Use another address of the person.",
+				context="platform_core.identity",
+			)
+		)
+	if reason == "application_disabled":
+		return IdentityConsoleApplicationDisabled(
+			_("This application is closed. You cannot invite anyone.", context="platform_core.identity")
+		)
+	return None
+
+
 def _refusal(operation: str, status: int, body: object) -> Exception:
+	if operation == "invite_member" and status in (417, 429, 503) and isinstance(body, dict):
+		if refusal := _invitation_refusal(body.get("idpass_error")):
+			return refusal
 	if status == 401:
 		keycloak_session.forget_access_token(frappe.session.sid)
 		return _sign_in_again()
@@ -314,7 +359,11 @@ def _invitations(reply: dict, asked: dict) -> dict:
 	return {
 		"client_id": _same(reply, "client_id", asked),
 		"invitations": [
-			{"email": _text(row, "email"), "status": _choice(row, "status", ("Invited", "Accepted"))}
+			{
+				"email": _text(row, "email"),
+				"status": _choice(row, "status", ("Invited", "Accepted")),
+				"email_failed": row.get("email_failed") is True,
+			}
 			for row in _rows(reply["invitations"])
 		],
 	}
@@ -325,6 +374,8 @@ def _invited(reply: dict, asked: dict) -> dict:
 		"client_id": _same(reply, "client_id", asked),
 		"email": _text(reply, "email"),
 		"status": _choice(reply, "status", ("Invited", "Accepted")),
+		# An older service does not say it. The panel then promises no e-mail.
+		"email_queued": queued if isinstance(queued := reply.get("email_queued"), bool) else None,
 	}
 
 
