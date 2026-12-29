@@ -2464,3 +2464,7 @@ The preview names fields that {0} does not have: {1},Önizlemede {0} türünde o
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+Insights cannot run written SQL on this site.,Insights bu sitede yazılmış SQL çalıştıramaz.,platform_core.access
+A chart runs with the permissions of each reader. It cannot run as its owner.,Grafik her okurun kendi izinleriyle çalışır. Sahibi adına çalışamaz.,platform_core.access
+A dashboard cannot be public on this site.,Bu sitede pano herkese açık olamaz.,platform_core.access
+Only the site database can be an Insights data source.,Insights veri kaynağı yalnız sitenin veritabanı olabilir.,platform_core.access

@@ -106,6 +106,10 @@ def _unresolved_method_error() -> frappe.ValidationError:
 
 
 def website_method_allowed(target) -> bool:
+	# CC-P434: an app adds a check for its own methods, such as Insights for a member with the panel session.
+	for check in frappe.get_hooks("website_user_method_checks"):
+		if isinstance(check, str) and frappe.get_attr(check)(target):
+			return True
 	installed_apps = frappe.get_installed_apps()
 	for name in frappe.get_hooks("website_user_allowed_methods"):
 		if not isinstance(name, str):

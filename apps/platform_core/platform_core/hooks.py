@@ -65,6 +65,8 @@ auth_hooks = [
 	"platform_core.identity.support_link.check_request",
 	# CC-176: a listed service account runs only the allowlisted operations of its own site.
 	"platform_core.access.service_scope.check_request",
+	# CC-P434: an Insights request that carries written SQL is refused, with a token too.
+	"platform_core.access.insights_access.guard_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
@@ -124,7 +126,8 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
-after_app_install = ["platform_core.setup.support.ensure_fields"]
+# CC-P434: the Insights roles get no Desk access, so members stay Website Users.
+after_app_install = ["platform_core.setup.support.ensure_fields", "platform_core.access.insights_access.apply_settings"]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -177,6 +180,7 @@ after_migrate = [
 	"platform_core.config.pdf_settings.apply",
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
+	"platform_core.access.insights_access.apply_settings",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -305,6 +309,8 @@ user_data_fields = [
 		"redact_fields": ["guardian_email"],
 	},
 ]
+# CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
+website_user_method_checks = ["platform_core.access.insights_access.method_allowed"]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
@@ -552,6 +558,11 @@ clear_cache = [
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
 
 doc_events = {
+	# CC-P434: Insights reads only the site database, with each reader's permissions and no written SQL.
+	"Insights Query v3": {"validate": "platform_core.access.insights_access.validate_query"},
+	"Insights Chart v3": {"validate": "platform_core.access.insights_access.validate_chart"},
+	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
+	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.

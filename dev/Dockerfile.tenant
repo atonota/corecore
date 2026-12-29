@@ -22,22 +22,29 @@ COPY --chown=frappe:frappe contracts/platform_core-model-gateway.openapi.yaml co
 ARG HELPDESK_TAG=v16.4.0
 ARG HELPDESK_COMMIT=251c77ee432d943c5bba371a517c7b3c858e8346
 ARG TELEPHONY_COMMIT=ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896
+# Insights v3.52.2 (CC-P434, docs/decisions/0050-insights-trial.md) requires Frappe >=15.0.0,<18.0.0.
+# AGPL-3.0, https://github.com/frappe/insights. Its code is not changed or copied into our apps.
+ARG INSIGHTS_TAG=v3.52.2
+ARG INSIGHTS_COMMIT=92b117a039cf0fbb075f3c39661140f4d83474dc
 RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpdesk.git apps/helpdesk \
     && test "$(git -C apps/helpdesk rev-parse HEAD)" = "$HELPDESK_COMMIT" \
     && git init -q apps/telephony \
     && git -C apps/telephony fetch -q --depth 1 https://github.com/frappe/telephony.git "$TELEPHONY_COMMIT" \
     && git -C apps/telephony checkout -q FETCH_HEAD \
     && test "$(git -C apps/telephony rev-parse HEAD)" = "$TELEPHONY_COMMIT" \
-    && (cd apps/helpdesk && yarn install --frozen-lockfile)
+    && (cd apps/helpdesk && yarn install --frozen-lockfile) \
+    && git clone --depth 1 --branch "$INSIGHTS_TAG" https://github.com/frappe/insights.git apps/insights \
+    && test "$(git -C apps/insights rev-parse HEAD)" = "$INSIGHTS_COMMIT" \
+    && (cd apps/insights && yarn install --frozen-lockfile)
 COPY deploy/images/tenant-requirements.lock.txt deploy/images/tenant-trial-requirements.lock.txt /tmp/
 # The Helpdesk page reads socketio_port from common_site_config.json at build time.
 RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
-    && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk \
+    && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk -e apps/insights \
     && uv pip install --python env/bin/python --no-deps /workspace/libs/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /workspace/identity/atonota_login \
     && uv pip install --python env/bin/python ruff==0.14.10 -r /workspace/dev/requirements-contract-tests.txt \
-    && printf '\ntr_localization\nplatform_core\ntelephony\nhelpdesk\n' >> sites/apps.txt \
+    && printf '\ntr_localization\nplatform_core\ntelephony\nhelpdesk\ninsights\n' >> sites/apps.txt \
     && bench set-config -gp socketio_port 9000 \
-    && bench build --apps platform_core,tr_localization,telephony,helpdesk
+    && bench build --apps platform_core,tr_localization,telephony,helpdesk,insights
