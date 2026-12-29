@@ -2428,6 +2428,33 @@
       "evidence": "In website_user_allowed_methods for the CC-P361 operator access audit report (contracts/platform_core-access.openapi.yaml). Only a support operator with an active approval of the site gets rows. Every read writes an Access Log row. The operator screen is not in this repository."
     },
     {
+      "route": "/api/method/platform_core.api.support_consent.allow_operator_audit_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.list_operator_audit_report_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.revoke_operator_audit_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
       "route": "/api/method/platform_core.api.reports.run_report",
       "methods": [
         "POST"

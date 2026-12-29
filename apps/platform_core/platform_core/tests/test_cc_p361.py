@@ -188,7 +188,7 @@ class FakeCache:
 	def __init__(self):
 		self.values: dict[str, object] = {}
 
-	def get_value(self, key):
+	def get_value(self, key, use_local_cache=True):
 		return self.values.get(key)
 
 	def set_value(self, key, cached, expires_in_sec=None):
