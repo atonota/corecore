@@ -528,7 +528,7 @@
         ],
         "operationId": "identityConsoleInviteMember",
         "summary": "Invites a person to the connection settings of one application.",
-        "description": "The service sends no e-mail. The invited person signs in with this address and accepts. “System Manager” and “Tenant Admin” only.",
+        "description": "The service sends the person an e-mail with the address of the accept page. If the e-mail cannot be queued, no invitation is saved. The invited person signs in with this address and accepts. “System Manager” and “Tenant Admin” only.",
         "security": [
           {
             "frappeSession": []
