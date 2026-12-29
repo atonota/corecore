@@ -50,3 +50,10 @@ Frappe gerektirmeyen testleri uygulama klasöründen çalıştırın:
 ```bash
 bench --site <site> run-tests --module suite_modules.tests.test_people
 ```
+
+## Lisans
+
+Bu klasör AGPL-3.0 lisanslıdır. Tam metin [LICENSE](LICENSE) dosyasındadır.
+`suite-patches` klasöründeki yamalar da bu lisansa girer.
+
+Deponun öteki kodu MIT lisanslıdır. MIT lisanslı koda bu klasörden ya da Suite'ten kod kopyalamayın.

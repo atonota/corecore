@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Tell a Suite page who is signed in, without a cookie.
 
 Suite's screens read the person from readable cookies. The core keeps those cookies inside the server

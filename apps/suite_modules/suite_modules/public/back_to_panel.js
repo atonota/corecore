@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0
 // Adds a link back to the core's panel to every Suite screen, without touching Suite's code.
 //
 // Suite draws its screens with Vue and may rename its parts in an update. So the link looks for a

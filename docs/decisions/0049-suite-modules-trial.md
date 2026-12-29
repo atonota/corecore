@@ -33,10 +33,22 @@ Suite'in hazır sayfa paketi kendi GitHub yayınından gelir. Derleme paketin ö
 - `platform_core`, Suite'i ve `suite_modules` uygulamasını istemez.
 - Müşteri sitesine kurulmadan önce bir avukat AGPL-3.0 lisansını incelemelidir.
 
-## Proje sahibinin karar vereceği konular
+## Lisans
 
-1. **`suite_modules` lisansı.** Uygulama Suite kodunu aynı süreçte çağırır. Öneri, `press_tr` gibi AGPL-3.0 olmasıdır (O-8). Karar gelene kadar uygulamada lisans dosyası yoktur.
-2. **M-4 kuralı.** Kural Frappe kodunun değiştirilmemesini ister. Bu imaj Frappe 16'ya Frappe 17'den parça ekler. Suite, Frappe 16'nın bir sürümüyle kendiliğinden çalışınca bu adım kalkar.
+Lisans kararı 29 Aralık 2026 Salı günü verildi. Proje sahibi kararı ajana bıraktı.
+
+- `apps/suite_modules` AGPL-3.0 lisanslıdır. Uygulama Suite kodunu aynı süreçte çağırır (O-8).
+- Deponun öteki kodu MIT lisansında kalır.
+- MIT lisanslı kod, Suite'ten ya da bu modülden kod kopyalamaz.
+- Suite'ten satır taşıyan yamalar `apps/suite_modules/suite-patches` klasöründedir.
+
+## Proje sahibinin karar vereceği konu
+
+M-4 kuralı Frappe kodunun değiştirilmemesini ister. Bu imaj Frappe 16'ya Frappe 17'den parça ekler.
+Parçaları `deploy/images/add_frappe_parts.py` ekler. Frappe 17 kodu MIT lisanslıdır.
+En büyük parça `frappe.storage` paketidir. Beklenen satır yerinde yoksa betik durur.
+Betik Frappe'nin zamanlanmış listesine de Frappe 17'den iki temizlik satırı ekler.
+Suite, Frappe 16'nın bir sürümüyle kendiliğinden çalışınca bu adım kalkar.
 
 ## Bilinen eksikler
 

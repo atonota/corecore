@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Give an existing person of the core a mailbox. No second person and no password is made."""
 
 import secrets

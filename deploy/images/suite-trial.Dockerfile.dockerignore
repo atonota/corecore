@@ -4,6 +4,5 @@
 !apps/suite_modules/**
 !deploy/
 !deploy/images/
-!deploy/images/suite-patches/
-!deploy/images/suite-patches/**
+!deploy/images/add_frappe_parts.py
 **/__pycache__

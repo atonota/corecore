@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Keep the core in charge of people while Suite runs beside it.
 
 Suite expects to own the site: it gives every new person its own role, and it prepares a person only

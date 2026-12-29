@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """The Suite products as separate modules. This file holds data and pure rules, no Frappe call.
 
 Suite is one Frappe app. The core opens and closes whole apps, so this table splits Suite into

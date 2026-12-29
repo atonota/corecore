@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Add the few Frappe 17 parts that Suite needs to a Frappe 16 source tree.
 
-Usage: uygula.py <frappe 16 repo> <frappe 17 repo>. Whole files come from Frappe unchanged.
+Usage: add_frappe_parts.py <frappe 16 repo> <frappe 17 repo>. Whole files come from Frappe unchanged.
 Every edit must match exactly once. The build stops if Frappe 16 changes at that place.
 If the tree already has `frappe/storage`, Frappe ships it itself and this script does nothing.
 """

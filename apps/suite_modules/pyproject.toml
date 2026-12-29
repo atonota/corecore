@@ -1,4 +1,6 @@
 [project]
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 name = "suite_modules"
 description = "Runs the Suite products as modules of the core"
 requires-python = ">=3.14,<3.15"

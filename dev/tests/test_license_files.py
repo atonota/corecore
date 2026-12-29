@@ -1,8 +1,8 @@
 """Every platform part carries its own license file (G-118).
 
 The owner chose MIT for code and CC BY 4.0 for content on 24 November 2026, the same as K-32.
-Code that came from another project keeps its own license: Press extensions stay AGPL, HRMS
-extensions stay GPL and Keycloak forks stay Apache 2.0. A part that mixes licenses lists them in
+Code that came from another project keeps its own license: Press and Suite extensions stay AGPL,
+HRMS extensions stay GPL and Keycloak forks stay Apache 2.0. A part that mixes licenses lists them in
 a NOTICE file. An empty template line such as "Copyright (c) [year] [fullname]" is no license
 notice, so the test rejects it.
 """
@@ -24,6 +24,7 @@ PARTS = {
     "apps/platform_core": ("license.txt", MIT, True, False),
     "apps/press_tr": ("license.txt", AGPL, False, False),
     "apps/press_tr_finance": ("license.txt", MIT, False, False),
+    "apps/suite_modules": ("LICENSE", AGPL, False, False),
     "apps/tr_localization": ("license.txt", MIT, False, False),
     "dev/mobile_test_app": ("license.txt", MIT, False, False),
     "e2e": ("LICENSE", MIT, True, False),

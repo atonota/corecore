@@ -1,7 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0
 app_name = "suite_modules"
 app_title = "Suite Modules"
 app_publisher = "Platform"
 app_description = "Runs the Suite products as modules of the core"
+app_license = "AGPL-3.0"
 app_email = "noreply@example.test"
 
 # The core never imports this app. Install it BEFORE Suite: request checks and routes run in install

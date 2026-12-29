@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Request checks that keep the core in charge of a site that also has Suite."""
 
 import frappe
