@@ -12,9 +12,12 @@ does not add. The check therefore runs on two entries:
 
 A ticket is escalated once: it is assigned to the escalation contact of its SLA and one
 notification goes to that contact. An `Info` comment on the ticket marks the escalation, so a
-second run sends nothing. Each ticket is written inside its own database savepoint. When a write fails,
-the rows of that ticket are undone, so the next run tries it again. Escalation contacts live in the site configuration under
+second run sends nothing. Escalation contacts live in the site configuration under
 `support_sla_escalation_contacts`, keyed by SLA name with an optional `default` entry.
+
+When a write fails, the rows of that ticket are undone and the next run tries it again. The manual run
+commits each ticket on its own, so one failed ticket cannot take the others with it. The document event
+runs inside the save of the ticket, so it uses a savepoint and never commits.
 """
 
 from __future__ import annotations
@@ -40,8 +43,11 @@ MAX_CONTACT_LENGTH = 140
 SAVE_POINT = "support_sla_escalation"
 
 
-class TicketEscalationError(Exception):
-	"""One ticket could not be escalated and its rows were undone. Other tickets are not affected."""
+class TransactionLostError(Exception):
+	"""The database dropped the whole transaction, for example after a deadlock.
+
+	Every uncommitted row of the caller is gone too, so the caller must not report a success.
+	"""
 
 
 @dataclass(frozen=True)
@@ -75,13 +81,20 @@ class EscalationContactSource(Protocol):
 class SupportEscalationGateway(Protocol):
 	"""Helpdesk collaborator injected into `SupportEscalationService`."""
 
-	def list_open_sla_tickets(self) -> tuple[SlaTicketRecord, ...]:
-		"""Return open tickets that carry a Helpdesk SLA."""
+	def list_open_sla_tickets(self) -> tuple[Mapping[str, object], ...]:
+		"""Return the raw fields of the open tickets that carry a Helpdesk SLA."""
+
+	def keep_ticket(self) -> None:
+		"""Commit the rows of the current ticket. Its notification is queued only now."""
+
+	def undo_ticket(self) -> None:
+		"""Drop every uncommitted row, queued notification and message of the current ticket."""
 
 	def escalate_once(self, *, ticket: str, contact: str, breach: str) -> bool:
 		"""Assign `ticket` to `contact` and notify once. Return `False` if it was escalated before.
 
-		Raise `TicketEscalationError` when a write failed and the rows of this ticket were undone.
+		When a write fails, undo the rows of this ticket and raise the error. Raise
+		`TransactionLostError` when the caller's other rows are lost too.
 		"""
 
 
@@ -149,7 +162,7 @@ class FrappeSupportEscalationGateway:
 		"on_hold_since",
 	)
 
-	def list_open_sla_tickets(self) -> tuple[SlaTicketRecord, ...]:
+	def list_open_sla_tickets(self) -> tuple[Mapping[str, object], ...]:
 		"""Return open tickets with an SLA, with the same filter as Helpdesk's own SLA job."""
 		# list-limit: every open SLA ticket must be checked; Helpdesk's own SLA job reads the same set.
 		rows = frappe.get_all(
@@ -157,7 +170,14 @@ class FrappeSupportEscalationGateway:
 			filters={"status_category": OPEN_STATUS_CATEGORY, "sla": ["is", "set"]},
 			fields=list(self.TICKET_FIELDS),
 		)
-		return tuple(record_from_ticket(frappe._dict(row)) for row in rows)
+		return tuple(rows)
+
+	def keep_ticket(self) -> None:
+		frappe.db.commit()
+
+	def undo_ticket(self) -> None:
+		frappe.db.rollback()
+		frappe.clear_messages()
 
 	@staticmethod
 	def _marker_filters(ticket: str) -> dict[str, object]:
@@ -171,21 +191,28 @@ class FrappeSupportEscalationGateway:
 	def escalate_once(self, *, ticket: str, contact: str, breach: str) -> bool:
 		"""Lock the ticket, then assign and notify only if no escalation marker exists."""
 		frappe.db.savepoint(SAVE_POINT)
+		queued_callbacks = len(frappe.db.after_commit)
 		try:
 			escalated = self._write_escalation(ticket=ticket, contact=contact, breach=breach)
-		except Exception as error:
-			# After a deadlock the savepoint is gone and this call raises. The run then stops, because
-			# the rows of the earlier tickets are lost too and must not be reported as written.
-			frappe.db.rollback(save_point=SAVE_POINT)
-			raise TicketEscalationError(ticket) from error
+		except frappe.QueryDeadlockError as error:
+			# MariaDB already dropped the transaction and the savepoint with it.
+			raise TransactionLostError(ticket) from error
+		except Exception:
+			# A rollback to a savepoint keeps the queued notification, so take it out by hand.
+			frappe.db.after_commit.truncate(queued_callbacks)
+			try:
+				frappe.db.rollback(save_point=SAVE_POINT)
+			except Exception as error:
+				raise TransactionLostError(ticket) from error
+			raise
 		frappe.db.release_savepoint(SAVE_POINT)
 		return escalated
 
 	def _write_escalation(self, *, ticket: str, contact: str, breach: str) -> bool:
-		frappe.db.get_value(TICKET_DOCTYPE, ticket, "name", for_update=True)
+		# Do not wait for a ticket that someone is saving now. It fails here and the next run takes it.
+		frappe.db.get_value(TICKET_DOCTYPE, ticket, "name", for_update=True, wait=False)
 		if frappe.db.exists("Comment", self._marker_filters(ticket)):
 			return False
-		# The marker comes first and the notification last. A queued notification cannot be undone.
 		frappe.get_doc(TICKET_DOCTYPE, ticket).add_comment("Info", f"{ESCALATION_MARKER}: {breach} -> {contact}")
 		message = frappe._(
 			"The {0} time of the service level agreement has run out for ticket {1}. The ticket is escalated to you.",
@@ -273,6 +300,7 @@ class SupportEscalationService:
 		"""Check every open SLA ticket once and return the ticket names by outcome.
 
 		A ticket that fails is logged and listed in `failed`. The other tickets are still checked.
+		This method commits after each ticket, so call it only from a request of its own.
 		"""
 		outcomes: dict[str, list[str]] = {
 			"escalated": [],
@@ -282,14 +310,26 @@ class SupportEscalationService:
 		}
 		tickets = self._gateway.list_open_sla_tickets()
 		for ticket in tickets:
-			try:
-				outcome = self.check_ticket(ticket)
-			except TicketEscalationError:
-				log_failed_escalation(ticket.name)
-				outcome = "failed"
+			outcome = self._run_ticket(ticket)
 			if outcome in outcomes:
-				outcomes[outcome].append(ticket.name)
+				outcomes[outcome].append(str(ticket["name"]))
 		return {"checked": len(tickets), **outcomes}
+
+	def _run_ticket(self, ticket: Mapping[str, object]) -> str:
+		"""Check one ticket in its own transaction. Try once more when the database dropped it."""
+		for last_attempt in (False, True):
+			try:
+				outcome = self.check_ticket(record_from_ticket(frappe._dict(ticket)))
+				self._gateway.keep_ticket()
+				return outcome
+			except Exception as error:
+				self._gateway.undo_ticket()
+				if isinstance(error, TransactionLostError) and not last_attempt:
+					continue
+				log_failed_escalation(str(ticket["name"]))
+				self._gateway.keep_ticket()
+				break
+		return "failed"
 
 
 def log_failed_escalation(ticket: str) -> None:
@@ -321,6 +361,9 @@ def on_ticket_update(doc, method: str | None = None) -> None:
 	del method
 	try:
 		default_support_escalation_service().check_ticket(record_from_ticket(doc))
+	except TransactionLostError:
+		# The save of the ticket is lost too. The person who saved it must see the error.
+		raise
 	except Exception:
 		# A failed escalation must not block the ticket save. The manual command can run it again.
 		log_failed_escalation(str(getattr(doc, "name", "") or ""))

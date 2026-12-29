@@ -368,7 +368,9 @@ paths:
         (SLA name or default). The contact receives one notification. An Info comment marks the
         escalation, so running the check again sends no second notification. A ticket that cannot
         be escalated is logged, its half-written rows are undone and its name is in failed. The
-        other tickets are still escalated. The next run tries the failed ticket again. The same check runs
+        other tickets are still escalated, because the run commits each ticket on its own. A ticket
+        that someone is saving at that moment is also in failed. The next run tries the failed
+        ticket again. The same check runs
         on the HD Ticket on_update document event. No scheduled job is added.
       responses:
         "200":
