@@ -48,7 +48,7 @@ def set_team_currency(doc, method=None):
 
 
 def move_team_to_lira(doc, method=None):
-	"""A team that chooses Türkiye after sign-up also moves to lira.
+	"""A team that chooses Turkey after sign-up also moves to lira.
 
 	Press opens a team without a country in US dollars and keeps that currency. A team that already
 	has credit or an invoice is not changed here, because its amounts are in the old currency.
@@ -63,7 +63,7 @@ def move_team_to_lira(doc, method=None):
 
 
 def require_lira_subscription(doc, method=None):
-	"""A new subscription of a team in Türkiye is priced in lira."""
+	"""A new subscription of a team in Turkey is priced in lira."""
 	if not doc.enabled or doc.get_doc_before_save():
 		return
 	country, currency = frappe.db.get_value("Team", doc.team, ["country", "currency"]) or (None, None)
@@ -153,7 +153,7 @@ def get_panel_plans(country: str | None = None, currency: str | None = None) -> 
 	plans = site.get_site_plans()
 	if not plans:
 		return plans
-	# Subscriptions of teams in Türkiye are billed only from the lira price, so only that is shown.
+	# Subscriptions of teams in Turkey are billed only from the lira price, so only that is shown.
 	if country == "TR":
 		check_key(country, currency)
 	elif country is not None or currency is not None:

@@ -462,7 +462,7 @@ def same_frozen_value(left, right) -> bool:
 
 
 def _needs_tax_rate(doc) -> bool:
-	"""``vat_base`` is set only on the invoice of a team in Türkiye (``press_tr.invoice_tax``)."""
+	"""``vat_base`` is set only on the invoice of a team in Turkey (``press_tr.invoice_tax``)."""
 	return bool(doc.get("vat_base")) and doc.get("currency") not in (None, "", "TRY")
 
 
@@ -492,7 +492,7 @@ def set_invoice_rate(doc, method=None):
 	total with that fixed rate and Commercial Rounding. A draft invoice has no rate: a rate typed on
 	a draft is dropped, so only this function sets it.
 
-	An invoice of a team in Türkiye in another currency uses the TCMB buying rate of its tax day, the
+	An invoice of a team in Turkey in another currency uses the TCMB buying rate of its tax day, the
 	last day of the billed period. Its VAT base and VAT are also written in lira. The invoice is not
 	issued when that rate cannot be read.
 	"""

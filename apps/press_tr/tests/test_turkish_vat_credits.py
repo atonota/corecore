@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""VAT on the invoice of a team in Türkiye: other currencies, purchased credit and gift credit.
+"""VAT on the invoice of a team in Turkey: other currencies, purchased credit and gift credit.
 
 The team buys credit first and uses it later. The top-up is an advance, so it has no VAT. The VAT
 belongs to the service. The invoice therefore works out VAT before any credit is applied, and

@@ -58,7 +58,7 @@ CREDIT_REFUND_CLASS_FIELD = "ptr_credit_refund_class"
 
 ACCOUNTING_KIND_FIELD = "ptr_accounting_kind"
 ACCOUNTING_CLASS_FIELD = "ptr_accounting_class"
-# ``press_tr.invoice_tax`` writes it when credit pays the invoice of a team in Türkiye.
+# ``press_tr.invoice_tax`` writes it when credit pays the invoice of a team in Turkey.
 VAT_AMOUNT_FIELD = "ptr_vat_amount"
 
 EXPORT_COLUMNS = (
