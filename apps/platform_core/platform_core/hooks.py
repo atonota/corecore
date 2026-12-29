@@ -333,6 +333,8 @@ website_user_allowed_methods = [
 	"platform_core.api.shell.get_bootstrap",
 	# CC-P272: the reply holds only a language and region suggestion built from request headers.
 	"platform_core.api.locale.suggest_locale",
+	# CC-P445: the reply holds only published guest Wiki pages. The search text is not stored.
+	"platform_core.api.articles.search_public_articles",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
 	# CC-P623 (PUBLIC-06): signed time-limited draft and snapshot page previews isolated from live pages.

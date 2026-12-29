@@ -2415,3 +2415,5 @@ Task {0} was stopped because specialist {1} prepared an invalid preview.,{1} uzm
 Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.,Önceki bir işlemin sonucu bilinmediği için {0} görevi durduruldu. Önce bir kişi o işlemi kontrol etmelidir.,platform_core.ai
 "The DocType is not valid.","Kayıt türü geçerli değil.",
 "The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",
+The result count must be between 1 and {0}.,Sonuç sayısı 1 ile {0} arasında olmalıdır.,platform_core.api.articles
+The search text must be at most {0} characters.,Arama metni en çok {0} karakter olmalıdır.,platform_core.api.articles
