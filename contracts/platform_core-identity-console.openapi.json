@@ -528,7 +528,7 @@
         ],
         "operationId": "identityConsoleInviteMember",
         "summary": "Invites a person to the connection settings of one application.",
-        "description": "The service sends the person an e-mail with the address of the accept page. If the e-mail cannot be queued, no invitation is saved. The invited person signs in with this address and accepts. “System Manager” and “Tenant Admin” only.",
+        "description": "The service sends the person an e-mail with the address of the accept page. If the e-mail cannot be queued, no new invitation is saved and `exc_type` names the reason. The invited person signs in with this address and accepts. “System Manager” and “Tenant Admin” only.",
         "security": [
           {
             "frappeSession": []
@@ -595,7 +595,27 @@
             "$ref": "#/components/responses/State"
           },
           "429": {
-            "$ref": "#/components/responses/TooMany"
+            "description": "More than 60 requests in one minute, or the daily e-mail limit of the person who invites or of the invited person is reached. A daily limit ends after one day.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "exc_type"
+                  ],
+                  "properties": {
+                    "exc_type": {
+                      "type": "string",
+                      "enum": [
+                        "RateLimitExceededError",
+                        "IdentityConsoleSenderLimit",
+                        "IdentityConsolePersonLimit"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
@@ -711,7 +731,7 @@
         }
       },
       "State": {
-        "description": "The person signs in again, has no account in the service yet, or the record already exists.",
+        "description": "The person signs in again, has no account in the service yet, or the record already exists. Only `invite_member`: the address takes no e-mail of the service, or the application is closed.",
         "content": {
           "application/json": {
             "schema": {
@@ -725,7 +745,9 @@
                   "enum": [
                     "IdentityConsoleSignInAgain",
                     "IdentityConsoleNoAccount",
-                    "IdentityConsoleConflict"
+                    "IdentityConsoleConflict",
+                    "IdentityConsoleMailRefused",
+                    "IdentityConsoleApplicationDisabled"
                   ]
                 }
               }
@@ -758,7 +780,7 @@
         "description": "More than 60 requests in one minute."
       },
       "Unavailable": {
-        "description": "The section is not set up on this site, or the identity service did not answer.",
+        "description": "The section is not set up on this site, or the identity service did not answer. Only `invite_member`: `IdentityConsoleMailFailed` means that the e-mail was not sent and no new invitation was saved.",
         "content": {
           "application/json": {
             "schema": {
@@ -771,7 +793,8 @@
                   "type": "string",
                   "enum": [
                     "IdentityConsoleNotConfigured",
-                    "IdentityServiceUnavailable"
+                    "IdentityServiceUnavailable",
+                    "IdentityConsoleMailFailed"
                   ]
                 }
               }
@@ -997,7 +1020,8 @@
               "additionalProperties": false,
               "required": [
                 "email",
-                "status"
+                "status",
+                "email_failed"
               ],
               "properties": {
                 "email": {
@@ -1009,6 +1033,10 @@
                     "Invited",
                     "Accepted"
                   ]
+                },
+                "email_failed": {
+                  "type": "boolean",
+                  "description": "True: the last e-mail of a waiting invitation did not leave. A new invitation sends it again."
                 }
               }
             }
@@ -1021,7 +1049,8 @@
         "required": [
           "client_id",
           "email",
-          "status"
+          "status",
+          "email_queued"
         ],
         "properties": {
           "client_id": {
@@ -1036,6 +1065,13 @@
               "Invited",
               "Accepted"
             ]
+          },
+          "email_queued": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True: a new e-mail is in the queue. False: an e-mail went out in the last 10 minutes, or the invitation is already accepted. Null: the service does not say it."
           }
         }
       },
