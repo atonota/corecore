@@ -133,7 +133,9 @@ def stand_in_site():
 	return site
 
 
-class WriterEndpointTests(unittest.TestCase):
+class WriterSiteCase(unittest.TestCase):
+	"""Stand-in site shared by the CC-P399 tests and the endpoint authorization tests."""
+
 	def setUp(self):
 		self.site = stand_in_site()
 		self.site.rights = {
@@ -182,6 +184,8 @@ class WriterEndpointTests(unittest.TestCase):
 			finally:
 				sys.modules.pop("platform_core.ai.writer_assistant_api", None)
 
+
+class WriterEndpointTests(WriterSiteCase):
 	def test_cc_p399_a_linked_document_opens_in_the_same_session(self):
 		opened = self.call("open_document", "DOC-1")
 
