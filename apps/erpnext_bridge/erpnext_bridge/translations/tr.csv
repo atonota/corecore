@@ -7,7 +7,6 @@ Module,Modül,ERB Operation
 Request Digest,İstek özeti,ERB Operation
 Document Type,Belge türü,ERB Operation
 Document Name,Belge adı,ERB Operation
-ERB Operation,İşlem Kaydı,
 "One row per operation key. The name is the key, so one key opens at most one ERPNext record.","Her işlem anahtarı için tek satır. Satırın adı anahtardır, böylece bir anahtar en çok bir ERPNext kaydı açar.",
 Operation key the module sent. A lowercase UUID 4 that is unique on the site.,Modülün gönderdiği işlem anahtarı. Sitede tekil olan küçük harfli UUID 4 değeri.,ERB Operation
 "Record kind from the SDK contract, for example sales_invoice.","SDK sözleşmesindeki kayıt türü, örneğin sales_invoice.",ERB Operation

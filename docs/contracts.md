@@ -42,6 +42,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-invoices.openapi.yaml` | platform-core-abonelik | Etkin |
+| `contracts/platform_core-notification-deliveries.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |

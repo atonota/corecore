@@ -1576,7 +1576,6 @@ No permission to remove expired uploads.,Ei oikeutta poistaa vanhentuneita latau
 No permission to read audit records.,Ei oikeutta lukea tarkastustietueita.,platform_core.access,needs_review
 The audit record filters are invalid: {0},Tarkastustietueiden suodattimet ovat virheelliset: {0},platform_core.access,needs_review
 Not permitted.,Ei sallittu.,platform_core.support,needs_review
-Support is unavailable on this site.,Tuki ei ole käytettävissä tällä sivustolla.,platform_core.support,needs_review
 Enter a valid support ticket identifier.,Anna kelvollinen tukipyynnön tunniste.,platform_core.support,needs_review
 Enter a reply message.,Kirjoita vastausviesti.,platform_core.support,needs_review
 Reply message is too long.,Vastausviesti on liian pitkä.,platform_core.support,needs_review

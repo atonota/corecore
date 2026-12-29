@@ -1576,7 +1576,6 @@ No permission to remove expired uploads.,Nessuna autorizzazione per rimuovere i 
 No permission to read audit records.,Nessuna autorizzazione per leggere i record di audit.,platform_core.access,needs_review
 The audit record filters are invalid: {0},I filtri dei record di audit non sono validi: {0},platform_core.access,needs_review
 Not permitted.,Non consentito.,platform_core.support,needs_review
-Support is unavailable on this site.,L'assistenza non è disponibile su questo sito.,platform_core.support,needs_review
 Enter a valid support ticket identifier.,Inserire un identificatore valido del ticket di assistenza.,platform_core.support,needs_review
 Enter a reply message.,Inserire un messaggio di risposta.,platform_core.support,needs_review
 Reply message is too long.,Il messaggio di risposta è troppo lungo.,platform_core.support,needs_review
