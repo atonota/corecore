@@ -274,6 +274,443 @@
         }
       }
     },
+    "/api/method/platform_core.api.shell.create_page_preview_link": {
+      "post": {
+        "operationId": "createPagePreviewLink",
+        "summary": "Create a signed time-limited preview address for a draft page or snapshot",
+        "description": "CC-P623 (PUBLIC-06). Issues a stateless HMAC-signed preview address for a page record (such as Builder Page or Web Page) or a saved snapshot that the signed-in company member may read. Requires an active IDPass company membership on configured sites and read permission on the page record. Writes no record, publishes nothing, emits no secret field and never touches the public page cache. Responses carry Cache-Control: private, no-store.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Page document type, such as Builder Page or Web Page."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Identifier of the page record on the active company site."
+                  },
+                  "snapshot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Optional snapshot record identifier (such as a Builder Snapshot) belonging to the page."
+                  },
+                  "expires_in": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 3600,
+                    "default": 300,
+                    "description": "Preview address lifetime in seconds (30 to 3600, default 300)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed time-limited preview address.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store. Preview addresses are never stored in shared caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PagePreviewLink"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest, cross-company or unauthorized caller. A missing and an unreadable page record get this same response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid page identifier, snapshot parameter or lifetime, or a page name too long for a preview address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many preview link requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.open_page_preview": {
+      "get": {
+        "operationId": "openPagePreview",
+        "summary": "Open a signed draft or snapshot page preview",
+        "description": "CC-P623 (PUBLIC-06). Verifies the site-scoped HMAC signature, expiry instant, active company site, IDPass company membership and read permission on the page record, then returns the draft or snapshot preview isolated from live publication. Expired or tampered addresses are refused. Responses carry Cache-Control: private, no-store, omit secret fields and never write to the public page cache.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "description": "HMAC-signed preview token issued by create_page_preview_link.",
+            "schema": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Isolated draft or snapshot preview.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store. Draft previews never enter shared or browser caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "description": "Prevents leaking the signed preview query string in Referer headers.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Blocks search indexing of draft previews.",
+                "schema": {
+                  "type": "string",
+                  "const": "noindex, nofollow"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PagePreview"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Expired, tampered, guest, cross-company or unauthorized preview request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many preview requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.get_public_page": {
+      "get": {
+        "operationId": "getPublicPage",
+        "summary": "Read one published public page projection for the active company site",
+        "description": "CC-P618 (PUBLIC-01). Serves only the sanitized published projection of a guest-public page belonging to the active company site, matching the requested open language, from the company site's single selected source (web_page for Frappe Web Page -> Page Builder, builder_page for optional frappe/builder, or an installed public_page_providers hook). Neither Web Page nor frappe/builder requires the other application to be installed, and sources are never mixed. Draft records, out-of-window scheduled pages, private records, pages open only to signed-in users, Web Pages with a dynamic template, Builder Pages that hold template code in their blocks, title or meta fields, unselected-source records, missing translations and closed languages all return the exact same HTTP 404 response as a missing route without writing to page_cache. Secret fields, scripts and private file paths (/private/...) are excluded. Accepts guest requests.",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "route",
+            "required": true,
+            "description": "Public route slug of the published page on the active company site, such as about, solutions/cloud or /.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "description": "Optional open BCP 47 language tag such as tr or en. Defaults to the company site's default open language.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 35
+            }
+          },
+          {
+            "in": "query",
+            "name": "_lang",
+            "required": false,
+            "description": "Optional Frappe display language for localized messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published, sanitized public page projection for the active company site and open language.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Public revalidating cache policy for guests. A signed-in caller gets private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "enum": ["public, max-age=60, must-revalidate", "private, no-store"]
+                }
+              },
+              "Vary": {
+                "description": "Accept-Language for guests, Cookie and Authorization for signed-in callers.",
+                "schema": {
+                  "type": "string",
+                  "enum": ["Accept-Language", "Cookie, Authorization"]
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Disables MIME sniffing.",
+                "schema": {
+                  "type": "string",
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PublicPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No published public page matches this company site, route, single selected source and open language. Draft and private records return this exact response.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store so negative or draft probes never enter shared caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PublicPageNotFound"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid route, malformed language tag or unsupported query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the public page request limit."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.get_public_page_source": {
+      "get": {
+        "operationId": "getPublicPageSource",
+        "summary": "Read the active public page publication source configuration of the company site",
+        "description": "CC-P618 (PUBLIC-01). Returns the active company site's single selected public page source, installed page sources and open languages. Closed to Guest: requires an authenticated browser session bound to the company site, active IDPass organization membership when configured, an authorized website or tenant management role and read permission on the selected source document type.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "_lang",
+            "required": false,
+            "description": "Optional Frappe display language for localized messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authenticated public page publication source summary of the active company site.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PublicPageSourceConfig"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest, cross-company, ended IDPass membership or unauthorized role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this account."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.locale.suggest_locale": {
       "get": {
         "operationId": "suggestLocale",
@@ -1858,6 +2295,13 @@
             "type": "string",
             "description": "Opaque permission generation. Changes on permission/cache invalidation."
           },
+          "doctype_names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Display names, in the profile language, of the record types that `sidebars` does not name. The key is the DocType name. A user gets the types they can read. A user who manages permissions gets every type. Child tables are left out. Older servers and the short response do not send it."
+          },
           "environment": {
             "type": "string",
             "enum": ["live", "test"],
@@ -3214,6 +3658,335 @@
         "type": "string",
         "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])$",
         "description": "Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid."
+      },
+      "PagePreviewLink": {
+        "type": "object",
+        "description": "Signed time-limited preview address for one draft page or snapshot (CC-P623).",
+        "required": [
+          "path",
+          "token",
+          "doctype",
+          "name",
+          "snapshot",
+          "expires_at",
+          "expires_in"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/api/method/platform_core\\.api\\.shell\\.open_page_preview\\?token=[A-Za-z0-9_.%-]+$",
+            "description": "Same-origin preview path carrying the URL-encoded signed token."
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,1024}\\.[A-Za-z0-9_-]{43}$",
+            "description": "Site-scoped HMAC-SHA256 signed preview token."
+          },
+          "doctype": {
+            "type": "string",
+            "description": "Page document type bound into the signed token."
+          },
+          "name": {
+            "type": "string",
+            "description": "Page record identifier bound into the signed token."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bound snapshot identifier, or null when previewing the working draft."
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix epoch second at which the preview address closes."
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 30,
+            "description": "Issued lifetime of the preview address in seconds."
+          }
+        }
+      },
+      "PagePreview": {
+        "type": "object",
+        "description": "Rendered draft or snapshot preview isolated from live publication and public caches (CC-P623).",
+        "required": [
+          "doctype",
+          "name",
+          "route",
+          "title",
+          "html",
+          "snapshot",
+          "source_state",
+          "published",
+          "is_preview",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "doctype": {
+            "type": "string",
+            "description": "Page document type."
+          },
+          "name": {
+            "type": "string",
+            "description": "Page record identifier."
+          },
+          "route": {
+            "type": "string",
+            "description": "Public route configured on the page record, as plain text."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title of the previewed draft or snapshot, as plain text. A title that holds template code is replaced by the record name."
+          },
+          "html": {
+            "type": "string",
+            "description": "Sanitized draft or snapshot HTML output with secret fields excluded. When the body holds template code, this is a translated notice and never the source code."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Snapshot identifier when previewing a snapshot, otherwise null."
+          },
+          "source_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "snapshot"
+            ],
+            "description": "Whether the preview rendered the working draft or a saved snapshot."
+          },
+          "published": {
+            "type": "boolean",
+            "description": "Whether the page record currently has a separate live published state."
+          },
+          "is_preview": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true on preview responses."
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix epoch second at which this signed preview token expires."
+          }
+        }
+      },
+      "PublicPageBlock": {
+        "type": "object",
+        "description": "One published, sanitized content block projected for headless rendering (CC-P618).",
+        "required": [
+          "block_id",
+          "kind",
+          "values"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+            "description": "Stable identifier of the published content block."
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+            "description": "Template or element kind of the published block."
+          },
+          "values": {
+            "type": "object",
+            "description": "Sanitized public scalar block properties with secret fields and private file paths excluded.",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "PublicPageSeo": {
+        "type": "object",
+        "description": "Allowlisted public SEO metadata of one published page (CC-P618).",
+        "required": [
+          "meta_title",
+          "meta_description",
+          "meta_image",
+          "canonical_path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "meta_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional public SEO title of the published page, as plain text."
+          },
+          "meta_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional public SEO summary of the published page, as plain text."
+          },
+          "meta_image": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional safe public image address (/files/... or https://...), never a private file path."
+          },
+          "canonical_path": {
+            "type": "string",
+            "pattern": "^/(?:[A-Za-z0-9._~/-]*)$",
+            "description": "Canonical site-relative URL path of the published page. It always comes from the requested route."
+          }
+        }
+      },
+      "PublicPage": {
+        "type": "object",
+        "description": "Published, company-scoped and language-matched public page projection (CC-P618).",
+        "required": [
+          "source",
+          "route",
+          "language",
+          "title",
+          "html",
+          "blocks",
+          "seo",
+          "published"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "description": "Single selected publication source that served this page, such as web_page or builder_page."
+          },
+          "route": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~/-]{1,255}$",
+            "description": "Normalized public route slug of the published page."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "Open base language code of the returned page representation."
+          },
+          "title": {
+            "type": "string",
+            "description": "Public display title of the published page, as plain text without markup or private file paths."
+          },
+          "html": {
+            "type": "string",
+            "description": "Sanitized published HTML body with scripts, secret fields and private paths excluded."
+          },
+          "blocks": {
+            "type": "array",
+            "description": "Ordered published content blocks projected from the selected source.",
+            "items": {
+              "$ref": "#/components/schemas/PublicPageBlock"
+            }
+          },
+          "seo": {
+            "$ref": "#/components/schemas/PublicPageSeo"
+          },
+          "published": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true on published public page projections."
+          }
+        }
+      },
+      "PublicPageNotFound": {
+        "type": "object",
+        "description": "Uniform 404 body returned identically for missing, draft, private and non-matching pages (CC-P618).",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "not_found",
+                "description": "Fixed machine code for missing, draft, private or non-matching public pages."
+              },
+              "message": {
+                "type": "string",
+                "description": "Localized generic not-found message containing no record identifier."
+              }
+            }
+          }
+        }
+      },
+      "PublicPageSourceConfig": {
+        "type": "object",
+        "description": "Authenticated inspection summary of the company site's single selected public page source (CC-P618).",
+        "required": [
+          "selected_source",
+          "selected_doctype",
+          "source_installed",
+          "available_sources",
+          "open_languages",
+          "default_language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "selected_source": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "description": "Active single public page publication source configured for this company site."
+          },
+          "selected_doctype": {
+            "type": "string",
+            "description": "Backing document type of the active public page source."
+          },
+          "source_installed": {
+            "type": "boolean",
+            "description": "Whether the active public page source is installed on this company site."
+          },
+          "available_sources": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Public page sources currently installed on this company site.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            }
+          },
+          "open_languages": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Open base language codes enabled for public pages on this company site.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}$"
+            }
+          },
+          "default_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "Default open base language resolved for this company site."
+          }
+        }
       }
     }
   }
