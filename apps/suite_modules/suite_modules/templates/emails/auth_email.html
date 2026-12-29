@@ -1,0 +1,34 @@
+{# corecore account mail shell. Overrides frappe/templates/emails/auth_email.html by name. The logo is attached by CID. #}
+{%- set yazi = "font-family: Outfit, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;" -%}
+<!DOCTYPE html>
+<html lang="{{ frappe.local.lang or 'en' }}" style="{{ yazi }}">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+	<meta name="viewport" content="width=device-width" />
+	<meta name="color-scheme" content="light" />
+	<meta name="supported-color-schemes" content="light" />
+	<style>.corecore-footer-box a { color: #525252 !important; text-decoration: underline; }</style>
+	<title>{{ subject or "" }}</title>
+</head>
+<body style="{{ yazi }} margin: 0; background-color: #f3f3f3;">
+	<table role="presentation" class="body-table auth-email" cellpadding="0" cellspacing="0" style="{{ yazi }}">
+		<tr>
+			<td class="body-content" align="center" valign="top" style="{{ yazi }}">
+				<!--[if mso]><table role="presentation" align="center" width="600" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+				<div class="email-card" lang="{{ frappe.local.lang or 'en' }}" style="{{ yazi }}">
+					<div class="email-content" style="word-break: break-word;">
+						<img embed="assets/suite_modules/email/corecore-logo.png" alt="corecore" width="157" height="54" style="display: block; border: 0; width: 157px; height: 54px; font-size: 20px; font-weight: 600; color: #0f1a17;" />
+						{{ header or "" }}
+						{{ content }}
+					</div>
+				</div>
+				<!--[if mso]></td></tr></table><![endif]-->
+				<div class="corecore-footer-box" style="{{ yazi }} max-width: 600px; margin: 20px auto 0; text-align: center; line-height: 1.6; font-size: 14px; color: #525252;">
+					<div data-email-footer="true" style="font-size: 14px; color: #525252;">{{ (footer or "") | replace("email-footer-container text-muted", "corecore-footer") }}</div>
+					<div class="print-html">{{ print_html or "" }}</div>
+				</div>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>

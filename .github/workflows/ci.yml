@@ -262,7 +262,7 @@ jobs:
       # The rules of the Suite bridge need no site. test_people.py runs only on a site with Suite.
       - name: Suite module tests
         working-directory: apps/suite_modules
-        run: python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person
+        run: python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person suite_modules.tests.test_account_mail
       - name: press-ai contract check
         run: python3.14 -I tools/press-ai/server.py check-contract
       # The command list of the operations bot is YAML with a JSON schema, so its rule tests need the

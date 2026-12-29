@@ -1,0 +1,16 @@
+{# English only, by product decision. Overrides the Frappe template of the same name. #}
+{# The short address is a redirect in hooks.py. #}
+{% set address = invite_link | replace("/api/method/frappe.core.api.user_invitation.accept_invitation", "/accept-invitation") %}
+<h1 class="email-title">You're invited to join {{ title }}</h1>
+<div class="email-body">
+	<p>{{ invited_by | e }} has invited you to join {{ title }}.</p>
+	<p>The invitation expires in {% if expiry_days == 1 %}1 day{% else %}{{ expiry_days }} days{% endif %}.</p>
+	<div class="email-action">
+		<a class="email-btn email-btn-primary" href="{{ address }}">Accept invitation</a>
+	</div>
+	<div class="email-copy">
+		<p>Or copy and paste this link into your browser:</p>
+		<a href="{{ address }}">{{ address }}</a>
+	</div>
+	<p class="email-ignore">If you weren't expecting this, you can safely ignore this email.</p>
+</div>

@@ -1,0 +1,12 @@
+{# English only, by product decision. Overrides the Frappe template of the same name. #}
+<h1 class="email-title">Set up your authenticator app</h1>
+<div class="email-body">
+	<p>Your corecore account now needs a code from an authenticator app when you log in. Open the page below and scan the QR code with your app. Then go back to the login page and enter the code from your app.</p>
+	<p>The page is available for a few minutes only. If it has expired, log in again to get a new email.</p>
+	<div class="email-action"><a class="email-btn email-btn-primary" href="{{ qrcode_link }}">Show QR code</a></div>
+	<div class="email-copy">
+		<p>Or copy and paste this link into your browser:</p>
+		<a href="{{ qrcode_link }}">{{ qrcode_link }}</a>
+	</div>
+	<p class="email-ignore">If you didn't try to log in, someone may know your password. Don't share this email. Change your password right away.</p>
+</div>

@@ -1,0 +1,15 @@
+{# English only, by product decision. Overrides the Frappe template of the same name. #}
+<h1 class="email-title">Welcome to {{ app_name }}</h1>
+<div class="email-body">
+	<p>Hi {{ first_name | e }}, an account has been created for you. Set your password before you log in.</p>
+	<p>Your login ID is:<br /><strong style="word-break: break-word;">{{ email | e }}</strong></p>
+	{% if expiry_minutes %}<p>The link expires in {% if expiry_minutes == 1 %}1 minute{% else %}{{ expiry_minutes }} minutes{% endif %}. If it has expired, choose "Forgot password" on the login page to get a new one.</p>{% endif %}
+	<div class="email-action">
+		<a class="email-btn email-btn-primary" href="{{ link }}">Set your password</a>
+	</div>
+	<div class="email-copy">
+		<p>Or copy and paste this link into your browser:</p>
+		<a href="{{ link }}">{{ link }}</a>
+	</div>
+	<p class="email-ignore">If you weren't expecting this account, you can safely ignore this email.</p>
+</div>

@@ -1,0 +1,16 @@
+{# English only, by product decision. Overrides the Frappe template of the same name. #}
+{# The short address is a redirect in hooks.py. #}
+{% set address = link | replace("/api/method/frappe.www.login.login_via_key", "/login-link") %}
+<h1 class="email-title">Log in to {{ app_name }}</h1>
+<div class="email-body">
+	<p>Use the button below to log in to your {{ app_name }} account.</p>
+	<p>The link expires in {% if minutes == 1 %}1 minute{% else %}{{ minutes }} minutes{% endif %}.</p>
+	<div class="email-action">
+		<a class="email-btn email-btn-primary" href="{{ address }}">Log in</a>
+	</div>
+	<div class="email-copy">
+		<p>Or copy and paste this link into your browser:</p>
+		<a href="{{ address }}">{{ address }}</a>
+	</div>
+	<p class="email-ignore">If you didn't request this, you can safely ignore this email. Your account is safe.</p>
+</div>

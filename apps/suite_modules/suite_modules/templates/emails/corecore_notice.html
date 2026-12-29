@@ -1,0 +1,9 @@
+{# English only, by product decision. #}
+<h1 class="email-title">{{ title | e }}</h1>
+<div class="email-body">
+	<p style="word-break: break-word;">{{ description | e }}</p>
+	{% if code %}<div class="email-code" style="font-size: 26px; letter-spacing: 0.08em;">{{ code }}</div>
+	<p class="email-ignore">If you didn't request this, you can safely ignore this email.</p>{% endif %}
+	{% if link and button %}<div class="email-action"><a class="email-btn email-btn-primary" href="{{ link }}">{{ button }}</a></div>{% endif %}
+	{% if note %}<p class="email-ignore">{{ note | e }}</p>{% endif %}
+</div>
