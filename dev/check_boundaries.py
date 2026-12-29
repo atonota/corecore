@@ -128,12 +128,13 @@ def custom_field_targets(document: object) -> list[str]:
         rows = [*document.get("custom_fields", []), *document.get("property_setters", [])]
         if document.get("doctype") in {"Custom Field", "Property Setter"}:
             rows.append(document)
+    # A Custom Field names its record type in `dt`, a Property Setter in `doc_type`.
     return [
-        row["dt"]
+        row[key]
         for row in rows
-        if isinstance(row, dict)
-        and isinstance(row.get("dt"), str)
-        and (row.get("doctype") in {None, "Custom Field", "Property Setter"})
+        if isinstance(row, dict) and row.get("doctype") in {None, "Custom Field", "Property Setter"}
+        for key in ("dt", "doc_type")
+        if isinstance(row.get(key), str)
     ]
 
 
@@ -382,6 +383,7 @@ def check(root: Path, policy: dict) -> list[str]:
                 )
             )
     records = domain_records(policy)
+    field_changes = []
     for path in sorted(paths):
         if path.suffix != ".json" or not {"doctype", "custom", "fixtures"} & set(path.parts):
             continue
@@ -399,13 +401,17 @@ def check(root: Path, policy: dict) -> list[str]:
                     f"{path.relative_to(root)}:1 UNOWNED {data['name']} has no owner module "
                     "in module-boundaries.json"
                 )
-        for target in custom_field_targets(data):
-            domain = records.get(target)
-            if domain and domain["writer"] != module:
-                errors.append(
-                    f"{path.relative_to(root)}:1 FIELD {module or source_name(path, root)} cannot add "
-                    f"fields to {target} owned by domain {domain['name']}"
-                )
+        field_changes.extend((path, module, target) for target in custom_field_targets(data))
+    # The owners are complete only after every file is read. A type of an app outside this
+    # repository has no known owner and passes.
+    for path, module, target in field_changes:
+        domain = records.get(target)
+        writer = domain["writer"] if domain else doctypes.get(target)
+        if writer and writer != module:
+            errors.append(
+                f"{path.relative_to(root)}:1 FIELD {module or source_name(path, root)} cannot add "
+                f"fields to {target} owned by {'domain ' + domain['name'] if domain else writer}"
+            )
     errors.extend(domain_errors(policy, doctypes))
     for doctype, domain in records.items():
         doctypes.setdefault(doctype, domain["writer"])

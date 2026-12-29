@@ -248,6 +248,7 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 		],
 		"sidebars": sidebars,
 		"doctype_names": doctype_names(sidebars, context.perm_ctx.can_read, roles),
+		"role_names": role_names(roles),
 		"perm_version": version,
 	}
 	payload["meta_hash"] = digest(payload)
@@ -273,6 +274,18 @@ def doctype_names(sidebars: list[dict], readable, roles: list[str]) -> dict[str,
 	if not PERMISSION_ADMINS.intersection(roles):
 		names &= set(readable or ())
 	return {name: frappe._(name) for name in sorted(names)}
+
+
+def role_names(roles: list[str]) -> dict[str, str]:
+	"""Display names of the roles for a user who manages permissions. Other users get only their own roles.
+
+	Every role is sent, also one whose name equals its source. The panel then sees when two roles share
+	a name and shows the technical name next to it, so nobody gives a right to the wrong role.
+	"""
+	if not PERMISSION_ADMINS.intersection(roles):
+		return {name: frappe._(name) for name in roles}
+	# list-limit: every role of the site, so no role is shown without its name.
+	return {name: frappe._(name) for name in frappe.get_all("Role", pluck="name", order_by="name asc")}
 
 
 def enabled_languages() -> list[dict]:
