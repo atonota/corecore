@@ -1780,6 +1780,7 @@ This upload has expired. Start a new upload.,Bu yüklemenin süresi doldu. Yeni 
 No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkiniz yok.,platform_core.access
 No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
 The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
+No permission to read the access audit report.,Erişim denetimi raporunu okuma izniniz yok.,platform_core.access
 Not permitted.,Bu işlem için yetkiniz yok.,platform_core.support
 Helpdesk is not installed on this site. Support tickets are unavailable.,Bu sitede Helpdesk kurulu değil. Destek kayıtları kullanılamıyor.,platform_core.support
 Enter a valid support ticket identifier.,Geçerli bir destek kaydı kimliği girin.,platform_core.support
@@ -1793,10 +1794,15 @@ Enter the current ticket version.,Kaydın geçerli sürümünü girin.,platform_
 Enter at least one ticket field to update.,Güncellenecek en az bir kayıt alanı girin.,platform_core.support
 Enter a valid ticket subject.,Geçerli bir kayıt başlığı girin.,platform_core.support
 Enter a valid ticket description.,Geçerli bir kayıt açıklaması girin.,platform_core.support
+Enter a valid ticket page.,Geçerli bir kayıt sayfası girin.,platform_core.support
 Ticket status must be Open or Closed.,Kayıt durumu Open veya Closed olmalıdır.,platform_core.support
 The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüyle uyuşmuyor.,platform_core.support
 The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,platform_core.support
 Unexpected ticket fields are not allowed.,Beklenmeyen destek kaydı alanlarına izin verilmiyor.,platform_core.support
+The {0} time of the service level agreement has run out for ticket {1}. The ticket is escalated to you.,{1} numaralı destek kaydında hizmet düzeyi sözleşmesinin {0} süresi doldu. Kayıt size iletildi.,platform_core.support
+response,yanıt,platform_core.support
+resolution,çözüm,platform_core.support
+Support SLA escalation failed,Destek kaydı üst kişiye iletilemedi,platform_core.support
 The requested DocType does not exist.,İstenen belge türü bulunamadı.,shell.text_normalization
 {0} is not valid.,{0} geçerli değil.,platform_core.panel_reports
 The report filters are too large.,Rapor süzgeçleri çok büyük.,platform_core.panel_reports
@@ -2472,3 +2478,6 @@ The preview of specialist {0} must list each change with a field name and a new 
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
 The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
+Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
+{0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
+{0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status

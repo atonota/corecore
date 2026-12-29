@@ -36,7 +36,7 @@ class FakeCache:
 		self.values[key] = cached_value
 		self.lifetimes[key] = expires_in_sec
 
-	def get_value(self, key):
+	def get_value(self, key, *, use_local_cache=True):
 		return self.values.get(key)
 
 	def delete_value(self, key):
@@ -396,12 +396,55 @@ class TenantSupportSessionTest(unittest.TestCase):
 
 	# 6: the support session is never an administrator session.
 	def test_support_user_with_administrator_roles_is_refused(self):
-		for roles in [["System Manager"], ["Administrator"], ["PLT Support Session", "System Manager"]]:
+		for roles in [
+			["System Manager"],
+			["Administrator"],
+			["Tenant Admin"],
+			["PLT Support Session", "System Manager"],
+			["PLT Support Session", "Tenant Admin"],
+		]:
 			with self.subTest(roles=roles):
 				self.framework.get_roles.return_value = roles
 				with self.assertRaises(PermissionError):
 					self.start()
 		self.framework.local.login_manager.login_as.assert_not_called()
+
+	def test_closed_scopes_and_scope_drift_are_refused(self):
+		for closed_scope in ["control", "impersonate", ""]:
+			with self.subTest(scope=closed_scope):
+				self.allow_redeem(scope=closed_scope)
+				with self.assertRaises(PermissionError):
+					self.module.start(TICKET)
+		self.allow_redeem(scope="follow")
+		self.module.start(TICKET)
+		self.allow_check(scope="follow")
+		self.assertIsNone(self.next_request("/api/v2/document/ToDo/TASK-1/activity", method="GET"))
+		with self.assertRaises(PermissionError):
+			self.next_request("/api/resource/ToDo/TASK-1", method="GET")
+		self.allow_check(scope="view")
+		with self.assertRaises(PermissionError):
+			self.next_request("/api/v2/document/ToDo/TASK-1/activity", method="GET")
+		self.sessions.delete_session.assert_called_once()
+
+	def test_support_scope_keeps_the_consented_impersonation_switch(self):
+		# CC-P230 builds on CC-P231: a follow session with user_impersonate may call only the switch.
+		self.allow_redeem(scope="follow", scopes=["user_impersonate"])
+		self.module.start(TICKET)
+		stored = next(iter(self.session_records.values()))
+		self.assertEqual(stored["scope"].splitlines(), ["follow", "ToDo/TASK-1", "user_impersonate"])
+		self.allow_check(scope="follow")
+		self.assertIsNone(
+			self.next_request("/api/method/platform_core.api.auth.impersonate", method="POST")
+		)
+		self.assertIsNone(self.next_request("/api/v2/document/ToDo/TASK-1/activity"))
+		for path, method in [
+			("/api/method/platform_core.api.auth.impersonate", "GET"),
+			("/api/resource/ToDo/TASK-1", "PUT"),
+			("/api/resource/ToDo/TASK-1", "GET"),
+		]:
+			with self.subTest(path=path, method=method), self.assertRaises(PermissionError):
+				self.next_request(path, method=method)
+		self.sessions.delete_session.assert_not_called()
 
 	def test_administrator_or_disabled_user_cannot_be_the_support_user(self):
 		with (
