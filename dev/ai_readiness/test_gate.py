@@ -712,6 +712,7 @@ class GateTests(unittest.TestCase):
                     kind: {"covered": 0, "total": 0, "skipped": 0, "status": "not_run"}
                     for kind in ("field", "function", "class")
                 },
+                "inventory": [],
             },
         )
         self.assertEqual(result.stderr, "")

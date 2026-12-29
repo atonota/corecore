@@ -55,8 +55,26 @@ Kapı, yapay zekâ kapsamını üç türde ölçer: alan, işlev ve sınıf.
 - `skipped`, okunamayan dosya sayısıdır. Bu dosyalar kapsanmış sayılmaz.
 - `status` değeri `measured`, `partial` ya da `not_run` olur. `partial`, bazı dosyaların atlandığını gösterir. `not_run`, ölçülen birim olmadığını gösterir.
 
-Çıktıda yalnız sayılar bulunur. Kaynak metni ve açıklama metni çıktıya girmez.
+Kapsam çıktısında yalnız sayılar bulunur. Kaynak metni ve açıklama metni çıktıya girmez.
 Kapı hiçbir modeli çağırmaz. Kapsam ölçümü kapının çıkış kodunu değiştirmez.
+
+## Yapay zekâ envanteri
+
+Kapı, aynı taramada her işlevi yapay zekâ envanterine bağlar.
+Envanter, işlevlerin listesidir. `--json` çıktısının `inventory` anahtarında bulunur.
+Özel, iç içe ve asenkron işlevler de envantere girer. Test modülleri girmez.
+
+- `owner` işlevin sahibidir: uygulama, modül ve işlevi içeren kapsam.
+- `inputs` her parametrenin adını, türünü ve tür ipucunu verir. Varsayılan değer girmez.
+- `output` dönüş türü ipucudur. İpucu yoksa değer `null` olur.
+- `purpose` izinli kullanım amacıdır. Değeri `ai_tools` bildirimindeki role göre seçilir.
+  `tool_handler`, `tool_preview`, `tool_prepare` ve `tool_registration` değerleri vardır.
+  Bildirimde adı geçmeyen işlev `none` alır. Bu işlev kapalıdır.
+- `tool` yalnız bildirimdeki araç işlevi için `true` olur.
+
+Envanter hiçbir işlevi araca dönüştürmez. Araç yalnız `ai_tools` kancasıyla açılır.
+Tür ipucundaki metin ve sayı sabitleri yalnız tür adıyla yazılır. Belge metni çıktıya girmez.
+Metin çıktısı envanterdeki işlev ve araç sayısını `ai_inventory.function` satırında verir.
 
 `dev/bin/ai-readiness --list-interfaces` modül arayüzlerini listeler.
 İç işlev aktarımları listeye uyarı olarak girer.
