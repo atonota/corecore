@@ -1,6 +1,6 @@
 # Karar notu 0049: Suite ürünleri corecore'un modülleri olarak
 
-Not 29 Aralık 2026 Salı günü yazıldı. Durumu taslaktır.
+Not 29 Aralık 2026 Salı günü yazıldı. Proje sahibi lisansı ve M-4 istisnasını aynı gün karara bağladı.
 Proje sahibi Suite ürünlerinin corecore'un modülleri olmasını istedi.
 Sahibin sözü şudur: “suite'i corecore içerisinde çalışacak bir yapı kur. suite ürünleri, corecore modülleri olmalı”.
 
@@ -42,9 +42,12 @@ Lisans kararı 29 Aralık 2026 Salı günü verildi. Proje sahibi kararı ajana 
 - MIT lisanslı kod, Suite'ten ya da bu modülden kod kopyalamaz.
 - Suite'ten satır taşıyan yamalar `apps/suite_modules/suite-patches` klasöründedir.
 
-## Proje sahibinin karar vereceği konu
+## M-4 istisnası
 
 M-4 kuralı Frappe kodunun değiştirilmemesini ister. Bu imaj Frappe 16'ya Frappe 17'den parça ekler.
+Proje sahibi 29 Aralık 2026 Salı günü bu imaj için istisna verdi.
+İstisna yalnız Suite deneme imajını kapsar. Canlı kiracı imajında Frappe kodu değişmez.
+
 Parçaları `deploy/images/add_frappe_parts.py` ekler. Frappe 17 kodu MIT lisanslıdır.
 En büyük parça `frappe.storage` paketidir. Beklenen satır yerinde yoksa betik durur.
 Betik Frappe'nin zamanlanmış listesine de Frappe 17'den iki temizlik satırı ekler.
