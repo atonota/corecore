@@ -16,6 +16,7 @@ from frappe.utils import now, time_diff_in_seconds
 from platform_core.ai import access, store
 from platform_core.ai.errors import CONTEXT
 from platform_core.model_gateway.api import require_enabled
+from platform_core.session_storage import stored_sid
 
 PREFIX = "fsat_"
 TTL_SECONDS = 300
@@ -64,9 +65,10 @@ def _session_alive(sid: str, user: str) -> bool:
 	`get_session_data_from_db` in `frappe/sessions.py`): idle time, the `session_end` time and
 	the last use in the database. That the row exists is not enough.
 	"""
+	sid = stored_sid(sid)
 	cached = frappe.cache.hget("session", sid)
 	if cached:
-		data = cached.get("data") or {}
+		data = cached.get("data", cached)
 		idle = time_diff_in_seconds(now(), data.get("last_updated"))
 		if idle > get_expiry_in_seconds(data.get("session_expiry")):
 			return False

@@ -23,6 +23,8 @@ SITES = Path("/home/frappe/frappe-bench/sites")
 HTTPS_SCHEMES = {"https": 443}
 REDIS_SCHEMES = {"redis": 6379, "rediss": 6379}
 HTTPS_SITE_SETTINGS = (
+    "identity_console_url",
+    "identity_oidc_issuer",
     "mobile_identity_sync_url",
     "press_subscription_url",
     "support_press_url",
@@ -132,6 +134,15 @@ class TenantEgressPolicy:
             if not is_blank(setting_url):
                 endpoints.add(service_endpoint(setting_url, HTTPS_SCHEMES))
 
+        extra_hosts = config.get("identity_oidc_extra_hosts")
+        if not is_blank(extra_hosts):
+            if not isinstance(extra_hosts, list):
+                raise ValueError("invalid sign-in hosts")
+            for host in extra_hosts:
+                if not isinstance(host, str) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", host):
+                    raise ValueError("invalid sign-in host")
+                endpoints.add((host, 443))
+
         self._collect_model_gateway(config.get("model_gateway_endpoints"), endpoints)
 
         trace_redis_url = config.get("ai_trace_redis_url")
@@ -160,6 +171,16 @@ class TenantEgressPolicy:
             endpoints.add((mail_host, smtp_port))
         elif mail_host or mail_port:
             raise ValueError("configure both SMTP host and port")
+
+        # CC-P351: HTTP and HTTPS leave through the allowlisted egress proxy (tenant-egress-proxy.py).
+        proxy = (self._environ.get("TENANT_EGRESS_PROXY") or "").strip()
+        if proxy:
+            proxy_host, separator, proxy_port = proxy.rpartition(":")
+            if not separator or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", proxy_host):
+                raise ValueError("invalid egress proxy")
+            if not proxy_port.isdigit() or not valid_port(int(proxy_port)):
+                raise ValueError("invalid TCP port")
+            endpoints.add((proxy_host, int(proxy_port)))
 
         sentry_dsn = (self._environ.get("FRAPPE_SENTRY_DSN") or "").strip()
         if sentry_dsn:

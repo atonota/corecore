@@ -11,9 +11,9 @@ from unittest.mock import patch
 
 SUITE = Path(__file__).resolve().parents[1]
 COMMAND = SUITE / "bin" / "merge-preview"
-PLAYWRIGHT_VERSION = "1.64.0"
+PLAYWRIGHT_VERSION = "1.66.1"
 # The panel tests of platform_core also use the axe package (test_platform_playwright.py).
-PACKAGES = {"@axe-core/playwright": "4.13.0", "@playwright/test": PLAYWRIGHT_VERSION}
+PACKAGES = {"@axe-core/playwright": "4.14.1", "@playwright/test": PLAYWRIGHT_VERSION}
 
 
 def load_preview(bash_path):

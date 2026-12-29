@@ -11,40 +11,64 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | Dosya | Sahip iş | Durum |
 | --- | --- | --- |
 | `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik | Etkin |
+| `contracts/platform_core-identity-console.openapi.json` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
 | `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
+| `contracts/press_tr_finance.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
-| `contracts/account_api.openapi.json` | hesap-api | Etkin |
+| `contracts/invoice_relay.openapi.yaml` | invoice-relay | Etkin |
+| `contracts/account_api.openapi.json` | hesap-api | Dağıtımda yok |
+| `contracts/login_audit.openapi.json` | kimlik-realm | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-articles.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-reports.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-signature-verification.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
+| `contracts/platform_core-region-catalogue.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/locales.json` | platform-core-kabuk | Etkin |
+| `contracts/currencies.json` | platform-core-kabuk | Etkin |
 | `contracts/critical_messages.json` | platform-core-kabuk | Etkin |
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/consent_preference.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/data_protection.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/parental_consent.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-invoices.openapi.yaml` | platform-core-abonelik | Etkin |
+| `contracts/platform_core-notification-deliveries.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-work-calendar.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-closed-language.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-membership-retention.openapi.yaml` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-approvals.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-support.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-webhooks.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-data-region.openapi.yaml` | platform-core | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
+| `contracts/erpnext_bridge.openapi.yaml` | platform-core | Etkin |
 
-“Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
+“Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. “Dağıtımda yok” durumu başka bir şey gösterir. Uçlar kodda vardır ve testleri geçer. Ancak hiçbir compose dosyası bu hizmeti başlatmaz. Kullanıcı bu uçlara ulaşamaz. Örneğin hesap geçidi `identity/account_api` klasöründedir. Kenar vekili `__ID_API_HOST__` adresindeki her yola 404 döndürür.
 
-Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
+Bazı sözleşmeler ayrı bir hizmette çalışır. Bu sözleşme ancak hizmeti compose dosyasında varsa “Etkin” olur. Örneğin `identity_sync` sözleşmesi `identity-sync` hizmetine bağlıdır. Eşleme `deploy/contract_deployment.py` dosyasındadır. `deploy/tests/test_cc_p200.py` testi bu kuralı denetler. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
+
+Dil, para birimi ve bildirim sözleşmesinin JSON veri dosyaları uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
 
 ## 1. Marka
 
@@ -305,7 +329,7 @@ Listedeki her yöntem ilk satırda `platform_core.identity.step_up.require` işl
 1. Son giriş 300 saniyeden eskidir.
 2. Oturumun düzeyi, yöntemin istediği düzeyden düşüktür.
 
-Altı yöntem `admin` düzeyini ister. `approve_proposal` yöntemi yalnız `employee` düzeyini ister. Bunun nedeni şudur: Son kullanıcı kendi yapay zekâ önerisini onaylar. Son kullanıcının güçlü anahtarı yoktur. Son kullanıcı yine de son 300 saniye içinde giriş yapmış olmalıdır.
+Altı yöntem `admin` düzeyini ister. `add_return_address` ve `invite_member` yöntemleri `employee` düzeyini ister, çünkü kiracı yöneticisinin güçlü anahtarı olmayabilir (karar 0046). `approve_proposal` yöntemi de yalnız `employee` düzeyini ister. Bunun nedeni şudur: Son kullanıcı kendi yapay zekâ önerisini onaylar. Son kullanıcının güçlü anahtarı yoktur. Son kullanıcı yine de son 300 saniye içinde giriş yapmış olmalıdır.
 
 Ret yanıtı 403 olur. Yanıtta `error: reauthentication_required` yazar. Yanıt `reauthentication_url` alanını da taşır. Bu alan sitenin `start_login` adresidir. Adres `prompt=login`, `max_age=0` ve `acr_values` değerlerini taşır. `acr_values` yöntemin istediği düzeydir. Kullanıcı bu adrese gidince Keycloak girişi yeniden ister.
 
@@ -313,12 +337,15 @@ Token ile gelen istek oturum kaydı taşımaz. Bu yüzden token ile gelen istek 
 
 300 saniye, press_tr hesap silmedeki `REAUTHENTICATION_TTL` değeriyle aynıdır.
 
-İlk liste şu yedi yöntemdir:
+Liste şu on yöntemdir:
 
 - `platform_core.api.access.set_field_level`
 - `platform_core.api.access.set_level_access`
 - `platform_core.api.ai.approve_proposal`
 - `platform_core.api.ai.purge_logs`
+- `platform_core.api.ai.set_specialist_enabled`
+- `platform_core.api.identity_console.add_return_address`
+- `platform_core.api.identity_console.invite_member`
 - `platform_core.api.model.save_connection`
 - `platform_core.api.model.clear_api_credential`
 - `platform_core.api.model.purge_usage`
@@ -353,6 +380,7 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
 - Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
+- Frappe kapalı bir dil bulabilir. Bu durumda sunucu isteğin dilini yedek dil zincirinden seçer. Bu kural `platform_core/request_language.py` dosyasındadır. Böylece yanıtın bütün metinleri tek dilde olur. Kullanıcıya gösterilen biçimler `locale.formats` alanındadır.
 - Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
 - Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.
@@ -405,6 +433,9 @@ Her değer ayrı bir alandadır. İstemci bir alanı başka bir alandan çıkarm
 | `region` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `GB` | `GB` |
 | `time_zone` | Metin. IANA saat dilimi adı. | `Europe/Istanbul` | Sitenin `formatting.time_zone` değeri |
 | `transaction_currency` | Metin ya da `null`. ISO 4217 para kodu. | `EUR` | `null` |
+| `display_currency` | Metin ya da `null`. ISO 4217 para kodu. | `TRY` | `transaction_currency` değeri |
+| `settlement_currency` | Metin ya da `null`. ISO 4217 para kodu. | `EUR` | `transaction_currency` değeri |
+| `reporting_currency` | Metin ya da `null`. ISO 4217 para kodu. | `TRY` | `transaction_currency` değeri |
 | `billing_country` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `TR` | `null` |
 | `measurement_system` | Metin. Değer `metric` ya da `imperial` olur. | `metric` | `metric` |
 | `text_direction` | Metin. Değer `ltr` ya da `rtl` olur. | `rtl` | `ltr` |
@@ -412,6 +443,7 @@ Her değer ayrı bir alandadır. İstemci bir alanı başka bir alandan çıkarm
 | `density_hint` | Metin. Değer `comfortable` ya da `compact` olur. | `compact` | `comfortable` |
 | `selected_market` | Metin ya da `null`. İki büyük harfli pazar kodu. | `TR` | `open_markets` listesinin ilk öğesi |
 | `open_markets` | Metin listesi. Öğeler tekrar etmez. | `["TR"]` | `["TR"]` |
+| `fallback_chain` | Metin listesi. Öğeler BCP 47 dil etiketidir. | `["de-AT", "de", "en-GB"]` | `["en-GB", "en-001", "en"]` |
 
 Alanların kuralları şunlardır:
 
@@ -419,7 +451,8 @@ Alanların kuralları şunlardır:
 - `region` alanı sayı ve tarih biçimini seçer. Bu alan pazarı ve fatura ülkesini seçmez.
 - `region` alanı yalnız dil etiketinde bölge yoksa `null` olur. Örneğin etiket `tr` ise bölge `null` olur.
 - `time_zone` alanı kullanıcının saat dilimidir. Kullanıcı saat dilimi seçmediyse sunucu sitenin saat dilimini yazar.
-- `transaction_currency` alanı fiyat ve ödeme parasıdır. Sunucu önce kiracının ayarına bakar. Sonra seçili pazarın parasına bakar. İkisi de yoksa değer `null` olur.
+- `transaction_currency` alanı fiyat ve fatura işlem parasıdır. Sunucu önce kiracının ayarına bakar. Sonra seçili pazarın parasına bakar. İkisi de yoksa değer `null` olur.
+- `display_currency` alanı arayüzde referans gösterim parasıdır. `settlement_currency` alanı tahsilat parasıdır. `reporting_currency` alanı düzenlenen fatura kopyalarındaki raporlama parasıdır. Bu üç ayardan boş olan `transaction_currency` değerine düşer.
 - Para `null` ise istemci fiyat göstermez. İstemci fiyatlı bir eylem de sunmaz.
 - `billing_country` alanı kiracının fatura adresindeki ülkedir. Fatura adresi yoksa değer `null` olur.
 - `selected_market` her zaman `open_markets` listesindedir. Kayıtlı pazar listede yoksa sunucu `null` yazar. Bu durumda istemci kullanıcıdan pazar seçmesini ister.
@@ -428,6 +461,22 @@ Alanların kuralları şunlardır:
 - `trend_colors` alanı grafikteki artış ve azalış rengidir. Bölge karar verir. Önce kullanıcının ülkesine, sonra dil etiketinin bölgesine bakılır. `CN`, `JP` ve `KR` bölgelerinde artış kırmızı olur. Öteki bölgelerde artış yeşil olur. İstemci yönü yalnız renkle göstermez. Örneğin ok ya da işaret de ekler.
 - `density_hint` alanı ekran yoğunluğu önerisidir. Kullanıcının seçimi önce gelir. Seçim yoksa bölgenin varsayılanı kullanılır. `CN`, `JP` ve `KR` bölgelerinde değer `compact` olur. Öteki bölgelerde değer `comfortable` olur. İstemci bu öneri için yazıyı küçültmez.
 - Ürün sahibi pazar listesini henüz ilan etmedi. Liste gelene kadar yalnız `TR` pazarı açıktır.
+
+Sunucu dili katman sırasıyla seçer. Dili olan ilk katman kazanır. Sıra şöyledir:
+
+1. Oturum. İstek dili `_lang` alanıyla adlandırır.
+2. Kullanıcı. Değer `User.language` alanındadır.
+3. Bölüm. Bir uygulama bu katmanı `locale_layer_resolvers` kancasıyla ekler. Çekirdek bu katmanı boş bırakır.
+4. Kiracı. Değer `System Settings.language` alanındadır.
+5. Sistem. Değer site ayarındaki `default_language` anahtarındadır.
+6. Hiçbir katmanda dil yoksa sunucu `en-GB` yazar.
+
+Bir dil yalnız açıksa sayılır. Bu kural her katmanda geçerlidir. Açık diller `contracts/locales.json` dosyasındadır. Örneğin oturum `pl-PL` isterse bu katman atlanır. Sonra kullanıcının dili denenir. Sunucu oturum açmış kullanıcıda `Accept-Language` başlığını okumaz.
+
+- `fallback_chain` alanı çevirinin denenme sırasıdır. İlk öğe `language_tag` değeridir. Sonra CLDR üst dilleri gelir. En sonda `en-GB` gelir. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur.
+- Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
+- `formats` alanı kullanıcının ülkesinin biçimlerini taşır (D-20). Sunucu ülkeyi bilmiyorsa biçimi seçilen dilden alır (CC-P334). Alanda tarih, saat, sayı, para birimi, haftanın ilk günü ve kağıt boyutu vardır. Değerler `contracts/locales.json` dosyasındaki `country_formats` ve `locale_formats` tablolarından gelir. Örneğin ABD için tarih `mm/dd/yyyy`, kağıt boyutu `Letter` olur. Kullanıcı kapalı bir dil seçmişse biçimler o dilin bölgesinden gelir. Örneğin Almanca seçmiş kullanıcı metni İngilizce, sayıyı `1.234,56` görür.
+- `formatting` alanı Frappe'nin kendi ekranı içindir. Değerleri açık dilin “Language” kaydından gelir. Panel kullanıcıya gösterdiği tarih ve sayı için `locale.formats` alanını okur.
 
 Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
 
@@ -446,7 +495,7 @@ Sunucu ayarları Frappe varsayılanlarından okur:
 1. Dil önce kullanıcının `User.language` alanından okunur. Bu alan boşsa `System Settings.language` okunur. İkisi de boşsa `en-GB` kullanılır.
 2. Saat dilimi önce `User.time_zone` alanından okunur. Değer geçersizse sitenin saat dilimi kullanılır.
 3. Kullanıcı ayarları `market`, `country`, `measurement_system` ve `density_hint` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
-4. Kiracı ayarları `market`, `transaction_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
+4. Kiracı ayarları `market`, `transaction_currency`, `display_currency`, `settlement_currency`, `reporting_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
 5. Kullanıcı ölçü sistemi seçmediyse kullanıcının ülkesi karar verir. Ülkenin değeri `contracts/locales.json` dosyasındaki `measurement_systems` tablosundan okunur. Örneğin `TR` için değer `metric`, `US` için değer `imperial` olur.
 6. Ülke bilinmiyorsa değer `metric` olur. Arayüz dili ve dil bölgesi ölçü sistemini seçmez.
 
@@ -499,6 +548,57 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - Sunucu öteki saat dilimi nesnelerini reddeder ve `ValueError` verir. Bu nesnelerin yaz saati kuralı denetlenemez.
 - `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
 - Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
+
+### İleri tarihli duvar saati (CC-P260)
+
+Duvar saati, kullanıcının seçtiği yerel tarih ve saattir. Örnek: Londra'da pazartesi 09:00.
+TZDB, saat dilimi kurallarını tutan IANA veritabanıdır. Kurallar yeni sürümle değişebilir.
+
+Sunucu ileri tarihli olayı üç değerle saklar:
+
+- `wall_time` alanı duvar saatidir. Saat dilimi farkı taşımaz. Örnek: `2027-10-25T09:00:00`.
+- `time_zone` alanı IANA saat dilimi adıdır. Örnek: `Europe/London`.
+- `at` alanı bu iki değerden hesaplanan UTC anıdır.
+
+Kod şu dosyalardadır:
+
+- SDK modeli `platform_core/sdk/wall_clock.py` dosyasındaki `WallClockEvent` sınıfıdır.
+- Kayıt türü `PLT Wall Clock Event` adını taşır. Kayıt saklanırken sunucu UTC anını hesaplar.
+- Kayıt iki zamanı metin olarak tutar. Masaüstü ekranı tarih ve saat alanını kullanıcının saat dilimine çevirir. Metin alanı bu çeviriden etkilenmez.
+- Yeniden hesaplama `platform_core/wall_clock_events.py` dosyasındadır.
+
+Kurallar şunlardır:
+
+- Kullanıcı olayı kaydederken yaz saati boşluğundaki saati seçemez. Sunucu bu saati reddeder.
+- Saat iki kez yaşanıyorsa kullanıcı “Repeated Hour” alanını doldurur.
+- Tekrarlayan olayın her anı kendi duvar saatinden hesaplanır. Sunucu önceki UTC anına saat eklemez.
+- Örneğin haftalık bir toplantı Londra'da 09:00'dadır. Londra 31 Ekim 2027 Pazar günü yaz saatinden çıkar. Toplantı yine 09:00'da kalır. UTC anı 08:00'dan 09:00'a kayar.
+- Tekrarlayan an yaz saati boşluğuna düşebilir. Bu durumda sunucu geçişten önceki farkı kullanır. Örneğin 01:30 yaz saatiyle 02:30 olur.
+
+Yeni TZDB sürümü bir saat diliminin kuralını değiştirebilir. Bu durumda yönetici yeniden hesaplamayı elle başlatır. İki yol vardır:
+
+1. Yönetici `bench --site <site> recalculate-wall-clock-events` komutunu çalıştırır.
+2. Yönetici ya da yapay zekâ aracı `platform_core.api.wall_clock.recalculate_wall_clock_events` ucunu çağırır.
+
+Yeniden hesaplama şöyle çalışır:
+
+- Yalnız “System Manager” rolü HTTP ucunu çağırabilir.
+- Varsayılan kip önizlemedir. Önizleme yalnız UTC anı değişecek olayları listeler. Hiçbir kayıt yazılmaz.
+- Komuta `--apply` eklenirse ya da uca `apply=1` gönderilirse uygulama kipi çalışır.
+- Uygulama kipi yalnız değişen olayların UTC anını yazar. Duvar saati ve saat dilimi adı değişmez.
+- Sunucu yalnız şu andan sonraki olayları hesaplar. Geçmiş olaylar değişmez.
+- Saat dilimi okunamayan kayıt `skipped` listesine girer. Sunucu bu kaydı değiştirmez.
+- Kullanıcı kaydı hesap sırasında değiştirebilir. Sunucu bu durumda kaydın üzerine yazmaz. Kayıt `skipped` listesine girer.
+- Sunucu saat dilimi kurallarını her hesapta dosyadan yeniden okur. Böylece çalışan süreç eski kuralı kullanmaz.
+- Zamanlanmış iş bu hesabı çalıştırmaz.
+
+Açılış verisi sunucunun TZDB sürümünü taşır. Alan `formatting.tzdb_version` adını taşır. Örnek: `2026f`. Sunucu sürümü okuyamazsa alan `null` olur. Sunucu sürümü şu sırayla okur:
+
+1. `zoneinfo.TZPATH` klasöründeki `+VERSION` dosyası.
+2. Aynı klasördeki `tzdata.zi` dosyasının ilk satırı.
+3. `tzdata` paketinin `IANA_VERSION` değeri.
+
+Sürüm değişince açılış verisinin önbellek anahtarı da değişir. Böylece istemci eski sürümü görmez.
 
 ### Website User için yöntem izin listesi
 
@@ -769,6 +869,9 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
+| `identity_oidc_issuer` | Boş | Boşsa giriş idpass iledir. Doluysa giriş bu OIDC sağlayıcısı iledir. Yalnız HTTPS adresi yazılır (karar 0046). |
+| `identity_oidc_extra_hosts` | `["keys.example.test"]` | Sağlayıcı belirteç ya da anahtar için başka sunucu kullanıyorsa o sunucuların adları |
+| `identity_console_url` | Boş | Panelin Kimlik bölümünün sorduğu idpass sitesi. Boşsa bölüm kapalıdır (karar 0046). |
 
 ### Parola ve oturum ayarları (G-43)
 
@@ -938,6 +1041,7 @@ Karar sitesinin AI bölümü de geçerlidir. Sayfalar `src/content/docs/ai-*.md`
 | `platform_core.api.ai.reject_proposal` | POST | İnsan oturumu | Öneriyi reddeder. |
 | `platform_core.api.ai.resolve_proposal` | POST | İnsan oturumu | Sonucu bilinmeyen öneriyi kapatır. |
 | `platform_core.api.ai.purge_logs` | POST | “System Manager” rolü | Saklama süresi dolan günlükleri elle siler. Yıkıcıdır. |
+| `platform_core.api.ai.set_specialist_enabled` | POST | “System Manager” rolü | Bir yapay zekâ uzmanını bu sitede açar ya da kapatır. |
 
 - `list_proposals` yanıtı bir nesnedir: `proposals` ve `has_next_page`. İstek `start` alır. Süzme ve sayfalama veritabanında yapılır.
 - Öneri `created_at` ve `expires_at` taşır. Zaman sitenin saat dilimiyle ve farkıyla ISO 8601 biçiminde döner.
@@ -1086,6 +1190,12 @@ Parça metni yalnız iş sürerken tutulur. Bekleyen metin için iki süre sın�
 - Bağlantı denetimi ücretli bir çağrıdır. Bu yüzden ücretli işaretini taşır.
 - Mesaj içeriği varsayılan olarak günlüğe yazılmaz.
 - Yol kaydının veri kısıtı, model çağrısından önce veri seçimini ve maskelemeyi ister (G-90).
+- Maske desenleri ülke başına bir kayıtta durur (CC-P322). Kod `platform_core.privacy.masking` modülündedir.
+- Hazır kayıtlar Türkiye, genel IBAN, Brezilya CPF ve Hindistan Aadhaar desenleridir. Genel IBAN mod-97 sağlamasıyla denetlenir.
+- CPF ve Aadhaar kendi sağlama rakamıyla denetlenir. Sağlaması tutmayan sayı maskelenmez.
+- Kurulu bir uygulama `pii_country_patterns` kancasıyla yeni desen ekleyebilir. Kanca, `CountryPatterns` kayıtları dönen işlevin yolunu verir.
+- Kanca yalnız desen ekler. Hazır desenler her zaman önce çalışır. Aynı ülkede aynı adı taşıyan yeni desen yok sayılır.
+- Kancadan gelen desenler ülke, ad ve ifadeye göre sıralanır. Böylece aynı girdi her zaman aynı çıktıyı verir.
 - Dış sağlayıcıya giden içerik her zaman maskelenir. Yolun veri kısıtını “AI Manager” rolü seçer. Kısıt `masked` ise maskelenmiş içerik dış sağlayıcıya gidebilir. Ayrıca içerik bazında ön onay istenmez.
 - Aracı belirteci model ucunda geçmez. Aracı modele `ai` katmanı üzerinden ulaşır. Bu katman `platform_core.model_gateway.api.complete` işlevini çağırır. Böylece belirtecin biçimi tek yerde, `ai` modülünde kalır.
 - `model_gateway` modülünün açık çağrı işlevi arka plan işinde de çalışır. İşlev o anki kullanıcının yetkisini denetler. Misafir kullanıcı çağıramaz.
@@ -1199,6 +1309,11 @@ Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
 `GET /api/method/platform_core.api.app_modules.get_manifest`
 
 Sunucu, sitenin geçerli oturum çerezini ister. İstek alanı gerekmez.
+İstemci isterse `version` alanıyla gereken liste sürümünü yazar (CC-P464).
+`version` göndermeyen istemci ve `version=1` gönderen istemci aynı alanları alır.
+Sunucu bilinmeyen istek alanlarını ve bildirimdeki bilinmeyen anahtarları yok sayar.
+Desteklenmeyen sürüm 400 kodu ve `UnsupportedManifestVersion` hatasıyla reddedilir.
+Hata iletisi desteklenen sürümleri yazar. Sunucu bu durumda uygulama verisi okumaz.
 Sunucu yanıtı `Cache-Control: private, no-store` ile gönderir.
 Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 
@@ -1233,6 +1348,15 @@ Hizmet bu durumda sistem saatine kendiliğinden geçmez.
 - Sunucu her `id` değerini tek biçime getirir. Baştaki ve sondaki boşluğu siler, harfleri küçültür. Örneğin " Etiket " ve "ETİKET" değerleri "etiket" olur.
 - Sunucu aynı listede aynı `id` değerini ikinci kez kabul etmez. İlk tanım kalır, sonraki tanım listeye girmez.
 - Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
+- Ekran bildirimi sürümlü de olabilir (CC-P404). Bu bildirim `route`, `file`, `version` ve `sha256` alanlarını taşır. İsterse `permission` alanını da taşır.
+- `route` ekranın panel yoludur. `file` ekranın betik dosyasıdır. `version` anlamsal sürümdür, örneğin `1.2.0`. `sha256` dosya özetidir.
+- `file` yalnız bildiren uygulamanın kendi `public` klasöründeki `.js` ya da `.mjs` dosyası olur. Biçimi `/assets/<uygulama>/<yol>` olur.
+- Sunucu dosyayı bu sitede okur ve özetini `sha256` ile karşılaştırır.
+- Sunucu tam adresi, başka sitenin adresini, başka uygulamanın dosyasını ve klasör dışına çıkan bağlantıyı reddeder.
+- Reddedilen ekran `screens` listesine girmez. `rejected_screens` listesinde nedeniyle görünür. Örneğin dış adresin nedeni `external_file` olur.
+- `permission` uygulamanın kısa izin adıdır. Sunucu tam adı döndürür, örneğin `sample.read`. Kullanıcıda bu rol yoksa ekran listede görünmez.
+- Yalnız `id` ve `title` taşıyan eski bildirim aynı biçimde çalışmaya devam eder.
+- Kapalı modülün ekranı listede görünmez.
 - Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
 - Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.
 - Veri okuma ve araç çalıştırma izinlerini ilgili sunucu uçları denetler.
@@ -1291,6 +1415,45 @@ Kapalı modül başka yollardan da kapalıdır.
 - Sunucu kapalı modülün işlevine doğrudan gelen çağrıyı reddeder. Örneğin `/api/method/notlar.api.create` reddedilir.
 - Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
 - Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
+
+### Modülü pazar kuralına göre açma (CC-P271)
+
+Modül hangi ülkelerde açılabileceğini kendisi bildirir. Sunucu bu kuralı her kiracı için ayrı denetler.
+
+- Modül kuralı `hooks.py` dosyasındaki `app_module_markets` sözlüğüne yazar.
+- Örneğin `app_module_markets = {"allowed_markets": ["TR"], "blocked_markets": []}` yazılır.
+- `allowed_markets` modülün açılabileceği ülkeleri listeler.
+- `blocked_markets` modülün açılamayacağı ülkeleri listeler.
+- Ülke kodu iki büyük harftir. Örneğin Türkiye için `TR` yazılır.
+- Sunucu kiracının fatura ülkesini `billing_country` ayarından okur.
+- Sunucu kiracının pazarını `market` ayarından okur.
+- Kuralı olmayan modül her pazarda açılır.
+- Kiracının bir kodu `blocked_markets` listesindeyse modül açılmaz.
+- `allowed_markets` varsa kiracının bilinen her kodu bu listede olmalıdır.
+- Kiracının fatura ülkesi ve pazarı yoksa sınırlı modül açılmaz.
+- Örneğin modül yalnız `TR` için açıktır. Fatura ülkesi `DE` olan kiracı bu modülü açamaz.
+- Kural dışındaki açma isteği 422 kodu ve `ModuleMarketError` ile reddedilir. Modül kapalı kalır.
+- Yanıttaki `module_market_error` alanı nedeni ve karşılaştırılan kodları gösterir.
+- Pazar kuralı modül kapatmayı hiçbir zaman engellemez.
+- Kural yeni pazar açmaz. Satın alma için kullanılan `open_markets` ayarı değişmez.
+
+Açılış verisi kapalı modüllerin nedenini gösterir.
+
+- `get_manifest` yanıtındaki `closed_apps` listesi kapalı modülleri taşır.
+- Her satırda modülün adı ve kapanma nedeni vardır.
+- `market_not_allowed` nedeni, kiracının kodunun izin listesinde olmadığını söyler.
+- `market_blocked` nedeni, kiracının kodunun yasak listesinde olduğunu söyler.
+- `market_unknown` nedeni, kiracının fatura ülkesinin ve pazarının bilinmediğini söyler.
+- `closed_by_site` nedeni, modülü site yöneticisinin kapattığını söyler.
+
+Kiracının ülkesi sonradan değişebilir. Bu durumda açık bir modül kural dışına düşebilir.
+
+`GET /api/method/platform_core.api.app_modules.preview_market_closures`
+
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Yanıt kural dışına düşen açık modülleri listeler. Liste kapanış önizlemesidir.
+- Uç yalnız okur. Hiçbir modülü kapatmaz.
+- Site yöneticisi listedeki modülü `set_module_state` ile kapatır. Modülün kayıtları korunur.
 
 ### Modül kurulumunu güvenle tekrarlama (CC-56)
 
@@ -1432,7 +1595,8 @@ Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
 
-- Açık diller yalnız `contracts/locales.json` dosyasında durur. Şimdilik `en` ve `tr` açıktır. Başka dosyalar listeyi kopyalamaz.
+- Açık diller yalnız `contracts/locales.json` dosyasında durur. Başka dosyalar listeyi kopyalamaz.
+- Açık diller yalnız `en` ve `tr` dilleridir. İki dil de tam çevrilidir.
 - Kritik iletiler `contracts/critical_messages.json` dosyasındadır. Backend, Keycloak ve arayüz aynı listeyi okur.
 - Bildirim dili şu sırayla seçilir: alıcının dili, kiracının dili, `en-GB`.
 - Koşul kabulü yeni bir kayıttır. Kayıt koşulun sürümünü ve gösterilen dili taşır.

@@ -71,6 +71,14 @@ info:
 
     The error response has Frappe's usual format. A permission error returns 403.
     Invalid input returns 417. A type or a field that is not found returns 404.
+
+    Terms (CC-P304): the three `*_term_override` endpoints write Frappe `Translation` records of
+    the site. No other table holds a term. Only “System Manager” and “Tenant Admin” call them.
+    Every other caller gets 403. A critical message of `contracts/critical_messages.json` never
+    gets another text: the endpoint returns 422 and writes no record. Frappe's own REST API,
+    the Desk and data import refuse a critical message too. Invalid input of these endpoints
+    returns 422. A saved term reaches the next shell bootstrap of the site in `terms`, with a
+    new `terms.version`. No build runs. Another tenant never sees the term.
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -79,6 +87,8 @@ tags:
     description: The label and the hidden flag of a field.
   - name: workspaces
     description: The hidden flag and the order of a standard shared workspace.
+  - name: terms
+    description: The tenant's own text of a product term, such as "Hasta" for "Customer" (CC-P304).
 paths:
   /platform_core.api.customization.list_field_properties:
     get:
@@ -407,6 +417,153 @@ paths:
         "404":
           description: The workspace is not found.
 
+  /platform_core.api.customization.list_term_overrides:
+    get:
+      tags: [terms]
+      operationId: listTermOverrides
+      summary: The tenant's own terms of one language.
+      description: |
+        Reads the `Translation` records of one language on this site.
+        The callers are the same as in `set_term_override`. The endpoint changes nothing.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: language
+          in: query
+          required: false
+          description: An enabled language code, such as `tr`. Empty means the language of the request, the same language the shell bootstrap uses.
+          schema: {type: string, maxLength: 140}
+      responses:
+        "200":
+          description: The terms ordered by source text. At most `limit` records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [language, limit, terms]
+                    properties:
+                      language: {type: string}
+                      limit: {type: integer, const: 200}
+                      terms:
+                        type: array
+                        maxItems: 200
+                        items: {$ref: "#/components/schemas/TermRecord"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request or a caller without a manager role.
+        "422":
+          description: The language is not enabled on this site.
+
+  /platform_core.api.customization.set_term_override:
+    post:
+      tags: [terms]
+      operationId: setTermOverride
+      summary: Adds or changes the tenant's text of one source text.
+      description: |
+        **This endpoint changes the site settings.** The effect starts at once.
+        The endpoint replaces the earlier record of the same language, source text and context.
+        It writes no record for a critical message of `contracts/critical_messages.json`.
+        A language has at most 200 records. A new record beyond that gets 422.
+        A text with `<`, `>` or `&` gets 422: Frappe puts translated texts into HTML.
+
+        The operation can be undone with `remove_term_override`.
+        The endpoint does not start a paid job.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_text, translated_text]
+              additionalProperties: false
+              properties:
+                source_text: {$ref: "#/components/schemas/TermText"}
+                translated_text: {$ref: "#/components/schemas/TermText"}
+                language:
+                  type: [string, "null"]
+                  maxLength: 140
+                  description: An enabled language code. Empty means the language of the request, the same language the shell bootstrap uses.
+                context:
+                  type: [string, "null"]
+                  maxLength: 140
+                  description: Frappe translation context. Empty means every context.
+            examples:
+              customer:
+                value: {source_text: Customer, translated_text: Hasta, language: tr}
+      responses:
+        "200":
+          description: The stored record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/TermRecord"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request or a caller without a manager role.
+        "422":
+          description: |
+            A critical message, an empty or too long text, a text with `<`, `>` or `&`, a language
+            that is not enabled, or a language that already has 200 records. No record is written.
+
+  /platform_core.api.customization.remove_term_override:
+    post:
+      tags: [terms]
+      operationId: removeTermOverride
+      summary: Deletes the tenant's text of one source text.
+      description: |
+        **This endpoint changes the site settings.** The product text shows again.
+        The callers are the same as in `set_term_override`.
+        The operation can be undone with `set_term_override`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_text]
+              additionalProperties: false
+              properties:
+                source_text: {$ref: "#/components/schemas/TermText"}
+                language: {type: [string, "null"], maxLength: 140}
+                context: {type: [string, "null"], maxLength: 140}
+      responses:
+        "200":
+          description: The record was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [language, source_text, context]
+                    properties:
+                      language: {type: string}
+                      source_text: {type: string}
+                      context: {type: [string, "null"]}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request or a caller without a manager role.
+        "404":
+          description: The source text has no record of its own in this language and context.
+        "422":
+          description: An empty or too long text, a text with `<`, `>` or `&`, or a language that is not enabled.
+
 components:
   responses:
     SessionExpired:
@@ -475,3 +632,17 @@ components:
           type: integer
           enum: [0, 1]
           description: 1 for a shared workspace that is not standard. Only the operator changes it.
+    TermText:
+      type: string
+      minLength: 1
+      maxLength: 140
+      pattern: '^[^<>&]*$'
+      description: Spaces at the ends are removed. A text of spaces alone is empty. Plain text only, without `<`, `>` and `&`.
+    TermRecord:
+      type: object
+      required: [language, source_text, translated_text, context]
+      properties:
+        language: {type: string}
+        source_text: {type: string}
+        translated_text: {type: string}
+        context: {type: [string, "null"]}

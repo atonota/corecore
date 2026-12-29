@@ -40,11 +40,19 @@ def declared_rules() -> list[dict]:
 			try:
 				rule = normalize_rule(raw)
 			except DiscoveryRuleError as error:
-				frappe.log_error(f"Discovery rule of {app} is not valid: {error.code}", "G-140 discovery")
+				frappe.log_error(
+					frappe._("Discovery rule of {0} is not valid: {1}", context="platform_core.shell").format(
+						app, error.code
+					),
+					"G-140 discovery",
+				)
 				continue
 			# A rule speaks only for its own application. The first declaration of an id wins.
 			if rule["app"] != app or rule["id"] in rules:
-				frappe.log_error(f"Discovery rule of {app} is not valid: app", "G-140 discovery")
+				frappe.log_error(
+					frappe._("Discovery rule of {0} is not valid: {1}", context="platform_core.shell").format(app, "app"),
+					"G-140 discovery",
+				)
 				continue
 			rules[rule["id"]] = rule
 	return list(rules.values())

@@ -15,4 +15,6 @@ class PLTQuotaCounter(Document):
 
 	@staticmethod
 	def _reject() -> None:
-		frappe.throw(_("Quota counters are internal."), frappe.PermissionError)
+		frappe.throw(
+			_("Quota counters are internal.", context="platform_core.access"), frappe.PermissionError
+		)

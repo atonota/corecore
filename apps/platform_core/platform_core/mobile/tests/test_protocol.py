@@ -1,4 +1,6 @@
 import base64
+import gzip
+import json
 import unittest
 
 from platform_core.mobile import protocol
@@ -95,3 +97,27 @@ class ProtocolTest(unittest.TestCase):
 		operation["fields"]["owner"] = "Other"
 		with self.assertRaises(protocol.MobileError):
 			protocol.validate_operation(operation, commands)
+
+	def test_language_tag_etag_and_gzip_json_helpers(self):
+		self.assertEqual(protocol.validate_language_tag("tr"), ("tr", "tr"))
+		self.assertEqual(protocol.validate_language_tag("tr-TR"), ("tr-TR", "tr"))
+		self.assertEqual(protocol.validate_language_tag("en-GB"), ("en-GB", "en"))
+		for malformed in ("", "TR", "tr_TR", "../tr", None):
+			with self.subTest(malformed=malformed), self.assertRaises(protocol.MobileError) as raised:
+				protocol.validate_language_tag(malformed)
+			self.assertEqual(raised.exception.code, "invalid_language")
+
+		digest = protocol.content_digest(["pack", "tr"])
+		etag = protocol.format_etag(digest)
+		self.assertTrue(protocol.etag_matches(etag, digest))
+		self.assertTrue(protocol.etag_matches(f'W/"{"0" * 64}", W/{etag}', digest))
+		self.assertTrue(protocol.etag_matches("*", digest))
+		self.assertFalse(protocol.etag_matches(f'"{"0" * 64}"', digest))
+		self.assertFalse(protocol.etag_matches("x" * 600, digest))
+
+		compressed = protocol.gzip_json_bytes({"server_time": 100, "message": {"language": "tr"}})
+		self.assertEqual(compressed[:2], b"\x1f\x8b")
+		self.assertEqual(
+			json.loads(gzip.decompress(compressed).decode("utf-8")),
+			{"message": {"language": "tr"}, "server_time": 100},
+		)

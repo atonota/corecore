@@ -44,6 +44,8 @@ class SetupWizardTest(unittest.TestCase):
 				"language": "tr",
 			},
 			("Language", "tr"): {"language_name": "Türkçe"},
+			("Language", "en"): {"language_name": "English"},
+			("Language", "de"): {"language_name": "Deutsch"},
 			("Account Request", "request-1"): {
 				"geo_location": json.dumps({"timezone": "Europe/Istanbul"}),
 			},
@@ -134,8 +136,16 @@ class SetupWizardTest(unittest.TestCase):
 
 	def test_site_update_hook_is_registered_and_validate_hook_is_kept(self):
 		site_events = self.hooks.doc_events["Site"]
-		self.assertEqual(site_events["on_update"], HOOK)
+		# CC-P189 adds the company site setup hook after the setup wizard hook.
+		self.assertEqual(site_events["on_update"], [HOOK, "press_tr.site_setup.settle_site_setup"])
 		self.assertEqual(site_events["validate"], "press_tr.backup_keys.validate_site_keys")
+
+	def test_owner_with_a_closed_language_gets_an_english_site(self):
+		self.values[("User", "owner@example.test")]["language"] = "de"
+		self.start(self.site(), "on_update")
+		self.assertEqual(
+			self.jobs[0]["data"], self.expected_payload() | {"language": "English", "lang": "English"}
+		)
 
 	def test_new_active_site_starts_the_job_once(self):
 		site = self.site()

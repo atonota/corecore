@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Corporate sign-in provider of an organisation and its exception record (G-160, AJA-229).
 
 A corporate provider must require the email_verified claim. A provider that never sends the claim
@@ -18,21 +19,30 @@ The requester is the session user. The approver is another user in a human sessi
 never approves. `approve` checks the session itself. Keycloak is written only by the
 `atonota-login apply` command (enterprise_sync).
 
-The module also holds the organisation membership (design AJA-361):
+The module also holds the organisation membership (design AJA-361, CC-P346):
 
+- idpass (whose underlying service is Keycloak) is the single source of truth for organisation
+  membership. `PLT Organization Membership` is derived from idpass solely by `identity-sync`.
+  Manual creation, modification, renaming and deletion are refused.
 - `PLT Organization Membership` holds one user's membership of one organisation. A user has at most
-  one active record in one organisation. The system writes `added_by`.
+  one active record in one organisation. `identity-sync` writes `added_by`.
 - `PLT Organization Sign-in Policy` holds one record per organisation. It may require corporate sign-in.
 - `required_realm_roles(user)` names the Keycloak realm roles the membership needs. The sync step
   writes them to a file and `atonota-login apply` gives and takes them.
-- A membership that ends or is deleted closes access to that company only (CC-10). The record events
-  call `site_membership.close_membership` and `site_membership.membership_deleted`. Every request
-  checks the membership again.
+- When a membership ends in idpass, `OrganizationMembershipSync.close_membership_and_roles` ends
+  the Frappe membership record and revokes the user's corporate roles in the same transaction.
+  The record events call `site_membership.close_membership` and `site_membership.membership_deleted`.
+  Every request checks the membership again (CC-10).
 """
 
 from __future__ import annotations
 
+import contextlib
 import secrets
+from collections.abc import Callable
+from contextvars import ContextVar
+from typing import Any, Protocol
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -61,7 +71,10 @@ DOMAIN_FIELDS = ("domain", "verification_method", "verified_on", "verification_r
 MEMBERSHIP_DOCTYPE = "PLT Organization Membership"
 POLICY_DOCTYPE = "PLT Organization Sign-in Policy"
 ACTIVE = "active"
+ENDED = "ended"
 ENTERPRISE_SSO_ROLE = platforms.ENTERPRISE_SSO_ROLE
+EXEMPT_MEMBERS = frozenset({"", "Guest", "Administrator"})
+_sync_write_active: ContextVar[bool] = ContextVar("identity_sync_membership_write", default=False)
 
 
 def _aware(value) -> str | None:
@@ -396,15 +409,287 @@ def realm_roles_by_user() -> dict[str, list[str]]:
 	}
 
 
+@contextlib.contextmanager
+def identity_sync_write():
+	"""Authorize a membership record write originating from `identity-sync` (CC-P346)."""
+	context_token = _sync_write_active.set(True)
+	try:
+		yield
+	finally:
+		_sync_write_active.reset(context_token)
+
+
+def may_write_membership() -> bool:
+	"""True only inside an authorized `identity-sync` derivation step (CC-P346)."""
+	return bool(_sync_write_active.get())
+
+
+def require_identity_sync_write() -> None:
+	"""Refuse any manual creation, edit, rename or deletion of `PLT Organization Membership`."""
+	if not may_write_membership():
+		frappe.throw(
+			_("Only identity-sync can write organization memberships.", context="platform_core.identity"),
+			frappe.PermissionError,
+		)
+
+
+@contextlib.contextmanager
+def _as_service_user(runtime: Any):
+	local_ctx = getattr(runtime, "local", None)
+	session = getattr(local_ctx, "session", None) or getattr(runtime, "session", None)
+	previous_user = getattr(session, "user", None)
+	set_user_fn = getattr(runtime, "set_user", None)
+	if previous_user == "Administrator" or not callable(set_user_fn):
+		yield
+		return
+	previous_form = getattr(local_ctx, "form_dict", None)
+	set_user_fn("Administrator")
+	if local_ctx is not None and previous_form is not None:
+		local_ctx.form_dict = previous_form
+	try:
+		yield
+	finally:
+		set_user_fn(previous_user)
+		if local_ctx is not None and previous_form is not None:
+			local_ctx.form_dict = previous_form
+
+
+class MembershipRecordStore(Protocol):
+	"""Persistence operations for `PLT Organization Membership` records."""
+
+	def active_record_name(self, organization: str, user: str) -> str | None: ...
+
+	def open_record_names(self, user: str, organization: str | None = None) -> list[str]: ...
+
+	def activate_or_create(self, organization: str, user: str) -> str: ...
+
+	def end_record(self, record_name: str) -> None: ...
+
+	def transaction(self) -> contextlib.AbstractContextManager: ...
+
+
+class CorporateRoleRevoker(Protocol):
+	"""Revokes corporate roles of a member on the company's Frappe site."""
+
+	def revoke_corporate_roles(
+		self, user: str, *, user_doc: Any = None, disable_user: bool = True
+	) -> list[str]: ...
+
+
+class FrappeMembershipRecordStore:
+	"""Frappe persistence adapter for `PLT Organization Membership` records."""
+
+	def __init__(self, runtime: Any = None) -> None:
+		self._runtime = runtime
+
+	def _active_frappe(self) -> Any:
+		return frappe if self._runtime is None else self._runtime
+
+	def active_record_name(self, organization: str, user: str) -> str | None:
+		active_frappe = self._active_frappe()
+		found = active_frappe.db.exists(
+			MEMBERSHIP_DOCTYPE, {"organization": organization, "user": user, "status": ACTIVE}
+		)
+		return str(found) if found else None
+
+	def open_record_names(self, user: str, organization: str | None = None) -> list[str]:
+		active_frappe = self._active_frappe()
+		filters: dict[str, object] = {"user": user, "status": ("!=", ENDED)}
+		if organization:
+			filters["organization"] = organization
+		# list-limit: one user's non-ended memberships on this site (at most one active per organisation).
+		return list(
+			active_frappe.get_all(
+				MEMBERSHIP_DOCTYPE,
+				filters=filters,
+				pluck="name",
+				order_by="organization asc, name asc",
+			)
+		)
+
+	def activate_or_create(self, organization: str, user: str) -> str:
+		active_frappe = self._active_frappe()
+		existing_active = self.active_record_name(organization, user)
+		if existing_active:
+			return existing_active
+		with _as_service_user(active_frappe), identity_sync_write():
+			suspended_names = active_frappe.get_all(
+				MEMBERSHIP_DOCTYPE,
+				filters={"organization": organization, "user": user, "status": "suspended"},
+				pluck="name",
+			)
+			if suspended_names:
+				doc = active_frappe.get_doc(MEMBERSHIP_DOCTYPE, suspended_names[0])
+				doc.status = ACTIVE
+				doc.save()
+				return str(doc.name)
+			created = active_frappe.get_doc(
+				{
+					"doctype": MEMBERSHIP_DOCTYPE,
+					"organization": organization,
+					"user": user,
+					"status": ACTIVE,
+				}
+			).insert()
+			return str(created.name)
+
+	def end_record(self, record_name: str) -> None:
+		active_frappe = self._active_frappe()
+		with _as_service_user(active_frappe), identity_sync_write():
+			doc = active_frappe.get_doc(MEMBERSHIP_DOCTYPE, record_name)
+			if doc.status != ENDED:
+				doc.status = ENDED
+				doc.save()
+
+	@contextlib.contextmanager
+	def transaction(self):
+		active_frappe = self._active_frappe()
+		database = getattr(active_frappe, "db", None)
+		savepoint_fn = getattr(database, "savepoint", None)
+		rollback_fn = getattr(database, "rollback", None)
+		if not callable(savepoint_fn) or not callable(rollback_fn):
+			yield
+			return
+		point_name = f"cc_p346_{uuid4().hex[:12]}"
+		savepoint_fn(point_name)
+		try:
+			yield
+		except Exception:
+			rollback_fn(save_point=point_name)
+			raise
+
+
+class FrappeCorporateRoleRevoker:
+	"""Clears corporate `role_profiles` and `roles` on the member's `User` document."""
+
+	def __init__(self, runtime: Any = None) -> None:
+		self._runtime = runtime
+
+	def _active_frappe(self) -> Any:
+		return frappe if self._runtime is None else self._runtime
+
+	def revoke_corporate_roles(
+		self, user: str, *, user_doc: Any = None, disable_user: bool = True
+	) -> list[str]:
+		if not user or user in EXEMPT_MEMBERS:
+			return []
+		active_frappe = self._active_frappe()
+		if user_doc is None:
+			if not active_frappe.db.exists("User", user):
+				return []
+			user_doc = active_frappe.get_doc("User", user)
+		if getattr(user_doc, "name", None) in EXEMPT_MEMBERS:
+			return []
+		current_roles = sorted(
+			{str(row.get("role")) for row in (user_doc.get("roles") or []) if row.get("role")}
+		)
+		has_profiles = bool(user_doc.get("role_profiles"))
+		needs_disable = disable_user and bool(getattr(user_doc, "enabled", 0))
+		if not current_roles and not has_profiles and not needs_disable and not user_doc.is_new():
+			return []
+		with _as_service_user(active_frappe):
+			user_doc.set("role_profiles", [])
+			user_doc.set("roles", [])
+			if disable_user:
+				user_doc.enabled = 0
+			user_doc.save()
+		return current_roles
+
+
+class OrganizationMembershipSync:
+	"""OOP service deriving Frappe organisation memberships and corporate role closure from idpass."""
+
+	def __init__(
+		self,
+		*,
+		membership_store: MembershipRecordStore,
+		role_revoker: CorporateRoleRevoker,
+		organization_reader: Callable[[], str],
+	) -> None:
+		self._membership_store = membership_store
+		self._role_revoker = role_revoker
+		self._organization_reader = organization_reader
+
+	def ensure_active(self, user: str, *, organization: str | None = None) -> str | None:
+		if not user or user in EXEMPT_MEMBERS:
+			return None
+		target_org = self._organization_reader() if organization is None else organization.strip()
+		if not target_org:
+			return None
+		return self._membership_store.activate_or_create(target_org, user)
+
+	def close_membership_and_roles(
+		self,
+		user: str,
+		*,
+		organization: str | None = None,
+		user_doc: Any = None,
+		disable_user: bool = True,
+	) -> dict[str, object]:
+		if not user or user in EXEMPT_MEMBERS:
+			return {"closed_memberships": [], "revoked_roles": []}
+		from platform_core.identity import site_membership
+
+		target_org = self._organization_reader() if organization is None else organization.strip()
+		closed_names: list[str] = []
+		revoked_roles: list[str] = []
+		with site_membership.defer_session_clears() as queued_users:
+			with self._membership_store.transaction():
+				open_names = self._membership_store.open_record_names(user, organization=target_org or None)
+				for record_name in open_names:
+					self._membership_store.end_record(record_name)
+					closed_names.append(record_name)
+				revoked_roles = self._role_revoker.revoke_corporate_roles(
+					user, user_doc=user_doc, disable_user=disable_user
+				)
+		if queued_users:
+			from frappe.sessions import clear_sessions
+
+			for queued_user in queued_users:
+				clear_sessions(user=queued_user, keep_current=False, force=True)
+		return {"closed_memberships": closed_names, "revoked_roles": revoked_roles}
+
+
+def membership_sync_service(runtime: Any = None) -> OrganizationMembershipSync:
+	"""Construct `OrganizationMembershipSync` wired to the current Frappe site's services."""
+	from platform_core.identity import site_membership
+
+	return OrganizationMembershipSync(
+		membership_store=FrappeMembershipRecordStore(runtime=runtime),
+		role_revoker=FrappeCorporateRoleRevoker(runtime=runtime),
+		organization_reader=site_membership.site_organization,
+	)
+
+
 def membership_before_insert(doc) -> None:
+	require_identity_sync_write()
 	# The adder is never picked by hand.
 	doc.added_by = frappe.session.user
 
 
+def membership_before_rename(doc) -> None:
+	frappe.throw(
+		_("Only identity-sync can write organization memberships.", context="platform_core.identity"),
+		frappe.PermissionError,
+	)
+
+
 def membership_validate(doc) -> None:
+	require_identity_sync_write()
 	before = None
 	if not doc.is_new():
 		before = doc.get_doc_before_save()
+		if before is not None and before.get("anonymized_on"):
+			frappe.throw(
+				_("An anonymized membership cannot be changed.", context="platform_core.identity"),
+				frappe.ValidationError,
+			)
+	# CC-P348: the retention period of an ended membership counts from `ended_on`.
+	if doc.status == ENDED:
+		if not doc.get("ended_on"):
+			doc.ended_on = now_datetime()
+	else:
+		doc.ended_on = None
 		if before is not None and (before.added_by or "") != (doc.added_by or ""):
 			frappe.throw(
 				_("Only the system writes the Added By field.", context="platform_core.identity"),
@@ -414,9 +699,7 @@ def membership_validate(doc) -> None:
 		return
 	if before is None or before.status != ACTIVE or before.organization != doc.organization:
 		_require_membership_place(doc.organization)
-	# BORC(mvp): the one-active-membership rule is checked only here. Two records opened at the same
-	# time can both pass, and the database has no unique constraint. The debt is in the technical
-	# debt table of PROJECT-RECORD.md (AJA-368).
+	# Give immediate feedback. The database also enforces this rule for concurrent writes.
 	other = frappe.db.exists(
 		MEMBERSHIP_DOCTYPE,
 		{
@@ -473,6 +756,7 @@ def membership_on_update(doc) -> None:
 
 
 def membership_on_trash(doc) -> None:
+	require_identity_sync_write()
 	# CC-10: a deleted membership stays ended and voids the saved permissions. Other memberships stay.
 	from platform_core.identity import site_membership
 

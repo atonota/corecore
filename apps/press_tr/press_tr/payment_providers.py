@@ -27,7 +27,7 @@ from pathlib import Path
 
 import frappe
 
-from press_tr import entitlement, iyzico
+from press_tr import entitlement, iyzico, terms
 
 METHODS_FILE = Path(__file__).parent / "config" / "payment_methods.json"
 SETTING = "payment_providers"
@@ -67,6 +67,9 @@ class PaymentRequest:
 	plan: str | None
 	method: str
 	details: dict = field(default_factory=dict)
+	store_card: bool = True
+	terms_accepted: object = False
+	marketing_consent: object = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,10 @@ class PaymentProvider(ABC):
 		# The name in the method catalog. The payment record keeps it.
 		self.name = name
 
+	def accept_terms(self, request: PaymentRequest) -> dict:
+		"""Require the main-branch contract acceptance before any provider opens a payment."""
+		return terms.acceptance(terms.PAYMENT_TEXTS, request.terms_accepted, request.marketing_consent)
+
 	@abstractmethod
 	def start_payment(self, request: PaymentRequest) -> dict:
 		"""Open or reuse the payment of this team and key. Return its form."""
@@ -105,7 +112,14 @@ class IyzicoProvider(PaymentProvider):
 
 	def start_payment(self, request: PaymentRequest) -> dict:
 		return iyzico.start_checkout(
-			request.team, request.idempotency_key, request.amount, details=request.details, plan=request.plan
+			request.team,
+			request.idempotency_key,
+			request.amount,
+			details=request.details,
+			plan=request.plan,
+			store_card=request.store_card,
+			terms_accepted=request.terms_accepted,
+			marketing_consent=request.marketing_consent,
 		)
 
 	def payment_status(self, conversation_id: str) -> PaymentState:
@@ -170,7 +184,9 @@ class ProviderRegistry:
 		if setting is None:
 			setting = {}
 		if not isinstance(setting, dict):
-			frappe.log_error(title="Payment provider setting is not valid", message=SETTING)
+			frappe.log_error(
+				title=frappe._("Payment provider setting is not valid", context="press_tr"), message=SETTING
+			)
 			return cls({})
 		return cls({**DEFAULT_PROVIDERS, **setting})
 
@@ -235,6 +251,7 @@ class PaymentService:
 
 	def start(self, market, request: PaymentRequest) -> dict:
 		provider = self.provider_for(market, request.method)
+		provider.accept_terms(request)
 		existing = iyzico.find_payment({"team": request.team, "idempotency_key": request.idempotency_key})
 		if existing and record_provider(existing) != provider.name:
 			raise key_reused()
@@ -259,9 +276,7 @@ class PaymentService:
 				frappe.db.commit()
 				return payment.status
 			if state.status == FAILED:
-				payment.status = FAILED
-				# ignore-permissions: the locked record is marked Failed only after the provider's server side answer.
-				payment.save(ignore_permissions=True)
+				frappe.db.set_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status", FAILED)
 				frappe.db.commit()
 				return FAILED
 			plan = payment.get("plan")
@@ -272,24 +287,25 @@ class PaymentService:
 				or paid != iyzico.money(payment.amount)
 				or state.currency != payment.currency
 			):
-				frappe.log_error(title="Payment answer mismatch", message=conversation_id)
-				payment.status = REVIEW
-				# ignore-permissions: the locked record moves to Review after the provider's answer did not match.
-				payment.save(ignore_permissions=True)
+				frappe.log_error(
+					title=frappe._("Payment answer mismatch", context="press_tr"), message=conversation_id
+				)
+				frappe.db.set_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status", REVIEW)
 				frappe.db.commit()
 				return REVIEW
-			for field_name, field_value in {
-				"transaction_amount": paid,
-				"transaction_fee": Decimal("0.00"),
-				"transaction_net": paid,
-				"exchange_rate": Decimal(1),
-				"amount_paid": paid,
-				"payment_id": state.payment_id,
-				"status": SUCCESS,
-			}.items():
-				setattr(payment, field_name, field_value)
-			# ignore-permissions: the locked record is settled only after the provider's answer matched the amount.
-			payment.save(ignore_permissions=True)
+			frappe.db.set_value(
+				iyzico.PAYMENT_DOCTYPE,
+				conversation_id,
+				{
+					"transaction_amount": paid,
+					"transaction_fee": Decimal("0.00"),
+					"transaction_net": paid,
+					"exchange_rate": Decimal(1),
+					"amount_paid": paid,
+					"payment_id": state.payment_id,
+					"status": SUCCESS,
+				},
+			)
 			self.open_right(payment, state.payment_id)
 			iyzico.send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid, plan)
 			frappe.db.commit()
@@ -305,7 +321,7 @@ class PaymentService:
 			# CC-P174: no right, no charge. The payment stays open for the next notice.
 			frappe.db.rollback()
 			frappe.log_error(
-				title="Plan right could not be opened",
+				title=frappe._("Plan right could not be opened", context="press_tr"),
 				message=payment.name,
 				reference_doctype=iyzico.PAYMENT_DOCTYPE,
 				reference_name=payment.name,

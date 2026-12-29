@@ -43,3 +43,26 @@ def set_workspace_layout(workspace: str, hidden: object = None, sequence_id: obj
 def reset_workspace_layout(workspace: str) -> dict:
 	"""The workspace shows the values of the application again. Same callers as the list."""
 	return access_api.reset_workspace_layout(workspace)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_term_overrides(language: str | None = None) -> dict:
+	"""The tenant's own terms of one language (CC-P304). Same callers as the list above."""
+	return access_api.list_term_overrides(language)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_term_override(
+	source_text: object = None,
+	translated_text: object = None,
+	language: object = None,
+	context: object = None,
+) -> dict:
+	"""Adds or changes the tenant's text of one source text. A critical message gets 422."""
+	return access_api.set_term_override(source_text, translated_text, language, context)
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_term_override(source_text: object = None, language: object = None, context: object = None) -> dict:
+	"""Deletes the tenant's text of one source text. The product text shows again."""
+	return access_api.remove_term_override(source_text, language, context)

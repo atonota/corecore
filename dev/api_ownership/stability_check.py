@@ -260,6 +260,22 @@ def check(backend: Path) -> list[str]:
     return errors
 
 
+def stable_endpoints(backend: Path) -> list[str]:
+    """Return the names of the endpoints the registry marks stable, in name order."""
+    try:
+        registry = json.loads((backend / REGISTRY).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    entries = registry.get("endpoints", []) if isinstance(registry, dict) else []
+    return sorted(
+        entry["endpoint"]
+        for entry in entries
+        if isinstance(entry, dict)
+        and isinstance(entry.get("endpoint"), str)
+        and entry.get("stability") == "stable"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("backend", type=Path, help="Backend directory")
@@ -268,7 +284,10 @@ def main() -> int:
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:
-        print(f"{CONTRACT} matches every stable endpoint.")
+        stable = stable_endpoints(args.backend)
+        print(f"{CONTRACT} matches every stable endpoint. Stable endpoints: {len(stable)}.")
+        for name in stable:
+            print(f"- {name}")
     return int(bool(errors))
 
 

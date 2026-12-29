@@ -1,12 +1,13 @@
 # Türkiye yerelleştirme uygulaması
 
-`tr_localization`, ERPNext 16 için Türkiye kayıtlarını hazırlar.
+`tr_localization`, Frappe 16 üzerinde Türkiye para birimi, kur ve adres ayarlarını hazırlar.
+ERPNext zorunlu bağımlılık değildir. Sitede ERPNext kuruluysa vergi şablonları da kurulur.
 Kod, deponun MIT lisansına bağlıdır. Bu karar proje kaydındaki D-2 kararından gelir.
 
 Uygulama şu işleri yapar:
 
-- Uygulama Türkiye hesap planındaki vergi hesaplarını doğrular.
-- Uygulama yüzde 20, yüzde 10 ve yüzde 1 vergi şablonlarını ekler.
+- ERPNext kuruluysa Türkiye hesap planındaki vergi hesaplarını doğrular.
+- ERPNext kuruluysa şirket kaydında ve kurulum sonrasında yüzde 20, yüzde 10 ve yüzde 1 vergi şablonlarını ekler.
 - Uygulama satış, alış ve ürün vergi şablonlarını ayrı oluşturur.
 - Uygulama şablonları varsayılan yapmaz. Kullanıcı uygun şablonu seçer.
 - Uygulama mevcut vergi şablonlarını değiştirmez.

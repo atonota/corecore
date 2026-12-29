@@ -1,5 +1,6 @@
 """Validate help responses against the published consumer contract (AJA-1038)."""
 
+# ruff: noqa: RUF001 (Turkish sample notes use the dotless i)
 import os
 import unittest
 from pathlib import Path
@@ -7,7 +8,11 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
 
-from platform_core.shell.help_content import resolve_component_help, resolve_route_help
+from platform_core.shell.help_content import (
+	resolve_component_help,
+	resolve_release_notes,
+	resolve_route_help,
+)
 from platform_core.shell.test_help_content import resolve, topic
 from platform_core.shell.test_help_links import LINKS, component
 
@@ -60,3 +65,12 @@ class HelpContractTest(unittest.TestCase):
 				support_url=support_url,
 			)
 			self.validate_response("get_route_help", answer)
+
+	def test_release_notes_with_and_without_fallback_match_contract(self):
+		notes = [
+			{"name": "RN-1", "version": "1.1.0", "language": "tr", "content": "Yeni yardım paneli."},
+			{"name": "RN-2", "version": "1.2.0", "language": "en-GB", "content": "Saved views."},
+		]
+		for rows in (notes, []):
+			answer = resolve_release_notes(notes=rows, language="tr", limit=10)
+			self.validate_response("get_release_notes", {"language": "tr", "notes": answer})

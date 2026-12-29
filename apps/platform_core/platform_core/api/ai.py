@@ -12,7 +12,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, oauth, proposals, retention, revert
+from platform_core.ai import access, agent_token, conductor, oauth, proposals, registry, retention, revert
 from platform_core.ai import mcp as mcp_endpoint
 from platform_core.identity import step_up
 
@@ -77,6 +77,14 @@ def reject_proposal(proposal_id: str) -> dict:
 	return proposals.reject(proposal_id)
 
 
+# Checked in `conductor.ask`: `access.require_human`. Each specialist call checks its own roles and switch.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=30, seconds=60, user_based=True)
+def ask_conductor(message: str, history: list | str | None = None) -> dict:
+	"""Send one message to the conductor, the single assistant that splits work across specialists."""
+	return conductor.ask(message, history)
+
+
 # Checked in `proposals._own`: the proposal must belong to the session user.
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 def resolve_proposal(proposal_id: str, outcome: str) -> dict:
@@ -103,4 +111,18 @@ def purge_logs(
 		"call",
 		"purge_logs",
 		lambda: retention.purge_from_web(older_than_days, dry_run, confirmation_token),
+	)
+
+
+# Checked in `registry.set_specialist_enabled`: `frappe.only_for("System Manager")`.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def set_specialist_enabled(specialist: str, enabled: bool) -> dict:
+	"""Open or close one AI specialist on this site. Opening clears the reason it was closed for."""
+	step_up.require("platform_core.api.ai.set_specialist_enabled")
+	return access.human_call(
+		"call",
+		"set_specialist_enabled",
+		lambda: registry.set_specialist_enabled(specialist, enabled),
+		target_name=specialist,
+		target_field="enabled" if enabled else "disabled",
 	)

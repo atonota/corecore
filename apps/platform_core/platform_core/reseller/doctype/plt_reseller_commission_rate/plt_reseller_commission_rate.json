@@ -1,0 +1,70 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 16:00:00.000000",
+ "description": "Dated reseller commission percentage setting. Newly paid customer invoices use the latest record whose effective date is on or before the payment date. Earlier commission entries stay frozen at their original rate.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "effective_from",
+  "commission_rate",
+  "decision_note"
+ ],
+ "fields": [
+  {
+   "description": "ISO-8601 date (YYYY-MM-DD) from which this commission percentage applies to newly paid customer invoices.",
+   "fieldname": "effective_from",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Effective From",
+   "length": 10,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Commission percentage of the tax-exclusive invoice net amount as exact two-decimal text, between 0.00 and 100.00.",
+   "fieldname": "commission_rate",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Commission Rate",
+   "length": 20,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Optional reference note explaining the rate decision.",
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision Note",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Reseller",
+ "name": "PLT Reseller Commission Rate",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Platform Operator"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "effective_from",
+ "track_changes": 1
+}

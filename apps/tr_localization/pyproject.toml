@@ -8,7 +8,7 @@ dynamic = ["version"]
 dependencies = ["requests~=2.33.0"]
 
 [build-system]
-requires = ["flit_core>=3.11,<4"]
+requires = ["flit_core>=3.11,<5"]
 build-backend = "flit_core.buildapi"
 
 [tool.bench.frappe-dependencies]

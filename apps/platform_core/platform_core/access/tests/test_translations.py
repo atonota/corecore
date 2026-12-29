@@ -17,9 +17,12 @@ import frappe
 import platform_core
 from platform_core.access import ai_tools
 from platform_core.access.tests.base import DOCTYPE, EMPLOYEE_1, EMPLOYEE_2, RULE_DOCTYPE, AccessRuleTestCase
+from platform_core.tests.translation_context import context_of
 
 ROOT = Path(platform_core.__file__).parent
 CSV_PATH = ROOT / "translations" / "tr.csv"
+# Words that Turkish writes the same way as English.
+SAME_IN_TURKISH = {"Site"}
 TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
 
 
@@ -58,9 +61,7 @@ def message_keys() -> set[tuple[str, str]]:
 				and node.args
 				and isinstance(node.args[0], ast.Constant)
 			):
-				context = next(
-					(ast.literal_eval(kw.value) for kw in node.keywords if kw.arg == "context"), ""
-				)
+				context = context_of(node, path, ROOT) or ""
 				messages.add((node.args[0].value, context))
 	return messages
 
@@ -103,7 +104,8 @@ class TestTranslations(AccessRuleTestCase):
 			with self.subTest(source=source[:60]):
 				translation = rows.get((source, context), "")
 				self.assertTrue(translation.strip(), f"no Turkish row for: {source}")
-				self.assertNotEqual(translation, source)
+				if source not in SAME_IN_TURKISH:
+					self.assertNotEqual(translation, source)
 
 	def test_translations_keep_the_placeholders(self):
 		for (source, _context), translation in csv_rows().items():

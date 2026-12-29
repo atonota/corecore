@@ -5,6 +5,7 @@ import secrets
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
+from pathlib import Path
 from time import monotonic, time
 from types import SimpleNamespace
 from uuid import UUID
@@ -167,6 +168,7 @@ def _route_targets(items):
 			"output_price",
 			"cost_currency",
 			"capabilities",
+			"speech_locales",
 		),
 	)
 	accounts = _selection_rows(
@@ -218,6 +220,17 @@ def _unavailable(targets):
 	return Denied(503, "provider_unavailable", retry_after=_retry_after(targets))
 
 
+def speech_locales(model):
+	"""Return the speech locales a model supports, such as de-CH (CC-P321)."""
+	return frozenset(_json(getattr(model, "speech_locales", None)))
+
+
+def _serves(model, needed, locale):
+	return needed <= frozenset(_json(model.capabilities)) and (
+		locale is None or locale in speech_locales(model)
+	)
+
+
 def _choose(targets, route, request):
 	available, choices = {}, []
 	for target in targets:
@@ -238,6 +251,7 @@ def _choose(targets, route, request):
 			cost=cost,
 			cooldown_until=float(deadline or 0),
 			capabilities=frozenset(_json(target.model.capabilities)),
+			speech_locales=speech_locales(target.model),
 		)
 		choices.append(entry)
 		available[(entry.api, entry.model)] = target
@@ -245,10 +259,12 @@ def _choose(targets, route, request):
 		choices,
 		now=time(),
 		mode=route.selection_mode if route else "priority",
-		# The input types of the request add their own needs to the route's needs (CC-145).
+		# The input types and task of the request add their own needs to the route's needs (CC-145, CC-P300).
 		required=(frozenset(_json(route.required_capabilities)) if route else frozenset())
 		| providers.input_capabilities(request),
+		locale=getattr(request, "speech_locale", None),
 		seed=secrets.randbits(64),
+		task=getattr(request, "task", routing.COMPLETION_TASK),
 	)
 	return [(choice, available[(choice.api, choice.model)]) for choice in sorted_choices]
 
@@ -305,6 +321,7 @@ def _attempt(candidate, target, request, timeout, deadline, log, provider_class=
 			deadline=deadline,
 			before_post=owns_reservation,
 		).as_dict()
+		result["usage_log"] = log
 		outcome, usage = "success", result["usage"]
 		if target.api.health_status != "healthy":
 			_set_health(target.api.name, "healthy")
@@ -434,7 +451,15 @@ def lock_row(doctype, name, fields):
 
 
 def _reserve(
-	route, target, request, tag=None, session=None, spending_limiter=None, *, pinned_template=None
+	route,
+	target,
+	request,
+	tag=None,
+	session=None,
+	spending_limiter=None,
+	*,
+	pinned_template=None,
+	locale=None,
 ):
 	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	input_tokens = input_token_bound(target.model, request)
@@ -490,8 +515,10 @@ def _reserve(
 				file_job=tag.job if tag else None,
 				chunk_index=tag.index if tag else None,
 				session_id=session,
+				locale=locale,
 				template_id=pinned_template.template_id if pinned_template else None,
 				template_version=pinned_template.version if pinned_template else None,
+				template_locale=pinned_template.locale if pinned_template else None,
 			)
 		except Exception:
 			frappe.db.rollback()
@@ -509,6 +536,7 @@ def _dispatch(
 	spending_limiter=None,
 	*,
 	pinned_template=None,
+	locale=None,
 ):
 	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	company_capped = limiter.applies()
@@ -525,9 +553,14 @@ def _dispatch(
 	regions = residency.RegionPolicy()
 	allowed_regions = regions.allowed()
 	targets = regions.restrict(targets)
-	needed = providers.input_capabilities(request)
-	# No model of the route reads this input type, so the request is not sent at all.
-	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
+	request_task = getattr(request, "task", routing.COMPLETION_TASK)
+	if route is not None and getattr(route, "task", None) == routing.TRANSLATION_TASK and request_task != routing.TRANSLATION_TASK:
+		raise Denied(400, "invalid_route")
+	needed = providers.input_capabilities(request) | routing.task_capabilities(request_task)
+	locale = getattr(request, "speech_locale", None)
+	# No model of the route supports this input type, task or speech locale,
+	# so the request is not sent at all (CC-145, CC-P300, CC-P321).
+	if (needed or locale) and not any(_serves(target.model, needed, locale) for target in targets):
 		raise Denied(400, "unsupported_capability")
 	for candidate, target in _choose(targets, route, request):
 		if target.api.name in failed_apis or (limited_accounts and target.account.name in limited_accounts):
@@ -564,6 +597,8 @@ def _dispatch(
 				reserve_options["spending_limiter"] = limiter
 			if pinned_template is not None:
 				reserve_options["pinned_template"] = pinned_template
+			if locale is not None:
+				reserve_options["locale"] = locale
 			log = _reserve(route, current, outbound, tag, session, **reserve_options)
 			result, retry, code = (
 				_attempt(
@@ -652,6 +687,17 @@ def _turn_setting(key, minimum, maximum):
 	return configured
 
 
+def _with_disclosure(answer):
+	"""Localize after cache lookup so users never share a translated notice."""
+	marked_answer = {**answer, "ai_generated": True, "disclosure_key": "ai_generated"}
+	marked_answer.pop("disclosure_text", None)
+	market = (frappe.db.get_default("billing_country") or "").strip().upper()
+	settings = Path(__file__).with_name("disclosure.json")
+	if market in json.loads(settings.read_text(encoding="utf-8"))["markets"]:
+		marked_answer["disclosure_text"] = frappe._("AI generated this response.")
+	return marked_answer
+
+
 def complete(
 	route,
 	messages,
@@ -666,18 +712,25 @@ def complete(
 	template_version=None,
 	template_variables=None,
 	template_service=None,
+	locale_reader=None,
+	task=routing.COMPLETION_TASK,
+	speech_locale=None,
+	audio_output=False,
 ):
 	"""Complete a request on a route.
 
 	provider_class replaces the configured provider class. It must be a
 	providers.ModelProvider subclass. Without it each target uses its adapter.
+	speech_locale names the language and region of the speech, such as de-CH.
+	audio_output asks for a spoken answer as well (CC-P321).
 	"""
+	speech = {"speech_locale": speech_locale, "audio_output": audio_output}
 	started = monotonic()
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
 	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
-	request = policy.parse(messages, tools, schema, limit)
+	request = policy.parse(messages, tools, schema, limit, task=task, **speech)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
 	output_cap = _turn_setting("model_gateway_turn_output_limit", 1, policy.MAX_OUTPUT)
@@ -685,22 +738,29 @@ def complete(
 		raise Denied(400, "turn_output_limit_exceeded")
 	deadline = started + turn_seconds
 	route, targets = route_targets(route)
+	if getattr(route, "task", None) == routing.TRANSLATION_TASK and request.task != routing.TRANSLATION_TASK:
+		raise Denied(400, "invalid_route")
 	pinned = None
+	explicit_locale = locale_reader.current_locale() if locale_reader is not None else None
 	if template_id is not None:
 		resolver = (
-			prompt_templates.for_current_site() if template_service is None else template_service
+			prompt_templates.for_current_site(locale_reader=locale_reader)
+			if template_service is None
+			else template_service
 		)
 		pinned = resolver.pin(
 			template_id,
 			version=template_version,
 			variables=template_variables,
+			locale=explicit_locale,
 		)
-		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
+		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit, task=task, **speech)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	# The answer is reused only after the route check, for the same company and access (CC-152).
 	# A large file chunk always reaches the provider, so its usage log stays complete.
-	slot = None if tag else response_cache.Slot(route, request, provider_class)
+	# Translation caches only after output safety checks run in the translation task service.
+	slot = None if (tag or request.task == routing.TRANSLATION_TASK) else response_cache.Slot(route, request, provider_class)
 	try:
 		cached = slot.read() if slot else None
 		if cached is not None:
@@ -708,12 +768,15 @@ def complete(
 			# describes this request, so it is set again here (CC-150, CC-152).
 			cached.pop("template_id", None)
 			cached.pop("template_version", None)
-			return pinned.stamp_response(cached) if pinned is not None else cached
+			cached.pop("template_locale", None)
+			return _with_disclosure(pinned.stamp_response(cached) if pinned is not None else cached)
 		dispatch_options = {}
 		if spending_limiter is not None:
 			dispatch_options["spending_limiter"] = spending_limiter
 		if pinned is not None:
 			dispatch_options["pinned_template"] = pinned
+		if explicit_locale is not None:
+			dispatch_options["locale"] = explicit_locale
 		if not dispatch_options:
 			answer = _dispatch(
 				route, targets, request, deadline, tag, session=session, provider_class=provider_class
@@ -730,8 +793,8 @@ def complete(
 				**dispatch_options,
 			)
 		if slot:
-			slot.write(answer)
-		return answer
+			slot.write({key: field_val for key, field_val in answer.items() if key != "usage_log"})
+		return _with_disclosure(answer)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
@@ -753,6 +816,6 @@ def test_api(api, model):
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)
 	try:
-		return _dispatch(None, [target], request, deadline)
+		return _with_disclosure(_dispatch(None, [target], request, deadline))
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None

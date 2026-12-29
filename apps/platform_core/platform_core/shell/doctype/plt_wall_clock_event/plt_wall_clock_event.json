@@ -1,0 +1,88 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 15:00:00.000000",
+ "description": "One future event kept as the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB rule change the command recalculate-wall-clock-events calculates the UTC instant again from the wall time (CC-P260).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "wall_time",
+  "time_zone",
+  "fold",
+  "repeat",
+  "at_utc"
+ ],
+ "fields": [
+  {
+   "description": "Short name of the event, such as Weekly team meeting.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "description": "Local date and time the user chose, without a time zone, in the form 2027-10-25T09:00:00. It never changes when the time zone rules change.",
+   "fieldname": "wall_time",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Wall Time",
+   "length": 19,
+   "reqd": 1
+  },
+  {
+   "description": "IANA time zone name of the wall time, such as Europe/London.",
+   "fieldname": "time_zone",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Time Zone",
+   "length": 64,
+   "reqd": 1
+  },
+  {
+   "description": "Which of two instants a wall time means when the clocks go back and the hour happens twice. 0 is the first, 1 is the second. Empty when the wall time happens once.",
+   "fieldname": "fold",
+   "fieldtype": "Select",
+   "label": "Repeated Hour",
+   "options": "\n0\n1"
+  },
+  {
+   "description": "Repeat rule. Empty for a one-off event. Weekly: each occurrence is on the same weekday at the same wall time.",
+   "fieldname": "repeat",
+   "fieldtype": "Select",
+   "label": "Repeat",
+   "options": "\nWeekly"
+  },
+  {
+   "description": "UTC instant calculated from the wall time and the time zone, in the form 2027-10-25T08:00:00+00:00. It is written on save and by the recalculation command only.",
+   "fieldname": "at_utc",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "UTC Instant",
+   "length": 25,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Wall Clock Event",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "at_utc",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "title"
+}

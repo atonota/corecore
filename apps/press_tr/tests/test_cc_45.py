@@ -89,7 +89,10 @@ class FakeSite:
 
 			return SimpleNamespace(name=name, check_permission=check_permission)
 
-		def get_all(doctype, filters=None, fields=None, order_by=None, limit=None):
+		def get_all(doctype, filters=None, fields=None, order_by=None, limit=None, pluck=None):
+			if doctype == "PTR Team Invitation":
+				# CC-P223 removes the company's personal records. These sites have none.
+				return []
 			expect_doctype(doctype)
 			rows = sorted(
 				(row for row in self.records.values() if matches(row, filters or {})),
@@ -102,14 +105,21 @@ class FakeSite:
 			expect_doctype(doctype)
 			if not for_update:
 				raise AssertionError("the cleanup must lock the row before it decides")
+			if isinstance(name, dict):
+				# CC-P223: the legal hold check of one company.
+				found = sorted(row["name"] for row in self.records.values() if matches(row, name))
+				self.reads.extend(name["team"] for _found in found)
+				return found[0] if found else None
 			row = self.records.get(name)
 			if row is None:
 				return None
 			self.reads.append(row["team"])
 			return {field: row.get(field) for field in fields}
 
-		def delete_doc(doctype, name):
+		def delete_doc(doctype, name, delete_permanently=False):
 			expect_doctype(doctype)
+			if not delete_permanently:
+				raise AssertionError("the cleanup must not keep a copy in Deleted Document")
 			if "System Manager" not in self.roles:
 				raise PermissionDenied(name)
 			del self.records[name]
@@ -181,13 +191,14 @@ class RetentionCleanupTest(unittest.TestCase):
 		# The retention period of the kept record stays as it was.
 		self.assertEqual(site.records["trial-still-kept"]["retain_until"], NOW + timedelta(days=30))
 
-	def test_cc_45_b_pending_and_held_records_stay_and_other_companies_are_untouched(self):
+	def test_cc_45_b_pending_records_stay_and_other_companies_are_untouched(self):
+		# CC-P223 changed the legal hold rule: a hold keeps every record of the company.
+		# test_cc_p223.py covers the held company.
 		other_company = record("other-company-expired", "company-b")
 		site = FakeSite(
 			[
 				record("trial-expired", "company-a"),
 				record("trial-pending", "company-a", status="Pending"),
-				record("trial-held", "company-a", legal_hold=1),
 				other_company,
 			],
 			writable_teams={"company-a"},
@@ -198,7 +209,6 @@ class RetentionCleanupTest(unittest.TestCase):
 
 		self.assertEqual(cleanup_report["removed"], ["trial-expired"])
 		self.assertIn("trial-pending", site.records)
-		self.assertIn("trial-held", site.records)
 		self.assertEqual(site.records["other-company-expired"], other_company)
 		self.assertNotIn("company-b", site.reads)
 

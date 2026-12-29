@@ -35,6 +35,22 @@ def encode_identifiers(value, label, doctype):
 	return json.dumps(items, separators=(",", ":"))
 
 
+def encode_locales(locales_json, label, doctype):
+	"""Return a JSON array of speech locales in canonical spelling, such as de-CH (CC-P321)."""
+	# Imported here so the gateway policy keeps one locale rule.
+	from platform_core.model_gateway.policy import canonical_locale
+
+	entries = parse_records(locales_json, label, doctype)
+	locales = [canonical_locale(entry) for entry in entries]
+	if any(locale is None for locale in locales):
+		frappe.throw(
+			_("{0} must contain only a language and a region, such as de-CH.").format(_label(label, doctype))
+		)
+	if len(set(locales)) != len(locales):
+		frappe.throw(_("{0} contains duplicate locales.").format(_label(label, doctype)))
+	return json.dumps(locales, separators=(",", ":"))
+
+
 def is_valid_url(value, *, https_only=False):
 	"""Return whether a non-empty address passes the registry URL rules. Writes no message."""
 	schemes = {"https"} if https_only else {"http", "https"}

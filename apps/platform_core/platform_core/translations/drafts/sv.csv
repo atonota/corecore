@@ -1,0 +1,1653 @@
+PLT AI API,PLT AI API,,needs_review
+PLT AI Account,PLT AI-konto,,needs_review
+PLT AI Manager,PLT AI-hanterare,,needs_review
+PLT AI Model,PLT AI-modell,,needs_review
+PLT AI Provider,PLT AI-leverantör,,needs_review
+PLT AI Route,PLT AI-rutt,,needs_review
+PLT AI Usage Log,PLT AI-användningslogg,,needs_review
+API Connection,API-anslutning,,needs_review
+API Credential,API-autentiseringsuppgift,,needs_review
+API Name,API-namn,,needs_review
+Account Currency,Kontovaluta,,needs_review
+Account Name,Kontonamn,,needs_review
+Account selected for this attempt.,Konto som valdes för det här försöket.,,needs_review
+Account that owns this API connection.,Konto som äger den här API-anslutningen.,,needs_review
+Adapter,Adapter,,needs_review
+Allow the gateway to use this record.,Låt gatewayen använda den här posten.,,needs_review
+Allowed Models,Tillåtna modeller,,needs_review
+Apply the monthly spending cap to the account.,Tillämpa den månatliga utgiftsgränsen på kontot.,,needs_review
+Attempt Cost,Försökskostnad,,needs_review
+Attempt Time,Försökstid,,needs_review
+Authentication Type,Autentiseringstyp,,needs_review
+Base URL,Bas-URL,PLT AI API,needs_review
+Base URL inherited by APIs without an override.,Bas-URL som ärvs av API:er utan åsidosättning.,,needs_review
+"Calculated cost of the attempt, when known.","Beräknad kostnad för försöket, när den är känd.",,needs_review
+Calling User,Anropande användare,,needs_review
+Capabilities,Funktioner,,needs_review
+Client identifier used during the OAuth exchange.,Klientidentifierare som används vid OAuth-utbytet.,,needs_review
+Connection selected for this attempt.,Anslutning som valdes för det här försöket.,,needs_review
+Context Size,Kontextstorlek,,needs_review
+Conservative output generation rate in tokens per second for planning the request deadline.,Försiktig utmatningshastighet i token per sekund för planering av begärans tidsgräns.,,needs_review
+Controls whether the route sends masked data or uses only local models.,Styr om rutten skickar maskerade data eller bara använder lokala modeller.,,needs_review
+Cost Currency,Kostnadsvaluta,,needs_review
+Currency of both model prices.,Valuta för båda modellpriserna.,,needs_review
+Currency of the monthly cap.,Valuta för månadsgränsen.,,needs_review
+Data Policy,Datapolicy,,needs_review
+Default Base URL,Standardbas-URL,,needs_review
+Display name of the API connection.,Visningsnamn för API-anslutningen.,,needs_review
+Display name of the account.,Visningsnamn för kontot.,,needs_review
+Display name of the provider.,Visningsnamn för leverantören.,,needs_review
+Display name of the task route.,Visningsnamn för uppgiftsrutten.,,needs_review
+Duration in Milliseconds,Varaktighet i millisekunder,,needs_review
+Elapsed time of the attempt in milliseconds.,Försökets förflutna tid i millisekunder.,,needs_review
+Enabled,Aktiverad,PLT AI API,needs_review
+Enabled,Aktiverad,PLT AI Account,needs_review
+Enabled,Aktiverad,PLT AI Model,needs_review
+Enabled,Aktiverad,PLT AI Provider,needs_review
+Enabled,Aktiverad,PLT AI Route,needs_review
+Exact model identifier used by the provider API.,Exakt modellidentifierare som används av leverantörens API.,,needs_review
+Fixed outcome code without provider error text.,Fast resultatkod utan felmeddelande från leverantören.,,needs_review
+HTTP protocol used to talk to the provider.,HTTP-protokoll som används för att kommunicera med leverantören.,,needs_review
+Health Status,Hälsostatus,,needs_review
+How the gateway ranks eligible API and model pairs.,Hur gatewayen rangordnar lämpliga par av API och modell.,,needs_review
+Input Price,Inmatningspris,,needs_review
+Input Tokens,Inmatningstoken,,needs_review
+Input tokens reported by the provider.,Inmatningstoken som leverantören rapporterat.,,needs_review
+JSON array of capabilities each eligible model must support.,JSON-array med funktioner som varje lämplig modell måste stödja.,,needs_review
+JSON array of provider model IDs.,JSON-array med leverantörens modell-ID:n.,,needs_review
+JSON array of supported capability identifiers.,JSON-array med identifierare för stödda funktioner.,,needs_review
+Larger values make selection more likely in weighted mode.,Högre värden gör urval mer sannolikt i viktat läge.,,needs_review
+Latest recorded gateway health status.,Senast registrerade hälsostatus för gatewayen.,,needs_review
+Limit Monthly Spend,Begränsa månadsutgifter,,needs_review
+Maximum calendar-month spend when the cap is enabled.,Maximal utgift per kalendermånad när gränsen är aktiverad.,,needs_review
+Maximum model context size in tokens.,Maximal kontextstorlek för modellen i token.,,needs_review
+Maximum requests in a minute. Zero removes this limit.,Maximalt antal begäranden per minut. Noll tar bort gränsen.,,needs_review
+Maximum tokens in a minute. Zero removes this limit.,Maximalt antal token per minut. Noll tar bort gränsen.,,needs_review
+Method used to authenticate the API request.,Metod för att autentisera API-begäran.,,needs_review
+Model,Modell,,needs_review
+Model Price Currency,Modellprisvaluta,,needs_review
+Model selected for this attempt.,Modell som valdes för det här försöket.,,needs_review
+Monthly Budget,Månadsbudget,,needs_review
+OAuth Token URL,OAuth-token-URL,,needs_review
+Optional base URL overriding the provider default.,Valfri bas-URL som åsidosätter leverantörens standard.,,needs_review
+Optional caller role. A blank value restricts the route to gateway managers.,Valfri anroparroll. Ett tomt värde begränsar rutten till gatewayhanterare.,,needs_review
+Optional organization identifier at the provider.,Valfri organisationsidentifierare hos leverantören.,,needs_review
+Optional project identifier at the provider.,Valfri projektidentifierare hos leverantören.,,needs_review
+Ordered list of model and API records for this route.,Ordnad lista över modell- och API-poster för den här rutten.,,needs_review
+Organization ID,Organisations-ID,,needs_review
+Output Price,Utmatningspris,,needs_review
+Output Tokens,Utmatningstoken,,needs_review
+Output tokens reported by the provider.,Utmatningstoken som leverantören rapporterat.,,needs_review
+Price per million input tokens.,Pris per miljon inmatningstoken.,,needs_review
+Price per million output tokens.,Pris per miljon utmatningstoken.,,needs_review
+Prices Confirmed,Priser bekräftade,,needs_review
+Project ID,Projekt-ID,,needs_review
+Provider Model ID,Leverantörens modell-ID,,needs_review
+Provider selected for this attempt.,Leverantör som valdes för det här försöket.,,needs_review
+Provider that owns this account.,Leverantör som äger det här kontot.,,needs_review
+Provider that serves this model.,Leverantör som tillhandahåller den här modellen.,,needs_review
+Requests Per Minute,Begäranden per minut,,needs_review
+Required Capabilities,Obligatoriska funktioner,,needs_review
+Required Role,Obligatorisk roll,,needs_review
+Route,Rutt,PLT AI Usage Log,needs_review
+Route Name,Ruttnamn,,needs_review
+"Route used for completion, if applicable.","Rutt som användes för slutförandet, om tillämpligt.",,needs_review
+Selection Mode,Urvalsläge,,needs_review
+Smaller values are tried first in priority mode.,Lägre värden prövas först i prioritetsläge.,,needs_review
+Targets,Mål,,needs_review
+Time when the provider attempt began.,Tidpunkt då leverantörsförsöket startade.,,needs_review
+Token endpoint used by OAuth client credentials.,Tokenslutpunkt som används av OAuth-klientuppgifter.,,needs_review
+Tokens Per Minute,Token per minut,,needs_review
+"Treat the input and output prices as known, including when zero.","Behandla inmatnings- och utmatningspriserna som kända, även när de är noll.",,needs_review
+Usage Reported,Användning rapporterad,,needs_review
+User whose request caused the attempt.,Användare vars begäran orsakade försöket.,,needs_review
+Whether the provider supplied both token counts.,Om leverantören angav båda tokenantalen.,,needs_review
+"Write-only API key, bearer token, or OAuth client secret.","Skrivskyddad API-nyckel, bearer-token eller OAuth-klienthemlighet.",,needs_review
+{0} must contain a valid JSON array.,{0} måste innehålla en giltig JSON-array.,,needs_review
+{0} must contain only non-empty identifiers.,{0} får bara innehålla identifierare som inte är tomma.,,needs_review
+{0} contains duplicate identifiers.,{0} innehåller dubbla identifierare.,,needs_review
+Enter a credential for the enabled API connection.,Ange en autentiseringsuppgift för den aktiverade API-anslutningen.,,needs_review
+Enter the OAuth client ID and token URL.,Ange OAuth-klient-ID och token-URL.,,needs_review
+Add at least one model and API target.,Lägg till minst ett modell- och API-mål.,,needs_review
+Each target must use valid model and API document names.,Varje mål måste använda giltiga dokumentnamn för modell och API.,,needs_review
+Each model and API pair may appear only once.,Varje par av modell och API får bara förekomma en gång.,,needs_review
+Route Cost Currency,Ruttens kostnadsvaluta,,needs_review
+Currency used to compare prices in cost mode.,Valuta som används för att jämföra priser i kostnadsläge.,,needs_review
+Cost Known,Kostnad känd,,needs_review
+Whether the recorded cost is known.,Om den registrerade kostnaden är känd.,,needs_review
+Enter the API credential as text.,Ange API-autentiseringsuppgiften som text.,,needs_review
+Enter a credential without using the password mask.,Ange en autentiseringsuppgift utan lösenordsmasken.,,needs_review
+API credentials cannot be read through document methods.,API-autentiseringsuppgifter kan inte läsas via dokumentmetoder.,,needs_review
+Disable the API connection before clearing its credential.,Inaktivera API-anslutningen innan du rensar dess autentiseringsuppgift.,,needs_review
+"{0} must be an HTTPS address without credentials, a query, or a fragment.","{0} måste vara en HTTPS-adress utan autentiseringsuppgifter, frågesträng eller fragment.",,needs_review
+"{0} must be an HTTP or HTTPS address without credentials, a query, or a fragment.","{0} måste vara en HTTP- eller HTTPS-adress utan autentiseringsuppgifter, frågesträng eller fragment.",,needs_review
+Context size must be at least 1 token.,Kontextstorleken måste vara minst 1 token.,,needs_review
+Output Tokens per Second,Utmatningstoken per sekund,,needs_review
+Output speed must be at least 1 token per second.,Utmatningshastigheten måste vara minst 1 token per sekund.,,needs_review
+Reservation Known,Reservation känd,,needs_review
+Whether the attempt has a bounded reserved cost.,Om försöket har en avgränsad reserverad kostnad.,,needs_review
+Reserved Cost,Reserverad kostnad,,needs_review
+Maximum estimated charge reserved before dispatch.,Maximal uppskattad avgift som reserverats före skickning.,,needs_review
+Reserved Tokens,Reserverade token,,needs_review
+Maximum estimated tokens reserved before dispatch.,Maximalt uppskattat antal token som reserverats före skickning.,,needs_review
+Resolved By,Löst av,,needs_review
+Manager who resolved the uncertain provider charge.,Hanteraren som löste den osäkra leverantörsavgiften.,,needs_review
+Resolved At,Löst den,,needs_review
+Time when the manager resolved the uncertain provider charge.,Tidpunkt då hanteraren löste den osäkra leverantörsavgiften.,,needs_review
+Resolution Note,Lösningsanteckning,,needs_review
+Manager note explaining how the uncertain charge was reconciled.,Hanterarens anteckning om hur den osäkra avgiften stämdes av.,,needs_review
+Model currency used to reserve and calculate the attempt cost.,Modellvaluta som används för att reservera och beräkna försökets kostnad.,,needs_review
+Failure Code,Felkod,,needs_review
+Fixed provider failure code recorded when an attempt outcome is uncertain.,Fast felkod från leverantören som registreras när ett försöks resultat är osäkert.,,needs_review
+Attempt result before a manager reconciled the cost.,Försökets resultat innan en hanterare stämde av kostnaden.,,needs_review
+Previous Result,Tidigare resultat,,needs_review
+PLT AI Route Target,PLT AI-ruttmål,,needs_review
+Model record used by this route target.,Modellpost som används av det här ruttmålet.,,needs_review
+API connection used by this route target.,API-anslutning som används av det här ruttmålet.,,needs_review
+Stores a provider account and its optional monthly spending limit.,Lagrar ett leverantörskonto och dess valfria månatliga utgiftsgräns.,,needs_review
+"Stores a provider connection, its authentication settings, and its usage limits.","Lagrar en leverantörsanslutning, dess autentiseringsinställningar och användningsgränser.",,needs_review
+"Stores a provider model's capabilities, context size, output speed, and prices.","Lagrar en leverantörsmodells funktioner, kontextstorlek, utmatningshastighet och priser.",,needs_review
+"Identifies a model provider, its API format, and its default connection address.","Identifierar en modellleverantör, dess API-format och standardanslutningsadress.",,needs_review
+"Defines the ordered model targets, selection rules, and data policy for a request.","Definierar ordnade modellmål, urvalsregler och datapolicy för en begäran.",,needs_review
+"Records provider attempts, token usage, cost, and outcome without storing message content.","Registrerar leverantörsförsök, tokenanvändning, kostnad och resultat utan att lagra meddelandeinnehåll.",,needs_review
+Links one model to one API connection in the route's target order.,Länkar en modell till en API-anslutning i ruttens målordning.,,needs_review
+Gateway registry management requires a manager role.,Hantering av gatewayregistret kräver en hanterarroll.,,needs_review
+Review the gateway registry update.,Granska uppdateringen av gatewayregistret.,,needs_review
+Review the new gateway registry record.,Granska den nya posten i gatewayregistret.,,needs_review
+Reconcile the selected expired model gateway reservation.,Stäm av den valda utgångna reservationen i modellgatewayen.,PLT AI Usage Log,needs_review
+Model gateway API credential cleared.,API-autentiseringsuppgiften för modellgatewayen har rensats.,,needs_review
+Create a disabled model provider connection.,Skapa en inaktiverad anslutning till en modellleverantör.,,needs_review
+Update a provider connection and clear its stored credential if its destination changes.,Uppdatera en leverantörsanslutning och rensa dess lagrade autentiseringsuppgift om destinationen ändras.,,needs_review
+Create a model provider account.,Skapa ett konto hos en modellleverantör.,,needs_review
+Update model provider account settings.,Uppdatera inställningarna för modellleverantörens konto.,,needs_review
+Clear the affected API credentials before changing the provider destination.,Rensa de berörda API-autentiseringsuppgifterna innan du ändrar leverantörens destination.,,needs_review
+Admin panel,Adminpanel,shell.panel,needs_review
+Log in to access this resource.,Logga in för att komma åt den här resursen.,shell.session,needs_review
+A valid DocType name is required.,Ett giltigt DocType-namn krävs.,shell.metadata,needs_review
+You cannot read this DocType.,Du kan inte läsa den här DocType.,shell.metadata,needs_review
+Skip to main content,Hoppa till huvudinnehåll,shell.panel,needs_review
+Go to site home,Gå till webbplatsens startsida,shell.panel,needs_review
+Turn on JavaScript to use the panel.,Aktivera JavaScript för att använda panelen.,shell.panel,needs_review
+A valid metadata surface is required.,En giltig metadatayta krävs.,shell.metadata,needs_review
+{0} is required.,{0} krävs.,shell.metadata,needs_review
+{0} must be an array of DocType names.,{0} måste vara en array med DocType-namn.,shell.metadata,needs_review
+{0} contains an unknown DocType: {1},{0} innehåller en okänd DocType: {1},shell.metadata,needs_review
+shell_restricted_fields must map DocType names to field names.,shell_restricted_fields måste koppla DocType-namn till fältnamn.,shell.metadata,needs_review
+shell_restricted_fields contains an unknown DocType: {0},shell_restricted_fields innehåller en okänd DocType: {0},shell.metadata,needs_review
+shell_restricted_fields entry for {0} must be an array of field names.,Posten i shell_restricted_fields för {0} måste vara en array med fältnamn.,shell.metadata,needs_review
+shell_restricted_fields contains an unknown field: {0}.{1},shell_restricted_fields innehåller ett okänt fält: {0}.{1},shell.metadata,needs_review
+The request has invalid parameters.,Begäran har ogiltiga parametrar.,shell.request,needs_review
+PLT Mobile Account State,PLT mobilkontotillstånd,,needs_review
+Stores the token cutoff for mobile installation registration.,Lagrar tokengränsen för registrering av mobilinstallationer.,PLT Mobile Account State,needs_review
+The account that owns this revocation state.,Kontot som äger det här spärrtillståndet.,PLT Mobile Account State,needs_review
+Revoked through,Spärrad till och med,PLT Mobile Account State,needs_review
+Registration rejects tokens issued at or before this Unix timestamp.,Registreringen avvisar token som utfärdats vid eller före den här Unix-tidsstämpeln.,PLT Mobile Account State,needs_review
+Account,Konto,PLT Mobile Account State,needs_review
+Account,Konto,PLT Mobile Installation,needs_review
+Last Audit At,Senaste granskning,PLT Mobile Installation,needs_review
+The UTC time when the installation last completed its delivery audit.,UTC-tid då installationen senast slutförde sin leveransgranskning.,PLT Mobile Installation,needs_review
+List mobile installations for a user.,Lista mobilinstallationer för en användare.,,needs_review
+Propose revoking one mobile installation.,Föreslå att en mobilinstallation spärras.,,needs_review
+Propose revoking all mobile installations for a user.,Föreslå att alla mobilinstallationer för en användare spärras.,,needs_review
+Only a System Manager can administer mobile installations.,Bara en systemansvarig kan administrera mobilinstallationer.,,needs_review
+The mobile account is unavailable.,Mobilkontot är inte tillgängligt.,,needs_review
+The mobile installation is unavailable.,Mobilinstallationen är inte tillgänglig.,,needs_review
+Revoke one installation and request Keycloak session closure.,Spärra en installation och begär att Keycloak-sessionen stängs.,,needs_review
+Revoke all installations and request Keycloak session closure.,Spärra alla installationer och begär att Keycloak-sessionen stängs.,,needs_review
+A prepared mobile revocation is required.,En förberedd mobilspärr krävs.,,needs_review
+Count expired mobile records without deleting them.,Räkna utgångna mobilposter utan att ta bort dem.,,needs_review
+PLT Mobile Revoked Session,PLT spärrad mobilsession,,needs_review
+Prevents a revoked Keycloak session from accessing mobile sync.,Hindrar en spärrad Keycloak-session från att komma åt mobilsynkronisering.,PLT Mobile Revoked Session,needs_review
+Session key,Sessionsnyckel,PLT Mobile Revoked Session,needs_review
+A digest of the revoked Keycloak session identifier.,En sammanfattning av identifieraren för den spärrade Keycloak-sessionen.,PLT Mobile Revoked Session,needs_review
+Keycloak session ID,Keycloak-sessions-ID,PLT Mobile Installation,needs_review
+The verified Keycloak session that registered this installation.,Den verifierade Keycloak-sessionen som registrerade den här installationen.,PLT Mobile Installation,needs_review
+Closure pending,Stängning väntar,PLT Mobile Revoked Session,needs_review
+Last closure attempt time,Tidpunkt för senaste stängningsförsök,PLT Mobile Revoked Session,needs_review
+Identity-sync has not confirmed closure of this Keycloak session.,Identity-sync har inte bekräftat att den här Keycloak-sessionen har stängts.,PLT Mobile Revoked Session,needs_review
+Notification token,Notifieringstoken,PLT Mobile Installation,needs_review
+The private notification binding for this installation.,Den privata notifieringskopplingen för den här installationen.,PLT Mobile Installation,needs_review
+Sequence number,Sekvensnummer,PLT Mobile Change,needs_review
+Record type,Posttyp,PLT Mobile Change,needs_review
+Record type,Posttyp,PLT Mobile Delivery,needs_review
+Record ID,Post-ID,PLT Mobile Change,needs_review
+Record ID,Post-ID,PLT Mobile Delivery,needs_review
+Change type,Ändringstyp,PLT Mobile Change,needs_review
+Target installation,Målinstallation,PLT Mobile Change,needs_review
+Delivery key,Leveransnyckel,PLT Mobile Delivery,needs_review
+Installation ID,Installations-ID,PLT Mobile Delivery,needs_review
+Installation ID,Installations-ID,PLT Mobile Installation,needs_review
+Visible,Synlig,PLT Mobile Delivery,needs_review
+Stable account key,Stabil kontonyckel,PLT Mobile Installation,needs_review
+Scope,Omfång,PLT Mobile Installation,needs_review
+Revoked,Spärrad,PLT Mobile Installation,needs_review
+Operation key,Operationsnyckel,PLT Mobile Operation,needs_review
+Content digest,Innehållssammanfattning,PLT Mobile Operation,needs_review
+Original result,Ursprungligt resultat,PLT Mobile Operation,needs_review
+Counter key,Räknarnyckel,PLT Mobile Sequence,needs_review
+Latest sequence number,Senaste sekvensnummer,PLT Mobile Sequence,needs_review
+Oldest valid sequence,Äldsta giltiga sekvens,PLT Mobile Sequence,needs_review
+Records a change for mobile sync.,Registrerar en ändring för mobilsynkronisering.,PLT Mobile Change,needs_review
+The server orders changes by this number.,Servern ordnar ändringar efter det här numret.,PLT Mobile Change,needs_review
+The type code for the changed record.,Typkoden för den ändrade posten.,PLT Mobile Change,needs_review
+The identifier of the changed record.,Identifieraren för den ändrade posten.,PLT Mobile Change,needs_review
+Indicates whether the record was updated or removed.,Anger om posten uppdaterades eller togs bort.,PLT Mobile Change,needs_review
+"When set, only this installation receives the change.",När detta är angivet får bara den här installationen ändringen.,PLT Mobile Change,needs_review
+Tracks records delivered to a mobile installation.,Spårar poster som levererats till en mobilinstallation.,PLT Mobile Delivery,needs_review
+"The server derives the key from the installation ID, record type, and record ID.","Servern härleder nyckeln från installations-ID, posttyp och post-ID.",PLT Mobile Delivery,needs_review
+Identifies the installation that received the record.,Identifierar installationen som tog emot posten.,PLT Mobile Delivery,needs_review
+The type code for the delivered record.,Typkoden för den levererade posten.,PLT Mobile Delivery,needs_review
+The identifier of the delivered record.,Identifieraren för den levererade posten.,PLT Mobile Delivery,needs_review
+Shows the last read permission delivered by the server.,Visar den senaste läsbehörighet som servern levererade.,PLT Mobile Delivery,needs_review
+Links a mobile installation to its account.,Länkar en mobilinstallation till dess konto.,PLT Mobile Installation,needs_review
+Identifies the mobile installation.,Identifierar mobilinstallationen.,PLT Mobile Installation,needs_review
+The account that owns the installation.,Kontot som äger installationen.,PLT Mobile Installation,needs_review
+The server derives this value from the stable identity link.,Servern härleder det här värdet från den stabila identitetslänken.,PLT Mobile Installation,needs_review
+Identifies the sync scope for this installation.,Identifierar synkroniseringsomfånget för den här installationen.,PLT Mobile Installation,needs_review
+The server rejects sync for a revoked installation.,Servern avvisar synkronisering för en spärrad installation.,PLT Mobile Installation,needs_review
+Last user activity time,Tidpunkt för senaste användaraktivitet,PLT Mobile Installation,needs_review
+Mobile sync,Mobilsynkronisering,OpenAPI mobile.info.title,needs_review
+"The phone sends pending operations and receives changes when connectivity returns.
+Request bodies may be at most 256 KiB. Larger requests return 413.
+The server accepts up to 60 requests per account per minute. Further requests return 429.
+The server applies a one-hour idle limit per installation.
+On 401 reauthentication_required, pause sync and ask the user to sign in again.
+For mobile, use interactive Keycloak sign-in to obtain a newer auth_time, even when sid is unchanged.
+For PWA, sign in again to obtain a new browser session.
+Register the same installation again, then resume sync with its existing cursor and operation IDs.
+This version starts with an empty allowlist. The server does not accept files.
+","Telefonen skickar väntande operationer och tar emot ändringar när anslutningen är tillbaka.
+Begärandekroppar får vara högst 256 KiB. Större begäranden returnerar 413.
+Servern accepterar upp till 60 begäranden per konto och minut. Ytterligare begäranden returnerar 429.
+Servern tillämpar en inaktivitetsgräns på en timme per installation.
+Vid 401 reauthentication_required ska du pausa synkroniseringen och be användaren logga in igen.
+För mobil använder du interaktiv Keycloak-inloggning för att få ett nyare auth_time, även när sid är oförändrat.
+För PWA loggar du in igen för att få en ny webbläsarsession.
+Registrera samma installation igen och återuppta sedan synkroniseringen med dess befintliga markör och operations-ID:n.
+Den här versionen startar med en tom tillåtelselista. Servern accepterar inga filer.
+",OpenAPI mobile.info.description,needs_review
+Register a mobile installation,Registrera en mobilinstallation,OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.summary,needs_review
+"Binds the installation to a verified Keycloak session.
+The verified auth_time starts the idle clock. A newer auth_time resets it even when sid is unchanged.
+Registering a new installation with an old auth_time does not restart the clock.
+After reauthentication, older tokens for that session cannot resume sync.
+A revoked installation cannot be reactivated. An active installation can be rebound to a new verified Keycloak session.
+","Binder installationen till en verifierad Keycloak-session.
+Det verifierade auth_time startar inaktivitetsklockan. Ett nyare auth_time återställer den även när sid är oförändrat.
+Att registrera en ny installation med ett gammalt auth_time startar inte om klockan.
+Efter ny autentisering kan äldre token för den sessionen inte återuppta synkroniseringen.
+En spärrad installation kan inte återaktiveras. En aktiv installation kan bindas om till en ny verifierad Keycloak-session.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description,needs_review
+Revoke a mobile installation,Spärra en mobilinstallation,OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.summary,needs_review
+"Revokes one installation or all active installations for the account.
+The returned count reflects local revocations. The server then requests session closure.
+Revoking other installations requires a registered and recently active calling installation.
+This also applies to revoking all installations. Self-revocation is available after the idle limit.
+","Spärrar en installation eller alla aktiva installationer för kontot.
+Det returnerade antalet speglar lokala spärrar. Servern begär sedan att sessionen stängs.
+Att spärra andra installationer kräver en registrerad och nyligen aktiv anropande installation.
+Detta gäller även när alla installationer spärras. Självspärr är tillgänglig efter inaktivitetsgränsen.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description,needs_review
+Record the user's last activity time,Registrera användarens senaste aktivitetstid,OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.summary,needs_review
+"The client calls this endpoint only when the user acts.
+The server records its own time. Background sync does not change it.
+","Klienten anropar den här slutpunkten bara när användaren agerar.
+Servern registrerar sin egen tid. Bakgrundssynkronisering ändrar den inte.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.description,needs_review
+The server returns the last activity time in Unix seconds.,Servern returnerar senaste aktivitetstid i Unix-sekunder.,OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.responses.200.description,needs_review
+Push mobile changes to the server,Skicka mobila ändringar till servern,OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.summary,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+After a change of sid, register the installation first. Until then, this endpoint responds with 403 installation_unavailable.
+","Bearbetar upp till 20 operationer i ordning. Om någon operation misslyckas återställer servern hela batchen.
+För en operation med samma ID och innehåll returnerar servern det ursprungliga bekräftade resultatet.
+Efter en ändring av sid måste du registrera installationen först. Tills dess svarar den här slutpunkten med 403 installation_unavailable.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
+The operation content changed or the record version is stale.,Operationens innehåll ändrades eller postversionen är föråldrad.,OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.responses.409.description,needs_review
+Pull records to the phone,Hämta poster till telefonen,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.summary,needs_review
+"Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.
+After a change of sid, register the installation first. Until then, this endpoint responds with 403 installation_unavailable.
+","Startar den första kopian när ingen markör anges. Senare anrop använder markören som servern returnerar.
+Efter en ändring av sid måste du registrera installationen först. Tills dess svarar den här slutpunkten med 403 installation_unavailable.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
+The cursor is invalid or has expired. Request a full copy.,Markören är ogiltig eller har gått ut. Begär en fullständig kopia.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.responses.410.description,needs_review
+Clean up expired sync records,Rensa utgångna synkroniseringsposter,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.summary,needs_review
+Revoke all mobile installations for a user,Spärra alla mobilinstallationer för en användare,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.summary,needs_review
+"The identity service revokes all mobile installations for the user.
+The server removes notification bindings. Repeating the request returns the same status and count.
+The server finds the user by issuer and subject.
+","Identitetstjänsten spärrar alla mobilinstallationer för användaren.
+Servern tar bort notifieringskopplingar. Om begäran upprepas returneras samma status och antal.
+Servern hittar användaren via utfärdare och subjekt.
+",OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.description,needs_review
+The number of revoked installations for the user.,Antalet spärrade installationer för användaren.,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.responses.200.description,needs_review
+The identity link was not found. The exc_type field is IdentityNotFound.,Identitetslänken hittades inte. Fältet exc_type är IdentityNotFound.,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.responses.404.description,needs_review
+Register a mobile installation,Registrera en mobilinstallation,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.summary,needs_review
+"Registers the mobile installation using a same-origin Frappe session.
+An active installation can be reused after signing in again. A revoked installation cannot be reactivated.
+","Registrerar mobilinstallationen med en Frappe-session från samma ursprung.
+En aktiv installation kan återanvändas efter ny inloggning. En spärrad installation kan inte återaktiveras.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description,needs_review
+Revoke a mobile installation,Spärra en mobilinstallation,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.summary,needs_review
+"Revoking an installation does not end the Frappe browser session.
+Revokes one installation or all active installations for the account.
+The count reflects local revocations. The browser session stays open.
+Registering a new installation after revocation requires a new cookie session.
+","Att spärra en installation avslutar inte Frappe-webbläsarsessionen.
+Spärrar en installation eller alla aktiva installationer för kontot.
+Antalet speglar lokala spärrar. Webbläsarsessionen förblir öppen.
+Att registrera en ny installation efter spärr kräver en ny cookiesession.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description,needs_review
+Record the user's last activity time,Registrera användarens senaste aktivitetstid,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.summary,needs_review
+"The client calls this endpoint only when the user acts.
+The server records its own time. Background sync does not change it.
+","Klienten anropar den här slutpunkten bara när användaren agerar.
+Servern registrerar sin egen tid. Bakgrundssynkronisering ändrar den inte.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.description,needs_review
+The server returns the last activity time in Unix seconds.,Servern returnerar senaste aktivitetstid i Unix-sekunder.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.responses.200.description,needs_review
+Push mobile changes to the server,Skicka mobila ändringar till servern,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.summary,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+","Bearbetar upp till 20 operationer i ordning. Om någon operation misslyckas återställer servern hela batchen.
+För en operation med samma ID och innehåll returnerar servern det ursprungliga bekräftade resultatet.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.description,needs_review
+The operation content changed or the record version is stale.,Operationens innehåll ändrades eller postversionen är föråldrad.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.responses.409.description,needs_review
+Pull records to the phone,Hämta poster till telefonen,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.summary,needs_review
+Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,Startar den första kopian när ingen markör anges. Senare anrop använder markören som servern returnerar.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.description,needs_review
+The cursor is invalid or has expired. Request a full copy.,Markören är ogiltig eller har gått ut. Begär en fullständig kopia.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.responses.410.description,needs_review
+Service token verified by the identity hook with azp set to identity-sync.,Tjänsttoken som verifierats av identitetskroken med azp satt till identity-sync.,OpenAPI mobile.components.securitySchemes.identitySyncBearer.description,needs_review
+The PWA and tenant site are served from the same origin.,PWA:n och klientwebbplatsen levereras från samma ursprung.,OpenAPI mobile.components.parameters.PwaOrigin.description,needs_review
+"Server time at the start of the request, expressed in Unix seconds.","Servertid vid begärans start, uttryckt i Unix-sekunder.",OpenAPI mobile.components.schemas.ServerTime.description,needs_review
+Record version required for updates and deletions.,Postversion som krävs för uppdateringar och borttagningar.,OpenAPI mobile.components.schemas.Operation.properties.version.description,needs_review
+Fields allowed by the command.,Fält som kommandot tillåter.,OpenAPI mobile.components.schemas.Operation.properties.fields.description,needs_review
+Error code returned by the mobile endpoint.,Felkod som mobilslutpunkten returnerar.,OpenAPI mobile.components.schemas.Error.properties.code.description,needs_review
+Error type returned if Frappe rejects the request before it reaches the endpoint.,Feltyp som returneras om Frappe avvisar begäran innan den når slutpunkten.,OpenAPI mobile.components.schemas.Error.properties.exc_type.description,needs_review
+Current record visible to the user.,Aktuell post som är synlig för användaren.,OpenAPI mobile.components.schemas.Error.properties.current.description,needs_review
+The request completed.,Begäran slutfördes.,OpenAPI mobile.components.responses.DeviceSuccess.description,needs_review
+The request completed.,Begäran slutfördes.,OpenAPI mobile.components.responses.RevokedSuccess.description,needs_review
+The request completed.,Begäran slutfördes.,OpenAPI mobile.components.responses.AppliedOperationsSuccess.description,needs_review
+The request completed.,Begäran slutfördes.,OpenAPI mobile.components.responses.CleanupResultSuccess.description,needs_review
+A page of records and the cursor for the next request.,En sida med poster och markören för nästa begäran.,OpenAPI mobile.components.responses.Page.description,needs_review
+The request was rejected.,Begäran avvisades.,OpenAPI mobile.components.responses.Error.description,needs_review
+The request rate limit was exceeded.,Begärandegränsen överskreds.,OpenAPI mobile.components.responses.Throttled.description,needs_review
+The server could not complete the operation.,Servern kunde inte slutföra operationen.,OpenAPI mobile.components.responses.Unavailable.description,needs_review
+Seconds to wait before trying again.,Sekunder att vänta innan du försöker igen.,OpenAPI mobile.components.responses.Unavailable.headers.Retry-After.description,needs_review
+Stores the original operation result for retries.,Lagrar det ursprungliga operationsresultatet för omförsök.,PLT Mobile Operation,needs_review
+"The server derives the key from the site, account, and operation ID.","Servern härleder nyckeln från webbplats, konto och operations-ID.",PLT Mobile Operation,needs_review
+The server uses this digest to compare the contents of a repeated request.,Servern använder den här sammanfattningen för att jämföra innehållet i en upprepad begäran.,PLT Mobile Operation,needs_review
+The server stores the original request result in this field.,Servern lagrar den ursprungliga begärans resultat i det här fältet.,PLT Mobile Operation,needs_review
+Tracks the sync sequence for the site.,Spårar synkroniseringssekvensen för webbplatsen.,PLT Mobile Sequence,needs_review
+The site's only counter record uses this key.,Webbplatsens enda räknarpost använder den här nyckeln.,PLT Mobile Sequence,needs_review
+The server assigns each new change a sequence number higher than this value.,Servern ger varje ny ändring ett sekvensnummer som är högre än det här värdet.,PLT Mobile Sequence,needs_review
+The server rejects requests with a cursor below this sequence number.,Servern avvisar begäranden med en markör under det här sekvensnumret.,PLT Mobile Sequence,needs_review
+Session binding time,Sessionsbindningstid,PLT Mobile Installation,needs_review
+List your mobile installations,Lista dina mobilinstallationer,Mobile sync API,needs_review
+Revoke one of your mobile installations,Spärra en av dina mobilinstallationer,Mobile sync API,needs_review
+A page of installations for the authenticated account.,En sida med installationer för det autentiserade kontot.,Mobile sync API,needs_review
+Unix time of the last reported interactive action for this installation.,Unix-tid för den senast rapporterade interaktiva åtgärden för den här installationen.,PLT Mobile Installation,needs_review
+Unix time when the server last scheduled remote session closure.,Unix-tid då servern senast schemalade fjärrstängning av sessionen.,PLT Mobile Revoked Session,needs_review
+Unix time used as the idle baseline for the current authenticated session.,Unix-tid som används som inaktivitetsgrund för den aktuella autentiserade sessionen.,PLT Mobile Installation,needs_review
+"Lists installations for the signed-in account, ordered by installation ID.","Listar installationer för det inloggade kontot, ordnade efter installations-ID.",Mobile sync API,needs_review
+"Revokes one owned installation. The Frappe browser session stays open.
+A browser with a valid session can register a replacement installation.
+","Spärrar en ägd installation. Frappe-webbläsarsessionen förblir öppen.
+En webbläsare med giltig session kan registrera en ersättande installation.
+",Mobile sync API,needs_review
+Keycloak user ID,Keycloak-användar-ID,PLT Mobile Installation,needs_review
+The Keycloak user identifier bound to this session.,Keycloak-användaridentifieraren som är bunden till den här sessionen.,PLT Mobile Installation,needs_review
+PLT Mobile Change,PLT mobiländring,PLT Mobile Change,needs_review
+PLT Mobile Delivery,PLT mobilleverans,PLT Mobile Delivery,needs_review
+PLT Mobile Installation,PLT mobilinstallation,PLT Mobile Installation,needs_review
+PLT Mobile Operation,PLT mobiloperation,PLT Mobile Operation,needs_review
+PLT Mobile Sequence,PLT mobilsekvens,PLT Mobile Sequence,needs_review
+upsert,upsert,PLT Mobile Change,needs_review
+remove,remove,PLT Mobile Change,needs_review
+You are not permitted to call this method.,Du har inte behörighet att anropa den här metoden.,shell.request,needs_review
+Sign in with {0},Logga in med {0},platform_core.identity,needs_review
+Redirect target must be a relative path on this site.,Omdirigeringsmålet måste vara en relativ sökväg på den här webbplatsen.,platform_core.identity,needs_review
+Keycloak settings are missing: {0},Keycloak-inställningar saknas: {0},platform_core.identity,needs_review
+The identity provider did not send a subject.,Identitetsleverantören skickade inget subjekt.,platform_core.identity,needs_review
+This identity is linked to a different user.,Den här identiteten är länkad till en annan användare.,platform_core.identity,needs_review
+This user is already linked to a different identity.,Den här användaren är redan länkad till en annan identitet.,platform_core.identity,needs_review
+The e-mail address is not verified by the identity provider.,E-postadressen är inte verifierad av identitetsleverantören.,platform_core.identity,needs_review
+Back-channel logout must not carry a session cookie.,Back-channel-utloggning får inte innehålla en sessionscookie.,platform_core.identity,needs_review
+Logout token is missing.,Utloggningstoken saknas.,platform_core.identity,needs_review
+Logout token rejected: {0},Utloggningstoken avvisades: {0},platform_core.identity,needs_review
+Identity provider keys are not available.,Identitetsleverantörens nycklar är inte tillgängliga.,platform_core.identity,needs_review
+Issuer and subject are required.,Utfärdare och subjekt krävs.,platform_core.identity,needs_review
+Service requests must not carry a cmd field.,Tjänstbegäranden får inte innehålla ett cmd-fält.,platform_core.identity,needs_review
+Service requests must not carry a session cookie.,Tjänstbegäranden får inte innehålla en sessionscookie.,platform_core.identity,needs_review
+Service token rejected: {0},Tjänsttoken avvisades: {0},platform_core.identity,needs_review
+This endpoint accepts only the {0} service token.,Den här slutpunkten accepterar bara tjänsttoken för {0}.,platform_core.identity,needs_review
+E-mail differs from the linked user. Use change_email.,E-postadressen skiljer sig från den länkade användarens. Använd change_email.,platform_core.identity,needs_review
+The first link requires a verified e-mail address.,Den första länken kräver en verifierad e-postadress.,platform_core.identity,needs_review
+This e-mail is already linked to a different identity.,Den här e-postadressen är redan länkad till en annan identitet.,platform_core.identity,needs_review
+No user is linked to this identity.,Ingen användare är länkad till den här identiteten.,platform_core.identity,needs_review
+The new e-mail address belongs to another user.,Den nya e-postadressen tillhör en annan användare.,platform_core.identity,needs_review
+Issuer is not the configured identity provider.,Utfärdaren är inte den konfigurerade identitetsleverantören.,platform_core.identity,needs_review
+Field {0} is required.,Fältet {0} krävs.,platform_core.identity,needs_review
+E-mail address is not valid.,E-postadressen är inte giltig.,platform_core.identity,needs_review
+Field {0} must be true or false.,Fältet {0} måste vara sant eller falskt.,platform_core.identity,needs_review
+Field {0} must be a list of role profile names.,Fältet {0} måste vara en lista med rollprofilnamn.,platform_core.identity,needs_review
+Role profile {0} does not exist.,Rollprofilen {0} finns inte.,platform_core.identity,needs_review
+Role profile grants desk access: {0},Rollprofilen ger skrivbordsåtkomst: {0},platform_core.identity,needs_review
+Password sign-in is disabled. Sign in with the identity provider.,Lösenordsinloggning är inaktiverad. Logga in med identitetsleverantören.,platform_core.identity,needs_review
+This page is not available. Use the application.,Den här sidan är inte tillgänglig. Använd applikationen.,platform_core.identity,needs_review
+Sign in with the identity provider is not configured.,Inloggning med identitetsleverantören är inte konfigurerad.,platform_core.identity,needs_review
+The identity provider refused or cancelled the sign-in.,Identitetsleverantören nekade eller avbröt inloggningen.,platform_core.identity,needs_review
+The sign-in response is incomplete.,Inloggningssvaret är ofullständigt.,platform_core.identity,needs_review
+"This sign-in attempt is unknown, expired or already used. Please try again.","Det här inloggningsförsöket är okänt, har gått ut eller har redan använts. Försök igen.",platform_core.identity,needs_review
+The sign-in cookie is missing. Please start again in this browser.,Inloggningscookien saknas. Börja om i den här webbläsaren.,platform_core.identity,needs_review
+This sign-in was started in a different browser.,Den här inloggningen startades i en annan webbläsare.,platform_core.identity,needs_review
+The identity provider could not be reached.,Det gick inte att nå identitetsleverantören.,platform_core.identity,needs_review
+The identity provider did not return an identity token.,Identitetsleverantören returnerade ingen identitetstoken.,platform_core.identity,needs_review
+The identity token is not valid ({0}).,Identitetstoken är inte giltig ({0}).,platform_core.identity,needs_review
+The identity provider keys are not available.,Identitetsleverantörens nycklar är inte tillgängliga.,platform_core.identity,needs_review
+There is no account for this e-mail address. Sign-up is closed.,Det finns inget konto för den här e-postadressen. Registreringen är stängd.,platform_core.identity,needs_review
+You cannot access the panel with this account.,Du kan inte komma åt panelen med det här kontot.,platform_core.identity,needs_review
+Sign in with your panel account. Sign-up is closed.,Logga in med ditt panelkonto. Registreringen är stängd.,platform_core.identity,needs_review
+Sign in with another account,Logga in med ett annat konto,platform_core.identity,needs_review
+This user is disabled.,Den här användaren är inaktiverad.,platform_core.identity,needs_review
+Sign-in failed,Inloggningen misslyckades,platform_core.identity,needs_review
+You hit the rate limit because of too many requests. Please try after sometime.,Du har nått gränsen eftersom du gjort för många begäranden. Försök igen om en stund.,platform_core.identity,needs_review
+Required sign-in arguments are missing.,Nödvändiga inloggningsargument saknas.,platform_core.identity,needs_review
+Local sign-in is disabled. Sign in with the identity provider.,Lokal inloggning är inaktiverad. Logga in med identitetsleverantören.,platform_core.identity,needs_review
+This e-mail belongs to a desk user and cannot be provisioned.,Den här e-postadressen tillhör en skrivbordsanvändare och kan inte etableras.,platform_core.identity,needs_review
+Field {0} is longer than {1} characters.,Fältet {0} är längre än {1} tecken.,platform_core.identity,needs_review
+Field {0} must be text.,Fältet {0} måste vara text.,platform_core.identity,needs_review
+This account cannot be anonymized.,Det här kontot kan inte anonymiseras.,platform_core.identity,needs_review
+Remove required field {0} from clear_fields.,Ta bort det obligatoriska fältet {0} från clear_fields.,platform_core.identity,needs_review
+Remove required field {0} from the account deletion scope.,Ta bort det obligatoriska fältet {0} från kontoraderingens omfång.,platform_core.identity,needs_review
+Repair Version record {0} before account deletion.,Reparera Version-posten {0} innan kontot raderas.,platform_core.identity,needs_review
+Mobile token rejected: {0},Mobiltoken avvisades: {0},platform_core.identity,needs_review
+Request body is too large.,Begärandekroppen är för stor.,platform_core.identity,needs_review
+The identity provider did not confirm a fresh sign-in.,Identitetsleverantören bekräftade inte en ny inloggning.,platform_core.identity,needs_review
+Sign in,Logga in,platform_core.identity,needs_review
+Use your {0} account to continue.,Använd ditt {0}-konto för att fortsätta.,platform_core.identity,needs_review
+Sign in with password,Logga in med lösenord,platform_core.identity,needs_review
+E-mail,E-post,platform_core.identity,needs_review
+Password,Lösenord,platform_core.identity,needs_review
+Sign-in failed. Check your e-mail and password.,Inloggningen misslyckades. Kontrollera e-postadress och lösenord.,platform_core.identity,needs_review
+The server could not be reached. Try again.,Det gick inte att nå servern. Försök igen.,platform_core.identity,needs_review
+PLT Identity Link,PLT identitetslänk,,needs_review
+Issuer,Utfärdare,PLT Identity Link,needs_review
+Subject,Subjekt,PLT Identity Link,needs_review
+Links one identity at the identity provider (issuer and subject) to one Frappe user. The pair is the permanent key of the user. The e-mail address is only contact data and may change.,Länkar en identitet hos identitetsleverantören (utfärdare och subjekt) till en Frappe-användare. Paret är användarens permanenta nyckel. E-postadressen är bara kontaktuppgift och kan ändras.,PLT Identity Link,needs_review
+"Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.","Identitetsleverantörens adress så som den står i tokenens iss-anspråk, till exempel https://idp.example.test/realms/platform. Tillsammans med Subjekt är den unik.",PLT Identity Link,needs_review
+Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,Stabil användaridentifierare hos identitetsleverantören (sub-anspråket). Tillsammans med Utfärdare är den unik. Den ändras aldrig när e-postadressen ändras.,PLT Identity Link,needs_review
+The Frappe user this identity signs in as. One user has at most one link.,Frappe-användaren som den här identiteten loggar in som. En användare har högst en länk.,PLT Identity Link,needs_review
+Last Token Issued At,Senast utfärdad token,PLT Identity Link,needs_review
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Utfärdandetid (iat, Unix-sekunder) för den senaste verifierade ID-token som tillämpats på den här länken. En inloggning med en äldre token nekas, så den kan inte återställa en roll som en nyare token tagit bort.",PLT Identity Link,needs_review
+The deletion key is not configured: {0},Raderingsnyckeln är inte konfigurerad: {0},platform_core.identity,needs_review
+This identity was deleted and cannot be used again.,Den här identiteten har raderats och kan inte användas igen.,platform_core.identity,needs_review
+PLT Identity Deletion,PLT identitetsradering,,needs_review
+Identity Hash,Identitetshash,PLT Identity Deletion,needs_review
+State,Tillstånd,PLT Identity Deletion,needs_review
+User,Användare,PLT Identity Deletion,needs_review
+Deleted At,Raderad den,PLT Identity Deletion,needs_review
+Shared Titles,Delade titlar,PLT Identity Deletion,needs_review
+Disabled,Inaktiverad,PLT Identity Deletion,needs_review
+Anonymized,Anonymiserad,PLT Identity Deletion,needs_review
+"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Registrerar att en identitet har raderats (projektpost O-27). Den behåller ingen rå identitet, bara HMAC-SHA256-sammanfattningen av paret utfärdare och subjekt. Etablering, aktivering och e-poständringar kontrollerar den här posten först, så en raderad identitet kan inte komma tillbaka.",PLT Identity Deletion,needs_review
+"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","HMAC-SHA256-sammanfattning av paret utfärdare och subjekt, som 64 hexadecimala tecken. Webbplatsen tillhandahåller HMAC-nyckeln för radering. Det råa paret lagras inte.",PLT Identity Deletion,needs_review
+"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Inaktiverad: steg 1 stängde kontot, dess sessioner och API-nycklar. Anonymiserad: steg 2 tog bort personuppgifterna.",PLT Identity Deletion,needs_review
+Current name of the Frappe user. It is the anonymous name after step 2.,Frappe-användarens nuvarande namn. Efter steg 2 är det det anonyma namnet.,PLT Identity Deletion,needs_review
+When step 1 recorded the deletion.,När steg 1 registrerade raderingen.,PLT Identity Deletion,needs_review
+"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","HMAC-SHA256-sammanfattningar av titlar som den raderade personen delade med en annan post, en per rad. Själva titeln lagras inte. En senare radering av den andra posten behandlar fortfarande dessa titlar som delade (AJA-6071).",PLT Identity Deletion,needs_review
+Unknown field: {0},Okänt fält: {0},platform_core.identity,needs_review
+The identity endpoint failed.,Identitetsslutpunkten misslyckades.,platform_core.identity,needs_review
+The requested method could not be resolved.,Den begärda metoden kunde inte lösas.,shell.request,needs_review
+PLT Access Rule,PLT åtkomstregel,PLT Access Rule,needs_review
+A rule that narrows which records of a document type a role may read or change. Role permissions grant access; Access Rules only narrow it.,"En regel som begränsar vilka poster av en dokumenttyp en roll får läsa eller ändra. Rollbehörigheter ger åtkomst, åtkomstregler begränsar den bara.",PLT Access Rule,needs_review
+Title,Titel,PLT Access Rule,needs_review
+Is Active,Är aktiv,PLT Access Rule,needs_review
+Document Type,Dokumenttyp,PLT Access Rule,needs_review
+Role,Roll,PLT Access Rule,needs_review
+Scope,Omfång,PLT Access Rule,needs_review
+Allow Read,Tillåt läsning,PLT Access Rule,needs_review
+Allow Write,Tillåt skrivning,PLT Access Rule,needs_review
+Allow Submit,Tillåt godkännande,PLT Access Rule,needs_review
+Allow Cancel,Tillåt avbrytande,PLT Access Rule,needs_review
+Conditions,Villkor,PLT Access Rule,needs_review
+Filters,Filter,PLT Access Rule,needs_review
+Description,Beskrivning,PLT Access Rule,needs_review
+Short name of the rule. Shown when a permission is explained.,Regelns korta namn. Visas när en behörighet förklaras.,PLT Access Rule,needs_review
+Only active rules are applied. An inactive rule does not govern its document type.,Bara aktiva regler tillämpas. En inaktiv regel styr inte sin dokumenttyp.,PLT Access Rule,needs_review
+"Document type whose records this rule narrows. Child tables, single and virtual document types and the document types of the permission system are not accepted.","Dokumenttyp vars poster den här regeln begränsar. Underordnade tabeller, enskilda och virtuella dokumenttyper samt behörighetssystemets dokumenttyper accepteras inte.",PLT Access Rule,needs_review
+"Which records the rule selects relative to the user: own (the user's records), team (the user and everyone reporting to them through Employee.reports_to), department (the user's department and its sub-departments), company (the user's company) or all (every record).","Vilka poster regeln väljer i förhållande till användaren: own (användarens poster), team (användaren och alla som rapporterar till hen via Employee.reports_to), department (användarens avdelning och dess underavdelningar), company (användarens företag) eller all (alla poster).",PLT Access Rule,needs_review
+"Field of the document type that ties a record to a user, employee, department or company, for example employee or owner. Required unless the scope is all. Use name when the record itself is the employee, department or company.","Fält i dokumenttypen som knyter en post till en användare, anställd, avdelning eller ett företag, till exempel employee eller owner. Krävs om inte omfånget är all. Använd name när posten själv är den anställda, avdelningen eller företaget.",PLT Access Rule,needs_review
+Order in which rules are listed when a permission is explained. Lower numbers come first. It never changes the decision.,Ordning i vilken regler listas när en behörighet förklaras. Lägre nummer kommer först. Den ändrar aldrig beslutet.,PLT Access Rule,needs_review
+"The rule covers reading, listing, printing, emailing, exporting, reporting and sharing.","Regeln gäller läsning, listning, utskrift, e-postutskick, export, rapportering och delning.",PLT Access Rule,needs_review
+The rule covers changing a saved record.,Regeln gäller ändring av en sparad post.,PLT Access Rule,needs_review
+The rule covers creating and amending a record. The new values must satisfy the rule.,Regeln gäller skapande och ändring av en post. De nya värdena måste uppfylla regeln.,PLT Access Rule,needs_review
+The rule covers deleting a record.,Regeln gäller radering av en post.,PLT Access Rule,needs_review
+The rule covers submitting a record.,Regeln gäller godkännande av en post.,PLT Access Rule,needs_review
+The rule covers cancelling a submitted record.,Regeln gäller avbrytande av en godkänd post.,PLT Access Rule,needs_review
+"Extra conditions as a JSON list of [field, operator, value] rows. All rows must hold. Operators: =, !=, in, not in. A value may be a constant or one of $user, $user.employee, $user.department, $user.company.","Extra villkor som en JSON-lista med rader av [fält, operator, värde]. Alla rader måste gälla. Operatorer: =, !=, in, not in. Ett värde kan vara en konstant eller något av $user, $user.employee, $user.department, $user.company.",PLT Access Rule,needs_review
+Why this rule exists. Free text for administrators and assistants.,Varför regeln finns. Fri text för administratörer och assistenter.,PLT Access Rule,needs_review
+PLT Access Rule,PLT åtkomstregel,,needs_review
+"Access Rules cannot govern child tables, single or virtual document types.",Åtkomstregler kan inte styra underordnade tabeller eller enskilda eller virtuella dokumenttyper.,,needs_review
+Access Rules cannot govern {0}.,Åtkomstregler kan inte styra {0}.,,needs_review
+"Child tables, single and virtual document types are not supported.",Underordnade tabeller samt enskilda och virtuella dokumenttyper stöds inte.,,needs_review
+Document type {0} not found.,Dokumenttypen {0} hittades inte.,,needs_review
+"Each filter must be a [field, operator, value] row.","Varje filter måste vara en rad med [fält, operator, värde].",,needs_review
+Field levels of {0} cannot be changed here.,Fältnivåer för {0} kan inte ändras här.,,needs_review
+Filter field {0} is not a column of {1}.,Filterfältet {0} är inte en kolumn i {1}.,,needs_review
+Filter operator must be one of: {0},Filteroperatorn måste vara en av: {0},,needs_review
+Filter values must be finite numbers.,Filtervärden måste vara ändliga tal.,,needs_review
+Filter values must be text or numbers.,Filtervärden måste vara text eller tal.,,needs_review
+"Filters must be a list of [field, operator, value] rows.","Filter måste vara en lista med rader av [fält, operator, värde].",,needs_review
+Filters must be valid JSON.,Filter måste vara giltig JSON.,,needs_review
+Match Field is required unless the scope is all.,Matchningsfält krävs om inte omfånget är all.,,needs_review
+Match Field {0} must point to one of: {1},Matchningsfältet {0} måste peka på något av: {1},,needs_review
+No permission to change field levels.,Ingen behörighet att ändra fältnivåer.,,needs_review
+No permission to change role permissions.,Ingen behörighet att ändra rollbehörigheter.,,needs_review
+No permission to create Access Rules.,Ingen behörighet att skapa åtkomstregler.,,needs_review
+No permission to read Access Rules.,Ingen behörighet att läsa åtkomstregler.,,needs_review
+No permission to read {0}.,Ingen behörighet att läsa {0}.,,needs_review
+Only a System Manager can explain another user's permission.,Bara en systemansvarig kan förklara en annan användares behörighet.,,needs_review
+Operator {0} needs a non-empty list of values.,Operatorn {0} kräver en icke-tom lista med värden.,,needs_review
+Permission level must be between 0 and {0}.,Behörighetsnivån måste vara mellan 0 och {0}.,,needs_review
+Permission level must be between 1 and {0}.,Behörighetsnivån måste vara mellan 1 och {0}.,,needs_review
+Prepared Report is switched off for {0}: the report reads data governed by Access Rules.,Förberedd rapport är avstängd för {0}: rapporten läser data som styrs av åtkomstregler.,,needs_review
+Report {0} cannot apply the field levels of {1}.,Rapporten {0} kan inte tillämpa fältnivåerna för {1}.,,needs_review
+Role {0} not found.,Rollen {0} hittades inte.,,needs_review
+Roles without an active Access Rule have no access to {0}: {1},Roller utan en aktiv åtkomstregel har ingen åtkomst till {0}: {1},,needs_review
+Scope must be one of: {0},Omfånget måste vara ett av: {0},,needs_review
+"Search function {0} is not allowed on {1}, which is governed by Access Rules.","Sökfunktionen {0} är inte tillåten på {1}, som styrs av åtkomstregler.",,needs_review
+Select at least one operation for the rule.,Välj minst en operation för regeln.,,needs_review
+The proposal does not change the rule.,Förslaget ändrar inte regeln.,,needs_review
+This file belongs to a prepared report that is switched off.,Den här filen tillhör en förberedd rapport som är avstängd.,,needs_review
+Unknown field: {0},Okänt fält: {0},platform_core.access,needs_review
+Unknown variable {0}. Allowed: {1},Okänd variabel {0}. Tillåtna: {1},,needs_review
+User {0} not found.,Användaren {0} hittades inte.,,needs_review
+Variables can only be used with = and !=.,Variabler kan bara användas med = och !=.,,needs_review
+Write access needs read access.,Skrivåtkomst kräver läsåtkomst.,,needs_review
+ptype must be one of: {0},ptype måste vara en av: {0},,needs_review
+{0} is not a field of {1}.,{0} är inte ett fält i {1}.,,needs_review
+{0} {1} not found.,{0} {1} hittades inte.,,needs_review
+List the Access Rules that narrow which records each role may use.,Lista åtkomstreglerna som begränsar vilka poster varje roll får använda.,,needs_review
+Explain why a user may or may not read or change one record. Details about rules are returned to administrators only.,Förklara varför en användare får eller inte får läsa eller ändra en post. Regeldetaljer returneras bara till administratörer.,,needs_review
+Propose a new Access Rule from structured fields. The first rule on a document type removes access for every role without a rule. This only opens a proposal. A human must approve it before anything changes.,Föreslå en ny åtkomstregel utifrån strukturerade fält. Den första regeln för en dokumenttyp tar bort åtkomsten för varje roll utan regel. Detta öppnar bara ett förslag. En människa måste godkänna det innan något ändras.,,needs_review
+"Propose a change to a saved Access Rule, including switching it off. Narrowing a rule removes access. This only opens a proposal. A human must approve it before anything changes.","Föreslå en ändring av en sparad åtkomstregel, inklusive att stänga av den. Att begränsa en regel tar bort åtkomst. Detta öppnar bara ett förslag. En människa måste godkänna det innan något ändras.",,needs_review
+Report {0} reads data with its own code. Only a System Manager may run it while Access Rules exist.,Rapporten {0} läser data med egen kod. Bara en systemansvarig får köra den medan åtkomstregler finns.,,needs_review
+Auto Email Report is switched off for {0}: the report reads data governed by Access Rules.,Automatisk e-postrapport är avstängd för {0}: rapporten läser data som styrs av åtkomstregler.,,needs_review
+Report {0} refers to a report that cannot be found.,Rapporten {0} hänvisar till en rapport som inte kan hittas.,,needs_review
+"Create an Access Rule on {0} for role {1}: scope {2}, operations {3}.","Skapa en åtkomstregel för {0} för rollen {1}: omfång {2}, operationer {3}.",,needs_review
+Roles listed in roles_without_access can no longer read this document type once the rule is active.,Roller som listas i roles_without_access kan inte längre läsa den här dokumenttypen när regeln är aktiv.,,needs_review
+Change Access Rule {0} ({1}) on {2}: {3}.,Ändra åtkomstregeln {0} ({1}) för {2}: {3}.,,needs_review
+Roles listed in roles_without_access can no longer read this document type once the change is saved.,Roller som listas i roles_without_access kan inte längre läsa den här dokumenttypen när ändringen är sparad.,,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+","Bearbetar upp till 20 operationer i ordning. Om någon operation misslyckas återställer servern hela batchen.
+För en operation med samma ID och innehåll returnerar servern det ursprungliga bekräftade resultatet.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
+Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,Startar den första kopian när ingen markör anges. Senare anrop använder markören som servern returnerar.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
+Stores the original operation result for retries.,Lagrar det ursprungliga operationsresultatet för omförsök.,Mobile Operation.description,needs_review
+"The server derives the key from the site, account, and operation ID.","Servern härleder nyckeln från webbplats, konto och operations-ID.",Mobile Operation.fields.operation_key.description,needs_review
+The server uses this digest to compare the contents of a repeated request.,Servern använder den här sammanfattningen för att jämföra innehållet i en upprepad begäran.,Mobile Operation.fields.content_digest.description,needs_review
+The server stores the original request result in this field.,Servern lagrar den ursprungliga begärans resultat i det här fältet.,Mobile Operation.fields.result.description,needs_review
+Tracks the sync sequence for the site.,Spårar synkroniseringssekvensen för webbplatsen.,Mobile Sequence.description,needs_review
+The site's only counter record uses this key.,Webbplatsens enda räknarpost använder den här nyckeln.,Mobile Sequence.fields.sequence_key.description,needs_review
+The server assigns each new change a sequence number higher than this value.,Servern ger varje ny ändring ett sekvensnummer som är högre än det här värdet.,Mobile Sequence.fields.sequence.description,needs_review
+The server rejects requests with a cursor below this sequence number.,Servern avvisar begäranden med en markör under det här sekvensnumret.,Mobile Sequence.fields.retention_floor.description,needs_review
+This action needs a human session.,Den här åtgärden kräver en mänsklig session.,platform_core.ai,needs_review
+This action cannot run inside a transaction with pending writes.,Den här åtgärden kan inte köras i en transaktion med väntande skrivningar.,platform_core.ai,needs_review
+"Send either a session cookie or an agent token, not both.","Skicka antingen en sessionscookie eller en agenttoken, inte båda.",platform_core.ai,needs_review
+AI Action Log entries cannot be deleted.,Poster i AI-åtgärdsloggen kan inte raderas.,platform_core.ai,needs_review
+AI Action Log is append-only.,AI-åtgärdsloggen är endast för tillägg.,platform_core.ai,needs_review
+Field {0} is secret.,Fältet {0} är hemligt.,platform_core.ai,needs_review
+You may not read field {0}.,Du får inte läsa fältet {0}.,platform_core.ai,needs_review
+DocType {0} does not exist.,DocType {0} finns inte.,platform_core.ai,needs_review
+Your roles do not allow tool {0}.,Dina roller tillåter inte verktyget {0}.,platform_core.ai,needs_review
+An earlier action on this target has an unknown result. A human must resolve it first.,En tidigare åtgärd på det här målet har ett okänt resultat. En människa måste lösa det först.,platform_core.ai,needs_review
+Proposal not found.,Förslaget hittades inte.,platform_core.ai,needs_review
+This proposal belongs to another user.,Det här förslaget tillhör en annan användare.,platform_core.ai,needs_review
+You may not approve this proposal.,Du får inte godkänna det här förslaget.,platform_core.ai,needs_review
+Unknown status.,Okänd status.,platform_core.ai,needs_review
+start must be between 0 and {0}.,start måste vara mellan 0 och {0}.,platform_core.ai,needs_review
+The target changed after the preview.,Målet ändrades efter förhandsvisningen.,platform_core.ai,needs_review
+Only a pending proposal can be rejected.,Bara ett väntande förslag kan avvisas.,platform_core.ai,needs_review
+outcome must be succeeded or failed.,outcome måste vara succeeded eller failed.,platform_core.ai,needs_review
+Only a proposal with an unknown result can be resolved.,Bara ett förslag med okänt resultat kan lösas.,platform_core.ai,needs_review
+The preview of tool {0} must be an object.,Förhandsvisningen av verktyget {0} måste vara ett objekt.,platform_core.ai,needs_review
+The preview of tool {0} is not valid: {1},Förhandsvisningen av verktyget {0} är inte giltig: {1},platform_core.ai,needs_review
+The preview of versioned tool {0} must return {1}.,Förhandsvisningen av det versionshanterade verktyget {0} måste returnera {1}.,platform_core.ai,needs_review
+The retention period is between {0} and {1} days.,Lagringstiden ligger mellan {0} och {1} dagar.,platform_core.ai,needs_review
+You may not create custom fields.,Du får inte skapa anpassade fält.,platform_core.ai,needs_review
+Select and Link fields need options.,Select- och Link-fält behöver alternativ.,platform_core.ai,needs_review
+insert_after names a field that does not exist.,insert_after anger ett fält som inte finns.,platform_core.ai,needs_review
+You may not change field properties.,Du får inte ändra fältegenskaper.,platform_core.ai,needs_review
+options can change only on a Select field.,options kan bara ändras på ett Select-fält.,platform_core.ai,needs_review
+This role has more than one rule at this level. Change it in the permission manager.,Den här rollen har fler än en regel på den här nivån. Ändra den i behörighetshanteraren.,platform_core.ai,needs_review
+permissions takes known permission types.,permissions tar kända behörighetstyper.,platform_core.ai,needs_review
+The user already has this role.,Användaren har redan den här rollen.,platform_core.ai,needs_review
+The user does not have this role.,Användaren har inte den här rollen.,platform_core.ai,needs_review
+DocType {0} is closed to AI tools.,DocType {0} är stängd för AI-verktyg.,platform_core.ai,needs_review
+Field {0} already exists.,Fältet {0} finns redan.,platform_core.ai,needs_review
+{0} takes text.,{0} tar text.,platform_core.ai,needs_review
+Permissions of DocType {0} do not change through AI.,Behörigheterna för DocType {0} ändras inte via AI.,platform_core.ai,needs_review
+Permissions of role {0} do not change through AI.,Behörigheterna för rollen {0} ändras inte via AI.,platform_core.ai,needs_review
+Unknown role: {0},Okänd roll: {0},platform_core.ai,needs_review
+Role {0} does not change through AI.,Rollen {0} ändras inte via AI.,platform_core.ai,needs_review
+Role {0} gives desk access. An end user cannot have it.,Rollen {0} ger skrivbordsåtkomst. En slutanvändare kan inte ha den.,platform_core.ai,needs_review
+{0} takes true or false.,{0} tar sant eller falskt.,platform_core.ai,needs_review
+{0} takes a number from 0 to 9.,{0} tar ett tal från 0 till 9.,platform_core.ai,needs_review
+You have no permission on DocType {0}.,Du har ingen behörighet för DocType {0}.,platform_core.ai,needs_review
+Read child rows through their parent document.,Läs underordnade rader via deras överordnade dokument.,platform_core.ai,needs_review
+This report reads a DocType that is closed to AI tools.,Den här rapporten läser en DocType som är stängd för AI-verktyg.,platform_core.ai,needs_review
+Reports are closed until the access engine's report gate is installed.,Rapporter är stängda tills åtkomstmotorns rapportspärr har installerats.,platform_core.ai,needs_review
+"A filter is a value or an [operator, value] pair.","Ett filter är ett värde eller ett par av [operator, värde].",platform_core.ai,needs_review
+order_by takes a field name and asc or desc.,order_by tar ett fältnamn och asc eller desc.,platform_core.ai,needs_review
+You may not read DocType {0}.,Du får inte läsa DocType {0}.,platform_core.ai,needs_review
+You may not run report {0}.,Du får inte köra rapporten {0}.,platform_core.ai,needs_review
+Report {0} is prepared in the background.,Rapporten {0} förbereds i bakgrunden.,platform_core.ai,needs_review
+Change child rows through their parent document.,Ändra underordnade rader via deras överordnade dokument.,platform_core.ai,needs_review
+data must name at least one field.,data måste ange minst ett fält.,platform_core.ai,needs_review
+The document changed after the preview.,Dokumentet ändrades efter förhandsvisningen.,platform_core.ai,needs_review
+Only a draft of a submittable DocType can be submitted.,Bara ett utkast av en DocType som kan godkännas kan godkännas.,platform_core.ai,needs_review
+Only a submitted document can be cancelled.,Bara ett godkänt dokument kan avbrytas.,platform_core.ai,needs_review
+Cancel a submitted document before deleting it.,Avbryt ett godkänt dokument innan du raderar det.,platform_core.ai,needs_review
+DocType {0} is closed to AI write tools.,DocType {0} är stängd för AI-skrivverktyg.,platform_core.ai,needs_review
+DocType {0} changes only through admin tools.,DocType {0} ändras bara via adminverktyg.,platform_core.ai,needs_review
+Framework DocType {0} is closed to AI write tools.,Ramverks-DocType {0} är stängd för AI-skrivverktyg.,platform_core.ai,needs_review
+Field {0} takes a list of rows.,Fältet {0} tar en lista med rader.,platform_core.ai,needs_review
+Rows cannot carry their own tables.,Rader kan inte ha egna tabeller.,platform_core.ai,needs_review
+You may not create {0}.,Du får inte skapa {0}.,platform_core.ai,needs_review
+Field {0} cannot be set.,Fältet {0} kan inte anges.,platform_core.ai,needs_review
+Field {0} is secret. A human enters it.,Fältet {0} är hemligt. En människa anger det.,platform_core.ai,needs_review
+Field {0} holds personal data. It cannot filter or sort.,Fältet {0} innehåller personuppgifter. Det kan inte filtrera eller sortera.,platform_core.ai,needs_review
+Field {0} shows a masked value. Send the real value or leave the field out.,Fältet {0} visar ett maskerat värde. Skicka det riktiga värdet eller utelämna fältet.,platform_core.ai,needs_review
+You may not write field {0}.,Du får inte skriva fältet {0}.,platform_core.ai,needs_review
+A row name must be an existing row of this document. New rows carry no name.,Ett radnamn måste vara en befintlig rad i det här dokumentet. Nya rader har inget namn.,platform_core.ai,needs_review
+Row field {0} cannot be set.,Radfältet {0} kan inte anges.,platform_core.ai,needs_review
+You may not write row field {0}.,Du får inte skriva radfältet {0}.,platform_core.ai,needs_review
+PLT AI Action Log,PLT AI-åtgärdslogg,,needs_review
+PLT AI Action Proposal,PLT AI-åtgärdsförslag,,needs_review
+"Append-only log of every call an AI makes through the AI access layer, and of every denial. One row per step: call, preview, approval, rejection, execution. It stores a hash of the arguments, never the arguments themselves.","Logg endast för tillägg över varje anrop som en AI gör via AI-åtkomstlagret, och över varje nekande. En rad per steg: anrop, förhandsvisning, godkännande, avslag, körning. Den lagrar en hash av argumenten, aldrig själva argumenten.",PLT AI Action Log,needs_review
+User,Användare,PLT AI Action Log,needs_review
+User on whose behalf the action ran.,Användare för vars räkning åtgärden kördes.,PLT AI Action Log,needs_review
+Principal,Huvudman,PLT AI Action Log,needs_review
+"How the caller proved its identity: a human session, an agent token or MCP OAuth.","Hur anroparen visade sin identitet: en mänsklig session, en agenttoken eller MCP OAuth.",PLT AI Action Log,needs_review
+Session ID,Sessions-ID,PLT AI Action Log,needs_review
+Client Info,Klientinformation,PLT AI Action Log,needs_review
+"Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","Fast namn på MCP-klienten om lagret känner till det, annars ""other"". Klientens egen text lagras inte.",PLT AI Action Log,needs_review
+Stage,Steg,PLT AI Action Log,needs_review
+Step of the flow this row records.,Steget i flödet som den här raden registrerar.,PLT AI Action Log,needs_review
+Tool,Verktyg,PLT AI Action Log,needs_review
+Name of the tool that was called.,Namnet på verktyget som anropades.,PLT AI Action Log,needs_review
+Tool Class,Verktygsklass,PLT AI Action Log,needs_review
+Kind of the tool.,Verktygets slag.,PLT AI Action Log,needs_review
+Target DocType,Mål-DocType,PLT AI Action Log,needs_review
+DocType or report the call was aimed at.,DocType eller rapport som anropet riktades mot.,PLT AI Action Log,needs_review
+Target Name,Målnamn,PLT AI Action Log,needs_review
+Name of the document the call was aimed at.,Namnet på dokumentet som anropet riktades mot.,PLT AI Action Log,needs_review
+Arguments Hash,Argumenthash,PLT AI Action Log,needs_review
+SHA-256 of the call arguments. The arguments themselves are not stored.,SHA-256 av anropets argument. Själva argumenten lagras inte.,PLT AI Action Log,needs_review
+Decision,Beslut,PLT AI Action Log,needs_review
+"Whether the layer allowed the step, denied it, or it failed unexpectedly.","Om lagret tillät steget, nekade det eller om det misslyckades oväntat.",PLT AI Action Log,needs_review
+Deny Reason,Nekandeorsak,PLT AI Action Log,needs_review
+"Code that says why the step was denied, for example permission or expired.","Kod som anger varför steget nekades, till exempel permission eller expired.",PLT AI Action Log,needs_review
+Proposal,Förslag,PLT AI Action Log,needs_review
+Write proposal this step belongs to.,Skrivförslag som det här steget hör till.,PLT AI Action Log,needs_review
+Approval State,Godkännandetillstånd,PLT AI Action Log,needs_review
+Status of the proposal when this row was written.,Förslagets status när den här raden skrevs.,PLT AI Action Log,needs_review
+Result,Resultat,PLT AI Action Log,needs_review
+Outcome of an executed write. Unknown means the outcome could not be confirmed.,Resultatet av en utförd skrivning. Okänt betyder att resultatet inte kunde bekräftas.,PLT AI Action Log,needs_review
+Version,Version,PLT AI Action Log,needs_review
+"Version document the write produced, if any.","Versionsdokument som skrivningen skapade, om något.",PLT AI Action Log,needs_review
+IP Address,IP-adress,PLT AI Action Log,needs_review
+Network address the request came from.,Nätverksadress som begäran kom från.,PLT AI Action Log,needs_review
+Duration (ms),Varaktighet (ms),PLT AI Action Log,needs_review
+How long the step took in milliseconds.,Hur lång tid steget tog i millisekunder.,PLT AI Action Log,needs_review
+"A write that an AI asked for and that waits for a human. It holds the preview the human sees, the digest that binds the approval to that preview, and the outcome. Nothing is written to the target until the owner approves the proposal.","En skrivning som en AI har begärt och som väntar på en människa. Den innehåller förhandsvisningen som människan ser, sammanfattningen som binder godkännandet till den förhandsvisningen, och resultatet. Ingenting skrivs till målet förrän ägaren godkänner förslaget.",PLT AI Action Proposal,needs_review
+User,Användare,PLT AI Action Proposal,needs_review
+User who asked for the write. Only this user gives the first approval.,Användare som begärde skrivningen. Bara den här användaren ger det första godkännandet.,PLT AI Action Proposal,needs_review
+Principal,Huvudman,PLT AI Action Proposal,needs_review
+Identity type that opened the proposal.,Identitetstyp som öppnade förslaget.,PLT AI Action Proposal,needs_review
+Session ID,Sessions-ID,PLT AI Action Proposal,needs_review
+Tool,Verktyg,PLT AI Action Proposal,needs_review
+Name of the write tool that will run after approval.,Namnet på skrivverktyget som körs efter godkännande.,PLT AI Action Proposal,needs_review
+Tool Class,Verktygsklass,PLT AI Action Proposal,needs_review
+"Kind of the tool: write, admin or app.","Verktygets slag: write, admin eller app.",PLT AI Action Proposal,needs_review
+Target DocType,Mål-DocType,PLT AI Action Proposal,needs_review
+DocType the write is aimed at.,DocType som skrivningen riktas mot.,PLT AI Action Proposal,needs_review
+Target Name,Målnamn,PLT AI Action Proposal,needs_review
+Document the write is aimed at. Empty for a new document.,Dokument som skrivningen riktas mot. Tomt för ett nytt dokument.,PLT AI Action Proposal,needs_review
+Target Key,Målnyckel,PLT AI Action Proposal,needs_review
+Hash of the target. Blocks a blind retry on the same target.,Hash av målet. Blockerar ett blint omförsök på samma mål.,PLT AI Action Proposal,needs_review
+Target Version,Målversion,PLT AI Action Proposal,needs_review
+Version marker of the target when the preview was made.,Målets versionsmarkör när förhandsvisningen gjordes.,PLT AI Action Proposal,needs_review
+Arguments,Argument,PLT AI Action Proposal,needs_review
+Validated tool arguments as JSON. Never holds a secret field.,Validerade verktygsargument som JSON. Innehåller aldrig ett hemligt fält.,PLT AI Action Proposal,needs_review
+Preview,Förhandsvisning,PLT AI Action Proposal,needs_review
+"What the human sees before approving, as JSON.","Det människan ser före godkännande, som JSON.",PLT AI Action Proposal,needs_review
+Digest,Sammanfattning,PLT AI Action Proposal,needs_review
+SHA-256 that binds an approval to this exact preview.,SHA-256 som binder ett godkännande till exakt den här förhandsvisningen.,PLT AI Action Proposal,needs_review
+Destructive,Destruktiv,PLT AI Action Proposal,needs_review
+Set when the tool may destroy or overwrite data.,Anges när verktyget kan förstöra eller skriva över data.,PLT AI Action Proposal,needs_review
+Billable,Debiterbar,PLT AI Action Proposal,needs_review
+Set when the tool may cost money.,Anges när verktyget kan kosta pengar.,PLT AI Action Proposal,needs_review
+Risk Level,Risknivå,PLT AI Action Proposal,needs_review
+Risk level from R0 to R3. The server sets it from the tool when the proposal opens. The model cannot set it.,Risknivå från R0 till R3. Servern anger den från verktyget när förslaget öppnas. Modellen kan inte ange den.,PLT AI Action Proposal,needs_review
+Source Proposal,Källförslag,PLT AI Action Proposal,needs_review
+The applied proposal this proposal reverts. Empty on an ordinary proposal.,Det tillämpade förslaget som det här förslaget återställer. Tomt för ett vanligt förslag.,PLT AI Action Proposal,needs_review
+Revert Values,Återställningsvärden,PLT AI Action Proposal,needs_review
+Old values of the fields the applied action changed. A revert proposal is built from them.,Gamla värden för fälten som den tillämpade åtgärden ändrade. Ett återställningsförslag byggs av dem.,PLT AI Action Proposal,needs_review
+Applied Version,Tillämpad version,PLT AI Action Proposal,needs_review
+The target's version right after the applied action. A revert is refused if the target changed since.,Målets version direkt efter den tillämpade åtgärden. En återställning nekas om målet har ändrats sedan dess.,PLT AI Action Proposal,needs_review
+Expires At,Går ut,PLT AI Action Proposal,needs_review
+Moment after which the proposal can no longer be approved.,Tidpunkt efter vilken förslaget inte längre kan godkännas.,PLT AI Action Proposal,needs_review
+Status,Status,PLT AI Action Proposal,needs_review
+Where the proposal stands. An R3 proposal waits for a second approval after the owner approves it. Consumed means execution has started.,Förslagets läge. Ett R3-förslag väntar på ett andra godkännande efter att ägaren godkänt det. Förbrukat betyder att körningen har startat.,PLT AI Action Proposal,needs_review
+Result,Resultat,PLT AI Action Proposal,needs_review
+Outcome of the execution. Unknown blocks new proposals on the same target.,Körningens resultat. Okänt blockerar nya förslag på samma mål.,PLT AI Action Proposal,needs_review
+Result Document,Resultatdokument,PLT AI Action Proposal,needs_review
+Name of the document the execution touched.,Namnet på dokumentet som körningen berörde.,PLT AI Action Proposal,needs_review
+Error,Fel,PLT AI Action Proposal,needs_review
+Why the proposal was rejected or the execution failed.,Varför förslaget avvisades eller körningen misslyckades.,PLT AI Action Proposal,needs_review
+Decided At,Beslutad,PLT AI Action Proposal,needs_review
+"When a human approved, rejected or resolved the proposal.","När en människa godkände, avvisade eller löste förslaget.",PLT AI Action Proposal,needs_review
+First Approved At,Första godkännande,PLT AI Action Proposal,needs_review
+When the owner gave the first approval of an R3 proposal. Nothing runs at that moment.,När ägaren gav det första godkännandet av ett R3-förslag. Ingenting körs i det ögonblicket.,PLT AI Action Proposal,needs_review
+Second Approver,Andra godkännare,PLT AI Action Proposal,needs_review
+Second person who approved an R3 proposal. Not the owner. Has write permission on the target.,Andra personen som godkände ett R3-förslag. Inte ägaren. Har skrivbehörighet på målet.,PLT AI Action Proposal,needs_review
+Second Approved At,Andra godkännande,PLT AI Action Proposal,needs_review
+When the second person approved the R3 proposal.,När den andra personen godkände R3-förslaget.,PLT AI Action Proposal,needs_review
+Preview Digest,Förhandsvisningssammanfattning,PLT AI Action Proposal,needs_review
+SHA-256 of the whole preview and its target. The server previews again at approval and compares.,SHA-256 av hela förhandsvisningen och dess mål. Servern förhandsvisar igen vid godkännande och jämför.,PLT AI Action Proposal,needs_review
+You do not have permission for this action.,Du har inte behörighet för den här åtgärden.,platform_core.ai,needs_review
+The record was not found.,Posten hittades inte.,platform_core.ai,needs_review
+The tool refused the input.,Verktyget avvisade indata.,platform_core.ai,needs_review
+The digest is not valid.,Sammanfattningen är inte giltig.,platform_core.ai,needs_review
+A proposal cannot change after it is opened or decided.,Ett förslag kan inte ändras efter att det öppnats eller avgjorts.,platform_core.ai,needs_review
+"Ask for a preview first, then send its confirmation token. Nothing was deleted.",Begär först en förhandsvisning och skicka sedan dess bekräftelsetoken. Ingenting raderades.,platform_core.ai,needs_review
+The delete failed and was rolled back. Nothing was deleted.,Raderingen misslyckades och återställdes. Ingenting raderades.,platform_core.ai,needs_review
+Field {0} must be an integer from {1} to {2}.,Fältet {0} måste vara ett heltal från {1} till {2}.,platform_core.identity,needs_review
+The identity link changed. Try again.,Identitetslänken ändrades. Försök igen.,platform_core.identity,needs_review
+You do not have permission to read identity links.,Du har inte behörighet att läsa identitetslänkar.,platform_core.identity,needs_review
+Bootstrap data,Startdata,shell.performance,needs_review
+DocType metadata,DocType-metadata,shell.performance,needs_review
+Warm cache,Varm cache,shell.performance,needs_review
+Cold cache,Kall cache,shell.performance,needs_review
+O-31 shell benchmark,O-31 skalbenchmark,shell.performance,needs_review
+Sample data contains {0} employees and {1} leave records.,Exempeldata innehåller {0} anställda och {1} ledighetsposter.,shell.performance,needs_review
+Requests ran sequentially over local HTTP. The account had the HR User role.,Begäranden kördes i följd över lokal HTTP. Kontot hade rollen HR User.,shell.performance,needs_review
+Server timing starts when the server receives the request and ends when response headers are ready.,Servertiden startar när servern tar emot begäran och slutar när svarshuvudena är klara.,shell.performance,needs_review
+The benchmark cleared the Frappe site and process caches before each cold-cache request.,Benchmarken rensade Frappe-webbplatsens och processens cacheminnen före varje begäran med kall cache.,shell.performance,needs_review
+The benchmark kept the database and operating system caches intact.,Benchmarken lät databasens och operativsystemets cacheminnen vara orörda.,shell.performance,needs_review
+| Endpoint | Cache | Requests | p50 (ms) | p95 (ms) | Limit (ms) | Result |,| Slutpunkt | Cache | Begäranden | p50 (ms) | p95 (ms) | Gräns (ms) | Resultat |,shell.performance,needs_review
+MCP token rejected.,MCP-token avvisades.,platform_core.identity,needs_review
+MCP identity provider unavailable.,MCP-identitetsleverantören är inte tillgänglig.,platform_core.identity,needs_review
+Send either a session cookie or a bearer token.,Skicka antingen en sessionscookie eller en bearer-token.,platform_core.ai,needs_review
+MCP call counters are internal.,MCP-anropsräknare är interna.,platform_core.ai,needs_review
+Authentication required,Autentisering krävs,platform_core.ai,needs_review
+MCP call allowance unavailable.,MCP-anropskvoten är inte tillgänglig.,platform_core.ai,needs_review
+You may not read a record in the page context.,Du får inte läsa en post i sidkontexten.,platform_core.ai,needs_review
+"The page context is invalid. Send doctype, and optionally name and up to {0} selected_names.",Sidkontexten är ogiltig. Skicka doctype och eventuellt name och upp till {0} selected_names.,platform_core.ai,needs_review
+No permission to read this document type.,Ingen behörighet att läsa den här dokumenttypen.,,needs_review
+No permission to search this document type.,Ingen behörighet att söka i den här dokumenttypen.,,needs_review
+The collection summary parameters are invalid.,Parametrarna för samlingssammanfattningen är ogiltiga.,shell.collection,needs_review
+The collection list parameters are invalid.,Parametrarna för samlingslistan är ogiltiga.,shell.collection,needs_review
+Connection Status,Anslutningsstatus,PLT AI API,needs_review
+Result of the latest live connection check. The system sets it; a changed credential or address resets it to not_checked.,Resultat av den senaste livekontrollen av anslutningen. Systemet anger det. En ändrad autentiseringsuppgift eller adress återställer det till not_checked.,PLT AI API,needs_review
+Connection Checked At,Anslutning kontrollerad,PLT AI API,needs_review
+Time of the latest live connection check.,Tidpunkt för den senaste livekontrollen av anslutningen.,PLT AI API,needs_review
+Catalog Provider,Katalogleverantör,PLT AI Provider,needs_review
+Provider definition id from the shipped catalog. The connection form sets it; empty for providers added by hand.,Leverantörsdefinitionens ID från den medföljande katalogen. Anslutningsformuläret anger det. Tomt för leverantörer som lagts till manuellt.,PLT AI Provider,needs_review
+AI LLM,AI LLM,,needs_review
+Large language model providers.,Leverantörer av stora språkmodeller.,,needs_review
+OpenAI API with an organization API key.,OpenAI API med en API-nyckel för organisationen.,,needs_review
+Anthropic API with a workspace API key.,Anthropic API med en API-nyckel för arbetsytan.,,needs_review
+Gemini API with a Google AI Studio API key.,Gemini API med en Google AI Studio API-nyckel.,,needs_review
+OpenAI-compatible service,OpenAI-kompatibel tjänst,,needs_review
+A service that accepts the OpenAI request format at its own address.,En tjänst som accepterar OpenAI-begäranformatet på sin egen adress.,,needs_review
+A model server in the platform's own network. Needs no credential.,En modellserver i plattformens eget nätverk. Kräver ingen autentiseringsuppgift.,,needs_review
+API key,API-nyckel,,needs_review
+Secret API key from the provider console.,Hemlig API-nyckel från leverantörens konsol.,,needs_review
+Secret bearer token of the service.,Tjänstens hemliga bearer-token.,,needs_review
+Optional organization identifier. The gateway sends it with every request of this account.,Valfri organisationsidentifierare. Gatewayen skickar den med varje begäran från det här kontot.,,needs_review
+Optional project identifier. The gateway sends it with every request of this account.,Valfri projektidentifierare. Gatewayen skickar den med varje begäran från det här kontot.,,needs_review
+Service address without a path to the operation.,Tjänstadress utan sökväg till operationen.,,needs_review
+Address of the model server in the platform's own network.,Adress till modellservern i plattformens eget nätverk.,,needs_review
+Account name,Kontonamn,,needs_review
+Name of the provider account in this site.,Leverantörskontots namn på den här webbplatsen.,,needs_review
+Connection name,Anslutningsnamn,,needs_review
+Name of this API connection.,Namn på den här API-anslutningen.,,needs_review
+Service address,Tjänstadress,,needs_review
+No verification provider is configured.,Ingen verifieringsleverantör är konfigurerad.,platform_core.identity,needs_review
+The notice signature is not valid.,Aviseringens signatur är inte giltig.,platform_core.identity,needs_review
+The notice fields are not valid.,Aviseringens fält är inte giltiga.,platform_core.identity,needs_review
+Sign in to continue.,Logga in för att fortsätta.,platform_core.identity,needs_review
+The action field must be a non-empty text of at most 140 characters.,Fältet action måste vara en icke-tom text på högst 140 tecken.,platform_core.identity,needs_review
+The action {0} is not allowed now ({1}).,Åtgärden {0} är inte tillåten just nu ({1}).,platform_core.identity,needs_review
+A final step cannot run inside a transaction with pending writes.,Ett slutsteg kan inte köras i en transaktion med väntande skrivningar.,platform_core.identity,needs_review
+The action {0} is not allowed now ({1}: {2}).,Åtgärden {0} är inte tillåten just nu ({1}: {2}).,platform_core.identity,needs_review
+"The plan {0} passed the gate, but billing is not connected yet. Nothing was written.","Planen {0} passerade spärren, men fakturering är inte ansluten ännu. Ingenting skrevs.",platform_core.identity,needs_review
+The plan field must be a non-empty text of at most 140 characters.,Fältet plan måste vara en icke-tom text på högst 140 tecken.,platform_core.identity,needs_review
+The corporate provider exception breaks the rule {0}.,Företagets leverantörsundantag bryter mot regeln {0}.,platform_core.identity,needs_review
+The first record of a provider and organisation supersedes no record.,Den första posten för en leverantör och organisation ersätter ingen post.,platform_core.identity,needs_review
+This record must supersede the current record {0}.,Den här posten måste ersätta den aktuella posten {0}.,platform_core.identity,needs_review
+Only a current grant can be revoked.,Bara ett aktuellt beviljande kan återkallas.,platform_core.identity,needs_review
+The provider {0} already has an exception for another organisation.,Leverantören {0} har redan ett undantag för en annan organisation.,platform_core.identity,needs_review
+Only the approval endpoint fills the approval fields.,Bara godkännandeslutpunkten fyller i godkännandefälten.,platform_core.identity,needs_review
+An approved exception record cannot change. Open a new record that supersedes it.,En godkänd undantagspost kan inte ändras. Öppna en ny post som ersätter den.,platform_core.identity,needs_review
+An exception record cannot be deleted. Open a revocation record instead.,En undantagspost kan inte raderas. Öppna en återkallelsepost i stället.,platform_core.identity,needs_review
+Only the system writes the Added By field.,Bara systemet skriver fältet Tillagd av.,platform_core.identity,needs_review
+The user already has an active membership in this organisation: {0}.,Användaren har redan ett aktivt medlemskap i den här organisationen: {0}.,platform_core.identity,needs_review
+Only a grant record waiting for approval can be approved.,Bara en beviljandepost som väntar på godkännande kan godkännas.,platform_core.identity,needs_review
+This action needs a human session.,Den här åtgärden kräver en mänsklig session.,platform_core.identity,needs_review
+Connected App,Ansluten app,,needs_review
+You cannot open this exception record.,Du kan inte öppna den här undantagsposten.,platform_core.identity,needs_review
+You cannot read the organisation memberships.,Du kan inte läsa organisationsmedlemskapen.,platform_core.identity,needs_review
+The sign-in service is not available. Try again later.,Inloggningstjänsten är inte tillgänglig. Försök igen senare.,platform_core.identity,needs_review
+This sign-in information cannot be read on this site.,Den här inloggningsinformationen kan inte läsas på den här webbplatsen.,platform_core.identity,needs_review
+This endpoint takes no parameters.,Den här slutpunkten tar inga parametrar.,platform_core.identity,needs_review
+This session is not linked to a {0} account.,Den här sessionen är inte länkad till ett {0}-konto.,platform_core.identity,needs_review
+This endpoint does not take this parameter.,Den här slutpunkten tar inte den här parametern.,platform_core.identity,needs_review
+This sign-in platform is not valid.,Den här inloggningsplattformen är inte giltig.,platform_core.identity,needs_review
+This sign-in platform is not open on this site.,Den här inloggningsplattformen är inte öppen på den här webbplatsen.,platform_core.identity,needs_review
+This is your last way to sign in. Add another way before you remove it.,Det här är ditt sista sätt att logga in. Lägg till ett annat innan du tar bort det.,platform_core.identity,needs_review
+This account link was finished by a different person.,Den här kontolänken slutfördes av en annan person.,platform_core.identity,needs_review
+PLT AI File Job,PLT AI-filjobb,,needs_review
+PLT AI File Chunk,PLT AI-fildel,,needs_review
+Route,Rutt,PLT AI File Job,needs_review
+Source File,Källfil,PLT AI File Job,needs_review
+Instruction,Instruktion,PLT AI File Job,needs_review
+Output Limit,Utmatningsgräns,PLT AI File Job,needs_review
+Status,Status,PLT AI File Job,needs_review
+Failure Code,Felkod,PLT AI File Job,needs_review
+Chunk Count,Antal delar,PLT AI File Job,needs_review
+Estimate Known,Uppskattning känd,PLT AI File Job,needs_review
+Estimated Cost,Uppskattad kostnad,PLT AI File Job,needs_review
+Currency,Valuta,PLT AI File Job,needs_review
+Chunks,Delar,PLT AI File Job,needs_review
+Chunk Index,Delindex,PLT AI File Chunk,needs_review
+First Page,Första sidan,PLT AI File Chunk,needs_review
+Last Page,Sista sidan,PLT AI File Chunk,needs_review
+Content,Innehåll,PLT AI File Chunk,needs_review
+Status,Status,PLT AI File Chunk,needs_review
+Failure Code,Felkod,PLT AI File Chunk,needs_review
+Result,Resultat,PLT AI File Chunk,needs_review
+File Job,Filjobb,PLT AI Usage Log,needs_review
+Chunk Index,Delindex,PLT AI Usage Log,needs_review
+Session ID,Sessions-ID,PLT AI Usage Log,needs_review
+No permission to explain permissions.,Ingen behörighet att förklara behörigheter.,,needs_review
+Not permitted,Inte tillåtet,,needs_review
+Not permitted,Inte tillåtet,platform_core.identity,needs_review
+Only a System Manager can give or change the System Manager and Administrator roles.,Bara en systemansvarig kan ge eller ändra rollerna System Manager och Administrator.,,needs_review
+Only a System Manager can give or change the System Manager and Administrator roles.,Bara en systemansvarig kan ge eller ändra rollerna System Manager och Administrator.,platform_core.identity,needs_review
+Only a System Manager can give a role desk access.,Bara en systemansvarig kan ge en roll skrivbordsåtkomst.,,needs_review
+Only a System Manager can change the permissions of {0}.,Bara en systemansvarig kan ändra behörigheterna för {0}.,,needs_review
+No permission to manage role permissions.,Ingen behörighet att hantera rollbehörigheter.,,needs_review
+Child tables take the permissions of their parent type.,Underordnade tabeller tar över behörigheterna från sin överordnade typ.,,needs_review
+permlevel and if_owner must be whole numbers.,permlevel och if_owner måste vara heltal.,,needs_review
+permlevel must be from 0 to 9 and if_owner must be 0 or 1.,permlevel måste vara från 0 till 9 och if_owner måste vara 0 eller 1.,,needs_review
+permissions must name only these rights: {0},permissions får bara ange dessa rättigheter: {0},,needs_review
+The role has no permission row at this level.,Rollen har ingen behörighetsrad på den här nivån.,,needs_review
+Only a System Manager can give or change the role {0}.,Bara en systemansvarig kan ge eller ändra rollen {0}.,,needs_review
+A run needs the preview_digest of its preview.,En körning behöver preview_digest från sin förhandsvisning.,platform_core.identity,needs_review
+No permission to manage users.,Ingen behörighet att hantera användare.,platform_core.identity,needs_review
+The tenant needs at least one active Tenant Admin. This change would remove the last one.,Klienten behöver minst en aktiv klientadministratör. Den här ändringen skulle ta bort den sista.,platform_core.identity,needs_review
+You can give only rights you hold. The {0} right on {1} is not yours.,Du kan bara ge rättigheter som du själv har. Rättigheten {0} på {1} är inte din.,platform_core.identity,needs_review
+Only a System Manager can give the role {0}.,Bara en systemansvarig kan ge rollen {0}.,platform_core.identity,needs_review
+Role profile {0} not found.,Rollprofilen {0} hittades inte.,platform_core.identity,needs_review
+The invitation changed after the preview. Preview it again.,Inbjudan ändrades efter förhandsvisningen. Förhandsvisa den igen.,platform_core.identity,needs_review
+The invitation service is not available. Try again later.,Inbjudningstjänsten är inte tillgänglig. Försök igen senare.,platform_core.identity,needs_review
+The invitation service refused the invitation fields.,Inbjudningstjänsten avvisade inbjudans fält.,platform_core.identity,needs_review
+This e-mail belongs to a desk user and cannot be invited.,Den här e-postadressen tillhör en skrivbordsanvändare och kan inte bjudas in.,platform_core.identity,needs_review
+This site cannot invite into this organization.,Den här webbplatsen kan inte bjuda in till den här organisationen.,platform_core.identity,needs_review
+This user is not a user of this tenant.,Den här användaren är inte en användare av den här klienten.,platform_core.identity,needs_review
+dry_run must be true or false.,dry_run måste vara sant eller falskt.,platform_core.identity,needs_review
+email must be an e-mail address.,email måste vara en e-postadress.,platform_core.identity,needs_review
+role_profiles must be a list of role profile names.,role_profiles måste vara en lista med rollprofilnamn.,platform_core.identity,needs_review
+{0} must be a name.,{0} måste vara ett namn.,,needs_review
+{0} must be a text of at most {1} characters.,{0} måste vara en text på högst {1} tecken.,platform_core.identity,needs_review
+{0} must be a whole number in range.,{0} måste vara ett heltal inom intervallet.,,needs_review
+PLT Reseller Customer Link,PLT återförsäljarkundlänk,,needs_review
+PLT Reseller Customer Request,PLT återförsäljarkundbegäran,,needs_review
+Platform Operator,Plattformsoperatör,,needs_review
+Reseller Tenant,Återförsäljarklient,,needs_review
+Customer Tenant,Kundklient,,needs_review
+Customer Name,Kundnamn,,needs_review
+Site Status,Webbplatsstatus,PLT Reseller Customer Link,needs_review
+Pending,Väntande,PLT Reseller Customer Link,needs_review
+Active,Aktiv,PLT Reseller Customer Link,needs_review
+Suspended,Avstängd,PLT Reseller Customer Link,needs_review
+Contact Email,Kontakt-e-post,,needs_review
+Status,Status,PLT Reseller Customer Request,needs_review
+Pending,Väntande,PLT Reseller Customer Request,needs_review
+Approved,Godkänd,PLT Reseller Customer Request,needs_review
+Requested By,Begärd av,,needs_review
+Approved By,Godkänd av,,needs_review
+Approved On,Godkänd den,,needs_review
+Enter the customer name. It can have at most {0} characters.,Ange kundnamnet. Det får ha högst {0} tecken.,,needs_review
+Enter a valid contact e-mail address.,Ange en giltig kontakt-e-postadress.,,needs_review
+The customer request does not exist.,Kundbegäran finns inte.,,needs_review
+Only a pending customer request can be approved.,Bara en väntande kundbegäran kan godkännas.,,needs_review
+PLT Help Topic,PLT hjälpämne,PLT Help Topic,needs_review
+"Help content linked to a field, component or route of the user interface. The help panel shows tenant content first, then application content, then the field description.","Hjälpinnehåll kopplat till ett fält, en komponent eller en rutt i användargränssnittet. Hjälppanelen visar klientinnehåll först, sedan applikationsinnehåll och därefter fältbeskrivningen.",PLT Help Topic,needs_review
+Title,Titel,PLT Help Topic,needs_review
+Short name of the help topic. Shown as the heading in the help panel.,Hjälpämnets korta namn. Visas som rubrik i hjälppanelen.,PLT Help Topic,needs_review
+Status,Status,PLT Help Topic,needs_review
+"Publishing state. Only published topics are shown to users. A topic is written as a draft, reviewed and then published.","Publiceringsläge. Bara publicerade ämnen visas för användare. Ett ämne skrivs som utkast, granskas och publiceras sedan.",PLT Help Topic,needs_review
+Draft,Utkast,PLT Help Topic,needs_review
+In Review,Under granskning,PLT Help Topic,needs_review
+Published,Publicerad,PLT Help Topic,needs_review
+Archived,Arkiverad,PLT Help Topic,needs_review
+Layer,Lager,PLT Help Topic,needs_review
+"Who provides the content. Tenant content comes first, then application content. Help on a custom field must be tenant content.","Vem som tillhandahåller innehållet. Klientinnehåll kommer först, sedan applikationsinnehåll. Hjälp för ett anpassat fält måste vara klientinnehåll.",PLT Help Topic,needs_review
+Tenant,Klient,PLT Help Topic,needs_review
+App,App,PLT Help Topic,needs_review
+Content Owner,Innehållsansvarig,PLT Help Topic,needs_review
+"User responsible for this content. Standard fields belong to the application team, custom fields to the tenant administrator.","Användare som ansvarar för det här innehållet. Standardfält tillhör applikationsteamet, anpassade fält klientadministratören.",PLT Help Topic,needs_review
+Target Type,Måltyp,PLT Help Topic,needs_review
+"What the topic explains: a field of a document type, a user interface component or a route.","Vad ämnet förklarar: ett fält i en dokumenttyp, en komponent i användargränssnittet eller en rutt.",PLT Help Topic,needs_review
+Field,Fält,PLT Help Topic,needs_review
+Component,Komponent,PLT Help Topic,needs_review
+Route,Rutt,PLT Help Topic,needs_review
+Document Type,Dokumenttyp,PLT Help Topic,needs_review
+Document type of the field. Required when the target type is Field.,Fältets dokumenttyp. Krävs när måltypen är Fält.,PLT Help Topic,needs_review
+Field Name,Fältnamn,PLT Help Topic,needs_review
+"Field name in the document type, custom fields included. Required when the target type is Field.","Fältnamn i dokumenttypen, inklusive anpassade fält. Krävs när måltypen är Fält.",PLT Help Topic,needs_review
+Component ID,Komponent-ID,PLT Help Topic,needs_review
+Identifier of the user interface component. Required when the target type is Component.,Identifierare för komponenten i användargränssnittet. Krävs när måltypen är Komponent.,PLT Help Topic,needs_review
+Route Pattern,Ruttmönster,PLT Help Topic,needs_review
+"Route the topic applies to, for example /app/sales-invoice. Required when the target type is Route.","Rutt som ämnet gäller för, till exempel /app/sales-invoice. Krävs när måltypen är Rutt.",PLT Help Topic,needs_review
+Application that owns the target. For a field it is filled from the document type when the topic is saved.,Applikation som äger målet. För ett fält fylls den i från dokumenttypen när ämnet sparas.,PLT Help Topic,needs_review
+Language,Språk,PLT Help Topic,needs_review
+Language of the content. Leave empty to show the topic in every language.,Innehållets språk. Lämna tomt för att visa ämnet på alla språk.,PLT Help Topic,needs_review
+Version,Version,PLT Help Topic,needs_review
+Application version the content applies to. Leave empty to show the topic in every version.,Applikationsversion som innehållet gäller för. Lämna tomt för att visa ämnet i alla versioner.,PLT Help Topic,needs_review
+Target Roles,Målroller,PLT Help Topic,needs_review
+Roles that see the topic. Leave empty to show the topic to every role.,Roller som ser ämnet. Lämna tomt för att visa ämnet för alla roller.,PLT Help Topic,needs_review
+Content,Innehåll,PLT Help Topic,needs_review
+"Help text in plain text. Do not write record data, personal data or secrets here.","Hjälptext som oformaterad text. Skriv inga postdata, personuppgifter eller hemligheter här.",PLT Help Topic,needs_review
+PLT Help Topic Role,PLT hjälpämnesroll,PLT Help Topic Role,needs_review
+A role that sees a help topic.,En roll som ser ett hjälpämne.,PLT Help Topic Role,needs_review
+Role,Roll,PLT Help Topic Role,needs_review
+Role that sees the help topic.,Roll som ser hjälpämnet.,PLT Help Topic Role,needs_review
+Select the document type of the field.,Välj fältets dokumenttyp.,,needs_review
+Enter the field name.,Ange fältnamnet.,,needs_review
+Field {1} does not exist in {0}.,Fältet {1} finns inte i {0}.,,needs_review
+Help on custom field {1} of {0} must be tenant content.,Hjälp för det anpassade fältet {1} i {0} måste vara klientinnehåll.,,needs_review
+Enter the component identifier.,Ange komponentens identifierare.,,needs_review
+Enter the route pattern.,Ange ruttmönstret.,,needs_review
+Select a valid target type.,Välj en giltig måltyp.,,needs_review
+No help is available for this field.,Ingen hjälp är tillgänglig för det här fältet.,shell.help,needs_review
+A valid field is required.,Ett giltigt fält krävs.,shell.help,needs_review
+Select an installed application.,Välj en installerad applikation.,shell.help,needs_review
+Tour URL,Tur-URL,PLT Help Topic,needs_review
+Documentation URL,Dokumentations-URL,PLT Help Topic,needs_review
+Support URL,Support-URL,PLT Help Topic,needs_review
+Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,Valfri HTTPS-URL eller relativ sökväg på samma webbplats. Lämna tomt när den inte finns.,PLT Help Topic,needs_review
+Help links must use HTTPS or a same-site relative path.,Hjälplänkar måste använda HTTPS eller en relativ sökväg på samma webbplats.,,needs_review
+A valid component identifier is required.,En giltig komponentidentifierare krävs.,,needs_review
+Record,Post,shell.record_preview,needs_review
+Sign in to open this record.,Logga in för att öppna den här posten.,shell.record_preview,needs_review
+This feature is unavailable for this action.,Den här funktionen är inte tillgänglig för den här åtgärden.,,needs_review
+Your plan does not include this export.,Din plan inkluderar inte den här exporten.,,needs_review
+Log in to check feature access.,Logga in för att kontrollera funktionsåtkomst.,,needs_review
+Feature status is unavailable for this app.,Funktionsstatus är inte tillgänglig för den här appen.,,needs_review
+You cannot read this app's records.,Du kan inte läsa den här appens poster.,,needs_review
+Sign in to continue.,Logga in för att fortsätta.,platform_core.shell,needs_review
+You are not allowed to do this.,Du har inte tillåtelse att göra detta.,platform_core.shell,needs_review
+The requested item was not found.,Det begärda objektet hittades inte.,platform_core.shell,needs_review
+Too many requests. Try again later.,För många begäranden. Försök igen senare.,platform_core.shell,needs_review
+The server could not complete the request.,Servern kunde inte slutföra begäran.,platform_core.shell,needs_review
+The request could not be completed.,Begäran kunde inte slutföras.,platform_core.shell,needs_review
+Something went wrong. Reload the page.,Något gick fel. Ladda om sidan.,platform_core.idempotency,needs_review
+This action was sent with different details. Reload the page and try again.,Den här åtgärden skickades med andra uppgifter. Ladda om sidan och försök igen.,platform_core.idempotency,needs_review
+Processing,Bearbetas,platform_core.idempotency,needs_review
+Idempotency keys are internal.,Idempotensnycklar är interna.,platform_core.idempotency,needs_review
+A site administrator must sign in with a passkey or a security key.,En webbplatsadministratör måste logga in med en passkey eller en säkerhetsnyckel.,platform_core.identity,needs_review
+Sign in again to continue this operation.,Logga in igen för att fortsätta den här operationen.,platform_core.identity,needs_review
+The sign-in options are not valid.,Inloggningsalternativen är inte giltiga.,platform_core.identity,needs_review
+The support session is not authorized.,Supportsessionen är inte auktoriserad.,platform_core.identity,needs_review
+Only a System Manager can add fields to {0}.,Bara en systemansvarig kan lägga till fält i {0}.,,needs_review
+Only a System Manager can change the field {0}.,Bara en systemansvarig kan ändra fältet {0}.,,needs_review
+A tenant cannot add a field of type {0}.,En klient kan inte lägga till ett fält av typen {0}.,,needs_review
+A tenant field cannot link to {0}.,Ett klientfält kan inte länka till {0}.,,needs_review
+Only a System Manager can set {0} on a field.,Bara en systemansvarig kan ange {0} på ett fält.,,needs_review
+Workspaces cannot be changed while developer mode is on.,Arbetsytor kan inte ändras medan utvecklarläge är på.,,needs_review
+Only a System Manager can add or delete a workspace.,Bara en systemansvarig kan lägga till eller radera en arbetsyta.,,needs_review
+Only a System Manager can change the workspace {0}.,Bara en systemansvarig kan ändra arbetsytan {0}.,,needs_review
+Only a System Manager can change {0} of a workspace.,Bara en systemansvarig kan ändra {0} för en arbetsyta.,,needs_review
+Only a System Manager can change field properties.,Bara en systemansvarig kan ändra fältegenskaper.,,needs_review
+Only a System Manager can customize {0}.,Bara en systemansvarig kan anpassa {0}.,,needs_review
+Only the label and the hidden flag of a field can change here.,Bara etiketten och den dolda flaggan för ett fält kan ändras här.,,needs_review
+The field {0} is a system field.,Fältet {0} är ett systemfält.,,needs_review
+Field {0} not found in {1}.,Fältet {0} hittades inte i {1}.,,needs_review
+The label must have from 1 to {0} characters.,Etiketten måste ha från 1 till {0} tecken.,,needs_review
+The hidden flag must be 0 or 1.,Den dolda flaggan måste vara 0 eller 1.,,needs_review
+The field has no such setting.,Fältet har ingen sådan inställning.,,needs_review
+Workspace {0} not found.,Arbetsytan {0} hittades inte.,,needs_review
+Only a shared workspace can change here.,Bara en delad arbetsyta kan ändras här.,,needs_review
+Only the operator changes the workspace {0}.,Bara operatören ändrar arbetsytan {0}.,,needs_review
+The order must be a number from 0 up.,Ordningen måste vara ett tal från 0 och uppåt.,,needs_review
+"Send the hidden flag, the order or both.","Skicka den dolda flaggan, ordningen eller båda.",,needs_review
+PLT Bulk Job,PLT massjobb,,needs_review
+PLT Bulk Job Row,PLT massjobbsrad,,needs_review
+Each row needs its own key.,Varje rad behöver sin egen nyckel.,platform_core.idempotency,needs_review
+Bulk job records are internal.,Massjobbsposter är interna.,platform_core.idempotency,needs_review
+This record changed after you opened it.,Den här posten ändrades efter att du öppnade den.,platform_core.version_check,needs_review
+New task: {title},Ny uppgift: {title},platform_core.notification,needs_review
+You have a new task: {title}. Due date: {due_date}.,Du har en ny uppgift: {title}. Förfallodatum: {due_date}.,platform_core.notification,needs_review
+An event key is required.,En händelsenyckel krävs.,platform_core.notification,needs_review
+Choose a market before you buy.,Välj en marknad innan du köper.,platform_core.market_gate,needs_review
+Purchases are not open in this market.,Köp är inte öppna på den här marknaden.,platform_core.market_gate,needs_review
+The RUM beacon must be a JSON object.,RUM-beaconen måste vara ett JSON-objekt.,,needs_review
+The RUM beacon has a field that is not allowed.,RUM-beaconen har ett fält som inte är tillåtet.,,needs_review
+"The route must be a route template, such as /panel/leave-application/:name.","Rutten måste vara en ruttmall, till exempel /panel/leave-application/:name.",,needs_review
+"Send at least one of LCP, INP, CLS, FCP and TTFB.","Skicka minst ett av LCP, INP, CLS, FCP och TTFB.",,needs_review
+A metric value is out of range.,Ett mätvärde ligger utanför intervallet.,,needs_review
+The sample rate must be above 0 and at most 1.,Samplingsfrekvensen måste vara över 0 och högst 1.,,needs_review
+The navigation type is not known.,Navigeringstypen är okänd.,,needs_review
+"The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.","En rolls startsida kan inte vara Desk. Bara en användare med rollen {0} öppnar Desk. Skriv en panelsida, till exempel {1}.",,needs_review
+Home page not saved,Startsidan sparades inte,,needs_review
+Staff access is denied.,Personalåtkomst nekas.,platform_core.identity,needs_review
+Choose whether the billing party is a person or a company.,Välj om faktureringsparten är en person eller ett företag.,platform_core.billing_identity,needs_review
+Enter the name or the company title.,Ange namnet eller företagets titel.,platform_core.billing_identity,needs_review
+Choose the billing country.,Välj faktureringsland.,platform_core.billing_identity,needs_review
+Enter the street address.,Ange gatuadressen.,platform_core.billing_identity,needs_review
+Enter the district.,Ange distriktet.,platform_core.billing_identity,needs_review
+Enter the province.,Ange provinsen.,platform_core.billing_identity,needs_review
+Enter the city.,Ange staden.,platform_core.billing_identity,needs_review
+Enter the region.,Ange regionen.,platform_core.billing_identity,needs_review
+Enter the postal code.,Ange postnumret.,platform_core.billing_identity,needs_review
+Contact us for pricing.,Kontakta oss för priser.,platform_core.identity,needs_review
+The user who accepted the terms is missing.,Användaren som godkände villkoren saknas.,platform_core.identity,needs_review
+The language of the shown terms is not valid.,Språket för de visade villkoren är inte giltigt.,platform_core.identity,needs_review
+The terms are not offered in this language.,Villkoren erbjuds inte på det här språket.,platform_core.identity,needs_review
+PLT Tour Progress,PLT turframsteg,PLT Tour Progress,needs_review
+Progress of one user in one interface tour or task list. The tour engine reads it to resume the tour and to show only new steps after a tour version change. Users change it only through the tour API.,En användares framsteg i en gränssnittstur eller uppgiftslista. Turmotorn läser det för att återuppta turen och bara visa nya steg efter en ändring av turversionen. Användare ändrar det bara via tur-API:t.,PLT Tour Progress,needs_review
+Tour ID,Tur-ID,PLT Tour Progress,needs_review
+Tour Version,Turversion,PLT Tour Progress,needs_review
+Current Step,Aktuellt steg,PLT Tour Progress,needs_review
+Seen Steps,Sedda steg,PLT Tour Progress,needs_review
+User who owns this progress. The record is deleted with the user.,Användare som äger de här framstegen. Posten raderas med användaren.,PLT Tour Progress,needs_review
+"Stable identifier of the tour, defined by the user interface. Example: leave-application.","Turens stabila identifierare, definierad av användargränssnittet. Exempel: leave-application.",PLT Tour Progress,needs_review
+Version of the tour content the user last saw. A newer version shows only the steps the user has not seen.,Version av turinnehållet som användaren senast såg. En nyare version visar bara stegen som användaren inte har sett.,PLT Tour Progress,needs_review
+Active: the tour is open or opens again. Snoozed: it opens again on the next visit. Skipped: closed for this version. Completed: finished for this version.,Aktiv: turen är öppen eller öppnas igen. Pausad: den öppnas igen vid nästa besök. Överhoppad: stängd för den här versionen. Slutförd: klar för den här versionen.,PLT Tour Progress,needs_review
+Step identifier to resume the tour from. Empty when there is none.,Stegidentifierare att återuppta turen från. Tomt när det inte finns någon.,PLT Tour Progress,needs_review
+"JSON list of step identifiers the user has seen, in first-seen order.","JSON-lista med identifierare för steg som användaren har sett, i den ordning de först sågs.",PLT Tour Progress,needs_review
+The tour progress is not valid.,Turframstegen är inte giltiga.,shell.tour,needs_review
+PLT Record Link,PLT postlänk,PLT Record Link,needs_review
+A private link to a record. The recipient needs their own read permission.,En privat länk till en post. Mottagaren behöver sin egen läsbehörighet.,PLT Record Link,needs_review
+Token hash,Tokenhash,PLT Record Link,needs_review
+SHA-256 hash of the private link token.,SHA-256-hash av den privata länktoken.,PLT Record Link,needs_review
+Target type,Måltyp,PLT Record Link,needs_review
+Document type of the linked record.,Den länkade postens dokumenttyp.,PLT Record Link,needs_review
+Target name,Målnamn,PLT Record Link,needs_review
+Name of the linked record.,Den länkade postens namn.,PLT Record Link,needs_review
+Target created at,Målet skapades,PLT Record Link,needs_review
+Creation time of the linked record. A later record with the same name does not match.,Den länkade postens skapandetid. En senare post med samma namn matchar inte.,PLT Record Link,needs_review
+Expires at,Går ut,PLT Record Link,needs_review
+Date and time when the link expires.,Datum och tid då länken går ut.,PLT Record Link,needs_review
+Revoked at,Återkallad,PLT Record Link,needs_review
+Date and time when the link was revoked. Empty while it has not been revoked.,Datum och tid då länken återkallades. Tomt så länge den inte har återkallats.,PLT Record Link,needs_review
+PLT Record Access Request,PLT poståtkomstbegäran,PLT Record Access Request,needs_review
+A private request to read a record. The request grants no access.,En privat begäran om att läsa en post. Begäran ger ingen åtkomst.,PLT Record Access Request,needs_review
+Record link,Postlänk,PLT Record Access Request,needs_review
+Private link used to request access. Empty for a direct request.,Privat länk som används för att begära åtkomst. Tomt för en direkt begäran.,PLT Record Access Request,needs_review
+Target type,Måltyp,PLT Record Access Request,needs_review
+Document type of the requested record.,Dokumenttyp för den begärda posten.,PLT Record Access Request,needs_review
+Target name,Målnamn,PLT Record Access Request,needs_review
+Name of the requested record.,Namn på den begärda posten.,PLT Record Access Request,needs_review
+The list export parameters are invalid.,Parametrarna för listexporten är ogiltiga.,shell.list_export,needs_review
+ID,ID,shell.list_export,needs_review
+PLT Tenant Branding,PLT klientprofilering,PLT Tenant Branding,needs_review
+Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.,Den här klientwebbplatsens varumärke: dess logotyp och primärfärg. Panelen läser det från skalets startdata och tillämpar det ovanpå produkttemat. Tomma värden betyder produktens standard.,PLT Tenant Branding,needs_review
+Logo,Logotyp,PLT Tenant Branding,needs_review
+Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.,Offentlig bildfil på den här webbplatsen som visas som klientens logotyp. Adressen börjar med /files/. Privata filer och adresser på andra webbplatser avvisas. Tomt betyder produktens logotyp.,PLT Tenant Branding,needs_review
+Primary Color,Primärfärg,PLT Tenant Branding,needs_review
+"Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.","Klientens primärfärg som sex hexadecimala siffror, till exempel #0a7d5a. Panelen kontrollerar dess kontrast före användning. Tomt betyder produktens färg.",PLT Tenant Branding,needs_review
+Accent Color,Accentfärg,PLT Tenant Branding,needs_review
+"Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Klientens valfria accentfärg som sex hexadecimala siffror, till exempel #b35c1e. Tomt betyder produktens accentfärg.",PLT Tenant Branding,needs_review
+Use a public image file of this site as the logo.,Använd en offentlig bildfil på den här webbplatsen som logotyp.,shell.branding,needs_review
+{0} must be a six-digit hex color such as #12ab34.,{0} måste vara en sexsiffrig hexfärg som #12ab34.,shell.branding,needs_review
+Logo file does not exist on this site.,Logotypfilen finns inte på den här webbplatsen.,shell.branding,needs_review
+"Logo must be a PNG, JPEG, WebP or GIF image.","Logotypen måste vara en PNG-, JPEG-, WebP- eller GIF-bild.",shell.branding,needs_review
+PLT Tenant Settings,PLT klientinställningar,PLT Tenant Settings,needs_review
+"Safe tenant-level regional, format and session settings managed by the Tenant Admin role. Changes sync only the allow-listed fields to System Settings.","Säkra regionala, format- och sessionsinställningar på klientnivå som hanteras av rollen Tenant Admin. Ändringar synkar bara de tillåtelselistade fälten till Systeminställningar.",PLT Tenant Settings,needs_review
+Language and Region,Språk och region,PLT Tenant Settings,needs_review
+Language,Språk,PLT Tenant Settings,needs_review
+Default interface language for this tenant site.,Standardgränssnittsspråk för den här klientwebbplatsen.,PLT Tenant Settings,needs_review
+tr,tr,PLT Tenant Settings,needs_review
+en-GB,en-GB,PLT Tenant Settings,needs_review
+en,en,PLT Tenant Settings,needs_review
+Time Zone,Tidszon,PLT Tenant Settings,needs_review
+Default IANA time zone for this tenant site.,Standardtidszon (IANA) för den här klientwebbplatsen.,PLT Tenant Settings,needs_review
+Formats,Format,PLT Tenant Settings,needs_review
+Date Format,Datumformat,PLT Tenant Settings,needs_review
+Default date display pattern for this tenant site.,Standardmönster för datumvisning på den här klientwebbplatsen.,PLT Tenant Settings,needs_review
+Time Format,Tidsformat,PLT Tenant Settings,needs_review
+Default time display pattern for this tenant site.,Standardmönster för tidsvisning på den här klientwebbplatsen.,PLT Tenant Settings,needs_review
+Number Format,Talformat,PLT Tenant Settings,needs_review
+Default number formatting pattern for this tenant site.,Standardmönster för talformatering på den här klientwebbplatsen.,PLT Tenant Settings,needs_review
+Session,Session,PLT Tenant Settings,needs_review
+Session Expiry (hours:minutes),Sessionens utgång (timmar:minuter),PLT Tenant Settings,needs_review
+Users are signed out after this idle period in hours:minutes format.,Användare loggas ut efter den här inaktiva perioden i formatet timmar:minuter.,PLT Tenant Settings,needs_review
+Email,E-post,PLT Tenant Settings,needs_review
+Email Domain,E-postdomän,PLT Tenant Settings,needs_review
+Configured mail domain for this tenant site. Managed by the platform and read-only here.,Konfigurerad maildomän för den här klientwebbplatsen. Hanteras av plattformen och är skrivskyddad här.,PLT Tenant Settings,needs_review
+Outgoing Email Account,Utgående e-postkonto,PLT Tenant Settings,needs_review
+Configured outgoing mail account address for this tenant site. Managed by the platform and read-only here.,Konfigurerad adress för utgående e-postkonto för den här klientwebbplatsen. Hanteras av plattformen och är skrivskyddad här.,PLT Tenant Settings,needs_review
+Email Domain and Outgoing Email Account are read-only.,E-postdomän och Utgående e-postkonto är skrivskyddade.,shell.tenant_settings,needs_review
+Session Expiry must use hours:minutes format such as 00:30.,"Sessionens utgång måste ha formatet timmar:minuter, till exempel 00:30.",shell.tenant_settings,needs_review
+Session Expiry must be between 00:01 and 01:00.,Sessionens utgång måste vara mellan 00:01 och 01:00.,shell.tenant_settings,needs_review
+Select a supported time zone.,Välj en tidszon som stöds.,shell.tenant_settings,needs_review
+Select a supported language.,Välj ett språk som stöds.,shell.tenant_settings,needs_review
+Select a supported date format.,Välj ett datumformat som stöds.,shell.tenant_settings,needs_review
+Select a supported time format.,Välj ett tidsformat som stöds.,shell.tenant_settings,needs_review
+Select a supported number format.,Välj ett talformat som stöds.,shell.tenant_settings,needs_review
+PLT Saved List View,PLT sparad listvy,PLT Saved List View,needs_review
+User,Användare,PLT Saved List View,needs_review
+Label,Etikett,PLT Saved List View,needs_review
+"One user's saved view of one DocType list in the panel. A view keeps a search text, one filter and a sort order. Users change it only through the list view API.","En användares sparade vy av en DocType-lista i panelen. En vy behåller en söktext, ett filter och en sorteringsordning. Användare ändrar den bara via listvy-API:t.",PLT Saved List View,needs_review
+User who owns this view. The record is deleted with the user.,Användare som äger den här vyn. Posten raderas med användaren.,PLT Saved List View,needs_review
+Reference DocType,Referens-DocType,PLT Saved List View,needs_review
+DocType whose list the view belongs to.,DocType vars lista vyn tillhör.,PLT Saved List View,needs_review
+Name of the view that the user sees.,Namn på vyn som användaren ser.,PLT Saved List View,needs_review
+Search,Sök,PLT Saved List View,needs_review
+Text searched in the title field. Empty when there is none.,Text som söks i titelfältet. Tomt när det inte finns någon.,PLT Saved List View,needs_review
+Filter Field,Filterfält,PLT Saved List View,needs_review
+List field the view filters by. Empty when there is none.,Listfält som vyn filtrerar på. Tomt när det inte finns något.,PLT Saved List View,needs_review
+Filter Value,Filtervärde,PLT Saved List View,needs_review
+Value the filter field must equal.,Värde som filterfältet måste vara lika med.,PLT Saved List View,needs_review
+Sort Field,Sorteringsfält,PLT Saved List View,needs_review
+List field the rows are sorted by.,Listfält som raderna sorteras efter.,PLT Saved List View,needs_review
+Sort Direction,Sorteringsriktning,PLT Saved List View,needs_review
+Ascending or descending order.,Stigande eller fallande ordning.,PLT Saved List View,needs_review
+The saved list view is not valid.,Den sparade listvyn är inte giltig.,shell.list_view,needs_review
+The saved list view was not found.,Den sparade listvyn hittades inte.,shell.list_view,needs_review
+Record ID,Post-ID,,needs_review
+The record ID cannot be changed.,Post-ID kan inte ändras.,,needs_review
+"Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.","Slumpmässigt permanent ID för den här posten. Länkar använder det i stället för postens namn, som kan innehålla personuppgifter. Systemet anger det en gång och det ändras aldrig.",,needs_review
+Record not found.,Posten hittades inte.,,needs_review
+"This document loads a file from an address that is not allowed, so the PDF was not created.","Det här dokumentet läser in en fil från en adress som inte är tillåten, så PDF:en skapades inte.",,needs_review
+PDF not created,PDF skapades inte,,needs_review
+Only the platform team edits application help. Edit tenant help instead.,Bara plattformsteamet redigerar applikationshjälp. Redigera klienthjälp i stället.,,needs_review
+Send the help topic to review before you publish it.,Skicka hjälpämnet till granskning innan du publicerar det.,,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ogenomskinlig referens indexerad av konversationens SHA-256-sammanfattning i agentdatabasen i 90 dagar.,PLT AI Action Log,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ogenomskinlig referens indexerad av konversationens SHA-256-sammanfattning i agentdatabasen i 90 dagar.,PLT AI Action Proposal,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ogenomskinlig referens indexerad av konversationens SHA-256-sammanfattning i agentdatabasen i 90 dagar.,PLT AI Usage Log,needs_review
+PLT AI Settings,PLT AI-inställningar,,needs_review
+AI availability for this site.,AI-tillgänglighet för den här webbplatsen.,PLT AI Settings,needs_review
+Disable AI,Inaktivera AI,PLT AI Settings,needs_review
+Block new AI calls on this site.,Blockera nya AI-anrop på den här webbplatsen.,PLT AI Settings,needs_review
+Required Connection,Obligatorisk anslutning,PLT AI Settings,needs_review
+Required Model,Obligatorisk modell,PLT AI Settings,needs_review
+Send every model request of this site to this connection. Other connections are never used.,Skicka varje modellbegäran från den här webbplatsen till den här anslutningen. Andra anslutningar används aldrig.,PLT AI Settings,needs_review
+The model used on the required connection.,Modellen som används på den obligatoriska anslutningen.,PLT AI Settings,needs_review
+"Choose both the required connection and its model, or leave both empty.","Välj både den obligatoriska anslutningen och dess modell, eller lämna båda tomma.",platform_core.model_gateway,needs_review
+The required model does not belong to the provider of the required connection.,Den obligatoriska modellen tillhör inte den obligatoriska anslutningens leverantör.,platform_core.model_gateway,needs_review
+AI is disabled on this site.,AI är inaktiverat på den här webbplatsen.,platform_core.model_gateway,needs_review
+The write was stopped because it matched these instruction patterns: {0}.,Skrivningen stoppades eftersom den matchade dessa instruktionsmönster: {0}.,platform_core.ai,needs_review
+PLT Discovery State,PLT upptäcktstillstånd,PLT Discovery State,needs_review
+"State of one user for one discovery suggestion. The discovery engine counts the days the suggestion was shown, and records whether the user dismissed it or did the suggested task. Users change it only through the discovery API.",En användares tillstånd för ett upptäcktsförslag. Upptäcktsmotorn räknar dagarna då förslaget visades och registrerar om användaren avfärdade det eller utförde den föreslagna uppgiften. Användare ändrar det bara via upptäckts-API:t.,PLT Discovery State,needs_review
+User,Användare,PLT Discovery State,needs_review
+Rule ID,Regel-ID,PLT Discovery State,needs_review
+Impressions,Visningar,PLT Discovery State,needs_review
+Last Shown On,Senast visad,PLT Discovery State,needs_review
+Dismissed,Avfärdad,PLT Discovery State,needs_review
+Completed,Slutförd,PLT Discovery State,needs_review
+User who owns this state. The record is deleted with the user.,Användare som äger det här tillståndet. Posten raderas med användaren.,PLT Discovery State,needs_review
+Identifier of the discovery rule an application declared. Example: define-leave-types.,Identifierare för upptäcktsregeln som en applikation deklarerade. Exempel: define-leave-types.,PLT Discovery State,needs_review
+Number of different days the suggestion was shown to the user. The suggestion stops after the limit.,Antal olika dagar då förslaget visades för användaren. Förslaget slutar visas efter gränsen.,PLT Discovery State,needs_review
+Last day the suggestion was shown to the user.,Senaste dag då förslaget visades för användaren.,PLT Discovery State,needs_review
+The user closed the suggestion. It is never shown to this user again.,Användaren stängde förslaget. Det visas aldrig mer för den här användaren.,PLT Discovery State,needs_review
+The user did the suggested task after seeing the suggestion. This counts as an activation.,Användaren utförde den föreslagna uppgiften efter att ha sett förslaget. Det räknas som en aktivering.,PLT Discovery State,needs_review
+The suggestion is not valid.,Förslaget är inte giltigt.,shell.discovery,needs_review
+The plan of this site does not include AI use.,Den här webbplatsens plan inkluderar inte AI-användning.,platform_core.model_gateway,needs_review
+{0}: the linked record could not be found in {1}.,{0}: den länkade posten hittades inte i {1}.,platform_core.sdk,needs_review
+The identity provider did not send an issuer.,Identitetsleverantören skickade ingen utfärdare.,platform_core.identity,needs_review
+The identity provider sent an inconsistent identity.,Identitetsleverantören skickade en inkonsekvent identitet.,platform_core.identity,needs_review
+The identity provider did not verify the sign-in.,Identitetsleverantören verifierade inte inloggningen.,platform_core.identity,needs_review
+This identity belongs to a different organisation.,Den här identiteten tillhör en annan organisation.,platform_core.identity,needs_review
+You have no active membership in this company.,Du har inget aktivt medlemskap i det här företaget.,platform_core.identity,needs_review
+This site has no company identity. Sign-in is closed.,Den här webbplatsen har ingen företagsidentitet. Inloggning är stängd.,platform_core.identity,needs_review
+This request is not valid for this site.,Den här begäran är inte giltig för den här webbplatsen.,platform_core.site_guard,needs_review
+OAuth Client ID,OAuth-klient-ID,PLT AI API,needs_review
+Weight,Vikt,PLT AI API,needs_review
+Provider,Leverantör,PLT AI Account,needs_review
+Byte Count,Antal byte,PLT AI File Chunk,needs_review
+Provider,Leverantör,PLT AI Model,needs_review
+Provider Name,Leverantörsnamn,PLT AI Provider,needs_review
+Provider,Leverantör,PLT AI Usage Log,needs_review
+Domain,Domän,PLT Enterprise IdP Domain,needs_review
+Verification Method,Verifieringsmetod,PLT Enterprise IdP Domain,needs_review
+Verification Record,Verifieringspost,PLT Enterprise IdP Domain,needs_review
+Verified On,Verifierad den,PLT Enterprise IdP Domain,needs_review
+Allowed Domains,Tillåtna domäner,PLT Enterprise IdP Exception,needs_review
+Approval Principal,Godkännandehuvudman,PLT Enterprise IdP Exception,needs_review
+Expires On,Går ut den,PLT Enterprise IdP Exception,needs_review
+Kind,Slag,PLT Enterprise IdP Exception,needs_review
+Organization,Organisation,PLT Enterprise IdP Exception,needs_review
+Provider Alias,Leverantörsalias,PLT Enterprise IdP Exception,needs_review
+Provider Document,Leverantörsdokument,PLT Enterprise IdP Exception,needs_review
+Reason,Orsak,PLT Enterprise IdP Exception,needs_review
+Supersedes,Ersätter,PLT Enterprise IdP Exception,needs_review
+Attempt ID,Försöks-ID,PLT Idempotency Key,needs_review
+Endpoint,Slutpunkt,PLT Idempotency Key,needs_review
+Finished At,Avslutad,PLT Idempotency Key,needs_review
+Idempotency Key,Idempotensnyckel,PLT Idempotency Key,needs_review
+Lock Expires At,Låset går ut,PLT Idempotency Key,needs_review
+Organization,Organisation,PLT Idempotency Key,needs_review
+Request Digest,Begärandesammanfattning,PLT Idempotency Key,needs_review
+Response Status,Svarsstatus,PLT Idempotency Key,needs_review
+Result Document Type,Resultatdokumenttyp,PLT Idempotency Key,needs_review
+Result Name,Resultatnamn,PLT Idempotency Key,needs_review
+Calls,Anrop,PLT MCP Call Budget,needs_review
+Case ID,Ärende-ID,PLT Verification Case,needs_review
+Decided Attempt,Avgörande försök,PLT Verification Case,needs_review
+Latest Attempt,Senaste försök,PLT Verification Case,needs_review
+Outcome,Utfall,PLT Verification Case,needs_review
+Attempt,Försök,PLT Verification Notice,needs_review
+Case ID,Ärende-ID,PLT Verification Notice,needs_review
+Event ID,Händelse-ID,PLT Verification Notice,needs_review
+Outcome,Utfall,PLT Verification Notice,needs_review
+The content of the file does not match the {0} file type.,Filens innehåll matchar inte filtypen {0}.,,needs_review
+The {0} file type is not allowed.,Filtypen {0} är inte tillåten.,,needs_review
+This module is not available.,Den här modulen är inte tillgänglig.,platform_core.shell,needs_review
+Module parameters must be an object.,Modulparametrar måste vara ett objekt.,platform_core.api,needs_review
+The enabled value must be true or false.,Värdet enabled måste vara sant eller falskt.,platform_core.api,needs_review
+A suspicious instruction was found in the tool arguments. The call was stopped.,En misstänkt instruktion hittades i verktygsargumenten. Anropet stoppades.,platform_core.ai,needs_review
+The record save parameters are invalid.,Parametrarna för att spara posten är ogiltiga.,shell.record_edit,needs_review
+This value is already in use. Enter a different value.,Det här värdet används redan. Ange ett annat värde.,shell.record_edit,needs_review
+You cannot change one of these fields.,Du kan inte ändra ett av dessa fält.,shell.record_edit,needs_review
+Another member changed this record after you opened it. Open the latest version and save again.,En annan medlem ändrade den här posten efter att du öppnade den. Öppna den senaste versionen och spara igen.,shell.record_edit,needs_review
+The form changed after you opened it. Refresh the form. Your entries are kept.,Formuläret ändrades efter att du öppnade det. Uppdatera formuläret. Dina inmatningar behålls.,shell.record_edit,needs_review
+PLT SaaS Connection,PLT SaaS-anslutning,,needs_review
+"Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Anslutningspost för en SaaS-ägare i identitetsprodukten (beslutsanteckning 0024, funktion 3). Den innehåller panelsökvägens omkopplare och klient-ID:n för de paneler som får använda den. En post per SaaS-ägare. Paneler behåller ingen kopia av dessa värden. Ingen inställning här stänger sidorna Mitt konto.",PLT SaaS Connection,needs_review
+SaaS Owner,SaaS-ägare,PLT SaaS Connection,needs_review
+"Keycloak organisation id of the SaaS owner, the firm that connects the identity product to its product. The same value as in PLT Organization Membership. One record per SaaS owner. It cannot be changed after the record is created.","Keycloak-organisations-ID för SaaS-ägaren, företaget som ansluter identitetsprodukten till sin produkt. Samma värde som i PLT Organization Membership. En post per SaaS-ägare. Det kan inte ändras efter att posten skapats.",PLT SaaS Connection,needs_review
+Panel Path Enabled,Panelsökväg aktiverad,PLT SaaS Connection,needs_review
+Panel path switch. Off: only the My account pages manage the account. On: the listed panels may also call the account API for the signed-in user. Starts off.,Omkopplare för panelsökvägen. Av: bara sidorna Mitt konto hanterar kontot. På: de listade panelerna får också anropa konto-API:t för den inloggade användaren. Startar avstängd.,PLT SaaS Connection,needs_review
+Allowed Panel Client IDs,Tillåtna panelklient-ID:n,PLT SaaS Connection,needs_review
+JSON list of the client ids of the panels that may use the panel path. Starts as an empty list. Removing a client id closes the panel path for that panel.,JSON-lista med klient-ID:n för paneler som får använda panelsökvägen. Börjar som en tom lista. Att ta bort ett klient-ID stänger panelsökvägen för den panelen.,PLT SaaS Connection,needs_review
+Allowed panel client ids must be a list of texts.,Tillåtna panelklient-ID:n måste vara en lista med texter.,platform_core.identity,needs_review
+Each allowed panel client id must be a non-empty text.,Varje tillåtet panelklient-ID måste vara en text som inte är tom.,platform_core.identity,needs_review
+SaaS owner is required.,SaaS-ägare krävs.,platform_core.identity,needs_review
+PLT Role Change,PLT rolländring,PLT Role Change,needs_review
+One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.,En sparad ändring av en medlems roller på det här företagets webbplats. Systemet skriver den efter att användarposten sparats. Ingen redigerar eller raderar den. Den innehåller ingen sessionsnyckel.,PLT Role Change,needs_review
+Organization,Organisation,PLT Role Change,needs_review
+Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.,Keycloak-organisations-ID för webbplatsens företag (webbplatsinställningen keycloak_organization_id). Tomt när webbplatsen saknar företagsinställning.,PLT Role Change,needs_review
+Site,Webbplats,PLT Role Change,needs_review
+Name of the Frappe site where the roles changed.,Namn på Frappe-webbplatsen där rollerna ändrades.,PLT Role Change,needs_review
+Member,Medlem,PLT Role Change,needs_review
+The member whose roles changed.,Medlemmen vars roller ändrades.,PLT Role Change,needs_review
+Changed By,Ändrad av,PLT Role Change,needs_review
+The user who saved the change.,Användaren som sparade ändringen.,PLT Role Change,needs_review
+Changed At,Ändrad,PLT Role Change,needs_review
+Date and time when the change was saved.,Datum och tid då ändringen sparades.,PLT Role Change,needs_review
+Old Roles,Gamla roller,PLT Role Change,needs_review
+"The member's roles before the change, one role on each line. Empty for a new member.","Medlemmens roller före ändringen, en roll per rad. Tomt för en ny medlem.",PLT Role Change,needs_review
+New Roles,Nya roller,PLT Role Change,needs_review
+"The member's roles after the change, one role on each line.","Medlemmens roller efter ändringen, en roll per rad.",PLT Role Change,needs_review
+Added Roles,Tillagda roller,PLT Role Change,needs_review
+"Roles the change gave, one role on each line.","Roller som ändringen gav, en roll per rad.",PLT Role Change,needs_review
+Removed Roles,Borttagna roller,PLT Role Change,needs_review
+"Roles the change took away, one role on each line.","Roller som ändringen tog bort, en roll per rad.",PLT Role Change,needs_review
+Only a private file address can be requested.,Bara en privat filadress kan begäras.,platform_core.access,needs_review
+"The request must name a member, not Administrator.","Begäran måste ange en medlem, inte Administrator.",platform_core.access,needs_review
+The user {0} does not exist.,Användaren {0} finns inte.,platform_core.access,needs_review
+Module {0} works only with core versions {1}. This site's core version is {2}.,Modulen {0} fungerar bara med kärnversionerna {1}. Den här webbplatsens kärnversion är {2}.,platform_core.shell,needs_review
+Module {0} does not declare which core versions it supports.,Modulen {0} deklarerar inte vilka kärnversioner den stöder.,platform_core.shell,needs_review
+This module has no such setting.,Den här modulen har ingen sådan inställning.,platform_core.shell,needs_review
+"The setting value must be short text, a number or true or false.","Inställningsvärdet måste vara kort text, ett tal eller sant eller falskt.",platform_core.shell,needs_review
+The event name is not valid.,Händelsenamnet är inte giltigt.,platform_core.shell,needs_review
+Event payload must be an object.,Händelsens nyttolast måste vara ett objekt.,platform_core.shell,needs_review
+Field {0} is closed to summaries.,Fältet {0} är stängt för sammanfattningar.,platform_core.ai,needs_review
+The model returned no valid summary.,Modellen returnerade ingen giltig sammanfattning.,platform_core.ai,needs_review
+The selection is outside the field.,Markeringen ligger utanför fältet.,platform_core.ai,needs_review
+Only the company administrator can change company settings.,Bara företagsadministratören kan ändra företagsinställningar.,shell.tenant_settings,needs_review
+This service account is not allowed to run this operation.,Det här tjänstekontot får inte köra den här operationen.,platform_core.access,needs_review
+Field {0} is not a reference field.,Fältet {0} är inte ett referensfält.,platform_core.ai,needs_review
+Invalid document.,Ogiltigt dokument.,platform_core.ai,needs_review
+PLT AI Prompt Template,PLT AI-promptmall,,needs_review
+Stores versioned prompt templates and their publication state for the model gateway.,Lagrar versionshanterade promptmallar och deras publiceringsstatus för modellgatewayen.,PLT AI Prompt Template,needs_review
+Template ID,Mall-ID,PLT AI Prompt Template,needs_review
+Stable identifier shared across versions of one prompt template.,Stabil identifierare som delas mellan versioner av en promptmall.,PLT AI Prompt Template,needs_review
+Template Version,Mallversion,PLT AI Prompt Template,needs_review
+Positive integer version number of this prompt template.,Positivt heltal som är den här promptmallens versionsnummer.,PLT AI Prompt Template,needs_review
+Publication Status,Publiceringsstatus,PLT AI Prompt Template,needs_review
+Controls whether the gateway may use this template version in live requests.,Styr om gatewayen får använda den här mallversionen i skarpa begäranden.,PLT AI Prompt Template,needs_review
+Message Role,Meddelanderoll,PLT AI Prompt Template,needs_review
+Message role assigned when the rendered prompt enters the model request.,Meddelanderoll som tilldelas när den renderade prompten går in i modellbegäran.,PLT AI Prompt Template,needs_review
+Prompt Content,Promptinnehåll,PLT AI Prompt Template,needs_review
+Prompt text with optional braced variable placeholders.,Prompttext med valfria variabelplatshållare inom klammerparenteser.,PLT AI Prompt Template,needs_review
+Enter a valid prompt template identifier.,Ange en giltig identifierare för promptmallen.,PLT AI Prompt Template,needs_review
+Prompt template version must be at least 1.,Promptmallens version måste vara minst 1.,PLT AI Prompt Template,needs_review
+Select a valid prompt template status.,Välj en giltig status för promptmallen.,PLT AI Prompt Template,needs_review
+Select a valid prompt template message role.,Välj en giltig meddelanderoll för promptmallen.,PLT AI Prompt Template,needs_review
+Enter prompt template content.,Ange innehåll för promptmallen.,PLT AI Prompt Template,needs_review
+This prompt template version already exists.,Den här promptmallversionen finns redan.,PLT AI Prompt Template,needs_review
+A published prompt template version cannot be modified.,En publicerad promptmallversion kan inte ändras.,PLT AI Prompt Template,needs_review
+Template ID,Mall-ID,PLT AI Usage Log,needs_review
+"Prompt template identifier pinned for this attempt, if any.","Promptmallens identifierare som fästs för det här försöket, om någon.",PLT AI Usage Log,needs_review
+Template Version,Mallversion,PLT AI Usage Log,needs_review
+"Published prompt template version pinned for this attempt, if any.","Publicerad promptmallversion som fästs för det här försöket, om någon.",PLT AI Usage Log,needs_review
+Field translation is not permitted.,Fältöversättning är inte tillåten.,platform_core.ai,needs_review
+No translation route is configured.,Ingen översättningsrutt är konfigurerad.,platform_core.ai,needs_review
+The translation requested a tool.,Översättningen begärde ett verktyg.,platform_core.ai,needs_review
+The model returned no valid translation.,Modellen returnerade ingen giltig översättning.,platform_core.ai,needs_review
+The translation does not keep the variables of the text. It was not used.,Översättningen behåller inte textens variabler. Den användes inte.,platform_core.ai,needs_review
+This company address is already reserved by another application.,Den här företagsadressen är redan reserverad av en annan applikation.,platform_core.identity,needs_review
+Company address is not valid.,Företagsadressen är inte giltig.,platform_core.identity,needs_review
+PLT Company Address,PLT företagsadress,PLT Company Address,needs_review
+"One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.","En företagsadress (underdomänen för en framtida företagswebbplats) reserverad för en applikation. Adressen normaliseras och är postens namn, så databasen nekar en andra reservation av samma adress. Bara slutpunkten reserve_company_address skriver den.",PLT Company Address,needs_review
+Address,Adress,PLT Company Address,needs_review
+"Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.","Normaliserad underdomän, till exempel acme-yazilim: gemena ASCII-bokstäver, siffror och enstaka bindestreck, 3 till 63 tecken. Det är också postens namn.",PLT Company Address,needs_review
+Application,Applikation,PLT Company Address,needs_review
+Identifier of the application that holds the address. Only this application gets the address.,Identifierare för applikationen som innehar adressen. Bara den här applikationen får adressen.,PLT Company Address,needs_review
+Reserved At,Reserverad,PLT Company Address,needs_review
+Date and time when the address was reserved.,Datum och tid då adressen reserverades.,PLT Company Address,needs_review
+This download address is not valid.,Den här nedladdningsadressen är inte giltig.,,needs_review
+This download address has expired.,Den här nedladdningsadressen har gått ut.,,needs_review
+The module cannot add the field {0} to {1}.,Modulen kan inte lägga till fältet {0} i {1}.,platform_core.shell,needs_review
+You do not have permission to download this invoice.,Du har inte behörighet att ladda ner den här fakturan.,platform_core.invoices,needs_review
+The invoice download parameters are invalid.,Parametrarna för fakturanedladdningen är ogiltiga.,platform_core.invoices,needs_review
+Sign in is required to read response times.,Inloggning krävs för att läsa svarstider.,,needs_review
+This session belongs to another company site.,Den här sessionen tillhör en annan företagswebbplats.,,needs_review
+Company response times belong only to the active company site.,Företagets svarstider hör bara till den aktiva företagswebbplatsen.,,needs_review
+Response time query accepts no parameters.,Frågan om svarstider accepterar inga parametrar.,,needs_review
+Only a company administrator may read response times.,Bara en företagsadministratör får läsa svarstider.,,needs_review
+No company site is active for this request.,Ingen företagswebbplats är aktiv för den här begäran.,,needs_review
+Module {0} does not declare its version.,Modulen {0} deklarerar inte sin version.,platform_core.shell,needs_review
+Module {0} is not on the organisation's approved list.,Modulen {0} finns inte på organisationens godkända lista.,platform_core.shell,needs_review
+Version {1} of module {0} is not approved. Approved versions: {2}.,Version {1} av modulen {0} är inte godkänd. Godkända versioner: {2}.,platform_core.shell,needs_review
+The storage area of this organization is not set up correctly.,Den här organisationens lagringsområde är inte korrekt konfigurerat.,platform_core.file_storage,needs_review
+The storage area of this organization has no connection.,Den här organisationens lagringsområde har ingen anslutning.,platform_core.file_storage,needs_review
+The file name cannot be stored.,Filnamnet kan inte lagras.,platform_core.file_storage,needs_review
+The stored file could not be deleted.,Den lagrade filen kunde inte raderas.,platform_core.file_storage,needs_review
+This site is under maintenance. Try saving again after the maintenance window.,Den här webbplatsen är under underhåll. Försök spara igen efter underhållsfönstret.,platform_core.maintenance_window,needs_review
+Field {0} accepts only a defined option.,Fältet {0} accepterar bara ett definierat alternativ.,platform_core.ai,needs_review
+Too many requests for this company. Try again in {0} seconds.,För många begäranden för det här företaget. Försök igen om {0} sekunder.,platform_core.company_rate_limit,needs_review
+The module did not answer within its time budget.,Modulen svarade inte inom sin tidsbudget.,platform_core.shell,needs_review
+Access from this network is not allowed for this company.,Åtkomst från det här nätverket är inte tillåten för det här företaget.,platform_core.identity.network_policy,needs_review
+Plan quota exceeded for this action.,Plankvoten har överskridits för den här åtgärden.,,needs_review
+Enter a valid date in YYYY-MM-DD format.,Ange ett giltigt datum i formatet ÅÅÅÅ-MM-DD.,platform_core.shell,needs_review
+Correct the highlighted fields and try again.,Rätta de markerade fälten och försök igen.,platform_core.shell,needs_review
+A valid read purpose is required.,Ett giltigt läsändamål krävs.,shell.metadata,needs_review
+shell_field_purposes must map DocType names to field purpose rules.,shell_field_purposes måste koppla DocType-namn till regler för fältändamål.,shell.metadata,needs_review
+shell_field_purposes contains an unknown DocType: {0},shell_field_purposes innehåller en okänd DocType: {0},shell.metadata,needs_review
+shell_field_purposes entry for {0} must map field names to purpose lists.,Posten i shell_field_purposes för {0} måste koppla fältnamn till ändamålslistor.,shell.metadata,needs_review
+shell_field_purposes contains an unknown field: {0}.{1},shell_field_purposes innehåller ett okänt fält: {0}.{1},shell.metadata,needs_review
+shell_field_purposes entry for {0}.{1} must list valid read purposes.,Posten i shell_field_purposes för {0}.{1} måste lista giltiga läsändamål.,shell.metadata,needs_review
+Audit event fields must be valid text.,Fälten i granskningshändelsen måste vara giltig text.,platform_core.audit,needs_review
+Audit history requires an active company site.,Granskningshistorik kräver en aktiv företagswebbplats.,platform_core.audit,needs_review
+Sign in to record an audit event.,Logga in för att registrera en granskningshändelse.,platform_core.audit,needs_review
+Session belongs to another company site.,Sessionen tillhör en annan företagswebbplats.,platform_core.audit,needs_review
+Audit actor must match the authenticated session user.,Granskningsaktören måste matcha den autentiserade sessionens användare.,platform_core.audit,needs_review
+Audit history records are append-only and cannot be modified.,Poster i granskningshistoriken är endast för tillägg och kan inte ändras.,platform_core.audit,needs_review
+Audit history records are append-only and cannot be deleted.,Poster i granskningshistoriken är endast för tillägg och kan inte raderas.,platform_core.audit,needs_review
+Field {0} does not take text suggestions.,Fältet {0} tar inga textförslag.,platform_core.ai,needs_review
+Invalid text or cursor.,Ogiltig text eller markör.,platform_core.ai,needs_review
+"Please correct the date. Enter a valid day, month and year.","Rätta datumet. Ange en giltig dag, månad och år.",platform_core.ai,needs_review
+You may not read file {0}.,Du får inte läsa filen {0}.,platform_core.ai,needs_review
+Field {0} does not take file suggestions.,Fältet {0} tar inga filförslag.,platform_core.ai,needs_review
+A cited source could not be verified. Cite only records you read with the read tools.,En citerad källa kunde inte verifieras. Citera bara poster som du läst med läsverktygen.,platform_core.ai,needs_review
+Invalid table cell.,Ogiltig tabellcell.,platform_core.ai,needs_review
+The table row no longer exists.,Tabellraden finns inte längre.,platform_core.ai,needs_review
+Field {0} has no valid confidence threshold.,Fältet {0} har ingen giltig konfidenströskel.,platform_core.ai,needs_review
+The extraction input is too long.,Extraktionsindata är för långa.,platform_core.ai,needs_review
+The model returned no valid extraction.,Modellen returnerade ingen giltig extraktion.,platform_core.ai,needs_review
+Target Field,Målfält,PLT AI Action Log,needs_review
+Id of the field a field decision was about. The field value is not stored.,ID för fältet som ett fältbeslut gällde. Fältvärdet lagras inte.,PLT AI Action Log,needs_review
+Reject Reason,Avslagsorsak,PLT AI Action Log,needs_review
+"Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.","Fast kod som anger varför användaren avvisade ett modellförslag, till exempel incorrect eller personal_data. Fri text lagras inte.",PLT AI Action Log,needs_review
+Model Version,Modellversion,PLT AI Action Log,needs_review
+Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.,Modell-ID som modellgatewayen rapporterade för förslaget. Okänd betyder att gatewayen inte rapporterade något.,PLT AI Action Log,needs_review
+The model version is not valid.,Modellversionen är inte giltig.,platform_core.ai,needs_review
+Give a reject reason only for a rejected field.,Ange bara en avslagsorsak för ett avvisat fält.,platform_core.ai,needs_review
+The reject reason is not valid.,Avslagsorsaken är inte giltig.,platform_core.ai,needs_review
+Membership is unavailable.,Medlemskap är inte tillgängligt.,platform_core.identity,needs_review
+The membership limit has been reached.,Medlemsgränsen har nåtts.,platform_core.identity,needs_review
+No active plan with a valid membership limit is available.,Ingen aktiv plan med en giltig medlemsgräns är tillgänglig.,platform_core.identity,needs_review
+The plan quota for this period has been reached.,Plankvoten för den här perioden har nåtts.,,needs_review
+The number is not valid.,Talet är inte giltigt.,shell.number_bounds,needs_review
+Choose a readable number field.,Välj ett läsbart talfält.,shell.number_bounds,needs_review
+{0} must be at least {1}.,{0} måste vara minst {1}.,shell.number_bounds,needs_review
+{0} must be at most {1}.,{0} får vara högst {1}.,shell.number_bounds,needs_review
+{0} must be between {1} and {2}.,{0} måste vara mellan {1} och {2}.,shell.number_bounds,needs_review
+The limits of {0} are not valid. Ask a System Manager to correct the field definition.,Gränserna för {0} är inte giltiga. Be en systemansvarig rätta fältdefinitionen.,shell.number_bounds,needs_review
+The calculation type {0} is registered twice or has no name.,Beräkningstypen {0} är registrerad två gånger eller saknar namn.,shell.calculation,needs_review
+{0} is not a calculation handler.,{0} är inte en beräkningshanterare.,shell.calculation,needs_review
+The calculation type {0} is not registered.,Beräkningstypen {0} är inte registrerad.,shell.calculation,needs_review
+The calculation for {0} has invalid source fields.,Beräkningen för {0} har ogiltiga källfält.,shell.calculation,needs_review
+Each source value must be a number.,Varje källvärde måste vara ett tal.,shell.calculation,needs_review
+The package cannot hold every record and attachment. Nothing was sent.,Paketet kan inte rymma alla poster och bilagor. Ingenting skickades.,platform_core.sdk.delivery,needs_review
+No permission to upload files.,Ingen behörighet att ladda upp filer.,platform_core.access,needs_review
+This upload is not available.,Den här uppladdningen är inte tillgänglig.,platform_core.access,needs_review
+Only a System Manager may upload a public file.,Bara en systemansvarig får ladda upp en offentlig fil.,platform_core.access,needs_review
+Both target document type and target record name are required together.,Både målets dokumenttyp och målpostens namn krävs tillsammans.,platform_core.access,needs_review
+The file name is not valid.,Filnamnet är inte giltigt.,platform_core.access,needs_review
+Chunk count must be between 1 and {0}.,Antalet delar måste vara mellan 1 och {0}.,platform_core.access,needs_review
+Total file size must be between 1 and {0} bytes.,Total filstorlek måste vara mellan 1 och {0} byte.,platform_core.access,needs_review
+Chunk count cannot exceed total file size.,Antalet delar får inte överstiga total filstorlek.,platform_core.access,needs_review
+Chunk index is outside the upload range.,Delindex ligger utanför uppladdningsintervallet.,platform_core.access,needs_review
+Chunk payload must be non-empty bytes.,Delens nyttolast måste vara byte som inte är tomma.,platform_core.access,needs_review
+Uploaded chunks exceed the declared file size.,Uppladdade delar överstiger den deklarerade filstorleken.,platform_core.access,needs_review
+Uploaded chunk content conflicts with the stored chunk.,Innehållet i den uppladdade delen står i konflikt med den lagrade delen.,platform_core.access,needs_review
+Upload is incomplete; missing chunks remain.,Uppladdningen är ofullständig. Delar saknas fortfarande.,platform_core.access,needs_review
+Assembled file size does not match the declared size.,Den sammansatta filens storlek matchar inte den deklarerade storleken.,platform_core.access,needs_review
+Expected an integer field.,Ett heltalsfält förväntades.,platform_core.access,needs_review
+Expected base64 chunk content or an uploaded chunk file.,Base64-innehåll för delen eller en uppladdad delfil förväntades.,platform_core.access,needs_review
+No permission to import this document type.,Ingen behörighet att importera den här dokumenttypen.,,needs_review
+Send the table as text.,Skicka tabellen som text.,,needs_review
+The table file is too large to preview.,Tabellfilen är för stor för att förhandsvisas.,,needs_review
+The file has no header row.,Filen har ingen rubrikrad.,,needs_review
+The file has more than {0} rows.,Filen har fler än {0} rader.,,needs_review
+No field matches the column {0}.,Inget fält matchar kolumnen {0}.,,needs_review
+The field {0} has more than one column.,Fältet {0} har mer än en kolumn.,,needs_review
+The required column {0} is missing.,Den obligatoriska kolumnen {0} saknas.,,needs_review
+The row has more cells than the header.,Raden har fler celler än rubriken.,,needs_review
+{0} must not be empty.,{0} får inte vara tomt.,,needs_review
+{0} must be a whole number.,{0} måste vara ett heltal.,,needs_review
+{0} must be a number.,{0} måste vara ett tal.,,needs_review
+{0} must be a date such as 13.11.2026.,"{0} måste vara ett datum, till exempel 13.11.2026.",,needs_review
+{0} must be Yes or No.,{0} måste vara Ja eller Nej.,,needs_review
+{0} must be one of: {1}.,{0} måste vara en av: {1}.,,needs_review
+You can mark only your own notification as read.,Du kan bara markera din egen avisering som läst.,platform_core.notification,needs_review
+Sign in to see your notifications.,Logga in för att se dina aviseringar.,platform_core.notification,needs_review
+The notification limit must be a whole number.,Aviseringsgränsen måste vara ett heltal.,platform_core.notification,needs_review
+This site does not serve that company.,Den här webbplatsen betjänar inte det företaget.,platform_core.identity,needs_review
+You have no active membership in that company.,Du har inget aktivt medlemskap i det företaget.,platform_core.identity,needs_review
+Field {0} must be one of: {1}.,Fältet {0} måste vara en av: {1}.,platform_core.identity,needs_review
+The company is closed permanently and cannot be opened again.,Företaget är permanent stängt och kan inte öppnas igen.,platform_core.identity,needs_review
+This plan is not available for this app.,Den här planen är inte tillgänglig för den här appen.,,needs_review
+This plan's member limit is not valid.,Den här planens medlemsgräns är inte giltig.,,needs_review
+The site has no company setting. Members cannot be counted.,Webbplatsen har ingen företagsinställning. Medlemmar kan inte räknas.,,needs_review
+Log in to change the plan.,Logga in för att ändra planen.,,needs_review
+Only the company administrator can change the plan.,Bara företagsadministratören kan ändra planen.,,needs_review
+This plan allows {0} members and the company has {1} active members. End {2} membership(s) before choosing this plan.,Den här planen tillåter {0} medlemmar och företaget har {1} aktiva medlemmar. Avsluta {2} medlemskap innan du väljer den här planen.,,needs_review
+This payment notice is not valid.,Den här betalningsaviseringen är inte giltig.,,needs_review
+The provider did not confirm this payment notice.,Leverantören bekräftade inte den här betalningsaviseringen.,,needs_review
+No permission to verify domains.,Ingen behörighet att verifiera domäner.,platform_core.net,needs_review
+Enter a public domain name.,Ange ett offentligt domännamn.,platform_core.net,needs_review
+The DNS record could not be read. Try again later.,DNS-posten kunde inte läsas. Försök igen senare.,platform_core.net,needs_review
+The DNS record does not hold the current verification value.,DNS-posten innehåller inte det aktuella verifieringsvärdet.,platform_core.net,needs_review
+Request a new verification value for this domain.,Begär ett nytt verifieringsvärde för den här domänen.,platform_core.net,needs_review
+This domain belongs to another site.,Den här domänen tillhör en annan webbplats.,platform_core.net,needs_review
+The DNS service is not set up.,DNS-tjänsten är inte konfigurerad.,platform_core.net,needs_review
+PLT Tax Invoice,PLT skattefaktura,DocType,needs_review
+Invoice Number,Fakturanummer,PLT Tax Invoice,needs_review
+Issued On,Utfärdad den,PLT Tax Invoice,needs_review
+Currency,Valuta,PLT Tax Invoice,needs_review
+Gross Amount,Bruttobelopp,PLT Tax Invoice,needs_review
+Frozen Snapshot JSON,Fryst ögonblicksbild (JSON),PLT Tax Invoice,needs_review
+PLT Tax Refund,PLT skatteåterbetalning,DocType,needs_review
+Idempotency Key,Idempotensnyckel,PLT Tax Refund,needs_review
+Request Digest,Begärandesammanfattning,PLT Tax Refund,needs_review
+Invoice Number,Fakturanummer,PLT Tax Refund,needs_review
+Refund Number,Återbetalningsnummer,PLT Tax Refund,needs_review
+Issued On,Utfärdad den,PLT Tax Refund,needs_review
+Currency,Valuta,PLT Tax Refund,needs_review
+Net Amount,Nettobelopp,PLT Tax Refund,needs_review
+Tax Amount,Skattebelopp,PLT Tax Refund,needs_review
+Gross Amount,Bruttobelopp,PLT Tax Refund,needs_review
+Refunded Line IDs JSON,Återbetalda rad-ID:n (JSON),PLT Tax Refund,needs_review
+Refund Snapshot JSON,Återbetalningens ögonblicksbild (JSON),PLT Tax Refund,needs_review
+PLT Subscription Refund,PLT prenumerationsåterbetalning,DocType,needs_review
+Refund Key,Återbetalningsnyckel,PLT Subscription Refund,needs_review
+Payment Number,Betalningsnummer,PLT Subscription Refund,needs_review
+Refund Amount,Återbetalningsbelopp,PLT Subscription Refund,needs_review
+Remaining Amount,Återstående belopp,PLT Subscription Refund,needs_review
+An issued invoice cannot be modified.,En utfärdad faktura kan inte ändras.,platform_core.billing,needs_review
+An issued invoice cannot be renamed.,En utfärdad faktura kan inte döpas om.,platform_core.billing,needs_review
+An issued invoice cannot be deleted.,En utfärdad faktura kan inte raderas.,platform_core.billing,needs_review
+A recorded refund cannot be modified.,En registrerad återbetalning kan inte ändras.,platform_core.billing,needs_review
+A recorded refund cannot be renamed.,En registrerad återbetalning kan inte döpas om.,platform_core.billing,needs_review
+A recorded refund cannot be deleted.,En registrerad återbetalning kan inte raderas.,platform_core.billing,needs_review
+Quota counters are internal.,Kvoträknare är interna.,platform_core.access,needs_review
+Counter Key,Räknarnyckel,PLT Quota Counter,needs_review
+Used Units,Använda enheter,PLT Quota Counter,needs_review
+Choose comfortable or compact.,Välj bekväm eller kompakt.,platform_core.locale,needs_review
+PLT Consent Preference,PLT samtyckesinställning,,needs_review
+Consent ID,Samtyckes-ID,PLT Consent Preference,needs_review
+Performance,Prestanda,PLT Consent Preference,needs_review
+Product Analytics,Produktanalys,PLT Consent Preference,needs_review
+Advertising Measurement,Reklammätning,PLT Consent Preference,needs_review
+Personalization,Personalisering,PLT Consent Preference,needs_review
+Updated At (UTC),Uppdaterad (UTC),PLT Consent Preference,needs_review
+Withdrawn At (UTC),Återkallad (UTC),PLT Consent Preference,needs_review
+Send the consent choices as an object.,Skicka samtyckesvalen som ett objekt.,platform_core.identity,needs_review
+A consent purpose is not known.,Ett samtyckesändamål är okänt.,platform_core.identity,needs_review
+A consent choice must be true or false.,Ett samtyckesval måste vara sant eller falskt.,platform_core.identity,needs_review
+The measurement event is not valid.,Mätningshändelsen är inte giltig.,platform_core.identity,needs_review
+The metrics endpoint accepts no parameters.,Mätvärdesslutpunkten accepterar inga parametrar.,,needs_review
+The table file has no data rows.,Tabellfilen har inga datarader.,,needs_review
+events must be a list of audit event objects.,events måste vara en lista med granskningshändelseobjekt.,platform_core.access,needs_review
+PLT Support Session,PLT supportsession,PLT Support Session,needs_review
+Immutable audit record of one customer-approved support session on this company's site. The server writes it when the session opens and stamps its end time when the session ends. Nobody edits or deletes it. It holds no session key.,Oföränderlig granskningspost för en kundgodkänd supportsession på det här företagets webbplats. Servern skriver den när sessionen öppnas och stämplar sluttiden när sessionen avslutas. Ingen redigerar eller raderar den. Den innehåller ingen sessionsnyckel.,PLT Support Session,needs_review
+Consent,Samtycke,PLT Support Session,needs_review
+Identifier of the approved Press customer support consent bound to this session.,Identifierare för det godkända Press-kundsupportsamtycket som är bundet till den här sessionen.,PLT Support Session,needs_review
+Consent Version,Samtyckesversion,PLT Support Session,needs_review
+Policy version of the customer consent verified when the support session opened.,Policyversion för kundens samtycke som verifierades när supportsessionen öppnades.,PLT Support Session,needs_review
+Operator Issuer,Operatörens utfärdare,PLT Support Session,needs_review
+Verified Keycloak issuer URL (iss) of the support operator.,Verifierad Keycloak-utfärdar-URL (iss) för supportoperatören.,PLT Support Session,needs_review
+Operator Subject,Operatörens subjekt,PLT Support Session,needs_review
+Verified permanent Keycloak subject identifier (sub) of the support operator.,Verifierad permanent Keycloak-subjektidentifierare (sub) för supportoperatören.,PLT Support Session,needs_review
+Keycloak Session ID,Keycloak-sessions-ID,PLT Support Session,needs_review
+Identifier of the support operator's active Keycloak session when the support session opened.,Identifierare för supportoperatörens aktiva Keycloak-session när supportsessionen öppnades.,PLT Support Session,needs_review
+Scope,Omfång,PLT Support Session,needs_review
+"Approved read-only record scope on this site, formatted as DocType/RecordName lines.","Godkänt skrivskyddat postomfång på den här webbplatsen, formaterat som rader av DocType/Postnamn.",PLT Support Session,needs_review
+Started At,Startad,PLT Support Session,needs_review
+Date and time when the consented support session opened on this site.,Datum och tid då den samtyckta supportsessionen öppnades på den här webbplatsen.,PLT Support Session,needs_review
+Expires At,Går ut,PLT Support Session,needs_review
+Maximum end date and time granted by the customer consent when the session opened.,Maximalt slutdatum och sluttid som kundens samtycke gav när sessionen öppnades.,PLT Support Session,needs_review
+Ended At,Avslutad,PLT Support Session,needs_review
+"Date and time when the support session ended due to revocation, expiry or closure.","Datum och tid då supportsessionen avslutades på grund av återkallelse, utgång eller stängning.",PLT Support Session,needs_review
+No permission to manage event subscriptions.,Ingen behörighet att hantera händelseprenumerationer.,platform_core.webhooks,needs_review
+The receiver address is not allowed. Use a public HTTPS address.,Mottagaradressen är inte tillåten. Använd en offentlig HTTPS-adress.,platform_core.webhooks,needs_review
+"Event name, company and receiver address are required.","Händelsenamn, företag och mottagaradress krävs.",platform_core.webhooks,needs_review
+The undelivered notification was not found.,Den ej levererade aviseringen hittades inte.,platform_core.webhooks,needs_review
+This notification is already queued or already redelivered.,Den här aviseringen är redan köad eller redan levererad igen.,platform_core.webhooks,needs_review
+Event Name,Händelsenamn,PLT Event Subscription,needs_review
+Company,Företag,PLT Event Subscription,needs_review
+Receiver URL,Mottagar-URL,PLT Event Subscription,needs_review
+Enabled,Aktiverad,PLT Event Subscription,needs_review
+Signing Secret,Signeringshemlighet,PLT Event Subscription,needs_review
+Subscription,Prenumeration,PLT Undelivered Event,needs_review
+Event Name,Händelsenamn,PLT Undelivered Event,needs_review
+Company,Företag,PLT Undelivered Event,needs_review
+Delivery ID,Leverans-ID,PLT Undelivered Event,needs_review
+Body,Innehåll,PLT Undelivered Event,needs_review
+Attempts,Försök,PLT Undelivered Event,needs_review
+Last HTTP Status,Senaste HTTP-status,PLT Undelivered Event,needs_review
+Status,Status,PLT Undelivered Event,needs_review
+Pending,Väntande,PLT Undelivered Event,needs_review
+Queued,Köad,PLT Undelivered Event,needs_review
+Redelivered,Levererad igen,PLT Undelivered Event,needs_review
+Queued At,Köad,PLT Undelivered Event,needs_review
+You can only read or change your own profile.,Du kan bara läsa eller ändra din egen profil.,platform_core.identity,needs_review
+The e-mail address cannot be changed here. Change it on the account page.,E-postadressen kan inte ändras här. Ändra den på kontosidan.,platform_core.identity,needs_review
+Send at least one profile field.,Skicka minst ett profilfält.,platform_core.identity,needs_review
+The first name is required and has at most 140 characters.,Förnamnet krävs och får ha högst 140 tecken.,platform_core.identity,needs_review
+The last name has at most 140 characters.,Efternamnet får ha högst 140 tecken.,platform_core.identity,needs_review
+The profile image must be a file uploaded to this site.,Profilbilden måste vara en fil som laddats upp till den här webbplatsen.,platform_core.identity,needs_review
+This language is not open.,Det här språket är inte öppet.,platform_core.identity,needs_review
+This time zone is not known.,Den här tidszonen är okänd.,platform_core.identity,needs_review
+Send at least one notification setting.,Skicka minst en aviseringsinställning.,platform_core.identity,needs_review
+A notification setting is true or false.,En aviseringsinställning är sann eller falsk.,platform_core.identity,needs_review
+This upload has expired. Start a new upload.,Den här uppladdningen har gått ut. Starta en ny uppladdning.,platform_core.access,needs_review
+No permission to remove expired uploads.,Ingen behörighet att ta bort utgångna uppladdningar.,platform_core.access,needs_review
+No permission to read audit records.,Ingen behörighet att läsa granskningsposter.,platform_core.access,needs_review
+The audit record filters are invalid: {0},Filtren för granskningsposter är ogiltiga: {0},platform_core.access,needs_review
+Not permitted.,Inte tillåtet.,platform_core.support,needs_review
+Enter a valid support ticket identifier.,Ange en giltig identifierare för supportärendet.,platform_core.support,needs_review
+Enter a reply message.,Ange ett svarsmeddelande.,platform_core.support,needs_review
+Reply message is too long.,Svarsmeddelandet är för långt.,platform_core.support,needs_review
+Attachment list is not valid.,Bilagelistan är inte giltig.,platform_core.support,needs_review
+Expected an integer field.,Ett heltalsfält förväntades.,platform_core.support,needs_review
+Expected base64 chunk content or an uploaded chunk file.,Base64-innehåll för delen eller en uppladdad delfil förväntades.,platform_core.support,needs_review
+File key is not valid.,Filnyckeln är inte giltig.,platform_core.support,needs_review
+Enter the current ticket version.,Ange den aktuella ärendeversionen.,platform_core.support,needs_review
+Enter at least one ticket field to update.,Ange minst ett ärendefält att uppdatera.,platform_core.support,needs_review
+Enter a valid ticket subject.,Ange ett giltigt ärendeämne.,platform_core.support,needs_review
+Enter a valid ticket description.,Ange en giltig ärendebeskrivning.,platform_core.support,needs_review
+Ticket status must be Open or Closed.,Ärendestatus måste vara Öppen eller Stängd.,platform_core.support,needs_review
+The content of the file does not match the {0} file type.,Filens innehåll matchar inte filtypen {0}.,platform_core.support,needs_review
+The {0} file type is not allowed.,Filtypen {0} är inte tillåten.,platform_core.support,needs_review
+The requested DocType does not exist.,Den begärda DocType finns inte.,shell.text_normalization,needs_review
+{0} is not valid.,{0} är inte giltig.,platform_core.panel_reports,needs_review
+The report filters are too large.,Rapportfiltren är för stora.,platform_core.panel_reports,needs_review
+The report filters are not valid.,Rapportfiltren är inte giltiga.,platform_core.panel_reports,needs_review
+You may not read this report result.,Du får inte läsa det här rapportresultatet.,platform_core.panel_reports,needs_review
+You may not run report {0}.,Du får inte köra rapporten {0}.,platform_core.panel_reports,needs_review
+You may not print this record.,Du får inte skriva ut den här posten.,platform_core.panel_reports,needs_review
+This print format cannot print this record.,Det här utskriftsformatet kan inte skriva ut den här posten.,platform_core.panel_reports,needs_review
+Report {0} does not show the company of its rows.,Rapporten {0} visar inte företaget för sina rader.,platform_core.panel_reports,needs_review
+PLT Work Calendar,PLT arbetskalender,PLT Work Calendar,needs_review
+"Business days of one country in one year: the working days of the week, public holidays and make-up working days. The SDK functions is_business_day and add_business_days read these records.","Arbetsdagar för ett land under ett år: veckans arbetsdagar, helgdagar och ersättningsarbetsdagar. SDK-funktionerna is_business_day och add_business_days läser de här posterna.",PLT Work Calendar,needs_review
+Country,Land,PLT Work Calendar,needs_review
+Country of the calendar. Business days are always asked for one country.,Kalenderns land. Arbetsdagar efterfrågas alltid för ett land.,PLT Work Calendar,needs_review
+Year,År,PLT Work Calendar,needs_review
+Calendar year. One record holds one country and one year.,Kalenderår. En post innehåller ett land och ett år.,PLT Work Calendar,needs_review
+Working Days,Arbetsdagar,PLT Work Calendar,needs_review
+Weekdays that are working days in a normal week. Exception days below override this week.,Veckodagar som är arbetsdagar i en vanlig vecka. Undantagsdagarna nedan åsidosätter den här veckan.,PLT Work Calendar,needs_review
+Monday,Måndag,PLT Work Calendar,needs_review
+Tuesday,Tisdag,PLT Work Calendar,needs_review
+Wednesday,Onsdag,PLT Work Calendar,needs_review
+Thursday,Torsdag,PLT Work Calendar,needs_review
+Friday,Fredag,PLT Work Calendar,needs_review
+Saturday,Lördag,PLT Work Calendar,needs_review
+Sunday,Söndag,PLT Work Calendar,needs_review
+Tick when Monday is a working day in a normal week of this country.,Markera när måndag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Tick when Tuesday is a working day in a normal week of this country.,Markera när tisdag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Tick when Wednesday is a working day in a normal week of this country.,Markera när onsdag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Tick when Thursday is a working day in a normal week of this country.,Markera när torsdag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Tick when Friday is a working day in a normal week of this country.,Markera när fredag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Tick when Saturday is a working day in a normal week of this country.,Markera när lördag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Tick when Sunday is a working day in a normal week of this country.,Markera när söndag är en arbetsdag i en vanlig vecka i det här landet.,PLT Work Calendar,needs_review
+Exception Days,Undantagsdagar,PLT Work Calendar,needs_review
+Public holidays and make-up working days of the year. A holiday is a day off. A make-up working day is worked although the normal week has it off.,Helgdagar och ersättningsarbetsdagar under året. En helgdag är en ledig dag. En ersättningsarbetsdag är en arbetsdag trots att den är ledig i den vanliga veckan.,PLT Work Calendar,needs_review
+Exception days of this year. Each date is listed once. The import from the holiday source replaces this list.,Årets undantagsdagar. Varje datum listas en gång. Importen från helgdagskällan ersätter den här listan.,PLT Work Calendar,needs_review
+PLT Work Calendar Exception,PLT undantag i arbetskalender,PLT Work Calendar Exception,needs_review
+One public holiday or make-up working day of a work calendar.,En helgdag eller ersättningsarbetsdag i en arbetskalender.,PLT Work Calendar Exception,needs_review
+Date,Datum,PLT Work Calendar Exception,needs_review
+Date of the exception day. It must fall in the year of the calendar.,Undantagsdagens datum. Det måste ligga inom kalenderns år.,PLT Work Calendar Exception,needs_review
+Exception Type,Undantagstyp,PLT Work Calendar Exception,needs_review
+Holiday,Helgdag,PLT Work Calendar Exception,needs_review
+Working Day,Arbetsdag,PLT Work Calendar Exception,needs_review
+Holiday makes the date a day off. Working Day makes the date a make-up working day.,Helgdag gör datumet till en ledig dag. Arbetsdag gör datumet till en ersättningsarbetsdag.,PLT Work Calendar Exception,needs_review
+Description,Beskrivning,PLT Work Calendar Exception,needs_review
+"Short name of the day, for example the name of the public holiday.","Dagens korta namn, till exempel helgdagens namn.",PLT Work Calendar Exception,needs_review
+Invalid work calendar,Ogiltig arbetskalender,platform_core.sdk.work_calendar,needs_review
+No permission to import work calendars.,Ingen behörighet att importera arbetskalendrar.,platform_core.api.work_calendar,needs_review
+Select a valid country.,Välj ett giltigt land.,platform_core.api.work_calendar,needs_review
+Enter the year as a whole number.,Ange året som ett heltal.,platform_core.api.work_calendar,needs_review
+The holiday source has no calendar for this country and year.,Helgdagskällan har ingen kalender för det här landet och året.,platform_core.api.work_calendar,needs_review
+The site has no holiday source.,Webbplatsen har ingen helgdagskälla.,platform_core.sdk.work_calendar,needs_review
+Select the country of the work calendar.,Välj arbetskalenderns land.,platform_core.sdk.work_calendar,needs_review
+Enter the year of the work calendar.,Ange arbetskalenderns år.,platform_core.sdk.work_calendar,needs_review
+Select at least one working day of the week.,Välj minst en arbetsdag i veckan.,platform_core.sdk.work_calendar,needs_review
+An exception day is a holiday or a working day.,En undantagsdag är en helgdag eller en arbetsdag.,platform_core.sdk.work_calendar,needs_review
+The holiday source answered for another country or year.,Helgdagskällan svarade för ett annat land eller år.,platform_core.sdk.work_calendar,needs_review
+Enter a valid exception date.,Ange ett giltigt undantagsdatum.,platform_core.sdk.work_calendar,needs_review
+Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,Fältet {0} blandar latinska bokstäver med kyrilliska eller grekiska bokstäver i ett ord.,platform_core.identity,needs_review
+Another user of this site has a name that looks the same.,En annan användare på den här webbplatsen har ett namn som ser likadant ut.,platform_core.identity,needs_review
+Field {0} contains an invisible character.,Fältet {0} innehåller ett osynligt tecken.,platform_core.identity,needs_review
+Unknown tenant currency role.,Okänd klientvalutaroll.,platform_core.locale,needs_review
+Enter a three-letter ISO 4217 currency code.,Ange en valutakod med tre bokstäver enligt ISO 4217.,platform_core.locale,needs_review

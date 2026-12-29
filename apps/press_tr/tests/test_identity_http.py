@@ -25,16 +25,22 @@ from press_tr.api.test___init__ import LogoutAccessTests
 from press_tr.api.test_account import AccountAccessTests
 from press_tr.api.test_auth import AuthAccessTests
 from press_tr.api.test_deletion_history import DeletionHistoryAccessTests
+from press_tr.api.test_disk_quota import DiskQuotaAccessTests
 from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
+from press_tr.api.test_ops import OpsAccessTests
 from press_tr.api.test_retention import RetentionAccessTests
 from press_tr.api.test_site_setup import SiteSetupAccessTests
 from press_tr.api.test_support import SupportAccessTests
+from press_tr.api.test_support_sla import SupportSlaAccessTests
 from press_tr.api.test_team import TeamAccessTests
+from press_tr.api.test_tenant_erasure import TenantErasureAccessTests
 from press_tr.api.test_trial import TrialAccessTests
 from press_tr.mcp.test___init__ import McpAccessTests
+from press_tr.test_ecb_rates import EcbRatesAccessTests
 from press_tr.test_panel_settings import PanelSettingsAccessTests
 from press_tr.test_pricing import PricingAccessTests
+from press_tr.test_revenue_schedule import RevenueScheduleAccessTests
 
 ISSUER = "http://keycloak.example.test/realms/platform"
 KID = uuid4().hex
@@ -50,15 +56,21 @@ class IdentityHttpTest(
 	AccountAccessTests,
 	AuthAccessTests,
 	DeletionHistoryAccessTests,
+	EcbRatesAccessTests,
 	IdentityAccessTests,
+	DiskQuotaAccessTests,
 	MaintenanceAccessTests,
 	McpAccessTests,
+	OpsAccessTests,
 	PanelSettingsAccessTests,
 	PricingAccessTests,
 	RetentionAccessTests,
+	RevenueScheduleAccessTests,
 	SiteSetupAccessTests,
 	SupportAccessTests,
+	SupportSlaAccessTests,
 	TeamAccessTests,
+	TenantErasureAccessTests,
 	TrialAccessTests,
 	TeamMembershipTests,
 	PressHttpClient,
@@ -518,7 +530,13 @@ class IdentityHttpTest(
 				[row for row in rows if row["subject"].startswith(prefix)],
 				[
 					# The fixture links name no existing user, so no e-mail and no team is found.
-					{"issuer": ISSUER, "subject": fixture, "enabled": False, "email": "", "organization_ids": []}
+					{
+						"issuer": ISSUER,
+						"subject": fixture,
+						"enabled": False,
+						"email": "",
+						"organization_ids": [],
+					}
 					for fixture in fixtures
 				],
 			)
@@ -1189,7 +1207,15 @@ class IdentityHttpTest(
 		return query, {"Cookie": f"press_tr_login={browser}"}
 
 	def sign_in(
-		self, subject, email, keycloak_sid, expected_status=302, *, other_browser=None, location="/dashboard", **overrides
+		self,
+		subject,
+		email,
+		keycloak_sid,
+		expected_status=302,
+		*,
+		other_browser=None,
+		location="/dashboard",
+		**overrides,
 	):
 		query, state_cookie = self.start_login()
 		state, nonce, challenge = (query[key][0] for key in ("state", "nonce", "code_challenge"))

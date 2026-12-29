@@ -69,7 +69,7 @@ class IyzicoCase(unittest.TestCase):
 		(self.iyzico,) = load(self, self.fake, self.server, "press_tr.iyzico")
 
 	def checkout(self, amount="100.00"):
-		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(amount))
+		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(amount), terms_accepted=True)
 
 	def deliver(self, body, signature=None):
 		raw = json.dumps(body).encode()

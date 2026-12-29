@@ -102,7 +102,9 @@ Proje sahibi 26 Kasım 2026 Perşembe günü iki istisna onayladı (D-16):
 - Frappe zamanlayıcısı sunucularda açıktır.
 - Düzenli yedek sunucularda açıktır.
 
-Bu iki işi DevOps sorumlusu sunucuda kurar. Geliştirme Mac'inde zamanlanmış iş kurulmaz. Yukarıdaki liste uygulama kodu için geçerli kalır.
+Proje sahibi 27 Aralık 2026 Pazar günü üçüncü istisnayı onayladı (D-18). Weblate kendi iç bakım işlerini sunucuda zamanlayabilir. Çevirilerin depoya gönderimi elle başlar.
+
+Bu işleri DevOps sorumlusu sunucuda kurar. Geliştirme Mac'inde zamanlanmış iş kurulmaz. Yukarıdaki liste uygulama kodu için geçerli kalır.
 
 ### Ad dili
 
