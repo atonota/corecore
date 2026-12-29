@@ -1047,6 +1047,8 @@ Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmad
 Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
 Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
 You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
+Support Scope,Destek kapsamı,Support Access
+Single customer-consented support capability requested for this record.,Bu kayıt için müşteri rızasıyla istenen tekil destek kapsamı.,Support Access
 Status: Outage,Durum: Kesinti,press_tr.announcement
 Service outage: {service},Hizmet kesintisi: {service},press_tr.announcement
 We detected a service outage affecting {service}.,{service} hizmetinde bir kesinti tespit ettik.,press_tr.announcement

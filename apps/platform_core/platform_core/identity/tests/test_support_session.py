@@ -36,7 +36,7 @@ class FakeCache:
 		self.values[key] = cached_value
 		self.lifetimes[key] = expires_in_sec
 
-	def get_value(self, key):
+	def get_value(self, key, *, use_local_cache=True):
 		return self.values.get(key)
 
 	def delete_value(self, key):
@@ -136,6 +136,7 @@ class TenantSupportSessionTest(unittest.TestCase):
 		spec.loader.exec_module(self.module)
 		self.module._OPENER = SimpleNamespace(open=self.press)
 		self.module.time = SimpleNamespace(time=lambda: self.clock[0])
+		self.module._is_audit_report_approved = lambda: False
 
 	def press_reply(self, request, timeout=None):
 		method = request.full_url.rsplit("/", 1)[-1]
@@ -193,6 +194,93 @@ class TenantSupportSessionTest(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			self.next_request()
 		self.sessions.delete_session.assert_not_called()
+
+	REPORT_PATH = "/api/method/platform_core.api.access.list_operator_audit_records"
+
+	def approve_report(self, approved: bool) -> None:
+		"""The tenant administrator's approval. `test_cc_p361_approval.py` tests its own rules."""
+		self.module._is_audit_report_approved = lambda: approved
+
+	def test_the_administrators_approval_opens_only_the_access_report(self):
+		"""CC-P361: the approval opens the report endpoint in a view session and nothing else."""
+		query = {"record_type": "Activity Log", "start": "20", "cmd": self.REPORT_PATH.rsplit("/", 1)[-1]}
+		self.approve_report(False)
+		self.start()
+		self.allow_check()
+
+		self.framework.form_dict = dict(query)
+		with self.assertRaises(PermissionError):
+			self.next_request(path=self.REPORT_PATH)
+
+		self.approve_report(True)
+		self.next_request(path=self.REPORT_PATH)
+
+		refused = {
+			"other method": {"path": self.REPORT_PATH, "method": "POST"},
+			"other endpoint": {"path": "/api/method/platform_core.api.access.list_audit_records"},
+			"export": {"path": "/api/method/platform_core.api.access.export_audit_records"},
+			"path suffix": {"path": self.REPORT_PATH + "/x"},
+			"other version": {"path": self.REPORT_PATH.replace("/api/", "/api/v2/")},
+			"list of records": {"path": "/api/resource/Activity Log"},
+			"other record": {"path": "/api/resource/ToDo/TASK-2"},
+		}
+		for form_fields in (dict(query), {}):
+			self.framework.form_dict = form_fields
+			for label, request in refused.items():
+				with self.subTest(refused=label), self.assertRaises(PermissionError):
+					self.next_request(**request)
+		for extra in ({"user": "a@example.test"}, {"cmd": "frappe.client.get_list"}, {"cmd": None}):
+			self.framework.form_dict = {**query, **extra}
+			with self.subTest(extra=extra), self.assertRaises(PermissionError):
+				self.next_request(path=self.REPORT_PATH)
+
+		# The record of the consent still opens, and still takes no query.
+		self.framework.form_dict = {}
+		self.next_request()
+
+		# The administrator takes the approval back while the session is open.
+		self.approve_report(False)
+		self.framework.form_dict = dict(query)
+		with self.assertRaises(PermissionError):
+			self.next_request(path=self.REPORT_PATH)
+
+	def test_a_consent_without_records_opens_a_session_for_the_approved_report_only(self):
+		self.framework.conf["support_session_records"] = {}
+		self.approve_report(False)
+		with self.assertRaises(PermissionError):
+			self.start()
+
+		self.approve_report(True)
+		self.start()
+		self.assertEqual(self.session_records["plt-sup-1"]["scope"], "Access Audit Report/kvkk")
+		self.allow_check()
+		self.framework.form_dict = {"record_type": "Version"}
+		self.next_request(path=self.REPORT_PATH)
+		self.framework.form_dict = {}
+		for path in ("/api/resource/ToDo/TASK-1", "/api/resource/Access Audit Report/kvkk"):
+			with self.subTest(path=path), self.assertRaises(PermissionError):
+				self.next_request(path=path)
+
+	def test_a_site_setting_alone_does_not_open_the_access_report(self):
+		self.framework.conf["support_session_records"]["consent-1"] = {
+			"doctype": "Access Audit Report",
+			"name": "kvkk",
+		}
+		self.approve_report(False)
+		self.start()
+		self.allow_check()
+		self.framework.form_dict = {"record_type": "Activity Log"}
+		with self.assertRaises(PermissionError):
+			self.next_request(path=self.REPORT_PATH)
+
+	def test_the_follow_scope_does_not_reach_the_access_report(self):
+		self.approve_report(True)
+		self.allow_redeem(scope="follow")
+		self.module.start(TICKET)
+		self.allow_check(scope="follow")
+		self.framework.form_dict = {"record_type": "Activity Log"}
+		with self.assertRaises(PermissionError):
+			self.next_request(path=self.REPORT_PATH)
 
 	def test_exact_deadline_closes_open_session_with_expiry_reason(self):
 		self.allow_redeem(expires_in=600)
@@ -396,12 +484,55 @@ class TenantSupportSessionTest(unittest.TestCase):
 
 	# 6: the support session is never an administrator session.
 	def test_support_user_with_administrator_roles_is_refused(self):
-		for roles in [["System Manager"], ["Administrator"], ["PLT Support Session", "System Manager"]]:
+		for roles in [
+			["System Manager"],
+			["Administrator"],
+			["Tenant Admin"],
+			["PLT Support Session", "System Manager"],
+			["PLT Support Session", "Tenant Admin"],
+		]:
 			with self.subTest(roles=roles):
 				self.framework.get_roles.return_value = roles
 				with self.assertRaises(PermissionError):
 					self.start()
 		self.framework.local.login_manager.login_as.assert_not_called()
+
+	def test_closed_scopes_and_scope_drift_are_refused(self):
+		for closed_scope in ["control", "impersonate", ""]:
+			with self.subTest(scope=closed_scope):
+				self.allow_redeem(scope=closed_scope)
+				with self.assertRaises(PermissionError):
+					self.module.start(TICKET)
+		self.allow_redeem(scope="follow")
+		self.module.start(TICKET)
+		self.allow_check(scope="follow")
+		self.assertIsNone(self.next_request("/api/v2/document/ToDo/TASK-1/activity", method="GET"))
+		with self.assertRaises(PermissionError):
+			self.next_request("/api/resource/ToDo/TASK-1", method="GET")
+		self.allow_check(scope="view")
+		with self.assertRaises(PermissionError):
+			self.next_request("/api/v2/document/ToDo/TASK-1/activity", method="GET")
+		self.sessions.delete_session.assert_called_once()
+
+	def test_support_scope_keeps_the_consented_impersonation_switch(self):
+		# CC-P230 builds on CC-P231: a follow session with user_impersonate may call only the switch.
+		self.allow_redeem(scope="follow", scopes=["user_impersonate"])
+		self.module.start(TICKET)
+		stored = next(iter(self.session_records.values()))
+		self.assertEqual(stored["scope"].splitlines(), ["follow", "ToDo/TASK-1", "user_impersonate"])
+		self.allow_check(scope="follow")
+		self.assertIsNone(
+			self.next_request("/api/method/platform_core.api.auth.impersonate", method="POST")
+		)
+		self.assertIsNone(self.next_request("/api/v2/document/ToDo/TASK-1/activity"))
+		for path, method in [
+			("/api/method/platform_core.api.auth.impersonate", "GET"),
+			("/api/resource/ToDo/TASK-1", "PUT"),
+			("/api/resource/ToDo/TASK-1", "GET"),
+		]:
+			with self.subTest(path=path, method=method), self.assertRaises(PermissionError):
+				self.next_request(path, method=method)
+		self.sessions.delete_session.assert_not_called()
 
 	def test_administrator_or_disabled_user_cannot_be_the_support_user(self):
 		with (
