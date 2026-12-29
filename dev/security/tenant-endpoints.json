@@ -7,7 +7,8 @@
   "excluded_apps": {
     "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
-    "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it."
+    "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it.",
+    "suite_modules": "It runs only in the Suite trial image. The tenant image does not install it."
   },
   "sources": {
     "spa": "The panel single page app calls it. Evidence names the file in metafrappe/frontend.",

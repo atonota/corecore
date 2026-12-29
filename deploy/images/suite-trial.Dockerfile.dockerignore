@@ -1,0 +1,9 @@
+**
+!apps/
+!apps/suite_modules/
+!apps/suite_modules/**
+!deploy/
+!deploy/images/
+!deploy/images/suite-patches/
+!deploy/images/suite-patches/**
+**/__pycache__

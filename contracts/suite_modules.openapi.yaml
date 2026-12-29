@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: Suite products as corecore modules
+  version: 0.1.0
+  summary: Endpoints that list, open and close the Suite products of a site.
+  description: >-
+    These endpoints run inside the separate suite_modules application, only on sites that install
+    Suite. The panel calls them through platform_core.api.app_modules.call with the module name
+    suite_modules. Decision record 0049 describes the setup.
+security:
+  - frappeSession: []
+paths:
+  /api/method/suite_modules.gate.list_products:
+    get:
+      tags: [suite]
+      operationId: listSuiteProducts
+      summary: Returns the open Suite products that the signed-in person can use.
+      description: >-
+        Returns an empty list when Suite is not installed or the person has no Suite role. Closed
+        products and products that need a closed product are left out.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: Open products in menu order.
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Frappe response envelope.
+                properties:
+                  message:
+                    type: array
+                    description: Open products.
+                    items:
+                      $ref: "#/components/schemas/Product"
+        "403":
+          description: The caller is not signed in.
+    post:
+      tags: [suite]
+      operationId: listSuiteProductsByPost
+      summary: Returns the open Suite products that the signed-in person can use.
+      description: >-
+        Returns an empty list when Suite is not installed or the person has no Suite role. Closed
+        products and products that need a closed product are left out.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: Open products in menu order.
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Frappe response envelope.
+                properties:
+                  message:
+                    type: array
+                    description: Open products.
+                    items:
+                      $ref: "#/components/schemas/Product"
+        "403":
+          description: The caller is not signed in.
+  /api/method/suite_modules.gate.set_product_state:
+    post:
+      tags: [suite]
+      operationId: setSuiteProductState
+      summary: Opens or closes one Suite product on this site.
+      description: >-
+        Requires the System Manager role. The product keeps its data. Products that need a closed
+        product are closed too.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [product, enabled]
+              properties:
+                product:
+                  $ref: "#/components/schemas/ProductId"
+                enabled:
+                  type: boolean
+                  description: True opens the product and false closes it.
+      responses:
+        "200":
+          description: Every product that is closed after the change.
+        "403":
+          description: The caller is not a System Manager.
+        "417":
+          description: The product name is unknown.
+  /api/method/suite_modules.mailbox.open_mailbox:
+    post:
+      tags: [suite]
+      operationId: openSuiteMailbox
+      summary: Opens a mailbox for an existing person.
+      description: >-
+        Requires the System Manager role. The person must be enabled and must have the Suite User
+        role. No second person and no password is created.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user, address]
+              properties:
+                user:
+                  type: string
+                  description: Name of the existing User record.
+                address:
+                  type: string
+                  format: email
+                  description: Address of the new mailbox.
+      responses:
+        "200":
+          description: The person and the opened address.
+        "403":
+          description: The caller is not a System Manager.
+        "417":
+          description: The person has no Suite User role or already has a mailbox.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe site session opened through idpass.
+  schemas:
+    ProductId:
+      type: string
+      description: Stable product name.
+      enum: [mail, calendar, drive, writer, sheets, slides, draw, meet]
+    Product:
+      type: object
+      description: One open Suite product.
+      required: [id, title, path]
+      properties:
+        id:
+          $ref: "#/components/schemas/ProductId"
+        title:
+          type: string
+          description: Product title in the language of the person.
+        path:
+          type: string
+          description: Address of the product on the same site.

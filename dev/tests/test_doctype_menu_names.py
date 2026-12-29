@@ -21,6 +21,8 @@ APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
 # These apps run on the hosting control panel, so the tenant menu never shows their document types.
 CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
+# These apps add no document type, role or menu module of their own.
+APPS_WITHOUT_RECORDS = ("suite_modules",)
 # Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation and
 # "ERPNext Bridge" is a product name.
 UNLISTED_MODULES = {"ERPNext Bridge", "Mobile", "Reseller", "SDK"}
@@ -110,7 +112,9 @@ def english_names(app):
 class TestDoctypeMenuNames(unittest.TestCase):
     def test_every_app_is_listed(self):
         apps = {path.name for path in APPS.iterdir() if (path / path.name / "hooks.py").is_file()}
-        self.assertEqual(apps, {*TENANT_APPS, *CONTROL_PANEL_APPS})
+        self.assertEqual(apps, {*TENANT_APPS, *CONTROL_PANEL_APPS + APPS_WITHOUT_RECORDS})
+        for app in APPS_WITHOUT_RECORDS:
+            self.assertEqual(doctype_names(app), set())
 
     def test_a_copy_or_a_technical_prefix_is_not_a_turkish_name(self):
         for text in ("", " ", "PLT New Thing", "New Thing", "PLT Yeni Kayıt"):
