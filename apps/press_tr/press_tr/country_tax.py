@@ -11,9 +11,9 @@ tells whether the rate is missing or waits for approval. To open a country, add 
 to one of the four rules.
 
 A draft is not stopped, so usage is still collected. The amount before credits decides: an invoice
-that the credit balance would pay is stopped too, because the top-up carries no tax either. In the
-countries that have a rule, invoices in "Prepaid Credits" mode keep the early return of Press's
-own tax step. Turkish teams never reach a stop here; their VAT is decided in ``invoice_tax`` alone.
+that the credit balance would pay is stopped too, because the top-up carries no tax either. Outside
+Turkey, invoices in "Prepaid Credits" mode keep the early return of Press's own tax step. Turkish
+teams never reach a stop here. Their VAT is decided in ``invoice_tax`` alone, before credit is used.
 
 Press's hourly job finalizes only the drafts of the month that just ended. After a rate is
 approved, an operator finalizes the older stopped drafts by hand.
@@ -59,6 +59,9 @@ class InvoiceCountryTaxCheck:
 		return super().finalize_invoice()
 
 	def _require_tax(self):
+		if self.get("vat_base"):
+			# It already has Turkish VAT, also when the team has moved to another country since.
+			return
 		country = frappe.db.get_value("Team", self.team, "country")
 		if country in TURKEY_COUNTRY_NAMES:
 			return

@@ -253,7 +253,6 @@ You cannot change the invoice exchange rate.,Sie können den Wechselkurs der Rec
 Invoice has no Turkish lira rate,Die Rechnung hat keinen Kurs der türkischen Lira,press_tr,needs_review
 Invoice e-mail was not sent,Die Rechnungs-E-Mail wurde nicht gesendet,press_tr,needs_review
 Turkish Lira Rate,Kurs der türkischen Lira,press_tr,needs_review
-US dollar selling rate on the invoice day.,Verkaufskurs des US-Dollars am Rechnungstag.,press_tr,needs_review
 Turkish Lira Rate Date,Datum des Kurses der türkischen Lira,press_tr,needs_review
 Turkish Lira Rate Source,Quelle des Kurses der türkischen Lira,press_tr,needs_review
 Total in Turkish Lira,Summe in türkischer Lira,press_tr,needs_review
@@ -622,7 +621,6 @@ VAT,MwSt.,Invoice,needs_review
 VAT Rate,MwSt.-Satz,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,"Auf dieser Rechnung verwendeter MwSt.-Prozentsatz. Null, wenn keine MwSt. anfällt.",Invoice,needs_review
 VAT Percentage,MwSt.-Prozentsatz,Press Settings,needs_review
-VAT percentage for Turkish lira invoices of teams in Türkiye.,MwSt.-Prozentsatz für Rechnungen in türkischer Lira von Teams in der Türkei.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Legen Sie den MwSt.-Prozentsatz in den Press-Einstellungen fest.,press_tr,needs_review
 Settings Job,Einstellungsauftrag,PTR Site Setup Request,needs_review
 Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,"Agent-Auftrag, der die Ersteinstellungen der Site schreibt. Die Anfrage endet, wenn dieser Auftrag endet (CC-P189).",PTR Site Setup Request,needs_review

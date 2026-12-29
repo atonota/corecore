@@ -62,10 +62,19 @@ def build(invoice, doc, issuer, buyer, number):
 	add(add(add(signature, "DigitalSignatureAttachment"), "ExternalReference"), "URI", "#Seal")
 	party(add(add(root, "AccountingSupplierParty"), "Party"), issuer)
 	party(add(add(root, "AccountingCustomerParty"), "Party"), buyer)
-	net, vat, total = (
-		Decimal(str(v)) for v in (invoice.amount_due, invoice.vat_amount, invoice.amount_due_with_tax)
-	)
-	if net <= 0 or vat <= 0 or net + vat != total:
+	base = getattr(invoice, "vat_base", None)
+	if base:
+		# Credit pays the invoice. It does not lower the taxed amount, so ``amount_due`` is not used.
+		net, vat, listed = (Decimal(str(v)) for v in (base, invoice.vat_amount, invoice.total))
+		total = net + vat
+	else:
+		net, vat, total = (
+			Decimal(str(v)) for v in (invoice.amount_due, invoice.vat_amount, invoice.amount_due_with_tax)
+		)
+		listed = net
+	# Gift credit used when the invoice was issued.
+	discount = listed - net
+	if net <= 0 or vat <= 0 or net + vat != total or discount < 0:
 		raise ValueError("Invalid subscription totals")
 
 	def money(parent, key, amount):
@@ -84,17 +93,26 @@ def build(invoice, doc, issuer, buyer, number):
 
 	taxes(root)
 	amounts = add(root, "LegalMonetaryTotal")
-	money(amounts, "LineExtensionAmount", net)
+	# The price before the discount. The discount follows below, and TaxExclusiveAmount is the rest.
+	money(amounts, "LineExtensionAmount", listed)
 	money(amounts, "TaxExclusiveAmount", net)
 	money(amounts, "TaxInclusiveAmount", total)
+	if discount:
+		money(amounts, "AllowanceTotalAmount", discount)
 	money(amounts, "PayableAmount", total)
 	line = add(root, "InvoiceLine")
 	add(line, "ID", 1)
 	add(line, "InvoicedQuantity", 1, unitCode="C62")
 	money(line, "LineExtensionAmount", net)
+	if discount:
+		allowance = add(line, "AllowanceCharge")
+		add(allowance, "ChargeIndicator", "false")
+		add(allowance, "AllowanceChargeReason", "Hediye kredi indirimi")
+		money(allowance, "Amount", discount)
+		money(allowance, "BaseAmount", listed)
 	taxes(line)
 	add(add(line, "Item"), "Name", "Abonelik")
-	money(add(line, "Price"), "PriceAmount", net)
+	money(add(line, "Price"), "PriceAmount", listed)
 	return ET.tostring(root, encoding="UTF-8", xml_declaration=True)
 
 

@@ -253,7 +253,6 @@ You cannot change the invoice exchange rate.,Du kan inte ändra fakturans växel
 Invoice has no Turkish lira rate,Fakturan har ingen kurs för turkiska lira,press_tr,needs_review
 Invoice e-mail was not sent,Fakturans e-post skickades inte,press_tr,needs_review
 Turkish Lira Rate,Kurs för turkiska lira,press_tr,needs_review
-US dollar selling rate on the invoice day.,Säljkurs för amerikanska dollar på fakturadagen.,press_tr,needs_review
 Turkish Lira Rate Date,Kursdatum för turkiska lira,press_tr,needs_review
 Turkish Lira Rate Source,Kurskälla för turkiska lira,press_tr,needs_review
 Total in Turkish Lira,Totalt i turkiska lira,press_tr,needs_review
@@ -622,7 +621,6 @@ VAT,Moms,Invoice,needs_review
 VAT Rate,Momssats,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,Momsprocent som används på den här fakturan. Noll när ingen moms gäller.,Invoice,needs_review
 VAT Percentage,Momsprocent,Press Settings,needs_review
-VAT percentage for Turkish lira invoices of teams in Türkiye.,Momsprocent för fakturor i turkiska lira för team i Türkiye.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Ange momsprocenten i Press-inställningar.,press_tr,needs_review
 Settings Job,Inställningsjobb,PTR Site Setup Request,needs_review
 Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Agentjobb som skriver de initiala webbplatsinställningarna. Begäran slutar när det här jobbet slutar (CC-P189).,PTR Site Setup Request,needs_review

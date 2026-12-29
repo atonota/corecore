@@ -222,8 +222,8 @@ class EcbRateBook:
 		before = doc.get_doc_before_save()
 		frozen = bool(before and before.get("ecb_rate"))
 		if frozen:
-			if any(
-				str(doc.get(field) or "") != str(before.get(field) or "")
+			if not all(
+				exchange_rates.same_frozen_value(doc.get(field), before.get(field))
 				for field in (*INVOICE_FIELDS, FIRST_INVOICE_FIELD, "currency")
 			):
 				self._frappe.throw(self.translate("You cannot change the reference rate of the invoice."))

@@ -123,6 +123,11 @@ class InvoiceSchemaTest(unittest.TestCase):
 				"e_invoice_xml",
 				"vat_rate",
 				"vat_amount",
+				# The taxed amount, the gift credit discount and the lira amounts of the VAT.
+				"vat_base",
+				"gift_discount",
+				"vat_base_try",
+				"vat_amount_try",
 				"vat_country",
 				"vat_reverse_charge",
 				"vat_note",

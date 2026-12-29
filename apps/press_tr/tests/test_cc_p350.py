@@ -164,6 +164,20 @@ class TwelveMonthSubscriptionTest(RevenueScheduleCase):
 		}
 		self.assertEqual(self.revenue.export_revenue_schedule()["lines"], first)
 
+	def test_gift_credit_discount_of_a_turkish_invoice_is_not_revenue(self):
+		self.issue(
+			"INV-8",
+			status="Paid",
+			currency="TRY",
+			total="1000.00",
+			vat_base="900.00",
+			vat_rate=20,
+			period_start=date(2027, 1, 1),
+			period_end=date(2027, 1, 31),
+		)
+		lines = self.revenue.export_revenue_schedule()["lines"]
+		self.assertEqual([line["amount"] for line in lines], ["900.00"])
+
 	def test_uneven_total_keeps_the_invoice_total(self):
 		self.issue(
 			"INV-7",

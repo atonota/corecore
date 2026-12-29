@@ -139,12 +139,22 @@ private file are kept in `PTR Withholding Certificate`. The transfer credit pays
 through a negative "Adjustment" Balance Transaction, and the invoice turns "Paid".
 
 CC-P349: every submitted `Balance Transaction` credit movement receives an accounting movement kind
-(`advance_receipt`, `revenue_transfer`, `credit_refund`) and an accounting class read from
-`Press Settings` (`ptr_advance_receipt_class`, `ptr_revenue_transfer_class`,
-`ptr_credit_refund_class`), allowing the certified public accountant to configure account codes.
+(`advance_receipt`, `revenue_transfer`, `credit_refund`, `gift_credit`) and an accounting class read
+from `Press Settings` (`ptr_advance_receipt_class`, `ptr_revenue_transfer_class`,
+`ptr_credit_refund_class`, `ptr_gift_credit_class`), allowing the certified public accountant to configure account codes.
 A billing operator can refund unused customer credit from the advance balance
 (`press_tr.api.ops.refund_credit`) and export credit movements on separate rows
 (`press_tr.api.ops.export_credit_accounting`) without connecting to external accounting software.
+Credit that the seller gives for free ("Free Credits" and "Discount") is a `gift_credit`, not an
+advance. `vat_amount` and `discount_amount` show the VAT and the gift discount inside a credit
+payment. When the invoice is cancelled, the returned credit rows carry both with a minus sign.
+
+A subscription invoice of a team in Türkiye always has VAT (`press_tr/invoice_tax.py`). The invoice
+currency and the payment from credit do not remove it. A credit top-up has no VAT. The VAT is worked
+out before credit is used, and the credit pays the total with VAT. Gift credit ("Free Credits" and
+"Discount") used when the invoice is issued is a discount before VAT. An invoice in another currency
+keeps the TCMB buying rate of its tax day and its lira amounts. Invoices issued before this rule do
+not change. See `docs/decisions/0050-turkish-vat-currency-and-credit.md`.
 
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.

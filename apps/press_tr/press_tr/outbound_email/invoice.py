@@ -14,6 +14,13 @@ ISSUED = ("Unpaid", "Paid")
 
 def _amount(doc):
 	# G-10: an issued invoice keeps its Turkish lira total. Show it when the invoice has one.
+	if doc.get("vat_base"):
+		# An invoice of a team in Turkey. The customer pays the amount with VAT.
+		# A foreign currency invoice is not issued without its lira amounts.
+		fields = ("vat_base", "vat_amount") if doc.currency == "TRY" else ("vat_base_try", "vat_amount_try")
+		return frappe.utils.fmt_money(
+			sum(frappe.utils.flt(doc.get(field)) for field in fields), currency="TRY"
+		)
 	if doc.get("try_total"):
 		return frappe.utils.fmt_money(doc.get("try_total"), currency="TRY")
 	return doc.get_formatted("total")

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CC-P349 (SA-21, K-13): customer credit accounting classification, refund and export.
 
-Customer credit is recorded as a received advance (`advance_receipt`). Applying credit to an
+Customer credit is recorded as a received advance (`advance_receipt`). Credit that the seller gives
+for free is not an advance, so it has its own kind (`gift_credit`). Applying credit to an
 invoice transfers that amount to revenue (`revenue_transfer`). Refunding credit deducts from the
 unallocated advance balance (`credit_refund`).
 
@@ -9,6 +10,11 @@ Each movement reads its accounting class name (or chart-of-accounts code) from `
 so the certified public accountant can change the account code without code edits. The accounting
 export emits each credit movement on its own separate row without connecting to external accounting
 software.
+
+Credit pays the invoice total with VAT. ``vat_amount`` gives the VAT part of that movement. The
+``discount_amount`` gives the gift credit that lowered the price when the invoice was issued. The
+rest is the net service amount. When the invoice is cancelled, the returned credit rows carry both
+parts with a minus sign.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ from typing import Protocol
 import frappe
 from frappe import _
 
+from press_tr.credit_sources import GIFT_CREDIT_SOURCES
 from press_tr.press_billing.ops import (
 	ALLOWED_CREDIT_SOURCES,
 	BALANCE_TRANSACTION_DOCTYPE,
@@ -43,18 +50,25 @@ SETTINGS_DOCTYPE = "Press Settings"
 ADVANCE_RECEIPT = "advance_receipt"
 REVENUE_TRANSFER = "revenue_transfer"
 CREDIT_REFUND = "credit_refund"
-MOVEMENT_KINDS = (ADVANCE_RECEIPT, REVENUE_TRANSFER, CREDIT_REFUND)
+GIFT_CREDIT = "gift_credit"
+MOVEMENT_KINDS = (ADVANCE_RECEIPT, REVENUE_TRANSFER, CREDIT_REFUND, GIFT_CREDIT)
 
 DEFAULT_ADVANCE_RECEIPT_CLASS = "Advance Receipt"
 DEFAULT_REVENUE_TRANSFER_CLASS = "Revenue Transfer"
 DEFAULT_CREDIT_REFUND_CLASS = "Credit Refund"
+DEFAULT_GIFT_CREDIT_CLASS = "Gift Credit"
 
 ADVANCE_RECEIPT_CLASS_FIELD = "ptr_advance_receipt_class"
 REVENUE_TRANSFER_CLASS_FIELD = "ptr_revenue_transfer_class"
 CREDIT_REFUND_CLASS_FIELD = "ptr_credit_refund_class"
+GIFT_CREDIT_CLASS_FIELD = "ptr_gift_credit_class"
 
 ACCOUNTING_KIND_FIELD = "ptr_accounting_kind"
 ACCOUNTING_CLASS_FIELD = "ptr_accounting_class"
+# ``press_tr.invoice_tax`` writes both when credit pays the invoice of a team in Turkey. It writes
+# them with a minus sign when that invoice is cancelled.
+VAT_AMOUNT_FIELD = "ptr_vat_amount"
+DISCOUNT_AMOUNT_FIELD = "ptr_discount_amount"
 
 EXPORT_COLUMNS = (
 	"transaction",
@@ -68,6 +82,8 @@ EXPORT_COLUMNS = (
 	"invoice",
 	"source",
 	"description",
+	"vat_amount",
+	"discount_amount",
 )
 CSV_FORMATS = {
 	"csv": (",", "."),
@@ -159,11 +175,12 @@ def read_field(record: object, field_name: str, default=None):
 
 @dataclass(frozen=True, slots=True)
 class CreditAccountingSettings:
-	"""Configured accounting class names for the three customer credit movements."""
+	"""Configured accounting class names for the customer credit movements."""
 
 	advance_receipt_class: str = DEFAULT_ADVANCE_RECEIPT_CLASS
 	revenue_transfer_class: str = DEFAULT_REVENUE_TRANSFER_CLASS
 	credit_refund_class: str = DEFAULT_CREDIT_REFUND_CLASS
+	gift_credit_class: str = DEFAULT_GIFT_CREDIT_CLASS
 
 	def class_for(self, movement_kind: str) -> str:
 		if movement_kind == ADVANCE_RECEIPT:
@@ -172,6 +189,8 @@ class CreditAccountingSettings:
 			return self.revenue_transfer_class
 		if movement_kind == CREDIT_REFUND:
 			return self.credit_refund_class
+		if movement_kind == GIFT_CREDIT:
+			return self.gift_credit_class
 		raise ValueError(f"Unknown credit movement kind: {movement_kind!r}")
 
 	def as_dict(self) -> dict[str, str]:
@@ -179,6 +198,7 @@ class CreditAccountingSettings:
 			ADVANCE_RECEIPT: self.advance_receipt_class,
 			REVENUE_TRANSFER: self.revenue_transfer_class,
 			CREDIT_REFUND: self.credit_refund_class,
+			GIFT_CREDIT: self.gift_credit_class,
 		}
 
 
@@ -247,6 +267,10 @@ class FrappeCreditAccountingSettingsStore:
 				self._raw_single(CREDIT_REFUND_CLASS_FIELD),
 				DEFAULT_CREDIT_REFUND_CLASS,
 			),
+			gift_credit_class=clean_accounting_class_label(
+				self._raw_single(GIFT_CREDIT_CLASS_FIELD),
+				DEFAULT_GIFT_CREDIT_CLASS,
+			),
 		)
 
 
@@ -259,7 +283,9 @@ class CreditMovementClassifier:
 		self._settings_store = settings_store
 
 	@staticmethod
-	def classify_kind(transaction_type: str | None, raw_amount: object) -> str | None:
+	def classify_kind(
+		transaction_type: str | None, raw_amount: object, source: str | None = None
+	) -> str | None:
 		decimal_amount = stored_money(raw_amount)
 		if transaction_type == "Partnership Fee" or decimal_amount == ZERO_AMOUNT:
 			return None
@@ -267,7 +293,7 @@ class CreditMovementClassifier:
 			return REVENUE_TRANSFER
 		if transaction_type == "Adjustment":
 			if decimal_amount > ZERO_AMOUNT:
-				return ADVANCE_RECEIPT
+				return GIFT_CREDIT if source in GIFT_CREDIT_SOURCES else ADVANCE_RECEIPT
 			return CREDIT_REFUND
 		return None
 
@@ -275,6 +301,7 @@ class CreditMovementClassifier:
 		movement_kind = self.classify_kind(
 			read_field(document, "type"),
 			read_field(document, "amount"),
+			read_field(document, "source"),
 		)
 		if movement_kind is None:
 			setattr(document, ACCOUNTING_KIND_FIELD, "")
@@ -424,6 +451,8 @@ class FrappeCreditAccountingLedger:
 				"description",
 				ACCOUNTING_KIND_FIELD,
 				ACCOUNTING_CLASS_FIELD,
+				VAT_AMOUNT_FIELD,
+				DISCOUNT_AMOUNT_FIELD,
 			],
 			order_by="creation asc, name asc",
 			limit_page_length=limit,
@@ -527,18 +556,21 @@ class CreditAccountingService:
 		json_rows: list[dict[str, str]] = []
 		csv_rows: list[dict[str, str | Decimal]] = []
 		for row in stored_rows:
-			stored_kind = read_field(row, ACCOUNTING_KIND_FIELD)
-			movement_kind = (
-				stored_kind
-				if stored_kind in MOVEMENT_KINDS
-				else self._classifier.classify_kind(read_field(row, "type"), read_field(row, "amount"))
-			)
+			movement_kind = read_field(row, ACCOUNTING_KIND_FIELD)
+			# Gift credit recorded before its own kind existed is stored as an advance. The record
+			# stays as it is, and the export reads the kind again from the source.
+			if movement_kind not in MOVEMENT_KINDS or movement_kind == ADVANCE_RECEIPT:
+				movement_kind = self._classifier.classify_kind(
+					read_field(row, "type"), read_field(row, "amount"), read_field(row, "source")
+				)
 			if movement_kind is None:
 				continue
 			signed_decimal = stored_money(read_field(row, "amount"))
 			if signed_decimal == ZERO_AMOUNT:
 				continue
 			magnitude_decimal = abs(signed_decimal)
+			vat_decimal = stored_money(read_field(row, VAT_AMOUNT_FIELD) or 0)
+			discount_decimal = stored_money(read_field(row, DISCOUNT_AMOUNT_FIELD) or 0)
 			accounting_class = settings.class_for(movement_kind)
 			raw_creation = read_field(row, "creation")
 			recorded_on = str(raw_creation)[:10] if raw_creation else ""
@@ -564,6 +596,8 @@ class CreditAccountingService:
 					"invoice": invoice_ref,
 					"source": source_ref,
 					"description": description_text,
+					"vat_amount": f"{vat_decimal:.2f}",
+					"discount_amount": f"{discount_decimal:.2f}",
 				}
 			)
 			csv_rows.append(
@@ -579,6 +613,8 @@ class CreditAccountingService:
 					"invoice": invoice_ref,
 					"source": source_ref,
 					"description": description_text,
+					"vat_amount": vat_decimal,
+					"discount_amount": discount_decimal,
 				}
 			)
 
@@ -608,6 +644,7 @@ def validate_credit_accounting_settings(doc, method=None) -> None:
 		(ADVANCE_RECEIPT_CLASS_FIELD, DEFAULT_ADVANCE_RECEIPT_CLASS),
 		(REVENUE_TRANSFER_CLASS_FIELD, DEFAULT_REVENUE_TRANSFER_CLASS),
 		(CREDIT_REFUND_CLASS_FIELD, DEFAULT_CREDIT_REFUND_CLASS),
+		(GIFT_CREDIT_CLASS_FIELD, DEFAULT_GIFT_CREDIT_CLASS),
 	)
 	for field_name, fallback_label in field_defaults:
 		cleaned = clean_accounting_class_label(read_field(doc, field_name), fallback_label)
@@ -645,6 +682,14 @@ SETTINGS_CUSTOM_FIELDS = [
 		"insert_after": REVENUE_TRANSFER_CLASS_FIELD,
 		"description": "Accounting class or account code written when customer credit is refunded from the advance.",
 	},
+	{
+		"fieldname": GIFT_CREDIT_CLASS_FIELD,
+		"fieldtype": "Data",
+		"label": "Gift Credit Accounting Class",
+		"default": DEFAULT_GIFT_CREDIT_CLASS,
+		"insert_after": CREDIT_REFUND_CLASS_FIELD,
+		"description": "Accounting class or account code written when the seller gives free credit to a customer.",
+	},
 ]
 
 BALANCE_TRANSACTION_CUSTOM_FIELDS = [
@@ -652,12 +697,12 @@ BALANCE_TRANSACTION_CUSTOM_FIELDS = [
 		"fieldname": ACCOUNTING_KIND_FIELD,
 		"fieldtype": "Select",
 		"label": "Accounting Movement Kind",
-		"options": f"\n{ADVANCE_RECEIPT}\n{REVENUE_TRANSFER}\n{CREDIT_REFUND}",
+		"options": f"\n{ADVANCE_RECEIPT}\n{REVENUE_TRANSFER}\n{CREDIT_REFUND}\n{GIFT_CREDIT}",
 		"read_only": 1,
 		"no_copy": 1,
 		"in_standard_filter": 1,
 		"insert_after": "source",
-		"description": "Credit movement category: advance_receipt, revenue_transfer or credit_refund.",
+		"description": "Credit movement category: advance_receipt, revenue_transfer, credit_refund or gift_credit.",
 	},
 	{
 		"fieldname": ACCOUNTING_CLASS_FIELD,
@@ -669,6 +714,26 @@ BALANCE_TRANSACTION_CUSTOM_FIELDS = [
 		"in_standard_filter": 1,
 		"insert_after": ACCOUNTING_KIND_FIELD,
 		"description": "Accounting class or account code read from Press Settings for this credit movement.",
+	},
+	{
+		"fieldname": VAT_AMOUNT_FIELD,
+		"fieldtype": "Currency",
+		"label": "VAT in Credit Movement",
+		"options": "currency",
+		"read_only": 1,
+		"no_copy": 1,
+		"insert_after": ACCOUNTING_CLASS_FIELD,
+		"description": "VAT part of the credit that paid an invoice. It is negative on credit returned from a cancelled invoice.",
+	},
+	{
+		"fieldname": DISCOUNT_AMOUNT_FIELD,
+		"fieldtype": "Currency",
+		"label": "Gift Discount in Credit Movement",
+		"options": "currency",
+		"read_only": 1,
+		"no_copy": 1,
+		"insert_after": VAT_AMOUNT_FIELD,
+		"description": "Gift credit that lowered the invoice price, with VAT. It is negative on credit returned from a cancelled invoice.",
 	},
 ]
 
