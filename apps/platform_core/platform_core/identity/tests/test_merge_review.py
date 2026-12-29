@@ -174,10 +174,14 @@ class TestMergeReview(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 403, response.data[:300])
 		self.assertEqual(h.logged_user(client), "Guest")
 
-	def test_sign_in_retries_a_stale_snapshot_and_refuses_the_disabled_account(self):
+	def test_sign_in_drops_a_stale_snapshot_and_refuses_the_disabled_account(self):
+		"""The deletion step commits after the sign-in read the link and before it locks the user row.
+
+		Once the sign-in holds that lock, the deletion step waits for it.
+		"""
 		site = frappe.local.site
-		sign_in_locks = 0
-		deadlocks = 0
+		real_turn = sign_in.take_sign_in_turn
+		turns = 0
 		deletion_result = {}
 
 		def disable_in_separate_connection():
@@ -195,31 +199,24 @@ class TestMergeReview(FrappeAPITestCase):
 			finally:
 				frappe.destroy()
 
-		def lock_after_deletion(*args, **kwargs):
-			nonlocal sign_in_locks, deadlocks
-			if kwargs.get("require_key") is not False:
-				return _REAL_LOCK(*args, **kwargs)
-			sign_in_locks += 1
-			if sign_in_locks == 2:
+		def turn_after_deletion(user):
+			nonlocal turns
+			turns += 1
+			if turns == 2:
 				# Establish the snapshot before the other connection commits the deletion step.
-				frappe.db.get_value(LINK, self.link.name, "user")
+				self.assertEqual(frappe.db.get_value("User", user, "enabled"), 1)
 				worker = threading.Thread(target=disable_in_separate_connection)
 				worker.start()
 				worker.join(timeout=30)
 				self.assertFalse(worker.is_alive(), "The deletion step did not finish before the second lock")
 				self.assertIsInstance(deletion_result.get("record"), dict, deletion_result)
-			try:
-				return _REAL_LOCK(*args, **kwargs)
-			except frappe.QueryDeadlockError:
-				deadlocks += 1
-				raise
+			return real_turn(user)
 
 		client = h.new_client()
-		with patch.object(anonymization, "lock_identity", side_effect=lock_after_deletion):
+		with patch.object(sign_in, "take_sign_in_turn", side_effect=turn_after_deletion):
 			response = h.login_with_keycloak(client, h.userinfo(FAKE_SUBJECT, FAKE_EMAIL))
 		self.assertEqual(response.status_code, 403, response.data[:300])
-		self.assertEqual(deadlocks, 1)
-		self.assertEqual(sign_in_locks, 3)
+		self.assertEqual(turns, 2)
 		self.assertEqual(h.logged_user(client), "Guest")
 		h.refresh()
 		self.assertEqual(h.session_count(FAKE_EMAIL), 0)
