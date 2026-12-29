@@ -256,7 +256,7 @@ x-site-settings:
     - key: support_session_records
       example: {"consent-1": {doctype: ToDo, name: TASK-1}}
       required: false
-      note: Maps a support consent to one record, or to a list of at most 20 records. A support session may only read these records.
+      note: Maps a support consent to one record, or to a list of at most 20 records. A support session may only read these records. The entry {doctype: Access Audit Report, name: kvkk} opens the masked access audit report, and only while the tenant administrator allows it (CC-P361).
     - key: require_digital_consent_age_check
       example: false
       required: false

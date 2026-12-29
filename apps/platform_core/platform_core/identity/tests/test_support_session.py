@@ -194,6 +194,63 @@ class TenantSupportSessionTest(unittest.TestCase):
 			self.next_request()
 		self.sessions.delete_session.assert_not_called()
 
+	def test_only_a_consent_that_names_the_report_reaches_the_access_report(self):
+		"""CC-P361: the report endpoint opens only for the consent whose records name the report."""
+		report = "/api/method/platform_core.api.access.list_operator_audit_records"
+		method = report.rsplit("/", 1)[-1]
+		query = {"record_type": "Activity Log", "start": "20", "cmd": method}
+		records = self.framework.conf["support_session_records"]
+		self.start()
+		self.allow_check()
+
+		self.framework.form_dict = dict(query)
+		with self.assertRaises(PermissionError):
+			self.next_request(path=report)
+
+		records["consent-1"] = [
+			{"doctype": "ToDo", "name": "TASK-1"},
+			{"doctype": "Access Audit Report", "name": "kvkk"},
+		]
+		self.next_request(path=report)
+
+		refused = {
+			"other method": {"path": report, "method": "POST"},
+			"other endpoint": {"path": "/api/method/platform_core.api.access.list_audit_records"},
+			"export": {"path": "/api/method/platform_core.api.access.export_audit_records"},
+			"path suffix": {"path": report + "/x"},
+			"other version": {"path": report.replace("/api/", "/api/v2/")},
+			"list of records": {"path": "/api/resource/Activity Log"},
+		}
+		for label, request in refused.items():
+			with self.subTest(refused=label), self.assertRaises(PermissionError):
+				self.next_request(**request)
+		for extra in ({"user": "a@example.test"}, {"cmd": "frappe.client.get_list"}, {"cmd": None}):
+			self.framework.form_dict = {**query, **extra}
+			with self.subTest(extra=extra), self.assertRaises(PermissionError):
+				self.next_request(path=report)
+
+		# The other approved record still opens, and still takes no query.
+		self.framework.form_dict = {}
+		self.next_request()
+
+		# Removing the report from the consent closes it again.
+		records["consent-1"] = {"doctype": "ToDo", "name": "TASK-1"}
+		self.framework.form_dict = dict(query)
+		with self.assertRaises(PermissionError):
+			self.next_request(path=report)
+
+	def test_the_follow_scope_does_not_reach_the_access_report(self):
+		self.framework.conf["support_session_records"]["consent-1"] = {
+			"doctype": "Access Audit Report",
+			"name": "kvkk",
+		}
+		self.allow_redeem(scope="follow")
+		self.module.start(TICKET)
+		self.allow_check(scope="follow")
+		self.framework.form_dict = {"record_type": "Activity Log"}
+		with self.assertRaises(PermissionError):
+			self.next_request(path="/api/method/platform_core.api.access.list_operator_audit_records")
+
 	def test_exact_deadline_closes_open_session_with_expiry_reason(self):
 		self.allow_redeem(expires_in=600)
 		self.module.start(TICKET)

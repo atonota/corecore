@@ -120,6 +120,10 @@ EXPECTED = {
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
     "platform_core.api.notification_deliveries.list_notification_deliveries": PANEL,
+    # CC-P361: the company administrator allows the support operator's access audit report.
+    "platform_core.api.support_consent.allow_operator_audit_report": PANEL,
+    "platform_core.api.support_consent.list_operator_audit_report_approvals": PANEL,
+    "platform_core.api.support_consent.revoke_operator_audit_report": PANEL,
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,

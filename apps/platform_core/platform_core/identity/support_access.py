@@ -729,6 +729,26 @@ class SupportAccessService:
 		self._store.save(approved, now=now)
 		return approved
 
+	def require_approver(self) -> str:
+		"""The signed-in user when they may approve for this institution. Otherwise `SupportAccessDeniedError`."""
+		approver = self._require_actor()
+		if not self._context.can_approve(approver, self._require_organization()):
+			raise SupportAccessDeniedError("approver_not_authorized")
+		return approver
+
+	def active_approvals(self, *, operator: str, target: object) -> tuple[SupportApproval, ...]:
+		"""The active approvals of this institution and site that open `target` for `operator`."""
+		self.require_approver()
+		organization, site, now = self._require_organization(), self._require_site(), self._now()
+		scope = RecordScope.coerce(target)
+		return tuple(
+			approval
+			for approval in self._store.list_for_operator(organization, operator)
+			if approval.site == site
+			and approval.is_active_at(now)
+			and approval.covers(scope.doctype, scope.record_name)
+		)
+
 	def revoke_request(self, approval_id: str) -> SupportApproval:
 		"""Revoke an approved request immediately."""
 		actor = self._require_actor()
