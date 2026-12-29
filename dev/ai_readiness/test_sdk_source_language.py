@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Self tests for the SDK message source language check (CC-P418)."""
 
 import tempfile

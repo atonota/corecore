@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Reject Turkish message sources in the SDK folder (CC-P418).
 
 SDK messages are written in en-GB and pass through the translation function. Their Turkish text
