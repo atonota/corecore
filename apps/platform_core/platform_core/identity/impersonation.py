@@ -89,6 +89,9 @@ FORBIDDEN_IMPERSONATED_METHODS = frozenset(
 		"platform_core.api.access.create_api_key",
 		"platform_core.api.access.revoke_api_key",
 		"platform_core.api.ai.issue_agent_token",
+		# These two show user names and IP addresses. The operator has an own report without them.
+		"platform_core.api.access.list_audit_records",
+		"platform_core.api.access.export_audit_records",
 		# The operator acts as the administrator here and must not decide on the operator's own access.
 		"platform_core.api.support_consent.allow_operator_audit_report",
 		"platform_core.api.support_consent.revoke_operator_audit_report",
