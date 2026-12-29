@@ -5,27 +5,52 @@ A separately installed app that speaks only the Responses format reaches a model
 this translator. The gateway `complete` call does the real work, so every call is checked,
 masked and written to `PLT AI Usage Log` like any other gateway call.
 
-In read-only mode the translator refuses a request that offers a record-changing tool, before
-the model is called. It also refuses an answer in which the model calls such a tool.
+In read-only mode the translator accepts only tools on an explicit allowlist whose tool
+definitions carry no write or destructive declaration. Any unlisted or record-changing tool is
+refused before the model is called, and any model answer that calls an unlisted or unoffered
+tool is refused as well.
 """
 
 from __future__ import annotations
 
 import json
-import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 from uuid import uuid4
 
 from platform_core.model_gateway.policy import Denied
 
 READ_ONLY_CODE = "read_only_mode"
-# Read-only mode allows a tool only when its name starts with one of these verbs.
-# Every other tool, including an unknown verb, counts as a possible record change.
-READ_VERBS = frozenset({"get", "list", "search", "read", "count", "find", "fetch", "lookup", "describe"})
+# Read-only mode accepts only tools on this explicit allowlist.
+# Prefix matching is never used because a `get_*` tool can still change records,
+# and raw SQL, Python or shell tools must never run.
+ALLOWED_READ_TOOLS = frozenset(
+	{
+		"get",
+		"get_count",
+		"get_doc",
+		"get_document",
+		"get_doctype_schema",
+		"get_list",
+		"get_meta",
+		"get_single_value",
+		"get_value",
+		"has_permission",
+		"list_documents",
+		"plt_get_document",
+		"plt_get_doctype_schema",
+		"plt_get_proposal",
+		"plt_list_documents",
+		"plt_run_report",
+		"plt_search_doctypes",
+		"run_report",
+		"search_doctypes",
+	}
+)
 REQUEST_KEYS = frozenset(
 	{"model", "input", "instructions", "tools", "tool_choice", "max_output_tokens", "metadata", "store", "stream"}
 )
+TOOL_CHOICE_MODES = frozenset({"none", "auto", "required"})
 ROLE_MAP = {"user": "user", "assistant": "assistant", "system": "system", "developer": "system"}
 TEXT_PART_TYPES = frozenset({"input_text", "output_text", "text"})
 DEFAULT_OUTPUT_LIMIT = 1024
@@ -33,24 +58,39 @@ DEFAULT_OUTPUT_LIMIT = 1024
 Completer = Callable[..., Mapping[str, Any]]
 
 
-def is_read_tool(tool_name: str) -> bool:
-	"""Return true when the tool name starts with a read verb such as `get` or `list`."""
-	first_word = re.split(r"[^0-9a-z]+", tool_name.casefold(), maxsplit=1)[0]
-	return first_word in READ_VERBS
+def is_read_tool(tool_name: Any, *, allowed_tools: Collection[str] = ALLOWED_READ_TOOLS) -> bool:
+	"""Return true only when `tool_name` is an exact entry of the explicit read-only allowlist."""
+	return isinstance(tool_name, str) and tool_name in allowed_tools
 
 
 class ResponsesTranslator:
 	"""Turn one Responses request into a gateway call and the gateway answer into a Responses object."""
 
-	def __init__(self, completer: Completer, *, read_only: bool = True) -> None:
+	def __init__(
+		self,
+		completer: Completer,
+		*,
+		read_only: bool = True,
+		allowed_tools: Collection[str] | None = None,
+	) -> None:
 		self._completer = completer
 		self._read_only = read_only
+		if allowed_tools is None:
+			self._allowed_tools = ALLOWED_READ_TOOLS
+		else:
+			normalized = frozenset(allowed_tools)
+			if not all(isinstance(name, str) and name for name in normalized):
+				raise ValueError("allowed_tools must contain non-empty tool names")
+			if read_only and not normalized <= ALLOWED_READ_TOOLS:
+				unlisted = ", ".join(sorted(normalized - ALLOWED_READ_TOOLS))
+				raise ValueError(f"read-only allowed_tools cannot include unlisted tools: {unlisted}")
+			self._allowed_tools = normalized
 
 	def complete(self, route: str, body: Mapping[str, Any]) -> dict[str, Any]:
 		"""Run the request on the gateway route and return the answer in the Responses format."""
 		messages, tools, limit = self.to_gateway(body)
 		answer = self._completer(route, messages, tools=tools or None, schema=None, limit=limit)
-		return self.to_response(answer)
+		return self.to_response(answer, offered_tools=[tool["name"] for tool in tools])
 
 	def to_gateway(self, body: Mapping[str, Any]) -> tuple[list[dict], list[dict], int]:
 		"""Return the gateway messages, tools and output limit of a Responses request."""
@@ -64,16 +104,30 @@ class ResponsesTranslator:
 			messages.append({"role": "system", "content": instructions})
 		messages.extend(self._input_messages(body.get("input")))
 		tools = [self._gateway_tool(tool) for tool in body.get("tools") or []]
+		self._check_tool_choice(body.get("tool_choice"), {tool["name"] for tool in tools})
 		limit = body.get("max_output_tokens", DEFAULT_OUTPUT_LIMIT)
 		if type(limit) is not int:
 			raise Denied(400, "invalid_request")
 		return messages, tools, limit
 
-	def to_response(self, answer: Mapping[str, Any]) -> dict[str, Any]:
+	def to_response(
+		self,
+		answer: Mapping[str, Any],
+		*,
+		offered_tools: Collection[str] | None = None,
+	) -> dict[str, Any]:
 		"""Return the Responses object of a gateway answer."""
 		tool_calls = list(answer.get("tool_calls") or [])
-		if self._read_only and any(not is_read_tool(str(call.get("name", ""))) for call in tool_calls):
-			raise Denied(403, READ_ONLY_CODE)
+		if self._read_only:
+			allowed_for_answer = (
+				self._allowed_tools & frozenset(offered_tools)
+				if offered_tools is not None
+				else self._allowed_tools
+			)
+			for call in tool_calls:
+				call_name = call.get("name") if isinstance(call, Mapping) else None
+				if not is_read_tool(call_name, allowed_tools=allowed_for_answer):
+					raise Denied(403, READ_ONLY_CODE)
 		text = answer.get("text") or ""
 		output: list[dict[str, Any]] = []
 		if text:
@@ -126,11 +180,11 @@ class ResponsesTranslator:
 			raise Denied(400, "invalid_request")
 		item_type = input_entry.get("type", "message")
 		if item_type == "function_call":
-			# A replayed call of a record-changing tool is a change request too.
+			# A replayed call of an unlisted or record-changing tool is refused too.
 			name = input_entry.get("name")
 			if not isinstance(name, str):
 				raise Denied(400, "invalid_request")
-			if self._read_only and not is_read_tool(name):
+			if self._read_only and not is_read_tool(name, allowed_tools=self._allowed_tools):
 				raise Denied(403, READ_ONLY_CODE)
 			return {"role": "assistant", "content": f"Called tool {name} with {input_entry.get('arguments', '{}')}"}
 		if item_type == "function_call_output":
@@ -158,10 +212,51 @@ class ResponsesTranslator:
 			parts.append(part["text"])
 		return "\n".join(parts)
 
+	def _check_tool_choice(self, tool_choice: Any, offered_names: set[str]) -> None:
+		if tool_choice is None:
+			return
+		if isinstance(tool_choice, str):
+			if tool_choice not in TOOL_CHOICE_MODES:
+				raise Denied(400, "invalid_request")
+			return
+		if not isinstance(tool_choice, Mapping):
+			raise Denied(400, "invalid_request")
+		choice_type = tool_choice.get("type")
+		choice_name = tool_choice.get("name")
+		if choice_type != "function" or not isinstance(choice_name, str):
+			if self._read_only and isinstance(choice_type, str) and choice_type != "function":
+				raise Denied(403, READ_ONLY_CODE)
+			raise Denied(400, "invalid_request")
+		if self._read_only and (
+			not is_read_tool(choice_name, allowed_tools=self._allowed_tools)
+			or choice_name not in offered_names
+		):
+			raise Denied(403, READ_ONLY_CODE)
+
+	def _is_read_only_tool_definition(self, tool: Mapping[str, Any]) -> bool:
+		if not is_read_tool(tool["name"], allowed_tools=self._allowed_tools):
+			return False
+		if "read_only" in tool and tool["read_only"] is not True:
+			return False
+		if "kind" in tool and tool["kind"] != "read":
+			return False
+		if "destructive" in tool and tool["destructive"] is not False:
+			return False
+		annotations = tool.get("annotations")
+		if isinstance(annotations, Mapping):
+			if "readOnlyHint" in annotations and annotations["readOnlyHint"] is not True:
+				return False
+			if "destructiveHint" in annotations and annotations["destructiveHint"] is not False:
+				return False
+		return True
+
 	def _gateway_tool(self, tool: Any) -> dict:
 		if not isinstance(tool, Mapping) or tool.get("type") != "function" or not isinstance(tool.get("name"), str):
 			raise Denied(400, "invalid_request")
-		if self._read_only and not is_read_tool(tool["name"]):
+		annotations = tool.get("annotations")
+		if annotations is not None and not isinstance(annotations, Mapping):
+			raise Denied(400, "invalid_request")
+		if self._read_only and not self._is_read_only_tool_definition(tool):
 			raise Denied(403, READ_ONLY_CODE)
 		gateway_tool = {"name": tool["name"], "parameters": tool.get("parameters") or {"type": "object"}}
 		if isinstance(tool.get("description"), str):

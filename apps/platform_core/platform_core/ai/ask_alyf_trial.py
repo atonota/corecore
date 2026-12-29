@@ -21,11 +21,36 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from .errors import CONTEXT, ToolDenied
+from .specialist_access import is_shared_account
 
 SPECIALIST_NAME = "ask_alyf"
 TRIAL_CONFIG_KEY = "ask_alyf_trial"
 READ_ONLY_MODE = "read_only"
 REQUIRED_LICENSE = "AGPL-3.0"
+# Explicit read-only tool allowlist for the Ask ALYF trial. Unlisted tools are refused.
+ASK_ALYF_READ_TOOLS = frozenset(
+	{
+		"get",
+		"get_count",
+		"get_doc",
+		"get_document",
+		"get_doctype_schema",
+		"get_list",
+		"get_meta",
+		"get_single_value",
+		"get_value",
+		"has_permission",
+		"list_documents",
+		"plt_get_document",
+		"plt_get_doctype_schema",
+		"plt_get_proposal",
+		"plt_list_documents",
+		"plt_run_report",
+		"plt_search_doctypes",
+		"run_report",
+		"search_doctypes",
+	}
+)
 # A pinned version is exact. Ranges such as `^1.4` or `>=1.4` are refused.
 PINNED_VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 APP_NAME = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
@@ -110,6 +135,12 @@ def _current_site() -> str | None:
 	return getattr(frappe.local, "site", None)
 
 
+def _current_user() -> str | None:
+	import frappe
+
+	return getattr(getattr(frappe, "session", None), "user", None)
+
+
 def _installed_app_version(app: str) -> str | None:
 	import importlib
 
@@ -135,7 +166,7 @@ def _now() -> datetime:
 def _gateway_responses(route: str, body: Mapping[str, Any]) -> dict[str, Any]:
 	from platform_core.model_gateway import api
 
-	return api.complete_responses(route, body, read_only=True)
+	return api.complete_responses(route, body, read_only=True, allowed_tools=ASK_ALYF_READ_TOOLS)
 
 
 def _site_switch_store() -> SwitchStore:
@@ -152,6 +183,7 @@ class AskAlyfTrial:
 		*,
 		settings_reader: Callable[[], Any] = _site_settings,
 		site_reader: Callable[[], str | None] = _current_site,
+		user_reader: Callable[[], str | None] = _current_user,
 		app_version_reader: Callable[[str], str | None] = _installed_app_version,
 		responses_client: Callable[[str, Mapping[str, Any]], dict[str, Any]] = _gateway_responses,
 		usage_reader: Callable[[datetime], list[str]] = _usage_names_since,
@@ -160,6 +192,7 @@ class AskAlyfTrial:
 	) -> None:
 		self._settings_reader = settings_reader
 		self._site_reader = site_reader
+		self._user_reader = user_reader
 		self._app_version_reader = app_version_reader
 		self._usage_reader = usage_reader
 		self._clock = clock
@@ -185,7 +218,14 @@ class AskAlyfTrial:
 
 	def complete(self, body: Mapping[str, Any]) -> dict[str, Any]:
 		"""Run one Responses request of Ask ALYF through the gateway in read-only mode."""
+		from frappe import _
+
 		settings = self._open_settings()
+		if is_shared_account(self._user_reader()):
+			raise ToolDenied(
+				"identity_not_propagated",
+				_("A specialist must run as the signed-in user, not a shared account.", context=CONTEXT),
+			)
 		started_at = self._clock()
 		answer = self._responses_client(settings.route, body)
 		recorded = self._usage_reader(started_at)
@@ -233,6 +273,7 @@ def complete(body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 __all__ = [
+	"ASK_ALYF_READ_TOOLS",
 	"READ_ONLY_MODE",
 	"REQUIRED_LICENSE",
 	"SPECIALIST_NAME",

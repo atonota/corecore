@@ -138,9 +138,11 @@ class TrialSite:
 	def trial(self):
 		module = self.modules["platform_core.ai.ask_alyf_trial"]
 		# Stands in for `model_gateway.api.complete_responses`: the real translator in front of
-		# the fake gateway, always in read-only mode.
+		# the fake gateway, always in read-only mode with Ask ALYF's explicit tool allowlist.
 		translator = self.modules["platform_core.model_gateway.responses_bridge"].ResponsesTranslator(
-			self.gateway, read_only=True
+			self.gateway,
+			read_only=True,
+			allowed_tools=module.ASK_ALYF_READ_TOOLS,
 		)
 		return module.AskAlyfTrial(
 			settings_reader=lambda: self.settings,
@@ -234,6 +236,170 @@ class RecordChangeIsRefused(AskAlyfTrialTestCase):
 			],
 		)
 
+	def test_get_prefixed_tool_that_writes_data_is_refused(self):
+		for misleading_name in ("get_or_create_customer", "get_and_set_value"):
+			with self.subTest(offered=misleading_name):
+				site = TrialSite(self)
+				with self.assertRaises(self.denied) as offered:
+					site.trial().complete(responses_body(tools=[function_tool(misleading_name)]))
+				self.assertEqual((offered.exception.status, offered.exception.code), (403, "read_only_mode"))
+				self.assertEqual(site.gateway.calls, [])
+				self.assertEqual(site.log.rows, [])
+
+		write_declarations = (
+			{"annotations": {"readOnlyHint": False}},
+			{"annotations": {"destructiveHint": True}},
+			{"read_only": False},
+			{"kind": "write"},
+			{"destructive": True},
+		)
+		for declaration in write_declarations:
+			with self.subTest(declaration=declaration):
+				site = TrialSite(self)
+				disguised_tool = {**function_tool("get_list"), **declaration}
+				with self.assertRaises(self.denied) as disguised:
+					site.trial().complete(responses_body(tools=[disguised_tool]))
+				self.assertEqual((disguised.exception.status, disguised.exception.code), (403, "read_only_mode"))
+				self.assertEqual(site.gateway.calls, [])
+				self.assertEqual(site.log.rows, [])
+
+		changing_get_model = TrialSite(
+			self,
+			tool_calls=[
+				{
+					"id": "call-2",
+					"name": "get_or_create_customer",
+					"arguments": {"customer_name": "Demo Ltd"},
+				}
+			],
+		)
+		with self.assertRaises(self.denied) as answered:
+			changing_get_model.trial().complete(responses_body(tools=[function_tool("get_document")]))
+		self.assertEqual((answered.exception.status, answered.exception.code), (403, "read_only_mode"))
+
+		replayed_site = TrialSite(self)
+		replayed_body = responses_body()
+		replayed_body["input"] = [
+			{
+				"type": "function_call",
+				"call_id": "call-3",
+				"name": "get_or_create_customer",
+				"arguments": '{"customer_name": "Demo Ltd"}',
+			},
+			{"type": "function_call_output", "call_id": "call-3", "output": '{"name": "CUST-0001"}'},
+		]
+		with self.assertRaises(self.denied) as replayed:
+			replayed_site.trial().complete(replayed_body)
+		self.assertEqual((replayed.exception.status, replayed.exception.code), (403, "read_only_mode"))
+		self.assertEqual(replayed_site.gateway.calls, [])
+
+		forced_choice_site = TrialSite(self)
+		forced_choice_body = responses_body(tools=[function_tool("get_list")])
+		forced_choice_body["tool_choice"] = {"type": "function", "name": "get_or_create_customer"}
+		with self.assertRaises(self.denied) as forced:
+			forced_choice_site.trial().complete(forced_choice_body)
+		self.assertEqual((forced.exception.status, forced.exception.code), (403, "read_only_mode"))
+		self.assertEqual(forced_choice_site.gateway.calls, [])
+
+	def test_only_explicitly_allowlisted_tools_are_accepted(self):
+		unlisted_names = (
+			"fetch_invoices",
+			"lookup_customer",
+			"describe_table",
+			"read_server_file",
+			"count_and_archive",
+			"run_read_only_sql",
+		)
+		for unlisted_name in unlisted_names:
+			with self.subTest(unlisted=unlisted_name):
+				site = TrialSite(self)
+				with self.assertRaises(self.denied) as refused:
+					site.trial().complete(responses_body(tools=[function_tool(unlisted_name)]))
+				self.assertEqual((refused.exception.status, refused.exception.code), (403, "read_only_mode"))
+				self.assertEqual(site.gateway.calls, [])
+
+		unoffered_call_site = TrialSite(
+			self,
+			tool_calls=[{"id": "call-8", "name": "get_list", "arguments": {"doctype": "Sales Invoice"}}],
+		)
+		with self.assertRaises(self.denied) as unoffered:
+			unoffered_call_site.trial().complete(responses_body(tools=[function_tool("get_document")]))
+		self.assertEqual((unoffered.exception.status, unoffered.exception.code), (403, "read_only_mode"))
+
+		bridge = self.modules["platform_core.model_gateway.responses_bridge"]
+		trial_module = self.modules["platform_core.ai.ask_alyf_trial"]
+		self.assertTrue(trial_module.ASK_ALYF_READ_TOOLS)
+		self.assertLessEqual(trial_module.ASK_ALYF_READ_TOOLS, bridge.ALLOWED_READ_TOOLS)
+
+		narrowed_site = TrialSite(self)
+		narrowed = bridge.ResponsesTranslator(
+			narrowed_site.gateway,
+			read_only=True,
+			allowed_tools=("get_list",),
+		)
+		narrowed.complete(ROUTE, responses_body(tools=[function_tool("get_list")]))
+		with self.assertRaises(self.denied) as narrowed_refusal:
+			narrowed.complete(ROUTE, responses_body(tools=[function_tool("get_document")]))
+		self.assertEqual(
+			(narrowed_refusal.exception.status, narrowed_refusal.exception.code),
+			(403, "read_only_mode"),
+		)
+		with self.assertRaises(ValueError):
+			bridge.ResponsesTranslator(
+				narrowed_site.gateway,
+				read_only=True,
+				allowed_tools=("get_or_create_customer",),
+			)
+
+	def test_in_process_complete_entry_point_enforces_allowlist_and_records_call(self):
+		site = TrialSite(
+			self,
+			tool_calls=[{"id": "call-9", "name": "get_list", "arguments": {"doctype": "Sales Invoice"}}],
+		)
+		trial_module = self.modules["platform_core.ai.ask_alyf_trial"]
+		bridge = self.modules["platform_core.model_gateway.responses_bridge"]
+		frappe_module = sys.modules["frappe"]
+		frappe_utils = types.ModuleType("frappe.utils")
+		frappe_utils.now_datetime = site.log.now
+		fake_ask_alyf = types.ModuleType("ask_alyf")
+		fake_ask_alyf.__version__ = PINNED_VERSION
+		fake_gateway_api = types.ModuleType("platform_core.model_gateway.api")
+		fake_gateway_api.ALLOWED_READ_TOOLS = bridge.ALLOWED_READ_TOOLS
+		fake_gateway_api.recorded_calls_since = site.log.names_since
+		fake_gateway_api.complete_responses = lambda route, body, *, read_only=True, allowed_tools=None: (
+			bridge.ResponsesTranslator(
+				site.gateway,
+				read_only=read_only,
+				allowed_tools=allowed_tools,
+			).complete(route, body)
+		)
+		with (
+			patch.object(frappe_module, "conf", {trial_module.TRIAL_CONFIG_KEY: dict(TRIAL_SETTINGS)}, create=True),
+			patch.object(frappe_module, "local", SimpleNamespace(site=TRIAL_SITE), create=True),
+			patch.object(
+				frappe_module,
+				"get_installed_apps",
+				return_value=["frappe", "erpnext", "ask_alyf"],
+				create=True,
+			),
+			patch.dict(
+				sys.modules,
+				{
+					"frappe.utils": frappe_utils,
+					"ask_alyf": fake_ask_alyf,
+					"platform_core.model_gateway.api": fake_gateway_api,
+				},
+			),
+			patch.object(trial_module, "_site_switch_store", return_value=site.switches),
+		):
+			with self.assertRaises(self.denied) as refused:
+				trial_module.complete(responses_body(tools=[function_tool("get_or_create_customer")]))
+			self.assertEqual((refused.exception.status, refused.exception.code), (403, "read_only_mode"))
+			self.assertEqual(site.gateway.calls, [])
+
+			answer = trial_module.complete(responses_body(tools=[function_tool("get_list")]))
+			self.assertEqual(answer["metadata"]["gateway_log"], ["usage-1"])
+
 
 class ModelCallIsRecorded(AskAlyfTrialTestCase):
 	"""CC-P377-B: the model call appears in the gateway record, or the specialist closes."""
@@ -307,6 +473,40 @@ class TrialStaysClosed(AskAlyfTrialTestCase):
 			(status["license"], status["source_url"], status["version"], status["mode"]),
 			("AGPL-3.0", SOURCE_URL, PINNED_VERSION, "read_only"),
 		)
+
+	def test_guest_shared_account_and_other_user_log_are_refused(self):
+		tool_denied = self.modules["platform_core.ai.ask_alyf_trial"].ToolDenied
+		for disallowed_user in ("Guest", "Administrator", "", None):
+			with self.subTest(user=disallowed_user):
+				site = TrialSite(self)
+				trial = self.modules["platform_core.ai.ask_alyf_trial"].AskAlyfTrial(
+					settings_reader=lambda: site.settings,
+					site_reader=lambda: site.site,
+					user_reader=lambda current=disallowed_user: current,
+					app_version_reader=site.installed.get,
+					responses_client=site.gateway,
+					usage_reader=site.log.names_since,
+					clock=site.log.now,
+					switch_store=site.switches,
+				)
+				with self.assertRaises(tool_denied) as denied:
+					trial.complete(responses_body())
+				self.assertEqual(denied.exception.code, "identity_not_propagated")
+				self.assertEqual(site.gateway.calls, [])
+
+		foreign_log_site = TrialSite(self, records_calls=False)
+		foreign_log_site.log.rows.append(
+			{
+				"name": "usage-other",
+				"user": "other@cc-p377.example.test",
+				"route": ROUTE,
+				"attempted_at": foreign_log_site.log.clock + timedelta(seconds=10),
+			}
+		)
+		with self.assertRaises(self.closed) as missing:
+			foreign_log_site.trial().complete(responses_body())
+		self.assertEqual(missing.exception.code, "gateway_record_missing")
+		self.assertIs(foreign_log_site.switches.overrides[self.specialist], False)
 
 
 if __name__ == "__main__":
