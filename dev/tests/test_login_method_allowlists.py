@@ -394,6 +394,7 @@ EXPECTED = {
     # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
     "platform_core.api.support.create_ticket": PANEL,
     "platform_core.api.support.get_ticket": PANEL,
+    "platform_core.api.support.list_tickets": PANEL,
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,
