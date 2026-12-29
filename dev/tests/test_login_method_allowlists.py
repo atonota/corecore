@@ -297,6 +297,7 @@ EXPECTED = {
     "platform_core.api.ai.resolve_proposal": PANEL,
     "platform_core.api.ai.propose_revert": PANEL,
     "platform_core.api.ai.purge_logs": ADMIN,
+    "platform_core.api.ai.set_specialist_enabled": ADMIN,
     # G-138 field help. A signed-in panel account reads the help of one field.
     "platform_core.api.help.get_field_help": PANEL,
     "platform_core.api.help.get_component_help": PANEL,

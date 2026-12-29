@@ -25,6 +25,7 @@ second bypasses the model gateway) and never makes an external network request.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import importlib
 import json
@@ -179,9 +180,12 @@ class FakeCcP366Specialists:
 		self.bypass_reported_calls: object = ["bypass-direct-call-366"]
 		self.use_tool_in_gateway_specialist: bool = True
 		self.barrier: threading.Barrier | None = None
+		self.lookup_error: Exception | None = None
 		self._lock = threading.Lock()
 
 	def lookup_order(self, order_code: str) -> dict[str, object]:
+		if self.lookup_error is not None:
+			raise self.lookup_error
 		with self._lock:
 			self.calls.append(ORDER_TOOL)
 		return {"order_code": order_code, "state": "open-order"}
@@ -338,7 +342,8 @@ class CcP366TrialSite(base.CcP363TrialSite):
 					state = SimpleNamespace(
 						site=site.site_name, sites_path=".", lang=site.language,
 						module_app={}, yz_tools=None, response_headers={},
-						request_ip="127.0.0.1", conf=site.conf, db=site.frappe.db, message_log=[],
+						request_ip="127.0.0.1", conf=site.stored_config(), db=site.frappe.db, message_log=[],
+						request=SimpleNamespace(headers={}),
 					)
 					site._local_storage.ns = state
 				return state
@@ -542,6 +547,9 @@ class CcP366TrialSite(base.CcP363TrialSite):
 				raise frappe.PermissionError("Role required")
 
 		def get_request_header(header_name: str, *_args):
+			# Frappe reads the header from the request of this thread. Without one it raises.
+			if getattr(frappe.local, "request", None) is None:
+				raise RuntimeError("object is not bound")
 			if header_name == "X-Frappe-CSRF-Token":
 				return site._csrf_stamp
 			return site.request_headers.get(header_name)
@@ -573,7 +581,7 @@ class CcP366TrialSite(base.CcP363TrialSite):
 			site._local_storage.ns = SimpleNamespace(
 				site=site_name, sites_path=sites_path, lang=site.language,
 				module_app={}, yz_tools=None, response_headers={},
-				request_ip="127.0.0.1", conf=site.conf, db=frappe.db, message_log=[],
+				conf=site.stored_config(), db=frappe.db, message_log=[],
 			)
 
 		def destroy() -> None:
@@ -592,6 +600,8 @@ class CcP366TrialSite(base.CcP363TrialSite):
 		conversation_header: str | None = None,
 	) -> dict[str, object]:
 		"""Call the real `platform_core.api.ai.ask_conductor` endpoint from a human session."""
+		# A new request starts with the configuration on disk.
+		self.frappe.local.conf = self.stored_config()
 		self.frappe.local.yz_tools = None
 		self.request_headers = {}
 		if conversation_header is not None:
@@ -889,6 +899,100 @@ class CcP366AcceptanceTests(unittest.TestCase):
 				"bypass-direct-call-366",
 				json.dumps(site.tables, default=str, ensure_ascii=False),
 			)
+
+	def _ask_for_risk(self, site: CcP366TrialSite, *extra_tasks: dict[str, object]) -> dict[str, object]:
+		risk = {"id": "risk", "specialist": BYPASS_SPECIALIST, "arguments": {"order_code": "ORD-366"}}
+		site.gateway.plan_payload = {"language": "en", "mode": "delegate", "tasks": [risk, *extra_tasks]}
+		return site.ask("Check the risk of ORD-366.")
+
+	def _risk_switch(self, site: CcP366TrialSite) -> bool:
+		"""The state a new request reads: only what is stored on the site counts."""
+		site.frappe.local.conf = site.stored_config()
+		site.frappe.local.yz_tools = None
+		return bool(site.registry.get_specialist(BYPASS_SPECIALIST)["active"])
+
+	def test_closure_survives_the_request_and_an_administrator_opens_it_again(self) -> None:
+		with CcP366TrialSite() as site:
+			self._ask_for_risk(site)
+
+			self.assertFalse(self._risk_switch(site))
+			second = self._ask_for_risk(site)
+			self.assertEqual(second["missing"][0]["reason_code"], "unrecorded_model_call")
+			self.assertEqual(site.fakes.direct_bypass_calls, 1, "a closed specialist is not called again")
+
+			with self.assertRaises(PermissionError):
+				site.registry.set_specialist_enabled(BYPASS_SPECIALIST, True)
+			self.assertFalse(self._risk_switch(site))
+
+			site.sign_in(AUDITOR_EMAIL)
+			site.registry.set_specialist_enabled(BYPASS_SPECIALIST, True)
+			self.assertTrue(self._risk_switch(site))
+
+	def test_closure_in_a_worker_thread_holds_for_the_same_request_and_the_next(self) -> None:
+		with CcP366TrialSite() as site:
+			site.fakes.use_tool_in_gateway_specialist = False
+			order = {"id": "order", "specialist": GATEWAY_SPECIALIST, "arguments": {"order_code": "ORD-366"}}
+			again = {
+				"id": "again", "specialist": BYPASS_SPECIALIST,
+				"arguments": {"order_code": "ORD-367"}, "depends_on": ["order"],
+			}
+
+			reply = self._ask_for_risk(site, order, again)
+
+			codes = {gap["task"]: gap["reason_code"] for gap in reply["missing"]}
+			self.assertEqual(codes, {"risk": "unrecorded_model_call", "again": "unrecorded_model_call"})
+			self.assertEqual(site.fakes.direct_bypass_calls, 1)
+			self.assertFalse(self._risk_switch(site))
+
+	def test_malformed_metadata_refuses_the_answer_and_keeps_the_specialist_open(self) -> None:
+		for reported in (None, {}, [None], [{"usage_log": None}], ["row-1", "row-1"], 7):
+			with self.subTest(reported=reported), CcP366TrialSite() as site:
+				site.fakes.bypass_reported_calls = reported
+				reply = self._ask_for_risk(site)
+
+				self.assertEqual(reply["missing"][0]["reason_code"], "invalid_specialist_output")
+				self.assertTrue(self._risk_switch(site))
+
+	def test_cached_answer_is_accepted_only_with_its_exact_marker(self) -> None:
+		with CcP366TrialSite() as site:
+			site.fakes.bypass_reported_calls = [{"cached": True}]
+			self.assertEqual(self._ask_for_risk(site)["status"], "answered")
+			self.assertTrue(self._risk_switch(site))
+
+			site.fakes.bypass_reported_calls = [{"cached": True, "provider": "direct-vendor"}]
+			reply = self._ask_for_risk(site)
+			self.assertEqual(reply["missing"][0]["reason_code"], "unrecorded_model_call")
+			self.assertFalse(self._risk_switch(site))
+
+	def test_hidden_and_missing_record_leave_the_same_tool_row(self) -> None:
+		rows = []
+		for error_name in ("PermissionError", "DoesNotExistError"):
+			with CcP366TrialSite() as site:
+				site.fakes.lookup_error = getattr(site.frappe, error_name)("private name")
+				with self.assertRaises(Exception) as caught:
+					site.registry.call_tool(ORDER_TOOL, {"order_code": "ORD-366"})
+				logged = site.action_logs[-1]
+				rows.append((caught.exception.code, logged["tool"], logged["decision"], logged["deny_reason"]))
+
+		self.assertEqual(rows, [("not_found", ORDER_TOOL, "denied", "not_found")] * 2)
+
+	def test_read_specialist_cannot_open_a_proposal_or_run_a_tool_after_a_write(self) -> None:
+		with CcP366TrialSite() as site:
+			writes = importlib.import_module("platform_core.ai.specialist_writes")
+			site.frappe.local.yz_tools = [
+				dataclasses.replace(tool, kind="write") if tool.name == ORDER_TOOL else tool
+				for tool in site.registry.all_tools()
+			]
+			with writes.running(GATEWAY_SPECIALIST), self.assertRaises(Exception) as caught:
+				site.registry.call_tool(ORDER_TOOL, {"order_code": "ORD-366"})
+			self.assertEqual(caught.exception.code, "agent_context")
+			self.assertNotIn(ORDER_TOOL, site.fakes.calls)
+
+			site.frappe.local.yz_tools = None
+			site.frappe.db.transaction_writes = 1
+			with writes.running(GATEWAY_SPECIALIST), self.assertRaises(site.frappe.ValidationError):
+				site.registry.call_tool(ORDER_TOOL, {"order_code": "ORD-366"})
+			self.assertNotIn(ORDER_TOOL, site.fakes.calls)
 
 	def test_replaying_foreign_conversation_usage_log_is_rejected_and_site_boundary_holds(self) -> None:
 		with CcP366TrialSite(TRIAL_SITE_NAME) as site_one:

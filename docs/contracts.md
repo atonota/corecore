@@ -343,6 +343,7 @@ Liste şu dokuz yöntemdir:
 - `platform_core.api.access.set_level_access`
 - `platform_core.api.ai.approve_proposal`
 - `platform_core.api.ai.purge_logs`
+- `platform_core.api.ai.set_specialist_enabled`
 - `platform_core.api.identity_console.add_return_address`
 - `platform_core.api.identity_console.invite_member`
 - `platform_core.api.model.save_connection`
@@ -1040,6 +1041,7 @@ Karar sitesinin AI bölümü de geçerlidir. Sayfalar `src/content/docs/ai-*.md`
 | `platform_core.api.ai.reject_proposal` | POST | İnsan oturumu | Öneriyi reddeder. |
 | `platform_core.api.ai.resolve_proposal` | POST | İnsan oturumu | Sonucu bilinmeyen öneriyi kapatır. |
 | `platform_core.api.ai.purge_logs` | POST | “System Manager” rolü | Saklama süresi dolan günlükleri elle siler. Yıkıcıdır. |
+| `platform_core.api.ai.set_specialist_enabled` | POST | “System Manager” rolü | Bir yapay zekâ uzmanını bu sitede açar ya da kapatır. |
 
 - `list_proposals` yanıtı bir nesnedir: `proposals` ve `has_next_page`. İstek `start` alır. Süzme ve sayfalama veritabanında yapılır.
 - Öneri `created_at` ve `expires_at` taşır. Zaman sitenin saat dilimiyle ve farkıyla ISO 8601 biçiminde döner.

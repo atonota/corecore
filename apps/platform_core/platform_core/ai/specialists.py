@@ -135,21 +135,66 @@ class SpecialistSwitchStore(Protocol):
 	def set_override(self, specialist_name: str, enabled: bool) -> None: ...
 
 
+def _stored_site_config() -> dict[str, Any]:
+	"""The configuration as it is on disk now, not the copy this request started with."""
+	return frappe.get_site_config(cached=False)
+
+
+def _store_site_value(config_key: str, config_value: dict[str, Any]) -> None:
+	from frappe.installer import update_site_config
+
+	update_site_config(config_key, config_value, validate=False)
+
+
+def _site_config_lock():
+	from frappe.utils.synchronization import filelock
+
+	return filelock(SPECIALIST_SWITCH_CONFIG_KEY)
+
+
+def refresh_switches() -> None:
+	"""Bring switches changed by another thread into the configuration of this request."""
+	stored = _stored_site_config()
+	for config_key in (SPECIALIST_SWITCH_CONFIG_KEY, SPECIALIST_DISABLE_REASON_CONFIG_KEY):
+		if config_key in stored:
+			frappe.local.conf[config_key] = stored[config_key]
+
+
 class SiteConfigSpecialistSwitchStore:
-	"""Read and write specialist switches in the current company site's configuration."""
+	"""Read and write specialist switches in the current company site's configuration file.
+
+	Frappe rebuilds `frappe.conf` for every request, so a change only in memory would be lost.
+	A change reads the file again under a lock. Two changes at the same time both stay.
+	"""
 
 	def __init__(
 		self,
 		config_reader: Callable[[], dict[str, Any]] | None = None,
 		cache_reset: Callable[[], None] | None = None,
 	) -> None:
-		self._config_reader = config_reader or (lambda: frappe.conf)
+		self._config_reader = config_reader or (lambda: frappe.local.conf)
 		self._cache_reset = cache_reset
 
-	def get_override(self, specialist_name: str) -> bool | None:
+	def _read_map(self, config_key: str) -> Mapping[str, Any]:
 		site_config = self._config_reader()
-		switches = site_config.get(SPECIALIST_SWITCH_CONFIG_KEY) if isinstance(site_config, Mapping) else None
-		if not isinstance(switches, Mapping) or specialist_name not in switches:
+		stored = site_config.get(config_key) if isinstance(site_config, Mapping) else None
+		return stored if isinstance(stored, Mapping) else {}
+
+	def _change(self, config_key: str, specialist_name: str, new_state: bool | str | None) -> None:
+		with _site_config_lock():
+			stored = _stored_site_config().get(config_key)
+			updated = dict(stored) if isinstance(stored, Mapping) else {}
+			if new_state is None:
+				updated.pop(specialist_name, None)
+			else:
+				updated[specialist_name] = new_state
+			_store_site_value(config_key, updated)
+		if self._cache_reset is not None:
+			self._cache_reset()
+
+	def get_override(self, specialist_name: str) -> bool | None:
+		switches = self._read_map(SPECIALIST_SWITCH_CONFIG_KEY)
+		if specialist_name not in switches:
 			return None
 		stored = switches[specialist_name]
 		return stored if isinstance(stored, bool) else bool(stored)
@@ -157,37 +202,14 @@ class SiteConfigSpecialistSwitchStore:
 	def set_override(self, specialist_name: str, enabled: bool) -> None:
 		if not isinstance(enabled, bool):
 			raise ValueError("enabled must be true or false")
-		site_config = self._config_reader()
-		existing = site_config.get(SPECIALIST_SWITCH_CONFIG_KEY)
-		updated = dict(existing) if isinstance(existing, Mapping) else {}
-		updated[specialist_name] = enabled
-		site_config[SPECIALIST_SWITCH_CONFIG_KEY] = updated
-		if self._cache_reset is not None:
-			self._cache_reset()
+		self._change(SPECIALIST_SWITCH_CONFIG_KEY, specialist_name, enabled)
 
 	def get_disable_reason(self, specialist_name: str) -> str | None:
-		site_config = self._config_reader()
-		reasons = (
-			site_config.get(SPECIALIST_DISABLE_REASON_CONFIG_KEY)
-			if isinstance(site_config, Mapping)
-			else None
-		)
-		if not isinstance(reasons, Mapping):
-			return None
-		stored_code = reasons.get(specialist_name)
+		stored_code = self._read_map(SPECIALIST_DISABLE_REASON_CONFIG_KEY).get(specialist_name)
 		return stored_code if isinstance(stored_code, str) and stored_code else None
 
 	def set_disable_reason(self, specialist_name: str, reason_code: str | None) -> None:
-		site_config = self._config_reader()
-		existing = site_config.get(SPECIALIST_DISABLE_REASON_CONFIG_KEY)
-		updated = dict(existing) if isinstance(existing, Mapping) else {}
-		if reason_code:
-			updated[specialist_name] = reason_code
-		else:
-			updated.pop(specialist_name, None)
-		site_config[SPECIALIST_DISABLE_REASON_CONFIG_KEY] = updated
-		if self._cache_reset is not None:
-			self._cache_reset()
+		self._change(SPECIALIST_DISABLE_REASON_CONFIG_KEY, specialist_name, reason_code or None)
 
 
 class IdentityPropagationPolicy(Protocol):
@@ -769,7 +791,7 @@ class SpecialistOrchestrator:
 				stage,
 				decision="denied",
 				deny_reason=denied.code,
-				tool=tool.name,
+				tool=denied.tool_name or tool.name,
 				tool_class=tool.tool_class,
 				arguments=validated_arguments,
 				started=wall_started,

@@ -446,7 +446,7 @@ website_user_allowed_methods = [
 	"logout",
 	"frappe.desk.search.search_link",
 	# AI access layer: an end user talks to the layer and decides on their own proposals.
-	# `purge_logs` is for the System Manager role and stays off this list.
+	# `purge_logs` and `set_specialist_enabled` are for the System Manager role and stay off this list.
 	"platform_core.api.ai.mcp",
 	"platform_core.api.ai.mcp_resource_metadata",
 	"platform_core.api.ai.issue_agent_token",

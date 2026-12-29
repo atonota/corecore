@@ -4,13 +4,16 @@
 Every model call made by a specialist must be recorded in the model gateway ledger under the
 active conversation digest and calling user. A specialist that reports an unrecorded model call
 is switched off on the site and logged with `unrecorded_model_call`.
+
+The handler itself builds `_model_calls`. It must never pass on a dict that a model wrote as its
+own top-level answer, because a prompt could then add the key.
 """
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 import frappe
 from frappe import _
@@ -18,7 +21,7 @@ from pydantic import ValidationError
 
 from platform_core import conversation
 
-from . import access, injection, instruction_guard, schema_check
+from . import access, injection, instruction_guard, schema_check, specialist_writes
 from .errors import CONTEXT, ToolDenied
 
 if TYPE_CHECKING:
@@ -27,6 +30,9 @@ if TYPE_CHECKING:
 
 UNRECORDED_MODEL_CALL_CODE = "unrecorded_model_call"
 MODEL_CALLS_METADATA_KEY = "_model_calls"
+# The gateway answers a repeated request from its cache without a new ledger row. A handler
+# reports such an answer as `{"cached": True}`.
+CACHED_ANSWER_KEY = "cached"
 
 
 def default_gateway_call_verifier(
@@ -70,7 +76,12 @@ def record_action(stage: str, *, commit: bool, **fields: Any) -> None:
 		access.commit_own_writes()
 
 
+class UnrecordedCallReported(Exception):
+	"""A specialist describes a model call and names no ledger row for it."""
+
+
 def extract_reported_usage_logs(reported_calls: Any) -> list[str] | None:
+	"""Return the reported ledger names, or None when the metadata is malformed."""
 	if isinstance(reported_calls, (str, Mapping)):
 		entries: list[Any] = [reported_calls]
 	elif isinstance(reported_calls, (list, tuple)):
@@ -82,7 +93,11 @@ def extract_reported_usage_logs(reported_calls: Any) -> list[str] | None:
 		if isinstance(entry, str):
 			log_name = entry.strip()
 		elif isinstance(entry, Mapping):
+			if entry.get(CACHED_ANSWER_KEY) is True and set(entry) == {CACHED_ANSWER_KEY}:
+				continue
 			raw_log_name = entry.get("usage_log")
+			if raw_log_name is None and set(entry) - {"usage_log"}:
+				raise UnrecordedCallReported
 			log_name = raw_log_name.strip() if isinstance(raw_log_name, str) else ""
 		else:
 			log_name = ""
@@ -117,12 +132,21 @@ class SpecialistGatewayGuard:
 			return raw_output
 		cleaned = dict(raw_output)
 		reported_calls = cleaned.pop(MODEL_CALLS_METADATA_KEY)
-		usage_log_names = extract_reported_usage_logs(reported_calls)
-		if usage_log_names is None:
+		try:
+			usage_log_names = extract_reported_usage_logs(reported_calls)
+		except UnrecordedCallReported:
 			self._close_specialist(tool)
+		if usage_log_names is None:
+			# Broken metadata proves no call outside the gateway. The answer is refused and the
+			# specialist stays open.
+			raise ToolDenied(
+				"invalid_specialist_output",
+				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
+				tool_name=tool.name,
+			)
 		active_digest = self._conversation_reader()
 		active_user = self._registry.active_user()
-		for usage_log_name in usage_log_names or ():
+		for usage_log_name in usage_log_names:
 			if not self._gateway_call_verifier(
 				usage_log_name,
 				session_id=active_digest,
@@ -131,7 +155,7 @@ class SpecialistGatewayGuard:
 				self._close_specialist(tool)
 		return cleaned
 
-	def _close_specialist(self, tool: AiTool) -> None:
+	def _close_specialist(self, tool: AiTool) -> NoReturn:
 		self._registry.close_for_reason(tool.name, UNRECORDED_MODEL_CALL_CODE)
 		raise ToolDenied(
 			UNRECORDED_MODEL_CALL_CODE,
@@ -139,6 +163,7 @@ class SpecialistGatewayGuard:
 				"Specialist {0} was closed because it reported a model call outside the model gateway.",
 				context=CONTEXT,
 			).format(tool.name),
+			tool_name=tool.name,
 		)
 
 
@@ -160,6 +185,9 @@ class RegisteredToolRunner:
 		wall_started = time.monotonic()
 		had_prior_writes = bool(getattr(getattr(frappe, "db", None), "transaction_writes", 0))
 		earlier_messages = message_snapshot()
+		if specialist_writes.running_agent() is not None:
+			# The step around this call rolls its writes back. This step's log row would go too.
+			access.require_clean_transaction()
 		tool = self._registry.find_tool(tool_name) if isinstance(tool_name, str) else None
 		if tool is None or tool.specialist is not None:
 			record_action(
@@ -173,15 +201,22 @@ class RegisteredToolRunner:
 		stage = "preview" if tool.kind == "write" else "call"
 		validated_arguments: dict[str, Any] | None = None
 		targets = target_fields(raw_arguments)
+		site_ai_closed = False
 		try:
 			if not self._registry.has_required_role(tool):
 				raise ToolDenied(
 					"role_required",
 					_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
 				)
+			if tool.kind == "write" and self._inside_read_specialist():
+				raise ToolDenied(
+					specialist_writes.AGENT_CONTEXT,
+					_("This action needs a human session.", context=CONTEXT),
+				)
 			try:
 				self._site_ai_guard()
 			except frappe.PermissionError:
+				site_ai_closed = True
 				record_action(
 					stage,
 					decision="denied",
@@ -265,8 +300,25 @@ class RegisteredToolRunner:
 				**targets,
 			)
 			raise
-		except frappe.PermissionError:
-			raise
+		except (frappe.PermissionError, frappe.DoesNotExistError) as error:
+			if site_ai_closed:
+				raise
+			# A hidden record and a missing record get the same answer and the same log row.
+			if not had_prior_writes:
+				frappe.db.rollback()
+				restore_messages(earlier_messages)
+			record_action(
+				stage,
+				decision="denied",
+				deny_reason="not_found",
+				tool=tool.name,
+				tool_class=tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			raise ToolDenied("not_found", _("The record was not found.", context=CONTEXT)) from error
 		except Exception:
 			if not had_prior_writes:
 				frappe.db.rollback()
@@ -283,3 +335,9 @@ class RegisteredToolRunner:
 				**targets,
 			)
 			raise
+
+	def _inside_read_specialist(self) -> bool:
+		"""A read specialist must leave no write, so it may not open a proposal either."""
+		agent_name = specialist_writes.running_agent()
+		agent = self._registry.find_specialist_tool(agent_name) if agent_name else None
+		return agent is not None and agent.kind != "write"

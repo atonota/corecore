@@ -254,6 +254,10 @@ def _open_conversation_scope(digest: str | None = None) -> Iterator[str]:
 	yield active_digest
 
 
+# Request state that a worker thread needs too. The action log and the caller check read it.
+REQUEST_STATE = ("request", "request_ip", "mcp_oauth", "yz_agent", specialist_writes.AGENT_SCOPE_ATTRIBUTE)
+
+
 class SiteParallelRunner:
 	"""Run calls in worker threads, each with its own connection to the current site.
 
@@ -274,6 +278,11 @@ class SiteParallelRunner:
 		user = framework.session.user
 		lang = getattr(framework.local, "lang", None)
 		active_digest = conversation_correlation.session_id()
+		request_state = {
+			attribute: getattr(framework.local, attribute)
+			for attribute in REQUEST_STATE
+			if getattr(framework.local, attribute, None) is not None
+		}
 
 		def in_site(call: Callable[[], Any]) -> tuple[bool, Any]:
 			framework.init(site, sites_path=sites_path)
@@ -282,6 +291,9 @@ class SiteParallelRunner:
 				framework.set_user(user)
 				if lang:
 					framework.local.lang = lang
+				# `init` starts without a request. Without it every log write of the thread fails.
+				for attribute, state in request_state.items():
+					setattr(framework.local, attribute, state)
 				if active_digest:
 					with _open_conversation_scope(active_digest):
 						return _capture(call)
@@ -290,7 +302,12 @@ class SiteParallelRunner:
 				framework.destroy()
 
 		with ThreadPoolExecutor(max_workers=min(self._max_workers, len(calls))) as pool:
-			return list(pool.map(in_site, calls))
+			outcomes = list(pool.map(in_site, calls))
+		# A thread may have closed a specialist. The rest of this request must see it.
+		from .specialists import refresh_switches
+
+		refresh_switches()
+		return outcomes
 
 
 @dataclass

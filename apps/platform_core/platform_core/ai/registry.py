@@ -490,7 +490,7 @@ def specialist_registry():
 		roles_reader=frappe.get_roles,
 		user_reader=lambda: getattr(getattr(frappe, "session", None), "user", None),
 		switch_store=specialists.SiteConfigSpecialistSwitchStore(
-			config_reader=lambda: frappe.conf,
+			config_reader=lambda: frappe.local.conf,
 			cache_reset=clear_tool_cache,
 		),
 	)
@@ -536,7 +536,8 @@ def get_specialist(specialist_name: str) -> dict | None:
 
 
 def set_specialist_enabled(specialist_name: str, enabled: bool) -> dict:
-	"""Open or close a registered specialist on the current company site."""
+	"""Open or close a registered specialist on the current company site. Only an administrator may."""
+	frappe.only_for("System Manager")
 	return specialist_registry().set_enabled(specialist_name, enabled)
 
 
