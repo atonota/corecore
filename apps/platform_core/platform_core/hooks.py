@@ -37,6 +37,8 @@ before_request = [
 	"platform_core.net.pdf_guard.install",
 	# CC-P277: regional paper size and lang/dir on the PDF document root.
 	"platform_core.config.pdf_locale.install",
+	# CC-P231: a background job that a support session starts keeps that session.
+	"platform_core.identity.support_jobs.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
@@ -379,6 +381,8 @@ website_user_allowed_methods = [
 	"platform_core.api.invoices.download_invoice",
 	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
 	"platform_core.api.support.create_ticket",
+	# CC-P233: active company members list their readable company tickets on this site.
+	"platform_core.api.support.list_tickets",
 	"platform_core.api.support.get_ticket",
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
@@ -408,6 +412,9 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.list_views",
 	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
 	"platform_core.api.collection.save_record",
+	# CC-P380: a draft is submitted and a submitted document cancelled only at the opened version.
+	"platform_core.api.collection.submit_record",
+	"platform_core.api.collection.cancel_record",
 	# CC-82: a child table order names every row once. The record lock checks the write right first.
 	"platform_core.api.collection.reorder_rows",
 	"platform_core.api.meta.get_doctype",
@@ -509,6 +516,8 @@ website_user_allowed_methods = [
 	# CC-P228: the panel's audit records and their CSV export. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_audit_records",
 	"platform_core.api.access.export_audit_records",
+	# CC-P361: the operator's access audit report. The endpoint refuses everyone but an approved support operator.
+	"platform_core.api.access.list_operator_audit_records",
 	# CC-P433: notification delivery results. The endpoint refuses everyone but the two manager roles.
 	"platform_core.api.notification_deliveries.list_notification_deliveries",
 	"platform_core.api.identity.set_user_role_profiles",
@@ -655,6 +664,11 @@ doc_events = {
 			# CC-P362: browser web push subscriptions belong to the user and are deleted with the user.
 			"platform_core.web_push.delete_user_subscriptions",
 		],
+	},
+	# CC-P386: a ticket past its Helpdesk SLA time goes to the escalation contact once.
+	# Without Helpdesk the document type does not exist, so this entry never runs.
+	"HD Ticket": {
+		"on_update": ["platform_core.support_escalation.on_ticket_update"],
 	},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
@@ -881,6 +895,8 @@ extend_doctype_class = {
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
+	# CC-P231: first, so every later hook and the job itself see the support session.
+	"platform_core.identity.support_jobs.restore_support_session",
 	"platform_core.access.reports.refuse_prepared_report_job",
 	# D-19: a job of a user with a closed language writes its texts in the open language.
 	"platform_core.request_language.keep_open_job_language",

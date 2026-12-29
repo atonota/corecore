@@ -52,6 +52,7 @@ RESTRICTED_DOCTYPES = frozenset(
 		"User Role Profile",
 		"DocPerm",
 		"Custom DocPerm",
+		"Custom Role",
 		"User Permission",
 		"Property Setter",
 		"DocShare",
@@ -822,6 +823,31 @@ class SupportAccessService:
 				last_reason = refusal.reason
 		raise SupportAccessDeniedError(last_reason)
 
+	def require_approval(
+		self,
+		*,
+		doctype: str,
+		record_name: str,
+		approval_id: str | None = None,
+	) -> SupportApproval:
+		"""The active approval of the signed-in operator that covers `(doctype, record_name)`.
+
+		The approval must be for this institution and this site. Otherwise `SupportAccessDeniedError`.
+		"""
+		actor = self._require_actor()
+		self._require_valid_operator(actor)
+		organization = self._require_organization()
+		site = self._require_site()
+		now = self._now()
+		return self._find_matching_approval(
+			actor=actor,
+			organization=organization,
+			site=site,
+			target=RecordScope(doctype=doctype, record_name=record_name),
+			now=now,
+			approval_id=approval_id,
+		)
+
 	def open_record(
 		self,
 		*,
@@ -830,21 +856,8 @@ class SupportAccessService:
 		approval_id: str | None = None,
 	) -> dict[str, object]:
 		"""Open one record in read-only mode when covered by an active institution approval."""
-		actor = self._require_actor()
-		self._require_valid_operator(actor)
-		organization = self._require_organization()
-		site = self._require_site()
-		now = self._now()
+		approval = self.require_approval(doctype=doctype, record_name=record_name, approval_id=approval_id)
 		target = RecordScope(doctype=doctype, record_name=record_name)
-
-		approval = self._find_matching_approval(
-			actor=actor,
-			organization=organization,
-			site=site,
-			target=target,
-			now=now,
-			approval_id=approval_id,
-		)
 		snapshot = self._records.read_record(target.doctype, target.record_name)
 		return {
 			"approval_id": approval.approval_id,

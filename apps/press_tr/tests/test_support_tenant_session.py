@@ -137,7 +137,26 @@ class TenantSessionServiceTest(unittest.TestCase):
 
 	def test_live_session_check_passes_while_consent_is_valid(self):
 		session = self.started()
-		self.assertEqual(self.check(session["session_key"]), {"consent": "consent-1", "expires_in": 3 * 3600})
+		self.assertEqual(
+			self.check(session["session_key"]),
+			{"consent": "consent-1", "scope": "view", "expires_in": 3 * 3600},
+		)
+
+	def test_follow_scope_binds_to_ticket_and_session_and_rejects_scope_drift(self):
+		_doc, opened = self.open(custom_ptr_support_scope="follow")
+		self.assertEqual(opened["scope"], "follow")
+		_doc, session = self.redeem(opened["ticket"], custom_ptr_support_scope="follow")
+		self.assertEqual(session["scope"], "follow")
+		self.assertEqual(
+			self.check(session["session_key"], custom_ptr_support_scope="follow"),
+			{"consent": "consent-1", "scope": "follow", "expires_in": 3 * 3600},
+		)
+		with self.assertRaises(PermissionError):
+			self.check(session["session_key"], custom_ptr_support_scope="view")
+		with self.assertRaises(PermissionError):
+			self.open(custom_ptr_support_scope="control")
+		with self.assertRaises(PermissionError):
+			self.open(custom_ptr_support_scope="impersonate")
 
 	def test_session_check_does_not_lock_press_rows(self):
 		session = self.started()
