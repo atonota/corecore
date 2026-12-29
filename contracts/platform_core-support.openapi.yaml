@@ -383,6 +383,43 @@ paths:
           description: Caller is a guest or has neither the System Manager nor the Agent Manager role.
         "503":
           description: Helpdesk is not installed on this site (SupportUnavailableError).
+  /api/method/platform_core.api.support_agent.get_agent_ticket:
+    get:
+      operationId: getAgentSupportTicket
+      summary: Open a Helpdesk ticket as a support agent with permitted fields only
+      description: >-
+        A signed-in user with the Helpdesk Agent or Agent Manager role and read permission on the
+        HD Ticket gets the ticket name, subject, status, priority, sender, HD Customer and the
+        customer name (CC-P387). The list of fields is closed. No invoice field, no amount and no
+        free text of the ticket is returned, even when the Helpdesk ERPNext integration shares the
+        customer or an invoice with the agent. Invoice amounts come only from the erpnext_bridge
+        accounting endpoints, which need the role permission on the invoice type. A missing ticket
+        and a ticket the caller cannot read get the same 403 answer.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: ticket
+          in: query
+          required: true
+          description: HD Ticket name, up to 140 characters.
+          schema:
+            type: string
+            maxLength: 140
+      responses:
+        "200":
+          description: Permitted fields of the ticket and the customer name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/AgentTicketView"
+        "403":
+          description: Caller is a guest, has no Helpdesk agent role, or cannot read the ticket.
+        "503":
+          description: Helpdesk is not installed on this site (AgentViewUnavailableError).
 components:
   securitySchemes:
     frappeSession:
@@ -399,6 +436,32 @@ components:
         type: string
         format: uuid
   schemas:
+    AgentTicketView:
+      type: object
+      additionalProperties: false
+      required: [name, subject, status, priority, raised_by, customer, customer_name]
+      properties:
+        name:
+          type: string
+          description: HD Ticket name.
+        subject:
+          type: [string, "null"]
+          description: Ticket subject.
+        status:
+          type: [string, "null"]
+          description: Helpdesk ticket status.
+        priority:
+          type: [string, "null"]
+          description: Helpdesk ticket priority.
+        raised_by:
+          type: [string, "null"]
+          description: Email address of the person who opened the ticket.
+        customer:
+          type: [string, "null"]
+          description: Linked HD Customer name.
+        customer_name:
+          type: [string, "null"]
+          description: Display name of the HD Customer. No invoice field or amount is included.
     SlaEscalationSummary:
       type: object
       additionalProperties: false
