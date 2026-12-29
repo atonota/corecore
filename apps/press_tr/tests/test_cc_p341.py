@@ -62,6 +62,46 @@ class DirectTest(unittest.TestCase):
 		self.assertEqual(self.client.submit.call_args.args[0], "E-Archive")
 		self.assertIn(b"EARSIVFATURA", self.client.submit.call_args.args[1])
 
+	def sent_amounts(self):
+		from lxml import etree
+
+		self.send()
+		root = etree.fromstring(self.client.submit.call_args.args[1])
+
+		def read(path):
+			return [node.text for node in root.iterfind(".//{*}" + path.replace("/", "/{*}"))]
+
+		return read
+
+	def test_invoice_paid_with_credit_shows_the_whole_service(self):
+		# The credit already closed the debt, so both due amounts are zero.
+		vars(self.invoice).update(
+			total="1000",
+			vat_base="1000",
+			vat_amount="200",
+			amount_due="0",
+			amount_due_with_tax="0",
+			status="Paid",
+		)
+		read = self.sent_amounts()
+		self.assertEqual(read("LegalMonetaryTotal/TaxExclusiveAmount"), ["1000.00"])
+		self.assertEqual(read("LegalMonetaryTotal/PayableAmount"), ["1200.00"])
+		self.assertEqual(read("InvoiceLine/TaxTotal/TaxAmount"), ["200.00"])
+		self.assertEqual(read("AllowanceCharge"), [])
+
+	def test_gift_credit_is_shown_as_a_discount_on_the_same_invoice(self):
+		vars(self.invoice).update(
+			total="1000", vat_base="900", vat_amount="180", amount_due="900", amount_due_with_tax="1080"
+		)
+		read = self.sent_amounts()
+		self.assertEqual(read("AllowanceCharge/Amount"), ["100.00"])
+		self.assertEqual(read("AllowanceCharge/BaseAmount"), ["1000.00"])
+		self.assertEqual(read("InvoiceLine/LineExtensionAmount"), ["900.00"])
+		# The document total before the discount, the discount and the taxed amount add up.
+		self.assertEqual(read("LegalMonetaryTotal/LineExtensionAmount"), ["1000.00"])
+		self.assertEqual(read("LegalMonetaryTotal/TaxExclusiveAmount"), ["900.00"])
+		self.assertEqual(read("LegalMonetaryTotal/PayableAmount"), ["1080.00"])
+
 	def test_repeat(self):
 		self.assertEqual(self.send(), self.send())
 		self.client.submit.assert_called_once()

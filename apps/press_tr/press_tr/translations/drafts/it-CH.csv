@@ -253,7 +253,6 @@ You cannot change the invoice exchange rate.,Non è possibile modificare il tass
 Invoice has no Turkish lira rate,La fattura non ha un tasso della lira turca,press_tr,needs_review
 Invoice e-mail was not sent,L'e-mail della fattura non è stata inviata,press_tr,needs_review
 Turkish Lira Rate,Tasso della lira turca,press_tr,needs_review
-US dollar selling rate on the invoice day.,Tasso di vendita del dollaro statunitense nel giorno della fattura.,press_tr,needs_review
 Turkish Lira Rate Date,Data del tasso della lira turca,press_tr,needs_review
 Turkish Lira Rate Source,Fonte del tasso della lira turca,press_tr,needs_review
 Total in Turkish Lira,Totale in lire turche,press_tr,needs_review
@@ -622,7 +621,6 @@ VAT,IVA,Invoice,needs_review
 VAT Rate,Aliquota IVA,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,Percentuale di IVA utilizzata in questa fattura. Zero quando non si applica alcuna IVA.,Invoice,needs_review
 VAT Percentage,Percentuale IVA,Press Settings,needs_review
-VAT percentage for Turkish lira invoices of teams in Türkiye.,Percentuale di IVA per le fatture in lire turche dei team in Türkiye.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Impostare la percentuale IVA in Press Settings.,press_tr,needs_review
 Settings Job,Job delle impostazioni,PTR Site Setup Request,needs_review
 Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Agent Job che scrive le impostazioni iniziali del sito. La richiesta termina quando termina questo job (CC-P189).,PTR Site Setup Request,needs_review

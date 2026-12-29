@@ -253,7 +253,6 @@ You cannot change the invoice exchange rate.,You cannot change the invoice excha
 Invoice has no Turkish lira rate,Invoice has no Turkish lira rate,press_tr,needs_review
 Invoice e-mail was not sent,Invoice e-mail was not sent,press_tr,needs_review
 Turkish Lira Rate,Turkish Lira Rate,press_tr,needs_review
-US dollar selling rate on the invoice day.,US dollar selling rate on the invoice day.,press_tr,needs_review
 Turkish Lira Rate Date,Turkish Lira Rate Date,press_tr,needs_review
 Turkish Lira Rate Source,Turkish Lira Rate Source,press_tr,needs_review
 Total in Turkish Lira,Total in Turkish Lira,press_tr,needs_review
@@ -622,7 +621,6 @@ VAT,VAT,Invoice,needs_review
 VAT Rate,VAT Rate,Invoice,needs_review
 VAT percentage used on this invoice. Zero when no VAT applies.,VAT percentage used on this invoice. Zero when no VAT applies.,Invoice,needs_review
 VAT Percentage,VAT Percentage,Press Settings,needs_review
-VAT percentage for Turkish lira invoices of teams in Türkiye.,VAT percentage for Turkish lira invoices of teams in Türkiye.,Press Settings,needs_review
 Set the VAT percentage in Press Settings.,Set the VAT percentage in Press Settings.,press_tr,needs_review
 Settings Job,Settings Job,PTR Site Setup Request,needs_review
 Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,PTR Site Setup Request,needs_review

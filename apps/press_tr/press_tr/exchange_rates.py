@@ -27,7 +27,7 @@ Managers get an email when such a rate is recorded.
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from xml.parsers import expat
 
@@ -41,6 +41,12 @@ SOURCE_URLS = {
 	"ECB": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
 }
 SOURCE_ORDER = ("TCMB", "ECB")
+# TCMB keeps the bulletin of each working day at a fixed dated address.
+TCMB_ARCHIVE = "https://www.tcmb.gov.tr/kurlar/{day:%Y%m}/{day:%d%m%Y}.xml"
+TCMB_ARCHIVE_URL = re.compile(r"https://www\.tcmb\.gov\.tr/kurlar/[0-9]{6}/[0-9]{8}\.xml")
+# The longest run of days without a bulletin is a 9 day religious holiday joined with weekends.
+TCMB_SEARCH_DAYS = 10
+BUYING_RATE_PLACES = Decimal("0.000001")
 # (connect, read) seconds. The whole download also stops after DEADLINE seconds.
 TIMEOUT = (5, 10)
 DEADLINE = 20
@@ -52,6 +58,8 @@ XML_DECLARATION = re.compile(rb"\A\s*<\?xml[^>]*?encoding=[\"']([A-Za-z0-9_-]+)[
 ALLOWED_ENCODINGS = {"utf-8", "iso-8859-9", "windows-1254", "windows-1251"}
 # G-10: an issued invoice keeps these values. ``try_total`` follows the invoice total.
 INVOICE_FIELDS = ("try_exchange_rate", "try_exchange_rate_date", "try_exchange_rate_source")
+# The lira totals that follow the fixed rate.
+LIRA_AMOUNT_FIELDS = ("try_total", "vat_base_try", "vat_amount_try")
 # G-10 rate checks, fixed by the product owner. Lira per one US dollar, limits included.
 MIN_RATE = Decimal("1")
 MAX_RATE = Decimal("500")
@@ -65,8 +73,9 @@ MAX_DEVIATION = Decimal("0.15")
 # The limit also bounds that wait to 10 days. System Managers get an email on each refused day.
 DEVIATION_RECORD_MAX_AGE_DAYS = 10
 # CC-P337: the lira rate turns a US dollar total into lira. An invoice in another currency gets the
-# ECB rate of press_tr.ecb_rates instead, so it gets no lira rate. A lira invoice keeps this rule.
-LIRA_RATE_CURRENCIES = (None, "", "USD", "TRY")
+# ECB rate of press_tr.ecb_rates instead, so it gets no lira rate. The total of a lira invoice is
+# already in lira, so the dollar rate must not multiply it.
+LIRA_RATE_CURRENCIES = (None, "", "USD")
 
 
 def commercial_round(amount: Decimal, places: Decimal = MONEY_PLACES) -> Decimal:
@@ -83,6 +92,10 @@ class RateSourceError(ValueError):
 	"""A source did not answer with a usable rate."""
 
 
+class RateNotPublishedError(RateSourceError):
+	"""The source has no bulletin for the requested day."""
+
+
 class RateDeviationError(RateSourceError):
 	"""The rate moved more than ``MAX_DEVIATION`` from the newest record."""
 
@@ -92,7 +105,7 @@ class RateDeviationError(RateSourceError):
 
 
 def download(url: str) -> bytes:
-	if url not in SOURCE_URLS.values():
+	if url not in SOURCE_URLS.values() and not TCMB_ARCHIVE_URL.fullmatch(url):
 		raise ValueError("Exchange rate address is not allowed.")
 	# Imported here so that the plan list works where requests is not installed.
 	import requests
@@ -117,6 +130,8 @@ def _read(requests, url: str) -> bytes:
 		headers={"Accept": "application/xml"},
 		**options,
 	) as response:
+		if response.status_code == 404 and TCMB_ARCHIVE_URL.fullmatch(url):
+			raise RateNotPublishedError("Exchange rate source has no bulletin for this day.")
 		if response.status_code != 200:
 			raise RateSourceError(f"Exchange rate source answered {response.status_code}.")
 		body = bytearray()
@@ -215,6 +230,46 @@ def parse_tcmb(body: bytes) -> tuple[date, Decimal]:
 			selling = _positive(currency.child_text("ForexSelling"))
 			return day, commercial_round(selling / unit, RATE_PLACES)
 	raise ValueError("TCMB answer has no US dollar rate.")
+
+
+def tcmb_archive_url(day: date) -> str:
+	return TCMB_ARCHIVE.format(day=day)
+
+
+def parse_tcmb_buying(body: bytes, currency: str) -> tuple[date, Decimal]:
+	"""Read the forex buying rate (ForexBuying): lira for one unit of ``currency``."""
+	root = parse_xml(body)
+	if root.tag != "Tarih_Date":
+		raise ValueError("TCMB answer has an unexpected shape.")
+	day = datetime.strptime(root.attrib.get("Tarih", ""), "%d.%m.%Y").date()
+	rows = [row for row in root.all("Currency") if row.attrib.get("CurrencyCode") == currency]
+	if len(rows) != 1:
+		raise ValueError("TCMB answer has no single rate for the currency.")
+	rate = _positive(rows[0].child_text("ForexBuying")) / _positive(rows[0].child_text("Unit"))
+	return day, commercial_round(rate, BUYING_RATE_PLACES)
+
+
+def tcmb_buying_rate(currency: str, tax_day) -> dict:
+	"""Return the buying rate that the Official Gazette published on the tax day.
+
+	The Gazette of a day carries the TCMB bulletin of the working day before it. So the newest
+	bulletin dated before the tax day applies. Only a day without a bulletin moves the search one
+	day back. Any other failure stops it, so an older rate is never used by mistake.
+	"""
+	tax_day = _as_date(tax_day)
+	for days_back in range(1, TCMB_SEARCH_DAYS + 1):
+		day = tax_day - timedelta(days=days_back)
+		if day.weekday() >= 5:
+			continue
+		try:
+			body = download(tcmb_archive_url(day))
+		except RateNotPublishedError:
+			continue
+		published, rate = parse_tcmb_buying(body, currency)
+		if published != day:
+			raise RateSourceError("TCMB bulletin has another date.")
+		return {"source": "TCMB", "rate_date": published, "rate": rate}
+	raise RateSourceError("TCMB has no recent bulletin.")
 
 
 def parse_ecb(body: bytes) -> tuple[date, Decimal]:
@@ -396,25 +451,66 @@ def rate_warning(rate):
 	return None
 
 
+def same_frozen_value(left, right) -> bool:
+	"""Compare a frozen invoice field. The database returns the rate "40.000000" as the float 40.0."""
+	if left in (None, "") or right in (None, ""):
+		return (left or "") == (right or "")
+	try:
+		return Decimal(str(left)) == Decimal(str(right))
+	except ArithmeticError:
+		return str(left) == str(right)
+
+
+def _needs_tax_rate(doc) -> bool:
+	"""``vat_base`` is set only on the invoice of a team in Türkiye (``press_tr.invoice_tax``)."""
+	return bool(doc.get("vat_base")) and doc.get("currency") not in (None, "", "TRY")
+
+
+def _tax_rate(doc) -> dict:
+	try:
+		return tcmb_buying_rate(doc.get("currency"), doc.get("period_end") or frappe.utils.getdate())
+	except (ValueError, ArithmeticError):
+		frappe.throw(
+			frappe._(
+				"The TCMB buying rate for {0} could not be read. The invoice was not issued. Try again later.",
+				context="press_tr",
+			).format(doc.get("currency"))
+		)
+
+
+def _set_lira_tax(doc) -> None:
+	doc.vat_base_try = str(to_try(doc.get("vat_base"), doc.try_exchange_rate))
+	doc.vat_amount_try = str(
+		commercial_round(Decimal(doc.vat_base_try) * Decimal(str(doc.get("vat_rate"))) / 100)
+	)
+
+
 def set_invoice_rate(doc, method=None):
 	"""Fix the rate when an invoice leaves Draft. The rate never changes after that.
 
 	The rate is the newest one on the day the invoice is issued. The lira total follows the dollar
 	total with that fixed rate and Commercial Rounding. A draft invoice has no rate: a rate typed on
 	a draft is dropped, so only this function sets it.
+
+	An invoice of a team in Türkiye in another currency uses the TCMB buying rate of its tax day, the
+	last day of the billed period. Its VAT base and VAT are also written in lira. The invoice is not
+	issued when that rate cannot be read.
 	"""
 	before = doc.get_doc_before_save()
 	if doc.get("status") == "Draft" and not (before and before.get("try_exchange_rate")):
-		for field in (*INVOICE_FIELDS, "try_total"):
+		for field in (*INVOICE_FIELDS, *LIRA_AMOUNT_FIELDS):
 			setattr(doc, field, None)
 		return
 	if before and before.get("try_exchange_rate"):
-		if any(str(doc.get(field) or "") != str(before.get(field) or "") for field in INVOICE_FIELDS):
+		if not all(same_frozen_value(doc.get(field), before.get(field)) for field in INVOICE_FIELDS):
 			frappe.throw(frappe._("You cannot change the invoice exchange rate.", context="press_tr"))
 	elif doc.get("status") != "Draft" and (before is None or before.get("status") == "Draft"):
-		if doc.get("currency") not in LIRA_RATE_CURRENCIES:
+		if _needs_tax_rate(doc):
+			rate = _tax_rate(doc)
+		elif doc.get("currency") not in LIRA_RATE_CURRENCIES:
 			return
-		rate = current_rate()
+		else:
+			rate = current_rate()
 		if rate is None:
 			frappe.log_error(
 				title=frappe._("Invoice has no Turkish lira rate", context="press_tr"),
@@ -426,3 +522,5 @@ def set_invoice_rate(doc, method=None):
 		doc.try_exchange_rate_source = rate["source"]
 	if doc.get("try_exchange_rate"):
 		doc.try_total = str(to_try(doc.get("total") or 0, doc.try_exchange_rate))
+		if _needs_tax_rate(doc):
+			_set_lira_tax(doc)

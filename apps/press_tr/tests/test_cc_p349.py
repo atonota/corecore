@@ -455,6 +455,29 @@ class CreditAccountingTests(unittest.TestCase):
 		self.assertEqual(csv_rows[1]["signed_amount"], "-400.00")
 		self.assertEqual(csv_rows[1]["invoice"], "INV-2026-0349")
 
+	def test_revenue_transfer_row_shows_the_vat_part_of_the_credit(self):
+		site = FakeCreditAccountingSite()
+		_framework, credit_accounting, ops_endpoint = self.load_modules(site)
+		ops_endpoint.record_bank_transfer(
+			team="team-alpha",
+			amount="1200.00",
+			bank_account=SAMPLE_BANK_PRIMARY,
+			bank_reference="ADV-2026-1200",
+			reason="Customer 1200 TRY advance deposit",
+		)
+		movement = site.apply_credit_to_invoice(
+			team_name="team-alpha", invoice_name="INV-VAT", invoice_total=Decimal("1200.00")
+		)
+		# press_tr.invoice_tax writes this value when the credit pays the invoice.
+		site.records[BALANCE_TRANSACTION_DOCTYPE][movement]["ptr_vat_amount"] = 200.0
+
+		exported = ops_endpoint.export_credit_accounting(team="team-alpha")
+
+		self.assertEqual([row["vat_amount"] for row in exported["rows"]], ["0.00", "200.00"])
+		self.assertEqual([row["vat_amount"] for row in self.parse_csv_rows(exported["csv"])], ["0.00", "200.00"])
+		fields = [field["fieldname"] for field in credit_accounting.BALANCE_TRANSACTION_CUSTOM_FIELDS]
+		self.assertIn("ptr_vat_amount", fields)
+
 	def test_cc_p349_c_credit_refund_deducts_from_advance_and_writes_refund_row(self):
 		"""CC-P349-C: credit is refunded -> credit refund class and separate export row written."""
 		site = FakeCreditAccountingSite()

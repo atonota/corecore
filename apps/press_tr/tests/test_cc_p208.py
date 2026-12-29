@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
+"""CC-P208 (G-20): a Turkish team's invoice gets VAT.
 
 Press adds tax only to Indian invoices. press_tr extends the "Invoice" class through the
 ``extend_doctype_class`` hook. The tests build the class the way Frappe 16 does
@@ -168,7 +168,8 @@ class CcP208Test(InvoiceVatCase):
 		self.assertEqual(invoice.status, "Unpaid")
 		self.assertEqual(invoice.vat_rate, 20)
 		self.assertEqual(invoice.vat_amount, 246.9)
-		self.assertEqual(invoice.amount_due, 1234.5)
+		# Credit pays the total with VAT, so Press's own field carries the whole debt too.
+		self.assertEqual(invoice.amount_due, invoice.amount_due_with_tax)
 		self.assertEqual(invoice.amount_due_with_tax, 1481.4)
 		self.assertEqual(invoice.gst, 0)
 
@@ -195,10 +196,11 @@ class CcP208Test(InvoiceVatCase):
 		self.assertEqual(invoice.vat_rate, 0)
 		self.assertEqual((invoice.amount_due_with_tax, invoice.gst), (1000.0, 0))
 
-	def test_paid_by_credit_balance_keeps_press_early_return(self):
+	def test_payment_from_the_credit_balance_keeps_the_vat(self):
+		# The credit is an advance without VAT, so the service invoice carries the VAT.
 		invoice = self.invoice("team-tr-cc-p208", "TRY", payment_mode="Prepaid Credits")
 		invoice.finalize_invoice()
-		self.assertEqual((invoice.vat_amount, invoice.amount_due_with_tax), (0, 1000.0))
+		self.assertEqual((invoice.vat_amount, invoice.amount_due_with_tax), (200.0, 1200.0))
 
 	def test_previous_country_name_counts_as_turkey(self):
 		invoice = self.invoice("team-old-tr-cc-p208", "TRY")

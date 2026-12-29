@@ -96,7 +96,7 @@ paths:
     get:
       operationId: getPanelPlans
       summary: List prices for the plans Press makes available to the caller.
-      description: Without parameters the panel keeps TRY and price_try. With both codes the price is the fixed local amount or the USD amount converted at the plan rate plus its percentage buffer, then rounded to cents, nearest integer or up to .99. A missing entry returns the original USD price. This query does not change billing.
+      description: Without parameters the panel keeps TRY and price_try. With both codes the price is the fixed local amount or the USD amount converted at the plan rate plus its percentage buffer, then rounded to cents, nearest integer or up to .99. A missing entry returns the original USD price. The country TR always returns the TRY price, because subscriptions there are billed in TRY. This query does not change billing.
       x-frappe-original: [press.api.site.get_site_plans]
       security:
         - pressSession: []
@@ -3273,7 +3273,7 @@ paths:
                         items:
                           type: object
                           additionalProperties: false
-                          required: [transaction, recorded_on, team, movement_kind, accounting_class, amount, signed_amount, currency, invoice, source, description]
+                          required: [transaction, recorded_on, team, movement_kind, accounting_class, amount, signed_amount, currency, invoice, source, description, vat_amount]
                           properties:
                             transaction:
                               type: string
@@ -3312,6 +3312,10 @@ paths:
                             description:
                               type: string
                               description: Description recorded on the Balance Transaction.
+                            vat_amount:
+                              type: string
+                              pattern: '^[0-9]{1,12}[.][0-9]{2}$'
+                              description: VAT part of a credit movement that paid an invoice, or 0.00.
                       csv:
                         type: string
                         description: Formula-safe CSV export containing the header and one row per credit movement.

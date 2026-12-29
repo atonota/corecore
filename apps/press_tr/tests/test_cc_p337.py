@@ -160,6 +160,11 @@ class SwedishKronaInvoiceTest(EcbInvoiceCase):
 	def test_euro_invoice_has_rate_one(self):
 		doc = self.save(self.invoice(currency="EUR"))
 		self.assertEqual((doc.ecb_rate, doc.ecb_rate_source), ("1", "ECB"))
+		# Press submits the same object. The database returned the rate as the float 1.0.
+		stored = {**{field: doc.get(field) for field in vars(doc)}, "ecb_rate": 1.0}
+		doc.get_doc_before_save = lambda: SimpleNamespace(get=stored.get)
+		self.save(doc)
+		self.assertEqual(doc.ecb_rate, "1")
 
 	def test_draft_invoice_has_no_ecb_rate_and_a_typed_rate_is_dropped(self):
 		self.serve_ecb(WEDNESDAY)
@@ -167,15 +172,13 @@ class SwedishKronaInvoiceTest(EcbInvoiceCase):
 		doc = self.save(self.invoice(before=None, status="Draft", currency="SEK", ecb_rate="9.0"))
 		self.assertIsNone(doc.get("ecb_rate"))
 
-	def test_lira_invoice_keeps_the_tcmb_rule_and_gets_no_ecb_rate(self):
+	def test_lira_invoice_needs_no_rate(self):
 		self.serve_ecb(WEDNESDAY)
 		self.ecb.refresh_rates()
 		doc = self.save(self.invoice(currency="TRY"))
 		self.assertIsNone(doc.get("ecb_rate"))
-		self.assertEqual(
-			(doc.try_exchange_rate, doc.try_exchange_rate_source, doc.try_total),
-			("42.3000", "TCMB", "4230.00"),
-		)
+		# The total is already in lira. The dollar rate must not multiply it.
+		self.assertEqual((doc.get("try_exchange_rate"), doc.get("try_total")), (None, None))
 
 	def test_dollar_invoice_keeps_the_lira_rate_and_also_gets_the_ecb_rate(self):
 		self.serve_ecb(WEDNESDAY)

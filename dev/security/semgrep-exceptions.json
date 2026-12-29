@@ -63,8 +63,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "1e0b597cb83e31e263db3f587d3dda633894a1bb6b773a7bb7e1b860dc2fec6a",
-  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, vergi oranı kaydı: hooks.py faturaya press_tr.country_tax.InvoiceCountryTaxCheck adımını ekler. Bu adım yalnız faturayı durdurur, izin atlamaz ve uç açmaz. İstisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, paket güncellemesi: apps/press_tr/pyproject.toml yalnız derleme aracının (flit_core) sürüm aralığını genişletir. Çalışan kod değişmedi. İstisna eklenmedi, satırlar değişmedi. 29 Aralık 2026 Salı günü, CC-P230: api/support.py, support/policy.py, support/service.py, support/tenant_session.py ve custom/support_access.json destek erişimini dört kapsama (view, follow, control, impersonate) ayırır. control ve impersonate kapsamları kapalı kalır. Kapsam her istekte doğrulanır. Yeni uç, izin atlayan yol ya da yeni Semgrep bulgusu yoktur. İstisna eklenmedi.",
+  "sha256": "6e90b1a1fd31a22058a7cbc407a1db1d739d0d16c51e78de111acf64ed036b3a",
+  "reviewNote": "26 Aralık 2026, toplu birleştirme: korunan dosyalara dokunan 45 PR ve güncel ana dal. Her bulgu, dalında gerekçesiyle onaylanmış istisnayla kod satırı ve işlev adı üzerinden eşlendi. Yeni bulgu yoktur; satırlar birleşmiş koda göre güncellendi. 27 Aralık 2026 Pazar günü, CW-P37, CW-P40 ve CW-P47: hooks.py ve request_policy.py yeni panel uçlarını tanımlar. İstisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, karar 0046: giriş sağlayıcısı ayarı ve panelin Kimlik uçları eklendi. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi, satırlar değişmedi. 27 Aralık 2026 Pazar günü, vergi oranı kaydı: hooks.py faturaya press_tr.country_tax.InvoiceCountryTaxCheck adımını ekler. Bu adım yalnız faturayı durdurur, izin atlamaz ve uç açmaz. İstisna eklenmedi, satırlar değişmedi. 28 Aralık 2026 Pazartesi günü, paket güncellemesi: apps/press_tr/pyproject.toml yalnız derleme aracının (flit_core) sürüm aralığını genişletir. Çalışan kod değişmedi. İstisna eklenmedi, satırlar değişmedi. 29 Aralık 2026 Salı günü, CC-P230: api/support.py, support/policy.py, support/service.py, support/tenant_session.py ve custom/support_access.json destek erişimini dört kapsama (view, follow, control, impersonate) ayırır. control ve impersonate kapsamları kapalı kalır. Kapsam her istekte doğrulanır. Yeni uç, izin atlayan yol ya da yeni Semgrep bulgusu yoktur. İstisna eklenmedi. 29 Aralık 2026 Salı günü, KDV düzeltmesi (karar 0050): hooks.py iki doğrulama adımı ekler. Adımlar takımın para birimini ve yeni aboneliği denetler. Uç açmaz ve izin atlamaz. Tarama yeniden çalıştı. Yeni bulgu yoktur, istisna eklenmedi. pricing.py içindeki bir satır ve revenue_schedule.py içindeki iki satır yeni yerine taşındı. revenue_schedule.py yalnız gelir tutarında indirimli net tutarı okur. ecb_rates.py yalnız kur karşılaştırmasını sayıyla yapar, satırı kaymadı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -477,7 +477,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
-      "line": 119,
+      "line": 149,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
     },
     {
@@ -501,13 +501,13 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/revenue_schedule.py",
-      "line": 242,
+      "line": 245,
       "reason": "No role may create PTR Revenue Line records. Only the System Manager revenue export and the Administrator bench command write them (CC-P350)."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/revenue_schedule.py",
-      "line": 318,
+      "line": 321,
       "reason": "Requires the System Manager role before building and exporting the revenue table (CC-P350)."
     },
     {

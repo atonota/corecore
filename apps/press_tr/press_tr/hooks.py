@@ -349,7 +349,12 @@ doc_events = {
 		"validate": ["press_tr.pricing.reject_price_edit", "press_tr.pricing.require_usd_equivalent"],
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
 	},
-	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
+	"Subscription": {
+		"validate": [
+			"press_tr.pricing.reject_early_subscription",
+			"press_tr.pricing.require_lira_subscription",
+		]
+	},
 	# G-10: a new Turkish team opens in Turkish lira.
 	"Address": {"validate": "press_tr.billing_address.validate_address"},
 	# CC-P217 (G-25): its spending limit and budget alert are lira amounts turned into US dollars.
@@ -358,7 +363,10 @@ doc_events = {
 			"press_tr.pricing.set_team_currency",
 			"press_tr.team_limits.set_new_team_limits",
 		],
-		"validate": "press_tr.team_limits.convert_budget_alert_threshold",
+		"validate": [
+			"press_tr.pricing.move_team_to_lira",
+			"press_tr.team_limits.convert_budget_alert_threshold",
+		],
 	},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
@@ -370,7 +378,7 @@ extend_doctype_class = {
 	# CC-P220: a trial site moves to a paid plan only with a stored card.
 	"Site": ["press_tr.support.service.SiteSupportPolicy", "press_tr.trial_upgrade.TrialUpgradeCardPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
-	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
+	# CC-P208 (G-20): a Turkish team's invoice gets VAT in every currency.
 	# CC-P207 (G-20): an iyzico team's "Card" invoice is charged from its stored card.
 	# CC-P336: Canadian and Australian GST lines, and US sales tax from a provider.
 	"Invoice": [

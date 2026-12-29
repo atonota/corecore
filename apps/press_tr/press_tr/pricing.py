@@ -10,7 +10,7 @@ from babel.numbers import format_decimal
 from frappe import _
 from press.press.doctype.communication_info.communication_info import get_communication_info
 
-from press_tr.price_book import PriceBook, validate_prices
+from press_tr.price_book import PriceBook, check_key, validate_prices
 
 CURRENCY = "TRY"
 PRICE_FIELDS = ("price_try", "price_usd", "price_inr")
@@ -45,6 +45,36 @@ def set_team_currency(doc, method=None):
 	# Press's Team.before_insert writes INR or USD first. This hook runs after it.
 	if doc.get("country") in TURKEY_COUNTRY_NAMES:
 		doc.currency = CURRENCY
+
+
+def move_team_to_lira(doc, method=None):
+	"""A team that chooses Türkiye after sign-up also moves to lira.
+
+	Press opens a team without a country in US dollars and keeps that currency. A team that already
+	has credit or an invoice is not changed here, because its amounts are in the old currency.
+	"""
+	if doc.get("country") not in TURKEY_COUNTRY_NAMES or doc.get("currency") == CURRENCY:
+		return
+	if frappe.db.exists("Balance Transaction", {"team": doc.name}) or frappe.db.exists(
+		"Invoice", {"team": doc.name, "total": [">", 0]}
+	):
+		return
+	doc.currency = CURRENCY
+
+
+def require_lira_subscription(doc, method=None):
+	"""A new subscription of a team in Türkiye is priced in lira."""
+	if not doc.enabled or doc.get_doc_before_save():
+		return
+	country, currency = frappe.db.get_value("Team", doc.team, ["country", "currency"]) or (None, None)
+	if country in TURKEY_COUNTRY_NAMES and currency != CURRENCY:
+		frappe.throw(
+			_(
+				"A new subscription of a team in Türkiye is priced in Turkish lira. "
+				"Pay the open invoices and use up the credit first. Then ask support to change the team currency.",
+				context="press_tr",
+			)
+		)
 
 
 def require_usd_equivalent(doc, method=None):
@@ -123,7 +153,10 @@ def get_panel_plans(country: str | None = None, currency: str | None = None) -> 
 	plans = site.get_site_plans()
 	if not plans:
 		return plans
-	if country is not None or currency is not None:
+	# Subscriptions of teams in Türkiye are billed only from the lira price, so only that is shown.
+	if country == "TR":
+		check_key(country, currency)
+	elif country is not None or currency is not None:
 		return PriceBook(frappe.get_all).apply(plans, country, currency)
 	# Press already chose these plans for the caller. This query reads only their lira price.
 	# list-limit: the names come from the plans Press already chose for the caller.
@@ -136,6 +169,8 @@ def get_panel_plans(country: str | None = None, currency: str | None = None) -> 
 	for plan in plans:
 		plan.currency = CURRENCY
 		plan.price_try = price_by_plan.get(plan.name)
+		if country is not None:
+			plan.price = plan.price_try
 	return plans
 
 

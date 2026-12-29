@@ -9,6 +9,9 @@ Each movement reads its accounting class name (or chart-of-accounts code) from `
 so the certified public accountant can change the account code without code edits. The accounting
 export emits each credit movement on its own separate row without connecting to external accounting
 software.
+
+Credit pays the invoice total with VAT. ``vat_amount`` gives the VAT part of that movement. The
+rest is the net service amount and, when gift credit was used, the discount.
 """
 
 from __future__ import annotations
@@ -55,6 +58,8 @@ CREDIT_REFUND_CLASS_FIELD = "ptr_credit_refund_class"
 
 ACCOUNTING_KIND_FIELD = "ptr_accounting_kind"
 ACCOUNTING_CLASS_FIELD = "ptr_accounting_class"
+# ``press_tr.invoice_tax`` writes it when credit pays the invoice of a team in Türkiye.
+VAT_AMOUNT_FIELD = "ptr_vat_amount"
 
 EXPORT_COLUMNS = (
 	"transaction",
@@ -68,6 +73,7 @@ EXPORT_COLUMNS = (
 	"invoice",
 	"source",
 	"description",
+	"vat_amount",
 )
 CSV_FORMATS = {
 	"csv": (",", "."),
@@ -424,6 +430,7 @@ class FrappeCreditAccountingLedger:
 				"description",
 				ACCOUNTING_KIND_FIELD,
 				ACCOUNTING_CLASS_FIELD,
+				VAT_AMOUNT_FIELD,
 			],
 			order_by="creation asc, name asc",
 			limit_page_length=limit,
@@ -539,6 +546,7 @@ class CreditAccountingService:
 			if signed_decimal == ZERO_AMOUNT:
 				continue
 			magnitude_decimal = abs(signed_decimal)
+			vat_decimal = stored_money(read_field(row, VAT_AMOUNT_FIELD) or 0)
 			accounting_class = settings.class_for(movement_kind)
 			raw_creation = read_field(row, "creation")
 			recorded_on = str(raw_creation)[:10] if raw_creation else ""
@@ -564,6 +572,7 @@ class CreditAccountingService:
 					"invoice": invoice_ref,
 					"source": source_ref,
 					"description": description_text,
+					"vat_amount": f"{vat_decimal:.2f}",
 				}
 			)
 			csv_rows.append(
@@ -579,6 +588,7 @@ class CreditAccountingService:
 					"invoice": invoice_ref,
 					"source": source_ref,
 					"description": description_text,
+					"vat_amount": vat_decimal,
 				}
 			)
 
@@ -669,6 +679,16 @@ BALANCE_TRANSACTION_CUSTOM_FIELDS = [
 		"in_standard_filter": 1,
 		"insert_after": ACCOUNTING_KIND_FIELD,
 		"description": "Accounting class or account code read from Press Settings for this credit movement.",
+	},
+	{
+		"fieldname": VAT_AMOUNT_FIELD,
+		"fieldtype": "Currency",
+		"label": "VAT in Credit Movement",
+		"options": "currency",
+		"read_only": 1,
+		"no_copy": 1,
+		"insert_after": ACCOUNTING_CLASS_FIELD,
+		"description": "VAT part of the credit that paid an invoice. The rest is the net service amount and any gift credit discount.",
 	},
 ]
 
