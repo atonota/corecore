@@ -35,6 +35,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import frappe
 from frappe import _
 
+from platform_core.identity.sign_in_turn import take_sign_in_turn
 from platform_core.shell.request_header import outbound_headers
 
 SUPPORT_SESSION_DOCTYPE = "PLT Support Session"
@@ -412,6 +413,8 @@ class SupportSessionService:
 			deny()
 		started_moment = self._moment_clock(requested_at)
 		expires_moment = started_moment + timedelta(seconds=seconds)
+		# Every operator of the site shares this user. Nothing is written yet, so the commit stores nothing.
+		take_sign_in_turn(user)
 		record_name = self._session_store.record_start(
 			SupportSessionOpening(
 				consent=consent,

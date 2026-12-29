@@ -36,9 +36,10 @@ def before_login(login_manager=None) -> None:
 
 
 def on_login(login_manager) -> None:
-	"""Every local sign-in: password, e-mail link, LDAP and the sign-in pages of other apps.
+	"""Every local sign-in: password, e-mail link and the sign-in pages of other apps.
 
-	The central sign-in and the support session keep their own open transaction, so they are left out.
+	The central sign-in and the support session take the lock themselves. A commit here would split
+	their open transaction. LDAP saves the user before this hook, so that earlier write stays unprotected.
 	"""
 	if frappe.flags.identity_sign_in_pending or frappe.flags.support_sign_in_pending:
 		return

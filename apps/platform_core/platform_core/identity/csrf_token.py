@@ -5,6 +5,7 @@ import hashlib
 import frappe
 import frappe.sessions
 
+from platform_core.identity.sign_in_turn import take_sign_in_turn
 from platform_core.session_storage import stored_sid
 
 # The lock only guards token creation, which is one Redis and one database write.
@@ -43,4 +44,6 @@ def session_csrf_token() -> str:
 		if token := _stored_token(session.sid):
 			session.data.csrf_token = token
 			return token
+		# Storing the token writes the user row, like a sign-in does.
+		take_sign_in_turn(session.user)
 		return frappe.sessions.get_csrf_token()

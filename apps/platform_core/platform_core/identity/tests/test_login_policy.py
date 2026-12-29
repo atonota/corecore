@@ -4,10 +4,16 @@ from unittest.mock import patch
 
 import frappe
 from frappe.auth import LoginManager
-from frappe.database import get_db
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import login_policy, provider_setup, session_policy
+from platform_core.identity import (
+	anonymization,
+	csrf_token,
+	login_policy,
+	provider_setup,
+	session_policy,
+	support_session,
+)
 from platform_core.identity.tests import helpers as h
 
 
@@ -46,57 +52,118 @@ class TestKeycloakOnly(FrappeAPITestCase):
 		response = self.password_login()
 		self.assertEqual(response.status_code, 200, response.data[:200])
 
-	def sign_in_during_a_parallel_sign_in(self, owner, step, sign_in):
+	def assert_survives_a_parallel_sign_in(self, owner, step, send, user=None):
 		"""Another sign-in of the same user writes the user row right after `step` read the database.
 
-		MariaDB 11.8 refuses the later write of the older transaction with error 1020, and the sign-in
+		MariaDB 11.8 refuses the later write of the older transaction with error 1020, and the request
 		answered with a 500.
 		"""
+		user = user or self.admin_user
+		self.assertEqual(frappe.db.sql("select @@innodb_snapshot_isolation")[0][0], 1)
 		original = getattr(owner, step)
-		parallel_sign_ins = 0
+		parallel_sign_ins = []
 
 		def step_then_parallel_sign_in(*args, **kwargs):
-			nonlocal parallel_sign_ins
 			answer = original(*args, **kwargs)
-			frappe.db.sql("select last_active from `tabUser` where name = %s", self.admin_user)
-			other = get_db(
-				socket=frappe.conf.db_socket,
-				host=frappe.conf.db_host,
-				port=frappe.conf.db_port,
-				user=frappe.conf.db_user or frappe.conf.db_name,
-				password=frappe.conf.db_password,
-				cur_db_name=frappe.conf.db_name,
-			)
-			try:
-				other.sql("update `tabUser` set last_active = now(6) where name = %s", self.admin_user)
-				other.commit()
-			finally:
-				other.close()
-			parallel_sign_ins += 1
+			frappe.db.sql("select last_active from `tabUser` where name = %s", user)
+			parallel_sign_ins.append(h.write_user_row_elsewhere(user))
 			return answer
 
 		with patch.object(owner, step, step_then_parallel_sign_in):
-			response = sign_in()
-		self.assertEqual(parallel_sign_ins, 1)
+			response = send()
+		self.assertEqual(parallel_sign_ins, [True])
 		self.assertLess(response.status_code, 400, response.data[:200])
+		return response
 
 	def test_password_login_survives_a_parallel_sign_in(self):
-		self.sign_in_during_a_parallel_sign_in(LoginManager, "authenticate", self.password_login)
+		self.assert_survives_a_parallel_sign_in(LoginManager, "authenticate", self.password_login)
 
 	def test_session_binding_survives_a_parallel_sign_in(self):
-		self.sign_in_during_a_parallel_sign_in(session_policy, "site_binding", self.password_login)
+		self.assert_survives_a_parallel_sign_in(session_policy, "site_binding", self.password_login)
 
 	def test_sign_in_without_a_password_survives_a_parallel_sign_in(self):
 		# This path calls `login_as`, like the sign-in pages of other apps. `before_login` never runs.
 		key = frappe.generate_hash()
 		frappe.cache.set_value(f"one_time_login_key:{key}", self.admin_user, expires_in_sec=60)
-		self.sign_in_during_a_parallel_sign_in(
+		self.assert_survives_a_parallel_sign_in(
 			login_policy.site_settings,
 			"keycloak_only",
 			lambda: h.request(
 				h.new_client().get, "/api/method/frappe.www.login.login_via_key", query_string={"key": key}
 			),
 		)
+
+	def test_first_panel_page_survives_a_parallel_sign_in(self):
+		# The first page after a local sign-in stores the CSRF token. Frappe skips that write in tests.
+		client = h.new_client()
+		h.request(
+			client.post, "/api/method/login", data={"usr": self.admin_user, "pwd": self.admin_password}
+		)
+
+		def open_panel():
+			with patch("frappe.in_test", False):
+				return h.request(client.get, "/panel")
+
+		self.assert_survives_a_parallel_sign_in(csrf_token, "_stored_token", open_panel)
+
+	def test_support_sign_in_survives_a_parallel_sign_in(self):
+		reply = {
+			"site": frappe.local.site,
+			"consent": "consent-1",
+			"consent_version": 1,
+			"expires_in": 600,
+			"session_key": "k" * 43,
+			"operator_issuer": h.ISSUER,
+			"operator_subject": "operator-1",
+			"keycloak_session_id": "operator-session-1",
+			"scopes": [support_session.IMPERSONATE_SCOPE],
+		}
+		with (
+			patch.object(support_session, "_support_user", return_value=h.AYSE),
+			patch.object(support_session, "_call_press", return_value=reply),
+		):
+			self.assert_survives_a_parallel_sign_in(
+				support_session,
+				"_consent",
+				lambda: h.request(
+					h.new_client().post,
+					"/api/method/platform_core.api.auth.start_support_session",
+					json={"ticket": "t" * 43},
+				),
+				user=h.AYSE,
+			)
+
+	def test_central_sign_in_survives_parallel_sign_ins(self):
+		"""Each attempt to take the identity lock meets another sign-in of the same user."""
+		claims = h.userinfo("sub-ayse", h.AYSE)
+		self.assertEqual(h.login_with_keycloak(h.new_client(), claims).status_code, 302)
+		database = type(frappe.local.db)
+		get_value, lock_identity = database.get_value, anonymization.lock_identity
+		locking = False
+		parallel_sign_ins = []
+
+		def lock(*args, **kwargs):
+			nonlocal locking
+			locking = True
+			try:
+				return lock_identity(*args, **kwargs)
+			finally:
+				locking = False
+
+		def read_then_parallel_sign_in(db, doctype, *args, **kwargs):
+			answer = get_value(db, doctype, *args, **kwargs)
+			if locking and doctype == anonymization.provisioning.LINK and not kwargs.get("for_update"):
+				parallel_sign_ins.append(h.write_user_row_elsewhere(h.AYSE))
+			return answer
+
+		with (
+			patch.object(anonymization, "lock_identity", lock),
+			patch.object(database, "get_value", read_then_parallel_sign_in),
+		):
+			response = h.login_with_keycloak(h.new_client(), claims)
+		self.assertEqual(response.status_code, 302, response.data[:200])
+		# The user row is already locked, so the parallel sign-ins wait.
+		self.assertEqual(set(parallel_sign_ins), {False})
 
 	def test_rejected_password_login_creates_no_session(self):
 		h.clear_sessions_of(self.admin_user)

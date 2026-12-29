@@ -14,6 +14,7 @@ import frappe
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from frappe.database import get_db
 from frappe.installer import update_site_config
 from frappe.tests.test_api import make_request
 from frappe.utils import cint, get_test_client
@@ -310,6 +311,30 @@ def csrf_token_of(client) -> str | None:
 def csrf_headers(client) -> dict:
 	token = csrf_token_of(client)
 	return {"X-Frappe-CSRF-Token": token} if token else {}
+
+
+def write_user_row_elsewhere(user: str) -> bool:
+	"""Writes the user row over a second connection, like a parallel sign-in of the same user does.
+
+	False means that the running request holds the row lock, so the parallel sign-in has to wait.
+	"""
+	other = get_db(
+		socket=frappe.conf.db_socket,
+		host=frappe.conf.db_host,
+		port=frappe.conf.db_port,
+		user=frappe.conf.db_user or frappe.conf.db_name,
+		password=frappe.conf.db_password,
+		cur_db_name=frappe.conf.db_name,
+	)
+	try:
+		other.sql("set innodb_lock_wait_timeout = 1")
+		other.sql("update `tabUser` set last_active = now(6) where name = %s", user)
+		other.commit()
+	except frappe.QueryTimeoutError:
+		return False
+	finally:
+		other.close()
+	return True
 
 
 def session_count(user: str) -> int:

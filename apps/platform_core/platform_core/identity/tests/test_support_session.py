@@ -96,7 +96,7 @@ class TenantSupportSessionTest(unittest.TestCase):
 			doc.db_insert = insert_record
 			return doc
 
-		def db_get_value(doctype, target, fieldname=None, order_by=None):
+		def db_get_value(doctype, target, fieldname=None, order_by=None, for_update=False):
 			if (doctype, fieldname) == ("Sessions", "user"):
 				return framework.session.user if target["sid"] == framework.session.sid else None
 			if doctype == "User":
@@ -131,6 +131,8 @@ class TenantSupportSessionTest(unittest.TestCase):
 		self.replies = {}
 		modules = patch.dict(sys.modules, {"frappe": framework, "frappe.sessions": sessions})
 		modules.start()
+		# Loaded again below, so that it uses the same framework double.
+		sys.modules.pop("platform_core.identity.sign_in_turn", None)
 		self.addCleanup(modules.stop)
 		spec = importlib.util.spec_from_file_location("isolated_support_session", MODULE)
 		self.module = importlib.util.module_from_spec(spec)

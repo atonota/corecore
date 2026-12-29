@@ -380,7 +380,7 @@ class TestCcP402PanelStartupContract(unittest.TestCase):
 			patch.object(self.frappe, "request", fake_request, create=True),
 			patch.object(self.panel_assets, "frappe", SimpleNamespace(conf=conf_mapping)),
 			patch.object(self.panel_page, "has_session_cookie", return_value=signed_in),
-			patch.object(self.panel_page, "get_csrf_token", return_value=self.csrf_token),
+			patch.object(self.panel_page, "session_csrf_token", return_value=self.csrf_token),
 		):
 			os.environ.pop(self.panel_assets.ENV_KEY, None)
 			self.panel_page.get_context(context)
