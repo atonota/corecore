@@ -405,7 +405,7 @@ class ConductorStepTests(unittest.TestCase):
 					return True
 
 			class Orchestrator:
-				def delegate(self, name, arguments, use_fallback=True):
+				def delegate(self, name, arguments, use_fallback=True, **_options):
 					calls.append(name)
 					raise ConnectionError("connection dropped after the request was sent")
 

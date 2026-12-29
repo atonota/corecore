@@ -28,6 +28,7 @@ SPECIALIST_KEYS = frozenset(
 		"max_cost",
 		"fallback_specialist",
 		"enabled",
+		"tools",
 	}
 )
 DECLARATION_KEYS = (
@@ -513,6 +514,11 @@ def run_read_specialist(tool: AiTool, validated_arguments: dict) -> Any:
 	return specialist_orchestrator().execute_read_tool(tool, validated_arguments)
 
 
+def open_specialist_proposal(tool: AiTool, validated_arguments: dict) -> tuple[dict, Any]:
+	"""Open the proposal of a write specialist under the access check of the signed-in user."""
+	return specialist_orchestrator().open_write_proposal(tool, validated_arguments)
+
+
 def list_specialists(*, include_inactive: bool = False) -> list[dict]:
 	"""List registered specialists visible to the current user."""
 	return specialist_registry().list_specialists(include_inactive=include_inactive)
@@ -564,6 +570,7 @@ __all__ = [
 	"find",
 	"get_specialist",
 	"list_specialists",
+	"open_specialist_proposal",
 	"run_read_specialist",
 	"set_specialist_enabled",
 	"specialist_orchestrator",
