@@ -292,7 +292,10 @@ class TestStaticStandards(AiTestCase):
 		self.assertTrue(CONTRACT.exists(), f"The contract must be in the test environment: {CONTRACT}")
 		contract = yaml.safe_load(CONTRACT.read_text())
 
-		self.assertEqual([tag["name"] for tag in contract["tags"]], ["mcp", "token", "proposal", "admin"])
+		self.assertEqual(
+			[tag["name"] for tag in contract["tags"]],
+			["mcp", "token", "proposal", "conductor", "admin", "builder"],
+		)
 		self.assertEqual(sorted(contract["components"]["securitySchemes"]), ["agentToken", "humanSession", "mcpOAuth"])
 
 	def test_every_fixed_user_text_of_the_endpoint_is_translatable(self):
