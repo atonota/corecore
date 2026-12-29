@@ -2419,3 +2419,20 @@ The result count must be between 1 and {0}.,Sonuç sayısı 1 ile {0} arasında 
 The search text must be at most {0} characters.,Arama metni en çok {0} karakter olmalıdır.,platform_core.api.articles
 Manifest version {0} is not supported. Supported versions: {1}.,{0} liste sürümü desteklenmiyor. Desteklenen sürümler: {1}.,
 Unsupported manifest version,Desteklenmeyen liste sürümü,
+A module version is required.,Modül sürümü gerekli.,platform_core.sdk
+Invalid module definition.,Geçersiz modül tanımı.,platform_core.sdk
+The field is closed to suggestions.,Alan öneriye kapalı.,platform_core.sdk
+The record has changed.,Kayıt değişti.,platform_core.sdk
+Invalid suggestion.,Geçersiz öneri.,platform_core.sdk
+Invalid text.,Geçersiz metin.,platform_core.sdk
+Invalid record.,Geçersiz kayıt.,platform_core.sdk
+The linked record is not accessible.,İlişkili kayıt erişilebilir değil.,platform_core.sdk
+Invalid cell.,Geçersiz hücre.,platform_core.sdk
+The target row was not found.,Hedef satır bulunamadı.,platform_core.sdk
+Field is closed to option suggestions,Alan seçenek önerisine kapalı,platform_core.sdk
+Field is closed to suggestions,Alan öneriye kapalı,platform_core.sdk
+File is not readable,Dosya okunamıyor,platform_core.sdk
+Field unavailable,Alan kullanılamıyor,platform_core.sdk
+Unsupported component,Desteklenmeyen bileşen,platform_core.sdk
+Invalid field,Geçersiz alan,platform_core.sdk
+Expected a component list,Bileşen listesi bekleniyordu,platform_core.sdk

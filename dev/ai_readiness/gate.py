@@ -50,6 +50,7 @@ from source import (
     tool_declarations,
     walk,
 )
+from sdk_source_language import sdk_source_language_checks
 from translations import translation_checks
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "security"))
@@ -1215,6 +1216,7 @@ def scan(root, commit_base=None, frappe_root=None, coverage=None):
         findings.add(Finding(path, line, "forbidden-name", message))
     checks = naming_checks(root, findings)
     checks["translation_core"] = translation_checks(translation_paths, frappe_package, emit)
+    checks["sdk_source_language"] = sdk_source_language_checks(root, emit)
     checks.update(dependency_checks(app_manifests, frappe_manifest, frappe_package, root, emit))
     checks["shellcheck"] = shellcheck_checks(root, excluded_roots, findings)
     return sorted(findings, key=lambda item: (item.owner is not None, item.owner or "", item)), checks

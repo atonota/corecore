@@ -16,6 +16,28 @@ from platform_core.sdk.person_name import PersonName as PersonName
 # Raise the major number when a module written for the old SDK can break.
 SDK_VERSION = "1.0.0"
 
+# CC-P418: message sources are en-GB. Turkish and other languages live in `translations/*.csv`
+# under this context. `dev/ai_readiness/sdk_source_language.py` rejects Turkish message sources.
+TRANSLATION_CONTEXT = "platform_core.sdk"
+
+
+def sdk_message(source: str) -> str:
+	"""Translate an SDK message into the language of the current site user.
+
+	Outside a Frappe site, for example in plain unit tests, the en-GB source comes back unchanged.
+	"""
+	try:
+		import frappe
+	except ImportError:
+		return source
+	if not getattr(getattr(frappe, "local", None), "site", None):
+		return source
+	try:
+		return frappe._(source, context=TRANSLATION_CONTEXT)
+	except Exception:
+		# A broken translation cache must not hide the SDK error itself. Show the en-GB source.
+		return source
+
 @dataclass(frozen=True, slots=True)
 class Extension:
 	app: str
@@ -120,7 +142,7 @@ class Registry:
 		if entry.app not in self._allowed:
 			raise PermissionError(entry.app)
 		if not isinstance(entry.version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", entry.version):
-			raise ValueError("Modül sürümü gerekli")
+			raise ValueError(sdk_message("A module version is required."))
 		if not all(isinstance(key, str) and _NAME.fullmatch(key) for key in (entry.app, entry.name, *entry.actions)):
 			raise ValueError(entry.name)
 		if not isinstance(entry.module_class, str) or (
@@ -169,7 +191,7 @@ class Registry:
 		for app in sorted(registry._allowed):
 			for module_hook in frappe.get_hooks("sdk_modules", app_name=app) or []:
 				if not isinstance(module_hook, dict) or not isinstance(module_hook.get("actions"), (list, tuple)):
-					raise ValueError("Geçersiz modül tanımı")
+					raise ValueError(sdk_message("Invalid module definition."))
 				registry.register(Extension(app, module_hook["name"], tuple(module_hook["actions"]),
 					module_hook.get("version", ""), module_hook.get("module_class", "")))
 		return registry
@@ -323,7 +345,7 @@ def _is_suggestable_field(doc, fieldname: str, allowed_types: frozenset[str]) ->
 
 def _check_text_field(doc, fieldname: str) -> None:
 	if not _is_suggestable_field(doc, fieldname, TEXT_SUGGEST_TYPES):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 
 
 def preview(doc, reply: dict, expected_version: str) -> dict:
@@ -332,9 +354,9 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 	from platform_core.ai.errors import ToolDenied
 
 	if not expected_version or str(doc.modified) != expected_version:
-		raise ValueError("Kayıt değişti")
+		raise ValueError(sdk_message("The record has changed."))
 	if not isinstance(reply, dict):
-		raise ValueError("Geçersiz öneri")
+		raise ValueError(sdk_message("Invalid suggestion."))
 	keys = set(reply)
 	if keys == {"field", "option"}:
 		for node in schema(doc):
@@ -350,7 +372,7 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 					"choices": [dict(choice) for choice in node["choices"]],
 					"version": expected_version,
 				}
-		raise PermissionError("Field is closed to option suggestions")
+		raise PermissionError(sdk_message("Field is closed to option suggestions"))
 	if keys == {"field", "text"}:
 		text = reply["text"]
 		if (
@@ -359,7 +381,7 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 			or len(text) > 32_768
 			or grapheme_length(text) > 4096
 		):
-			raise ValueError("Geçersiz metin")
+			raise ValueError(sdk_message("Invalid text."))
 		fieldname = reply["field"]
 		_check_text_field(doc, fieldname)
 		return {
@@ -371,19 +393,19 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 	if keys == {"field", "record"}:
 		record_id = reply["record"]
 		if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
-			raise ValueError("Geçersiz kayıt")
+			raise ValueError(sdk_message("Invalid record."))
 		fieldname = reply["field"]
 		if not _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
-			raise PermissionError("Alan öneriye kapalı")
+			raise PermissionError(sdk_message("The field is closed to suggestions."))
 		try:
 			target_doctype, candidates = fields.reference_suggestion_service().accessible_candidates(
 				doc, fieldname
 			)
 		except ToolDenied as denial:
-			raise PermissionError("Alan öneriye kapalı") from denial
+			raise PermissionError(sdk_message("The field is closed to suggestions.")) from denial
 		allowed_ids = {candidate.record_id for candidate in candidates}
 		if not target_doctype or record_id not in allowed_ids:
-			raise PermissionError("İlişkili kayıt erişilebilir değil")
+			raise PermissionError(sdk_message("The linked record is not accessible."))
 		return {
 			"type": "reference-preview",
 			"field": fieldname,
@@ -393,7 +415,7 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		}
 	if keys == {"table", "row", "field", "record"}:
 		return _preview_cell_reference(doc, reply, expected_version)
-	raise ValueError("Geçersiz öneri")
+	raise ValueError(sdk_message("Invalid suggestion."))
 
 
 class FieldSuggestions:
@@ -436,9 +458,9 @@ def _cell_address(doc, table: str, row: str, fieldname: str):
 	from platform_core.ai import fields
 
 	if not all(isinstance(part, str) and part.strip() and len(part) <= 140 for part in (table, row, fieldname)):
-		raise ValueError("Geçersiz hücre")
+		raise ValueError(sdk_message("Invalid cell."))
 	if not _is_suggestable_cell(doc, table, fieldname):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 	return fields.CellAddress(table=table, row=row, field=fieldname)
 
 
@@ -455,8 +477,8 @@ def _is_suggestable_cell(doc, table: str, fieldname: str) -> bool:
 
 def _cell_denial(denial) -> Exception:
 	if getattr(denial, "code", None) == "not_found":
-		return LookupError("Hedef satır bulunamadı")
-	return PermissionError("Alan öneriye kapalı")
+		return LookupError(sdk_message("The target row was not found."))
+	return PermissionError(sdk_message("The field is closed to suggestions."))
 
 
 def _preview_cell_reference(doc, reply: dict, expected_version: str) -> dict:
@@ -465,7 +487,7 @@ def _preview_cell_reference(doc, reply: dict, expected_version: str) -> dict:
 
 	record_id = reply["record"]
 	if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
-		raise ValueError("Geçersiz kayıt")
+		raise ValueError(sdk_message("Invalid record."))
 	try:
 		cell = _cell_address(doc, reply["table"], reply["row"], reply["field"])
 		target_doctype, candidates, row = fields.reference_suggestion_service().accessible_cell_candidates(
@@ -474,7 +496,7 @@ def _preview_cell_reference(doc, reply: dict, expected_version: str) -> dict:
 	except ToolDenied as denial:
 		raise _cell_denial(denial) from denial
 	if not target_doctype or record_id not in {candidate.record_id for candidate in candidates}:
-		raise PermissionError("İlişkili kayıt erişilebilir değil")
+		raise PermissionError(sdk_message("The linked record is not accessible."))
 	return {
 		"type": "cell-reference-preview",
 		"table": cell.table,
@@ -521,7 +543,7 @@ def suggest_cell_reference(doc, table: str, row: str, fieldname: str, *, selecto
 				"candidates": list(suggestion.candidates),
 			}
 		if not _is_suggestable_cell(doc, table, fieldname):
-			raise PermissionError("Alan öneriye kapalı")
+			raise PermissionError(sdk_message("The field is closed to suggestions."))
 		target_doctype, candidates, current_row = service.accessible_cell_candidates(doc, cell)
 	except ToolDenied as denial:
 		raise _cell_denial(denial) from denial
@@ -540,14 +562,14 @@ def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
 	from platform_core.ai.errors import ToolDenied
 
 	if not _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 	service = fields.reference_suggestion_service(selector)
 	version = str(getattr(doc, "modified", "") or "")
 	if service.selector is not None:
 		try:
 			suggestion = service.suggest(doc, fieldname)
 		except ToolDenied as denial:
-			raise PermissionError("Alan öneriye kapalı") from denial
+			raise PermissionError(sdk_message("The field is closed to suggestions.")) from denial
 		if suggestion is not None and _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
 			return {
 				"type": "reference-suggestion",
@@ -559,11 +581,11 @@ def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
 				"version": version,
 			}
 	if not _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 	try:
 		target_doctype, candidates = service.accessible_candidates(doc, fieldname)
 	except ToolDenied as denial:
-		raise PermissionError("Alan öneriye kapalı") from denial
+		raise PermissionError(sdk_message("The field is closed to suggestions.")) from denial
 	return {
 		"type": "reference-suggestion",
 		"field": fieldname,
@@ -597,7 +619,7 @@ def complete(doc, fieldname: str, text: str, cursor: int, completer=None) -> dic
 
 	empty = {"type": "text-completion", "field": fieldname, "suggestions": []}
 	if not isinstance(fieldname, str) or not _suggestable(doc, fieldname):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 	field = fields.get_meta(doc.doctype).get_field(fieldname)
 	completer = completer if completer is not None else fields.site_completer()
 	if field is None or completer is None:
@@ -657,11 +679,11 @@ def suggest_from_file(
 
 	empty = {"type": "file-suggestion", "field": fieldname, "suggestions": []}
 	if not isinstance(fieldname, str) or not _file_suggestable(doc, fieldname):
-		raise PermissionError("Field is closed to suggestions")
+		raise PermissionError(sdk_message("Field is closed to suggestions"))
 	try:
 		attachment = fields.readable_attachment(file_name)
 	except ToolDenied:
-		raise PermissionError("File is not readable") from None
+		raise PermissionError(sdk_message("File is not readable")) from None
 	extractor = extractor if extractor is not None else site_file_extractor()
 	if extractor is None:
 		return empty
@@ -710,7 +732,7 @@ def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> d
 	from platform_core.ai.errors import ToolDenied
 
 	if not _is_extractable_field(doc, fieldname):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 	service = (
 		fields.field_extraction_service()
 		if extractor is None
@@ -721,9 +743,9 @@ def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> d
 	except ToolDenied as denial:
 		if denial.code in ("invalid_arguments", "unexpected_tool_call", "protocol_error"):
 			raise ValueError(str(denial)) from denial
-		raise PermissionError("Alan öneriye kapalı") from denial
+		raise PermissionError(sdk_message("The field is closed to suggestions.")) from denial
 	if not _is_extractable_field(doc, fieldname):
-		raise PermissionError("Alan öneriye kapalı")
+		raise PermissionError(sdk_message("The field is closed to suggestions."))
 	return outcome.to_dict()
 
 

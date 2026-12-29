@@ -704,6 +704,7 @@ class GateTests(unittest.TestCase):
                     "naming_mode": "advisory",
                     "naming_mode_source": "default",
                     "translation_core": "not_run",
+                    "sdk_source_language": "pass",
                     "dependency_core": "not_run",
                     "dependency_apps": "pass",
                     "shellcheck": "not_run",
