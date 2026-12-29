@@ -178,6 +178,14 @@ jobs:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
+      - name: Prepare the disposable guest for the compose and edge tests
+        if: runner.environment == 'self-hosted'
+        run: |
+          sudo apt-get -q -o Acquire::Retries=2 update
+          sudo apt-get -qy --no-install-recommends install docker.io docker-compose-v2 wget acl
+          sudo systemctl start docker
+          sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          docker compose version
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
