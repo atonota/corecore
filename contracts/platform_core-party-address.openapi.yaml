@@ -11,6 +11,8 @@ info:
     changes the billing address. Each company has its own site, so a party of
     another company is not reachable.
 x-implementation-status: implemented
+security:
+  - frappeSession: []
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -98,6 +100,11 @@ paths:
         '417':
           description: The address is empty, is not valid JSON or holds a field that cannot be set.
 components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
   schemas:
     PreferredAddresses:
       type: object

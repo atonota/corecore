@@ -141,13 +141,16 @@ class FakeSite:
 		"""The `frappe` functions the product code calls, bound to this site."""
 		site = self
 
-		def get_list(doctype, filters, fields, order_by=None):
-			if doctype != "Address":
+		def get_list(doctype, filters, pluck, order_by, limit):
+			if doctype != "Address" or pluck != "name":
 				raise AssertionError(doctype)
-			link_doctype = next(f[3] for f in filters if f[1] == "link_doctype")
-			link_name = next(f[3] for f in filters if f[1] == "link_name")
-			rows = [row for row in site._linked(link_doctype, link_name) if not row.get("disabled")]
-			return [{field: row.get(field) for field in fields} for row in rows]
+			wanted = {condition[-3]: condition[-1] for condition in filters}
+			rows = [
+				row
+				for row in site._linked(wanted.pop("link_doctype"), wanted.pop("link_name"))
+				if all((row.get(field) or 0) == expected for field, expected in wanted.items())
+			]
+			return [row["name"] for row in rows][:limit]
 
 		def get_doc(doctype, name=None):
 			if isinstance(doctype, dict):

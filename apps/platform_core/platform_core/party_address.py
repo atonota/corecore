@@ -54,19 +54,27 @@ def preferred_addresses(link_doctype: str, link_name: str) -> dict[str, str | No
 
 	`frappe.get_list` applies the caller's Address permissions. A disabled Address does not count.
 	"""
-	rows = frappe.get_list(
+	return {
+		"billing": _marked_address(link_doctype, link_name, BILLING_MARK),
+		"shipping": _marked_address(link_doctype, link_name, SHIPPING_MARK),
+	}
+
+
+def _marked_address(link_doctype: str, link_name: str, mark: str) -> str | None:
+	"""The party's Address with this mark. Frappe keeps one per party (address.py:92-101)."""
+	names = frappe.get_list(
 		ADDRESS,
 		filters=[
 			["Dynamic Link", "link_doctype", "=", link_doctype],
 			["Dynamic Link", "link_name", "=", link_name],
 			["disabled", "=", 0],
+			[mark, "=", 1],
 		],
-		fields=["name", BILLING_MARK, SHIPPING_MARK],
+		pluck="name",
 		order_by="creation asc",
+		limit=1,
 	)
-	billing = next((row["name"] for row in rows if row.get(BILLING_MARK)), None)
-	shipping = next((row["name"] for row in rows if row.get(SHIPPING_MARK)), None)
-	return {"billing": billing, "shipping": shipping}
+	return names[0] if names else None
 
 
 def update_shipping_address(link_doctype: str, link_name: str, values: Mapping[str, object]) -> dict:
