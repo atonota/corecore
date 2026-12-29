@@ -22,14 +22,16 @@ LAYER = APP_ROOT / "ai"
 SITE_TEST = LAYER / "tests" / "test_registry.py"
 # Each pattern is forbidden in the layer. The paths next to it are the reviewed exceptions.
 # A path is relative to the layer folder, so a file with the same name elsewhere is not excused.
+# CC-P400: assistant_core_adapter.py reads and switches off the tool settings of Frappe Assistant
+# Core, which are not user records, and reaches that app only through constant dotted paths.
 BYPASS_RULES = {
     r"ignore_permissions": {"store.py"},
-    r"frappe\.get_all\(|frappe\.db\.get_all\(": {"store.py"},
+    r"frappe\.get_all\(|frappe\.db\.get_all\(": {"store.py", "assistant_core_adapter.py"},
     r"frappe\.db\.sql": set(),
     r"frappe\.qb\b": {"agent_token.py", "store.py"},
-    r"frappe\.db\.(get_value|set_value|exists|delete)\(": {"store.py"},
+    r"frappe\.db\.(get_value|set_value|exists|delete)\(": {"store.py", "assistant_core_adapter.py"},
     r"\b(eval|exec)\(|subprocess|os\.system|safe_exec|run_server_script": set(),
-    r"frappe\.get_attr\(": {"registry.py"},
+    r"frappe\.get_attr\(": {"registry.py", "assistant_core_adapter.py"},
 }
 
 def python_files(folder, *, tests):

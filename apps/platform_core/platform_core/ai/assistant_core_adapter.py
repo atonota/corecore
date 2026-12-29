@@ -58,7 +58,9 @@ class SiteAssistantCore:
 	def tool_switches(self) -> dict[str, bool]:
 		switches = dict.fromkeys(self.tool_infos(), True)
 		if frappe.db.table_exists(TOOL_SETTING_DOCTYPE):
-			# FAC names a setting row by its tool name.
+			# FAC names a setting row by its tool name. The gate reads the switches of every tool, so the
+			# check runs with the system's view, not the caller's.
+			# list-limit: one setting row per FAC tool, a fixed catalogue of the installed app.
 			for row in frappe.get_all(TOOL_SETTING_DOCTYPE, fields=["name", "enabled"]):
 				switches[row.name] = bool(row.enabled)
 		return switches
