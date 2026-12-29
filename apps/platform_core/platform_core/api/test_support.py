@@ -8,6 +8,7 @@ import unittest
 from datetime import timedelta
 from uuid import uuid4
 
+from platform_core.tests.test_cc_p233 import open_cc_p233_trial
 from platform_core.tests.test_cc_p234 import open_cc_p234_trial
 from platform_core.tests.test_cc_p315 import open_cc_p315_trial
 from platform_core.tests.test_cc_p385 import CUSTOMER, open_cc_p385_trial
@@ -47,6 +48,22 @@ class TestSupportEndpointAccess(unittest.TestCase):
 			trial.switch_request(user=reader, idempotency_key=None, payload={"ticket": ticket})
 			with self.assertRaises(trial.frappe_runtime.PermissionError):
 				trial.support_api.get_ticket(ticket=ticket)
+
+	def refuse_listing(self, reader: str) -> None:
+		"""A customer opens a ticket, then `reader` lists tickets and gets a permission error."""
+		with open_cc_p233_trial() as trial:
+			body = {"subject": "Fatura sorusu", "description": "Yalniz musteri listeler"}
+			trial.switch_request(user=CUSTOMER, idempotency_key=str(uuid4()), payload=body)
+			trial.support_api.create_ticket(**body)
+			trial.switch_request(user=reader, idempotency_key=None, payload={})
+			with self.assertRaises(trial.frappe_runtime.PermissionError):
+				trial.support_api.list_tickets()
+
+	def test_list_tickets_guest_denied(self):
+		self.refuse_listing("Guest")
+
+	def test_list_tickets_foreign_data_denied(self):
+		self.refuse_listing("outsider@other.example.test")
 
 	def test_get_ticket_guest_denied(self):
 		self.refuse_reading("Guest")
