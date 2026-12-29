@@ -9,10 +9,11 @@ records, which are closed to that operator.
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from platform_core.access import customization, tenant_admin
+from platform_core.access import tenant_admin
 
 HOLDER = "ip.yonetici@example.test"
 ADDRESS = "203.0.113.9"
+LEVEL = {"doc_type": "User", "field_name": "last_ip", "property": "permlevel"}
 
 
 class TestUserLastIp(IntegrationTestCase):
@@ -52,5 +53,22 @@ class TestUserLastIp(IntegrationTestCase):
 	def test_a_system_manager_still_reads_the_address(self):
 		self.assertEqual(self.read(fields=["last_ip"])[0].last_ip, ADDRESS)
 
-	def test_the_tenant_cannot_lower_the_level(self):
-		self.assertIn(("User", "last_ip", "permlevel"), customization.fixture_keys())
+	def test_the_tenant_cannot_lower_or_delete_the_level(self):
+		"""The role right is skipped, so only the guard of the platform refuses the write."""
+		name = frappe.db.get_value("Property Setter", LEVEL)
+		self.assertTrue(name)
+		frappe.set_user(HOLDER)
+		lower = frappe.get_doc(
+			{
+				"doctype": "Property Setter",
+				"doctype_or_field": "DocField",
+				"property_type": "Int",
+				"value": "0",
+				**LEVEL,
+			}
+		)
+		with self.assertRaises(frappe.PermissionError):
+			lower.insert(ignore_permissions=True)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.delete_doc("Property Setter", name, ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Property Setter", name, "value"), "1")
