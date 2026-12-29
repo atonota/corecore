@@ -36,7 +36,7 @@ class FakeCache:
 		self.values[key] = cached_value
 		self.lifetimes[key] = expires_in_sec
 
-	def get_value(self, key):
+	def get_value(self, key, *, use_local_cache=True):
 		return self.values.get(key)
 
 	def delete_value(self, key):

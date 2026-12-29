@@ -35,6 +35,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import frappe
 from frappe import _
 
+from platform_core.session_storage import stored_sid
 from platform_core.shell.request_header import outbound_headers
 
 SUPPORT_SESSION_DOCTYPE = "PLT Support Session"
@@ -534,7 +535,7 @@ def open_session_key(record_name: str) -> str | None:
 		return None
 	# Every close path deletes the session row, also one that leaves the cache keys until they expire.
 	# `Sessions` has no `name` column, so `frappe.db.exists` never finds a row there.
-	if not frappe.db.get_value("Sessions", {"sid": sid}, "user", order_by=None):
+	if not frappe.db.get_value("Sessions", {"sid": stored_sid(sid)}, "user", order_by=None):
 		return None
 	binding = frappe.cache.get_value(CACHE_PREFIX + sid)
 	if binding is None:
