@@ -120,6 +120,10 @@ EXPECTED = {
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
     "platform_core.api.notification_deliveries.list_notification_deliveries": PANEL,
+    # CC-P361: the company administrator allows the support operator's access audit report.
+    "platform_core.api.support_consent.allow_operator_audit_report": PANEL,
+    "platform_core.api.support_consent.list_operator_audit_report_approvals": PANEL,
+    "platform_core.api.support_consent.revoke_operator_audit_report": PANEL,
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
@@ -394,9 +398,12 @@ EXPECTED = {
     # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
     "platform_core.api.support.create_ticket": PANEL,
     "platform_core.api.support.get_ticket": PANEL,
+    "platform_core.api.support.list_tickets": PANEL,
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,
+    # CC-P386: a System Manager or Helpdesk Agent Manager starts the SLA escalation check in Desk.
+    "platform_core.api.support.escalate_overdue_tickets": ADMIN,
     # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
     "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,
