@@ -143,14 +143,14 @@ def _invitation_refusal(reason: object) -> Exception | None:
 	if reason == "invitation_sender_limit":
 		return IdentityConsoleSenderLimit(
 			_(
-				"You have sent too many invitation e-mails today. Try again in 24 hours.",
+				"You have reached the limit of invitation e-mails for 24 hours. Try again in 24 hours.",
 				context="platform_core.identity",
 			)
 		)
 	if reason == "invitation_person_limit":
 		return IdentityConsolePersonLimit(
 			_(
-				"This person has got too many invitation e-mails today. Try again in 24 hours.",
+				"Too many invitation e-mails were prepared for this person in the last 24 hours. Try again in 24 hours.",
 				context="platform_core.identity",
 			)
 		)
