@@ -1,6 +1,10 @@
 """AU-19 (Keycloak-only sign-in) and A-7 (portal pages closed) tests."""
 
+from unittest.mock import patch
+
 import frappe
+from frappe.auth import LoginManager
+from frappe.database import get_db
 from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import login_policy, provider_setup
@@ -40,6 +44,35 @@ class TestKeycloakOnly(FrappeAPITestCase):
 
 	def test_password_login_works_while_gate_is_off(self):
 		response = self.password_login()
+		self.assertEqual(response.status_code, 200, response.data[:200])
+
+	def test_password_login_survives_a_parallel_sign_in_of_the_same_user(self):
+		"""Another sign-in writes the user row after this one has read it. MariaDB 11.8 refuses the
+		later write of the older transaction with error 1020, and the sign-in answered with a 500."""
+		authenticate = LoginManager.authenticate
+		parallel_sign_ins = 0
+
+		def authenticate_then_parallel_sign_in(manager, *args, **kwargs):
+			nonlocal parallel_sign_ins
+			authenticate(manager, *args, **kwargs)
+			other = get_db(
+				socket=frappe.conf.db_socket,
+				host=frappe.conf.db_host,
+				port=frappe.conf.db_port,
+				user=frappe.conf.db_user or frappe.conf.db_name,
+				password=frappe.conf.db_password,
+				cur_db_name=frappe.conf.db_name,
+			)
+			try:
+				other.sql("update `tabUser` set last_active = now(6) where name = %s", self.admin_user)
+				other.commit()
+			finally:
+				other.close()
+			parallel_sign_ins += 1
+
+		with patch.object(LoginManager, "authenticate", authenticate_then_parallel_sign_in):
+			response = self.password_login()
+		self.assertEqual(parallel_sign_ins, 1)
 		self.assertEqual(response.status_code, 200, response.data[:200])
 
 	def test_rejected_password_login_creates_no_session(self):

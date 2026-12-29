@@ -32,6 +32,21 @@ def before_login(login_manager=None) -> None:
 			),
 			frappe.AuthenticationError,
 		)
+	frappe.flags.identity_password_sign_in = True
+
+
+def on_login(login_manager) -> None:
+	"""Let parallel password sign-ins of one user take turns, up to the commit that opens the session.
+
+	Frappe writes the sign-in time to the user row. When another sign-in of the same user changed that
+	row after this transaction read it, MariaDB 11.8 rolls the whole transaction back (error 1020) and
+	the request ends with a 500 (frappe/frappe#46566). A new transaction whose first read takes the row
+	lock always sees the latest row. The central sign-in already does this under its identity lock,
+	which a commit here would release, so this hook acts on password sign-in only.
+	"""
+	if frappe.flags.pop("identity_password_sign_in", None):
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		frappe.db.get_value("User", login_manager.user, "name", for_update=True)
 
 
 def before_request() -> None:
