@@ -2257,6 +2257,15 @@
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.translation_review_api.critical_review_report",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P429. Only a System Manager reads the counts of critical draft translations that wait for human review (contracts/platform_core-translation-review.openapi.yaml)."
+    },
+    {
       "route": "/api/method/platform_core.closed_language.retire_language",
       "methods": [
         "POST"
