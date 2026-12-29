@@ -25,6 +25,7 @@ def _load():
 		sys.modules["platform_core.access.audit_records"] = base.access.audit_records
 		sys.modules["platform_core.access"].audit_records = base.access.audit_records
 		sys.modules["platform_core.identity"].support_access = base.support_access
+		sys.modules["platform_core.identity"].api = base.identity_api
 		sys.modules.pop("platform_core.api.support_consent", None)
 		return importlib.import_module("platform_core.api.support_consent")
 
@@ -32,7 +33,9 @@ def _load():
 consent = _load()
 
 
-class ReportConsentTest(base.OperatorTest):
+class ConsentSiteTest(base.OperatorTest):
+	"""One trial site with its administrator, its members and its recorded decisions."""
+
 	def make_site(self, name: str, user: str = base.APPROVER) -> base.OperatorSite:
 		site = super().make_site(name, user)
 		patcher = patch.object(consent, "frappe", site.frappe)
@@ -45,6 +48,12 @@ class ReportConsentTest(base.OperatorTest):
 			and "Tenant Admin" in site.frappe.get_roles()
 			and ptype not in site.withdrawn
 		)
+		site.decisions = []
+		patcher = patch.object(consent.audit_history, "append_audit_event", site.decisions.append)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		site.frappe.session.data = {}
+		site.frappe.get_request_header = lambda _name: None
 		members = {base.APPROVER: "Tenant Admin", base.MEMBER: "Employee"}
 		patcher = patch.object(
 			base.identity_api.site_membership, "active_membership", lambda user, _organization: members.get(user)
@@ -66,6 +75,8 @@ class ReportConsentTest(base.OperatorTest):
 			action(*args, **kwargs)
 		self.assertEqual(getattr(raised.exception, "http_status_code", None), status)
 
+
+class ReportConsentTest(ConsentSiteTest):
 	def test_the_operator_reads_only_after_the_administrator_allows_it(self):
 		site = self.make_site("cc-p361-c.localhost")
 		self.assert_status(403, self.read_as, site, base.OPERATOR)
@@ -90,6 +101,94 @@ class ReportConsentTest(base.OperatorTest):
 			base.identity_api.support_approval_id(doctype="Access Audit Report", record_name="other")
 		)
 
+	def test_an_operator_acting_as_the_administrator_cannot_decide(self):
+		site = self.make_site("cc-p361-k.localhost")
+		consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=2)
+		cases = {
+			"impersonation": {"data": {"impersonated_by": base.OPERATOR}, "header": None},
+			"token": {"data": {}, "header": "token abc:def"},
+		}
+		for label, session in cases.items():
+			site.frappe.session.data = session["data"]
+			site.frappe.get_request_header = lambda _name, header=session["header"]: header
+			with self.subTest(session=label):
+				self.assert_status(403, consent.allow_operator_audit_report, reason="KVKK", hours=24)
+				self.assert_status(403, consent.revoke_operator_audit_report)
+				self.assert_status(403, consent.list_operator_audit_report_approvals)
+		self.assertEqual(len(site.decisions), 1)
+
+	def test_a_new_approval_replaces_the_earlier_one(self):
+		site = self.make_site("cc-p361-l.localhost")
+		first = consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=24)
+		second = consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=1)
+		active = consent.list_operator_audit_report_approvals()
+		self.assertEqual([row["approval_id"] for row in active], [second["approval_id"]])
+
+		consent.revoke_operator_audit_report()
+
+		self.assert_status(403, self.read_as, site, base.OPERATOR)
+		self.assertEqual(
+			[(event.subject, event.reference_name) for event in site.decisions],
+			[
+				("Support access report approval given", first["approval_id"]),
+				("Support access report approval revoked", first["approval_id"]),
+				("Support access report approval given", second["approval_id"]),
+				("Support access report approval revoked", second["approval_id"]),
+			],
+		)
+		self.assertIn("KVKK incelemesi", site.decisions[0].content)
+
+	def test_a_decision_that_was_not_stored_is_not_reported_as_done(self):
+		site = self.make_site("cc-p361-m.localhost")
+		stored, store_value = site.cache.values, site.cache.set_value
+		site.cache.set_value = lambda *_args, **_kwargs: None
+		self.assert_status(403, consent.allow_operator_audit_report, reason="KVKK", hours=1)
+		self.assertEqual(stored, {})
+
+		site.cache.set_value = store_value
+		given = consent.allow_operator_audit_report(reason="KVKK", hours=1)
+		site.cache.set_value = lambda *_args, **_kwargs: None
+		self.assert_status(503, consent.revoke_operator_audit_report)
+		site.cache.set_value = store_value
+		self.assertEqual(consent.list_operator_audit_report_approvals()[0]["approval_id"], given["approval_id"])
+
+	def test_no_approval_works_without_its_audit_row(self):
+		site = self.make_site("cc-p361-n.localhost")
+
+		def refuse(_event):
+			raise RuntimeError("audit history refused")
+
+		with patch.object(consent.audit_history, "append_audit_event", refuse), self.assertRaises(RuntimeError):
+			consent.allow_operator_audit_report(reason="KVKK", hours=1)
+		self.assert_status(403, self.read_as, site, base.OPERATOR)
+
+	def test_an_approval_stays_visible_when_the_support_user_setting_becomes_a_list(self):
+		site = self.make_site("cc-p361-o.localhost")
+		consent.allow_operator_audit_report(reason="KVKK", hours=1)
+		site.frappe.conf["support_session_user"] = [base.OPERATOR, "cc-p361.ikinci@example.test"]
+		self.assertEqual(len(consent.list_operator_audit_report_approvals()), 1)
+		self.assert_status(403, consent.allow_operator_audit_report, reason="KVKK", hours=1)
+		consent.revoke_operator_audit_report()
+		self.assert_status(403, self.read_as, site, base.OPERATOR)
+
+	def test_the_session_guard_follows_the_administrators_decision(self):
+		"""The guard of the support session asks for the same approval as the report."""
+		site = self.make_site("cc-p361-p.localhost")
+		scope = {"doctype": "Access Audit Report", "record_name": "kvkk", "user": base.OPERATOR}
+
+		def allowed() -> bool:
+			return base.identity_api.support_access_service().allows_record(**scope)
+
+		site.frappe.session.user = "Guest"
+		self.assertFalse(allowed())
+		site.frappe.session.user = base.APPROVER
+		consent.allow_operator_audit_report(reason="KVKK", hours=1)
+		site.frappe.session.user = "Guest"
+		self.assertTrue(allowed())
+		site.frappe.session.user = base.APPROVER
+		consent.revoke_operator_audit_report()
+		self.assertFalse(allowed())
+
 	def test_the_administrator_takes_the_approval_back(self):
 		site = self.make_site("cc-p361-d.localhost")
 		given = consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=2)
@@ -97,9 +196,13 @@ class ReportConsentTest(base.OperatorTest):
 			[row["approval_id"] for row in consent.list_operator_audit_report_approvals()], [given["approval_id"]]
 		)
 
-		taken = consent.revoke_operator_audit_report(approval_id=given["approval_id"])
+		(taken,) = consent.revoke_operator_audit_report()
 
-		self.assertEqual((taken["status"], taken["revoked_by"]), ("Revoked", base.APPROVER))
+		self.assertEqual(
+			(taken["approval_id"], taken["status"], taken["revoked_by"]),
+			(given["approval_id"], "Revoked", base.APPROVER),
+		)
+		self.assertEqual(consent.revoke_operator_audit_report(), [])
 		self.assertEqual(consent.list_operator_audit_report_approvals(), [])
 		self.assert_status(403, self.read_as, site, base.OPERATOR)
 
@@ -111,7 +214,7 @@ class ReportConsentTest(base.OperatorTest):
 
 	def test_only_a_tenant_administrator_of_this_company_decides(self):
 		site = self.make_site("cc-p361-f.localhost")
-		given = consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=2)
+		consent.allow_operator_audit_report(reason="KVKK incelemesi", hours=2)
 		# A “Tenant Admin” role without an active membership of this company is not enough.
 		site.roles["cc-p361.yabanci@example.test"] = ["Tenant Admin"]
 		for user in (base.MEMBER, base.OPERATOR, "Guest", "Administrator", "cc-p361.yabanci@example.test"):
@@ -119,7 +222,7 @@ class ReportConsentTest(base.OperatorTest):
 			with self.subTest(user=user):
 				self.assert_status(403, consent.allow_operator_audit_report, reason="x", hours=1)
 				self.assert_status(403, consent.list_operator_audit_report_approvals)
-				self.assert_status(403, consent.revoke_operator_audit_report, approval_id=given["approval_id"])
+				self.assert_status(403, consent.revoke_operator_audit_report)
 		site.frappe.session.user = base.APPROVER
 		self.assertEqual(len(consent.list_operator_audit_report_approvals()), 1)
 
@@ -129,11 +232,13 @@ class ReportConsentTest(base.OperatorTest):
 		self.assert_status(403, consent.allow_operator_audit_report, reason="KVKK", hours=1)
 		self.assertEqual(consent.list_operator_audit_report_approvals(), [])
 
-	def test_the_endpoint_takes_back_only_approvals_of_the_report(self):
+	def test_the_endpoint_leaves_approvals_of_other_records_alone(self):
 		site = self.make_site("cc-p361-g.localhost")
 		other = site.approve([("ToDo", "TODO-0001")])
-		self.assert_status(403, consent.revoke_operator_audit_report, approval_id=other.approval_id)
 		self.assertEqual(consent.list_operator_audit_report_approvals(), [])
+		self.assertEqual(consent.revoke_operator_audit_report(), [])
+		store = base.support_access.FrappeApprovalStore(site.cache)
+		self.assertEqual(store.get(other.approval_id).status, "Active")
 
 	def test_a_wrong_reason_or_time_gets_400_and_gives_nothing(self):
 		site = self.make_site("cc-p361-h.localhost")

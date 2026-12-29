@@ -12,7 +12,7 @@ consent = harness.consent
 FOREIGN_SITE = "cc-p361-foreign.localhost"
 
 
-class TestSupportConsentEndpointAccess(harness.ReportConsentTest):
+class TestSupportConsentEndpointAccess(harness.ConsentSiteTest):
 	"""Verify guest denial and that another site's approval is neither shown, used nor changed."""
 
 	def guest_site(self) -> None:
@@ -45,11 +45,11 @@ class TestSupportConsentEndpointAccess(harness.ReportConsentTest):
 
 	def test_revoke_operator_audit_report_guest_denied(self):
 		self.guest_site()
-		self.assert_status(403, consent.revoke_operator_audit_report, approval_id="SUP-0000")
+		self.assert_status(403, consent.revoke_operator_audit_report)
 
 	def test_revoke_operator_audit_report_foreign_data_denied(self):
 		site, foreign = self.foreign_approval()
-		self.assert_status(403, consent.revoke_operator_audit_report, approval_id=foreign.approval_id)
+		self.assertEqual(consent.revoke_operator_audit_report(), [])
 		store = site_harness.support_access.FrappeApprovalStore(site.cache)
 		self.assertEqual(store.get(foreign.approval_id).status, "Active")
 

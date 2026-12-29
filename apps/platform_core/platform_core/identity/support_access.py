@@ -380,6 +380,8 @@ class ApprovalStore(Protocol):
 
 	def get(self, approval_id: str) -> SupportApproval | None: ...
 
+	def read_back(self, approval_id: str) -> SupportApproval | None: ...
+
 	def list_for_operator(self, organization: str, operator: str) -> Sequence[SupportApproval]: ...
 
 
@@ -418,6 +420,9 @@ class InMemoryApprovalStore:
 
 	def get(self, approval_id: str) -> SupportApproval | None:
 		return self._by_id.get(approval_id)
+
+	def read_back(self, approval_id: str) -> SupportApproval | None:
+		return self.get(approval_id)
 
 	def list_for_operator(self, organization: str, operator: str) -> tuple[SupportApproval, ...]:
 		ids = self._by_operator.get((organization, operator), ())
@@ -467,6 +472,11 @@ class FrappeApprovalStore:
 		if not callable(get_entry):
 			return None
 		return SupportApproval.from_dict(get_entry(self._record_key(approval_id.strip())))
+
+	def read_back(self, approval_id: str) -> SupportApproval | None:
+		"""Read the stored approval from the server. The cache client hides a failed write."""
+		get_entry = self._cache.get_value  # type: ignore[attr-defined]
+		return SupportApproval.from_dict(get_entry(self._record_key(approval_id), use_local_cache=False))
 
 	def list_for_operator(self, organization: str, operator: str) -> tuple[SupportApproval, ...]:
 		get_entry = getattr(self._cache, "get_value", None)
@@ -735,6 +745,12 @@ class SupportAccessService:
 		if not self._context.can_approve(approver, self._require_organization()):
 			raise SupportAccessDeniedError("approver_not_authorized")
 		return approver
+
+	def require_stored(self, approval: SupportApproval) -> SupportApproval:
+		"""Return `approval` when the store really holds it. Otherwise `SupportAccessDeniedError`."""
+		if self._store.read_back(approval.approval_id) != approval:
+			raise SupportAccessDeniedError("not_stored")
+		return approval
 
 	def active_approvals(self, *, operator: str, target: object) -> tuple[SupportApproval, ...]:
 		"""The active approvals of this institution and site that open `target` for `operator`."""

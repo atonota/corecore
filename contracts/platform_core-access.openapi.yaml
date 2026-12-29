@@ -968,8 +968,7 @@ paths:
         Only the support operator of the site calls it. The operator needs an active support
         approval of this tenant site. The approval names the record scope
         `{doctype: "Access Audit Report", record_name: "kvkk"}`. A tenant administrator gives
-        the approval with `platform_core.api.support_consent.allow_operator_audit_report`.
-        In a support session the records of the support consent must name the same report. An approval of another site,
+        the approval with `platform_core.api.support_consent.allow_operator_audit_report`. An approval of another site,
         of another operator, an expired or revoked approval, or an approval of other records
         does not open the report. Every other caller gets 403, before the query is checked.
 
@@ -1061,11 +1060,13 @@ paths:
         Only a “Tenant Admin” with an active membership of this site's company calls it. The role check
         comes before the input check. The approval names one support operator (`support_session_user`),
         this site and the scope `{doctype: "Access Audit Report", record_name: "kvkk"}`. It opens no
-        other record and gives no role.
+        other record and gives no role. A new approval replaces the earlier one.
 
-        The operator reads the report in a support session with the scope `view`. The records of the
-        support consent (`support_session_records`) must name the same report. Without that entry the
-        session does not reach the report, also when this approval is active.
+        The caller must be signed in personally. A support operator who acts as the administrator and a
+        request with an `Authorization` header are refused. Each decision is one row of the append-only
+        audit history (“Activity Log”).
+
+        The operator reads the report in a support session with the scope `view`. No site setting is needed.
       security:
         - frappeSession: []
       requestBody:
@@ -1094,7 +1095,9 @@ paths:
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
-          description: The caller is not an administrator of this company, or the site has no usable support operator.
+          description: The caller is not an administrator of this company who signed in personally, or the site has no single usable support operator.
+        "503":
+          description: The approval could not be stored. The report stays closed.
 
   /platform_core.api.support_consent.list_operator_audit_report_approvals:
     get:
@@ -1123,36 +1126,28 @@ paths:
     post:
       tags: [audit-records]
       operationId: revokeOperatorAuditReport
-      summary: Takes an active approval for the access audit report back (CC-P361).
+      summary: Takes every active approval for the access audit report back (CC-P361).
       description: |
-        Only a “Tenant Admin” with an active membership of this site's company calls it. The next read of
-        the operator is refused. An approval for other records is refused here with 403.
+        The same callers as `allow_operator_audit_report`. The next read of the operator is refused.
+        Approvals for other records stay as they are.
       security:
         - frappeSession: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [approval_id]
-              properties:
-                approval_id: {type: string, maxLength: 140, description: The approval to take back.}
       responses:
         "200":
-          description: The revoked approval.
+          description: The revoked approvals. The list is empty when none was active.
           content:
             application/json:
               schema:
                 type: object
                 required: [message]
                 properties:
-                  message: {$ref: "#/components/schemas/OperatorReportApproval"}
+                  message: {type: array, items: {$ref: "#/components/schemas/OperatorReportApproval"}}
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
-          description: The caller is not an administrator of this company, or no such active approval exists.
+          description: The caller is not an administrator of this company who signed in personally.
+        "503":
+          description: The change could not be stored. The approval may still be active, so try again.
 
   /platform_core.api.access.set_role_permission:
     post:
