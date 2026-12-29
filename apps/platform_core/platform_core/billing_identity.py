@@ -34,6 +34,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from platform_core.private_countries import is_private_country, refuse_private_country
 from platform_core.sdk.genui import ComponentCatalog
 
 CONTRACT_NAME = "billing_identity.schema.json"
@@ -235,6 +236,11 @@ def _contract() -> dict[str, Any]:
 	return json.loads(contract_file().read_text(encoding="utf-8"))
 
 
+def eu_countries() -> frozenset[str]:
+	"""The EU member states of the contract: the countries of its EU VAT rules."""
+	return frozenset(_contract()["x-tax-id-rules"]["EU"]["patterns"])
+
+
 def _eu_vies_codes() -> set[str]:
 	eu = _contract()["x-tax-id-rules"]["EU"]
 	return {eu["vies_codes"].get(country, country) for country in eu["patterns"]}
@@ -409,6 +415,10 @@ class BillingAddressValidator:
 		if not isinstance(country, str) or not COUNTRY_CODE.fullmatch(country):
 			errors.append(_error("billing_address.billing_country", "invalid"))
 			return errors
+		if is_private_country(country):
+			# An invoice leaves the system, so a private code cannot be its country (D-20).
+			errors.append(_error("billing_address.billing_country", "invalid"))
+			return errors
 
 		spec = self._format_repository.resolve(country)
 		missing_fields: set[str] = set()
@@ -422,7 +432,7 @@ class BillingAddressValidator:
 			if not isinstance(raw_postal, str) or CONTROL_CHARACTER.search(raw_postal):
 				errors.append(_error("billing_address.postal_code", "invalid"))
 			else:
-				postal_text = raw_postal.strip()
+				postal_text = raw_postal.strip().upper()
 				if postal_text and not spec.matches_postal_code(postal_text):
 					errors.append(_error("billing_address.postal_code", "invalid"))
 
@@ -452,7 +462,7 @@ class BillingAddressValidator:
 			frappe.local.response["billing_errors"] = errors
 			frappe.throw(errors[0]["message"], BillingIdentityError)
 		if isinstance(address.get("postal_code"), str):
-			cleaned_postal = address["postal_code"].strip()
+			cleaned_postal = address["postal_code"].strip().upper()
 			address["postal_code"] = cleaned_postal or None
 		return {**billing, "party": party, "billing_address": address}
 
@@ -475,7 +485,11 @@ class AddressFormatReadService:
 		self._component_catalog = ComponentCatalog() if component_catalog is None else component_catalog
 
 	def read_format(self, billing_country: object) -> dict[str, Any]:
-		if not isinstance(billing_country, str) or not COUNTRY_CODE.fullmatch(billing_country):
+		if (
+			not isinstance(billing_country, str)
+			or not COUNTRY_CODE.fullmatch(billing_country)
+			or is_private_country(billing_country)
+		):
 			errors = [_error("billing_address.billing_country", "invalid")]
 			frappe.local.response["billing_errors"] = errors
 			frappe.throw(errors[0]["message"], BillingIdentityError)
@@ -513,6 +527,7 @@ def check_tax_id(country: str, tax_id: str, checker: TaxIdChecker | None) -> dic
 	A silent or missing service gives `unavailable`, never `invalid`. When no checker is given,
 	the checker of the rule is used, for example the VIES checker for an EU country.
 	"""
+	refuse_private_country(country)
 	rule = tax_id_rules().rule_for(country)
 	if rule is not None and not rule.is_well_formed(tax_id):
 		return {"result": "invalid", "checked_at": now_datetime().isoformat(), "billing_country": country}
@@ -524,7 +539,7 @@ def check_tax_id(country: str, tax_id: str, checker: TaxIdChecker | None) -> dic
 			tax_id_result = "valid" if checker(country, tax_id) else "invalid"
 		except Exception:
 			# Timeout, network error or a service error: the number is not known to be wrong.
-			frappe.log_error(title="Tax number service did not answer")
+			frappe.log_error(title=_("Tax number service did not answer", context=CONTEXT))
 			tax_id_result = "unavailable"
 	return {"result": tax_id_result, "checked_at": now_datetime().isoformat(), "billing_country": country}
 

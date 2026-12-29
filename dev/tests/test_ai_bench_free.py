@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""G-90, G-18, G-35, G-127, G-92, CC-P355: run bench-free tests of platform_core in CI.
+"""G-90, G-18, G-35, G-127, G-92, CC-P355, CC-P364, CC-P365, CC-P367, CC-P368: bench-free CI tests.
 
 The files are the privacy, model gateway, plan quota, support session and subscription tests.
 CC-P355 adds the check of the machine translation drafts.
@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 BENCH_FREE_TESTS = (
+    "identity/tests/test_support_link.py",
     "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",
     "model_gateway/tests/test_metadata.py",
@@ -22,6 +23,17 @@ BENCH_FREE_TESTS = (
     "model_gateway/tests/test_trace_storage.py",
     "test_subscription.py",
     "tests/test_cc_p355.py",
+    "tests/test_cc_p363.py",
+    "tests/test_cc_p364.py",
+    "tests/test_cc_p365.py",
+    "tests/test_cc_p366.py",
+    "tests/test_cc_p367.py",
+    "tests/test_cc_p368.py",
+    "tests/test_cc_p369.py",
+    "tests/test_cc_p402.py",
+    "tests/test_cc_p410.py",
+    "tests/test_public_01.py",
+    "tests/test_public_06.py",
 )
 
 if str(APP) not in sys.path:

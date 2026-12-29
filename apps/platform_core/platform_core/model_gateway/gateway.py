@@ -5,6 +5,7 @@ import secrets
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
+from pathlib import Path
 from time import monotonic, time
 from types import SimpleNamespace
 from uuid import UUID
@@ -320,6 +321,7 @@ def _attempt(candidate, target, request, timeout, deadline, log, provider_class=
 			deadline=deadline,
 			before_post=owns_reservation,
 		).as_dict()
+		result["usage_log"] = log
 		outcome, usage = "success", result["usage"]
 		if target.api.health_status != "healthy":
 			_set_health(target.api.name, "healthy")
@@ -685,6 +687,17 @@ def _turn_setting(key, minimum, maximum):
 	return configured
 
 
+def _with_disclosure(answer):
+	"""Localize after cache lookup so users never share a translated notice."""
+	marked_answer = {**answer, "ai_generated": True, "disclosure_key": "ai_generated"}
+	marked_answer.pop("disclosure_text", None)
+	market = (frappe.db.get_default("billing_country") or "").strip().upper()
+	settings = Path(__file__).with_name("disclosure.json")
+	if market in json.loads(settings.read_text(encoding="utf-8"))["markets"]:
+		marked_answer["disclosure_text"] = frappe._("AI generated this response.")
+	return marked_answer
+
+
 def complete(
 	route,
 	messages,
@@ -756,7 +769,7 @@ def complete(
 			cached.pop("template_id", None)
 			cached.pop("template_version", None)
 			cached.pop("template_locale", None)
-			return pinned.stamp_response(cached) if pinned is not None else cached
+			return _with_disclosure(pinned.stamp_response(cached) if pinned is not None else cached)
 		dispatch_options = {}
 		if spending_limiter is not None:
 			dispatch_options["spending_limiter"] = spending_limiter
@@ -780,8 +793,8 @@ def complete(
 				**dispatch_options,
 			)
 		if slot:
-			slot.write(answer)
-		return answer
+			slot.write({key: field_val for key, field_val in answer.items() if key != "usage_log"})
+		return _with_disclosure(answer)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
@@ -803,6 +816,6 @@ def test_api(api, model):
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)
 	try:
-		return _dispatch(None, [target], request, deadline)
+		return _with_disclosure(_dispatch(None, [target], request, deadline))
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None

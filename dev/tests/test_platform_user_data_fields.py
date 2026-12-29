@@ -18,7 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core" / "platform_core"
 
 # Records that hold a person's e-mail in a Data field instead of a Link to User.
-DATA_USER_FIELDS = {"PLT Terms Acceptance": "user"}
+DATA_USER_FIELDS = {
+    "PLT Terms Acceptance": "user",
+    "PLT Age Consent Status": "user",
+    "PLT Parental Consent": "user",
+}
 
 # Records bound to a person that stay out of the hook, with the reason.
 LEFT_OUT = {
@@ -39,6 +43,7 @@ LEFT_OUT = {
     ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
     "PLT Upload Incident": "security evidence of a deleted infected upload; the person is only the uploader",
+    "PLT Translation Job": "translation approval record; the person is only reviewer or approver",
 }
 
 # Fields that must never reach a download file.
@@ -46,6 +51,7 @@ SECRET_FIELDS = {"notification_token", "session_key"}
 
 EXPECTED = [
     {"doctype": "PLT Discovery State", "filter_by": "user"},
+    {"doctype": "PLT Notification Delivery", "filter_by": "recipient"},
     {
         "doctype": "PLT AI Action Log",
         "filter_by": "user",
@@ -67,6 +73,17 @@ EXPECTED = [
     {"doctype": "PLT AI Usage Log", "filter_by": "user"},
     {"doctype": "PLT Consent Preference", "filter_by": "user"},
     {"doctype": "PLT Translation Report", "filter_by": "reported_by"},
+    {
+        "doctype": "PLT Age Consent Status",
+        "filter_by": "user",
+        "redact_fields": ["pending_guardian_email"],
+        "clear_fields": ["pending_guardian_email"],
+    },
+    {
+        "doctype": "PLT Parental Consent",
+        "filter_by": "user",
+        "redact_fields": ["guardian_email"],
+    },
 ]
 
 

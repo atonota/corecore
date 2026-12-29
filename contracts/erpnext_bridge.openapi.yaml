@@ -1,0 +1,291 @@
+openapi: 3.1.0
+info:
+  title: ERPNext bridge purchasing endpoints
+  version: 0.1.0
+  summary: Endpoints for supplier quotation requests, order conversion and purchase invoicing on ERPNext sites.
+  description: >-
+    CC-P383. These endpoints run inside the separate erpnext_bridge application on company sites
+    where ERPNext 16 is installed. They use ERPNext built-in document mapping and submission APIs,
+    require explicit human approval before sending a request for quotation to a supplier, and keep
+    stock untouched by pinning update_stock to zero and never opening stock or receipt documents.
+security:
+  - frappeSession: []
+paths:
+  /api/method/erpnext_bridge.api.purchasing.create_request_for_quotation:
+    post:
+      tags: [purchasing]
+      operationId: createRequestForQuotation
+      summary: Opens at most one draft Request for Quotation per operation key without contacting the supplier.
+      description: >-
+        Requires an authenticated session with create permission on Request for Quotation and read
+        permission on both the Company and the Supplier. Opens one draft Request for Quotation
+        with send_email set to 0 on supplier rows. No message is sent until a signed-in human
+        approves the request through decide_request_for_quotation. Accepts a lowercase UUID 4 in
+        operation_key or the Idempotency-Key header.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [company, supplier, supplier_email, schedule_date, items]
+              properties:
+                company:
+                  type: string
+                  description: Company name on the current tenant site.
+                supplier:
+                  type: string
+                  description: Supplier record name.
+                supplier_email:
+                  type: string
+                  description: Supplier contact e-mail address.
+                schedule_date:
+                  type: string
+                  format: date
+                  description: Required ISO date for requested items.
+                items:
+                  type: array
+                  description: Requested item lines with item_code and decimal text qty.
+                message_for_supplier:
+                  type: string
+                  description: Optional plain message stored on the draft Request for Quotation.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Draft Request for Quotation awaiting human approval.
+        "403":
+          description: Caller lacks session, company or document permission.
+        "417":
+          description: Input values violate the purchasing contract.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.decide_request_for_quotation:
+    post:
+      tags: [purchasing]
+      operationId: decideRequestForQuotation
+      summary: Records a human approval or rejection for sending a Request for Quotation to the supplier.
+      description: >-
+        Requires a signed-in human browser session with matching CSRF token when present; AI agent
+        tokens, OAuth tokens and bearer headers are refused with 403. Checks read and write
+        permission on Request for Quotation and read permission on its Company. When approved is
+        false, keeps the document unsubmitted with send_email set to 0 and sends no message to the
+        supplier. When approved is true, checks submit permission, enables send_email and submits
+        the Request for Quotation so ERPNext dispatches the supplier message once.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_for_quotation, approved]
+              properties:
+                request_for_quotation:
+                  type: string
+                  description: Name of the draft Request for Quotation.
+                approved:
+                  type: boolean
+                  description: True to submit and notify the supplier; false to withhold sending.
+      responses:
+        "200":
+          description: Updated approval state of the Request for Quotation.
+        "403":
+          description: Caller is not a human session or lacks company or document permission.
+        "417":
+          description: Document state or decision flag is invalid.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.create_supplier_quotation_from_rfq:
+    post:
+      tags: [purchasing]
+      operationId: createSupplierQuotationFromRfq
+      summary: Maps an approved Request for Quotation into one draft Supplier Quotation using ERPNext.
+      description: >-
+        Calls ERPNext built-in make_supplier_quotation_from_rfq on a submitted Request for Quotation
+        after checking read permission on the Request for Quotation, Company and Supplier and create
+        permission on Supplier Quotation. Applies optional decimal text rates per item_code and
+        stores at most one draft Supplier Quotation per operation key.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_for_quotation, supplier]
+              properties:
+                request_for_quotation:
+                  type: string
+                  description: Name of the submitted Request for Quotation.
+                supplier:
+                  type: string
+                  description: Supplier name listed on the Request for Quotation.
+                rates:
+                  type: object
+                  description: Optional map of item_code to decimal text unit rate.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Draft Supplier Quotation opened or replayed for the operation key.
+        "403":
+          description: Caller lacks company or document permission.
+        "417":
+          description: Source Request for Quotation is not submitted or rates are invalid.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.create_purchase_order_from_quotation:
+    post:
+      tags: [purchasing]
+      operationId: createPurchaseOrderFromQuotation
+      summary: Converts a submitted Supplier Quotation into at most one draft Purchase Order using ERPNext.
+      description: >-
+        CC-P383-A. Calls ERPNext built-in supplier_quotation.make_purchase_order after checking read
+        permission on Supplier Quotation and its Company and create permission on Purchase Order.
+        Preserves all quotation items, quantities and rates, applies an optional ISO schedule_date
+        where missing, and opens a single draft Purchase Order per operation key.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [supplier_quotation]
+              properties:
+                supplier_quotation:
+                  type: string
+                  description: Name of the submitted Supplier Quotation.
+                schedule_date:
+                  type: string
+                  format: date
+                  description: Optional ISO delivery schedule date applied when missing on mapped rows.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Single draft Purchase Order opened or replayed for the operation key.
+        "403":
+          description: Caller lacks company or document permission.
+        "417":
+          description: Source Supplier Quotation is not submitted or schedule_date is invalid.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.create_purchase_invoice_from_order:
+    post:
+      tags: [purchasing]
+      operationId: createPurchaseInvoiceFromOrder
+      summary: Converts a submitted Purchase Order into one draft Purchase Invoice without changing stock.
+      description: >-
+        CC-P383-B. Calls ERPNext built-in purchase_order.make_purchase_invoice after checking read
+        permission on Purchase Order and its Company and create permission on Purchase Invoice.
+        Forces update_stock to 0 so no Stock Ledger Entry, Bin change or Purchase Receipt occurs,
+        and preserves the order items and totals on a single draft Purchase Invoice per operation key.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purchase_order]
+              properties:
+                purchase_order:
+                  type: string
+                  description: Name of the submitted Purchase Order.
+                bill_no:
+                  type: string
+                  description: Optional supplier invoice number.
+                bill_date:
+                  type: string
+                  format: date
+                  description: Optional ISO supplier invoice date.
+                posting_date:
+                  type: string
+                  format: date
+                  description: Optional ISO posting date.
+                due_date:
+                  type: string
+                  format: date
+                  description: Optional ISO payment due date.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Draft Purchase Invoice with matching order totals and update_stock pinned to 0.
+        "403":
+          description: Caller lacks company or document permission.
+        "417":
+          description: Source Purchase Order is not submitted or dates are invalid.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.submit_purchasing_document:
+    post:
+      tags: [purchasing]
+      operationId: submitPurchasingDocument
+      summary: Submits a draft Supplier Quotation, Purchase Order or Purchase Invoice with ERPNext validation.
+      description: >-
+        Allows submitting only Supplier Quotation, Purchase Order and Purchase Invoice after checking
+        read and submit permissions on the document and read permission on its Company. Only a
+        signed-in human may submit; a token, an AI agent or a missing CSRF token gets 403. Request for
+        Quotation is refused here so supplier communication always passes through human approval in
+        decide_request_for_quotation. Purchase Invoice submission verifies update_stock is 0 so
+        stock quantities never change.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [doctype, name]
+              properties:
+                doctype:
+                  type: string
+                  enum: [Supplier Quotation, Purchase Order, Purchase Invoice]
+                  description: Allowed ERPNext purchasing document type.
+                name:
+                  type: string
+                  description: Name of the draft document to submit.
+      responses:
+        "200":
+          description: Submitted purchasing document summary.
+        "403":
+          description: Caller lacks company or submit permission.
+        "417":
+          description: Document type is not allowed, document is cancelled or update_stock is enabled.
+        "503":
+          description: ERPNext is not installed on this site.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Authenticated Frappe session cookie on the company site.

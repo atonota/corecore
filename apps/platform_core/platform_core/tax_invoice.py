@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
 
+from platform_core.private_countries import refuse_private_country
 from platform_core.sanctions_screening import (
 	SanctionsScreeningGate,
 	SanctionsScreeningInput,
@@ -635,6 +636,7 @@ def purchase(
 	if reporting_converter is not None and rate_provider is not None:
 		raise ValueError("pass either reporting_converter or rate_provider, not both")
 	_check_purchase_request(idempotency_key, invoice_number, issued_on)
+	refuse_private_country(billing_country, payment_country)
 	if (
 		screening_gate is not None
 		or organization_name is not None

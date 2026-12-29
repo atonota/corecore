@@ -472,6 +472,7 @@ volumes:
   tenant-logs:
   tenant-redis-queue:
   keycloak-db:
+  keycloak-db-replica:
   identity-sync:
   press-sites:
   press-logs:

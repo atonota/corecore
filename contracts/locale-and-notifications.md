@@ -19,14 +19,39 @@ Kullanıcı iletiyi kendi dilinde okur. Kullanıcı kabul ettiği koşulu sonra 
 
 ## 1. Açık diller
 
-Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Şimdilik iki dil açıktır: `en` ve `tr`.
+Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Açık diller yalnız `en` ve `tr` dilleridir. Ürün sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Bu karar, 26 Aralık 2026 Cumartesi günkü dil açılışının yerine geçer (CC-P334).
 
 - Başka dosyalar listeyi kopyalamaz. Liste gerekirse bu dosyadan okunur.
 - Yeni bir dili A Takımı PO ilan eder. Sonra bu dosyaya eklenir.
 - Varsayılan dil `en-GB` olur (Karar 44).
 - Açık pazar şimdilik yalnız `TR` pazarıdır.
+- `translated_languages` listesi tam çevrilmiş dilleri yazar. Bugün bu diller `en` ve `tr` dilleridir.
+- Kullanıcı daha önce kapalı bir dil seçmiş olabilir. Bu kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür. Kullanıcı hata almaz.
+- Kapalı dillerin çeviri taslakları ve bölge biçimleri silinmez. Kullanıcı bu taslakları görmez.
+- Kullanıcının kayıtlı dili kendiliğinden değişmez. Sunucu, kapalı dillerin “Language” kayıtlarını her sitede bir kez devre dışı yapar. Yönetici `retire_language` komutuyla kayıtları şirketin diline taşıyabilir.
 
 Dil kodu iki küçük harftir. Örneğin `tr` bir dil kodudur. Bölge eki isteğe bağlıdır. Örneğin `en-GB` geçerli bir yazımdır.
+
+## Bölge biçimleri
+
+Her pazar dilinin varsayılan biçimleri tek bir tablodadır. Tablo `contracts/locales.json` dosyasındaki `locale_formats` alanıdır (CC-P334).
+
+Tabloda her bölge için yedi değer vardır:
+
+- tarih biçimi,
+- saat biçimi ve saat düzeni,
+- sayı biçimi,
+- para birimi,
+- haftanın ilk günü,
+- kağıt boyutu.
+
+ABD ve Kanada bölgeleri Letter kağıt kullanır. Öteki bölgeler A4 kullanır. Örneğin `en-US` için hafta pazar günü başlar.
+
+Tablonun para birimi yalnız gösterim varsayılanıdır. İşlem para birimini değiştirmez.
+
+Tabloda satırı olmayan bölge dilin varsayılan bölgesini kullanır. Örneğin `de-AT` için `de-DE` satırı kullanılır. Dil de tabloda yoksa `en-GB` satırı kullanılır.
+
+Uygulama tablonun kopyasını `platform_core/config/locale_formats.json` dosyasında tutar. Kopya farklıysa sözleşme testi düşer.
 
 ## 2. Kritik iletiler
 
@@ -50,7 +75,7 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 
 ### Kim denetler
 
-- Bu depodaki sözleşme testi `keycloak` ve `backend` yerlerini denetler. Test her açık dilde her anahtarı arar.
+- Bu depodaki sözleşme testi `keycloak` ve `backend` yerlerini denetler. Test `translated_languages` listesindeki her dilde her anahtarı arar.
 - `ui` yerlerini `atonota-web` deposunun testi denetler. O test aynı listeyi okur. Bu iş B Takımının AJA-1735 işindedir.
 - Bir dilde kritik anahtar eksikse test düşer. Eksik anahtar sürüme giremez.
 
@@ -76,7 +101,7 @@ Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `n
 4. Kiracının dili de boşsa sistemin dili seçilir. Alanın adı `system` olur. Sistemin dili site ayarındaki `default_language` anahtarındadır.
 5. Hepsi boşsa `en-GB` seçilir.
 
-Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `de` ise bu adım atlanır. Sonra kiracının dili denenir.
+Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `pl` ise bu adım atlanır. Sonra kiracının dili denenir.
 
 Gönderenin oturumundaki dil e-postanın dilini seçmez.
 
@@ -115,8 +140,9 @@ Arayüz dili adres şemasını belirlemez. Örneğin İngilizce ekranı açan ku
 
 - Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar. Posta kodu girildiyse 5 rakam (`^[0-9]{5}$`) olur. Sitede `trl_address_catalogue_ready` açıksa il ve ilçe eşlemesi `TRL District` kataloğundan doğrulanır.
 - Öncelikli pazarların (`DE`, `GB`, `US`, `JP` ve `TR`) alan sırası, zorunlu alanları ve posta kodu deseni `google/libaddressinput` (Apache-2.0) verisinden alınır.
-- `DE`, `GB`, `US` ve `JP` adreslerinde posta kodu zorunludur ve ülkenin `postal_code_pattern` desenine uymayan adres HTTP 422 ile reddedilir.
+- Posta kodunun zorunlu olduğu ülkeler şemadaki `required` listesindedir. Örneğin `DE`, `GB`, `US` ve `JP` bu ülkelerdendir. Posta kodu ülkenin `postal_code_pattern` desenine uymazsa sunucu adresi HTTP 422 ile reddeder.
 - Tabloda olmayan ülkeler `default` biçimini kullanır ve hata dönmez.
+- Kuzey Kıbrıs kodu `QN` fatura ülkesi olamaz. Bu kod yalnız bu sistemin içindedir. Sunucu bu ülkeyle gelen adresi HTTP 422 ile reddeder (D-20).
 - Adres formu biçimini `platform_core.api.billing.get_address_format` okuma ucu verir. Dış adres doğrulama servisine istek atılmaz.
 
 ### Ad ve unvan

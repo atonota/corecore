@@ -1,12 +1,12 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from pypika.functions import Coalesce
 
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 from platform_core.model_gateway.doctype.validation import validate_url
 
 
-class PLTAIProvider(Document):
+class PLTAIProvider(UUIDNamedDocument):
 	def validate(self):
 		validate_url(self.default_url, "Default Base URL", self.doctype)
 		if not self.get_doc_before_save():

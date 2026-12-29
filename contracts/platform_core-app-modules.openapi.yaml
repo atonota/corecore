@@ -27,6 +27,14 @@ paths:
         Screens come from the `app_module_screens` hook of each app.
         Help topics come from the `app_module_help_topics` hook of each app.
         The server returns only the `id` and `title` of each entry. Other keys in a hook entry are dropped.
+        A screen entry may also be versioned (CC-P404). It then declares `route`, `file`, `version` and `sha256`, and may declare `permission`.
+        The server returns these five fields. A screen with only `id` and `title` keeps the old form.
+        `file` must be a `.js` or `.mjs` file in the declaring app's own public folder, written as `/assets/<app>/<path>`.
+        The server reads the file on this site and compares its SHA-256 digest with `sha256`.
+        An address of another site, of another app or outside the app folder is refused.
+        A refused screen is left out of `screens` and appears in `rejected_screens` with a reason code.
+        `permission` is a short name in the app's name space. The server returns the full name, for example `sample.read`.
+        A screen with a permission is listed only when the user has the role of that full name.
         Tools come from the `ai_tools` registry. The server lists only the tools the user's roles may see.
         A list is empty when the app declares nothing.
 
@@ -36,12 +44,22 @@ paths:
         `closed_by_site` means a site owner closed the module and the market rule allows it.
 
         The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
-        Only GET is accepted. The request has no parameters and no body.
+        Only GET is accepted. The request has no body.
+        The optional `version` query parameter names the manifest version the client requires (CC-P464).
+        A client without `version` and a client with `version=1` get the same version 1 fields.
+        The server ignores other query parameters. It ignores unknown keys of a hook entry too.
+        Any other `version` is refused with 400 and `UnsupportedManifestVersion` after the session check and before any app data is read.
         The limit is 120 requests per minute per signed-in user. Over the limit the server returns 429.
         The endpoint does not change data. The endpoint does not do paid work.
       x-yikici: false
       security:
         - frappeSession: []
+      parameters:
+        - name: version
+          in: query
+          required: false
+          description: Manifest version the client requires. Only `1` is supported. Without it the server builds version 1.
+          schema: {type: string, enum: ["1"]}
       responses:
         "200":
           description: The manifest of the current site.
@@ -71,12 +89,26 @@ paths:
                         - name: sample
                           screens:
                             - {id: overview, title: Overview}
+                            - id: reports
+                              title: Reports
+                              route: /panel/sample/reports
+                              file: /assets/sample/screens/reports.js
+                              version: 1.2.0
+                              sha256: 3b1f0c9a6e2d4f8b7a5c1e0d9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a
+                              permission: sample.read
+                          rejected_screens:
+                            - {id: remote, reason: external_file}
                           help_topics:
                             - {id: start, title: Getting started}
                           tools:
                             - {name: sample_list}
                       closed_apps:
                         - {name: payroll, reason: market_not_allowed}
+        "400":
+          description: The required `version` is not supported. The `exc_type` value is `UnsupportedManifestVersion`. The message names the supported versions.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           description: The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`.
           content:
@@ -100,7 +132,7 @@ paths:
       description: |
         The endpoint needs an open Frappe session. A request without a session gets 403 and `PermissionError`.
         The module must be installed on the site of the request.
-        The site config must list the module's app in `sdk_enabled_apps`, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
+        The site config must list the module's app in `sdk_enabled_apps` and must not close it in `closed_app_modules`; core apps (`frappe` and `platform_core`) never register as modules, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
         The app declares the module in its `sdk_modules` hook with a `module_class` path.
         The module class extends `platform_core.sdk.Module` and lists its public methods in `actions`.
         The server calls the method only when both the hook and the class list the action.
@@ -1380,7 +1412,14 @@ components:
           description: Installed app name.
         screens:
           type: array
-          items: {$ref: "#/components/schemas/Entry"}
+          items:
+            oneOf:
+              - {$ref: "#/components/schemas/Entry"}
+              - {$ref: "#/components/schemas/VersionedScreen"}
+        rejected_screens:
+          type: array
+          description: Screen declarations the server refused (CC-P404). The key is absent when nothing is refused.
+          items: {$ref: "#/components/schemas/RejectedScreen"}
         help_topics:
           type: array
           items: {$ref: "#/components/schemas/Entry"}
@@ -1399,6 +1438,61 @@ components:
       properties:
         id: {type: string, minLength: 1}
         title: {type: string, minLength: 1}
+    VersionedScreen:
+      type: object
+      description: A panel screen with its route, file, version, file digest and permission (CC-P404).
+      additionalProperties: false
+      required: [id, title, route, file, version, sha256, permission]
+      properties:
+        id: {type: string, minLength: 1}
+        title: {type: string, minLength: 1}
+        route:
+          type: string
+          description: Panel path of the screen.
+          pattern: "^/[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*$"
+        file:
+          type: string
+          description: Script in the declaring app's public folder on this site.
+          pattern: "^/assets/[^/]+/([A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\\.m?js$"
+        version:
+          type: string
+          description: Semantic version of the screen file.
+          pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+        sha256:
+          type: string
+          description: SHA-256 digest of the file in lower-case hex. The server checked it against the file.
+          pattern: "^[0-9a-f]{64}$"
+        permission:
+          type: [string, "null"]
+          description: Full permission name the user needs. Null means every signed-in user sees the screen.
+    RejectedScreen:
+      type: object
+      additionalProperties: false
+      required: [id, reason]
+      properties:
+        id: {type: string, minLength: 1}
+        reason:
+          type: string
+          description: |
+            Why the server refused the declaration.
+            `external_file`: the file is a full URL or another site's address.
+            `foreign_app_file`: the file belongs to another app.
+            `file_outside_app`: the file leaves the app's public folder through a link.
+            `invalid_file`, `missing_file`, `file_too_large`: the file path is not a script, does not exist or is too large.
+            `digest_mismatch`: the file content does not match `sha256`.
+            `invalid_route`, `invalid_version`, `invalid_digest`, `invalid_permission`: the field is not valid.
+          enum:
+            - external_file
+            - foreign_app_file
+            - file_outside_app
+            - invalid_file
+            - missing_file
+            - file_too_large
+            - digest_mismatch
+            - invalid_route
+            - invalid_version
+            - invalid_digest
+            - invalid_permission
     FrappeError:
       type: object
       description: Native Frappe error envelope.

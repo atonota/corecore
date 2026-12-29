@@ -137,7 +137,7 @@ components:
         alpha3: {type: string, pattern: "^[A-Z]{3}$", description: "ISO 3166-1 alpha-3 code."}
         numeric: {type: string, pattern: "^[0-9]{3}$", description: "ISO 3166-1 numeric code."}
         name: {type: string, description: "Country name in the user's language."}
-        standard: {const: ISO 3166-1, description: "The code system."}
+        standard: {enum: [ISO 3166-1, ISO 3166-1 user-assigned], description: "The code system. A user-assigned code is private to this system. Never send it to another service."}
         macro_region: {$ref: "#/components/schemas/Region"}
         regions:
           type: array
@@ -173,13 +173,14 @@ components:
           description: Every country, sorted by code.
           items:
             type: object
-            required: [code, alpha3, numeric, name, region]
+            required: [code, alpha3, numeric, name, region, user_assigned]
             properties:
               code: {type: string, description: "ISO 3166-1 alpha-2 code."}
               alpha3: {type: string, description: "ISO 3166-1 alpha-3 code."}
               numeric: {type: string, description: "ISO 3166-1 numeric code."}
               name: {type: string, description: "Country name in the user's language."}
               region: {type: string, description: "UN M.49 code of the macro region."}
+              user_assigned: {type: boolean, description: "true: ISO has no code for this country. The three codes are private to this system. Never send them to another service."}
         subdivisions:
           type: array
           description: Every subdivision, sorted by code.

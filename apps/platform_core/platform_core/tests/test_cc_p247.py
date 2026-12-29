@@ -78,6 +78,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"frappe.locale",
 			get_date_format=None,
 			get_first_day_of_the_week=None,
+			get_locale_value=None,
 			get_time_format=None,
 		),
 		"frappe.translate": _module("frappe.translate", get_all_languages=None),
@@ -103,6 +104,9 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			permission_version=None,
 		),
 		"platform_core.shell.branding": _module("platform_core.shell.branding", site_branding=None),
+		"platform_core.shell.term_overrides": _module(
+			"platform_core.shell.term_overrides", site_terms=lambda language: {}
+		),
 	}
 
 
@@ -215,6 +219,7 @@ class CCP247Sandbox:
 				"conditional_response": lambda payload, _user, _compact: payload,
 			}.items():
 				stack.enter_context(patch.object(shell_api, name, stand_in))
+			stack.enter_context(patch.object(bootstrap, "site_terms", lambda language: {}))
 			for name, stand_in in {
 				"bootstrap_generation": lambda _user: "generation-1",
 				"initialize_bootstrap_generation": lambda _user: "generation-1",
@@ -227,6 +232,7 @@ class CCP247Sandbox:
 				"get_date_format": lambda _language: "dd-mm-yyyy",
 				"get_time_format": lambda _language: "HH:mm:ss",
 				"get_first_day_of_the_week": lambda _language: "Monday",
+				"get_locale_value": lambda _key, _language: None,
 				"get_system_timezone": lambda: "UTC",
 				"cint": int,
 				"site_branding": lambda: {},

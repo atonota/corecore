@@ -103,6 +103,7 @@ class _Sandbox:
 		self.meta = _Meta()
 		self.grants = {"read", "write"}
 		self.revoke_on_lock = False
+		self.read_only_on_lock = None
 		self.validation_error = None
 		self.stored = dict(ORIGINAL, modified="2026-12-25 10:00:00.000000")
 		self.name = f"{user}-ticket"
@@ -134,6 +135,8 @@ class _Sandbox:
 	def _get_doc(self, doctype, name, for_update=False):
 		if self.revoke_on_lock:
 			self.grants.discard("write")
+		if self.read_only_on_lock:
+			self.make_read_only(self.read_only_on_lock)
 		return self._record()
 
 	def _save(self, record, args, kwargs):
@@ -163,6 +166,9 @@ class _Sandbox:
 		return self._run(
 			lambda: fields.decide_field_changes(self.doc, offer, accepted=accepted, rejected=rejected)
 		)
+
+	def make_read_only(self, fieldname):
+		self.meta.get_field(fieldname).read_only = 1
 
 	def stored_values(self):
 		return {key: self.stored[key] for key in ORIGINAL}
@@ -230,6 +236,57 @@ class CC119PermissionRemovedTest(unittest.TestCase):
 		self.assertEqual(raised.exception.code, "permission")
 		self.assertEqual(self.sandbox.saves, [])
 		self.assertEqual(self.sandbox.stored_values(), ORIGINAL)
+
+
+class CCP479ReadOnlyDuringApprovalTest(unittest.TestCase):
+	"""CC-P479 (AI-04): a field that turns read-only after the suggestion is never written.
+
+	Each case uses its own ai_04 sandbox with made-up data.
+	"""
+
+	def setUp(self):
+		self.sandbox = _Sandbox("ai04.onayci@example.test")
+
+	def _assert_refused(self, raised):
+		self.assertEqual(raised.exception.code, "field_not_permitted")
+		self.assertEqual(self.sandbox.saves, [])
+		self.assertEqual(self.sandbox.stored_values(), ORIGINAL)
+
+	def test_cc_p479_read_only_field_at_start_gets_no_suggestion(self):
+		self.sandbox.make_read_only("status")
+
+		with self.assertRaises(fields.ToolDenied) as raised:
+			self.sandbox.offer()
+
+		self._assert_refused(raised)
+
+	def test_cc_p479_field_read_only_after_suggestion_is_not_applied(self):
+		offer = self.sandbox.offer()
+		self.sandbox.make_read_only("status")
+
+		with self.assertRaises(fields.ToolDenied) as raised:
+			self.sandbox.decide(offer, accepted=["subject", "status"])
+
+		self._assert_refused(raised)
+
+	def test_cc_p479_field_read_only_while_waiting_for_lock_is_not_applied(self):
+		offer = self.sandbox.offer()
+		self.sandbox.read_only_on_lock = "status"
+
+		with self.assertRaises(fields.ToolDenied) as raised:
+			self.sandbox.decide(offer, accepted=["subject", "status"])
+
+		self._assert_refused(raised)
+
+	def test_cc_p479_permitted_suggestion_is_saved_only_after_human_approval(self):
+		offer = self.sandbox.offer()
+		self.assertEqual(self.sandbox.saves, [])
+		self.assertEqual(self.sandbox.stored_values(), ORIGINAL)
+
+		self.sandbox.decide(offer, accepted=["subject"])
+
+		self.assertEqual(self.sandbox.saves, [{}])
+		self.assertEqual(self.sandbox.stored_values(), dict(ORIGINAL, subject="Printer paper jam"))
 
 
 if __name__ == "__main__":

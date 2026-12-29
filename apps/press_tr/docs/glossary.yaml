@@ -58,6 +58,10 @@
   code: ptr_ecb_rate
   doctype: PTR ECB Rate
   definition_tr: Bu kayıt bir para biriminin avroya karşı günlük ECB kurunu saklar.
+- term_tr: Press gelir satırı
+  code: ptr_revenue_line
+  doctype: PTR Revenue Line
+  definition_tr: Bu kayıt ödenmiş bir abonelik faturasının bir aylık gelirini saklar.
 - term_tr: Press MCP
   code: press_tr_mcp
   scope: press_tr module
@@ -86,10 +90,10 @@
   code: ptr_iyzico_refund
   doctype: PTR Iyzico Refund
   definition_tr: Bu kayıt bir faturanın iyzico ile yapılan tek bir iadesini tutar. İş anahtarı tekildir.
-- term_tr: stopaj belgesi kaydı
+- term_tr: stopaj vergisi belgesi kaydı
   code: ptr_withholding_certificate
   doctype: PTR Withholding Certificate
-  definition_tr: Bu kayıt eksik ödenen bir faturayı kapatan stopaj belgesini tutar. Belge numarası takım içinde tekildir.
+  definition_tr: Bu kayıt eksik ödenen bir faturayı kapatan stopaj vergisi belgesini tutar. Belge numarası takım içinde tekildir.
 - term_tr: iyzico ödeme kaydı
   code: ptr_iyzico_payment_record
   doctype: PTR Iyzico Payment Record
@@ -114,6 +118,10 @@
   code: iyzico
   scope: press_tr module
   definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
+- term_tr: hizmet duyurusu
+  code: ptr_status_announcement
+  doctype: PTR Status Announcement
+  definition_tr: Bu kayıt kesinti, bakım veya düzelme duyurusunu tutar. Ekip isterse duyuruyu panelde yayımlar. Panel açık duyuruları üstte bir şeritte gösterir.
 - term_tr: e-posta engeli
   code: ptr_email_suppression
   doctype: PTR Email Suppression

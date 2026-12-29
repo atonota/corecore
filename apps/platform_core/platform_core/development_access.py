@@ -41,8 +41,16 @@ def _texts(held) -> list:
 	return texts
 
 
+def guard_builder_page(path: str) -> None:
+	"""Block direct routes and aliases resolved by Frappe, including HTML pages."""
+	root = path.strip("/ ").partition("/")[0].removesuffix(".html")
+	if root in {"flow", "studio"}:
+		frappe.throw(_("This development tool is disabled on this site."), frappe.PermissionError)
+
+
 def guard_development_endpoints() -> None:
 	path = frappe.local.request.path.rstrip("/")
+	guard_builder_page(path)
 	commands = [frappe.form_dict.get("cmd")]
 	for prefix in ("/api/method/", "/api/v1/method/", _SECOND_API_METHODS):
 		if path.startswith(prefix):
@@ -56,6 +64,8 @@ def guard_development_endpoints() -> None:
 		or _controller_folder(path) == _CONSOLE_FOLDER
 		or any(text.startswith(_CONSOLE_MODULE + ".") for text in [*methods, *_texts(frappe.form_dict)])
 	)
+	if any(method.startswith(("frappe.flow.", "frappe.studio.")) for method in methods):
+		frappe.throw(_("This development tool is disabled on this site."), frappe.PermissionError)
 	test_endpoint = any(_is_test_method(method) for method in methods)
 	if (console and frappe.conf.get("developer_mode") not in (1, "1")) or (
 		test_endpoint and frappe.conf.get("allow_tests") not in (1, "1")

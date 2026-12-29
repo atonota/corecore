@@ -23,6 +23,12 @@ Settings live in Frappe defaults. They need no new DocType field:
 The script of the language gives `text_direction` (CC-P275). The user's country, then the language
 region, gives `trend_colors` and the default `density_hint`.
 
+The user's country gives `formats`: date, time, number, currency, first day of the week and paper
+size (D-20). The language never decides them when the country is known. The rows are in
+`config/country_formats.json`. Without a known country the chosen locale gives the formats from
+`config/locale_formats.json` (CC-P334). A locale without a row uses the default locale of its
+language, then en-GB. Both files are copies of `contracts/locales.json`.
+
 A stored instant stays in UTC. `show_instant` adds its wall time in the user's time zone (CC-157).
 
 Labels shown to a user are translated along the fallback chain of the user's locale (CC-159,
@@ -43,11 +49,6 @@ from zoneinfo import ZoneInfo
 
 import frappe
 
-from platform_core.locale_chain import (
-	parse_language_tag,
-	resolve_locale_chain,
-	unicode_keywords,
-)
 from platform_core.collation import (
 	ALPHABET_RANKS,
 	DOTTED_I_CASE,
@@ -56,9 +57,17 @@ from platform_core.collation import (
 	TURKISH_CIRCUMFLEX,
 	TURKISH_LETTER_RANK,
 )
+from platform_core.locale_chain import (
+	DEFAULT_LANGUAGE_TAG,
+	fallback_chain,
+	is_open_language,
+	parse_language_tag,
+	resolve_locale_chain,
+	unicode_keywords,
+)
 from platform_core.market_gate import open_markets
-from platform_core.text_direction import text_direction
 from platform_core.sdk.search import SearchAnalyzer, TurkishStemmer, WordSegmenter
+from platform_core.text_direction import text_direction
 from platform_core.time_values import instant_payload
 
 MARKET_CURRENCIES = {"TR": "TRY", "DE": "EUR", "GB": "GBP"}
@@ -77,21 +86,19 @@ CURRENCY_ROLE_KEYS = (
 MEASUREMENT_SYSTEMS_FILE = Path(__file__).resolve().parents[1] / "config" / "measurement_systems.json"
 # Copy of `contracts/currencies.json` for ISO 4217 minor units and cash rounding (CC-P262).
 CURRENCIES_FILE = Path(__file__).resolve().parents[1] / "config" / "currencies.json"
+# Copy of `locale_formats` in contracts/locales.json (CC-P334). One row per market locale.
+LOCALE_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "locale_formats.json"
+# Copy of `country_formats` in contracts/locales.json (D-20). One row per country in scope.
+COUNTRY_FORMATS_FILE = Path(__file__).resolve().parents[1] / "config" / "country_formats.json"
 
 TENANT = "__default"
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
-# Regions whose numbers put a comma before the decimals, as in CLDR (CC-P276). Others use a dot.
-COMMA_DECIMAL_REGIONS = frozenset(
-	(
-		"AD AL AM AO AR AT AZ BA BE BG BO BR BY CL CM CO CR CV CY CZ DE DK DZ EC EE ES "
-		"FI FO FR GE GL GR HR HU ID IS IT KZ LT LU LV MA MD ME MK MZ NL NO PL PT PY RO "
-		"RS RU SE SI SK SM SN TN TR UA UY UZ VE VN XK ZA"
-	).split()
-)
 # Country names that a site may store instead of the two-letter code (CC-162).
 COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
+# Phone numbers in Northern Cyprus are +90 numbers. The private code has no numbering plan (D-20).
+PHONE_REGIONS = {"QN": "TR"}
 MAX_CURRENCY_MINOR_UNITS = 4
 UNDETERMINED_LANGUAGES = frozenset({"und", "root", "mul", "zxx", "mis"})
 BCP47_VARIANT = re.compile(r"^(?:[0-9][0-9a-z]{3}|[0-9a-z]{5,8})$")
@@ -965,6 +972,10 @@ class SessionRegionReader:
 	"""Read the active phone region from user and tenant settings without coupling to UI language."""
 
 	def region_for(self, user: str | None = None) -> str | None:
+		region = self._stored_region(user)
+		return PHONE_REGIONS.get(region, region)
+
+	def _stored_region(self, user: str | None) -> str | None:
 		active_user = user or getattr(getattr(frappe, "session", None), "user", None)
 		db = getattr(frappe, "db", None)
 		if db is not None and hasattr(db, "get_default"):
@@ -1360,6 +1371,7 @@ def get_locale(user: str) -> dict:
 		"selected_market": market,
 		"open_markets": markets,
 		"fallback_chain": list(chain.fallback_chain),
+		"formats": user_formats(user, language_tag),
 	}
 
 
@@ -1368,6 +1380,88 @@ def measurement_system_table() -> tuple[str, Mapping[str, str]]:
 	"""Default system and the system of each country, as listed in contracts/locales.json."""
 	table = json.loads(MEASUREMENT_SYSTEMS_FILE.read_text(encoding="utf-8"))
 	return table["default"], dict(table["countries"])
+
+
+@cache
+def locale_format_table() -> tuple[Mapping[str, str], Mapping[str, Mapping[str, str]]]:
+	"""Default locale of each language and the formats of each locale, as in contracts/locales.json."""
+	table = json.loads(LOCALE_FORMATS_FILE.read_text(encoding="utf-8"))
+	return dict(table["language_defaults"]), {tag: dict(row) for tag, row in table["locales"].items()}
+
+
+def formats_tag(user: str, language_tag: str) -> str:
+	"""Tag that gives the regional formats: the interface language, or a closed stored language.
+
+	A user or a company may have stored German before it closed (D-19). The texts then come from an
+	open language. The dates and numbers stay German, so 1.234,56 never turns into 1,234.56.
+	"""
+	language_defaults, _locales = locale_format_table()
+	for stored in (
+		frappe.db.get_value("User", user, "language"),
+		frappe.db.get_single_value("System Settings", "language"),
+	):
+		if parsed := parse_language_tag(stored):
+			known = parsed[1] in language_defaults or parsed[2] in country_format_table()
+			keeps_formats = known and not is_open_language(parsed[0])
+			return parsed[0] if keeps_formats else language_tag
+	return language_tag
+
+
+def regional_formats(language_tag) -> dict[str, str]:
+	"""Default formats of a locale (CC-P334). Reads only.
+
+	The fallback chain of the tag is searched first: de-CH gives its own row. Then the default
+	locale of the tag's language: de-AT gives de-DE. A tag without either gives en-GB.
+	`locale` names the row that was used.
+	"""
+	language_defaults, locales = locale_format_table()
+	parsed = parse_language_tag(language_tag)
+	candidates = list(fallback_chain(parsed[0])) if parsed else []
+	if parsed and parsed[1] in language_defaults:
+		candidates.insert(len(candidates) - 1, language_defaults[parsed[1]])
+	candidates.append(DEFAULT_LANGUAGE_TAG)
+	tag = next(candidate for candidate in candidates if candidate in locales)
+	return {"locale": tag, **locales[tag]}
+
+
+@cache
+def country_format_table() -> Mapping[str, Mapping[str, str]]:
+	"""Formats of each country in scope, as in contracts/locales.json."""
+	table = json.loads(COUNTRY_FORMATS_FILE.read_text(encoding="utf-8"))
+	return {country: dict(row) for country, row in table["countries"].items()}
+
+
+def country_formats(country: str | None, language_tag: str) -> dict[str, str] | None:
+	"""Formats of a country (D-20), or None when no table has the country.
+
+	A country with several languages has a row for each in the locale table: Canada gives fr-CA to a
+	French reader and en-CA to everyone else.
+	"""
+	if not country:
+		return None
+	parsed = parse_language_tag(language_tag)
+	_defaults, locales = locale_format_table()
+	tag = f"{parsed[1]}-{country}" if parsed else ""
+	if tag in locales:
+		return {"locale": tag, **locales[tag]}
+	row = country_format_table().get(country)
+	return dict(row) if row else None
+
+
+def user_formats(user: str, language_tag: str) -> dict[str, str]:
+	"""Formats of a user (D-20): the user's country first.
+
+	Without a known country the region of a closed stored language decides, such as KR for ko-KR.
+	Then the language of `formats_tag` decides, so a user with the stored language de keeps the
+	German formats and a user without any setting gets the formats of the interface language.
+	"""
+	if formats := country_formats(user_country(user), language_tag):
+		return formats
+	tag = formats_tag(user, language_tag)
+	parsed = parse_language_tag(tag)
+	if parsed and not is_open_language(tag) and (formats := country_formats(parsed[2], tag)):
+		return formats
+	return regional_formats(tag)
 
 
 class MeasurementSystemResolver:
@@ -1418,8 +1512,14 @@ def user_country(user: str) -> str | None:
 	return _code(frappe.db.get_value("Country", cleaned, "code"), COUNTRY)
 
 
-def user_region(user: str, language_region: str | None) -> str | None:
-	"""Region of the user for cultural defaults: the user's country, then the language region."""
+def user_region(user: str, language_region: str | None = None) -> str | None:
+	"""Region of the user for cultural defaults: the user's country, then the language region.
+
+	Without `language_region` the region of the user's stored language is read from the locale
+	chain (CC-P268), such as "TR" for tr-TR. The CSV export reads its decimal mark this way (CC-P276).
+	"""
+	if language_region is None:
+		language_region = resolve_locale_chain(user, site=frappe, with_session=False).region
 	return user_country(user) or _code(language_region, COUNTRY)
 
 
@@ -1998,7 +2098,7 @@ def format_locale_money(amount, currency_code, language_tag: str = "tr-TR") -> s
 	return LocaleMoneyFormatter().format_money(amount, currency_code, language_tag)
 
 
-def label_translator(user: str):
+def label_translator(user: str, *, misses=None):
 	"""Return a function that translates a label for the user (CC-159).
 
 	The fallback chain of `resolve_locale_chain` is tried in order (CC-P268). For example de-AT,
@@ -2007,7 +2107,9 @@ def label_translator(user: str):
 	"""
 	languages = resolve_locale_chain(user, site=frappe).fallback_chain
 
-	def translate(source: str, *, context: str | None = None, fallback_title: str = "") -> str:
+	def translate(
+		source: str, *, context: str | None = None, fallback_title: str = "", is_label: bool = True
+	) -> str:
 		if not isinstance(source, str) or not source.strip():
 			return source
 		readable = (fallback_title or _key_title(source)) if is_translation_key(source) else source
@@ -2019,6 +2121,8 @@ def label_translator(user: str):
 				translated = catalog.get(lookup)
 				if isinstance(translated, str) and translated.strip() and not is_translation_key(translated):
 					return translated
+		if is_label and misses is not None and languages and languages[0].split("-")[0] != SOURCE_LANGUAGE:
+			misses[languages[0]] += 1
 		return readable
 
 	return translate
@@ -2086,7 +2190,7 @@ def _resolve_phone_region(region: object) -> str | None:
 	if not isinstance(region, str) or not region.strip():
 		raise ValueError("Invalid phone region.")
 	if country := _code(region, COUNTRY):
-		return country
+		return PHONE_REGIONS.get(country, country)
 	if (parsed := parse_language_tag(region)) and parsed[2]:
 		return parsed[2]
 	raise ValueError("Invalid phone region.")
@@ -2120,17 +2224,10 @@ def _formatting_preferences(tag: str, user: str) -> dict[str, str]:
 	return preferences
 
 
-def user_language_region(user: str) -> str | None:
-	"""Region of the user's language tag, such as "TR" for tr-TR. None when the tag has no region.
-
-	This is the `region` field of the bootstrap locale.
-	"""
-	return resolve_locale_chain(user, site=frappe).region
-
-
-def decimal_separator_for_region(region: str | None) -> str:
-	"""Decimal mark of a region's numbers: a comma for TR, a dot for GB or an unknown region."""
-	return "," if isinstance(region, str) and region.upper() in COMMA_DECIMAL_REGIONS else "."
+def user_decimal_mark(user: str) -> str:
+	"""Decimal mark of an exported file. It is the mark of `locale.formats`, which the screen uses."""
+	formats = user_formats(user, resolve_locale_chain(user, site=frappe).language_tag)
+	return "," if formats["number_format"].rstrip("#").endswith(",") else "."
 
 
 def _key_title(key: str) -> str:

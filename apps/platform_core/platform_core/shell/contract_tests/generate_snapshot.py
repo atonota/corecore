@@ -22,6 +22,8 @@ PROJECTION_COMPONENTS = (
 	"Formatting",
 	"Language",
 	"Branding",
+	"Terms",
+	"TermOverride",
 	"Locale",
 	"CalendarDate",
 	"Instant",
@@ -30,6 +32,13 @@ PROJECTION_COMPONENTS = (
 	"WallClockEvent",
 	"WallClockChange",
 	"WallClockRecalculation",
+	"PagePreviewLink",
+	"PagePreview",
+	"PublicPageBlock",
+	"PublicPageSeo",
+	"PublicPage",
+	"PublicPageNotFound",
+	"PublicPageSourceConfig",
 )
 
 

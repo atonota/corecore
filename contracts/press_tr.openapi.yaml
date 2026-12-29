@@ -1930,6 +1930,102 @@ paths:
                           type: string
         "403":
           description: The caller cannot run System Manager maintenance. No site changes.
+  /api/method/press_tr.revenue_schedule.export_revenue_schedule:
+    post:
+      operationId: exportRevenueSchedule
+      summary: Build and export the monthly revenue table.
+      description: A System Manager starts this export by hand (CC-P350). Press spreads each paid subscription invoice evenly over its service months (IFRS 15) and writes one line for each month that has no line yet. Each line keeps the invoice currency, the ECB rate frozen on the invoice and the Turkish lira amount. The lira rate comes from the same ECB day and never changes. An accepted refund cancels the lines of the months after it. Nothing is written to a general ledger. No scheduled job runs this export. The bench command export-revenue-schedule does the same work.
+      security:
+        - deskSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                invoice:
+                  type: string
+                  description: Export only the lines of this invoice.
+                team:
+                  type: string
+                  description: Export only the lines of this team.
+      responses:
+        "200":
+          description: Counts of written and cancelled lines, skipped invoices and the table rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [built, cancelled, skipped, lines]
+                    properties:
+                      built:
+                        type: integer
+                        minimum: 0
+                      cancelled:
+                        type: integer
+                        minimum: 0
+                      skipped:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invoice, reason]
+                          properties:
+                            invoice:
+                              type: string
+                            reason:
+                              type: string
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invoice, team, line_no, line_count, month_start, month_end, currency, amount, ecb_rate, ecb_rate_date, try_rate, try_amount, status, cancelled_by]
+                          properties:
+                            invoice:
+                              type: string
+                            team:
+                              type: [string, "null"]
+                            line_no:
+                              type: integer
+                              minimum: 1
+                            line_count:
+                              type: integer
+                              minimum: 1
+                            month_start:
+                              type: string
+                              format: date
+                            month_end:
+                              type: string
+                              format: date
+                            currency:
+                              type: string
+                              pattern: "^[A-Z]{3}$"
+                            amount:
+                              type: string
+                            ecb_rate:
+                              type: [string, "null"]
+                            ecb_rate_date:
+                              type: [string, "null"]
+                              format: date
+                            try_rate:
+                              type: string
+                            try_amount:
+                              type: string
+                            status:
+                              type: string
+                              enum: [Active, Cancelled]
+                            cancelled_by:
+                              type: [string, "null"]
+        "403":
+          description: The caller is not a System Manager. Press writes and exports nothing.
   /api/method/press_tr.ecb_rates.refresh_rates:
     post:
       operationId: refreshEcbRates
@@ -3225,6 +3321,525 @@ paths:
           description: The Press team does not exist.
         "417":
           description: A filter date, export format or row limit is invalid.
+  /api/method/press_tr.api.ops.search_customers:
+    post:
+      operationId: searchCustomers
+      summary: Find customer teams by name.
+      description: A registered human billing operator searches the record name, title and company name of the teams (CW-P37). Each row has the number of sites that are not archived. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  description: Part of the team name with at least two letters or digits. The percent sign and backslash are ignored.
+                  minLength: 2
+                  maxLength: 140
+                limit:
+                  type: integer
+                  description: Rows in one page.
+                  minimum: 1
+                  maximum: 50
+                  default: 20
+                start:
+                  type: integer
+                  description: Number of rows to skip.
+                  minimum: 0
+                  maximum: 10000
+                  default: 0
+      responses:
+        "200":
+          description: Matching customer teams, ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [customers, has_next_page]
+                    properties:
+                      customers:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [team, title, enabled, site_count]
+                          properties:
+                            team:
+                              type: string
+                              description: Name of the customer team.
+                            title:
+                              type: [string, "null"]
+                              description: Company name, or the team title.
+                            enabled:
+                              type: boolean
+                              description: True when the team is active.
+                            site_count:
+                              type: integer
+                              description: Number of sites that are not archived.
+                              minimum: 0
+                      has_next_page:
+                        type: boolean
+                        description: True when another page exists.
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "417":
+          description: The search text or page is not valid.
+  /api/method/press_tr.api.ops.customer_overview:
+    post:
+      operationId: getCustomerOverview
+      summary: Read one customer in one view.
+      description: A registered human billing operator reads one team, its sites and modules, subscriptions, collection stage and last 20 support requests (CW-P37). The response has no email address, support reason or secret key. It shows at most 100 sites and 200 enabled subscriptions. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  description: Name of the customer team.
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: The chosen customer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, sites, has_more_sites, paid_plan, subscriptions, has_more_subscriptions, collection_stage, support_records]
+                    properties:
+                      team:
+                        type: object
+                        additionalProperties: false
+                        required: [name, title, enabled, country, currency]
+                        properties:
+                          name:
+                            type: string
+                            description: Name of the customer team.
+                          title:
+                            type: [string, "null"]
+                            description: Company name, or the team title.
+                          enabled:
+                            type: boolean
+                            description: True when the team is active.
+                          country:
+                            type: [string, "null"]
+                            description: Country of the team.
+                          currency:
+                            type: [string, "null"]
+                            description: Billing currency of the team.
+                      sites:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, status, plan, trial_end_date, modules]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the site.
+                            status:
+                              type: string
+                              description: Site status in Press.
+                            plan:
+                              type: [string, "null"]
+                              description: Site plan, or null.
+                            trial_end_date:
+                              type: [string, "null"]
+                              description: Last day of the trial, or null.
+                              format: date
+                            modules:
+                              type: array
+                              items:
+                                type: string
+                      has_more_sites:
+                        type: boolean
+                        description: True when the team has more than 100 sites.
+                      paid_plan:
+                        oneOf:
+                          - type: "null"
+                          - type: object
+                            additionalProperties: false
+                            required: [plan, period_end]
+                            properties:
+                              plan:
+                                type: string
+                                description: Plan of the paid period that covers today.
+                              period_end:
+                                type: string
+                                description: Last paid day.
+                                format: date
+                      subscriptions:
+                        type: array
+                        maxItems: 200
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, document_type, document_name, site, plan, interval]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the Subscription record.
+                            document_type:
+                              type: string
+                              description: Type of the subscribed record, such as Site or Marketplace App.
+                            document_name:
+                              type: string
+                              description: Name of the subscribed record.
+                            site:
+                              type: [string, "null"]
+                              description: Site of the subscription, or null.
+                            plan:
+                              type: [string, "null"]
+                              description: Plan of the subscription, or null.
+                            interval:
+                              type: [string, "null"]
+                              description: Billing interval, or null.
+                      has_more_subscriptions:
+                        type: boolean
+                        description: True when the team has more than 200 enabled subscriptions.
+                      collection_stage:
+                        type: string
+                        description: Stage computed from stored invoices and sites. Press stores no stage. clear has no open invoice. open has an unpaid invoice that is not late. overdue has a late invoice. suspended has a late invoice and a suspended site. uncollectible has only invoices that were closed as uncollectible.
+                        enum: [clear, open, overdue, suspended, uncollectible]
+                      support_records:
+                        type: array
+                        maxItems: 20
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, status, administrator, requested_at, approved_at, expires_at]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the Support Access record.
+                            status:
+                              type: string
+                              description: Status of the support request.
+                            administrator:
+                              type: boolean
+                              description: True for a request with administrator access.
+                            requested_at:
+                              type: [string, "null"]
+                              description: Request time in UTC.
+                              format: date-time
+                            approved_at:
+                              type: [string, "null"]
+                              description: Approval time in UTC, or null.
+                              format: date-time
+                            expires_at:
+                              type: [string, "null"]
+                              description: End of the access in UTC, or null.
+                              format: date-time
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: Team is missing.
+  /api/method/press_tr.api.ops.customer_billing:
+    post:
+      operationId: getCustomerBilling
+      summary: Read the balance and open invoices of one customer.
+      description: A registered human billing operator reads the balance, the unpaid invoices and the collection stage of one team before a credit, due date, suspension or refund action (CW-P38). The invoice with the earliest due date comes first. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  description: Name of the customer team.
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: Balance, open invoices and collection stage.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, currency, balance, open_invoices, has_more_invoices, collection_stage]
+                    properties:
+                      team:
+                        type: string
+                        description: Name of the customer team.
+                      currency:
+                        type: [string, "null"]
+                        description: Billing currency of the team.
+                      balance:
+                        type: string
+                        description: Team balance in the billing currency.
+                        pattern: '^-?\d+\.\d{2}$'
+                      open_invoices:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, currency, amount_due, due_date, period_start, period_end, overdue]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the unpaid invoice.
+                            currency:
+                              type: string
+                              description: Currency of the invoice.
+                            amount_due:
+                              type: string
+                              description: Amount due with tax.
+                              pattern: '^-?\d+\.\d{2}$'
+                            due_date:
+                              type: [string, "null"]
+                              description: Last day of payment.
+                              format: date
+                            period_start:
+                              type: [string, "null"]
+                              description: First day of the invoice period.
+                              format: date
+                            period_end:
+                              type: [string, "null"]
+                              description: Last day of the invoice period.
+                              format: date
+                            overdue:
+                              type: boolean
+                              description: True when the last day of payment has passed.
+                      has_more_invoices:
+                        type: boolean
+                        description: True when the team has more than 100 unpaid invoices.
+                      collection_stage:
+                        type: string
+                        description: Stage computed from stored invoices and sites. Press stores no stage. clear has no open invoice. open has an unpaid invoice that is not late. overdue has a late invoice. suspended has a late invoice and a suspended site. uncollectible has only invoices that were closed as uncollectible.
+                        enum: [clear, open, overdue, suspended, uncollectible]
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "404":
+          description: The Press team does not exist.
+        "417":
+          description: Team is missing.
+  /api/method/press_tr.api.ops.list_pending_transfers:
+    post:
+      operationId: listPendingTransfers
+      summary: List recorded bank transfers that still wait for an invoice.
+      description: A registered human billing operator lists the PTR Bank Transfer records whose credit is not fully used (CW-P39). Each row compares the unused credit with the open invoices of the same team and currency. Press uses the oldest credit of a team first. Money from an unknown sender is not in the list because Press has no record of it. The oldest transfer comes first. The endpoint changes nothing.
+      security:
+        - billingOperatorSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                limit:
+                  type: integer
+                  description: Rows in one page.
+                  minimum: 1
+                  maximum: 50
+                  default: 20
+                after:
+                  type: string
+                  description: The next_cursor of the previous page. Leave it out for the first page.
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: Waiting transfers and the receipt limit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [transfers, next_cursor, receipt_max_file_size_mb]
+                    properties:
+                      transfers:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, team, team_title, bank_account_ending, bank_reference, recorded_at, currency, amount, unallocated_amount, open_invoice_count, open_invoice_total, difference]
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the PTR Bank Transfer record.
+                            team:
+                              type: string
+                              description: Name of the customer team.
+                            team_title:
+                              type: [string, "null"]
+                              description: Company name, or the team title.
+                            bank_account_ending:
+                              type: string
+                              description: Last four characters of the receiving account.
+                              maxLength: 4
+                            bank_reference:
+                              type: string
+                              description: Reference number of the bank transfer.
+                            recorded_at:
+                              type: [string, "null"]
+                              description: Time when the operator recorded the transfer, in UTC.
+                              format: date-time
+                            currency:
+                              type: string
+                              description: Currency of the transfer.
+                            amount:
+                              type: string
+                              description: Amount of the bank transfer.
+                              pattern: '^-?\d+\.\d{2}$'
+                            unallocated_amount:
+                              type: string
+                              description: Part of the credit that no invoice has used.
+                              pattern: '^-?\d+\.\d{2}$'
+                            open_invoice_count:
+                              type: integer
+                              description: Number of open invoices in the same currency.
+                              minimum: 0
+                            open_invoice_total:
+                              type: string
+                              description: Total due of these invoices.
+                              pattern: '^-?\d+\.\d{2}$'
+                            difference:
+                              type: string
+                              description: Unused credit minus the total due. A negative amount means that money is missing.
+                              pattern: '^-?\d+\.\d{2}$'
+                      next_cursor:
+                        type: [string, "null"]
+                        description: Cursor of the next page, or null at the end. A page can have fewer rows than the limit.
+                      receipt_max_file_size_mb:
+                        type: [integer, "null"]
+                        minimum: 1
+                        description: Largest receipt file in megabytes, read from max_file_size of System Settings (G-48). Null when the setting is empty.
+        "403":
+          description: A registered human billing operator, CSRF header or document permission is missing.
+        "417":
+          description: The page is not valid.
+  /api/method/press_tr.api.announcements.list_service_announcements:
+    post:
+      x-frappe-original: [service.announcements]
+      operationId: listServiceAnnouncements
+      summary: List active and upcoming service announcements.
+      description: A signed-in customer reads the outage, maintenance and recovery announcements that operations published in the panel (CW-P47). An announcement that operations only e-mailed is not in the list. An outage stays until its recovery is published. The recovery must have exactly the same service name as the outage. A maintenance stays until its end. A recovery stays for 24 hours. The list has at most 20 rows. Open outages come first, then other active announcements, then the next planned maintenance. One user may read it 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Announcements, open outages first and planned maintenance last.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [announcements, status_page_url]
+                    properties:
+                      announcements:
+                        type: array
+                        maxItems: 20
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [name, kind, service, starts_at, ends_at]
+                          properties:
+                            name:
+                              type: string
+                              description: Identifier of the announcement.
+                            kind:
+                              type: string
+                              description: Kind of the announcement.
+                              enum: [outage, maintenance, recovery]
+                            service:
+                              type: string
+                              description: Name of the affected service.
+                            starts_at:
+                              type: string
+                              description: Start of the outage or maintenance, or the time of the recovery, in UTC.
+                              format: date-time
+                            ends_at:
+                              type: [string, "null"]
+                              description: Planned end of the maintenance in UTC. Null for an outage and a recovery.
+                              format: date-time
+                      status_page_url:
+                        type: [string, "null"]
+                        description: Public status page from the press_status_page_url site setting, or null.
+                        format: uri
+        "403":
+          description: A human Press session or CSRF header is missing.
+        "429":
+          description: The user reached the announcement list limit.
   /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp
@@ -3268,6 +3883,9 @@ components:
       in: cookie
       name: sid
       description: An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.
+      x-second-approval:
+        required: false
+        description: The operator panel reads and writes in press_tr.api.ops with this one session. No second approval exists for these writes. One registered operator completes a credit, due date, suspension or refund action alone, and the server never answers that a second approver is required.
     identitySync:
       type: http
       scheme: bearer

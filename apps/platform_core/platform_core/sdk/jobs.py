@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""Background jobs that carry the site and language of the request that queued them (CC-185, CC-P305).
+"""Background jobs that carry the site, user and language of the request that queued them.
 
-`enqueue` reads the site and active session language from the open Frappe context, never from
-caller arguments. The worker calls `run_site_job`. It opens that site, applies the queued language
+CC-185, CC-P305 and TEN-05. `enqueue` reads the site, session user and active session language
+from the open Frappe context, never from caller arguments. A worker that opens the site itself
+signs in the queued user, or Guest, never the Administrator of `frappe.connect`. The worker calls `run_site_job`. It opens that site, applies the queued language
 while the job runs, restores the previous language afterwards and closes any site context it
 opened, so the next job in the same worker process starts clean. A job without a site is refused.
 It never runs on the site of an earlier job.
@@ -12,8 +13,10 @@ import re
 from collections.abc import Mapping
 from contextlib import contextmanager
 
+from platform_core.locale_chain import is_open_language
+
 RUNNER = "platform_core.sdk.jobs.run_site_job"
-_RESERVED = frozenset({"site", "job_site", "job_method", "job_kwargs", "job_language"})
+_RESERVED = frozenset({"site", "job_site", "job_method", "job_kwargs", "job_language", "job_user"})
 _METHOD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+")
 _LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
@@ -109,6 +112,10 @@ class SiteJobs:
 	def current_site(self) -> str:
 		return _clean_site(getattr(self._frappe.local, "site", None))
 
+	def current_user(self) -> str:
+		session = getattr(self._frappe.local, "session", None)
+		return _clean_site(getattr(session, "user", None))
+
 	def current_language(self) -> str:
 		local = getattr(self._frappe, "local", None)
 		language = _clean_language(getattr(local, "lang", None))
@@ -128,7 +135,7 @@ class SiteJobs:
 		enqueue_after_commit: bool = False,
 		**kwargs,
 	):
-		"""Queues `method` with `kwargs` for the site and language of the open request."""
+		"""Queues `method` with `kwargs` for the site, user and language of the open request."""
 		if not isinstance(method, str) or not _METHOD.fullmatch(method):
 			raise ValueError("The job method must be a dotted Python path")
 		reserved = sorted(_RESERVED & set(kwargs))
@@ -147,6 +154,7 @@ class SiteJobs:
 			job_method=method,
 			job_kwargs=dict(kwargs),
 			job_language=language or None,
+			job_user=self.current_user() or None,
 		)
 
 	def run(
@@ -155,8 +163,9 @@ class SiteJobs:
 		job_method: str,
 		job_kwargs: dict | None = None,
 		job_language: str | None = None,
+		job_user: str | None = None,
 	):
-		"""Runs one queued job on its own site with the queued language and closes any opened site."""
+		"""Runs one queued job on its own site as the queued user and closes any opened site."""
 		site = _clean_site(job_site)
 		if not site:
 			raise MissingSiteError("The job has no site. It does not run.")
@@ -165,12 +174,17 @@ class SiteJobs:
 		if open_site and open_site != site:
 			raise SiteMismatchError("The worker has another site open. The job does not run.")
 		language = _clean_language(job_language)
+		if language and not is_open_language(language):
+			# A job queued before the language closed (D-19). The before_job hook picks an open one.
+			language = ""
 		opened = not open_site
 		if opened:
 			frappe.init(site=site)
 		try:
 			if opened:
 				frappe.connect()
+				# `connect` signs in Administrator. The job keeps the permissions of its own user.
+				frappe.set_user(_clean_site(job_user) or "Guest")
 			with _preserve_language_context(frappe.local, language):
 				return frappe.get_attr(job_method)(**(job_kwargs or {}))
 		finally:
@@ -189,6 +203,7 @@ def run_site_job(
 	job_method: str = "",
 	job_kwargs: dict | None = None,
 	job_language: str | None = None,
+	job_user: str | None = None,
 ):
 	"""The queued method. The worker calls it with the fields that `enqueue` stored."""
-	return SiteJobs().run(job_site, job_method, job_kwargs, job_language=job_language)
+	return SiteJobs().run(job_site, job_method, job_kwargs, job_language=job_language, job_user=job_user)

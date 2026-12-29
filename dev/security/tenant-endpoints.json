@@ -5,6 +5,7 @@
     "tr_localization"
   ],
   "excluded_apps": {
+    "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
     "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it."
   },
@@ -56,6 +57,33 @@
       "access": "guest",
       "source": "override",
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.draft_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.probe_bob",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.publish_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.access.create_api_key",
@@ -220,6 +248,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.ai.ask_conductor",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P364 conductor, the single AI assistant (contracts/platform_core-ai.openapi.yaml). In website_user_allowed_methods; no panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.ai.get_proposal",
       "methods": [
         "GET"
@@ -308,6 +345,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.ai.set_specialist_enabled",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only; kept off website_user_allowed_methods (hooks.py)."
     },
     {
       "route": "/api/method/platform_core.api.app_modules.call_action",
@@ -571,6 +617,15 @@
       "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.collection.list_views",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P411 module list views (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.collection.save_record",
       "methods": [
         "POST"
@@ -623,6 +678,33 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.list_term_overrides",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P304 tenant terms; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.set_term_override",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P304 tenant terms; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.remove_term_override",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P304 tenant terms; no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.customization.set_field_property",
@@ -1237,6 +1319,25 @@
       "evidence": "CC-P323. PLT Legal Hold Manager only. Kept off website_user_allowed_methods (hooks.py). No panel call yet."
     },
     {
+      "route": "/api/method/platform_core.api.privacy.confirm_parental_consent",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "Guardian e-mail confirmation link for CC-P325 parental consent (contracts/platform_core-identity.openapi.yaml)."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.get_parental_consent_status",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Panel parental consent status check for CC-P325 (contracts/platform_core-identity.openapi.yaml)."
+    },
+    {
       "route": "/api/method/platform_core.api.privacy.request_personal_data",
       "methods": [
         "POST"
@@ -1244,6 +1345,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.submit_age_consent",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Panel age-class evaluation and guardian verification request for CC-P325 (contracts/platform_core-identity.openapi.yaml)."
     },
     {
       "route": "/api/method/platform_core.api.profile.get_my_profile",
@@ -1390,6 +1500,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.articles.search_public_articles",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P445 guest search of published guest Wiki pages. No page calls it yet (apps/platform_core/platform_core/api/articles.py)."
+    },
+    {
       "route": "/api/method/platform_core.api.locale.suggest_locale",
       "methods": [
         "GET"
@@ -1406,6 +1525,42 @@
       "access": "guest",
       "source": "spa",
       "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.create_page_preview_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) issues a signed time-limited preview address for a draft page or snapshot. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.open_page_preview",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) opens a signed draft or snapshot preview isolated from live publication and public caches. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) serves only the sanitized published projection of a guest-public page from the company site's single selected source and open language. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page_source",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) reads the company site's single selected public page source summary for an authorized company member. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
     },
     {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",
@@ -1769,6 +1924,15 @@
       "evidence": "In website_user_allowed_methods (CC-P315). Verifies active site, company membership and Helpdesk create permission, reads customer language and time zone from user settings, and routes the ticket to a follow-the-sun support queue from configuration with Idempotency-Key deduplication. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.get_ticket",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P385). Returns HTTP 503 when Helpdesk is not installed, then verifies active site, company membership, ticket ownership and read and write permission before returning the ticket with its public Helpdesk Communication messages. Internal comments are excluded. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.support.update_ticket",
       "methods": [
         "POST"
@@ -1812,6 +1976,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "System Manager only. An operator reports the period through the subscription API. No browser caller is required."
+    },
+    {
+      "route": "/api/method/platform_core.api.observability.get_label_fallbacks",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P317 (contracts/platform_core-observability.openapi.yaml). Company administrators read only the active site's language and DocType counters."
     },
     {
       "route": "/api/method/platform_core.api.observability.get_response_times",
@@ -2102,6 +2275,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
     },
     {
+      "route": "/api/method/platform_core.pending_approvals.list_pending_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P410 one paged list of the records the signed-in user can approve now, across every module (contracts/platform_core-approvals.openapi.yaml). The panel screen is out of scope, so no frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.web_push.delete_web_push_subscription",
       "methods": [
         "POST"
@@ -2165,6 +2347,15 @@
       "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
     },
     {
+      "route": "/api/method/platform_core.api.notification_deliveries.list_notification_deliveries",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P433 (contracts/platform_core-notification-deliveries.openapi.yaml). Only the two manager roles read; rows are narrowed to the caller's companies. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.list_audit_records",
       "methods": [
         "GET"
@@ -2217,6 +2408,96 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-P320). Checks read permission on the File record and its attached target record before reading stored bytes or calling the site's SignatureVerifier. Contract: contracts/platform_core-signature-verification.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.membership_retention.anonymize_ended_memberships",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P348 ended membership anonymization. A System Manager with write permission on PLT Organization Membership starts it by hand. The bench command anonymize-ended-memberships does the same. Contract: contracts/platform_core-membership-retention.openapi.yaml. No panel call."
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.list_organizations",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.create_organization",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.list_applications",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.get_application",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.register_application",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.add_return_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.list_invitations",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.invite_member",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.identity_console.get_usage",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "Decision 0046, “Identity” section of the panel: src/modules/identity/client.ts"
     }
   ],
   "desk": [

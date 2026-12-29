@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APPS = ("tr_localization", "platform_core", "hrms_tr")
+APPS = ("tr_localization", "platform_core")
 CONTRACTS = ("ai", "identity", "access", "model-gateway")
 APT = ["tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-eng"]
 REPO = "git+https://github.com/atonota/corecore"

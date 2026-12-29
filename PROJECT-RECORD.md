@@ -124,6 +124,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-15. Yalnız Frappe 16.x kullanılır. Kural dosyaları son karardır.** Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “namin dosyasından frappe 15 ile ilgili talimat gelse bile, tamamen frappe 16.x ile geliştirme yap. frappe 16.x nimetlerinden faydalan.” Ayrıca kural dosyaları için “bunlar son kararım” dedi.
   - Kural dosyalarındaki Frappe 15 uyum notları uygulanmaz. Frappe 16 davranışı esas alınır.
   - Frappe 16'nın hazır özellikleri tercih edilir. Örneğin API v2, `UnitTestCase` ve `IntegrationTestCase`, `extend_doctype_class`, `autoname: UUID` ve `frappe.qb`. Her kullanım Frappe 16.56.0 kaynağında doğrulanır.
+  - 28 Aralık 2026 Pazartesi günkü istisna: `autoname: UUID` şimdilik kullanılmaz. Canlı veritabanı sunucusu 10.6 sürümündedir ve bu sütun türünü tanımaz. UUID adı isteyen kayıt `UUIDNamedDocument` sınıfından türer.
   - Kural dosyaları `docs/standards/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
   - Sihirli bağlantı ve Apple ile giriş MVP'ye girer (karar dosyası, 786. satır). Eklenti lisansı Apache-2.0 ya da MIT olur.
 
@@ -154,6 +155,20 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   3. İstisna depoya gönderimi kapsamaz. Gönderimi bir kişi elle başlatır.
   4. İstisna uygulama kodunu ve geliştirme Mac'ini kapsamaz.
   - Weblate henüz kurulmadı. Kurulumu DevOps sorumlusu yapar.
+
+- **D-19. Açık diller yalnız İngilizce ve Türkçedir.** Proje sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Proje sahibi şöyle yazdı: “dil olarak sadece İngilizce ve Türkçe kalsın”.
+  1. Bu karar, CC-P334 işindeki 26 Aralık 2026 günkü dil açılışının yerine geçer.
+  2. Kapalı dillerin çeviri taslakları silinmez.
+  3. Kapalı bir dil seçmiş kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür.
+  - Kuralın yeri `apps/platform_core/platform_core/locale_chain.py` dosyasıdır.
+
+- **D-20. Ülke kapsamı G20 ülkeleri, Güney Kıbrıs ve Kuzey Kıbrıs'tır.** Proje sahibi bu kararı 27 Aralık 2026 Pazar günü verdi.
+  1. Kapsamdaki her ülkenin biçim, ölçü, adres ve veri koruma kaydı vardır. Kuzey Kıbrıs'ın fatura adresi kaydı yoktur.
+  2. Tarih, saat, sayı ve kağıt biçimi kullanıcının ülkesinden gelir. Dil bu biçimi belirlemez.
+  3. Kapsamda olmak satışa açık olmak değildir. Satışa açık ülke yalnız Türkiye'dir.
+  4. Kuzey Kıbrıs için ISO kodu yoktur. Sistem `QN` kodunu kullanır. ISO bu kodu kullanıcılara bırakır. Kod ödeme, fatura ve vergi servisine gönderilmez.
+  5. Yeni veri koruma kayıtları hukuk onayı bekler.
+  - Kuralın testi `contracts/tests/test_country_scope.py` dosyasıdır.
 
 ## Orkestratörün seçtiği varsayılanlar
 
@@ -945,7 +960,7 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
 | Hesap silme isteği (O-27) | E-posta ve Keycloak kimliği | İş bitene kadar | İş bitince kayıt anonim yapılır |
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |
-| `PLT Organization Membership` kaydı | Kullanıcının e-postası (`user`), kuruluşun kimliği ve kaydeden hizmet hesabı (`added_by`) | Üyelik sürdükçe. Biten üyelik kaydı da durur. Bu kaydın saklama süresi yazılmadı. Bu madde teknik borçtur (G-15) | Silme yolu yazılmadı. Kaydı yalnız `identity-sync` yazar; elle oluşturma, değiştirme ve silme reddedilir (CC-P346). Hesap silme akışı bu kaydı silmez. Bu madde teknik borçtur (G-15) |
+| `PLT Organization Membership` kaydı | Kullanıcının e-postası (`user`), kuruluşun kimliği ve kaydeden hizmet hesabı (`added_by`) | Üyelik sürdükçe. Biten üyelik kaydı bitişten sonra 2 yıl (24 ay) kalır. Süre `ended_membership_retention_months` site ayarından okunur. Süre bitiş zamanından (`ended_on`) başlar (26 Aralık 2026 proje sahibi kararı, CC-P348) | Saklama temizliği elle çalışır: `bench anonymize-ended-memberships` komutu ya da `platform_core.api.membership_retention.anonymize_ended_memberships` ucu. Temizlik e-postaları siler, kaydın değişiklik geçmişini de siler. Kuruluş ve durum kalır. Etkin `PLT Legal Hold` kaydı olan kullanıcının kayıtları değişmez. Kaydı yalnız `identity-sync` yazar; elle oluşturma, değiştirme ve silme reddedilir (CC-P346) |
 | Kurumsal giriş rol dosyası (`export_realm_roles`) | Keycloak kullanıcı numarası (`subject`) ve kuruluşun Keycloak kimliği. E-posta ve ad tutulmaz | `apply` komutu bitene kadar. Dosya Git'e girmez ve 0600 izniyle yazılır | DevOps sorumlusu `apply` bitince dosyayı elle siler |
 | Takım daveti (`PTR Team Invitation`) | Davet edilen kişinin e-postası, daveti kullanan ve iptal eden kişi | Şirketin saklama kaydı süresi dolana kadar. Süreyi proje sahibi seçer | Saklama temizliği (`press_tr.api.retention.purge_expired_records`) şirketin davetlerini kalıcı siler. “Deleted Document” içinde kopya kalmaz. Şirketin bir saklama kaydında hukuki bekletme varsa hiçbir kayıt silinmez. Kişisel kayıt türlerinin tek listesi `TEAM_PERSONAL_DOCTYPES` adını taşır (CC-P223) |
 | HRMS TR çalışan ve izin kayıtları | Ad, izin tarihleri, onaylayan kişi | İş ilişkisi sürdükçe. Yasal saklama süresini hukuk sorumlusu belirler. Bu madde teknik borçtur | Hesap silme, çalışan kartındaki alanları O-41 kapsamına göre anonim yapar. İş kayıtları kalır (O-27). Alt tablolardaki kişisel alanlar ve iş kayıtlarındaki ad kopyaları temizlenir (O-80). |

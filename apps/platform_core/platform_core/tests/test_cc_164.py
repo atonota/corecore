@@ -229,7 +229,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		),
 		"platform_core.shell.cache": _build_module(
 			"platform_core.shell.cache",
-			BOOTSTRAP_KEY_PREFIX="platform_core:shell:bootstrap:v3:",
+			BOOTSTRAP_KEY_PREFIX="platform_core:shell:bootstrap:v4:",
 			forget_user_bootstrap=lambda user: None,
 			permission_version=lambda: "cc164-perm-v1",
 		),
@@ -548,13 +548,13 @@ class CC164Sandbox:
 			patch.object(list_export_mod, "frappe", fake_frappe),
 			patch.object(list_export_mod, "send_csv_file", self._capture_csv),
 			# The region of the file layout has its own test (CC-P276).
-			patch.object(list_export_mod, "user_language_region", lambda account: None),
+			patch.object(list_export_mod, "user_decimal_mark", lambda account: "."),
 			patch.object(metadata_mod, "frappe", fake_frappe),
 			patch.object(metadata_mod, "has_permission", fake_frappe.has_permission),
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
 			patch.object(metadata_mod, "permission_version", lambda: "cc164-perm-v1"),
 			# Label translation has its own test (CC-159). Here labels keep their source text.
-			patch.object(metadata_mod, "label_translator", lambda account: lambda text, **_kwargs: text),
+			patch.object(metadata_mod, "label_translator", lambda account, **_options: lambda text, **_kwargs: text),
 			patch.object(metadata_policy, "frappe", fake_frappe),
 			patch.object(session_locale, "frappe", fake_frappe),
 		):
@@ -570,7 +570,7 @@ class CC164Sandbox:
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
 			patch.object(metadata_mod, "permission_version", lambda: "cc164-perm-v1"),
 			# Label translation has its own test (CC-159). Here labels keep their source text.
-			patch.object(metadata_mod, "label_translator", lambda account: lambda text, **_kwargs: text),
+			patch.object(metadata_mod, "label_translator", lambda account, **_options: lambda text, **_kwargs: text),
 			patch.object(metadata_policy, "frappe", fake_frappe),
 			patch.object(session_locale, "frappe", fake_frappe),
 		):

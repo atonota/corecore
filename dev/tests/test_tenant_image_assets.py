@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEV_DOCKERFILE = ROOT / "dev/Dockerfile.tenant"
 DEPLOY_DOCKERFILE = ROOT / "deploy/images/tenant.Dockerfile"
+TRIAL_DOCKERFILE = ROOT / "deploy/images/tenant-trial.Dockerfile"
 
 
 def built_apps(dockerfile):
@@ -40,8 +41,12 @@ class TenantImageAssetsTest(unittest.TestCase):
         self.assertTrue({"platform_core", "tr_localization"} <= installed)
         self.assertLessEqual(installed, built_apps(DEV_DOCKERFILE))
 
-    def test_dev_image_builds_the_same_apps_as_the_deploy_image(self):
-        self.assertEqual(built_apps(DEV_DOCKERFILE), built_apps(DEPLOY_DOCKERFILE))
+    def test_dev_image_builds_the_apps_of_the_deploy_and_trial_images(self):
+        trial = built_apps(TRIAL_DOCKERFILE)
+        self.assertEqual(built_apps(DEV_DOCKERFILE), built_apps(DEPLOY_DOCKERFILE) | trial)
+        # The trial apps stay out of the release image (CC-P385).
+        self.assertFalse(built_apps(DEPLOY_DOCKERFILE) & trial)
+        self.assertEqual(installed_apps(TRIAL_DOCKERFILE), trial)
 
 
 if __name__ == "__main__":

@@ -253,6 +253,27 @@ def check_data_region(context):
 		raise SystemExit(1)
 
 
+@click.command("anonymize-ended-memberships")
+@pass_context
+def anonymize_ended_memberships(context):
+	"""Anonymize ended memberships whose retention period is over (CC-P348).
+
+	The HTTP endpoint `platform_core.api.membership_retention.anonymize_ended_memberships` does the
+	same cleanup. A membership under an active "PLT Legal Hold" record stays as it is.
+	"""
+	from platform_core.identity import membership_retention
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		frappe.set_user("Administrator")
+		summary = membership_retention.anonymize_expired_memberships()
+		frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(summary, sort_keys=True))
+
+
 commands = [
 	export_organization_memberships,
 	report_duplicate_memberships,
@@ -264,4 +285,5 @@ commands = [
 	retire_language,
 	recalculate_wall_clock_events,
 	check_data_region,
+	anonymize_ended_memberships,
 ]

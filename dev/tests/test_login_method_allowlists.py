@@ -119,9 +119,20 @@ EXPECTED = {
     # The company administrator proves and binds a custom domain in the panel (CC-74).
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
+    "platform_core.api.notification_deliveries.list_notification_deliveries": PANEL,
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
+    # Decision 0046: the “Identity” section. The service checks the role and the session person.
+    "platform_core.api.identity_console.list_organizations": PANEL,
+    "platform_core.api.identity_console.create_organization": PANEL,
+    "platform_core.api.identity_console.list_applications": PANEL,
+    "platform_core.api.identity_console.get_application": PANEL,
+    "platform_core.api.identity_console.register_application": PANEL,
+    "platform_core.api.identity_console.add_return_address": PANEL,
+    "platform_core.api.identity_console.list_invitations": PANEL,
+    "platform_core.api.identity_console.invite_member": PANEL,
+    "platform_core.api.identity_console.get_usage": PANEL,
     # Reseller endpoints (G-169, G-170, CC-P340). The reseller panel lists, reads, requests customers and lists own commissions.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
@@ -191,6 +202,10 @@ EXPECTED = {
     "press_tr.api.billing.delete_stored_card": PANEL,
     # CC-P209: a team owner or admin reads the installment terms of a plan.
     "press_tr.api.billing.get_installment_options": PANEL,
+    # CW-P40: a team owner lists the open support requests of the own teams.
+    "press_tr.api.support_requests.list_open_requests": PANEL,
+    # CW-P47: a signed-in customer reads the service announcements.
+    "press_tr.api.announcements.list_service_announcements": PANEL,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
@@ -207,6 +222,7 @@ EXPECTED = {
     # CC-P252: a System Manager runs the disk quota check by hand.
     "press_tr.api.disk_quota.check_disk_quota": ADMIN,
     "press_tr.ecb_rates.refresh_rates": ADMIN,
+    "press_tr.revenue_schedule.export_revenue_schedule": ADMIN,
     # CC-P330: a System Manager calculates a team's support response time and service credit.
     "press_tr.api.support_sla.response_time": ADMIN,
     "press_tr.api.support_sla.service_credit": ADMIN,
@@ -229,6 +245,11 @@ EXPECTED = {
     # CC-P349: a registered Press Ops Billing operator refunds unused credit and exports credit accounting rows.
     "press_tr.api.ops.refund_credit": ADMIN,
     "press_tr.api.ops.export_credit_accounting": ADMIN,
+    # CW-P37, CW-P38, CW-P39: the same operator reads customers and waiting bank transfers.
+    "press_tr.api.ops.search_customers": ADMIN,
+    "press_tr.api.ops.customer_overview": ADMIN,
+    "press_tr.api.ops.customer_billing": ADMIN,
+    "press_tr.api.ops.list_pending_transfers": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,
@@ -258,11 +279,16 @@ EXPECTED = {
     "platform_core.api.observability.collect_rum": PUBLIC,
     # CC-P272: the language and region suggestion. A guest page and a panel account may both ask.
     "platform_core.api.locale.suggest_locale": PUBLIC,
+    # CC-P445: visitors and panel accounts search only the published guest Wiki pages.
+    "platform_core.api.articles.search_public_articles": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
+    "platform_core.api.observability.get_label_fallbacks": PANEL,
     "platform_core.api.observability.get_response_times": PANEL,
     # CC-P193: Prometheus scrapes the company metrics with the platform-metrics service token.
     "platform_core.api.observability.get_metrics": SERVICE,
     "platform_core.api.ai.issue_agent_token": PANEL,
+    # CC-P364: the end user talks to the conductor, the single AI assistant.
+    "platform_core.api.ai.ask_conductor": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
     "platform_core.api.ai.list_second_approvals": PANEL,
     "platform_core.api.ai.get_proposal": PANEL,
@@ -271,6 +297,7 @@ EXPECTED = {
     "platform_core.api.ai.resolve_proposal": PANEL,
     "platform_core.api.ai.propose_revert": PANEL,
     "platform_core.api.ai.purge_logs": ADMIN,
+    "platform_core.api.ai.set_specialist_enabled": ADMIN,
     # G-138 field help. A signed-in panel account reads the help of one field.
     "platform_core.api.help.get_field_help": PANEL,
     "platform_core.api.help.get_component_help": PANEL,
@@ -327,11 +354,19 @@ EXPECTED = {
     "platform_core.api.customization.list_workspaces": PANEL,
     "platform_core.api.customization.set_workspace_layout": PANEL,
     "platform_core.api.customization.reset_workspace_layout": PANEL,
+    # CC-P304 tenant terms. Only System Manager and Tenant Admin pass `require_manager`.
+    "platform_core.api.customization.list_term_overrides": PANEL,
+    "platform_core.api.customization.set_term_override": PANEL,
+    "platform_core.api.customization.remove_term_override": PANEL,
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,
     # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
     "platform_core.api.privacy.request_personal_data": PANEL,
+    # CC-P325 digital consent age and guardian confirmation. The guardian link works with or without a session.
+    "platform_core.api.privacy.submit_age_consent": PANEL,
+    "platform_core.api.privacy.get_parental_consent_status": PANEL,
+    "platform_core.api.privacy.confirm_parental_consent": PUBLIC,
     # CC-P245 (G-99) own profile. A signed-in panel account reads and changes only its own profile.
     "platform_core.api.profile.get_my_profile": PANEL,
     "platform_core.api.profile.update_my_profile": PANEL,
@@ -358,6 +393,7 @@ EXPECTED = {
     "platform_core.api.invoices.download_invoice": PANEL,
     # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
     "platform_core.api.support.create_ticket": PANEL,
+    "platform_core.api.support.get_ticket": PANEL,
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,
@@ -391,6 +427,9 @@ EXPECTED = {
     # They stay off the Website User list.
     "platform_core.api.region_catalogue.get_region_catalogue": ADMIN,
     "platform_core.api.region_catalogue.get_boundary_view": ADMIN,
+    # CC-P348 ended membership anonymization. A System Manager starts it by hand.
+    # It stays off the Website User list.
+    "platform_core.api.membership_retention.anonymize_ended_memberships": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

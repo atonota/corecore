@@ -6,11 +6,12 @@ import frappe
 from frappe.desk.desktop import get_workspaces
 from frappe.desk.doctype.sidebar.sidebar import SidebarContext, get_navigable_modules, resolve_sidebar
 from frappe.desk.utils import is_item_allowed
-from frappe.locale import get_date_format, get_first_day_of_the_week, get_time_format
+from frappe.locale import get_date_format, get_first_day_of_the_week, get_locale_value, get_time_format
 from frappe.translate import get_all_languages
 from frappe.utils import cint, get_system_timezone
 
 from platform_core import subscription
+from platform_core.locale_chain import is_open_language
 from platform_core.shell.app_modules import closed_modules
 from platform_core.shell.branding import site_branding
 from platform_core.shell.cache import (
@@ -21,9 +22,12 @@ from platform_core.shell.cache import (
 )
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
+from platform_core.shell.term_overrides import site_terms
 from platform_core.time_values import default_tzdb
 
 BOOTSTRAP_CACHE_SECONDS = 60
+# These roles manage the permissions of the site (`access/tenant_admin.py`).
+PERMISSION_ADMINS = frozenset({"Administrator", "System Manager", "Tenant Admin"})
 
 SIDEBAR_FIELDS = (
 	"name",
@@ -128,6 +132,16 @@ def get_bootstrap(user: str) -> dict:
 	return payload
 
 
+def site_environment() -> str:
+	"""Tell the panel whether this site is live or a trial (site config `site_environment`).
+
+	A site without the setting is live. The names of the live environment are read in any letter case, so a
+	live site never calls its real data a trial. Every other name, such as "alpha" or "beta", is a trial site.
+	"""
+	name = str(frappe.conf.get("site_environment") or "").strip().lower()
+	return "live" if name in {"", "live", "prod", "production"} else "test"
+
+
 def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: dict) -> str:
 	scope = digest(
 		[
@@ -138,6 +152,7 @@ def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: 
 			frappe.conf.get("shell_navigation_hosts"),
 			# A new TZDB release on the server must not be hidden behind a cached response (CC-P260).
 			default_tzdb().version(),
+			site_environment(),
 		]
 	)
 	return f"{BOOTSTRAP_KEY_PREFIX}{version}:{scope}"
@@ -196,10 +211,14 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 			"roles": roles,
 		},
 		"installed_apps": apps,
+		"environment": site_environment(),
 		"formatting": {
 			"time_zone": get_system_timezone(),
 			"currency": frappe.get_system_settings("currency") or None,
-			"number_format": frappe.get_system_settings("number_format") or "#,###.##",
+			# CC-P334: the Language record of a market locale holds its number format, as for dates.
+			"number_format": get_locale_value("number_format", language)
+			or frappe.get_system_settings("number_format")
+			or "#,###.##",
 			"rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",
 			# Frappe 16 reads these from the Language record first, then System Settings (frappe/locale.py).
 			"date_format": get_date_format(language),
@@ -212,6 +231,9 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 		"languages": enabled_languages(),
 		# The brand of this site only. The record's save retires cached responses.
 		"branding": site_branding(),
+		# CC-P304: the tenant's own terms of this language and their version. A saved term retires
+		# cached responses, so the next bootstrap carries it without a build.
+		"terms": site_terms(language),
 		"workspaces": [
 			{
 				"name": page["name"],
@@ -225,17 +247,56 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 			if not page.get("app") or page.get("app") in apps
 		],
 		"sidebars": sidebars,
+		"doctype_names": doctype_names(sidebars, context.perm_ctx.can_read, roles),
+		"role_names": role_names(roles),
 		"perm_version": version,
 	}
 	payload["meta_hash"] = digest(payload)
 	return payload
 
 
+def doctype_names(sidebars: list[dict], readable, roles: list[str]) -> dict[str, str]:
+	"""Display names of the record types that the menu does not already name.
+
+	The panel shows these in lists, link fields and admin tables. A user gets the names of the types they
+	can read. A permission administrator gives rights on types they cannot read, so they get every name.
+	A name equal to its source is sent too: the panel then knows that a typed text is a type of its own.
+	Child tables have no page, so they are left out.
+	"""
+	in_menu = {
+		link.get("link_to")
+		for sidebar in sidebars
+		for link in sidebar["data"]["items"]
+		if link.get("link_type") == "DocType"
+	}
+	# list-limit: the record types of the installed applications, fixed by their code.
+	names = set(frappe.get_all("DocType", filters={"istable": 0}, pluck="name")) - in_menu
+	if not PERMISSION_ADMINS.intersection(roles):
+		names &= set(readable or ())
+	return {name: frappe._(name) for name in sorted(names)}
+
+
+def role_names(roles: list[str]) -> dict[str, str]:
+	"""Display names of the roles for a user who manages permissions. Other users get only their own roles.
+
+	Every role is sent, also one whose name equals its source. The panel then sees when two roles share
+	a name and shows the technical name next to it, so nobody gives a right to the wrong role.
+	"""
+	if not PERMISSION_ADMINS.intersection(roles):
+		return {name: frappe._(name) for name in roles}
+	# list-limit: every role of the site, so no role is shown without its name.
+	return {name: frappe._(name) for name in frappe.get_all("Role", pluck="name", order_by="name asc")}
+
+
 def enabled_languages() -> list[dict]:
-	"""Enabled Language records as code and display name, in a stable order."""
+	"""Enabled Language records of the open languages as code and display name, in a stable order."""
 	rows = get_all_languages(with_language_name=True) or []
 	return sorted(
-		({"code": row["language_code"], "name": row["language_name"]} for row in rows),
+		(
+			{"code": row["language_code"], "name": row["language_name"]}
+			for row in rows
+			if is_open_language(row["language_code"])
+		),
 		key=lambda row: row["code"],
 	)
 
@@ -252,13 +313,15 @@ def workspace_target_allowed(page: dict, context) -> bool:
 
 
 def compact_bootstrap(payload: dict) -> dict:
-	"""Keep identity, formatting, locale, languages and brand without returning a broken navigation tree."""
+	"""Keep every field the panel needs to open, without a broken navigation tree."""
 	summary = {
 		"user": {**payload["user"], "roles": []},
+		"environment": payload["environment"],
 		"formatting": payload["formatting"],
 		"locale": payload["locale"],
 		"languages": payload["languages"],
 		"branding": payload["branding"],
+		"terms": payload["terms"],
 		"installed_apps": [],
 		"workspaces": [],
 		"sidebars": [],

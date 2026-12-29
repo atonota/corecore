@@ -91,6 +91,10 @@
   code: plt_ai_usage_log
   doctype: PLT AI Usage Log
   definition_tr: Bu kayıt model çağrısının sonucunu ve kullanımını saklar.
+- term_tr: Yapay zekâ çağrı sayacı
+  code: plt_ai_action_count
+  doctype: PLT AI Action Count
+  definition_tr: Bu sayaç konum kuralının izin verdiği çağrıları sayar.
 - term_tr: Yapay zekâ işlem kaydı
   code: plt_ai_action_log
   doctype: PLT AI Action Log
@@ -267,6 +271,18 @@
   code: plt_undelivered_event
   doctype: PLT Undelivered Event
   definition_tr: Bu kayıt üç denemede teslim edilemeyen bildirimi elle yeniden gönderilene kadar saklar.
+- term_tr: Bildirim teslimi
+  code: plt_notification_delivery
+  doctype: PLT Notification Delivery
+  definition_tr: Bu kayıt bir bildirimin bir kanaldaki teslim sonucunu saklar. İleti metnini saklamaz.
+- term_tr: Modül ödemesi
+  code: plt_module_payment
+  doctype: PLT Module Payment
+  definition_tr: Bu kayıt bir modülün bölge sağlayıcısıyla açtığı ödemeyi ve iadelerini saklar. Kart bilgisi saklamaz.
+- term_tr: Çeviri işi
+  code: plt_translation_job
+  doctype: PLT Translation Job
+  definition_tr: Bu kayıt bir metnin çevirisini risk katmanı, durum ve onaylarla saklar.
 - term_tr: Ticari ileti onayı
   code: plt_commercial_consent
   doctype: PLT Commercial Consent
@@ -295,3 +311,15 @@
   code: plt_web_push_subscription
   doctype: PLT Web Push Subscription
   definition_tr: Bu kayıt oturum açmış kullanıcının tarayıcı bildirim adresini ve şifreleme anahtarlarını saklar.
+- term_tr: Yaş rıza durumu
+  code: plt_age_consent_status
+  doctype: PLT Age Consent Status
+  definition_tr: Bu kayıt kullanıcının yaş sınıfını ve veli onayı durumunu doğum tarihi tutmadan saklar.
+- term_tr: Veli onayı
+  code: plt_parental_consent
+  doctype: PLT Parental Consent
+  definition_tr: Bu kayıt velinin e-posta bağlantısıyla doğruladığı değişmez onay kaydını saklar.
+- term_tr: Ülke incelemesi
+  code: plt_country_review
+  doctype: PLT Country Review
+  definition_tr: Bu kayıt fatura ülkesi kart ülkesine uymayan satın almayı incelemeye ayırır.

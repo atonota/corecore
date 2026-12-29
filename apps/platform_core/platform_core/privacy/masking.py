@@ -2,16 +2,23 @@
 
 The model gateway masks free text with the value patterns. The AI tools mask record
 fields by their field class. Support screens (Rail 6) use the same dictionary.
-The module reads no site state, so every caller gets the same deterministic result.
+
+Value patterns are kept in one record per country (CC-P322). An installed app can add
+records through the ``pii_country_patterns`` hook. The hook only adds patterns: the
+built-in patterns always run first and a hook cannot replace or remove them. Records from
+hooks run in a sorted order, so the same input always gives the same output.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 REDACTED = "[REDACTED]"
 TURKISH_I_CHARS = frozenset("iI\u0131\u0130")
 MAX_CODE_NAMES = 500
 MAX_CODE_NAME_LENGTH = 200
+HOOK = "pii_country_patterns"
+ANY_COUNTRY = "*"
 
 # Turkish IBAN, Turkish phone numbers, ten and eleven digit numbers (VKN, TCKN) and e-mail
 # addresses. Card numbers are found separately with the Luhn check.
@@ -173,9 +180,287 @@ def _mask_cards(text):
 	return "".join(parts)
 
 
+# The country patterns below run before the e-mail pattern. They never start inside an
+# e-mail address, so the whole address is still masked as one value.
+NOT_IN_EMAIL_BEFORE = r"(?<![\w.+-])"
+NOT_IN_EMAIL_AFTER = r"(?![\w.+-]*@)"
+# Generic IBAN: country code, two check digits and 11 to 30 letters or digits. The value
+# counts only when its length fits the country and the ISO 13616 mod-97 check gives 1.
+# Turkish IBANs are masked earlier.
+ANY_IBAN = re.compile(
+	rf"(?i){NOT_IN_EMAIL_BEFORE}[A-Z]{{2}}[0-9]{{2}}(?:[ -]?[A-Z0-9]){{11,30}}(?![\w]){NOT_IN_EMAIL_AFTER}"
+)
+IBAN_SEPARATORS = " -"
+# IBAN length of each country in the SWIFT IBAN registry.
+IBAN_LENGTHS = {
+	**dict.fromkeys(("NO",), 15),
+	**dict.fromkeys(("BE",), 16),
+	**dict.fromkeys(("DK", "FI", "FK", "FO", "GL", "NL", "SD"), 18),
+	**dict.fromkeys(("MK", "SI"), 19),
+	**dict.fromkeys(("AT", "BA", "EE", "KZ", "LT", "LU", "MN", "XK"), 20),
+	**dict.fromkeys(("CH", "HR", "LI", "LV"), 21),
+	**dict.fromkeys(("BG", "BH", "CR", "DE", "GB", "GE", "IE", "ME", "RS", "VA"), 22),
+	**dict.fromkeys(("AE", "GI", "IL", "IQ", "OM", "SO", "TL"), 23),
+	**dict.fromkeys(("AD", "CZ", "ES", "MD", "PK", "RO", "SA", "SE", "SK", "TN", "VG"), 24),
+	**dict.fromkeys(("LY", "PT", "ST"), 25),
+	**dict.fromkeys(("IS", "TR"), 26),
+	**dict.fromkeys(("BI", "DJ", "FR", "GR", "IT", "MC", "MR", "SM"), 27),
+	**dict.fromkeys(("AL", "AZ", "BY", "CY", "DO", "GT", "HU", "LB", "NI", "PL", "SV"), 28),
+	**dict.fromkeys(("BR", "EG", "PS", "QA", "UA"), 29),
+	**dict.fromkeys(("JO", "KW", "MU", "YE"), 30),
+	**dict.fromkeys(("MT", "SC"), 31),
+	**dict.fromkeys(("LC",), 32),
+	**dict.fromkeys(("RU",), 33),
+}
+# Brazil CPF: 000.000.000-00 or eleven digits, with two mod-11 check digits.
+BRAZIL_CPF = re.compile(
+	rf"{NOT_IN_EMAIL_BEFORE}(?<![0-9][.-])[0-9]{{3}}([.]?)[0-9]{{3}}\1[0-9]{{3}}-?[0-9]{{2}}"
+	rf"(?![\w])(?![.-][0-9]){NOT_IN_EMAIL_AFTER}"
+)
+# India Aadhaar: twelve digits in three groups of four. The first digit is 2 to 9 and the
+# last digit is a Verhoeff check digit.
+INDIA_AADHAAR = re.compile(
+	rf"{NOT_IN_EMAIL_BEFORE}(?<![0-9][ -])[2-9][0-9]{{3}}([ -]?)[0-9]{{4}}\1[0-9]{{4}}"
+	rf"(?![\w])(?![ -][0-9]){NOT_IN_EMAIL_AFTER}"
+)
+VERHOEFF_MULTIPLY = (
+	(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+	(1, 2, 3, 4, 0, 6, 7, 8, 9, 5),
+	(2, 3, 4, 0, 1, 7, 8, 9, 5, 6),
+	(3, 4, 0, 1, 2, 8, 9, 5, 6, 7),
+	(4, 0, 1, 2, 3, 9, 5, 6, 7, 8),
+	(5, 9, 8, 7, 6, 0, 4, 3, 2, 1),
+	(6, 5, 9, 8, 7, 1, 0, 4, 3, 2),
+	(7, 6, 5, 9, 8, 2, 1, 0, 4, 3),
+	(8, 7, 6, 5, 9, 3, 2, 1, 0, 4),
+	(9, 8, 7, 6, 5, 4, 3, 2, 1, 0),
+)
+VERHOEFF_PERMUTE = (
+	(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+	(1, 5, 7, 6, 2, 8, 3, 0, 9, 4),
+	(5, 8, 0, 3, 7, 9, 6, 1, 4, 2),
+	(8, 9, 1, 6, 0, 4, 3, 5, 2, 7),
+	(9, 4, 5, 3, 1, 2, 6, 8, 7, 0),
+	(4, 2, 8, 6, 5, 7, 3, 9, 0, 1),
+	(2, 7, 9, 3, 8, 0, 6, 4, 1, 5),
+	(7, 0, 4, 6, 9, 1, 3, 2, 5, 8),
+)
+
+
+def _digits(text):
+	return [int(char) for char in text if char.isdigit()]
+
+
+def _is_iban(text):
+	compact = "".join(char for char in text if char not in IBAN_SEPARATORS).upper()
+	if IBAN_LENGTHS.get(compact[:2]) != len(compact) or not 2 <= int(compact[2:4]) <= 98:
+		return False
+	rearranged = compact[4:] + compact[:4]
+	return int("".join(str(int(char, 36)) for char in rearranged)) % 97 == 1
+
+
+def _is_cpf(text):
+	digits = _digits(text)
+	if len(digits) != 11 or len(set(digits)) == 1:
+		return False
+	first = sum(digit * (10 - index) for index, digit in enumerate(digits[:9])) * 10 % 11 % 10
+	second = sum(digit * (11 - index) for index, digit in enumerate(digits[:10])) * 10 % 11 % 10
+	return digits[9:] == [first, second]
+
+
+def _is_aadhaar(text):
+	check = 0
+	for index, digit in enumerate(reversed(_digits(text))):
+		check = VERHOEFF_MULTIPLY[check][VERHOEFF_PERMUTE[index % 8][digit]]
+	return check == 0
+
+
+@dataclass(frozen=True)
+class ValuePattern:
+	"""One kind of personal value in free text, with an optional check rule.
+
+	A match is masked only when ``check`` accepts it. When ``trim_groups`` is set, a match
+	that fails the check is shortened by its last separated group and checked again. This
+	keeps a following number out of a spaced IBAN.
+	"""
+
+	name: str
+	regex: re.Pattern
+	check: Callable[[str], bool] | None = None
+	trim_groups: str = ""
+
+	def __post_init__(self):
+		if not isinstance(self.name, str) or not self.name:
+			raise TypeError("A value pattern needs a name.")
+		if not isinstance(self.regex, re.Pattern):
+			raise TypeError("A value pattern needs a compiled regular expression.")
+		if self.check is not None and not callable(self.check):
+			raise TypeError("The check rule of a value pattern must be callable.")
+
+	def _valid_length(self, candidate):
+		while candidate:
+			if self.check is None or self.check(candidate):
+				return len(candidate)
+			cut = max((candidate.rfind(separator) for separator in self.trim_groups), default=-1)
+			if cut <= 0:
+				return 0
+			candidate = candidate[:cut]
+		return 0
+
+	def mask(self, text):
+		# A failed or shortened match gives its other characters back to the search, so a
+		# value right after it is still found.
+		parts = []
+		cursor = 0
+		position = 0
+		while (match := self.regex.search(text, position)) is not None:
+			start = match.start()
+			length = self._valid_length(match.group())
+			if length:
+				parts.extend((text[cursor:start], REDACTED))
+				cursor = position = start + length
+			else:
+				position = start + 1
+		parts.append(text[cursor:])
+		return "".join(parts)
+
+
+@dataclass(frozen=True)
+class CountryPatterns:
+	"""The value patterns of one country. ``country`` is an ISO 3166 alpha-2 code or ``*``."""
+
+	country: str
+	patterns: tuple[ValuePattern, ...] = ()
+
+	def __post_init__(self):
+		if not isinstance(self.country, str) or not self.country:
+			raise TypeError("A country pattern record needs a country code.")
+		patterns = tuple(self.patterns)
+		if not all(isinstance(pattern, ValuePattern) for pattern in patterns):
+			raise TypeError("A country pattern record holds only value patterns.")
+		object.__setattr__(self, "patterns", patterns)
+
+
+# Built-in records. Patterns in BEFORE_CARDS run before the card check, the Turkish phone,
+# tax number and e-mail pattern runs after it. This keeps today's results unchanged.
+TURKISH_IBAN = ValuePattern("iban", IBAN)
+TURKISH_PHONE_TAX_EMAIL = ValuePattern("phone_tax_email", SENSITIVE)
+BUILT_IN_COUNTRIES = (
+	CountryPatterns("TR", (TURKISH_IBAN, TURKISH_PHONE_TAX_EMAIL)),
+	CountryPatterns(ANY_COUNTRY, (ValuePattern("iban", ANY_IBAN, _is_iban, IBAN_SEPARATORS),)),
+	CountryPatterns("BR", (ValuePattern("cpf", BRAZIL_CPF, _is_cpf),)),
+	CountryPatterns("IN", (ValuePattern("aadhaar", INDIA_AADHAAR, _is_aadhaar),)),
+)
+AFTER_CARDS = frozenset({TURKISH_PHONE_TAX_EMAIL})
+
+
+# Merged records by the tuple of hook paths. Each hook runs once per process and path list.
+_MERGED_RECORDS = {}
+
+
+def _hook_paths():
+	try:
+		import frappe
+	except ImportError:
+		return ()
+	get_hooks = getattr(frappe, "get_hooks", None)
+	if get_hooks is None or not getattr(getattr(frappe, "local", None), "site", None):
+		return ()
+	return tuple(get_hooks(HOOK) or ())
+
+
+def _hook_records(paths):
+	if not paths:
+		return []
+	import frappe
+
+	records = []
+	for path in paths:
+		for record in frappe.get_attr(path)() or ():
+			if not isinstance(record, CountryPatterns):
+				raise TypeError(f"The {HOOK} hook {path} must return CountryPatterns records.")
+			records.append(record)
+	return records
+
+
+def _check_name(pattern):
+	check = pattern.check
+	return "" if check is None else f"{getattr(check, '__module__', '')}.{getattr(check, '__qualname__', '')}"
+
+
+def _sort_key(country, pattern):
+	return (
+		country,
+		pattern.name,
+		pattern.regex.pattern,
+		pattern.regex.flags,
+		_check_name(pattern),
+		pattern.trim_groups,
+	)
+
+
+def _merge(records):
+	built_in_names = {
+		(record.country, pattern.name) for record in BUILT_IN_COUNTRIES for pattern in record.patterns
+	}
+	added = {}
+	extra = sorted(
+		(
+			(record.country, pattern)
+			for record in records
+			for pattern in record.patterns
+			if (record.country, pattern.name) not in built_in_names
+		),
+		key=lambda country_pattern: _sort_key(*country_pattern),
+	)
+	for country, pattern in extra:
+		added.setdefault(country, []).append(pattern)
+	merged = [
+		CountryPatterns(record.country, record.patterns + tuple(added.pop(record.country, ())))
+		for record in BUILT_IN_COUNTRIES
+	]
+	merged.extend(CountryPatterns(country, tuple(added[country])) for country in sorted(added))
+	return tuple(merged)
+
+
+def country_patterns():
+	"""One record per country: the built-in patterns first, then the patterns from hooks.
+
+	A hook pattern that uses the name of a built-in pattern of the same country is ignored,
+	so a hook cannot replace or switch off a built-in pattern. Hook patterns are sorted by
+	country, name, expression and check rule, so the hook order does not change the result.
+	"""
+	paths = _hook_paths()
+	merged = _MERGED_RECORDS.get(paths)
+	if merged is None:
+		merged = _merge(_hook_records(paths))
+		if len(_MERGED_RECORDS) >= 64:
+			_MERGED_RECORDS.clear()
+		_MERGED_RECORDS[paths] = merged
+	return merged
+
+
 def mask_text(text):
-	"""Replace every personal value that the patterns find in free text."""
-	return SENSITIVE.sub(REDACTED, _mask_cards(IBAN.sub(REDACTED, text)))
+	"""Replace every personal value that the patterns find in free text.
+
+	Built-in patterns run first, in their fixed order. Patterns from hooks run after them,
+	so a hook can only mask more.
+	"""
+	records = country_patterns()
+	built_in = [pattern for record in BUILT_IN_COUNTRIES for pattern in record.patterns]
+	for pattern in built_in:
+		if pattern not in AFTER_CARDS:
+			text = pattern.mask(text)
+	text = _mask_cards(text)
+	for pattern in built_in:
+		if pattern in AFTER_CARDS:
+			text = pattern.mask(text)
+	built_in_ids = {id(pattern) for pattern in built_in}
+	for record in records:
+		for pattern in record.patterns:
+			if id(pattern) not in built_in_ids:
+				text = pattern.mask(text)
+	return text
 
 
 def is_personal_field(fieldname, fieldtype=None, options=None):

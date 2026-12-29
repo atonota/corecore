@@ -4,9 +4,11 @@ info:
   version: 0.1.0
   description: >-
     Tenant customer support ticket creation with customer locale and follow-the-sun queue routing,
-    ticket reply, private chunked attachment upload and version-checked ticket editing operations
-    (CC-P234, CC-P315, SA-30). Every operation verifies the active Frappe site, the company of the
-    site, active company membership and Helpdesk ticket permissions on the server.
+    ticket reading with support team replies, ticket reply, private chunked attachment upload and
+    version-checked ticket editing operations (CC-P234, CC-P315, CC-P385, SA-30). Every operation
+    verifies the active Frappe site, the company of the site, active company membership and Helpdesk
+    ticket permissions on the server. Tickets live in the separate Helpdesk app; on a site without
+    Helpdesk every operation returns HTTP 503 with SupportUnavailableError.
 security:
   - frappeSession: []
 paths:
@@ -65,6 +67,44 @@ paths:
           description: Subject, description, or unexpected extra ticket field is invalid.
         "422":
           description: The Idempotency-Key was reused with a different request body.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
+  /api/method/platform_core.api.support.get_ticket:
+    get:
+      operationId: getSupportTicket
+      summary: Read a company support ticket with the support team replies
+      description: >-
+        An active member of the current site's company with read and write permission on the
+        Helpdesk ticket reads the ticket and its public conversation. Messages are the Helpdesk
+        Communication records of the ticket in time order. Replies of the support team have the
+        author role "team"; customer messages have "customer". Internal comments and automated
+        messages are never returned. The response is marked private and is not cached.
+      parameters:
+        - name: ticket
+          in: query
+          required: true
+          description: Identifier of the company support ticket.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: The ticket with its customer and support team messages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/SupportTicketWithMessages"
+        "403":
+          description: Caller is a guest, lacks active company membership, or cannot access the ticket.
+        "417":
+          description: The ticket identifier is invalid.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
   /api/method/platform_core.api.support.add_reply:
     post:
       operationId: addSupportTicketReply
@@ -124,6 +164,8 @@ paths:
           description: Reply message, ticket identifier, or attachment reference is invalid.
         "422":
           description: The Idempotency-Key was reused with a different request body.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
   /api/method/platform_core.api.support.upload_attachment_chunk:
     post:
       operationId: uploadSupportAttachmentChunk
@@ -205,6 +247,8 @@ paths:
           description: Invalid chunk parameters, conflicting chunk bytes, or executable/disallowed file content.
         "422":
           description: The Idempotency-Key was reused with a different request body.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
   /api/method/platform_core.api.support.update_ticket:
     post:
       operationId: updateSupportTicket
@@ -263,6 +307,8 @@ paths:
           description: Stale ticket version rejected with VersionConflictError and current_version details.
         "417":
           description: Missing version, invalid field content, or no editable fields supplied.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
 components:
   securitySchemes:
     frappeSession:
@@ -328,6 +374,65 @@ components:
         version:
           type: string
           description: Current modified version timestamp of the created ticket.
+    SupportTicketWithMessages:
+      type: object
+      description: Company support ticket with the public conversation of Helpdesk.
+      required: [name, subject, status, version, messages]
+      properties:
+        name:
+          type: string
+          description: Unique identifier of the Helpdesk ticket.
+        subject:
+          type: string
+          description: Summary of the support ticket.
+        description:
+          type: string
+          description: Body of the support ticket.
+        status:
+          type: string
+          description: Current Helpdesk ticket status.
+        company:
+          type: string
+          description: Verified company organization identifier of the tenant site.
+        site:
+          type: string
+          description: Normalized host name of the tenant site where the ticket was created.
+        raised_by:
+          type: string
+          description: Authenticated user identifier of the customer who opened the ticket.
+        customer_language:
+          type: string
+          description: BCP 47 language tag resolved from the customer's user settings.
+        customer_time_zone:
+          type: string
+          description: IANA time zone resolved from the customer's user settings.
+        support_queue:
+          type: string
+          description: Follow-the-sun support queue chosen when the ticket was created.
+        version:
+          type: string
+          description: Current modified timestamp to send with update_ticket.
+        messages:
+          type: array
+          description: Customer and support team messages in time order, at most 500, oldest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, author_role, content, sent_at]
+            properties:
+              name:
+                type: string
+                description: Identifier of the Helpdesk Communication record.
+              author_role:
+                type: string
+                enum: [customer, team]
+                description: Writer of the message; the sender address is not returned.
+              content:
+                type: string
+                description: Message body as stored and sanitized by Helpdesk; team replies are HTML.
+              sent_at:
+                type: string
+                description: Creation time of the message in the site time zone.
     TicketReply:
       type: object
       additionalProperties: false

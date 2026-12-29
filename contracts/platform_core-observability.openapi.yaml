@@ -205,6 +205,36 @@ paths:
           description: Frappe ValidationError. A query parameter was supplied.
         '429':
           description: Too many requests from the service client.
+  /platform_core.api.observability.get_label_fallbacks:
+    get:
+      operationId: getLabelFallbacks
+      security:
+        - frappeSession: []
+      summary: Read source-label fallback counts for the active company site
+      description: |
+        Only company administrators can read these Prometheus 0.0.4 counters.
+        Each field or choice label displayed in the source language after all
+        translation lookups miss adds one to the requested language and DocType
+        context. Descriptions and source-language requests are excluded.
+        The site cache holds no user, record name or label text in these counters.
+        Clearing the site cache resets the counters. No parameters are accepted.
+      responses:
+        '200':
+          description: Prometheus text exposition format 0.0.4
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                # HELP platform_label_fallbacks_total Labels displayed in the source language after translation misses.
+                # TYPE platform_label_fallbacks_total counter
+                platform_label_fallbacks_total{language="tr",context="Delivery Form"} 1
+        '403':
+          description: The caller lacks permission or selected a different site.
+        '417':
+          description: An unsupported parameter was supplied.
+        '429':
+          description: Too many requests from one user.
 components:
   securitySchemes:
     frappeSession:

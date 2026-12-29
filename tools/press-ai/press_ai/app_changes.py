@@ -371,34 +371,15 @@ def _new_app(plan, ws, app_path, c):
         raise ValidationError("For new_app, app_path must end with the app name")
     if ws.exists(app_path):
         raise WorkspaceError(app_path + " already exists", code="conflict")
-    pkg = app_path.rstrip("/") + "/" + name
-    py = ">=3.10" if c["target_frappe"] == "v15" else ">=3.14"
-    frappe_dep = "~=15.0.0" if c["target_frappe"] == "v15" else "~=16.0.0"
-    plan.create(app_path + "/pyproject.toml", (
-        '[project]\nname = {n}\nauthors = [\n    {{ name = {p}, email = {e}}}\n]\ndescription = {d}\n'
-        'requires-python = "{py}"\nreadme = "README.md"\ndynamic = ["version"]\ndependencies = [\n'
-        '    # "frappe{dep}" # Installed and managed by bench.\n]\n\n[build-system]\n'
-        'requires = ["flit_core >=3.4,<4"]\nbuild-backend = "flit_core.buildapi"\n').format(
-        n=_lit(name), p=_lit(c["publisher"]), e=_lit(c["email"]), d=_lit(c["description"]), py=py, dep=frappe_dep))
-    plan.create(app_path + "/README.md", "### {}\n\n{}\n\n#### License\n\n{}\n".format(
-        c["app_title"], c["description"], c["license"]))
-    plan.create(app_path + "/license.txt", "SPDX-License-Identifier: {}\n".format(c["license"]))
-    plan.create(pkg + "/__init__.py", '__version__ = "0.0.1"\n')
-    plan.create(pkg + "/hooks.py", (
-        'app_name = {n}\napp_title = {t}\napp_publisher = {p}\napp_description = {d}\n'
-        'app_email = {e}\napp_license = {l}\n\n# Apps\n# ------------------\n\n# required_apps = []\n').format(
-        n=_lit(name), t=_lit(c["app_title"]), p=_lit(c["publisher"]), d=_lit(c["description"]), e=_lit(c["email"]),
-        l=_lit(c["license"])))
-    plan.create(pkg + "/modules.txt", c["app_title"] + "\n")
-    plan.create(pkg + "/patches.txt", "[pre_model_sync]\n# Patches added in this section will be executed before "
-                                      "doctypes are migrated\n\n[post_model_sync]\n# Patches added in this section "
-                                      "will be executed after doctypes are migrated\n")
-    for sub in (scrub(c["app_title"]), "config", "templates", "templates/pages", "patches"):
-        plan.create(pkg + "/" + sub + "/__init__.py", "")
-    plan.create(pkg + "/public/.gitkeep", "")
-    plan.notes.append("Mirrors the core files of `bench new-app` for {}; bench also writes CI, pre-commit, .gitignore "
-                      "and the full license text. Prefer `bench new-app {}` where bench is available.".format(
-                          c["target_frappe"], name))
+    from .app_scaffold import is_hidden, scaffold_files
+    hidden = []
+    for rel, content in scaffold_files(c).items():
+        if is_hidden(rel):
+            hidden.append(rel)
+        else:
+            plan.create(app_path.rstrip("/") + "/" + rel, content)
+    plan.notes.append("Hidden files cannot be written through a proposal: {}. The hand-started `press-ai "
+                      "scaffold-app` command writes the whole skeleton including them.".format(", ".join(hidden)))
     plan.notes.append("license.txt only carries the SPDX identifier you chose; add the full license text.")
     plan.followups += ["bench get-app {} (or keep it under apps/) and bench --site <site> install-app {}".format(
         app_path, name), "bench --site <site> migrate"]

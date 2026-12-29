@@ -162,9 +162,9 @@ class TestBootstrapBranding(IntegrationTestCase):
 		with patch.object(frappe.cache, "set_value", wraps=frappe.cache.set_value) as store:
 			get_bootstrap(user)
 		key = next(call.args[0] for call in store.call_args_list if ":shell:bootstrap:" in call.args[0])
-		self.assertIn(":shell:bootstrap:v3:", key)
+		self.assertIn(":shell:bootstrap:v4:", key)
 		# The previous release stored responses without the brand under the v2 prefix.
-		old_key = key.replace(":shell:bootstrap:v3:", ":shell:bootstrap:v2:")
+		old_key = key.replace(":shell:bootstrap:v4:", ":shell:bootstrap:v2:")
 		frappe.cache.set_value(old_key, {"user": {"name": user}}, user=user, expires_in_sec=60)
 		self.addCleanup(frappe.cache.delete_value, old_key, user=user)
 		frappe.cache.delete_value(key, user=user)

@@ -4,6 +4,7 @@ Expected rejections: wrong `aud`, wrong `azp`, expired, unsigned, wrong `iss`, s
 a request carrying `cmd`, a token together with a session cookie, a call without a token.
 """
 
+import frappe
 from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import provider_setup
@@ -90,7 +91,7 @@ class TestServiceToken(FrappeAPITestCase):
 		guest = self.call(None)
 		self.assertEqual(guest.status_code, 403)
 		admin = h.new_client()
-		admin.set_cookie("sid", self.sid)
+		admin.set_cookie("sid", self.sid, domain=frappe.local.site)
 		response = self.call(None, client=admin)
 		self.assertEqual(response.status_code, 403, "a session alone must not open the service endpoint")
 

@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "UUID",
+ "autoname": "",
  "description": "Stores masked machine translation jobs, quality scores, and human review state.",
  "doctype": "DocType",
  "engine": "InnoDB",
