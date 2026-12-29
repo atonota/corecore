@@ -1,0 +1,9 @@
+{# English only, by product decision. #}
+<h1 class="email-title">{{ heading | e }}</h1>
+<div class="email-body">
+	<p style="word-break: break-word;">{{ description | e }}</p>
+	{% for label, value in details %}<p style="margin: 0 0 4px !important;">{{ label | e }}: <strong style="word-break: break-word;">{{ value | e }}</strong></p>
+	{% endfor %}
+	<div class="email-action" style="padding-top: 16px;"><a class="email-btn email-btn-primary" href="{{ link }}">Open corecore</a></div>
+	<p class="email-ignore"><strong>Didn't expect this?</strong> {{ if_not_you | e }}</p>
+</div>

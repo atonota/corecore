@@ -46,7 +46,9 @@ Lisans kararı 29 Aralık 2026 Salı günü verildi. Proje sahibi kararı ajana 
 
 M-4 kuralı Frappe kodunun değiştirilmemesini ister. Bu imaj Frappe 16'ya Frappe 17'den parça ekler.
 Proje sahibi 29 Aralık 2026 Salı günü bu imaj için istisna verdi.
-İstisna yalnız Suite deneme imajını kapsar. Canlı kiracı imajında Frappe kodu değişmez.
+Proje sahibi aynı gün istisnayı genişletti. Suite imajını gerçek müşteriler de kullanabilir.
+İstisna yalnız Suite imajını kapsar. Canlı kiracı imajında Frappe kodu değişmez.
+Bu karar hizmeti herkese açma ya da PR birleştirme onayı değildir.
 
 Parçaları `deploy/images/add_frappe_parts.py` ekler. Frappe 17 kodu MIT lisanslıdır.
 En büyük parça `frappe.storage` paketidir. Beklenen satır yerinde yoksa betik durur.

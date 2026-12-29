@@ -15,6 +15,7 @@ Suite'in kodu bu depoda durmaz. Karar notu `docs/decisions/0049-suite-modules-tr
 | `people.py` | Suite'in her yeni kişiye rol vermesini durdurur. Eski hesapların kapatılabilmesini sağlar. |
 | `person.py` | Suite sayfasına kimin girdiğini söyler. Çerezi tarayıcıya açmaz. “Panele dön” bağlantısını ekler. |
 | `mailbox.py` | Var olan kişiye posta kutusu açar. İkinci kişi ya da parola oluşturmaz. |
+| `account_mail.py` | Hesap ve güvenlik postalarını İngilizce ve corecore tasarımıyla gönderir. |
 
 ## Uçlar
 
@@ -42,7 +43,7 @@ Uygulamaları şu sırayla kurun. Sıra yanlışsa kurulum durur.
 Frappe gerektirmeyen testleri uygulama klasöründen çalıştırın:
 
 ```bash
-(cd apps/suite_modules && python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person)
+(cd apps/suite_modules && python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person suite_modules.tests.test_account_mail)
 ```
 
 `test_people` gerçek bir sitede çalışır. Sitede Suite kurulu olmalıdır:

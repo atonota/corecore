@@ -1,0 +1,12 @@
+{# English only, by product decision. #}
+<h1 class="email-title">{{ heading | e }}</h1>
+<div class="email-body">
+	<p style="word-break: break-word;">{{ description | e }}</p>
+	{% if expires_on %}<p>The invitation expires on {{ expires_on }}.</p>{% endif %}
+	<div class="email-action"><a class="email-btn email-btn-primary" href="{{ link }}">Accept invitation</a></div>
+	<div class="email-copy">
+		<p>Or copy and paste this link into your browser:</p>
+		<a href="{{ link }}">{{ link }}</a>
+	</div>
+	<p class="email-ignore">If you weren't expecting this, you can safely ignore this email.</p>
+</div>
