@@ -1794,6 +1794,7 @@ Enter the current ticket version.,Kaydın geçerli sürümünü girin.,platform_
 Enter at least one ticket field to update.,Güncellenecek en az bir kayıt alanı girin.,platform_core.support
 Enter a valid ticket subject.,Geçerli bir kayıt başlığı girin.,platform_core.support
 Enter a valid ticket description.,Geçerli bir kayıt açıklaması girin.,platform_core.support
+Enter a valid ticket page.,Geçerli bir kayıt sayfası girin.,platform_core.support
 Ticket status must be Open or Closed.,Kayıt durumu Open veya Closed olmalıdır.,platform_core.support
 The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüyle uyuşmuyor.,platform_core.support
 The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,platform_core.support

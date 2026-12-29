@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""HTTP entry points for customer support tickets: create, read, reply, attach, edit and SLA escalation (CC-P234, CC-P315, CC-P385, CC-P386, SA-30).
+"""HTTP entry points for customer support tickets: create, list, read, reply, attach, edit and SLA escalation.
+
+Tasks: CC-P233, CC-P234, CC-P315, CC-P385, CC-P386, SA-30.
 
 Domain rules, tenant scoping, chunked upload verification and version checks live in
 `platform_core.customer_support`. Contract: `contracts/platform_core-support.openapi.yaml`.
@@ -130,6 +132,22 @@ def create_ticket(
 		idempotency_key=write_guard.read_idempotency_header(),
 		request_payload=payload,
 	)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_tickets(
+	start: int = 0,
+	page_length: int = customer_support.DEFAULT_TICKET_PAGE_LENGTH,
+) -> dict[str, object]:
+	"""Return one page of the caller's company support tickets on this site, newest first (CC-P233)."""
+	user = _require_authenticated_user()
+	if not frappe.has_permission(TICKET_DOCTYPE, "read", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return customer_support_service().list_tickets(start=start, page_length=page_length)
 
 
 @frappe.whitelist(methods=["GET"])

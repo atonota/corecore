@@ -371,6 +371,8 @@ website_user_allowed_methods = [
 	"platform_core.api.invoices.download_invoice",
 	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
 	"platform_core.api.support.create_ticket",
+	# CC-P233: active company members list their readable company tickets on this site.
+	"platform_core.api.support.list_tickets",
 	"platform_core.api.support.get_ticket",
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
