@@ -16,8 +16,10 @@ RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpd
     && git -C apps/telephony checkout -q FETCH_HEAD \
     && test "$(git -C apps/telephony rev-parse HEAD)" = "$TELEPHONY_COMMIT" \
     && (cd apps/helpdesk && yarn install --frozen-lockfile)
+# The lock lists every package missing from the tenant image, so --no-deps installs exactly the lock.
+# "uv pip check" below stops the build when a dependency is missing.
 COPY deploy/images/tenant-trial-requirements.lock.txt /tmp/tenant-trial-requirements.lock.txt
-RUN uv pip install --python env/bin/python --require-hashes -r /tmp/tenant-trial-requirements.lock.txt \
+RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk \
     && uv pip check --python env/bin/python \
     && printf '\ntelephony\nhelpdesk\n' >> sites/apps.txt \

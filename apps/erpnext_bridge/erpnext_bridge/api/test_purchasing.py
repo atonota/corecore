@@ -7,6 +7,8 @@ The trial site keeps two companies. A guest and a buyer of the other company ope
 from __future__ import annotations
 
 import copy
+import sys
+from unittest.mock import patch
 
 from platform_core.tests.test_cc_p383 import (
 	COMPANY_ALPHA,
@@ -20,6 +22,8 @@ from platform_core.tests.test_cc_p383 import (
 	PurchasingTrialSite,
 	fresh_key,
 )
+
+from erpnext_bridge import purchasing
 
 
 class TestPurchasingEndpointAccess(PurchasingTrialCase):
@@ -143,6 +147,16 @@ class TestPurchasingEndpointAccess(PurchasingTrialCase):
 		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
 		site.yz_agent, site.csrf_token = False, None
 		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
+
+	def test_background_job_is_not_a_human_session(self):
+		"""Without an HTTP request nobody sits in front of the call, so the approval check refuses it."""
+		site = PurchasingTrialSite()
+		runtime = site.frappe_module()
+		runtime.local.request = None
+		with patch.dict(sys.modules, {"frappe": runtime}):
+			service = purchasing.ErpnextPurchasingService(frappe_module=runtime, gateway=object())
+			with self.assertRaises(FakePermissionError):
+				service.require_human_session()
 
 	def test_create_request_for_quotation_guest_denied(self):
 		self.refuse_new_request("Guest")

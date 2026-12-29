@@ -300,7 +300,8 @@ class SiteDatabase:
 		self.events = []
 		self.query = None
 		self.db = self
-		setattr(self, "_", lambda text, context=None: text)
+		self.local = SimpleNamespace(message_log=["earlier message"])
+		self._ = lambda text, context=None: text
 
 	def exists(self, *_args):
 		return True
@@ -318,8 +319,8 @@ class SiteDatabase:
 	def rollback(self, *, save_point):
 		self.events.append(("rollback", save_point))
 
-	def log_error(self, **_details):
-		self.events.append(("error", None))
+	def log_error(self, *, title, message):
+		self.events.append(("error", message))
 
 
 class TestCCP433Isolation(unittest.TestCase):
@@ -346,10 +347,16 @@ class TestCCP433Isolation(unittest.TestCase):
 	def test_failed_record_does_not_break_the_sent_notification(self):
 		site = SiteDatabase(1)
 		broken = Mock()
-		broken.record.side_effect = RuntimeError("the event key is too long")
+
+		def refuse(**_delivery):
+			site.local.message_log.append("the event key is too long")
+			raise RuntimeError("the event key is too long")
+
+		broken.record.side_effect = refuse
 		self.assertIsNone(deliveries.SafeDeliveryLog(broken, site).record(event_key="x" * 200))
 		name = deliveries.SafeDeliveryLog.SAVEPOINT
-		self.assertEqual(site.events, [("savepoint", name), ("rollback", name), ("error", None)])
+		self.assertEqual(site.events, [("savepoint", name), ("rollback", name), ("error", "RuntimeError")])
+		self.assertEqual(site.local.message_log, ["earlier message"])
 
 
 class TestCCP433Paging(unittest.TestCase):

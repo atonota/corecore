@@ -198,10 +198,13 @@ class ErpnextPurchasingService:
 		):
 			raise frappe.PermissionError(refusal)
 		request_obj = getattr(local_ctx, "request", None)
-		method = getattr(request_obj, "method", "POST") if request_obj is not None else "POST"
+		if request_obj is None:
+			# A background job has no human in front of it.
+			raise frappe.PermissionError(refusal)
+		method = getattr(request_obj, "method", "POST")
 		session_store = getattr(session_obj, "data", None)
 		expected_csrf = session_store.get("csrf_token") if isinstance(session_store, Mapping) else None
-		if request_obj is not None and method not in ("GET", "HEAD", "OPTIONS"):
+		if method not in ("GET", "HEAD", "OPTIONS"):
 			sent_csrf = header_reader("X-Frappe-CSRF-Token") if callable(header_reader) else None
 			if not expected_csrf or not sent_csrf or not secrets.compare_digest(str(sent_csrf), str(expected_csrf)):
 				raise frappe.PermissionError(refusal)

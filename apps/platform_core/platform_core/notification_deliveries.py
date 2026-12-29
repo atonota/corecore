@@ -134,8 +134,9 @@ class SafeDeliveryLog:
 	"""A delivery log that never breaks a notification which already left (CC-P433).
 
 	The channel accepted the message before the record is written. If the record cannot be saved,
-	the write is rolled back to its own savepoint and the error goes to the Error Log. The other
-	channels go on, and no retry sends the message again.
+	the write is rolled back to its own savepoint and the error type goes to the Error Log. The
+	other channels go on, and no retry sends the message again. After a deadlock the database has
+	dropped the savepoint, so the rollback raises and the caller's transaction fails as a whole.
 	"""
 
 	SAVEPOINT = "notification_delivery_log"
@@ -146,13 +147,18 @@ class SafeDeliveryLog:
 
 	def record(self, **delivery: Any) -> str | None:
 		frappe = _frappe(self._runtime)
+		messages = list(getattr(frappe.local, "message_log", None) or [])
 		frappe.db.savepoint(self.SAVEPOINT)
 		try:
 			return self._log.record(**delivery)
-		except Exception:
+		except Exception as failure:
 			frappe.db.rollback(save_point=self.SAVEPOINT)
+			# The notification itself succeeded, so its caller gets no error text.
+			frappe.local.message_log = messages
 			frappe.log_error(
-				title=frappe._("The notification delivery record could not be saved.", context=TRANSLATION_CONTEXT)
+				title=frappe._("The notification delivery record could not be saved.", context=TRANSLATION_CONTEXT),
+				# Only the error type: Frappe's own traceback would hold the recipient and the event key.
+				message=type(failure).__name__,
 			)
 			return None
 

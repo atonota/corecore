@@ -30,7 +30,7 @@ RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpd
     && test "$(git -C apps/telephony rev-parse HEAD)" = "$TELEPHONY_COMMIT" \
     && (cd apps/helpdesk && yarn install --frozen-lockfile)
 COPY deploy/images/tenant-requirements.lock.txt deploy/images/tenant-trial-requirements.lock.txt /tmp/
-RUN uv pip install --python env/bin/python --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
+RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
     && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk \
