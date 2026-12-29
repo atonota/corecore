@@ -1780,7 +1780,7 @@ No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkin
 No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
 The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
 Not permitted.,Bu işlem için yetkiniz yok.,platform_core.support
-Support is unavailable on this site.,Bu sitede destek hizmeti kullanılamıyor.,platform_core.support
+Helpdesk is not installed on this site. Support tickets are unavailable.,Bu sitede Helpdesk kurulu değil. Destek kayıtları kullanılamıyor.,platform_core.support
 Enter a valid support ticket identifier.,Geçerli bir destek kaydı kimliği girin.,platform_core.support
 Enter a reply message.,Bir yanıt metni girin.,platform_core.support
 Reply message is too long.,Yanıt metni çok uzun.,platform_core.support

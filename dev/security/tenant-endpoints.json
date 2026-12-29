@@ -1888,6 +1888,15 @@
       "evidence": "In website_user_allowed_methods (CC-P315). Verifies active site, company membership and Helpdesk create permission, reads customer language and time zone from user settings, and routes the ticket to a follow-the-sun support queue from configuration with Idempotency-Key deduplication. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.get_ticket",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P385). Returns HTTP 503 when Helpdesk is not installed, then verifies active site, company membership, ticket ownership and read and write permission before returning the ticket with its public Helpdesk Communication messages. Internal comments are excluded. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.support.update_ticket",
       "methods": [
         "POST"

@@ -2030,6 +2030,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.support.get_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.support.update_ticket",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/support.py",
