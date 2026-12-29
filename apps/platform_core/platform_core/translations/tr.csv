@@ -2357,6 +2357,11 @@ You have no account in the identity service yet.,Kimlik hizmetinde henüz hesab�
 You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
 This record already exists.,Bu kayıt zaten var.,platform_core.identity
 The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
+The invitation e-mail could not be sent. Try again later.,Davet e-postası gönderilemedi. Daha sonra yeniden deneyin.,platform_core.identity
+You have reached the limit of invitation e-mails for 24 hours. Try again in 24 hours.,24 saatlik davet e-postası sınırınız doldu. 24 saat sonra yeniden deneyin.,platform_core.identity
+Too many invitation e-mails were prepared for this person in the last 24 hours. Try again in 24 hours.,Son 24 saatte bu kişi için çok sayıda davet e-postası hazırlandı. 24 saat sonra yeniden deneyin.,platform_core.identity
+No e-mail can be sent to this address. Use another address of the person.,Bu adrese e-posta gönderilemiyor. Kişinin başka bir adresini yazın.,platform_core.identity
+This application is closed. You cannot invite anyone.,Bu uygulama kapalı. Davet gönderemezsiniz.,platform_core.identity
 Fill in every field.,Bütün alanları doldurun.,platform_core.identity
 The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
 Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
