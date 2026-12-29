@@ -2365,6 +2365,15 @@
       "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
     },
     {
+      "route": "/api/method/platform_core.api.access.list_operator_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 operator access audit report (contracts/platform_core-access.openapi.yaml). Only a support operator with an active approval of the site gets rows. Every read writes an Access Log row. The operator screen is not in this repository."
+    },
+    {
       "route": "/api/method/platform_core.api.reports.run_report",
       "methods": [
         "POST"

@@ -271,6 +271,28 @@ class TestAccessEndpoints(AccessRuleTestCase):
 				self.assertNotIn(b"record_type,name", response.data)
 				self.assertNotIn("attachment", response.headers.get("Content-Disposition", ""))
 
+	def test_list_operator_audit_records_guest_denied(self):
+		response = self.api(
+			self.anonymous(), "GET", "list_operator_audit_records", query={"record_type": "Version"}
+		)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_operator_audit_records_foreign_data_denied(self):
+		"""CC-P361: no one reads the operator report without a support approval, and no read is logged."""
+		method = "platform_core.api.access.list_operator_audit_records"
+		for user in (EMPLOYEE_1, HR):
+			client = self.login(user)
+			for record_type in ("Version", "Activity Log", "Access Log"):
+				with self.subTest(user=user, record_type=record_type):
+					query = {"record_type": record_type}
+					response = self.api(client, "GET", "list_operator_audit_records", query=query)
+
+					self.assertEqual(response.status_code, 403)
+					self.assertNotIn("message", response.json)
+		self.assertFalse(frappe.db.exists("Access Log", {"method": method}))
+
 
 # The record type is governed by the access rule engine. A role without a rule reads nothing,
 # so the System Manager cannot share these records. HR reads every record and has the share
