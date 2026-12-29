@@ -337,7 +337,7 @@ class CcP366TrialSite(base.CcP363TrialSite):
 				if state is None:
 					state = SimpleNamespace(
 						site=site.site_name, sites_path=".", lang=site.language,
-						module_app={}, yz_tools=None, response_headers={},
+						module_app={}, yz_tools=None, message_log=[], response_headers={},
 						request_ip="127.0.0.1", conf=site.conf, db=site.frappe.db,
 					)
 					site._local_storage.ns = state
@@ -352,7 +352,6 @@ class CcP366TrialSite(base.CcP363TrialSite):
 		return ThreadLocalNamespace()
 
 	def __enter__(self) -> CcP366TrialSite:
-		self._loaded_before = set(sys.modules)
 		stand_ins = self._build_stand_ins()
 		# Remove stand-ins for modules that CC-P366 tests for real.
 		stand_ins.pop("platform_core.conversation", None)
@@ -453,17 +452,7 @@ class CcP366TrialSite(base.CcP363TrialSite):
 		return self
 
 	def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-		try:
-			self._stack.close()
-		finally:
-			for mod_name in list(sys.modules):
-				if mod_name not in self._loaded_before and (
-					mod_name == "platform_core.conversation"
-					or mod_name.startswith("platform_core.ai")
-					or mod_name.startswith("platform_core.api")
-					or mod_name.startswith("platform_core.model_gateway")
-				):
-					sys.modules.pop(mod_name, None)
+		self._stack.close()
 
 	def _wire_frappe_database_and_threads(self) -> None:
 		frappe = self.frappe
@@ -572,7 +561,7 @@ class CcP366TrialSite(base.CcP363TrialSite):
 		def init(site_name: str, sites_path: str = ".") -> None:
 			site._local_storage.ns = SimpleNamespace(
 				site=site_name, sites_path=sites_path, lang=site.language,
-				module_app={}, yz_tools=None, response_headers={},
+				module_app={}, yz_tools=None, message_log=[], response_headers={},
 				request_ip="127.0.0.1", conf=site.conf, db=frappe.db,
 			)
 

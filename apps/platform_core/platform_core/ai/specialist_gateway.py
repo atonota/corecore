@@ -8,15 +8,15 @@ is switched off on the site and logged with `unrecorded_model_call`.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+import importlib
 import time
 from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _
 from pydantic import ValidationError
-
-from platform_core import conversation
 
 from . import access, injection, instruction_guard, schema_check
 from .errors import CONTEXT, ToolDenied
@@ -27,6 +27,23 @@ if TYPE_CHECKING:
 
 UNRECORDED_MODEL_CALL_CODE = "unrecorded_model_call"
 MODEL_CALLS_METADATA_KEY = "_model_calls"
+
+
+def current_conversation_digest() -> str | None:
+	active_conversation = importlib.import_module("platform_core.conversation")
+	reader = getattr(active_conversation, "session_id", None)
+	return reader() if callable(reader) else None
+
+
+@contextmanager
+def open_conversation_scope(digest: str | None = None) -> Iterator[str | None]:
+	active_conversation = importlib.import_module("platform_core.conversation")
+	opener = getattr(active_conversation, "open_scope", None)
+	if callable(opener):
+		with opener(digest) as bound_digest:
+			yield bound_digest
+		return
+	yield digest if digest is not None else current_conversation_digest()
 
 
 def default_gateway_call_verifier(
@@ -96,7 +113,7 @@ class SpecialistGatewayGuard:
 	) -> None:
 		self._registry = specialist_registry
 		self._gateway_call_verifier = gateway_call_verifier or default_gateway_call_verifier
-		self._conversation_reader = conversation_reader or conversation.session_id
+		self._conversation_reader = conversation_reader or current_conversation_digest
 
 	def verify_and_strip(self, tool: AiTool, raw_output: Any) -> Any:
 		if (

@@ -1,6 +1,6 @@
 """Shared, non-authorizing correlation for tenant AI records."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 import hashlib
 import re
@@ -57,3 +57,23 @@ def bind(digest: str | None = None) -> Iterator[str]:
 				setattr(current_local, _ACTIVE_CONVERSATION_ATTR, previous_digest)
 			else:
 				setattr(current_local, _ACTIVE_CONVERSATION_ATTR, None)
+
+
+def _trace_indexing_configured() -> bool:
+	local_conf = getattr(getattr(frappe, "local", None), "conf", None)
+	site_conf = local_conf if isinstance(local_conf, Mapping) else getattr(frappe, "conf", None)
+	if not isinstance(site_conf, Mapping):
+		return False
+	configured_url = site_conf.get("ai_trace_redis_url")
+	return isinstance(configured_url, str) and bool(configured_url.strip())
+
+
+@contextmanager
+def open_scope(digest: str | None = None) -> Iterator[str | None]:
+	"""Bind and yield one conversation digest when correlation is active, otherwise yield None."""
+	existing = session_id()
+	if digest is None and existing is None and not _trace_indexing_configured():
+		yield None
+		return
+	with bind(digest or existing or new_session_id()) as bound_digest:
+		yield bound_digest
