@@ -447,3 +447,8 @@ def charge_mcp_call(name: str, expires_at: int, max_calls: int) -> str | None:
 	if expired:
 		frappe.db.delete(MCP_BUDGET, {"name": ("in", expired)})
 	return None
+
+
+def count_usage_logs(user: str) -> int:
+	"""How many model gateway calls of this user are recorded."""
+	return frappe.db.count("PLT AI Usage Log", {"user": user})

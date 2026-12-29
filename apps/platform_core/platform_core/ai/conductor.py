@@ -24,17 +24,23 @@ through the model gateway on the route named by the `ai_conductor_route` site se
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+import secrets
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol
 
 import frappe
 
-from . import injection, specialist_writes
+from platform_core import conversation as conversation_correlation
+
+from . import access, injection, specialist_writes
 from .conductor_budget import (
 	STOP_CODES,
 	STOP_COST,
@@ -64,7 +70,13 @@ RETRYABLE_DENY_CODES = frozenset({"specialist_error", "specialist_timeout", "inv
 # A hidden record and a changed identity stop it too, so a fallback cannot try again (CC-P368).
 HIDDEN_RECORD_CODE = "not_found"
 STOP_DENY_CODES = frozenset(
-	{"suspicious_instruction", "invalid_arguments", HIDDEN_RECORD_CODE, "identity_changed"}
+	{
+		"suspicious_instruction",
+		"invalid_arguments",
+		HIDDEN_RECORD_CODE,
+		"identity_changed",
+		"unrecorded_model_call",
+	}
 )
 # A write is skipped with this code when a reply it depends on, directly or through other tasks,
 # carried an instruction (CC-P367).
@@ -213,6 +225,39 @@ def _capture(call: Callable[[], Any]) -> tuple[bool, Any]:
 		return False, error
 
 
+def _trace_indexing_configured() -> bool:
+	local_conf = getattr(getattr(frappe, "local", None), "conf", None)
+	site_conf = local_conf if isinstance(local_conf, Mapping) else getattr(frappe, "conf", None)
+	if not isinstance(site_conf, Mapping):
+		return False
+	configured_url = site_conf.get("ai_trace_redis_url")
+	return isinstance(configured_url, str) and bool(configured_url.strip())
+
+
+def _fresh_conversation_digest() -> str:
+	generator = getattr(conversation_correlation, "new_session_id", None)
+	if callable(generator):
+		return str(generator())
+	return hashlib.sha256(secrets.token_bytes(32)).hexdigest()
+
+
+@contextmanager
+def _open_conversation_scope(digest: str | None = None) -> Iterator[str]:
+	existing = conversation_correlation.session_id()
+	active_digest = digest or existing or _fresh_conversation_digest()
+	binder = getattr(conversation_correlation, "bind", None)
+	should_bind = digest is not None or existing is not None or _trace_indexing_configured()
+	if callable(binder) and should_bind:
+		with binder(active_digest) as bound_digest:
+			yield str(bound_digest)
+		return
+	yield active_digest
+
+
+# Request state that a worker thread needs too. The action log and the caller check read it.
+REQUEST_STATE = ("request", "request_ip", "mcp_oauth", "yz_agent", specialist_writes.AGENT_SCOPE_ATTRIBUTE)
+
+
 class SiteParallelRunner:
 	"""Run calls in worker threads, each with its own connection to the current site.
 
@@ -232,6 +277,12 @@ class SiteParallelRunner:
 		sites_path = getattr(framework.local, "sites_path", ".")
 		user = framework.session.user
 		lang = getattr(framework.local, "lang", None)
+		active_digest = conversation_correlation.session_id()
+		request_state = {
+			attribute: getattr(framework.local, attribute)
+			for attribute in REQUEST_STATE
+			if getattr(framework.local, attribute, None) is not None
+		}
 
 		def in_site(call: Callable[[], Any]) -> tuple[bool, Any]:
 			framework.init(site, sites_path=sites_path)
@@ -240,12 +291,23 @@ class SiteParallelRunner:
 				framework.set_user(user)
 				if lang:
 					framework.local.lang = lang
+				# `init` starts without a request. Without it every log write of the thread fails.
+				for attribute, state in request_state.items():
+					setattr(framework.local, attribute, state)
+				if active_digest:
+					with _open_conversation_scope(active_digest):
+						return _capture(call)
 				return _capture(call)
 			finally:
 				framework.destroy()
 
 		with ThreadPoolExecutor(max_workers=min(self._max_workers, len(calls))) as pool:
-			return list(pool.map(in_site, calls))
+			outcomes = list(pool.map(in_site, calls))
+		# A thread may have closed a specialist. The rest of this request must see it.
+		from .specialists import refresh_switches
+
+		refresh_switches()
+		return outcomes
 
 
 @dataclass
@@ -305,6 +367,7 @@ class Conductor:
 		default_language: Callable[[], str | None] | None = None,
 		limits_reader: Callable[[], RequestLimits] | None = None,
 		clock: Callable[[], float] | None = None,
+		conversation_binder: Callable[..., Any] | None = None,
 	) -> None:
 		self._model = model
 		self._orchestrator = orchestrator
@@ -314,6 +377,7 @@ class Conductor:
 		self._default_language = default_language or (lambda: getattr(frappe.local, "lang", None))
 		self._limits_reader = limits_reader or (lambda: read_site_limits(lambda: frappe.conf))
 		self._clock = clock
+		self._conversation_binder = conversation_binder or _open_conversation_scope
 
 	# --- public entry -------------------------------------------------------------------
 
@@ -332,14 +396,41 @@ class Conductor:
 				)
 			)
 		conversation = [*self._conversation(history), {"role": "user", "content": message.strip()}]
+		had_prior_writes = bool(getattr(getattr(frappe, "db", None), "transaction_writes", 0))
+		started_at = time.monotonic()
+		with self._conversation_binder() as conversation_id:
+			return self._answer_in_conversation(
+				conversation,
+				conversation_id=str(conversation_id),
+				started_at=started_at,
+				commit_log=not had_prior_writes,
+			)
+
+	def _answer_in_conversation(
+		self,
+		conversation: list[dict[str, str]],
+		*,
+		conversation_id: str,
+		started_at: float,
+		commit_log: bool,
+	) -> dict[str, Any]:
 		language = self._fallback_language()
 		try:
 			budget = RequestBudget(self._limits_reader(), self._clock)
 		except InvalidLimitsError as limits_error:
 			# An unusable limit setting fails closed: no model and no specialist is called.
 			log_tool_error(CONDUCTOR_TOOL_NAME, limits_error)
+			self._record_conductor_step(
+				decision="error",
+				deny_reason="internal_error",
+				started_at=started_at,
+				commit_log=commit_log,
+			)
 			return self._reply(
-				STATUS_UNAVAILABLE, language, self._t("The assistant is not available right now.", language)
+				conversation_id,
+				STATUS_UNAVAILABLE,
+				language,
+				self._t("The assistant is not available right now.", language),
 			)
 		catalog = self._registry.list_specialists(include_inactive=True)
 
@@ -350,7 +441,18 @@ class Conductor:
 			)
 		except Exception as model_error:
 			log_tool_error(CONDUCTOR_TOOL_NAME, model_error)
+			no_route = (
+				isinstance(model_error, ConductorModelUnavailableError)
+				and model_error.args[:1] == ("no_route",)
+			)
+			self._record_conductor_step(
+				decision="denied" if no_route else "error",
+				deny_reason="ai_disabled" if no_route else "internal_error",
+				started_at=started_at,
+				commit_log=commit_log,
+			)
 			return self._reply(
+				conversation_id,
 				STATUS_UNAVAILABLE,
 				language,
 				self._t("The assistant is not available right now.", language),
@@ -359,7 +461,9 @@ class Conductor:
 		language = self._language_of(plan, language)
 		mode = plan.get("mode")
 		if mode == MODE_DIRECT and isinstance(plan.get("answer"), str) and plan["answer"].strip():
+			self._record_conductor_step(decision="allowed", started_at=started_at, commit_log=commit_log)
 			return self._reply(
+				conversation_id,
 				STATUS_ANSWERED,
 				language,
 				plan["answer"].strip(),
@@ -367,7 +471,9 @@ class Conductor:
 				budget=budget,
 			)
 		if mode == MODE_CLARIFY and isinstance(plan.get("question"), str) and plan["question"].strip():
+			self._record_conductor_step(decision="allowed", started_at=started_at, commit_log=commit_log)
 			return self._reply(
+				conversation_id,
 				STATUS_CLARIFY,
 				language,
 				self._single_question(plan["question"]),
@@ -379,7 +485,9 @@ class Conductor:
 		except InvalidPlanError:
 			tasks = []
 		if mode != MODE_DELEGATE or not tasks:
+			self._record_conductor_step(decision="allowed", started_at=started_at, commit_log=commit_log)
 			return self._reply(
+				conversation_id,
 				STATUS_CLARIFY,
 				language,
 				self._t("Could you tell me more about what you need?", language),
@@ -435,7 +543,9 @@ class Conductor:
 			status = STATUS_STOPPED
 		else:
 			status = STATUS_PARTIAL if missing else STATUS_ANSWERED
+		self._record_conductor_step(decision="allowed", started_at=started_at, commit_log=commit_log)
 		return self._reply(
+			conversation_id,
 			status,
 			language,
 			full_answer,
@@ -458,6 +568,25 @@ class Conductor:
 			),
 			stopped=stopped,
 		)
+
+	@staticmethod
+	def _record_conductor_step(
+		*,
+		decision: str,
+		started_at: float,
+		commit_log: bool,
+		deny_reason: str | None = None,
+	) -> None:
+		access.record(
+			"call",
+			decision=decision,
+			deny_reason=deny_reason,
+			tool=CONDUCTOR_TOOL_NAME,
+			tool_class="flow",
+			started=started_at,
+		)
+		if commit_log:
+			access.commit_own_writes()
 
 	# --- planning -----------------------------------------------------------------------
 
@@ -840,6 +969,7 @@ class Conductor:
 
 	def _reply(
 		self,
+		conversation_id: str,
 		status: str,
 		language: str,
 		answer: str,
@@ -853,6 +983,7 @@ class Conductor:
 		stopped: dict[str, Any] | None = None,
 	) -> dict[str, Any]:
 		return {
+			"conversation_id": conversation_id,
 			"status": status,
 			"language": language,
 			"answer": answer,
@@ -878,9 +1009,10 @@ def conductor() -> Conductor:
 
 def ask(message: str, history: Sequence[Mapping[str, Any]] | str | None = None) -> dict[str, Any]:
 	"""Answer one user message through the conductor. Requires a human session."""
-	from . import access
-
 	access.require_human("call", tool=CONDUCTOR_TOOL_NAME)
+	from .specialists import refresh_switches
+
+	refresh_switches()
 	if isinstance(history, str):
 		history = frappe.parse_json(history) if history.strip() else None
 	return conductor().answer(message, history)

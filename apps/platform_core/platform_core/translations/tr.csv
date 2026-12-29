@@ -2462,6 +2462,8 @@ Only a company administrator can read notification deliveries.,Bildirim teslimle
 The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
 The preview names fields that {0} does not have: {1},Önizlemede {0} türünde olmayan alanlar var: {1},platform_core.ai
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
+Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
+The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
 The document is not available.,Belge kullanılamıyor.,platform_core.ai
 You cannot change this document.,Bu belgeyi değiştiremezsiniz.,platform_core.ai
 The Writer assistant waits for a model on this site. Edit the document by hand.,Writer yardımcısı bu sitede bir model bekliyor. Belgeyi elle düzenleyin.,platform_core.ai

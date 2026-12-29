@@ -36,8 +36,8 @@ TURKISH_INPUT_LINES = {
 	"test_cc_p248.py": 4,  # keywords of the Turkish requests
 	"test_turn_budget.py": 2,  # a Turkish instruction inside a document
 }
-# The requests of the Turkish tool choice test. The file is Turkish input as a whole.
-TURKISH_INPUT_FILES = {"tool_selection_cases_tr.json"}
+# The requests of the Turkish tool choice test and the Turkish page drafts of the Builder test.
+TURKISH_INPUT_FILES = {"tool_selection_cases_tr.json", "test_cc_p395.py"}
 PLACEHOLDER = re.compile(r"\{\d+\}")
 
 

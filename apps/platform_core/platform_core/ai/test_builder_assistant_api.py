@@ -4,6 +4,7 @@
 A stand-in Frappe module replaces the site. No model provider and no Builder site is reached.
 """
 
+import importlib
 import sys
 import unittest
 from pathlib import Path
@@ -56,13 +57,15 @@ class BuilderAssistantRefusalTests(unittest.TestCase):
 			"frappe": site,
 			"platform_core.ai.access": access,
 			"platform_core.ai.errors": errors,
+			"platform_core.ai.store": ModuleType("platform_core.ai.store"),
 			"platform_core.model_gateway.api": gateway_api,
 		}
 
 	def call(self, endpoint, *args):
 		with patch.dict(sys.modules, self.modules):
 			sys.modules.pop("platform_core.ai.builder_assistant_api", None)
-			from platform_core.ai import builder_assistant_api
+			# `from package import module` would return the copy of an earlier test.
+			builder_assistant_api = importlib.import_module("platform_core.ai.builder_assistant_api")
 
 			with patch.object(builder_assistant_api, "site_bob_call", self.bob):
 				try:
