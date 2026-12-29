@@ -89,6 +89,9 @@ FORBIDDEN_IMPERSONATED_METHODS = frozenset(
 		"platform_core.api.access.create_api_key",
 		"platform_core.api.access.revoke_api_key",
 		"platform_core.api.ai.issue_agent_token",
+		# The operator acts as the administrator here and must not decide on the operator's own access.
+		"platform_core.api.support_consent.allow_operator_audit_report",
+		"platform_core.api.support_consent.revoke_operator_audit_report",
 	}
 )
 
