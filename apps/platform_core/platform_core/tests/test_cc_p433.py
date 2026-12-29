@@ -300,12 +300,10 @@ class SiteDatabase:
 		self.events = []
 		self.query = None
 		self.db = self
+		setattr(self, "_", lambda text, context=None: text)
 
 	def exists(self, *_args):
 		return True
-
-	def _(self, text, context=None):
-		return text
 
 	def count(self, _doctype):
 		return self.company_count
