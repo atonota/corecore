@@ -19,7 +19,9 @@ for ((index = 1; index <= $#; index++)); do
     case "${!index}" in
         --list-interfaces | --path-code | --path-code=* | -h | --help)
             exec "$python" -B "$dev_dir/ai_readiness/gate.py" "$@" ;;
-        --root) next=$((index + 1)); root_args=(--root "${!next}") ;;
+        --root)
+            next=$((index + 1))
+            if ((next <= $#)); then root_args=(--root "${!next}"); else root_args=(--root); fi ;;
         --root=*) root_args=("${!index}") ;;
     esac
 done

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Fail a tracked code file that has more than 999 lines (LIMIT-CC).
 
 Tests and generated source count. Data files and third-party sources do not count.
