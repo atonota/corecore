@@ -14,6 +14,8 @@ from platform_core.sdk.delivery import (
 )
 from platform_core.shell.collection import read_list, read_list_query, read_query, read_summary
 from platform_core.shell.collection_views import read_views
+from platform_core.shell.document_status import cancel_record as cancel_document
+from platform_core.shell.document_status import submit_record as submit_document
 from platform_core.shell.http import no_store, require_session
 from platform_core.shell.list_export import export_list as write_export
 from platform_core.shell.list_export import read_query as read_export_query
@@ -80,6 +82,28 @@ def save_record() -> dict:
 	if not frappe.has_permission("User", "read", doc=user, user=user):
 		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
 	return save_versioned_record(user)
+
+
+# CC-P380: document_status locks the record and checks the submit right on it before the version.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def submit_record() -> dict:
+	"""Submit one draft at the version the member opened. A stale version gets HTTP 409."""
+	user = require_session()
+	if not frappe.has_permission("User", "read", doc=user, user=user):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	return submit_document(user)
+
+
+# CC-P380: document_status locks the record and checks the cancel right on it before the version.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def cancel_record() -> dict:
+	"""Cancel one submitted document at the version the member opened. A stale version gets HTTP 409."""
+	user = require_session()
+	if not frappe.has_permission("User", "read", doc=user, user=user):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	return cancel_document(user)
 
 
 # CC-82: row_order checks the table field right, locks the record and checks its write right.
