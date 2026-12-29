@@ -47,7 +47,7 @@ class InsightsTrialTest(unittest.TestCase):
                 self.assertIn('test "$(git -C apps/insights rev-parse HEAD)" = "$INSIGHTS_COMMIT"', text)
                 self.assertIn("https://github.com/frappe/insights.git", text)
                 self.assertIn("-e apps/insights", text)
-                self.assertRegex(text, r"bench build --apps \S*helpdesk,insights\n")
+                self.assertRegex(text, r"bench build --apps \S*insights\S*\n")
 
     def test_trial_site_installs_insights_after_the_core(self):
         apps = load_parity().installable_apps()

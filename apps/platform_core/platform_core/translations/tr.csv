@@ -2174,6 +2174,8 @@ The backup target of this organization is not set up correctly.,Bu kurumun yedek
 The backup target of this organization has no connection.,Bu kurumun yedek hedefine bağlantı yok.,platform_core.backup_target
 This organization has selected no backup target.,Bu kurum bir yedek hedefi seçmedi.,platform_core.backup_target
 Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target
+Only backups of this site can be restored.,Yalnız bu sitenin yedekleri geri yüklenebilir.,platform_core.backup_target
+A backup file with this name is already on this site.,Bu adda bir yedek dosyası bu sitede zaten var.,platform_core.backup_target
 You cannot read the settings of this site.,Bu sitenin ayarlarını okuyamazsınız.,platform_core.data_region
 AI generated this response.,Bu yanıtı yapay zekâ oluşturdu.,
 PLT AI Action Count,Yapay zekâ çağrı sayacı,
@@ -2464,6 +2466,7 @@ The preview names fields that {0} does not have: {1},Önizlemede {0} türünde o
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
 Insights cannot run written SQL on this site.,Insights bu sitede yazılmış SQL çalıştıramaz.,platform_core.access
 A chart runs with the permissions of each reader. It cannot run as its owner.,Grafik her okurun kendi izinleriyle çalışır. Sahibi adına çalışamaz.,platform_core.access
 A dashboard cannot be public on this site.,Bu sitede pano herkese açık olamaz.,platform_core.access

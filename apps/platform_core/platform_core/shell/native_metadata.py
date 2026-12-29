@@ -106,7 +106,7 @@ def _unresolved_method_error() -> frappe.ValidationError:
 
 
 def website_method_allowed(target) -> bool:
-	# CC-P434: an app adds a check for its own methods, such as Insights for a member with the panel session.
+	# CC-P439, CC-P434: an app adds a check for its own methods, such as Raven or Insights for a member.
 	for check in frappe.get_hooks("website_user_method_checks"):
 		if isinstance(check, str) and frappe.get_attr(check)(target):
 			return True

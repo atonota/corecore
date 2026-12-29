@@ -17,6 +17,9 @@ app_module_actions = {
 	"create_purchase_order_from_quotation": "erpnext_bridge.api.purchasing.create_purchase_order_from_quotation",
 	"create_purchase_invoice_from_order": "erpnext_bridge.api.purchasing.create_purchase_invoice_from_order",
 	"submit_purchasing_document": "erpnext_bridge.api.purchasing.submit_purchasing_document",
+	"get_party_account_summary": "erpnext_bridge.api.accounting.get_party_account_summary",
+	"list_invoices": "erpnext_bridge.api.accounting.list_invoices",
+	"list_payments": "erpnext_bridge.api.accounting.list_payments",
 }
 
 website_user_allowed_methods = [
@@ -26,6 +29,12 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.purchasing.create_purchase_order_from_quotation",
 	"erpnext_bridge.api.purchasing.create_purchase_invoice_from_order",
 	"erpnext_bridge.api.purchasing.submit_purchasing_document",
+	"erpnext_bridge.api.accounting.get_party_account_summary",
+	"erpnext_bridge.api.accounting.list_invoices",
+	"erpnext_bridge.api.accounting.list_payments",
 ]
 
-ai_tools = ["erpnext_bridge.ai_tools.declarations"]
+ai_tools = [
+	"erpnext_bridge.ai_tools.declarations",
+	"erpnext_bridge.accounting_ai_tools.declarations",
+]

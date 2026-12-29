@@ -65,6 +65,8 @@ auth_hooks = [
 	"platform_core.identity.support_link.check_request",
 	# CC-176: a listed service account runs only the allowlisted operations of its own site.
 	"platform_core.access.service_scope.check_request",
+	# CC-P439: a user without an active membership reaches no Raven entry, with a token too.
+	"platform_core.access.raven_access.guard_request",
 	# CC-P434: an Insights request that carries written SQL is refused, with a token too.
 	"platform_core.access.insights_access.guard_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
@@ -126,8 +128,12 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
-# CC-P434: the Insights roles get no Desk access, so members stay Website Users.
-after_app_install = ["platform_core.setup.support.ensure_fields", "platform_core.access.insights_access.apply_settings"]
+# CC-P439, CC-P434: the "Raven User" and Insights roles get no Desk access; Raven's model calls stay off.
+after_app_install = [
+	"platform_core.setup.support.ensure_fields",
+	"platform_core.access.raven_access.apply_settings",
+	"platform_core.access.insights_access.apply_settings",
+]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -180,6 +186,7 @@ after_migrate = [
 	"platform_core.config.pdf_settings.apply",
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
+	"platform_core.access.raven_access.apply_settings",
 	"platform_core.access.insights_access.apply_settings",
 ]
 
@@ -309,8 +316,11 @@ user_data_fields = [
 		"redact_fields": ["guardian_email"],
 	},
 ]
-# CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
-website_user_method_checks = ["platform_core.access.insights_access.method_allowed"]
+# CC-P439, CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
+website_user_method_checks = [
+	"platform_core.access.raven_access.method_allowed",
+	"platform_core.access.insights_access.method_allowed",
+]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",

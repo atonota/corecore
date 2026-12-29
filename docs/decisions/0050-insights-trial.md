@@ -28,6 +28,8 @@ Hazır işlev önceliği Frappe Report, Insights Query ve Dashboard sırasıdır
 - Tenant imajında olmayan Python paketleri özetleriyle `deploy/images/tenant-trial-requirements.lock.txt` dosyasındadır.
   Bunlar `pandas`, `ibis-framework`, `SQLAlchemy`, `clickhouse-connect`, `psycopg`, `python-telegram-bot` ve alt paketleridir.
 - Paket listesi `frappe/erpnext:v16.64.1` imajının kayıtlı paketleriyle karşılaştırılarak çıkarıldı.
+- Insights `pandas~=2.3.3` ister. Raven her pandas sürümünü kabul eder. Bu yüzden kilitte `pandas==2.3.3` vardır.
+- Raven ve Insights bağımlılıkları taban imaja karşı birlikte çözüldü. Öteki sürümler değişmedi.
 
 ## İzin kanıtı
 
