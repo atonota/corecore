@@ -83,21 +83,24 @@ class _Memberships:
 
 	def write(self) -> dict:
 		if REAL_FRAPPE:
+			from platform_core.identity import enterprise_membership
+
 			frappe.db.delete(MEMBERSHIP, {"user": MEMBER})
 			names = {}
-			for organization, status in ((FIRST_COMPANY, "active"), (SECOND_COMPANY, "ended")):
-				names[organization] = (
-					frappe.get_doc(
-						{
-							"doctype": MEMBERSHIP,
-							"organization": organization,
-							"user": MEMBER,
-							"status": status,
-						}
+			with enterprise_membership.identity_sync_write():
+				for organization, status in ((FIRST_COMPANY, "active"), (SECOND_COMPANY, "ended")):
+					names[organization] = (
+						frappe.get_doc(
+							{
+								"doctype": MEMBERSHIP,
+								"organization": organization,
+								"user": MEMBER,
+								"status": status,
+							}
+						)
+						.insert()
+						.name
 					)
-					.insert()
-					.name
-				)
 			return names
 		self.database.rows = {
 			"cc22-a": {"organization": FIRST_COMPANY, "user": MEMBER, "status": "active"},

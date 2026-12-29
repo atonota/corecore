@@ -28,6 +28,16 @@ SHARED_CONTEXTS = {"MCP token rejected.": "platform_core.identity"}
 # Turkish letters, written as code points so that this file passes its own check.
 TURKISH_CODE_POINTS = (231, 287, 305, 304, 246, 351, 252, 199, 286, 214, 350, 220, 226)
 TURKISH_LETTERS = re.compile("[" + "".join(map(chr, TURKISH_CODE_POINTS)) + "]")
+# Lines that must hold Turkish letters: they read Turkish input or are Turkish test input. No text for a
+# person comes from them. The count is exact, so a new Turkish line in these files fails the test.
+TURKISH_INPUT_LINES = {
+	"fields.py": 2,  # month names of a typed date
+	"instruction_guard.py": 1,  # the dotless i of a typed text
+	"test_cc_p248.py": 4,  # keywords of the Turkish requests
+	"test_turn_budget.py": 2,  # a Turkish instruction inside a document
+}
+# The requests of the Turkish tool choice test and the Turkish page drafts of the Builder test.
+TURKISH_INPUT_FILES = {"tool_selection_cases_tr.json", "test_cc_p395.py"}
 PLACEHOLDER = re.compile(r"\{\d+\}")
 
 
@@ -36,12 +46,52 @@ def layer_sources() -> list[Path]:
 	return sorted([*files, APP / "api" / "ai.py"])
 
 
+def is_translation(function: ast.expr) -> bool:
+	if isinstance(function, ast.Attribute):
+		return function.attr == "_" and isinstance(function.value, ast.Name) and function.value.id == "frappe"
+	return isinstance(function, ast.Name) and function.id == "_"
+
+
+def is_conductor_text(node: ast.Call) -> bool:
+	"""`self._t(text, language)` of the conductor, which always uses the layer context."""
+	return (
+		isinstance(node.func, ast.Attribute)
+		and node.func.attr == "_t"
+		and bool(node.args)
+		and isinstance(node.args[0], ast.Constant)
+	)
+
+
+def is_option_label(node: ast.Call) -> bool:
+	"""`frappe._(option_code, context=doctype)`: the label belongs to the DocType, not to this layer."""
+	context = next((kw.value for kw in node.keywords if kw.arg == "context"), None)
+	return (
+		bool(node.args)
+		and isinstance(node.args[0], ast.Name)
+		and node.args[0].id == "option_code"
+		and isinstance(context, ast.Name)
+		and context.id == "doctype"
+	)
+
+
+def text_constants() -> set[str]:
+	"""Every string written in the layer. Some messages wait in a table before the translation call."""
+	return {
+		node.value
+		for path in layer_sources()
+		for node in ast.walk(ast.parse(path.read_text()))
+		if isinstance(node, ast.Constant) and isinstance(node.value, str)
+	}
+
+
 def message_calls() -> list[tuple[Path, int, str | None, str | None]]:
-	"""(path, line, message, context) for every `_()` call of the layer."""
+	"""(path, line, message, context) for every `_()` and `frappe._()` call of the layer."""
 	found = []
 	for path in layer_sources():
 		for node in ast.walk(ast.parse(path.read_text())):
-			if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_":
+			if isinstance(node, ast.Call) and is_conductor_text(node):
+				found.append((path, node.lineno, node.args[0].value, CONTEXT))
+			elif isinstance(node, ast.Call) and is_translation(node.func) and not is_option_label(node):
 				first = node.args[0] if node.args else None
 				message = first.value if isinstance(first, ast.Constant) else None
 				argument = next((kw.value for kw in node.keywords if kw.arg == "context"), None)
@@ -79,7 +129,7 @@ class TestTranslations(AiTestCase):
 			self.assertEqual(sorted(PLACEHOLDER.findall(text)), sorted(PLACEHOLDER.findall(message)), message)
 
 	def test_no_row_of_the_layer_is_left_without_a_use(self):
-		used = {message for _path, _line, message, context in message_calls() if context == CONTEXT}
+		used = text_constants()
 		unused = [row[0] for row in rows() if len(row) == 3 and row[2] == CONTEXT and row[0] not in used]
 
 		self.assertEqual(unused, [])
@@ -136,4 +186,7 @@ class TestTranslations(AiTestCase):
 			if TURKISH_LETTERS.search(line)
 		]
 
-		self.assertEqual(offenders, [])
+		counts = {name: sum(row.startswith(f"{name}:") for row in offenders) for name in TURKISH_INPUT_LINES}
+		self.assertEqual(counts, TURKISH_INPUT_LINES, offenders)
+		allowed = TURKISH_INPUT_FILES | set(TURKISH_INPUT_LINES)
+		self.assertEqual([row for row in offenders if row.split(":")[0] not in allowed], [])

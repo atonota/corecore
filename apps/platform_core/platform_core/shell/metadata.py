@@ -1,9 +1,12 @@
 """Effective metadata for the current tenant user."""
 
+from collections import Counter
+
 import frappe
 from frappe.model import NO_VALUE_FIELDS
 from frappe.permissions import has_permission, is_system_user
 
+from platform_core.label_fallbacks import LabelFallbacks
 from platform_core.shell.cache import permission_version
 from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.field_purpose import (
@@ -209,31 +212,25 @@ def visible_schema(
 			frappe._("You cannot read this DocType.", context="shell.metadata"), frappe.PermissionError
 		)
 	guard = purpose_guard or _default_purpose_guard()
-	readable = permitted_fields(meta, user, "read", parenttype=parenttype)
-	writable = permitted_fields(meta, user, "write", parenttype=parenttype)
+	readable, restricted = shown_fieldnames(
+		meta,
+		user,
+		policy,
+		parenttype=parenttype,
+		limited=limited,
+		mobile=mobile,
+		purpose=purpose,
+		purpose_guard=guard,
+	)
 	restricted_doctype = meta.name in policy.restricted_doctypes
-	masked = {item.fieldname for item in meta.fields if item.get("mask")}
+	writable = permitted_fields(meta, user, "write", parenttype=parenttype)
 	writable -= {item.fieldname for item in meta.get_masked_fields(parenttype)}
 	writable -= IdentityViewMasker().masked_fields_for_view(meta.name, writable, user)
-	restricted = {
-		field.fieldname
-		for field in meta.fields
-		if restricted_doctype or field.fieldtype == "Password" or int(field.permlevel or 0) > 0
-	}
-	restricted |= masked | policy.restricted_fields.get(meta.name, set())
-	if limited:
-		readable -= restricted
-	if mobile:
-		readable -= {
-			field.fieldname
-			for field in meta.fields
-			if field.fieldtype in TABLE_FIELD_TYPES and not policy.allows_mobile(field.options)
-		}
-	readable = guard.permitted_fieldnames(meta, readable, purpose)
 	writable &= readable
 	schema = project_meta(raw, readable, writable, parent_readable=parent_readable)
 	schema["sensitivity"] = "restricted" if restricted_doctype else "standard"
-	translate = label_translator(user)
+	misses = Counter()
+	translate = label_translator(user, misses=misses)
 	for field in schema["fields"]:
 		field["component"] = FIELD_COMPONENTS.get(field["fieldtype"])
 		field["sensitivity"] = "restricted" if field["fieldname"] in restricted else "standard"
@@ -242,7 +239,10 @@ def visible_schema(
 		for key in ("label", "description"):
 			if field.get(key):
 				field[key] = translate(
-					field[key], context=meta.name, fallback_title=source_title if key == "label" else ""
+					field[key],
+					context=meta.name,
+					is_label=key == "label",
+					fallback_title=source_title if key == "label" else "",
 				)
 		options = field.get("options")
 		if field["fieldtype"] == "Select" and isinstance(options, str):
@@ -253,7 +253,101 @@ def visible_schema(
 		if field["component"] is None:
 			field.pop("options", None)
 			field.pop("default", None)
+	for language, count in misses.items():
+		LabelFallbacks(getattr(frappe, "cache", None)).record(language, meta.name, count)
 	return schema
+
+
+def shown_fieldnames(
+	meta,
+	user: str,
+	policy: MetadataPolicy,
+	*,
+	parenttype: str | None = None,
+	limited: bool = True,
+	mobile: bool = False,
+	purpose: str = DISPLAY_PURPOSE,
+	purpose_guard: FieldPurposeGuard | None = None,
+) -> tuple[set[str], set[str]]:
+	"""Return the field names the user may see and the restricted field names of the DocType.
+
+	This is the one permitted field source. The form, list, export and AI schemas read from it.
+	"""
+	guard = purpose_guard or _default_purpose_guard()
+	readable = permitted_fields(meta, user, "read", parenttype=parenttype)
+	restricted_doctype = meta.name in policy.restricted_doctypes
+	restricted = {
+		field.fieldname
+		for field in meta.fields
+		if restricted_doctype
+		or field.fieldtype == "Password"
+		or int(field.permlevel or 0) > 0
+		or getattr(field, "mask", None)
+	}
+	restricted |= policy.restricted_fields.get(meta.name, set())
+	if limited:
+		readable -= restricted
+	if mobile:
+		readable -= {
+			field.fieldname
+			for field in meta.fields
+			if field.fieldtype in TABLE_FIELD_TYPES and not policy.allows_mobile(field.options)
+		}
+	return guard.permitted_fieldnames(meta, readable, purpose), restricted
+
+
+def user_shown_fieldnames(meta, user: str, *, parenttype: str | None = None) -> set[str]:
+	"""Return the field names that the web metadata shows the user for this DocType (CC-P718).
+
+	Other schemas, such as the AI schema, use this set, so a field hidden from a role stays
+	hidden everywhere. An invalid site policy shows no field, as the metadata endpoint does.
+	A child table has no permission of its own, so its fields need the parent DocType.
+	"""
+	if not user or user == "Guest":
+		return set()
+	policy = load_metadata_policy()
+	limited = not is_system_user(user)
+	if policy.purpose_errors or (limited and policy.errors):
+		return set()
+	readable, _restricted = shown_fieldnames(meta, user, policy, parenttype=parenttype, limited=limited)
+	return readable
+
+
+def user_secret_fieldnames(meta, user: str, *, parenttype: str | None = None) -> set[str]:
+	"""Return the `Password` fields that a system user's role may read.
+
+	No metadata shows them, and a website user never learns of them. The AI schema names them
+	as secret, without a value, so the AI does not ask the user for one.
+	"""
+	if not is_system_user(user):
+		return set()
+	permitted = permitted_fields(meta, user, "read", parenttype=parenttype)
+	return {field.fieldname for field in meta.fields if field.fieldtype == "Password"} & permitted
+
+
+def parents_showing_table(child_doctype: str, user: str) -> list[str]:
+	"""Return the DocTypes that show the user a table of `child_doctype`.
+
+	A child table takes its field permissions from its parent. A parent closed to the user, or one
+	that hides the table from the user's role, does not open the rows.
+	"""
+	table_field = {"fieldtype": ["in", sorted(TABLE_FIELD_TYPES)], "options": child_doctype}
+	# list-limit: a child table has a few parents, and a cut list would hide readable fields.
+	candidates = set(frappe.get_all("DocField", filters=table_field, pluck="parent"))
+	# list-limit: the same reason as above, for tables added on the site.
+	candidates.update(frappe.get_all("Custom Field", filters=table_field, pluck="dt"))
+	parents = []
+	for parenttype in sorted(candidates):
+		if not has_permission(parenttype, "read", user=user, print_logs=False):
+			continue
+		parent_meta = frappe.get_meta(parenttype)
+		shown = user_shown_fieldnames(parent_meta, user)
+		if any(
+			field.options == child_doctype and field.fieldname in shown
+			for field in parent_meta.get_table_fields()
+		):
+			parents.append(parenttype)
+	return parents
 
 
 def permitted_fields(meta, user: str, permission_type: str, *, parenttype: str | None = None) -> set[str]:

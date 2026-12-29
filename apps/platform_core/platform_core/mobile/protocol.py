@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import gzip
 import hashlib
 import json
 import os
@@ -18,7 +19,10 @@ REQUESTS_PER_MINUTE = 60
 TOKEN_CLOCK_SKEW_SECONDS = 30
 CURSOR_SECONDS = 7 * 86400
 DELIVERY_AUDIT_SIZE = 100
+IF_NONE_MATCH_BYTES = 512
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+LANGUAGE_TAG_PATTERN = re.compile(r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?")
+HEX_DIGEST_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
 class MobileError(Exception):
@@ -63,6 +67,52 @@ def unavailable_record():
 
 def content_digest(operation):
 	return hashlib.sha256(_json_bytes(operation)).hexdigest()
+
+
+def validate_language_tag(raw_tag: object) -> tuple[str, str]:
+	"""Validate a canonical BCP 47 language tag and return (language_tag, root_language)."""
+	if not isinstance(raw_tag, str) or not LANGUAGE_TAG_PATTERN.fullmatch(raw_tag):
+		raise MobileError("invalid_language")
+	return raw_tag, raw_tag.split("-", 1)[0]
+
+
+def format_etag(version_digest: str) -> str:
+	if not isinstance(version_digest, str) or not HEX_DIGEST_PATTERN.fullmatch(version_digest):
+		raise MobileError("invalid_request")
+	return f'"{version_digest}"'
+
+
+def etag_matches(if_none_match: str | None, version_digest: str) -> bool:
+	"""Compare an If-None-Match header against a language pack version digest."""
+	if not isinstance(if_none_match, str) or not if_none_match or len(if_none_match) > IF_NONE_MATCH_BYTES:
+		return False
+	quoted_digest = format_etag(version_digest)
+	for raw_token in if_none_match.split(","):
+		candidate = raw_token.strip()
+		if candidate == "*":
+			return True
+		if candidate.startswith("W/"):
+			candidate = candidate[2:]
+		if candidate == quoted_digest:
+			return True
+		if HEX_DIGEST_PATTERN.fullmatch(candidate) and candidate == version_digest:
+			return True
+	return False
+
+
+def gzip_json_bytes(envelope: dict) -> bytes:
+	"""Encode a JSON response envelope with deterministic gzip compression."""
+	try:
+		encoded = json.dumps(
+			envelope,
+			sort_keys=True,
+			ensure_ascii=False,
+			separators=(",", ":"),
+			allow_nan=False,
+		).encode("utf-8")
+	except (ValueError, TypeError, RecursionError) as error:
+		raise MobileError("invalid_json") from error
+	return gzip.compress(encoded, mtime=0)
 
 
 def validate_operation(operation, commands):

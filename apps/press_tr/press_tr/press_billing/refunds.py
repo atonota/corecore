@@ -178,6 +178,8 @@ class FrappeRefundLedger:
 	def record_accepted(
 		self, refund_doc, invoice_doc, answer: dict, operator_user: str, reason: str, remaining_after: Decimal
 	):
+		from press_tr.press_billing.credit_accounting import classify_balance_transaction_with_framework
+
 		amount = stored_money(refund_doc.amount)
 		transaction = self._framework.get_doc(
 			{
@@ -189,6 +191,7 @@ class FrappeRefundLedger:
 				"description": f"iyzico refund {refund_doc.name} for invoice {invoice_doc.name}",
 			}
 		)
+		classify_balance_transaction_with_framework(self._framework, transaction)
 		transaction.insert()
 		transaction.submit()
 		self._framework.db.set_value(

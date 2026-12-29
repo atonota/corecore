@@ -44,6 +44,8 @@ class SetupWizardTest(unittest.TestCase):
 				"language": "tr",
 			},
 			("Language", "tr"): {"language_name": "Türkçe"},
+			("Language", "en"): {"language_name": "English"},
+			("Language", "de"): {"language_name": "Deutsch"},
 			("Account Request", "request-1"): {
 				"geo_location": json.dumps({"timezone": "Europe/Istanbul"}),
 			},
@@ -140,6 +142,13 @@ class SetupWizardTest(unittest.TestCase):
 		self.assertEqual(
 			site_events["validate"],
 			["press_tr.backup_keys.validate_site_keys", "press_tr.isolation_tier.validate_site_tier"],
+		)
+
+	def test_owner_with_a_closed_language_gets_an_english_site(self):
+		self.values[("User", "owner@example.test")]["language"] = "de"
+		self.start(self.site(), "on_update")
+		self.assertEqual(
+			self.jobs[0]["data"], self.expected_payload() | {"language": "English", "lang": "English"}
 		)
 
 	def test_new_active_site_starts_the_job_once(self):

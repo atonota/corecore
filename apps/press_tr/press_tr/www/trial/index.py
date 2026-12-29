@@ -2,7 +2,7 @@
 import frappe
 from frappe import _
 
-from press_tr import terms
+from press_tr import public_seo, terms
 
 no_cache = 1
 
@@ -11,6 +11,8 @@ def get_context(context):
 	# G-79: a new person asks for a trial here. The page needs no session.
 	context.no_cache = 1
 	context.title = _("Start a free trial", context="press_tr")
+	# CC-P313: canonical, hreflang and structured data of the page language.
+	public_seo.fill(context, "/trial")
 	# CC-P214: the address and the version come from the site config. A text without both is not shown.
 	notice = terms.text(terms.PRIVACY_NOTICE)
 	context.privacy_notice_url = notice["url"] if notice else ""

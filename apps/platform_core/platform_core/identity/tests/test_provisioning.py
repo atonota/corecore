@@ -341,7 +341,7 @@ class TestIdentityEndpoints(FrappeAPITestCase):
 		probe = frappe.get_doc(doctype="ToDo", description="TEST-ONLY-LOCK-PROBE").insert()
 		self.addCleanup(frappe.delete_doc, "ToDo", probe.name, force=True, ignore_missing=True)
 		updater = h.new_client()
-		updater.set_cookie("sid", self.sid)
+		updater.set_cookie("sid", self.sid, domain=frappe.local.site)
 		update_headers = h.csrf_headers(updater)
 
 		identity = {"issuer": h.ISSUER, "subject": "sub-new"}

@@ -19,7 +19,9 @@ Configure these site settings before starting the web process:
 - `press_identity_sync_user` identifies a dedicated, enabled Website User without administrative roles.
 - `press_metrics_user` identifies a second dedicated, enabled Website User without administrative roles.
   Prometheus reads `press_tr.api.site_setup.site_setup_metrics` as this user. Its Keycloak token must come from the
-  `press-metrics` client (CC-P195).
+  `press-metrics` client (CC-P195). The same user reads `press_tr.api.billing.pending_payment_metrics` (CC-P352).
+- `press_pending_payment_alert_minutes` (default 60) is the age from which a Pending iyzico payment is counted.
+  `press_pending_payment_alert_count` (default 0) is the alert threshold: the alert fires above it (CC-P352).
 
 Register the exact callback and logout notification addresses in the
 [OpenAPI contract](../../contracts/press_tr.openapi.yaml).
@@ -126,6 +128,23 @@ sends a second refund. The refund uses the `paymentTransactionId` of the invoice
 Full and partial refunds are allowed up to the paid amount. An accepted refund marks the invoice
 "Refunded" and writes a negative "Adjustment" Balance Transaction. A declined refund changes
 neither and is written to the "Error Log".
+
+CC-P328: the same operator closes a short-paid invoice with a withholding tax certificate
+(`press_tr.api.ops.settle_withholding`, or the hand-started `bench settle-withholding` command).
+The bank transfer is recorded first with `record_bank_transfer`. The bank description finds the
+open invoice even when letters, spaces or the text encoding differ, for example `S` for `Ş`.
+The transfer amount and the certificate amount must add up to the invoice amount. Otherwise the
+request is refused and the answer gives the difference. The certificate number, amount and
+private file are kept in `PTR Withholding Certificate`. The transfer credit pays the invoice
+through a negative "Adjustment" Balance Transaction, and the invoice turns "Paid".
+
+CC-P349: every submitted `Balance Transaction` credit movement receives an accounting movement kind
+(`advance_receipt`, `revenue_transfer`, `credit_refund`) and an accounting class read from
+`Press Settings` (`ptr_advance_receipt_class`, `ptr_revenue_transfer_class`,
+`ptr_credit_refund_class`), allowing the certified public accountant to configure account codes.
+A billing operator can refund unused customer credit from the advance balance
+(`press_tr.api.ops.refund_credit`) and export credit movements on separate rows
+(`press_tr.api.ops.export_credit_accounting`) without connecting to external accounting software.
 
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.

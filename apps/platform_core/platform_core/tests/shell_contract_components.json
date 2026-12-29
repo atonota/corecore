@@ -663,7 +663,8 @@
       "rounding_method",
       "date_format",
       "time_format",
-      "first_day_of_the_week"
+      "first_day_of_the_week",
+      "tzdb_version"
     ],
     "properties": {
       "time_zone": {
@@ -679,7 +680,7 @@
       },
       "number_format": {
         "type": "string",
-        "description": "Site number formatting pattern."
+        "description": "Number formatting pattern of the user language: the Language record first, then the site setting (CC-P334)."
       },
       "rounding_method": {
         "type": "string",
@@ -705,6 +706,9 @@
           "Saturday"
         ],
         "description": "First day of the week for the response language. The Language record overrides System Settings."
+      },
+      "tzdb_version": {
+        "$ref": "#/components/schemas/TzdbVersion"
       }
     }
   },
@@ -756,6 +760,62 @@
       }
     }
   },
+  "Terms": {
+    "type": "object",
+    "description": "The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object.",
+    "additionalProperties": false,
+    "required": [
+      "language",
+      "version",
+      "overrides"
+    ],
+    "properties": {
+      "language": {
+        "type": "string",
+        "description": "Language code of the terms. It matches user.language of the same response."
+      },
+      "version": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs."
+      },
+      "overrides": {
+        "type": "array",
+        "maxItems": 400,
+        "description": "The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself.",
+        "items": {
+          "$ref": "#/components/schemas/TermOverride"
+        }
+      }
+    }
+  },
+  "TermOverride": {
+    "type": "object",
+    "description": "One tenant text that replaces the product text of one source text.",
+    "additionalProperties": false,
+    "required": [
+      "source_text",
+      "context",
+      "translated_text"
+    ],
+    "properties": {
+      "source_text": {
+        "type": "string",
+        "description": "The English source text of the product, such as Customer. Frappe uses it as the key."
+      },
+      "context": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Frappe translation context. Null means the term replaces the text in every context."
+      },
+      "translated_text": {
+        "type": "string",
+        "description": "The tenant's text, such as Hasta."
+      }
+    }
+  },
   "Locale": {
     "type": "object",
     "description": "Language, region, time zone, currency, billing country, measurement system, text direction, trend colours, display density and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
@@ -775,14 +835,19 @@
       "trend_colors",
       "density_hint",
       "selected_market",
-      "open_markets"
+      "open_markets",
+      "formatting_preferences",
+      "content_language",
+      "jurisdiction",
+      "fallback_chain",
+      "formats"
     ],
     "properties": {
       "language_tag": {
         "type": "string",
-        "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+        "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-u(-[a-z0-9][a-z](-[a-z0-9]{3,8})+)+)?$",
         "default": "en-GB",
-        "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting."
+        "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. A language counts only when it is in open_languages of contracts/locales.json. A closed language is skipped in every layer and the next layer is used. Accept-Language is never read for a signed-in user."
       },
       "language": {
         "type": "string",
@@ -856,7 +921,7 @@
           "imperial"
         ],
         "default": "metric",
-        "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric."
+        "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric. The SDK type platform_core.sdk.quantity.Quantity shows stored quantities with the display profile of this system from contracts/units.json. A country can replace the profile, such as miles with kilograms in GB. The stored entered value never changes."
       },
       "text_direction": {
         "type": "string",
@@ -919,6 +984,166 @@
           "type": "string",
           "pattern": "^[A-Z]{2}$"
         }
+      },
+      "formatting_preferences": {
+        "type": "object",
+        "description": "Unicode display preferences. User formatting_preferences JSON overrides individual tag keys. ca only changes display. Calendar days remain Gregorian YYYY-MM-DD.",
+        "additionalProperties": false,
+        "properties": {
+          "hc": {
+            "type": "string",
+            "enum": [
+              "h11",
+              "h12",
+              "h23",
+              "h24"
+            ]
+          },
+          "fw": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "nu": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{3,8}$"
+          },
+          "ca": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{3,8}(-[a-z0-9]{3,8})*$"
+          },
+          "ms": {
+            "type": "string",
+            "enum": [
+              "metric",
+              "ussystem",
+              "uksystem"
+            ]
+          }
+        }
+      },
+      "content_language": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}$",
+        "description": "User content language. Defaults to the interface language."
+      },
+      "jurisdiction": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[A-Z]{2}$",
+        "description": "Legal jurisdiction selected by the user, independent of billing country."
+      },
+      "fallback_chain": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "default": [
+          "en-GB",
+          "en-001",
+          "en"
+        ],
+        "description": "Language tags to try for a translation, in order. The first item is language_tag. Then come its CLDR parent locales, then en-GB. For example de-AT gives [\"de-AT\", \"de\", \"en-GB\"]. Labels and notification emails use the same chain.",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+        }
+      },
+      "formats": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locale",
+          "date_format",
+          "time_format",
+          "hour_cycle",
+          "number_format",
+          "currency",
+          "first_day_of_the_week",
+          "paper_size"
+        ],
+        "default": {
+          "locale": "en-GB",
+          "date_format": "dd/mm/yyyy",
+          "time_format": "HH:mm",
+          "hour_cycle": "h23",
+          "number_format": "#,###.##",
+          "currency": "GBP",
+          "first_day_of_the_week": "Monday",
+          "paper_size": "A4"
+        },
+        "description": "Default regional formats of the user (CC-P334, D-20). The user's country decides, from country_formats in contracts/locales.json. A country with a locale_formats row for the interface language uses that row, such as fr-CA. When the country is unknown, language_tag decides from locale_formats. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. A user or a company with a closed stored language keeps the formats of that language, such as de-DE for de. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. A client shows dates and numbers with these values. Formatting carries the values of the Frappe Language record, which Frappe's own screens use; an administrator may change that record.",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+            "description": "Locale of the table row that gave these formats."
+          },
+          "date_format": {
+            "type": "string",
+            "enum": [
+              "dd.mm.yyyy",
+              "dd/mm/yyyy",
+              "mm/dd/yyyy",
+              "yyyy-mm-dd"
+            ],
+            "description": "Frappe date format of the locale."
+          },
+          "time_format": {
+            "type": "string",
+            "enum": [
+              "HH:mm"
+            ],
+            "description": "Frappe time format. Frappe offers 24-hour formats only. hour_cycle tells how the locale shows the clock."
+          },
+          "hour_cycle": {
+            "type": "string",
+            "enum": [
+              "h12",
+              "h23"
+            ],
+            "description": "BCP 47 hour cycle: h12 for a 12-hour clock, h23 for a 24-hour clock."
+          },
+          "number_format": {
+            "type": "string",
+            "enum": [
+              "#,###.##",
+              "#.###,##",
+              "# ###,##",
+              "#'###.##"
+            ],
+            "description": "Frappe number format: the group mark and the decimal mark."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "ISO 4217 code of the region's usual currency."
+          },
+          "first_day_of_the_week": {
+            "type": "string",
+            "enum": [
+              "Monday",
+              "Sunday"
+            ],
+            "description": "First day of the week, as Frappe names it."
+          },
+          "paper_size": {
+            "type": "string",
+            "enum": [
+              "A4",
+              "Letter"
+            ],
+            "description": "Default paper size. Letter in the United States and Canada, A4 elsewhere."
+          }
+        }
       }
     }
   },
@@ -931,5 +1156,488 @@
     "type": "string",
     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])$",
     "description": "Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid."
+  },
+  "TzdbVersion": {
+    "type": [
+      "string",
+      "null"
+    ],
+    "pattern": "^[0-9]{4}[a-z]+$",
+    "description": "Release of the IANA time zone database (TZDB) that the server uses, such as 2026f. Null when the server cannot read the release name."
+  },
+  "WallTime": {
+    "type": "string",
+    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?$",
+    "description": "Local date and time without a time zone offset, such as 2027-10-25T09:00:00. It is read in the time zone named next to it."
+  },
+  "WallClockEvent": {
+    "type": "object",
+    "description": "One future event kept as wall time and IANA time zone (CC-P260). at is calculated from them. Each occurrence of a repeating event is calculated again from its own wall time, so a weekly 09:00 Europe/London meeting stays at 09:00 and its UTC instant moves by one hour when summer time ends.",
+    "required": [
+      "wall_time",
+      "time_zone",
+      "at",
+      "fold",
+      "repeat"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "wall_time": {
+        "$ref": "#/components/schemas/WallTime"
+      },
+      "time_zone": {
+        "type": "string",
+        "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$",
+        "description": "IANA time zone of the wall time, such as Europe/London."
+      },
+      "at": {
+        "$ref": "#/components/schemas/Instant",
+        "description": "UTC instant calculated from wall_time and time_zone under the server TZDB."
+      },
+      "fold": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          0,
+          1,
+          null
+        ],
+        "description": "When the clocks go back and the wall time happens twice: 0 is the first instant, 1 is the second. Null when the wall time happens once."
+      },
+      "repeat": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "weekly",
+          null
+        ],
+        "description": "Repeat rule. Null for a one-off event. weekly repeats on the same weekday at the same wall time."
+      }
+    }
+  },
+  "WallClockChange": {
+    "type": "object",
+    "description": "One event whose UTC instant changes under the server TZDB.",
+    "required": [
+      "event",
+      "time_zone",
+      "wall_time",
+      "previous_at",
+      "at"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "event": {
+        "type": "string",
+        "description": "Name of the PLT Wall Clock Event record."
+      },
+      "time_zone": {
+        "type": "string",
+        "description": "IANA time zone of the event. It does not change."
+      },
+      "wall_time": {
+        "$ref": "#/components/schemas/WallTime"
+      },
+      "previous_at": {
+        "$ref": "#/components/schemas/Instant",
+        "description": "Stored UTC instant before the recalculation."
+      },
+      "at": {
+        "$ref": "#/components/schemas/Instant",
+        "description": "UTC instant under the server TZDB."
+      }
+    }
+  },
+  "WallClockRecalculation": {
+    "type": "object",
+    "description": "Result of one recalculation of future wall-time events (CC-P260).",
+    "required": [
+      "mode",
+      "tzdb_version",
+      "changes",
+      "skipped",
+      "written"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "preview",
+          "apply"
+        ],
+        "description": "preview wrote nothing. apply wrote the changed events."
+      },
+      "tzdb_version": {
+        "$ref": "#/components/schemas/TzdbVersion"
+      },
+      "changes": {
+        "type": "array",
+        "description": "Events at or after now whose UTC instant changes, ordered by the stored UTC instant. Events whose instant stays are not listed.",
+        "items": {
+          "$ref": "#/components/schemas/WallClockChange"
+        }
+      },
+      "skipped": {
+        "type": "array",
+        "description": "Rows that could not be read and were left alone, such as a row with an unknown time zone.",
+        "items": {
+          "type": "object",
+          "required": [
+            "event",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "event": {
+              "type": "string",
+              "description": "Name of the PLT Wall Clock Event record."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Why the row was skipped."
+            }
+          }
+        }
+      },
+      "written": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Number of events written. Always 0 in preview mode."
+      }
+    }
+  },
+  "PagePreviewLink": {
+    "type": "object",
+    "description": "Signed time-limited preview address for one draft page or snapshot (CC-P623).",
+    "required": [
+      "path",
+      "token",
+      "doctype",
+      "name",
+      "snapshot",
+      "expires_at",
+      "expires_in"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string",
+        "pattern": "^/api/method/platform_core\\.api\\.shell\\.open_page_preview\\?token=[A-Za-z0-9_.%-]+$",
+        "description": "Same-origin preview path carrying the URL-encoded signed token."
+      },
+      "token": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,1024}\\.[A-Za-z0-9_-]{43}$",
+        "description": "Site-scoped HMAC-SHA256 signed preview token."
+      },
+      "doctype": {
+        "type": "string",
+        "description": "Page document type bound into the signed token."
+      },
+      "name": {
+        "type": "string",
+        "description": "Page record identifier bound into the signed token."
+      },
+      "snapshot": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Bound snapshot identifier, or null when previewing the working draft."
+      },
+      "expires_at": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Unix epoch second at which the preview address closes."
+      },
+      "expires_in": {
+        "type": "integer",
+        "minimum": 30,
+        "description": "Issued lifetime of the preview address in seconds."
+      }
+    }
+  },
+  "PagePreview": {
+    "type": "object",
+    "description": "Rendered draft or snapshot preview isolated from live publication and public caches (CC-P623).",
+    "required": [
+      "doctype",
+      "name",
+      "route",
+      "title",
+      "html",
+      "snapshot",
+      "source_state",
+      "published",
+      "is_preview",
+      "expires_at"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "doctype": {
+        "type": "string",
+        "description": "Page document type."
+      },
+      "name": {
+        "type": "string",
+        "description": "Page record identifier."
+      },
+      "route": {
+        "type": "string",
+        "description": "Public route configured on the page record, as plain text."
+      },
+      "title": {
+        "type": "string",
+        "description": "Display title of the previewed draft or snapshot, as plain text. A title that holds template code is replaced by the record name."
+      },
+      "html": {
+        "type": "string",
+        "description": "Sanitized draft or snapshot HTML output with secret fields excluded. When the body holds template code, this is a translated notice and never the source code."
+      },
+      "snapshot": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Snapshot identifier when previewing a snapshot, otherwise null."
+      },
+      "source_state": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "snapshot"
+        ],
+        "description": "Whether the preview rendered the working draft or a saved snapshot."
+      },
+      "published": {
+        "type": "boolean",
+        "description": "Whether the page record currently has a separate live published state."
+      },
+      "is_preview": {
+        "type": "boolean",
+        "const": true,
+        "description": "Always true on preview responses."
+      },
+      "expires_at": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Unix epoch second at which this signed preview token expires."
+      }
+    }
+  },
+  "PublicPageBlock": {
+    "type": "object",
+    "description": "One published, sanitized content block projected for headless rendering (CC-P618).",
+    "required": [
+      "block_id",
+      "kind",
+      "values"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "block_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+        "description": "Stable identifier of the published content block."
+      },
+      "kind": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+        "description": "Template or element kind of the published block."
+      },
+      "values": {
+        "type": "object",
+        "description": "Sanitized public scalar block properties with secret fields and private file paths excluded.",
+        "additionalProperties": {
+          "type": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "PublicPageSeo": {
+    "type": "object",
+    "description": "Allowlisted public SEO metadata of one published page (CC-P618).",
+    "required": [
+      "meta_title",
+      "meta_description",
+      "meta_image",
+      "canonical_path"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "meta_title": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Optional public SEO title of the published page, as plain text."
+      },
+      "meta_description": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Optional public SEO summary of the published page, as plain text."
+      },
+      "meta_image": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Optional safe public image address (/files/... or https://...), never a private file path."
+      },
+      "canonical_path": {
+        "type": "string",
+        "pattern": "^/(?:[A-Za-z0-9._~/-]*)$",
+        "description": "Canonical site-relative URL path of the published page. It always comes from the requested route."
+      }
+    }
+  },
+  "PublicPage": {
+    "type": "object",
+    "description": "Published, company-scoped and language-matched public page projection (CC-P618).",
+    "required": [
+      "source",
+      "route",
+      "language",
+      "title",
+      "html",
+      "blocks",
+      "seo",
+      "published"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "source": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{1,63}$",
+        "description": "Single selected publication source that served this page, such as web_page or builder_page."
+      },
+      "route": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._~/-]{1,255}$",
+        "description": "Normalized public route slug of the published page."
+      },
+      "language": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}$",
+        "description": "Open base language code of the returned page representation."
+      },
+      "title": {
+        "type": "string",
+        "description": "Public display title of the published page, as plain text without markup or private file paths."
+      },
+      "html": {
+        "type": "string",
+        "description": "Sanitized published HTML body with scripts, secret fields and private paths excluded."
+      },
+      "blocks": {
+        "type": "array",
+        "description": "Ordered published content blocks projected from the selected source.",
+        "items": {
+          "$ref": "#/components/schemas/PublicPageBlock"
+        }
+      },
+      "seo": {
+        "$ref": "#/components/schemas/PublicPageSeo"
+      },
+      "published": {
+        "type": "boolean",
+        "const": true,
+        "description": "Always true on published public page projections."
+      }
+    }
+  },
+  "PublicPageNotFound": {
+    "type": "object",
+    "description": "Uniform 404 body returned identically for missing, draft, private and non-matching pages (CC-P618).",
+    "required": [
+      "error"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "not_found",
+            "description": "Fixed machine code for missing, draft, private or non-matching public pages."
+          },
+          "message": {
+            "type": "string",
+            "description": "Localized generic not-found message containing no record identifier."
+          }
+        }
+      }
+    }
+  },
+  "PublicPageSourceConfig": {
+    "type": "object",
+    "description": "Authenticated inspection summary of the company site's single selected public page source (CC-P618).",
+    "required": [
+      "selected_source",
+      "selected_doctype",
+      "source_installed",
+      "available_sources",
+      "open_languages",
+      "default_language"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "selected_source": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{1,63}$",
+        "description": "Active single public page publication source configured for this company site."
+      },
+      "selected_doctype": {
+        "type": "string",
+        "description": "Backing document type of the active public page source."
+      },
+      "source_installed": {
+        "type": "boolean",
+        "description": "Whether the active public page source is installed on this company site."
+      },
+      "available_sources": {
+        "type": "array",
+        "uniqueItems": true,
+        "description": "Public page sources currently installed on this company site.",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        }
+      },
+      "open_languages": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "description": "Open base language codes enabled for public pages on this company site.",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        }
+      },
+      "default_language": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}$",
+        "description": "Default open base language resolved for this company site."
+      }
+    }
   }
 }

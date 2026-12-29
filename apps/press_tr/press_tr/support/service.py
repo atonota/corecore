@@ -19,6 +19,7 @@ SESSION_MAPPING_DOCTYPE = "PTR Keycloak Session"
 SESSION_MAPPING_PAGE_SIZE = 100
 MAX_IDENTITY_CLAIM_LENGTH = 255
 API_METHODS = (
+	"press_tr.api.ops.create_support_access_on_behalf",
 	"press_tr.api.support.request_access",
 	"press_tr.api.support.approve_access",
 	"press_tr.api.support.revoke_access",

@@ -227,6 +227,10 @@ class FakeFrappe:
 		picked_value = matched_name if field == "name" else row.get(field)
 		return {field: picked_value} if as_dict else picked_value
 
+	def count(self, doctype, filters=None):
+		rows = self.records.get(doctype, {})
+		return sum(1 for name, row in rows.items() if self._matches(name, row, filters))
+
 	def delete_doc(self, doctype, name, ignore_permissions=False, delete_permanently=False):
 		rows = self.records.get(doctype, {})
 		if name not in rows:
@@ -303,6 +307,7 @@ class FakeFrappe:
 		frappe.rate_limiter = rate_limiter
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
+			count=self.count,
 			get_value=self.get_value,
 			set_value=self.set_value,
 			commit=self.commit,

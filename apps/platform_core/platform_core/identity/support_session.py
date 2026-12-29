@@ -40,9 +40,19 @@ from platform_core.shell.request_header import outbound_headers
 SUPPORT_SESSION_DOCTYPE = "PLT Support Session"
 PRESS_URL_KEY = "support_press_url"
 SUPPORT_USER_KEY = "support_session_user"
+SCOPES_CONF_KEY = "support_session_scopes"
+IMPERSONATE_SCOPE = "user_impersonate"
+IMPERSONATE_METHODS = frozenset(
+	{
+		"frappe.core.doctype.user.user.impersonate",
+		"platform_core.api.auth.impersonate",
+	}
+)
 CACHE_PREFIX = "plt_support_session:sid:"
 DEADLINE_PREFIX = "plt_support_deadline:sid:"
 RECORD_PREFIX = "plt_support_record:sid:"
+# CW-P42: the open browser session of one "PLT Support Session" record.
+OPEN_PREFIX = "plt_support_open:record:"
 HISTORY_WINDOW = 86400
 REDEEM_METHOD = "press_tr.api.support.redeem_tenant_session"
 CHECK_METHOD = "press_tr.api.support.check_tenant_session"
@@ -212,7 +222,7 @@ def _validated_target(target: object) -> tuple[str, str]:
 	return str(doctype), str(record_name)
 
 
-def _approved_targets(consent: str) -> tuple[tuple[str, str], ...]:
+def _approved_targets(consent: str, *, required: bool = True) -> tuple[tuple[str, str], ...]:
 	records = frappe.conf.get("support_session_records")
 	configured = records.get(consent) if isinstance(records, dict) else None
 	if isinstance(configured, dict):
@@ -224,12 +234,54 @@ def _approved_targets(consent: str) -> tuple[tuple[str, str], ...]:
 			if candidate not in parsed:
 				parsed.append(candidate)
 		return tuple(parsed)
+	if configured is None and not required:
+		return ()
 	deny()
 	return ()
 
 
-def _format_scope(targets: tuple[tuple[str, str], ...]) -> str:
-	return "\n".join(f"{doctype}/{record_name}" for doctype, record_name in targets)
+def _parse_scope_list(raw_scopes: object) -> tuple[str, ...]:
+	if not isinstance(raw_scopes, list | tuple):
+		deny()
+		return ()
+	parsed: list[str] = []
+	for raw_entry in raw_scopes:
+		if not isinstance(raw_entry, str):
+			deny()
+		cleaned = raw_entry.strip()
+		if cleaned in {"impersonate", IMPERSONATE_SCOPE}:
+			cleaned = IMPERSONATE_SCOPE
+		elif cleaned != "read_record":
+			deny()
+		if cleaned not in parsed:
+			parsed.append(cleaned)
+	return tuple(parsed)
+
+
+def _approved_scopes(consent: str, reply: dict | None = None) -> tuple[str, ...]:
+	reply_scopes_raw = reply.get("scopes") if isinstance(reply, dict) and "scopes" in reply else None
+	conf_map = frappe.conf.get(SCOPES_CONF_KEY)
+	conf_scopes_raw = conf_map.get(consent) if isinstance(conf_map, dict) and consent in conf_map else None
+	reply_scopes = _parse_scope_list(reply_scopes_raw) if reply_scopes_raw is not None else None
+	conf_scopes = _parse_scope_list(conf_scopes_raw) if conf_scopes_raw is not None else None
+	if reply_scopes is not None and conf_scopes is not None:
+		return tuple(scope for scope in reply_scopes if scope in conf_scopes)
+	if reply_scopes is not None:
+		return reply_scopes
+	if conf_scopes is not None:
+		return conf_scopes
+	return ()
+
+
+def _format_scope(
+	targets: tuple[tuple[str, str], ...],
+	scopes: tuple[str, ...] = (),
+) -> str:
+	lines = [f"{doctype}/{record_name}" for doctype, record_name in targets]
+	for scope_token in scopes:
+		if scope_token == IMPERSONATE_SCOPE and scope_token not in lines:
+			lines.append(scope_token)
+	return "\n".join(lines)
 
 
 def _moment_from_epoch(epoch_seconds: float) -> datetime:
@@ -354,7 +406,10 @@ class SupportSessionService:
 		ends_at = requested_at + seconds
 		if self._clock() >= ends_at:
 			deny()
-		targets = _approved_targets(consent)
+		scopes = _approved_scopes(consent, reply)
+		targets = _approved_targets(consent, required=IMPERSONATE_SCOPE not in scopes)
+		if not targets and not scopes:
+			deny()
 		started_moment = self._moment_clock(requested_at)
 		expires_moment = started_moment + timedelta(seconds=seconds)
 		record_name = self._session_store.record_start(
@@ -364,7 +419,7 @@ class SupportSessionService:
 				operator_issuer=operator_issuer,
 				operator_subject=operator_subject,
 				keycloak_session_id=keycloak_session_id,
-				scope=_format_scope(targets),
+				scope=_format_scope(targets, scopes),
 				started_at=started_moment,
 				expires_at=expires_moment,
 			)
@@ -381,12 +436,18 @@ class SupportSessionService:
 			CACHE_PREFIX + frappe.session.sid,
 			{
 				"consent": consent,
+				"consent_version": consent_version,
 				"session_key": session_key,
 				"ends_at": ends_at,
 				"record_name": record_name,
+				"operator_issuer": operator_issuer,
+				"operator_subject": operator_subject,
+				"keycloak_session_id": keycloak_session_id,
+				"scopes": list(scopes),
 			},
 			expires_in_sec=seconds,
 		)
+		frappe.cache.set_value(OPEN_PREFIX + record_name, frappe.session.sid, expires_in_sec=seconds)
 		return {"user": user, "expires_in": seconds}
 
 	def _end(self, sid: str, reason: str, *, record_name: str | None = None) -> None:
@@ -399,6 +460,8 @@ class SupportSessionService:
 		frappe.cache.delete_value(DEADLINE_PREFIX + sid)
 		frappe.cache.delete_value(RECORD_PREFIX + sid)
 		frappe.cache.delete_value(CACHE_PREFIX + sid)
+		if isinstance(resolved_record, str) and resolved_record:
+			frappe.cache.delete_value(OPEN_PREFIX + resolved_record)
 		from frappe.sessions import delete_session
 
 		frappe.logger("support_session", allow_site=True).info("%s for %s", reason, frappe.session.user)
@@ -406,7 +469,18 @@ class SupportSessionService:
 		deny()
 
 	def check_request(self) -> None:
-		"""Recheck the consent behind every request of the support user. Other users are untouched."""
+		"""Recheck the consent behind every request of the support user or an impersonated session."""
+		from platform_core.identity import impersonation
+
+		impersonation_service = impersonation.default_impersonation_service(
+			press_verifier=lambda session_key, site_name: self._press_caller(
+				CHECK_METHOD, {"session_key": session_key, "site": site_name}
+			),
+			clock=self._clock,
+		)
+		if impersonation_service.check_request():
+			return
+
 		user = frappe.conf.get(SUPPORT_USER_KEY)
 		session = getattr(frappe, "session", None)
 		if not user or session is None or session.user != user:
@@ -448,13 +522,72 @@ class SupportSessionService:
 			)
 		if self._clock() >= deadline:
 			self._end(sid, "Support consent expired", record_name=record_name)
-		_check_record(record["consent"])
+		raw_scopes = record.get("scopes")
+		scopes = tuple(s for s in raw_scopes if isinstance(s, str)) if isinstance(raw_scopes, list | tuple) else ()
+		_check_record(record["consent"], scopes=scopes)
 
 
-def _check_record(consent: str) -> None:
+def open_session_key(record_name: str) -> str | None:
+	"""Return the Press session key of one open support session record, or None after it ended."""
+	sid = frappe.cache.get_value(OPEN_PREFIX + record_name)
+	if not isinstance(sid, str) or not sid:
+		return None
+	# Every close path deletes the session row, also one that leaves the cache keys until they expire.
+	# `Sessions` has no `name` column, so `frappe.db.exists` never finds a row there.
+	if not frappe.db.get_value("Sessions", {"sid": sid}, "user", order_by=None):
+		return None
+	binding = frappe.cache.get_value(CACHE_PREFIX + sid)
+	if binding is None:
+		return _impersonation_session_key(sid, record_name)
+	if not isinstance(binding, dict) or binding.get("record_name") != record_name:
+		return None
+	session_key = binding.get("session_key")
+	return session_key if isinstance(session_key, str) and session_key else None
+
+
+def _impersonation_session_key(sid: str, record_name: str) -> str | None:
+	"""Return the key after the operator switched this support session to a consented impersonation."""
+	from platform_core.identity import impersonation
+
+	binding = impersonation.FrappeImpersonationSessionGateway().get_impersonation_binding(sid)
+	if (
+		binding is None
+		or binding.support_session != record_name
+		or binding.site != frappe.local.site
+		or time.time() >= binding.ends_at
+	):
+		return None
+	consent = impersonation.FrappeImpersonationConsentStore().get_by_id(binding.user_consent_id)
+	if (
+		consent is None
+		or consent.site != binding.site
+		or consent.support_session != record_name
+		or consent.target_user != binding.target_user
+		or not consent.is_active_at(time.time())
+	):
+		return None
+	return binding.session_key
+
+
+def _is_impersonate_request(request: Any) -> bool:
+	if not request or getattr(request, "method", None) != "POST":
+		return False
+	raw_path = getattr(request, "path", "") or ""
+	for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
+		if raw_path.startswith(prefix):
+			called = raw_path[len(prefix) :].split("?", 1)[0].strip("/")
+			return called in IMPERSONATE_METHODS
+	form_fields = getattr(frappe, "form_dict", None)
+	cmd_name = form_fields.get("cmd") if isinstance(form_fields, dict) else None
+	return isinstance(cmd_name, str) and cmd_name.strip() in IMPERSONATE_METHODS
+
+
+def _check_record(consent: str, *, scopes: tuple[str, ...] = ()) -> None:
+	request = getattr(frappe.local, "request", None)
+	if IMPERSONATE_SCOPE in scopes and _is_impersonate_request(request):
+		return
 	targets = _approved_targets(consent)
 	allowed_paths = {f"/api/resource/{doctype}/{record_name}" for doctype, record_name in targets}
-	request = getattr(frappe.local, "request", None)
 	# Query parameters and RPC commands must not redirect the read to another operation.
 	if (
 		not request

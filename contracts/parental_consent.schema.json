@@ -1,0 +1,75 @@
+{
+  "info": {"title": "Parental consent record", "version": "0.1.0"},
+  "paths": {},
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parental_consent.schema.json",
+  "title": "Parental consent record",
+  "description": "One separate, append-only record written when a guardian confirms parental consent by e-mail for a user below the country's digital consent age (CC-P325). Date of birth and numeric age are never stored; only the age class is stored.",
+  "type": "object",
+  "x-append-only": true,
+  "additionalProperties": false,
+  "required": [
+    "consent_id",
+    "user",
+    "age_class",
+    "country",
+    "rule_source",
+    "guardian_email",
+    "verified_via",
+    "approved_at"
+  ],
+  "properties": {
+    "consent_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique id of this parental consent record."
+    },
+    "user": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Account identifier of the minor user."
+    },
+    "age_class": {
+      "type": "string",
+      "enum": ["minor"],
+      "description": "Stored age class of the user. Date of birth and numeric age are never stored."
+    },
+    "country": {
+      "type": "string",
+      "pattern": "^([A-Z]{2})?$",
+      "description": "Two-letter country code evaluated for the rule, or empty when no country code was set."
+    },
+    "rule_source": {
+      "type": "string",
+      "enum": ["country", "platform_default"],
+      "description": "Whether the digital consent age came from a country rule or the platform default."
+    },
+    "guardian_email": {
+      "type": "string",
+      "minLength": 3,
+      "description": "Guardian e-mail address verified through the confirmation link."
+    },
+    "verified_via": {
+      "type": "string",
+      "const": "guardian_email",
+      "description": "Verification channel used to confirm parental consent."
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment of guardian confirmation in UTC, ISO 8601 with a Z suffix."
+    }
+  },
+  "examples": [
+    {
+      "consent_id": "pcon-0001",
+      "user": "minor-user@example.test",
+      "age_class": "minor",
+      "country": "DE",
+      "rule_source": "country",
+      "guardian_email": "guardian@example.test",
+      "verified_via": "guardian_email",
+      "approved_at": "2026-12-26T15:30:00Z"
+    }
+  ]
+}

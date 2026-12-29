@@ -14,10 +14,41 @@ from frappe import _
 from platform_core.audit_history import refuse_audit_history_update
 
 
+TABLE_FIELDTYPES = frozenset({"Table", "Table MultiSelect"})
+
+
 class VersionConflictError(frappe.TimestampMismatchError):
 	"""The record changed after the client read it."""
 
 	http_status_code = 409
+
+
+def effective_record_version(doc: Any) -> str:
+	"""Return the latest `modified` timestamp across a parent record and its child rows."""
+	latest_stamp = str(doc.modified)
+	get_children = getattr(doc, "get_all_children", None)
+	if callable(get_children):
+		child_rows = list(get_children() or ())
+	else:
+		child_rows = []
+		doc_meta = getattr(doc, "meta", None)
+		doc_getter = getattr(doc, "get", None)
+		for field_def in getattr(doc_meta, "fields", ()):
+			if getattr(field_def, "fieldtype", None) in TABLE_FIELDTYPES:
+				rows = (
+					doc_getter(field_def.fieldname)
+					if callable(doc_getter)
+					else getattr(doc, field_def.fieldname, None)
+				)
+				if rows:
+					child_rows.extend(rows)
+	for child_row in child_rows:
+		row_modified = getattr(child_row, "modified", None)
+		if row_modified is not None:
+			row_stamp = str(row_modified)
+			if row_stamp > latest_stamp:
+				latest_stamp = row_stamp
+	return latest_stamp
 
 
 def check_version(doc, version: str, message: str | None = None) -> None:
@@ -25,7 +56,7 @@ def check_version(doc, version: str, message: str | None = None) -> None:
 
 	The reply carries the latest version, so the client can reload the record and show the conflict.
 	"""
-	current = str(doc.modified)
+	current = effective_record_version(doc)
 	if version == current:
 		return
 	frappe.local.response["conflict"] = {
@@ -60,4 +91,4 @@ def update_with_version(
 	final_values = prepare(doc, values) if prepare is not None else values
 	doc.update(final_values)
 	doc.save()
-	return {"name": doc.name, "version": str(doc.modified)}
+	return {"name": doc.name, "version": effective_record_version(doc)}

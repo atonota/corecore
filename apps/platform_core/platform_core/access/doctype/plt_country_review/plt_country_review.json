@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-27 08:00:00.000000",
+ "description": "A purchase whose billing country differs from its card country or usage country (CC-P329). The purchase went on. An operator looks at the record and closes it. The server opens these records; no role creates them by hand. Two EU countries never open a record. No network address is kept.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "purchase_doctype",
+  "purchase_name",
+  "billing_country",
+  "card_country",
+  "usage_country",
+  "mismatched",
+  "status"
+ ],
+ "fields": [
+  {
+   "description": "The document type of the purchase record.",
+   "fieldname": "purchase_doctype",
+   "fieldtype": "Link",
+   "label": "Purchase Type",
+   "options": "DocType",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The purchase record that was compared.",
+   "fieldname": "purchase_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Purchase",
+   "options": "purchase_doctype",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Two letter code of the billing country of the purchase.",
+   "fieldname": "billing_country",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Billing Country",
+   "length": 2,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Two letter code of the card country (BIN country) from the answer of the payment provider.",
+   "fieldname": "card_country",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Card Country",
+   "length": 2,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Two letter code of the country where the product is used, when the caller gave it. Empty when not known.",
+   "fieldname": "usage_country",
+   "fieldtype": "Data",
+   "label": "Usage Country",
+   "length": 2,
+   "read_only": 1
+  },
+  {
+   "description": "The sides that differ from the billing country: card, usage or both.",
+   "fieldname": "mismatched",
+   "fieldtype": "Data",
+   "label": "Mismatched",
+   "length": 20,
+   "read_only": 1
+  },
+  {
+   "default": "Open",
+   "description": "Open until an operator has looked at the purchase. Closed after the review.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Open\nClosed"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-27 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access",
+ "name": "PLT Country Review",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "purchase_name",
+ "track_changes": 1
+}

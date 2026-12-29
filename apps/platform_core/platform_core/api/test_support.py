@@ -8,10 +8,49 @@ import unittest
 from uuid import uuid4
 
 from platform_core.tests.test_cc_p234 import open_cc_p234_trial
+from platform_core.tests.test_cc_p315 import open_cc_p315_trial
+from platform_core.tests.test_cc_p385 import CUSTOMER, open_cc_p385_trial
 
 
 class TestSupportEndpointAccess(unittest.TestCase):
 	"""Verify guest denial, foreign company/site denial and revoked membership refusal."""
+
+	def test_create_ticket_guest_denied(self):
+		with open_cc_p315_trial(site_name="cc-p315-auth-a.example.test") as trial:
+			body = {"subject": "Misafir kaydi", "description": "Acilmamali"}
+			trial.switch_request(user="Guest", idempotency_key=str(uuid4()), payload=body)
+			with self.assertRaises(trial.frappe_runtime.PermissionError):
+				trial.support_api.create_ticket(**body)
+			self.assertEqual(trial.helpdesk.tickets, {})
+
+	def test_create_ticket_foreign_data_denied(self):
+		with open_cc_p315_trial(site_name="cc-p315-auth-b.example.test") as trial:
+			body = {"subject": "Baska sirket uyeligi", "description": "Yetkisiz kullanici"}
+			trial.creatable_users.add("outsider@other.example.test")
+			trial.switch_request(
+				user="outsider@other.example.test",
+				idempotency_key=str(uuid4()),
+				payload=body,
+			)
+			with self.assertRaises(trial.frappe_runtime.PermissionError):
+				trial.support_api.create_ticket(**body)
+			self.assertEqual(trial.helpdesk.tickets, {})
+
+	def refuse_reading(self, reader: str) -> None:
+		"""A customer opens a ticket, then `reader` asks for it and gets a permission error."""
+		with open_cc_p385_trial() as trial:
+			body = {"subject": "Fatura sorusu", "description": "Yalniz musteri okur"}
+			trial.switch_request(user=CUSTOMER, idempotency_key=str(uuid4()), payload=body)
+			ticket = trial.support_api.create_ticket(**body)["name"]
+			trial.switch_request(user=reader, idempotency_key=None, payload={"ticket": ticket})
+			with self.assertRaises(trial.frappe_runtime.PermissionError):
+				trial.support_api.get_ticket(ticket=ticket)
+
+	def test_get_ticket_guest_denied(self):
+		self.refuse_reading("Guest")
+
+	def test_get_ticket_foreign_data_denied(self):
+		self.refuse_reading("outsider@other.example.test")
 
 	def test_add_reply_guest_denied(self):
 		with open_cc_p234_trial(site_name="cc-p234-auth-a.test") as trial:

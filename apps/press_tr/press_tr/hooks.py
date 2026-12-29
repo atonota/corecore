@@ -96,6 +96,8 @@ after_install = [
 	"press_tr.lifecycle_periods.sync_settings_fields",
 	# CC-P358: the isolation tier of each "Site".
 	"press_tr.isolation_tier.sync_site_fields",
+	# CC-P349: the customer credit accounting classes in "Press Settings" and "Balance Transaction".
+	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 # G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
@@ -108,6 +110,7 @@ after_migrate = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.lifecycle_periods.sync_settings_fields",
 	"press_tr.isolation_tier.sync_site_fields",
+	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
@@ -302,7 +305,17 @@ on_logout = "press_tr.press_identity.sessions.remove_mapping"
 doc_events = {
 	"Remote File": {"after_insert": "press_tr.press_identity.organization_closure.on_remote_file"},
 	"Site Backup": {"on_update": "press_tr.press_identity.organization_closure.on_backup_update"},
-	"Press Settings": {"validate": "press_tr.lifecycle_periods.validate_settings"},
+	"Press Settings": {
+		"validate": [
+			"press_tr.lifecycle_periods.validate_settings",
+			"press_tr.press_billing.credit_accounting.validate_credit_accounting_settings",
+		]
+	},
+	# CC-P349: every credit movement carries its accounting class from "Press Settings".
+	"Balance Transaction": {
+		"validate": "press_tr.press_billing.credit_accounting.classify_balance_transaction",
+		"before_submit": "press_tr.press_billing.credit_accounting.classify_balance_transaction",
+	},
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
@@ -331,10 +344,12 @@ doc_events = {
 	},
 	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
+	# CC-P337: an invoice in another currency keeps the ECB rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
-		"validate": "press_tr.exchange_rates.set_invoice_rate",
+		"validate": ["press_tr.exchange_rates.set_invoice_rate", "press_tr.ecb_rates.set_invoice_ecb_rate"],
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
+		"on_change": "press_tr.gib_delivery.enqueue_invoice",
 	},
 	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
 	"Site Plan": {
@@ -364,7 +379,14 @@ extend_doctype_class = {
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
 	# CC-P208 (G-20): a Turkish team's Turkish lira invoice gets VAT.
 	# CC-P207 (G-20): an iyzico team's "Card" invoice is charged from its stored card.
-	"Invoice": ["press_tr.invoice_tax.InvoiceVat", "press_tr.invoice_charge.InvoiceCardCharge"],
+	# CC-P336: Canadian and Australian GST lines, and US sales tax from a provider.
+	"Invoice": [
+		"press_tr.invoice_tax.InvoiceVat",
+		"press_tr.sales_tax.InvoiceSalesTax",
+		"press_tr.invoice_charge.InvoiceCardCharge",
+		# The outermost step: no country is invoiced with a silent zero tax.
+		"press_tr.country_tax.InvoiceCountryTaxCheck",
+	],
 }
 
 override_whitelisted_methods = {
@@ -404,6 +426,12 @@ override_whitelisted_methods = {
 	# CC-P206: a team admin lists and removes the team's stored cards.
 	"billing.list_stored_cards": "press_tr.api.billing.list_stored_cards",
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
+	# CC-P209: a team admin reads the installment terms of a plan for a card prefix.
+	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CW-P40: a team owner lists the open support requests of the own teams.
+	"support.list_access": "press_tr.api.support_requests.list_open_requests",
+	# CW-P47: the panel band reads the service announcements.
+	"service.announcements": "press_tr.api.announcements.list_service_announcements",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -415,6 +443,8 @@ ai_write_closed_doctypes = [
 	"PTR Identity Link",
 	"PTR Keycloak Session",
 	"PTR Exchange Rate",
+	"PTR ECB Rate",
+	"PTR Revenue Line",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Stored Card",
 	"PTR Iyzico Refund",
@@ -423,7 +453,9 @@ ai_write_closed_doctypes = [
 	"PTR Team Invitation",
 	"PTR MCP Call",
 	"PTR Site Setup Request",
+	"PTR Status Announcement",
 	"PTR Subscription Period",
+	"PTR Withholding Certificate",
 ]
 
 fixtures = [
@@ -441,7 +473,10 @@ fixtures = [
 					"encryption_key",
 					"host_name",
 					"identity_brand_name",
+					"identity_console_url",
 					"identity_keycloak_only",
+					"identity_oidc_extra_hosts",
+					"identity_oidc_issuer",
 					"identity_service_azp",
 					"keycloak_client_id",
 					"keycloak_client_secret",

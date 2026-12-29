@@ -1,0 +1,266 @@
+{
+	"registry_version": "2026-12-27",
+	"laws": [
+		{
+			"law_id": "KVKK",
+			"name": "KVKK (Law No. 6698)",
+			"countries": ["TR"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 18},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "GDPR",
+			"name": "GDPR (Regulation (EU) 2016/679)",
+			"countries": ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 16, "by_country": {"DE": 16, "ES": 14, "FI": 13, "FR": 15, "NO": 13, "SE": 13, "CY": 14, "IT": 14}},
+			"portability": {"right": true, "response_days": 30},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "consent", "url": "https://www.garanteprivacy.it/temi/minori", "article": "IT: Codice privacy Art. 2-quinquies"},
+				{"field": "consent", "url": "https://www.mof.gov.cy/mof/customs/customs.nsf/All/AA10F5D22FF2D69BC22584A9004496E8/$file/%CE%9D%CF%8C%CE%BC%CE%BF%CF%82%20125(%CE%99)_2018.pdf", "article": "CY: Law 125(I)/2018", "secondary": true}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "UK_GDPR",
+			"name": "UK GDPR and Data Protection Act 2018",
+			"countries": ["GB"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 13},
+			"portability": {"right": true, "response_days": 30},
+			"data_location": {"in_country_storage": false},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "CH_NFADP",
+			"name": "Swiss nFADP (revised Federal Act on Data Protection)",
+			"countries": ["CH"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 16},
+			"portability": {"right": true, "response_days": 30},
+			"data_location": {"in_country_storage": false},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "US_CCPA_CPRA",
+			"name": "California CCPA as amended by the CPRA",
+			"countries": ["US"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 16},
+			"portability": {"right": true, "response_days": 45},
+			"data_location": {"in_country_storage": false},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "CA_PIPEDA",
+			"name": "Canada PIPEDA",
+			"countries": ["CA"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 13},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "AU_PRIVACY_ACT",
+			"name": "Australia Privacy Act 1988",
+			"countries": ["AU"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 15},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "RU_152_FZ",
+			"name": "Russia Federal Law No. 152-FZ on Personal Data",
+			"countries": ["RU"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 18},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": true, "warning_code": "DATA_LOCATION_IN_COUNTRY"},
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "AR_LAW_25326",
+			"name": "Law No. 25,326",
+			"countries": ["AR"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": null},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://www.argentina.gob.ar/normativa/nacional/64790/texto", "article": "title"},
+				{"field": "consent", "url": "https://argentina.gob.ar/normativa/318874_res4AAIP_pdf/archivo", "article": "AAIP Resolution 4/2019, annex, criterion on consent of minors"},
+				{"field": "portability", "url": "https://www.argentina.gob.ar/normativa/nacional/64790/texto", "article": "Arts. 13-16 (whole law read for the term)"},
+				{"field": "data_location", "url": "https://www.argentina.gob.ar/normativa/nacional/64790/texto", "article": "Art. 12"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "BR_LGPD",
+			"name": "LGPD (Law No. 13,709/2018)",
+			"countries": ["BR"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 12},
+			"portability": {"right": true, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "title"},
+				{"field": "consent", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "LGPD Art. 14 par. 1; Child and Adolescent Statute (Law 8,069/1990) Art. 2"},
+				{"field": "consent", "url": "https://www.planalto.gov.br/ccivil_03/leis/l8069.htm", "article": "Law 8,069/1990 Art. 2"},
+				{"field": "portability", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "Art. 18(V)"},
+				{"field": "data_location", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm", "article": "Art. 33"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "CN_PIPL",
+			"name": "PIPL",
+			"countries": ["CN"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 14},
+			"portability": {"right": true, "response_days": null},
+			"data_location": {"in_country_storage": false, "condition": "Critical information infrastructure operators, and processors above the volume that the regulator sets, must store personal data in China."},
+			"sources": [
+				{"field": "name", "url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm", "article": "title"},
+				{"field": "consent", "url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm", "article": "Art. 31"},
+				{"field": "portability", "url": "https://www.gov.cn/zhengce/content/202409/content_6977766.htm", "article": "PIPL Art. 45(3); Network Data Security Management Regulations Art. 25"},
+				{"field": "data_location", "url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm", "article": "Arts. 36, 38, 40"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "IN_DPDPA",
+			"name": "DPDP Act, 2023",
+			"countries": ["IN"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 18, "applies_from": "2027-05-13"},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false, "condition": "The government may order a significant data fiduciary to keep listed data in India."},
+			"sources": [
+				{"field": "name", "url": "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf", "article": "s. 1; Rules r. 1"},
+				{"field": "consent", "url": "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf", "article": "s. 2(f), s. 9(1)"},
+				{"field": "portability", "url": "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf", "article": "ss. 11-14 (whole Act read for the term)"},
+				{"field": "data_location", "url": "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf", "article": "Act s. 16; Rules r. 13(4), r. 15"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "ID_PDP_LAW",
+			"name": "PDP Law (Law No. 27 of 2022)",
+			"countries": ["ID"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 18, "applies_from": "2027-01-16"},
+			"portability": {"right": true, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://s.mkri.id/public/content/infoumum/undang/pdf/Anotasi_151_UU%20No.%2027%20thn%202022%20PDP%20-hype.pdf", "article": "title"},
+				{"field": "consent", "url": "https://justisio.com/regulation/indonesia/dbwgcly3epltypka7sebq61yx", "article": "Gov. Regulation 33/2026 Art. 1(21); Law Art. 25", "secondary": true},
+				{"field": "portability", "url": "https://s.mkri.id/public/content/infoumum/undang/pdf/Anotasi_151_UU%20No.%2027%20thn%202022%20PDP%20-hype.pdf", "article": "Art. 13"},
+				{"field": "data_location", "url": "https://s.mkri.id/public/content/infoumum/undang/pdf/Anotasi_151_UU%20No.%2027%20thn%202022%20PDP%20-hype.pdf", "article": "Art. 56"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "JP_APPI",
+			"name": "APPI (Act No. 57 of 2003)",
+			"countries": ["JP"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": null},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://laws.e-gov.go.jp/api/2/law_data/415AC0000000057", "article": "title"},
+				{"field": "consent", "url": "https://www.ppc.go.jp/all_faq_index/faq1-q1-62/", "article": "Regulator Q&A 1-62"},
+				{"field": "portability", "url": "https://laws.e-gov.go.jp/api/2/law_data/415AC0000000057", "article": "Art. 33"},
+				{"field": "data_location", "url": "https://laws.e-gov.go.jp/api/2/law_data/415AC0000000057", "article": "Art. 28"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "MX_LFPDPPP",
+			"name": "LFPDPPP (2025)",
+			"countries": ["MX"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": null},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://dof.gob.mx/nota_detalle.php?codigo=5752569&fecha=20/03/2025", "article": "title"},
+				{"field": "consent", "url": "https://dof.gob.mx/nota_detalle.php?codigo=5752569&fecha=20/03/2025", "article": "Arts. 7, 21 (whole law read for the term)"},
+				{"field": "portability", "url": "https://dof.gob.mx/nota_detalle.php?codigo=5752569&fecha=20/03/2025", "article": "Arts. 21-26"},
+				{"field": "data_location", "url": "https://dof.gob.mx/nota_detalle.php?codigo=5752569&fecha=20/03/2025", "article": "Arts. 35, 36"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "SA_PDPL",
+			"name": "PDPL (Royal Decree No. M/19)",
+			"countries": ["SA"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": null},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://misa.gov.sa/app/uploads/2025/08/PersonalDataProtectionLaw.pdf", "article": "title"},
+				{"field": "consent", "url": "https://web.archive.org/web/20260817164930if_/https://sdaia.gov.sa/en/SDAIA/about/Documents/ImplementingRegulationPersonalDataProtectionLaw.pdf", "article": "Law Art. 5(1); Implementing Regulation Art. 13"},
+				{"field": "portability", "url": "https://web.archive.org/web/20260817164930if_/https://sdaia.gov.sa/en/SDAIA/about/Documents/ImplementingRegulationPersonalDataProtectionLaw.pdf", "article": "Law Art. 4(2)-(3); Implementing Regulation Art. 6"},
+				{"field": "data_location", "url": "https://misa.gov.sa/app/uploads/2025/08/PersonalDataProtectionLaw.pdf", "article": "Art. 29"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "ZA_POPIA",
+			"name": "POPIA (Act No. 4 of 2013)",
+			"countries": ["ZA"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 18},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false},
+			"sources": [
+				{"field": "name", "url": "https://www.gov.za/sites/default/files/gcis_document/201409/3706726-11act4of2013protectionofpersonalinforcorrect.pdf", "article": "s. 115"},
+				{"field": "consent", "url": "https://www.gov.za/sites/default/files/gcis_document/201409/3706726-11act4of2013protectionofpersonalinforcorrect.pdf", "article": "s. 1 'child'; ss. 34, 35(1)(a)"},
+				{"field": "portability", "url": "https://www.gov.za/sites/default/files/gcis_document/201409/3706726-11act4of2013protectionofpersonalinforcorrect.pdf", "article": "ss. 5, 23, 24 (whole Act read for the term)"},
+				{"field": "data_location", "url": "https://www.gov.za/sites/default/files/gcis_document/201409/3706726-11act4of2013protectionofpersonalinforcorrect.pdf", "article": "s. 72"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "KR_PIPA",
+			"name": "PIPA",
+			"countries": ["KR"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": 14},
+			"portability": {"right": true, "response_days": null},
+			"data_location": {"in_country_storage": false, "condition": "Transfer abroad needs a legal ground, such as consent or disclosed outsourcing."},
+			"sources": [
+				{"field": "name", "url": "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=283839", "article": "header"},
+				{"field": "consent", "url": "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=283839", "article": "Art. 22-2(1)"},
+				{"field": "portability", "url": "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=283839", "article": "Art. 35-2; Enforcement Decree Art. 42-2"},
+				{"field": "data_location", "url": "https://www.law.go.kr/LSW/eng/engLsInfoR.do?lsiSeq=283839", "article": "Art. 28-8"}
+			],
+			"review": "pending_legal_review"
+		},
+		{
+			"law_id": "TRNC_89_2007",
+			"name": "Law No. 89/2007",
+			"countries": ["QN"],
+			"retention": {"days_after_account_closure": 730},
+			"consent": {"minimum_age": null},
+			"portability": {"right": false, "response_days": null},
+			"data_location": {"in_country_storage": false, "condition": "Every transfer to another country, Turkey included, needs a paid licence from the Personal Data Protection Board."},
+			"sources": [
+				{"field": "name", "url": "https://kvkk.gov.ct.tr/Portals/24/89-2007%20Kisisel%20Verilerin%20Korunmas%20Yasasi.pdf", "article": "title"},
+				{"field": "consent", "url": "https://kvkk.gov.ct.tr/Portals/24/89-2007%20Kisisel%20Verilerin%20Korunmas%20Yasasi.pdf", "article": "whole law read"},
+				{"field": "portability", "url": "https://kvkk.gov.ct.tr/Portals/24/89-2007%20Kisisel%20Verilerin%20Korunmas%20Yasasi.pdf", "article": "Arts. 13-16"},
+				{"field": "data_location", "url": "https://kvkk.gov.ct.tr/Portals/24/89-2007%20Kisisel%20Verilerin%20Korunmas%20Yasasi.pdf", "article": "Art. 11"}
+			],
+			"review": "pending_legal_review"
+		}
+	]
+}

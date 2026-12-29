@@ -14,6 +14,7 @@ Site ayarları `sites/<site>/site_config.json` dosyasındadır.
 | Site | `db_name`, `db_password`, `db_type`, `db_user` | Her site kendi veritabanı ayarlarını tutar. |
 | Site | `encryption_key`, `backup_encryption_key`, `keycloak_client_secret`, `sk_*` | Her site kendi gizli değerlerini tutar. |
 | Site | `host_name`, `plan_limit` | Her site kendi adresini ve plan sınırını tutar. |
+| Site | `data_region` | Her site kendi veri bölgesini tutar. Örneğin `tr` yazılır. Ayrıntı aşağıdadır. |
 | Site | `allow_tests`, `developer_mode`, `mute_emails` | Yerel hazırlık betiği bu değerleri siteye yazar. |
 | Her iki katman | `db_host`, `pause_scheduler`, `disable_scheduler`, `server_script_enabled` | Site bir değer verirse Frappe o değeri kullanır. |
 | Yasak | `allow_cors` | G-119 bu ayarı iki katmanda da yasaklar. |
@@ -21,6 +22,32 @@ Site ayarları `sites/<site>/site_config.json` dosyasındadır.
 Frappe, site kurulurken verilen `db_host` değerini site dosyasına yazabilir.
 Yerel hazırlık betiği zamanlayıcıyı iki katmanda da kapatır.
 Denetim, tablonun dışında kalan ayarları değiştirmez veya reddetmez.
+
+## Veri bölgesi (CC-P270)
+
+`data_region` ayarı kurumun veri bölgesini seçer. Değer kısa bir bölge kodudur. Örneğin `eu`, `us` ya da `tr` yazılır.
+Ürün bu ayarı yalnız sitenin kendi `site_config.json` dosyasından okur. Ortak dosyadaki değeri okumaz.
+
+Üç hedef kendi bölgesini bildirir:
+
+- Depolama alanı `file_storage` ayarındaki `region` değeriyle bildirir.
+- Model adresi `model_gateway_endpoints` içindeki `region` değeriyle bildirir.
+- Yedek hedefi `backup_target` ayarındaki `region` değeriyle bildirir.
+
+Ayar boşsa ürün eskisi gibi çalışır.
+Ayar doluysa ürün başka bölgedeki hedefe yazmaz. Bölgesini bildirmeyen hedefe de yazmaz.
+`ai_data_regions` ayarı model bölgesini yalnız daraltabilir.
+Bu liste veri bölgesini içermezse ürün hiçbir modeli çağırmaz.
+Ayar bölge kodu değilse ürün bütün yazmaları reddeder.
+
+Uyuşmazlıkları görmek için iki yol vardır:
+
+1. Şu komutu çalıştırın: `bench --site <site> check-data-region`.
+2. Ya da `platform_core.data_region.region_mismatches` ucunu çağırın.
+
+İki yol da yalnız okur. Hiçbir ayarı değiştirmez.
+Komut bir uyuşmazlık bulursa 1 koduyla çıkar.
+Uç yalnız “System Manager” rolüne açıktır.
 
 ## Denetim
 
