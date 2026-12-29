@@ -113,11 +113,20 @@ class DeleteFailed(frappe.ValidationError):
 	"""A delete broke off for a reason nobody planned for. It was rolled back."""
 
 
-def human_call(stage: str, tool: str, action, *, proposal: str | None = None, log_success: bool = True):
+def human_call(
+	stage: str,
+	tool: str,
+	action,
+	*,
+	proposal: str | None = None,
+	log_success: bool = True,
+	**success_fields,
+):
 	"""Run the action of a human endpoint and write the result to the log.
 
 	An error response and a GET request roll the transaction back (`frappe/app.py`). The log
 	row is committed here so that it stays. On a denial nothing else has been written so far.
+	`success_fields` are logged only for a success, so an unknown name from the caller is not stored.
 	"""
 	require_human(stage, tool=tool)
 	codes = (
@@ -137,7 +146,7 @@ def human_call(stage: str, tool: str, action, *, proposal: str | None = None, lo
 	# A read request (GET) writes to the log only when it is denied. A successful read leaves no
 	# row and makes no commit, so another site cannot make the browser fill the log.
 	if log_success and frappe.request.method != "GET":
-		record(stage, decision="allowed", tool=tool, proposal=_existing(proposal))
+		record(stage, decision="allowed", tool=tool, proposal=_existing(proposal), **success_fields)
 	return result
 
 

@@ -1488,6 +1488,9 @@ components:
           type: string
         api:
           type: string
+        usage_log:
+          type: string
+          description: PLT AI Usage Log document name recorded for this provider attempt.
         template_id:
           type: string
           description: Prompt template identifier pinned for this completion when a template was used.

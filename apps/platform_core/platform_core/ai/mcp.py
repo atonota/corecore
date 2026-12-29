@@ -244,6 +244,7 @@ def call_tool(params: dict) -> dict:
 
 	try:
 		if _is_specialist(tool):
+			registry.refresh_specialist_switches()
 			inactive = registry.tool_inactive_status(tool)
 			if inactive is not None:
 				raise ToolDenied(inactive[0], inactive[1])
@@ -300,7 +301,7 @@ def call_tool(params: dict) -> dict:
 		access.record("call", decision="allowed", **context)
 		return _success(tool_output, page)
 	except ToolDenied as error:
-		return _deny(context, error.code, str(error))
+		return _deny({**context, "tool": registry.blamed_tool_name(tool, error)}, error.code, str(error))
 	except frappe.PermissionError as error:
 		# The text of a Frappe error may carry a field value. The answer is a fixed text.
 		log_tool_error(tool.name, error)

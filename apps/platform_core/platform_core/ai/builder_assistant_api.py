@@ -8,13 +8,12 @@ reads its DocTypes and calls its own methods only when it is installed. No Build
 import frappe
 from frappe import _
 
-from platform_core.ai import access
+from platform_core.ai import access, store
 from platform_core.ai import builder_assistant as assistant
 from platform_core.ai.errors import CONTEXT
 
 BOB_SWITCH_KEY = "platform_core_builder_bob_enabled"
 PAGE_DOCTYPE = "Builder Page"
-USAGE_LOG = "PLT AI Usage Log"
 AI_SETTINGS = "PLT AI Settings"
 # Site setting that names the PLT AI Route of the assistant. Without it only the AI step waits.
 ROUTE_SETTING = "builder_assistant_route"
@@ -60,8 +59,9 @@ class SiteLedger:
 	"""
 
 	def count(self):
-		frappe.db.commit()  # nosemgrep: read rows that the gateway committed in this request
-		return frappe.db.count(USAGE_LOG, {"user": frappe.session.user})
+		# A new transaction also reads the rows that the gateway committed in this request.
+		access.commit_own_writes()
+		return store.count_usage_logs(frappe.session.user)
 
 
 class SiteBobSwitch:
