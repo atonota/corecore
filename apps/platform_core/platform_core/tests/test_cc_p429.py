@@ -217,6 +217,50 @@ class SourceChangeDropsTheApproval(unittest.TestCase):
 			self.assertEqual(report["critical_waiting"], 2)
 
 
+class PublishedRowsNeedApproval(unittest.TestCase):
+	"""The check stops a row that somebody writes straight into the published catalog."""
+
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.app = trial_app(folder.name)
+		self.published = self.app / "translations" / "de.csv"
+
+	def approve_sign_in(self):
+		translation_review.approve(self.app, "de", SIGN_IN, SIGN_IN_CONTEXT, ROLE, REVIEWED_ON, today=TODAY)
+
+	def test_row_written_by_hand_fails_the_check(self):
+		write_csv(self.published, [[SIGN_IN, GERMAN_DRAFT[0][1], SIGN_IN_CONTEXT], [LABEL, "Kontoname", ""]])
+		code, output = run("check", str(self.app))
+		self.assertEqual(code, 1)
+		self.assertIn(SIGN_IN, output)
+		self.assertIn("(sign_in)", output)
+		self.assertIn(f"{LABEL}, has no approval", output)
+
+	def test_promoted_row_passes_and_a_later_edit_fails(self):
+		self.approve_sign_in()
+		translation_review.promote(self.app, "de")
+		self.assertEqual(run("check", str(self.app))[0], 0)
+		write_csv(self.published, [[SIGN_IN, "Anmeldung erfolgreich.", SIGN_IN_CONTEXT]])
+		self.assertEqual(run("check", str(self.app))[0], 1)
+
+	def test_changed_source_fails_the_check_until_promote_removes_the_text(self):
+		self.approve_sign_in()
+		translation_review.promote(self.app, "de")
+		translation_review.approve(
+			self.app, "de", SIGN_IN, SIGN_IN_CONTEXT, ROLE, REVIEWED_ON, "Anmeldung nicht möglich.", TODAY
+		)
+		write_csv(self.app / "translations" / "tr.csv", SOURCE_ROWS[1:])
+		self.assertEqual(run("check", str(self.app))[0], 1)
+		self.assertEqual(translation_review.promote(self.app, "de"), (0, 1))
+		self.assertEqual(run("check", str(self.app))[0], 0)
+
+	def test_committed_catalogs_pass_the_check(self):
+		apps = APP_ROOT.parent
+		code, output = run("check", str(APP_ROOT / "platform_core"), str(apps / "press_tr" / "press_tr"))
+		self.assertEqual(code, 0, output)
+
+
 class WaitingReport(unittest.TestCase):
 	def test_report_counts_the_waiting_critical_rows_of_every_language(self):
 		with tempfile.TemporaryDirectory() as folder:
