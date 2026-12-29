@@ -1,13 +1,32 @@
 {
- "description": "Menu names of Frappe and ERPNext that their own catalogs leave without Turkish text. The rows are in tr.csv.",
+ "description": "Names of Frappe and ERPNext record types and modules that their own catalogs leave without Turkish text. The rows are in tr.csv.",
  "names": [
+  "Attachment Queue",
+  "Automation Event Subscription",
   "Automation Flow",
+  "Automation Run",
+  "Automation Settings",
   "Automation Trigger Queue",
   "Background Task",
+  "Branch",
   "Company",
+  "Custom Icon",
+  "Custom Sidebar",
+  "Custom Workspace",
+  "DocShare",
+  "DocType Settings Map",
+  "Dock",
+  "Driver",
   "DuckDB Sync",
   "Geo",
+  "Item",
+  "Notification Type",
+  "Print Format Snippet",
   "RQ Worker",
+  "Sidebar Item Type",
+  "Slack Webhook URL",
+  "Task Type",
+  "Web Form Request",
   "Workflow State"
  ]
 }

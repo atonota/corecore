@@ -276,7 +276,11 @@ def call_tool(params: dict) -> dict:
 
 		if tool.kind == "write":
 			injection.require_clean(arguments)
-			preview, proposal = proposals.open_proposal(tool, arguments)
+			preview, proposal = (
+				registry.open_specialist_proposal(tool, arguments)
+				if _is_specialist(tool)
+				else proposals.open_proposal(tool, arguments)
+			)
 			access.record(
 				"preview",
 				decision="allowed",

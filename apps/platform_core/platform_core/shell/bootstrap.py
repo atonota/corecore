@@ -22,10 +22,12 @@ from platform_core.shell.cache import (
 )
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
-from platform_core.time_values import default_tzdb
 from platform_core.shell.term_overrides import site_terms
+from platform_core.time_values import default_tzdb
 
 BOOTSTRAP_CACHE_SECONDS = 60
+# These roles manage the permissions of the site (`access/tenant_admin.py`).
+PERMISSION_ADMINS = frozenset({"Administrator", "System Manager", "Tenant Admin"})
 
 SIDEBAR_FIELDS = (
 	"name",
@@ -245,10 +247,45 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 			if not page.get("app") or page.get("app") in apps
 		],
 		"sidebars": sidebars,
+		"doctype_names": doctype_names(sidebars, context.perm_ctx.can_read, roles),
+		"role_names": role_names(roles),
 		"perm_version": version,
 	}
 	payload["meta_hash"] = digest(payload)
 	return payload
+
+
+def doctype_names(sidebars: list[dict], readable, roles: list[str]) -> dict[str, str]:
+	"""Display names of the record types that the menu does not already name.
+
+	The panel shows these in lists, link fields and admin tables. A user gets the names of the types they
+	can read. A permission administrator gives rights on types they cannot read, so they get every name.
+	A name equal to its source is sent too: the panel then knows that a typed text is a type of its own.
+	Child tables have no page, so they are left out.
+	"""
+	in_menu = {
+		link.get("link_to")
+		for sidebar in sidebars
+		for link in sidebar["data"]["items"]
+		if link.get("link_type") == "DocType"
+	}
+	# list-limit: the record types of the installed applications, fixed by their code.
+	names = set(frappe.get_all("DocType", filters={"istable": 0}, pluck="name")) - in_menu
+	if not PERMISSION_ADMINS.intersection(roles):
+		names &= set(readable or ())
+	return {name: frappe._(name) for name in sorted(names)}
+
+
+def role_names(roles: list[str]) -> dict[str, str]:
+	"""Display names of the roles for a user who manages permissions. Other users get only their own roles.
+
+	Every role is sent, also one whose name equals its source. The panel then sees when two roles share
+	a name and shows the technical name next to it, so nobody gives a right to the wrong role.
+	"""
+	if not PERMISSION_ADMINS.intersection(roles):
+		return {name: frappe._(name) for name in roles}
+	# list-limit: every role of the site, so no role is shown without its name.
+	return {name: frappe._(name) for name in frappe.get_all("Role", pluck="name", order_by="name asc")}
 
 
 def enabled_languages() -> list[dict]:
