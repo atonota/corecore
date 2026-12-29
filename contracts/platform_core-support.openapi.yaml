@@ -5,7 +5,8 @@ info:
   description: >-
     Tenant customer support ticket creation with customer locale and follow-the-sun queue routing,
     ticket reading with support team replies, ticket reply, private chunked attachment upload and
-    version-checked ticket editing operations (CC-P234, CC-P315, CC-P385, SA-30). Every operation
+    version-checked ticket editing operations, and escalation of tickets past their Helpdesk SLA
+    time (CC-P234, CC-P315, CC-P385, CC-P386, SA-30). Every operation
     verifies the active Frappe site, the company of the site, active company membership and Helpdesk
     ticket permissions on the server. Tickets live in the separate Helpdesk app; on a site without
     Helpdesk every operation returns HTTP 503 with SupportUnavailableError.
@@ -309,6 +310,33 @@ paths:
           description: Missing version, invalid field content, or no editable fields supplied.
         "503":
           description: Helpdesk is not installed on this site (SupportUnavailableError).
+  /api/method/platform_core.api.support.escalate_overdue_tickets:
+    post:
+      operationId: escalateOverdueSupportTickets
+      summary: Escalate open tickets past their Helpdesk SLA time
+      description: >-
+        Manually started SLA check for a System Manager or Helpdesk Agent Manager. Each open
+        Helpdesk ticket whose SLA response time (no first response by response_by) or resolution
+        time (no resolution by resolution_by) has run out is assigned once to the escalation
+        contact of its SLA, read from the site configuration key support_sla_escalation_contacts
+        (SLA name or default). The contact receives one notification. An Info comment marks the
+        escalation, so running the check again sends no second notification. The same check runs
+        on the HD Ticket on_update document event. No scheduled job is added.
+      responses:
+        "200":
+          description: Ticket names grouped by escalation outcome.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/SlaEscalationSummary"
+        "403":
+          description: Caller is a guest or has neither the System Manager nor the Agent Manager role.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
 components:
   securitySchemes:
     frappeSession:
@@ -325,6 +353,30 @@ components:
         type: string
         format: uuid
   schemas:
+    SlaEscalationSummary:
+      type: object
+      additionalProperties: false
+      required: [checked, escalated, already_escalated, no_contact]
+      properties:
+        checked:
+          type: integer
+          minimum: 0
+          description: Number of open tickets with a Helpdesk SLA that were checked.
+        escalated:
+          type: array
+          items:
+            type: string
+          description: Tickets assigned to their escalation contact by this run, each with one notification.
+        already_escalated:
+          type: array
+          items:
+            type: string
+          description: Overdue tickets escalated by an earlier run. No notification is sent again.
+        no_contact:
+          type: array
+          items:
+            type: string
+          description: Overdue tickets whose SLA has no escalation contact and no default contact.
     CreatedSupportTicket:
       type: object
       additionalProperties: false

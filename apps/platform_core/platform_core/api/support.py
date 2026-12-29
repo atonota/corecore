@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""HTTP entry points for customer support tickets: create, read, reply, attach and edit (CC-P234, CC-P315, CC-P385, SA-30).
+"""HTTP entry points for customer support tickets: create, read, reply, attach, edit and SLA escalation (CC-P234, CC-P315, CC-P385, CC-P386, SA-30).
 
 Domain rules, tenant scoping, chunked upload verification and version checks live in
 `platform_core.customer_support`. Contract: `contracts/platform_core-support.openapi.yaml`.
@@ -14,7 +14,7 @@ from collections.abc import Sequence
 
 import frappe
 
-from platform_core import customer_support
+from platform_core import customer_support, support_escalation
 from platform_core.idempotency import write_guard
 
 TICKET_DOCTYPE = customer_support.TICKET_DOCTYPE
@@ -24,6 +24,11 @@ TRANSLATION_CONTEXT = customer_support.TRANSLATION_CONTEXT
 def customer_support_service() -> customer_support.CustomerSupportService:
 	"""Return the production `CustomerSupportService` for the active tenant site."""
 	return customer_support.default_customer_support_service()
+
+
+def support_escalation_service() -> support_escalation.SupportEscalationService:
+	"""Return the production `SupportEscalationService` for the active tenant site."""
+	return support_escalation.default_support_escalation_service()
 
 
 def _mark_private_response() -> None:
@@ -247,3 +252,18 @@ def update_ticket(
 		description=description,
 		status=status,
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def escalate_overdue_tickets() -> dict[str, object]:
+	"""Escalate each open ticket past its Helpdesk SLA time once to its escalation contact (CC-P386)."""
+	user = _require_authenticated_user()
+	support_escalation.require_escalation_role(user)
+	# The check assigns tickets, so the caller must also be able to write Helpdesk tickets.
+	if not frappe.has_permission(TICKET_DOCTYPE, "write", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return support_escalation_service().run()
