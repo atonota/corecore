@@ -65,6 +65,19 @@
       "insert_after": "custom_ptr_operator_issuer",
       "read_only": 1,
       "no_copy": 1
+    },
+    {
+      "doctype": "Custom Field",
+      "name": "Support Access-custom_ptr_support_scope",
+      "dt": "Support Access",
+      "fieldname": "custom_ptr_support_scope",
+      "fieldtype": "Data",
+      "length": 32,
+      "label": "Support Scope",
+      "description": "Single customer-consented support capability requested for this record.",
+      "insert_after": "custom_ptr_operator_subject",
+      "read_only": 1,
+      "no_copy": 1
     }
   ],
   "property_setters": [],

@@ -1,11 +1,15 @@
 """Public Python interface for the model gateway."""
 
+import frappe
+
 from platform_core import conversation
 from platform_core.model_gateway import (
 	gateway,
 	large_file,
+	ledger,
 	plan_quota,
 	policy,
+	responses_bridge,
 	routing,
 	spending_limit,
 	translation,
@@ -56,6 +60,7 @@ from platform_core.model_gateway.maintenance import purge_usage_logs as purge_us
 # `platform_core.conversation` (G-64).
 CONVERSATION_HEADER = conversation.CONVERSATION_HEADER
 session_id = conversation.session_id
+ALLOWED_READ_TOOLS = responses_bridge.ALLOWED_READ_TOOLS
 
 
 def complete(
@@ -118,6 +123,25 @@ def complete(
 	if locale_reader is not None:
 		template_options["locale_reader"] = locale_reader
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
+
+
+def complete_responses(route, body, *, read_only=True, allowed_tools=None):
+	"""Complete a Responses-format request on a route and answer in the same format (CC-P377).
+
+	The request runs through `complete`, so the gateway checks and records it as usual.
+	In read-only mode only tools on the explicit allowlist are accepted before or after the model call.
+	"""
+	return responses_bridge.ResponsesTranslator(
+		complete,
+		read_only=read_only,
+		allowed_tools=allowed_tools,
+	).complete(route, body)
+
+
+def recorded_calls_since(since):
+	"""Return the current user's gateway records written at or after `since` (CC-P377)."""
+	policy.require_user()
+	return ledger.attempts_since(frappe.session.user, since)
 
 
 def translate(
