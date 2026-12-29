@@ -3,6 +3,8 @@
 Contract: `contracts/platform_core-access.openapi.yaml`.
 """
 
+import json
+
 import frappe
 from frappe import _
 from frappe.permissions import is_system_user
@@ -22,6 +24,7 @@ from platform_core.access import (
 	tenant_admin,
 )
 from platform_core.identity import step_up
+from platform_core.identity.api import support_approval_id
 from platform_core.net import safe_fetch
 
 
@@ -323,3 +326,95 @@ def export_audit_records(
 	frappe.local.response["content_type"] = document.content_type
 	frappe.local.response["display_content_as"] = "attachment"
 	frappe.local.response_headers.update({"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+OPERATOR_AUDIT_FILTERS = frozenset({"record_type", "from_date", "to_date", "reference_doctype"})
+
+
+class SupportReportApproval:
+	"""The support approval of the signed-in operator for the access audit report (CC-P361)."""
+
+	def require_report_approval(self) -> str:
+		doctype, record_name = audit_records.OPERATOR_REPORT_SCOPE
+		approval_id = support_approval_id(doctype=doctype, record_name=record_name)
+		if not approval_id:
+			raise audit_records.AuditAccessDeniedError("no active support approval for the report")
+		return approval_id
+
+
+class AccessLogReadLog:
+	"""Writes each operator read of the report as one “Access Log” row of this site."""
+
+	def record_read(self, *, record_type: str, approval_id: str, filters: dict) -> None:
+		log = frappe.get_doc(
+			{
+				"doctype": "Access Log",
+				"user": frappe.session.user,
+				"export_from": record_type,
+				"reference_document": approval_id,
+				"report_name": audit_records.OPERATOR_REPORT_NAME,
+				"method": "platform_core.api.access.list_operator_audit_records",
+				"filters": json.dumps(filters, sort_keys=True),
+			}
+		)
+		# Insert-only audit row, written the way Frappe's own `make_access_log` writes it
+		# (`frappe/core/doctype/access_log/access_log.py`). The operator has no right on Access Log.
+		log.db_insert()
+		# Frappe commits a GET request only when this flag is set (`frappe/app.py`, `sync_database`).
+		frappe.local.flags.commit = True
+
+
+def _encryption_key() -> str:
+	"""The site's own encryption key. Frappe makes it once for each site."""
+	from frappe.utils.password import get_encryption_key
+
+	return get_encryption_key()
+
+
+def _site_secret() -> bytes:
+	"""The key that makes the report's pseudonyms on this site."""
+	secret = _encryption_key()
+	return secret.encode("utf-8") if isinstance(secret, str) else b""
+
+
+# `OperatorAuditReportService` refuses an operator without an active support approval first.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def list_operator_audit_records(
+	record_type: object = None,
+	from_date: object = None,
+	to_date: object = None,
+	reference_doctype: object = None,
+	start: object = 0,
+	page_length: object = None,
+) -> dict:
+	"""A page of the access audit report for the support operator (CC-P361, KVKK).
+
+	Only a support operator with an active approval of this site for the report gets rows.
+	User names are pseudonyms and IP addresses are left out. Every read is written to “Access Log”.
+	"""
+	try:
+		service = audit_records.OperatorAuditReportService(
+			store=FrappeAuditStore(),
+			approval=SupportReportApproval(),
+			read_log=AccessLogReadLog(),
+			secret=_site_secret(),
+		)
+		service.check_permission()
+		unknown = sorted(set(frappe.form_dict) - OPERATOR_AUDIT_FILTERS - {"start", "page_length", "cmd"})
+		if unknown:
+			frappe.throw(
+				_("Unknown field: {0}", context=AUDIT_CONTEXT).format(", ".join(unknown)),
+				permission_log.InvalidInput,
+			)
+		query = audit_records.AuditQuery.parse(record_type, None, from_date, to_date, reference_doctype)
+		return service.list_page(query, start, page_length)
+	except audit_records.AuditAccessDeniedError:
+		frappe.throw(
+			_("No permission to read the access audit report.", context=AUDIT_CONTEXT), frappe.PermissionError
+		)
+	except audit_records.InvalidAuditQueryError as error:
+		frappe.throw(
+			_("The audit record filters are invalid: {0}", context=AUDIT_CONTEXT).format(str(error)),
+			permission_log.InvalidInput,
+		)

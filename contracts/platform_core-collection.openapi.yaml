@@ -813,6 +813,200 @@ paths:
                 error:
                   code: internal_error
                   message: The server could not complete the request.
+  /platform_core.api.collection.submit_record:
+    post:
+      operationId: submitCollectionRecord
+      summary: Submit one draft document at its latest version
+      description: |
+        Submits one draft document (`docstatus` 0) of a submittable DocType, such as a sales
+        invoice, a purchase invoice or a journal entry (CC-P380). Submitting turns the draft into
+        an unchangeable official record (`docstatus` 1). The server locks the record, checks the
+        `submit` right of the member on this record, including company user permissions, and
+        compares `version` (the `modified` value read with the form, contracts/idempotency.md,
+        section 7). A stale version answers 409 with `VersionConflictError` and the document
+        stays a draft. The server then runs the framework's own submit, so the owning app's
+        ledger logic runs unchanged. The member and the time are written to the record and to
+        its timeline. One request submits one document; bulk submission is not offered.
+        The request accepts the current browser session cookie and its CSRF token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChangeRequest'
+            example:
+              doctype: Sales Invoice
+              name: ACC-SINV-2026-00001
+              version: '2026-12-29 09:00:00.120000'
+      responses:
+        '200':
+          description: The document is submitted. The reply holds its new version, status, member and time.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/StatusChangedRecord'
+              example:
+                message:
+                  name: ACC-SINV-2026-00001
+                  version: '2026-12-29 09:00:05.120000'
+                  docstatus: 1
+                  changed_by: approver@example.test
+                  changed_at: '2026-12-29 09:00:05.120000'
+        '400':
+          description: Invalid parameters, a DocType that cannot be submitted, or a document in the wrong status. Nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: InvalidSaveRequest
+        '401':
+          description: The supplied session has expired or is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: SessionExpired
+                session_expired: 1
+        '403':
+          description: Browser session required, or no `submit` right on this record. The document does not change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: PermissionError
+        '404':
+          description: The DocType or the record does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: DoesNotExistError
+        '409':
+          description: The document changed after the member opened it. Nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: VersionConflictError
+                conflict:
+                  code: VersionConflictError
+                  doctype: Sales Invoice
+                  name: ACC-SINV-2026-00001
+                  current_version: '2026-12-29 09:00:05.120000'
+        '429':
+          description: The account exceeded 60 requests per 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: RateLimitExceededError
+  /platform_core.api.collection.cancel_record:
+    post:
+      operationId: cancelCollectionRecord
+      summary: Cancel one submitted document at its latest version
+      description: |
+        Cancels one submitted document (`docstatus` 1) of a submittable DocType (CC-P380). The
+        document becomes cancelled (`docstatus` 2). The server locks the record, checks the
+        `cancel` right of the member on this record, including company user permissions, and
+        compares `version` (contracts/idempotency.md, section 7). A stale version answers 409
+        with `VersionConflictError` and nothing changes. The server then runs the framework's
+        own cancel, so the owning app reverses its ledger entries itself. The member and the
+        time are written to the record and to its timeline.
+        The request accepts the current browser session cookie and its CSRF token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChangeRequest'
+            example:
+              doctype: Sales Invoice
+              name: ACC-SINV-2026-00001
+              version: '2026-12-29 09:00:05.120000'
+      responses:
+        '200':
+          description: The document is cancelled. The reply holds its new version, status, member and time.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/StatusChangedRecord'
+              example:
+                message:
+                  name: ACC-SINV-2026-00001
+                  version: '2026-12-29 09:00:10.120000'
+                  docstatus: 2
+                  changed_by: approver@example.test
+                  changed_at: '2026-12-29 09:00:10.120000'
+        '400':
+          description: Invalid parameters, a DocType that cannot be submitted, or a document in the wrong status. Nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: InvalidSaveRequest
+        '401':
+          description: The supplied session has expired or is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: SessionExpired
+                session_expired: 1
+        '403':
+          description: Browser session required, or no `cancel` right on this record. The document does not change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: PermissionError
+        '404':
+          description: The DocType or the record does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: DoesNotExistError
+        '409':
+          description: The document changed after the member opened it. Nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: VersionConflictError
+                conflict:
+                  code: VersionConflictError
+                  doctype: Sales Invoice
+                  name: ACC-SINV-2026-00001
+                  current_version: '2026-12-29 09:00:05.120000'
+        '429':
+          description: The account exceeded 60 requests per 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: RateLimitExceededError
   /platform_core.api.collection.reorder_rows:
     post:
       operationId: reorderCollectionRows
@@ -1114,6 +1308,47 @@ components:
             type: string
             minLength: 1
             maxLength: 140
+    StatusChangeRequest:
+      type: object
+      required: [doctype, name, version]
+      additionalProperties: false
+      properties:
+        doctype:
+          type: string
+          minLength: 1
+          maxLength: 140
+          description: Exact name of a submittable DocType. Child DocTypes are refused.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 140
+          description: Record name.
+        version:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: The record's `modified` value read with the form.
+    StatusChangedRecord:
+      type: object
+      required: [name, version, docstatus, changed_by, changed_at]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Record name.
+        version:
+          type: string
+          description: The new `modified` value. The next request sends it as `version`.
+        docstatus:
+          type: integer
+          enum: [1, 2]
+          description: 1 for a submitted document, 2 for a cancelled document.
+        changed_by:
+          type: string
+          description: The account that submitted or cancelled the document.
+        changed_at:
+          type: string
+          description: The server time of the change, the same as the new `modified` value.
     SavedRecord:
       type: object
       required: [name, version]

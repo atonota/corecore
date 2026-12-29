@@ -175,3 +175,33 @@ class IdentityConsoleForbidden(frappe.PermissionError):
 
 class IdentityConsoleConflict(frappe.ValidationError):
 	http_status_code = 409
+
+
+class IdentityConsoleMailFailed(frappe.ValidationError):
+	"""The identity service could not send the invitation e-mail, so it saved no new invitation."""
+
+	http_status_code = 503
+	skip_error_log = True
+	expected_outage = True
+
+
+class IdentityConsoleSenderLimit(frappe.ValidationError):
+	"""The person has sent as many invitation e-mails as one day allows."""
+
+	http_status_code = 429
+
+
+class IdentityConsolePersonLimit(frappe.ValidationError):
+	"""The invited person has got as many invitation e-mails as one day allows."""
+
+	http_status_code = 429
+
+
+class IdentityConsoleMailRefused(frappe.ValidationError):
+	"""The invited address takes no e-mail of the identity service. Trying again changes nothing."""
+
+	http_status_code = 400
+
+
+class IdentityConsoleApplicationDisabled(frappe.ValidationError):
+	http_status_code = 400

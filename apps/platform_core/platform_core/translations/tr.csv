@@ -1787,6 +1787,7 @@ This upload has expired. Start a new upload.,Bu yüklemenin süresi doldu. Yeni 
 No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkiniz yok.,platform_core.access
 No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
 The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
+No permission to read the access audit report.,Erişim denetimi raporunu okuma izniniz yok.,platform_core.access
 Not permitted.,Bu işlem için yetkiniz yok.,platform_core.support
 Helpdesk is not installed on this site. Support tickets are unavailable.,Bu sitede Helpdesk kurulu değil. Destek kayıtları kullanılamıyor.,platform_core.support
 Enter a valid support ticket identifier.,Geçerli bir destek kaydı kimliği girin.,platform_core.support
@@ -1800,10 +1801,15 @@ Enter the current ticket version.,Kaydın geçerli sürümünü girin.,platform_
 Enter at least one ticket field to update.,Güncellenecek en az bir kayıt alanı girin.,platform_core.support
 Enter a valid ticket subject.,Geçerli bir kayıt başlığı girin.,platform_core.support
 Enter a valid ticket description.,Geçerli bir kayıt açıklaması girin.,platform_core.support
+Enter a valid ticket page.,Geçerli bir kayıt sayfası girin.,platform_core.support
 Ticket status must be Open or Closed.,Kayıt durumu Open veya Closed olmalıdır.,platform_core.support
 The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüyle uyuşmuyor.,platform_core.support
 The {0} file type is not allowed.,{0} dosya türüne izin verilmiyor.,platform_core.support
 Unexpected ticket fields are not allowed.,Beklenmeyen destek kaydı alanlarına izin verilmiyor.,platform_core.support
+The {0} time of the service level agreement has run out for ticket {1}. The ticket is escalated to you.,{1} numaralı destek kaydında hizmet düzeyi sözleşmesinin {0} süresi doldu. Kayıt size iletildi.,platform_core.support
+response,yanıt,platform_core.support
+resolution,çözüm,platform_core.support
+Support SLA escalation failed,Destek kaydı üst kişiye iletilemedi,platform_core.support
 The requested DocType does not exist.,İstenen belge türü bulunamadı.,shell.text_normalization
 {0} is not valid.,{0} geçerli değil.,platform_core.panel_reports
 The report filters are too large.,Rapor süzgeçleri çok büyük.,platform_core.panel_reports
@@ -2181,6 +2187,8 @@ The backup target of this organization is not set up correctly.,Bu kurumun yedek
 The backup target of this organization has no connection.,Bu kurumun yedek hedefine bağlantı yok.,platform_core.backup_target
 This organization has selected no backup target.,Bu kurum bir yedek hedefi seçmedi.,platform_core.backup_target
 Only backup files of this site can be sent.,Yalnız bu sitenin yedek dosyaları gönderilebilir.,platform_core.backup_target
+Only backups of this site can be restored.,Yalnız bu sitenin yedekleri geri yüklenebilir.,platform_core.backup_target
+A backup file with this name is already on this site.,Bu adda bir yedek dosyası bu sitede zaten var.,platform_core.backup_target
 You cannot read the settings of this site.,Bu sitenin ayarlarını okuyamazsınız.,platform_core.data_region
 AI generated this response.,Bu yanıtı yapay zekâ oluşturdu.,
 PLT AI Action Count,Yapay zekâ çağrı sayacı,
@@ -2362,6 +2370,11 @@ You have no account in the identity service yet.,Kimlik hizmetinde henüz hesab�
 You cannot see or change this record.,Bu kaydı göremez ya da değiştiremezsiniz.,platform_core.identity
 This record already exists.,Bu kayıt zaten var.,platform_core.identity
 The identity service did not accept this value.,Kimlik hizmeti bu değeri kabul etmedi.,platform_core.identity
+The invitation e-mail could not be sent. Try again later.,Davet e-postası gönderilemedi. Daha sonra yeniden deneyin.,platform_core.identity
+You have reached the limit of invitation e-mails for 24 hours. Try again in 24 hours.,24 saatlik davet e-postası sınırınız doldu. 24 saat sonra yeniden deneyin.,platform_core.identity
+Too many invitation e-mails were prepared for this person in the last 24 hours. Try again in 24 hours.,Son 24 saatte bu kişi için çok sayıda davet e-postası hazırlandı. 24 saat sonra yeniden deneyin.,platform_core.identity
+No e-mail can be sent to this address. Use another address of the person.,Bu adrese e-posta gönderilemiyor. Kişinin başka bir adresini yazın.,platform_core.identity
+This application is closed. You cannot invite anyone.,Bu uygulama kapalı. Davet gönderemezsiniz.,platform_core.identity
 Fill in every field.,Bütün alanları doldurun.,platform_core.identity
 The identity section is not set up on this site.,Kimlik bölümü bu sitede kurulu değil.,platform_core.identity
 Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
@@ -2471,3 +2484,10 @@ The preview names fields that {0} does not have: {1},Önizlemede {0} türünde o
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
+Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
+{0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
+{0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
+Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
+Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
+The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity

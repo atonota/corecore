@@ -954,6 +954,201 @@ paths:
         "429":
           description: More than 20 calls in a minute.
 
+  /platform_core.api.access.list_operator_audit_records:
+    get:
+      tags: [audit-records]
+      operationId: listOperatorAuditRecords
+      summary: Returns a page of the access audit report to the support operator (CC-P361, KVKK).
+      description: |
+        The operator screen calls this endpoint on the tenant site through platform_core.
+        The panel does not call Press for it.
+        The rows are the same “Activity Log”, “Access Log” and “Version” rows as in
+        `list_audit_records`, the newest first.
+
+        Only the support operator of the site calls it. The operator needs an active support
+        approval of this tenant site. The approval names the record scope
+        `{doctype: "Access Audit Report", record_name: "kvkk"}`. A tenant administrator gives
+        the approval with `platform_core.api.support_consent.allow_operator_audit_report`. An approval of another site,
+        of another operator, an expired or revoked approval, or an approval of other records
+        does not open the report. Every other caller gets 403, before the query is checked.
+
+        The report holds no personal data as plain text. `user` is a pseudonym like
+        `user-3f2a9c...`. The same user has the same pseudonym on the same site.
+        `ip_address` is always null. Personal values in `reference_name` and `details`
+        are replaced with `[REDACTED]`. A `user` filter is not allowed.
+
+        Every successful read writes one “Access Log” row on the tenant site, before the rows
+        leave. The row names the operator, the record type (`export_from`), the approval
+        (`reference_document`), the report name `KVKK Access Audit Report` and the filters.
+        The tenant administrator sees this row in `list_audit_records`.
+        The endpoint allows 60 calls a minute for each user.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: record_type
+          in: query
+          required: true
+          description: The audit record type to read.
+          schema: {type: string, enum: [Activity Log, Access Log, Version]}
+        - name: from_date
+          in: query
+          required: false
+          description: Only rows created on this day or later, in the site's time zone. For example `2026-12-01`.
+          schema: {type: string, format: date}
+        - name: to_date
+          in: query
+          required: false
+          description: Only rows created on this day or earlier. It must not be before `from_date`.
+          schema: {type: string, format: date}
+        - name: reference_doctype
+          in: query
+          required: false
+          description: Only rows about this document type. For example `ToDo`.
+          schema: {type: string, maxLength: 140}
+        - name: start
+          in: query
+          required: false
+          description: The number of rows to skip.
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: page_length
+          in: query
+          required: false
+          description: The number of rows in the page.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: A page of masked rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [record_type, approval_id, records, start, page_length, has_more]
+                    properties:
+                      record_type: {type: string, enum: [Activity Log, Access Log, Version]}
+                      approval_id:
+                        type: string
+                        description: The support approval that opened the report.
+                      records:
+                        type: array
+                        description: |
+                          `AuditRecordRow` items. `user` is a pseudonym, `ip_address` is null.
+                        items: {$ref: "#/components/schemas/AuditRecordRow"}
+                      start: {type: integer}
+                      page_length: {type: integer}
+                      has_more:
+                        type: boolean
+                        description: True when a next page exists.
+        "400":
+          description: A query field is unknown, `user` is given, a value is not allowed, or a number is out of range.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller is not a support operator with an active approval for the report.
+        "429":
+          description: More than 60 calls in a minute.
+
+  /platform_core.api.support_consent.allow_operator_audit_report:
+    post:
+      tags: [audit-records]
+      operationId: allowOperatorAuditReport
+      summary: Lets the support operator read the access audit report for a limited time (CC-P361, KVKK).
+      description: |
+        Only a “Tenant Admin” with an active membership of this site's company calls it. The role check
+        comes before the input check. The approval names one support operator (`support_session_user`),
+        this site and the scope `{doctype: "Access Audit Report", record_name: "kvkk"}`. It opens no
+        other record and gives no role. A new approval replaces the earlier one.
+
+        The caller must be signed in personally. A support operator who acts as the administrator and a
+        request with an `Authorization` header are refused. Each decision is one row of the append-only
+        audit history (“Activity Log”).
+
+        The operator reads the report in a support session with the scope `view`. No site setting is needed.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 2000, description: Why the operator needs the report.}
+                hours: {type: integer, minimum: 1, maximum: 24, default: 1, description: The approval ends after this many hours.}
+      responses:
+        "200":
+          description: The active approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/OperatorReportApproval"}
+        "400":
+          description: The reason is empty or too long, or the time is not a whole number from 1 to 24.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not an administrator of this company who signed in personally, or the site has no single usable support operator.
+        "503":
+          description: The approval could not be confirmed. The server tried to close it again. Check the list of active approvals.
+
+  /platform_core.api.support_consent.list_operator_audit_report_approvals:
+    get:
+      tags: [audit-records]
+      operationId: listOperatorAuditReportApprovals
+      summary: The active approvals of this site for the access audit report (CC-P361).
+      description: Only a “Tenant Admin” with an active membership of this site's company calls it.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The active approvals. The list is empty when nobody may read the report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: array, items: {$ref: "#/components/schemas/OperatorReportApproval"}}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not an administrator of this company.
+
+  /platform_core.api.support_consent.revoke_operator_audit_report:
+    post:
+      tags: [audit-records]
+      operationId: revokeOperatorAuditReport
+      summary: Takes every active approval for the access audit report back (CC-P361).
+      description: |
+        The same callers as `allow_operator_audit_report`. The next read of the operator is refused.
+        Approvals for other records stay as they are.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The revoked approvals. The list is empty when none was active.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: array, items: {$ref: "#/components/schemas/OperatorReportApproval"}}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: The caller is not an administrator of this company who signed in personally.
+        "503":
+          description: The change could not be stored. The approval may still be active, so try again.
+
   /platform_core.api.access.set_role_permission:
     post:
       tags: [role-permissions]
@@ -2223,6 +2418,31 @@ components:
       description: The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header.
 
   schemas:
+    OperatorReportApproval:
+      type: object
+      description: One approval of the support operator's access audit report. Times are Unix seconds.
+      required: [approval_id, organization, site, operator, reason, scope, requested_at, expires_at, status, approved_by, approved_at, revoked_by, revoked_at]
+      properties:
+        approval_id: {type: string}
+        organization: {type: string}
+        site: {type: string}
+        operator: {type: string, description: The support user of this site.}
+        reason: {type: string}
+        scope:
+          type: array
+          items:
+            type: object
+            required: [doctype, record_name]
+            properties:
+              doctype: {type: string, const: Access Audit Report}
+              record_name: {type: string, const: kvkk}
+        requested_at: {type: number}
+        expires_at: {type: number}
+        status: {type: string, enum: [Active, Revoked]}
+        approved_by: {type: string}
+        approved_at: {type: number}
+        revoked_by: {type: [string, "null"]}
+        revoked_at: {type: [number, "null"]}
     PermissionLogRow:
       type: object
       additionalProperties: false
