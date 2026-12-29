@@ -7,7 +7,7 @@ from frappe.auth import LoginManager
 from frappe.database import get_db
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import login_policy, provider_setup
+from platform_core.identity import login_policy, provider_setup, session_policy
 from platform_core.identity.tests import helpers as h
 
 
@@ -46,15 +46,19 @@ class TestKeycloakOnly(FrappeAPITestCase):
 		response = self.password_login()
 		self.assertEqual(response.status_code, 200, response.data[:200])
 
-	def test_password_login_survives_a_parallel_sign_in_of_the_same_user(self):
-		"""Another sign-in writes the user row after this one has read it. MariaDB 11.8 refuses the
-		later write of the older transaction with error 1020, and the sign-in answered with a 500."""
-		authenticate = LoginManager.authenticate
+	def sign_in_during_a_parallel_sign_in(self, owner, step, sign_in):
+		"""Another sign-in of the same user writes the user row right after `step` read the database.
+
+		MariaDB 11.8 refuses the later write of the older transaction with error 1020, and the sign-in
+		answered with a 500.
+		"""
+		original = getattr(owner, step)
 		parallel_sign_ins = 0
 
-		def authenticate_then_parallel_sign_in(manager, *args, **kwargs):
+		def step_then_parallel_sign_in(*args, **kwargs):
 			nonlocal parallel_sign_ins
-			authenticate(manager, *args, **kwargs)
+			answer = original(*args, **kwargs)
+			frappe.db.sql("select last_active from `tabUser` where name = %s", self.admin_user)
 			other = get_db(
 				socket=frappe.conf.db_socket,
 				host=frappe.conf.db_host,
@@ -69,11 +73,30 @@ class TestKeycloakOnly(FrappeAPITestCase):
 			finally:
 				other.close()
 			parallel_sign_ins += 1
+			return answer
 
-		with patch.object(LoginManager, "authenticate", authenticate_then_parallel_sign_in):
-			response = self.password_login()
+		with patch.object(owner, step, step_then_parallel_sign_in):
+			response = sign_in()
 		self.assertEqual(parallel_sign_ins, 1)
-		self.assertEqual(response.status_code, 200, response.data[:200])
+		self.assertLess(response.status_code, 400, response.data[:200])
+
+	def test_password_login_survives_a_parallel_sign_in(self):
+		self.sign_in_during_a_parallel_sign_in(LoginManager, "authenticate", self.password_login)
+
+	def test_session_binding_survives_a_parallel_sign_in(self):
+		self.sign_in_during_a_parallel_sign_in(session_policy, "site_binding", self.password_login)
+
+	def test_sign_in_without_a_password_survives_a_parallel_sign_in(self):
+		# This path calls `login_as`, like the sign-in pages of other apps. `before_login` never runs.
+		key = frappe.generate_hash()
+		frappe.cache.set_value(f"one_time_login_key:{key}", self.admin_user, expires_in_sec=60)
+		self.sign_in_during_a_parallel_sign_in(
+			login_policy.site_settings,
+			"keycloak_only",
+			lambda: h.request(
+				h.new_client().get, "/api/method/frappe.www.login.login_via_key", query_string={"key": key}
+			),
+		)
 
 	def test_rejected_password_login_creates_no_session(self):
 		h.clear_sessions_of(self.admin_user)

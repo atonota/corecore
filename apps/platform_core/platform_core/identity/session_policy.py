@@ -51,6 +51,7 @@ import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
 from platform_core.identity import company_status, network_policy, site_membership
+from platform_core.identity.sign_in_turn import take_sign_in_turn
 from platform_core.session_storage import stored_sid
 from platform_core.shell.api import forget_user_bootstrap
 from platform_core.site_guard import bind_current_session, verify_current_request
@@ -333,6 +334,8 @@ def on_session_creation(login_manager=None) -> None:
 		# The Keycloak sign-in writes its own session values and stores the record itself (sign_in.py).
 		session_obj = getattr(frappe.local, "session_obj", None)
 		if session_obj is not None and not frappe.flags.identity_sign_in_pending:
+			# Frappe has committed the session, and `site_binding` has read the database since then.
+			take_sign_in_turn(user)
 			session_obj.update(force=True)
 	bind_current_session()
 	if not frappe.flags.identity_sign_in_pending:

@@ -110,6 +110,7 @@ class TenantSupportSessionTest(unittest.TestCase):
 				self.session_records[target][fieldname] = assigned
 
 		self.user_enabled = 1
+		framework.flags = SimpleNamespace()
 		framework.get_doc = Mock(side_effect=get_doc)
 		framework.db = SimpleNamespace(
 			get_value=Mock(side_effect=db_get_value),

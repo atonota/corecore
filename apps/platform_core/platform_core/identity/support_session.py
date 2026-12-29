@@ -424,7 +424,12 @@ class SupportSessionService:
 				expires_at=expires_moment,
 			)
 		)
-		frappe.local.login_manager.login_as(user)
+		# The record above and the session are stored together (login_policy.on_login).
+		frappe.flags.support_sign_in_pending = True
+		try:
+			frappe.local.login_manager.login_as(user)
+		finally:
+			frappe.flags.support_sign_in_pending = False
 		# Keep the deadline and record name after credential eviction, so expiry records ended_at.
 		frappe.cache.set_value(
 			DEADLINE_PREFIX + frappe.session.sid, ends_at, expires_in_sec=seconds + HISTORY_WINDOW
