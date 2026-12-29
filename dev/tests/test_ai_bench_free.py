@@ -26,6 +26,7 @@ BENCH_FREE_TESTS = (
     "tests/test_cc_p363.py",
     "tests/test_cc_p364.py",
     "tests/test_cc_p365.py",
+    "tests/test_cc_p366.py",
     "tests/test_cc_p367.py",
     "tests/test_cc_p368.py",
     "tests/test_cc_p369.py",

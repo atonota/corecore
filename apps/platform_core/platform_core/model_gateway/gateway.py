@@ -321,6 +321,7 @@ def _attempt(candidate, target, request, timeout, deadline, log, provider_class=
 			deadline=deadline,
 			before_post=owns_reservation,
 		).as_dict()
+		result["usage_log"] = log
 		outcome, usage = "success", result["usage"]
 		if target.api.health_status != "healthy":
 			_set_health(target.api.name, "healthy")
@@ -792,7 +793,7 @@ def complete(
 				**dispatch_options,
 			)
 		if slot:
-			slot.write(answer)
+			slot.write({key: field_val for key, field_val in answer.items() if key != "usage_log"})
 		return _with_disclosure(answer)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None

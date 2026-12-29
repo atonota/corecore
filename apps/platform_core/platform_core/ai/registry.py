@@ -4,13 +4,16 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe.mcp.tools import CompactJsonSchema, ToolArguments
 from pydantic import BaseModel
 
 from platform_core.ai import policy, risk
+
+if TYPE_CHECKING:
+	from platform_core.ai.errors import ToolDenied
 
 APP_TOOL_NAME = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 SPECIALIST_KEYS = frozenset(
@@ -490,7 +493,7 @@ def specialist_registry():
 		roles_reader=frappe.get_roles,
 		user_reader=lambda: getattr(getattr(frappe, "session", None), "user", None),
 		switch_store=specialists.SiteConfigSpecialistSwitchStore(
-			config_reader=lambda: frappe.conf,
+			config_reader=lambda: frappe.local.conf,
 			cache_reset=clear_tool_cache,
 		),
 	)
@@ -501,6 +504,20 @@ def specialist_orchestrator():
 	from platform_core.ai import specialists
 
 	return specialists.SpecialistOrchestrator(specialist_registry=specialist_registry())
+
+
+def refresh_specialist_switches() -> None:
+	"""Read the stored specialist switches of the site again."""
+	from platform_core.ai import specialists
+
+	specialists.refresh_switches()
+
+
+def blamed_tool_name(tool: AiTool, denied: "ToolDenied") -> str:
+	"""Name the tool that caused a denial: the called one, or its declared fallback specialist."""
+	from platform_core.ai import specialists
+
+	return specialists.blamed_tool_name(tool, denied)
 
 
 def tool_inactive_status(tool: AiTool) -> tuple[str, str] | None:
@@ -520,6 +537,11 @@ def open_specialist_proposal(tool: AiTool, validated_arguments: dict) -> tuple[d
 	return specialist_orchestrator().open_write_proposal(tool, validated_arguments)
 
 
+def call_tool(tool_name: str, raw_arguments: dict | None = None) -> Any:
+	"""Execute a registered non-specialist AI tool and record its action in the active conversation."""
+	return specialist_orchestrator().call_tool(tool_name, raw_arguments)
+
+
 def list_specialists(*, include_inactive: bool = False) -> list[dict]:
 	"""List registered specialists visible to the current user."""
 	return specialist_registry().list_specialists(include_inactive=include_inactive)
@@ -531,7 +553,15 @@ def get_specialist(specialist_name: str) -> dict | None:
 
 
 def set_specialist_enabled(specialist_name: str, enabled: bool) -> dict:
-	"""Open or close a registered specialist on the current company site."""
+	"""Open or close a registered specialist on the current company site. Only an administrator may."""
+	frappe.only_for("System Manager")
+	from frappe import _
+
+	from platform_core.ai.errors import CONTEXT
+
+	# Frappe lets a number through where a boolean is declared.
+	if not isinstance(enabled, bool):
+		frappe.throw(_("The tool refused the input.", context=CONTEXT))
 	return specialist_registry().set_enabled(specialist_name, enabled)
 
 
@@ -566,6 +596,7 @@ __all__ = [
 	"AiTool",
 	"ToolArguments",
 	"all_tools",
+	"call_tool",
 	"clear_tool_cache",
 	"definitions",
 	"find",
