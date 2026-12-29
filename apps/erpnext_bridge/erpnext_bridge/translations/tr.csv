@@ -1,5 +1,6 @@
 ERPNext is not installed on this site. The {0} record was not created.,Bu sitede ERPNext kurulu değil. {0} kaydı oluşturulmadı.,
 This operation key was used with other values. Make a new key and try again.,Bu işlem anahtarı başka değerlerle kullanıldı. Yeni bir anahtar oluşturup tekrar deneyin.,
+ERB Operation,ERPNext İşlemi,
 Operation Key,İşlem anahtarı,ERB Operation
 Record Kind,Kayıt türü,ERB Operation
 Module,Modül,ERB Operation

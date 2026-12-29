@@ -210,6 +210,23 @@ Sahibi olmayan dosya `owner: null` ile görünür ve `summary.unowned` içinde s
 Python olmayan, sözdizimi bozuk ve test dosyaları `skipped` listesinde nedeniyle görünür.
 Rapor ihlal kararı vermez. İhlaller yalnız mevcut kurallardan gelir ve `violations` listesindedir.
 
+### İş alanlarının veri sahipliği
+
+`dev/module-boundaries.json` dosyasındaki `domains` bölümü iş alanlarını tanımlar. Örneğin kimlik, kiracı, kişi, CRM, tahsilat ve muhasebe bu bölümdedir.
+Her alan bir iş terimi, tek yazan kaynak, kayıt tipleri, açık komutlar ve olaylar taşır.
+Kiracı, kendi sitesi olan müşteridir. Company ise kiracının sitesindeki tüzel kişidir. Company muhasebe alanına aittir.
+`frappe` ve `erpnext` yazıcıları üst uygulamadır. Bu uygulamaların kurulması zorunlu değildir.
+
+`dev/bin/module-boundaries` şu durumlarda 1 koduyla biter:
+
+- Bir kayıt tipinin iki yazıcısı varsa `OWNER` yazar.
+- Yeni bir DocType hiçbir modüle ait değilse `UNOWNED` yazar.
+- Bir modül başka alanın kaydına alan eklerse `FIELD` yazar. Örneğin tahsilat Customer kaydına alan eklemez. Kendi kaydından Customer kaydına bağlantı verir.
+- Bir modül başka alanın kaydını yazarsa `WRITE` yazar. `erasure_adapters` listesindeki modül yalnız kişi verisini silmek için yazar.
+- Komut sahibin açık işlevi değilse ya da olay alanın kendi kaydına ait değilse `DOMAIN` yazar.
+
+Testler üst uygulamanın kaydını örnek veri olarak açabilir.
+
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.
 
