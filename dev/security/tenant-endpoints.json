@@ -2258,6 +2258,15 @@
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.translation_review_api.critical_review_report",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P429. Only a System Manager reads the counts of critical draft translations that wait for human review (contracts/platform_core-translation-review.openapi.yaml)."
+    },
+    {
       "route": "/api/method/platform_core.closed_language.retire_language",
       "methods": [
         "POST"
@@ -2409,6 +2418,33 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the CC-P361 operator access audit report (contracts/platform_core-access.openapi.yaml). Only a support operator with an active approval of the site gets rows. Every read writes an Access Log row. The operator screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.allow_operator_audit_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.list_operator_audit_report_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.revoke_operator_audit_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
     },
     {
       "route": "/api/method/platform_core.api.reports.run_report",

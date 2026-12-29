@@ -508,6 +508,10 @@ website_user_allowed_methods = [
 	"platform_core.api.access.export_audit_records",
 	# CC-P361: the operator's access audit report. The endpoint refuses everyone but an approved support operator.
 	"platform_core.api.access.list_operator_audit_records",
+	# CC-P361: the company administrator allows and takes back that report. The endpoints refuse everyone else.
+	"platform_core.api.support_consent.allow_operator_audit_report",
+	"platform_core.api.support_consent.list_operator_audit_report_approvals",
+	"platform_core.api.support_consent.revoke_operator_audit_report",
 	# CC-P433: notification delivery results. The endpoint refuses everyone but the two manager roles.
 	"platform_core.api.notification_deliveries.list_notification_deliveries",
 	"platform_core.api.identity.set_user_role_profiles",
