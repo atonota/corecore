@@ -645,6 +645,11 @@ doc_events = {
 			"platform_core.web_push.delete_user_subscriptions",
 		],
 	},
+	# CC-P386: a ticket past its Helpdesk SLA time goes to the escalation contact once.
+	# Without Helpdesk the document type does not exist, so this entry never runs.
+	"HD Ticket": {
+		"on_update": ["platform_core.support_escalation.on_ticket_update"],
+	},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
