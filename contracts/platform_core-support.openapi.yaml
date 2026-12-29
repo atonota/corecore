@@ -4,8 +4,9 @@ info:
   version: 0.1.0
   description: >-
     Tenant customer support ticket creation with customer locale and follow-the-sun queue routing,
-    ticket reading with support team replies, ticket reply, private chunked attachment upload and
-    version-checked ticket editing operations (CC-P234, CC-P315, CC-P385, SA-30). Every operation
+    paged ticket listing, ticket reading with support team replies, ticket reply, private chunked attachment upload and
+    version-checked ticket editing operations, and escalation of tickets past their Helpdesk SLA
+    time (CC-P233, CC-P234, CC-P315, CC-P385, CC-P386, SA-30). Every operation
     verifies the active Frappe site, the company of the site, active company membership and Helpdesk
     ticket permissions on the server. Tickets live in the separate Helpdesk app; on a site without
     Helpdesk every operation returns HTTP 503 with SupportUnavailableError.
@@ -23,8 +24,9 @@ paths:
         selects an open queue from the site's support queue configuration file using the customer's
         language and current working hours, falling back to the configured default queue when no
         matching queue is open or when the customer's language is not open in contracts/locales.json.
-        Idempotency-Key prevents duplicate tickets and rechecks membership and ticket permissions on
-        every replay.
+        The ticket stores the company, the site, the customer and the platform_core app version.
+        Idempotency-Key is required. It prevents duplicate tickets and rechecks membership and ticket
+        permissions on every replay.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -67,6 +69,51 @@ paths:
           description: Subject, description, or unexpected extra ticket field is invalid.
         "422":
           description: The Idempotency-Key was reused with a different request body.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
+  /api/method/platform_core.api.support.list_tickets:
+    get:
+      operationId: listSupportTickets
+      summary: List the caller's company support tickets on this site
+      description: >-
+        An active member of the current site's company with read permission on Helpdesk tickets
+        lists tickets newest first. The server filters by the company and the site of the request,
+        and Helpdesk record permissions still apply, so a user never sees tickets of another company
+        or site. Rows do not carry the ticket body; read one ticket with get_ticket. The response is
+        marked private and is not cached.
+      parameters:
+        - name: start
+          in: query
+          required: false
+          description: Zero-based offset of the first ticket of the page.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: page_length
+          in: query
+          required: false
+          description: Number of tickets on the page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: One page of company support ticket summaries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/SupportTicketPage"
+        "403":
+          description: Caller is a guest, lacks active company membership, or cannot read tickets.
+        "417":
+          description: The start or page_length value is invalid.
         "503":
           description: Helpdesk is not installed on this site (SupportUnavailableError).
   /api/method/platform_core.api.support.get_ticket:
@@ -309,6 +356,37 @@ paths:
           description: Missing version, invalid field content, or no editable fields supplied.
         "503":
           description: Helpdesk is not installed on this site (SupportUnavailableError).
+  /api/method/platform_core.api.support.escalate_overdue_tickets:
+    post:
+      operationId: escalateOverdueSupportTickets
+      summary: Escalate open tickets past their Helpdesk SLA time
+      description: >-
+        Manually started SLA check for a System Manager or Helpdesk Agent Manager. Each open
+        Helpdesk ticket whose SLA response time (no first response by response_by) or resolution
+        time (no resolution by resolution_by) has run out is assigned once to the escalation
+        contact of its SLA, read from the site configuration key support_sla_escalation_contacts
+        (SLA name or default). The contact receives one notification. An Info comment marks the
+        escalation, so running the check again sends no second notification. A ticket that cannot
+        be escalated is logged, its half-written rows are undone and its name is in failed. The
+        other tickets are still escalated, because the run commits each ticket on its own. A ticket
+        that someone is saving at that moment is also in failed. The next run tries the failed
+        ticket again. The same check runs
+        on the HD Ticket on_update document event. No scheduled job is added.
+      responses:
+        "200":
+          description: Ticket names grouped by escalation outcome.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/SlaEscalationSummary"
+        "403":
+          description: Caller is a guest or has neither the System Manager nor the Agent Manager role.
+        "503":
+          description: Helpdesk is not installed on this site (SupportUnavailableError).
 components:
   securitySchemes:
     frappeSession:
@@ -325,6 +403,35 @@ components:
         type: string
         format: uuid
   schemas:
+    SlaEscalationSummary:
+      type: object
+      additionalProperties: false
+      required: [checked, escalated, already_escalated, no_contact, failed]
+      properties:
+        checked:
+          type: integer
+          minimum: 0
+          description: Number of open tickets with a Helpdesk SLA that were checked.
+        escalated:
+          type: array
+          items:
+            type: string
+          description: Tickets assigned to their escalation contact by this run, each with one notification.
+        already_escalated:
+          type: array
+          items:
+            type: string
+          description: Overdue tickets escalated by an earlier run. No notification is sent again.
+        no_contact:
+          type: array
+          items:
+            type: string
+          description: Overdue tickets whose SLA has no escalation contact and no default contact.
+        failed:
+          type: array
+          items:
+            type: string
+          description: Overdue tickets that could not be escalated in this run. The next run tries them again.
     CreatedSupportTicket:
       type: object
       additionalProperties: false
@@ -339,6 +446,7 @@ components:
         - customer_language
         - customer_time_zone
         - support_queue
+        - app_version
         - version
       properties:
         name:
@@ -371,9 +479,60 @@ components:
         support_queue:
           type: string
           description: Support queue selected from the queue configuration file by language and working hours.
+        app_version:
+          type: string
+          description: Version of the platform_core app on the tenant site when the ticket was opened.
         version:
           type: string
           description: Current modified version timestamp of the created ticket.
+    SupportTicketPage:
+      type: object
+      additionalProperties: false
+      required: [tickets, start, page_length, has_more]
+      properties:
+        tickets:
+          type: array
+          description: Company support ticket summaries, newest first.
+          items:
+            $ref: "#/components/schemas/SupportTicketSummary"
+        start:
+          type: integer
+          description: Offset of the first ticket of this page.
+        page_length:
+          type: integer
+          description: Requested number of tickets on the page.
+        has_more:
+          type: boolean
+          description: True when another page exists after this one.
+    SupportTicketSummary:
+      type: object
+      additionalProperties: false
+      required: [name, subject, status, company, site, raised_by, app_version, version]
+      properties:
+        name:
+          type: string
+          description: Unique identifier of the Helpdesk ticket.
+        subject:
+          type: string
+          description: Summary of the support ticket.
+        status:
+          type: string
+          description: Current Helpdesk ticket status.
+        company:
+          type: string
+          description: Verified company organization identifier of the tenant site.
+        site:
+          type: string
+          description: Normalized host name of the tenant site where the ticket was created.
+        raised_by:
+          type: string
+          description: Authenticated user identifier of the customer who opened the ticket.
+        app_version:
+          type: string
+          description: Version of the platform_core app when the ticket was opened.
+        version:
+          type: string
+          description: Current modified timestamp to send with update_ticket.
     SupportTicketWithMessages:
       type: object
       description: Company support ticket with the public conversation of Helpdesk.
@@ -409,6 +568,9 @@ components:
         support_queue:
           type: string
           description: Follow-the-sun support queue chosen when the ticket was created.
+        app_version:
+          type: string
+          description: Version of the platform_core app when the ticket was opened.
         version:
           type: string
           description: Current modified timestamp to send with update_ticket.

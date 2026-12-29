@@ -262,6 +262,27 @@ class SupportConsentTest(unittest.TestCase):
 			with self.subTest(name=name), self.assertRaises(ConsentDenied):
 				self.access(accepted(name=name))
 
+	def test_four_scopes_require_single_enabled_scope_and_never_escalate_view_to_admin(self):
+		self.validate(request(custom_ptr_support_scope="view"))
+		self.validate(request(custom_ptr_support_scope="follow"))
+		for closed in ["control", "impersonate", "view,follow", ["view", "follow"]]:
+			with self.subTest(closed=closed), self.assertRaises(ConsentDenied):
+				self.validate(request(custom_ptr_support_scope=closed))
+		with self.assertRaises(ConsentDenied):
+			self.validate(request(custom_ptr_support_scope="view", login_as_administrator=1))
+		with self.assertRaises(ConsentDenied):
+			self.validate(
+				accepted(custom_ptr_support_scope="follow"),
+				request(custom_ptr_support_scope="view"),
+				actor="owner@example.test",
+			)
+		follow_grant = accepted(custom_ptr_support_scope="follow")
+		self.assertEqual(self.access(follow_grant, scope="follow"), "consent-1")
+		with self.assertRaises(ConsentDenied):
+			self.access(follow_grant, scope="view")
+		with self.assertRaises(ConsentDenied):
+			self.access(accepted(custom_ptr_support_scope="view"), administrator=True)
+
 
 if __name__ == "__main__":
 	unittest.main()

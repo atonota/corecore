@@ -185,7 +185,7 @@ class TestMcpOAuth(AiTestCase):
 
 		def call(_index):
 			client = get_test_client(use_cookies=False)
-			response = client.post(MCP_PATH, json=payload, headers=headers)
+			response = client.post(MCP_PATH, json=payload, headers=headers, base_url=f"http://{self.site}")
 			if response.status_code == 200:
 				self.assertFalse(response.json["result"]["isError"], response.json)
 			return response.status_code

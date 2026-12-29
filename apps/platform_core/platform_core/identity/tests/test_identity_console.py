@@ -340,6 +340,45 @@ class TestIdentityConsole(ConsoleCase):
 			{"account_ready": False, "service_url": SERVICE, "invitation_url": None, "organizations": []},
 		)
 
+	def test_a_refused_invitation_keeps_its_reason(self):
+		self.sign_in()
+		for status, reason, expected, exc_type in (
+			(503, "invitation_mail_failed", 503, "IdentityConsoleMailFailed"),
+			(429, "invitation_sender_limit", 429, "IdentityConsoleSenderLimit"),
+			(429, "invitation_person_limit", 429, "IdentityConsolePersonLimit"),
+			(417, "invitation_mail_refused", 400, "IdentityConsoleMailRefused"),
+			(417, "application_disabled", 400, "IdentityConsoleApplicationDisabled"),
+			(417, "something_new", 400, "InvalidInput"),
+			(503, ["invitation_mail_failed"], 503, "IdentityServiceUnavailable"),
+		):
+			with self.subTest(reason=str(reason)):
+				self.service = FakeService((status, {"idpass_error": reason}))
+				reply = self.post("invite_member", client_id=APP, email="dev@example.test")
+				self.assertEqual((reply.status_code, reply.json["exc_type"]), (expected, exc_type))
+				# The word belongs to an invitation only.
+				reply = self.get("get_application", client_id=APP)
+				self.assertIn(reply.json["exc_type"], ("InvalidInput", "IdentityServiceUnavailable"))
+
+	def test_the_reply_says_if_an_email_is_on_its_way(self):
+		self.sign_in()
+		for sent, expected in ((True, True), (False, False), (None, None), ("yes", None)):
+			with self.subTest(sent=sent):
+				message = {
+					"client_id": APP,
+					"email": "dev@example.test",
+					"status": "Invited",
+					"email_queued": sent,
+				}
+				self.service = FakeService((200, {"message": message}))
+				reply = self.post("invite_member", client_id=APP, email="dev@example.test")
+				self.assertIs(reply.json["message"]["email_queued"], expected)
+		row = {"email": "dev@example.test", "status": "Invited"}
+		self.service = FakeService(
+			(200, {"message": {"client_id": APP, "invitations": [row, {**row, "email_failed": True}]}})
+		)
+		rows = self.get("list_invitations", client_id=APP).json["message"]["invitations"]
+		self.assertEqual([entry["email_failed"] for entry in rows], [False, True])
+
 	def test_the_page_for_accepting_stays_on_the_service_of_the_site_setting(self):
 		self.sign_in()
 		for path, expected in (

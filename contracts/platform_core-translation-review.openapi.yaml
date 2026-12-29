@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: Platform Core translation review report
+  version: 0.1.0
+servers:
+  - url: /api/method
+paths:
+  /platform_core.translation_review_api.critical_review_report:
+    get:
+      operationId: criticalReviewReport
+      summary: Count the critical draft translations that wait for human review, per language.
+      description: |
+        CC-P429. Only a System Manager can run this operation. It reads the translation drafts
+        of the installed apps and writes nothing. A critical row is a sign-in, payment, deletion,
+        security or legal text, or a backend message of contracts/critical_messages.json.
+        A row is approved when a reviewer role recorded an approval for its current source text.
+        An approval drops when the source text changes; the row then waits again.
+        The equivalent repository command is
+        `python -m platform_core.translation_review report <app folder>... --json`.
+        Approving and publishing stay repository commands (`approve`, `promote`), so a site never
+        writes into the code of an app.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: Counts per draft language. No person name is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [languages, critical_waiting]
+                    properties:
+                      critical_waiting: {type: integer, minimum: 0, description: Waiting critical rows of all languages.}
+                      languages:
+                        type: object
+                        description: One entry per draft language, keyed by BCP 47 tag.
+                        additionalProperties:
+                          type: object
+                          required: [critical_waiting, critical_approved, approvals_dropped, categories]
+                          properties:
+                            critical_waiting: {type: integer, minimum: 0}
+                            critical_approved: {type: integer, minimum: 0}
+                            approvals_dropped: {type: integer, minimum: 0, description: Approvals whose source text changed.}
+                            categories:
+                              type: object
+                              description: Waiting critical rows per category.
+                              propertyNames: {enum: [sign_in, payment, deletion, security, legal, critical_message]}
+                              additionalProperties: {type: integer, minimum: 1}
+              example:
+                message:
+                  critical_waiting: 2
+                  languages:
+                    de: {critical_waiting: 2, critical_approved: 0, approvals_dropped: 0, categories: {sign_in: 1, deletion: 1}}
+        "401":
+          description: The session expired.
+        "403":
+          description: The caller is not a System Manager.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: A session request also requires the X-Frappe-CSRF-Token header.

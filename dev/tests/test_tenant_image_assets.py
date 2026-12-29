@@ -48,6 +48,16 @@ class TenantImageAssetsTest(unittest.TestCase):
         self.assertFalse(built_apps(DEPLOY_DOCKERFILE) & trial)
         self.assertEqual(installed_apps(TRIAL_DOCKERFILE), trial)
 
+    def test_every_package_ships_the_critical_message_list(self):
+        """Product code reads this file at run time (CC-P429). A missing file gives HTTP 500."""
+        name = "critical_messages.json"
+        copies = re.findall(r"^COPY .*$", DEPLOY_DOCKERFILE.read_text(encoding="utf-8"), re.M)
+        target = "/home/frappe/frappe-bench/apps/platform_core/contracts/"
+        self.assertTrue([line for line in copies if f"contracts/{name}" in line and line.endswith(target)])
+        ignore = Path(f"{DEPLOY_DOCKERFILE}.dockerignore").read_text(encoding="utf-8").splitlines()
+        self.assertIn(f"!contracts/{name}", ignore)
+        self.assertIn(f'"{name}"', (ROOT / "deploy/press/pack").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
