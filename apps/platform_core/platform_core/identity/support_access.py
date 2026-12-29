@@ -52,6 +52,7 @@ RESTRICTED_DOCTYPES = frozenset(
 		"User Role Profile",
 		"DocPerm",
 		"Custom DocPerm",
+		"Custom Role",
 		"User Permission",
 		"Property Setter",
 		"DocShare",

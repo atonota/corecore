@@ -37,6 +37,8 @@ before_request = [
 	"platform_core.net.pdf_guard.install",
 	# CC-P277: regional paper size and lang/dir on the PDF document root.
 	"platform_core.config.pdf_locale.install",
+	# CC-P231: a background job that a support session starts keeps that session.
+	"platform_core.identity.support_jobs.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
@@ -860,6 +862,8 @@ extend_doctype_class = {
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
+	# CC-P231: first, so every later hook and the job itself see the support session.
+	"platform_core.identity.support_jobs.restore_support_session",
 	"platform_core.access.reports.refuse_prepared_report_job",
 	# D-19: a job of a user with a closed language writes its texts in the open language.
 	"platform_core.request_language.keep_open_job_language",
