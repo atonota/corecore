@@ -119,6 +119,7 @@ EXPECTED = {
     # The company administrator proves and binds a custom domain in the panel (CC-74).
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
+    "platform_core.api.notification_deliveries.list_notification_deliveries": PANEL,
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
@@ -278,6 +279,8 @@ EXPECTED = {
     "platform_core.api.observability.collect_rum": PUBLIC,
     # CC-P272: the language and region suggestion. A guest page and a panel account may both ask.
     "platform_core.api.locale.suggest_locale": PUBLIC,
+    # CC-P445: visitors and panel accounts search only the published guest Wiki pages.
+    "platform_core.api.articles.search_public_articles": PUBLIC,
     # CC-25: per-company server response-time summary. Refuses everyone but the two manager roles.
     "platform_core.api.observability.get_label_fallbacks": PANEL,
     "platform_core.api.observability.get_response_times": PANEL,
@@ -389,6 +392,7 @@ EXPECTED = {
     "platform_core.api.invoices.download_invoice": PANEL,
     # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
     "platform_core.api.support.create_ticket": PANEL,
+    "platform_core.api.support.get_ticket": PANEL,
     "platform_core.api.support.add_reply": PANEL,
     "platform_core.api.support.upload_attachment_chunk": PANEL,
     "platform_core.api.support.update_ticket": PANEL,

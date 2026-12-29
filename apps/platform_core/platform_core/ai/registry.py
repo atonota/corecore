@@ -165,7 +165,8 @@ def _builtin_tools() -> tuple[AiTool, ...]:
 		AiTool(
 			"plt_get_doctype_schema",
 			"Get the fields of a DocType with their descriptions, and what the user may do with it. "
-			"Secret fields are listed with secret=true and never carry a value.",
+			"Secret fields are listed with secret=true and never carry a value. "
+			"Fields hidden from the user's role are left out.",
 			definition.GetDoctypeSchemaArguments,
 			definition.get_doctype_schema,
 			"definition",

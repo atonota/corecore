@@ -1576,7 +1576,6 @@ No permission to remove expired uploads.,Aucune permission de supprimer les tél
 No permission to read audit records.,Aucune permission de lire les enregistrements d'audit.,platform_core.access,needs_review
 The audit record filters are invalid: {0},Les filtres des enregistrements d'audit ne sont pas valides : {0},platform_core.access,needs_review
 Not permitted.,Non autorisé.,platform_core.support,needs_review
-Support is unavailable on this site.,Le support n'est pas disponible sur ce site.,platform_core.support,needs_review
 Enter a valid support ticket identifier.,Saisissez un identifiant de ticket de support valide.,platform_core.support,needs_review
 Enter a reply message.,Saisissez un message de réponse.,platform_core.support,needs_review
 Reply message is too long.,Le message de réponse est trop long.,platform_core.support,needs_review

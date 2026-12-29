@@ -201,6 +201,15 @@ dev/bin/ai-readiness
 python3.14 -B -m unittest discover -s dev/tests
 ```
 
+`dev/bin/module-boundaries --report` aynı denetimi çalıştırır ve sonucu JSON olarak yazar.
+Raporda her arka uç dosyasının sahibi, katmanı ve eriştiği modüller bulunur.
+Katman dosyanın içeriğine göre seçilir. Klasör adı katmanı belirlemez.
+`entry_point` dosyası `frappe.whitelist` işlevi, uygulama `hooks.py` dosyası ya da `__main__` bloğu taşır.
+`frappe_adapter` dosyası Frappe'yi içe aktarır. Öteki dosyalar `business_logic` olur.
+Sahibi olmayan dosya `owner: null` ile görünür ve `summary.unowned` içinde sayılır.
+Python olmayan, sözdizimi bozuk ve test dosyaları `skipped` listesinde nedeniyle görünür.
+Rapor ihlal kararı vermez. İhlaller yalnız mevcut kurallardan gelir ve `violations` listesindedir.
+
 ### İş alanlarının veri sahipliği
 
 `dev/module-boundaries.json` dosyasındaki `domains` bölümü iş alanlarını tanımlar. Örneğin kimlik, kiracı, kişi, CRM, tahsilat ve muhasebe bu bölümdedir.

@@ -9,3 +9,23 @@ required_apps = ["frappe", "erpnext", "platform_core"]
 
 # The core reads this hook in platform_core.sdk.business_documents.current_business_documents.
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
+
+app_module_actions = {
+	"create_request_for_quotation": "erpnext_bridge.api.purchasing.create_request_for_quotation",
+	"decide_request_for_quotation": "erpnext_bridge.api.purchasing.decide_request_for_quotation",
+	"create_supplier_quotation_from_rfq": "erpnext_bridge.api.purchasing.create_supplier_quotation_from_rfq",
+	"create_purchase_order_from_quotation": "erpnext_bridge.api.purchasing.create_purchase_order_from_quotation",
+	"create_purchase_invoice_from_order": "erpnext_bridge.api.purchasing.create_purchase_invoice_from_order",
+	"submit_purchasing_document": "erpnext_bridge.api.purchasing.submit_purchasing_document",
+}
+
+website_user_allowed_methods = [
+	"erpnext_bridge.api.purchasing.create_request_for_quotation",
+	"erpnext_bridge.api.purchasing.decide_request_for_quotation",
+	"erpnext_bridge.api.purchasing.create_supplier_quotation_from_rfq",
+	"erpnext_bridge.api.purchasing.create_purchase_order_from_quotation",
+	"erpnext_bridge.api.purchasing.create_purchase_invoice_from_order",
+	"erpnext_bridge.api.purchasing.submit_purchasing_document",
+]
+
+ai_tools = ["erpnext_bridge.ai_tools.declarations"]

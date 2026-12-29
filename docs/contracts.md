@@ -26,6 +26,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-articles.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reports.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-signature-verification.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
@@ -42,6 +43,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-invoices.openapi.yaml` | platform-core-abonelik | Etkin |
+| `contracts/platform_core-notification-deliveries.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -60,6 +62,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-data-region.openapi.yaml` | platform-core | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
+| `contracts/erpnext_bridge.openapi.yaml` | platform-core | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. “Dağıtımda yok” durumu başka bir şey gösterir. Uçlar kodda vardır ve testleri geçer. Ancak hiçbir compose dosyası bu hizmeti başlatmaz. Kullanıcı bu uçlara ulaşamaz. Örneğin hesap geçidi `identity/account_api` klasöründedir. Kenar vekili `__ID_API_HOST__` adresindeki her yola 404 döndürür.
 
@@ -1304,6 +1307,11 @@ Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
 `GET /api/method/platform_core.api.app_modules.get_manifest`
 
 Sunucu, sitenin geçerli oturum çerezini ister. İstek alanı gerekmez.
+İstemci isterse `version` alanıyla gereken liste sürümünü yazar (CC-P464).
+`version` göndermeyen istemci ve `version=1` gönderen istemci aynı alanları alır.
+Sunucu bilinmeyen istek alanlarını ve bildirimdeki bilinmeyen anahtarları yok sayar.
+Desteklenmeyen sürüm 400 kodu ve `UnsupportedManifestVersion` hatasıyla reddedilir.
+Hata iletisi desteklenen sürümleri yazar. Sunucu bu durumda uygulama verisi okumaz.
 Sunucu yanıtı `Cache-Control: private, no-store` ile gönderir.
 Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 

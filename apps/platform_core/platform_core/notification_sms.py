@@ -21,6 +21,8 @@ from collections.abc import Callable, Mapping, MutableSequence
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
+from platform_core import notification_deliveries
+
 PROVIDER_SETTING = "sms_provider"
 COUNTRY_SETTINGS_KEY = "sms_country_settings"
 FAKE_PROVIDER = "fake"
@@ -191,7 +193,10 @@ class SmsDispatcher:
 		site_config: Mapping[str, object],
 		locale_resolver: Callable[[str], str],
 		translate: Callable[..., str],
+		delivery_log=None,
 	) -> None:
+		# CC-P433: the result of each SMS goes to the delivery log. The text never goes there.
+		self._delivery_log = delivery_log
 		self._provider = provider
 		self._site_config = site_config
 		self._locale_resolver = locale_resolver
@@ -206,6 +211,31 @@ class SmsDispatcher:
 		template: Mapping[str, object],
 		args: Mapping[str, object],
 		event_key: str,
+		company: str | None = None,
+	) -> SmsDelivery:
+		delivery_id = sms_delivery_id(event_key, recipient)
+
+		def record_result(status: str, reason_code: str | None = None) -> None:
+			if self._delivery_log is not None:
+				self._delivery_log.record(
+					event_key=event_key, delivery_id=delivery_id, channel=notification_deliveries.SMS,
+					recipient=recipient, company=company, status=status, reason_code=reason_code,
+				)  # fmt: skip
+
+		try:
+			delivery = self._send(recipient, phone, country, template, args, delivery_id)
+		except Exception:
+			record_result(notification_deliveries.UNKNOWN, notification_deliveries.REASON_NO_ANSWER)
+			raise
+		if delivery.status == SENT:
+			# The provider accepted the SMS. Only its delivery receipt makes the record "Delivered".
+			record_result(notification_deliveries.SENT)
+		elif delivery.status == BLOCKED:
+			record_result(notification_deliveries.FAILED, delivery.reason_code)
+		return delivery
+
+	def _send(
+		self, recipient: str, phone: str, country: str, template: Mapping, args: Mapping, delivery_id: str
 	) -> SmsDelivery:
 		if not isinstance(phone, str) or not phone.strip():
 			return SmsDelivery(BLOCKED, REASON_PHONE_MISSING)
@@ -239,7 +269,7 @@ class SmsDispatcher:
 			return SmsDelivery(BLOCKED, REASON_SEGMENT_LIMIT_EXCEEDED, **outcome)
 		accepted = self._provider.send(
 			SmsMessage(
-				delivery_id=sms_delivery_id(event_key, recipient),
+				delivery_id=delivery_id,
 				recipient=recipient,
 				phone=phone.strip(),
 				country=country.strip().upper(),
@@ -287,12 +317,19 @@ def send_sms_notification(
 	locale_resolver: Callable[[str], str] | None = None,
 	translate: Callable[..., str] | None = None,
 	outbox: MutableSequence[SmsMessage] | None = None,
+	company: str | None = None,
+	delivery_log=None,
 ) -> SmsDelivery:
-	"""Send one SMS event to one recipient through the provider of the site setting."""
+	"""Send one SMS event to one recipient through the provider of the site setting.
+
+	Without `site_config` the result goes to the site's delivery log unless `delivery_log` is given.
+	"""
 	if site_config is None:
 		import frappe
 
 		site_config = frappe.conf or {}
+		if delivery_log is None:
+			delivery_log = notification_deliveries.site_delivery_log()
 	if outbox is None and site_config.get(PROVIDER_SETTING) == FAKE_PROVIDER:
 		outbox = _default_outbox()
 	return SmsDispatcher(
@@ -300,6 +337,7 @@ def send_sms_notification(
 		site_config=site_config,
 		locale_resolver=locale_resolver or _default_locale_resolver,
 		translate=translate or _default_translate,
+		delivery_log=delivery_log,
 	).send(
 		recipient=recipient,
 		phone=phone,
@@ -307,4 +345,5 @@ def send_sms_notification(
 		template=template,
 		args=args,
 		event_key=event_key,
+		company=company,
 	)

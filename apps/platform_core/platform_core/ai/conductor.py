@@ -34,7 +34,7 @@ from typing import Any, Protocol
 
 import frappe
 
-from . import injection
+from . import injection, specialist_writes
 from .conductor_budget import (
 	STOP_CODES,
 	STOP_COST,
@@ -318,6 +318,11 @@ class Conductor:
 	# --- public entry -------------------------------------------------------------------
 
 	def answer(self, message: str, history: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+		"""Answer one message. No approval is accepted while the conductor runs (CC-P369)."""
+		with specialist_writes.running(CONDUCTOR_TOOL_NAME):
+			return self._answer(message, history)
+
+	def _answer(self, message: str, history: Sequence[Mapping[str, Any]] | None) -> dict[str, Any]:
 		if not isinstance(message, str) or not message.strip():
 			raise frappe.ValidationError(frappe._("A message is required.", context=CONTEXT))
 		if len(message) > MAX_MESSAGE_CHARS:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""HTTP entry points for customer support ticket creation, replies, attachments and edits (CC-P234, CC-P315, SA-30).
+"""HTTP entry points for customer support tickets: create, read, reply, attach and edit (CC-P234, CC-P315, CC-P385, SA-30).
 
 Domain rules, tenant scoping, chunked upload verification and version checks live in
 `platform_core.customer_support`. Contract: `contracts/platform_core-support.openapi.yaml`.
@@ -43,6 +43,8 @@ def _require_authenticated_user() -> str:
 			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
 			frappe.PermissionError,
 		)
+	# CC-P385: a site without the separate Helpdesk app answers with a clear HTTP 503 error.
+	customer_support.require_helpdesk_installed()
 	return user
 
 
@@ -123,6 +125,20 @@ def create_ticket(
 		idempotency_key=write_guard.read_idempotency_header(),
 		request_payload=payload,
 	)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_ticket(ticket: str) -> dict[str, object]:
+	"""Return the caller's company support ticket with the customer and support team messages."""
+	user = _require_authenticated_user()
+	target_doc = ticket.strip() if isinstance(ticket, str) and ticket.strip() else None
+	if not frappe.has_permission(TICKET_DOCTYPE, "read", doc=target_doc, user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return customer_support_service().get_ticket(ticket=ticket)
 
 
 @frappe.whitelist(methods=["POST"])

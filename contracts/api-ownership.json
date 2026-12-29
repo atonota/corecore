@@ -155,6 +155,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.notification_deliveries.list_notification_deliveries",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/notification_deliveries.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.access.list_audit_records",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
@@ -1814,6 +1826,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.articles.search_public_articles",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/articles.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.api.locale.suggest_locale",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/locale.py",
@@ -2014,6 +2038,18 @@
       "version": "0.1.0",
       "methods": [
         "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.support.get_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
       ],
       "access": "authenticated"
     },
@@ -4126,6 +4162,114 @@
       "version": "0.1.0",
       "methods": [
         "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.purchasing.create_request_for_quotation",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.purchasing.decide_request_for_quotation",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.purchasing.create_supplier_quotation_from_rfq",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.purchasing.create_purchase_order_from_quotation",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.purchasing.create_purchase_invoice_from_order",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.purchasing.submit_purchasing_document",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.draft_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.probe_bob",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.publish_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
       ],
       "access": "authenticated"
     }

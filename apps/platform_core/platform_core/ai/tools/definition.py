@@ -56,16 +56,38 @@ def get_doctype_schema(doctype: str) -> dict:
 			"permission", _("You have no permission on DocType {0}.", context=CONTEXT).format(doctype)
 		)
 
-	can_read = fields.readable(meta)
-	can_write = fields.writable(meta)
+	# The shell metadata is the one source of the fields a role may see (CC-P718).
+	from platform_core.shell.api import parents_showing_table, user_shown_fieldnames
+
+	user = frappe.session.user
+	shown: set[str] = set()
+	can_read: set[str] = set()
+	can_write: set[str] = set()
+	parents: list[str | None] = [None]
+	if meta.istable:
+		parents = [name for name in parents_showing_table(doctype, user) if name not in policy.READ_BLOCKED]
+	for parenttype in parents:
+		parent_shown = user_shown_fieldnames(meta, user, parenttype=parenttype)
+		shown |= parent_shown
+		can_read |= fields.readable(meta, parenttype) & parent_shown
+		can_write |= fields.writable(meta, parenttype) & parent_shown
 	write_closed = doctype in policy.WRITE_BLOCKED or doctype in policy.ADMIN_DOCTYPES
 	return envelope.stamp(
-		_schema(doctype, meta, permissions, can_read, can_write, write_closed),
+		_schema(doctype, meta, permissions, can_read, can_write, write_closed, shown),
 		f"DocType definition: {doctype}",
 	)
 
 
-def _schema(doctype: str, meta, permissions: dict, can_read: set, can_write: set, write_closed: bool) -> dict:
+def _schema(
+	doctype: str,
+	meta,
+	permissions: dict,
+	can_read: set,
+	can_write: set,
+	write_closed: bool,
+	shown: set[str],
+) -> dict:
+	"""A field hidden from the user's role is left out of the definition, not only marked."""
 	# The byte limit covers the whole definition: the head with the description, then the fields.
 	head = {
 		"doctype": doctype,
@@ -74,7 +96,7 @@ def _schema(doctype: str, meta, permissions: dict, can_read: set, can_write: set
 		"is_submittable": bool(meta.is_submittable),
 		"is_single": bool(meta.issingle),
 		"is_child_table": bool(meta.istable),
-		"title_field": meta.title_field,
+		"title_field": meta.title_field if meta.title_field in shown else None,
 		"generic_write_tools": "closed" if write_closed else "open",
 		"permissions": permissions,
 		"fields": [],
@@ -90,7 +112,7 @@ def _schema(doctype: str, meta, permissions: dict, can_read: set, can_write: set
 	described = [
 		_field_schema(service, doctype, field, can_read, can_write, write_closed)
 		for field in meta.fields
-		if field.fieldtype not in LAYOUT_FIELDTYPES
+		if field.fieldtype not in LAYOUT_FIELDTYPES and field.fieldname in shown
 	]
 	fields_list, fields_cut = envelope.fit_rows(described, MAX_RESULT_BYTES - envelope.size(head) + 2)
 	return {**head, "fields": fields_list, "truncated": cut or fields_cut}

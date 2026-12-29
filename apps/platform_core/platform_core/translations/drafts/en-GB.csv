@@ -1576,7 +1576,6 @@ No permission to remove expired uploads.,No permission to remove expired uploads
 No permission to read audit records.,No permission to read audit records.,platform_core.access,needs_review
 The audit record filters are invalid: {0},The audit record filters are invalid: {0},platform_core.access,needs_review
 Not permitted.,Not permitted.,platform_core.support,needs_review
-Support is unavailable on this site.,Support is unavailable on this site.,platform_core.support,needs_review
 Enter a valid support ticket identifier.,Enter a valid support ticket identifier.,platform_core.support,needs_review
 Enter a reply message.,Enter a reply message.,platform_core.support,needs_review
 Reply message is too long.,Reply message is too long.,platform_core.support,needs_review

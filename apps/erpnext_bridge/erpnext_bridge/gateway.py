@@ -13,6 +13,7 @@ rolled back and the first document wins.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
@@ -169,16 +170,29 @@ class ErpnextDocumentGateway:
 		self._values = values or ErpnextValues()
 
 	def create_draft(self, request: DraftRequest) -> DraftReceipt:
-		frappe = self._frappe
+		"""Open one draft ERPNext document for `request`, or replay the earlier receipt."""
 		self.require_erpnext(request.kind)
 		doctype = DOCTYPES[request.kind]
+
+		def build_document():
+			document = self._frappe.new_doc(doctype)
+			document.update(self._values.build(request.kind, dict(request.values)))
+			return document
+
+		return self.run_once(request, doctype, build_document)
+
+	def run_once(
+		self, request: DraftRequest, doctype: str, build_document: Callable[[], object]
+	) -> DraftReceipt:
+		"""Insert one draft built by `build_document` per operation key inside a savepoint."""
+		frappe = self._frappe
+		self.require_erpnext(request.kind)
 		earlier = self.earlier_receipt(request)
 		if earlier is not None:
 			return earlier
 		frappe.has_permission(doctype, "create", throw=True)
 		frappe.db.savepoint(SAVEPOINT)
-		document = frappe.new_doc(doctype)
-		document.update(self._values.build(request.kind, dict(request.values)))
+		document = build_document()
 		# insert() runs ERPNext validation and the user's create permission. It never submits.
 		document.insert()
 		operation = frappe.get_doc(
@@ -207,6 +221,7 @@ class ErpnextDocumentGateway:
 		return DraftReceipt(kind=request.kind, name=document.name, operation_key=request.operation_key)
 
 	def require_erpnext(self, kind: str) -> None:
+		"""Refuse the call when ERPNext is not installed on the current site."""
 		frappe = self._frappe
 		if ERPNEXT not in (frappe.get_installed_apps() or []):
 			message = frappe._("ERPNext is not installed on this site. The {0} record was not created.")

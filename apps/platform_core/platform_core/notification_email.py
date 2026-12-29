@@ -39,6 +39,7 @@ try:
 except ModuleNotFoundError:  # Stand-in unit tests may import choose_locale without a bench.
 	frappe = None  # type: ignore[assignment]
 
+from platform_core import notification_deliveries
 from platform_core.locale_chain import resolve_locale_chain
 from platform_core.quiet_hours import (
 	COMMERCIAL,
@@ -594,7 +595,12 @@ class NotificationDispatcher:
 		gender_neutral=None,
 		text_formatter: NotificationTextFormatter | None = None,
 		quiet_hours: QuietHoursGuard | None = None,
+		delivery_log=None,
+		company_resolver=None,
 	):
+		# CC-P433: the result of each channel goes to the delivery log. The text never goes there.
+		self._delivery_log = delivery_log
+		self._company_resolver = company_resolver
 		self._consent = consent
 		self._quiet_hours = quiet_hours
 		self._preferences = preferences
@@ -694,6 +700,20 @@ class NotificationDispatcher:
 		rendered_message = self._escape_html(raw_message)
 		delivery_id = self._id_builder(clean_key, recipient)
 		delivered: list[str] = []
+		company = (
+			self._company_resolver(record)
+			if self._delivery_log is not None and self._company_resolver is not None
+			else None
+		)
+
+		def record_result(channel: str, status: str, reason_code: str | None = None) -> None:
+			if self._delivery_log is None:
+				return
+			self._delivery_log.record(
+				event_key=clean_key, delivery_id=delivery_id, channel=channel, recipient=recipient,
+				company=company, status=status, reason_code=reason_code,
+			)  # fmt: skip
+
 		for channel in target_channels:
 			if channel == IN_APP_CHANNEL:
 				sink = self._in_app_channel
@@ -715,8 +735,20 @@ class NotificationDispatcher:
 			}
 			if _accepts_preview_keyword(sink.deliver):
 				sink_kwargs["preview"] = rendered_preview
-			if sink.deliver(**sink_kwargs):
+			try:
+				accepted = sink.deliver(**sink_kwargs)
+			except Exception:
+				record_result(channel, notification_deliveries.UNKNOWN, notification_deliveries.REASON_NO_ANSWER)
+				raise
+			if accepted:
 				delivered.append(channel)
+				# An in-app row is in the recipient's inbox. Other channels wait for a provider receipt.
+				record_result(
+					channel,
+					notification_deliveries.DELIVERED
+					if channel == IN_APP_CHANNEL
+					else notification_deliveries.SENT,
+				)
 		return NotificationDelivery(
 			recipient=recipient,
 			event_key=clean_key,
@@ -860,6 +892,10 @@ def _default_dispatcher() -> NotificationDispatcher:
 		push_service = default_web_push_service()
 		push_channel = WebPushChannel(push_service)
 		push_enabled_fn = push_service.is_enabled
+	# CC-P433: a site with a document store keeps the result of each channel.
+	delivery_log = None
+	if hasattr(frappe, "get_doc") and hasattr(frappe, "get_meta"):
+		delivery_log = notification_deliveries.site_delivery_log(frappe)
 	return NotificationDispatcher(
 		preferences=ChannelPreferences(frappe.db, _email_blocked, push_enabled_fn),
 		queue_selector=EventQueueSelector(),
@@ -869,6 +905,8 @@ def _default_dispatcher() -> NotificationDispatcher:
 		access_policy=NotificationAccessPolicy(frappe.db, site_conf, has_perm),
 		job_queue=FrappeJobQueue(enqueue_fn) if enqueue_fn is not None else None,
 		quiet_hours=QuietHoursGuard(),
+		delivery_log=delivery_log,
+		company_resolver=lambda record: notification_deliveries.record_company(record, frappe),
 	)
 
 

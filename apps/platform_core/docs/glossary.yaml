@@ -271,6 +271,10 @@
   code: plt_undelivered_event
   doctype: PLT Undelivered Event
   definition_tr: Bu kayıt üç denemede teslim edilemeyen bildirimi elle yeniden gönderilene kadar saklar.
+- term_tr: Bildirim teslimi
+  code: plt_notification_delivery
+  doctype: PLT Notification Delivery
+  definition_tr: Bu kayıt bir bildirimin bir kanaldaki teslim sonucunu saklar. İleti metnini saklamaz.
 - term_tr: Modül ödemesi
   code: plt_module_payment
   doctype: PLT Module Payment
