@@ -1,6 +1,9 @@
 """Build the application manifest from the current site's installed apps."""
 
+import hashlib
+import logging
 import math
+import os
 import re
 import sys
 import time
@@ -23,7 +26,10 @@ from frappe.utils.synchronization import filelock
 
 from platform_core.shell.error_response import ErrorResponseService, error_response_service
 from platform_core import subscription
+from platform_core.market_gate import ModuleMarketGate, module_market_gate
 from platform_core.shell.native_metadata import website_method_allowed
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_entry_id(entry_id: str) -> str:
@@ -54,7 +60,13 @@ class MissingClockError(TypeError):
 
 def _public_entries(app: str, hook: str) -> list[dict[str, str]]:
 	"""Return valid declarations. A later id that conflicts with an earlier one is rejected."""
-	entries = []
+	return [
+		{"id": entry_id, "title": declaration["title"]} for entry_id, declaration in _declarations(app, hook)
+	]
+
+
+def _declarations(app: str, hook: str) -> Iterator[tuple[str, dict]]:
+	"""Yield each declaration with an id and a title once, under its normalized id."""
 	seen: set[str] = set()
 	for declaration in frappe.get_hooks(hook, app_name=app):
 		if not isinstance(declaration, dict):
@@ -67,17 +79,145 @@ def _public_entries(app: str, hook: str) -> list[dict[str, str]]:
 		if not entry_id or entry_id in seen:
 			continue
 		seen.add(entry_id)
-		entries.append({"id": entry_id, "title": title})
-	return entries
+		yield entry_id, declaration
+
+
+# CC-P404: a screen declaration may name its route, file, version, file digest and permission.
+# A declaration with only `id` and `title` keeps the old form. The file must be a script in the
+# declaring app's own public folder, served by this site under /assets/<app>/.
+SCREEN_KEYS = ("route", "file", "version", "sha256", "permission")
+MAX_SCREEN_FILE_BYTES = 5_242_880
+_SCREEN_ROUTE = re.compile(r"/[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*)*")
+_SCREEN_FILE_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_SCREEN_FILE_SUFFIXES = (".js", ".mjs")
+_SCREEN_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_ASSET_APP = re.compile(r"/assets/([^/]+)/")
+
+
+class ScreenDeclarationError(ValueError):
+	"""A versioned screen declaration is refused. `reason` is a stable machine-readable code."""
+
+	def __init__(self, reason: str) -> None:
+		super().__init__(reason)
+		self.reason = reason
+
+
+class ScreenFiles(Protocol):
+	"""Reads a file of an installed app's public folder. Returns its SHA-256 digest in hex."""
+
+	def digest(self, app: str, parts: tuple[str, ...]) -> str: ...
+
+
+class AppPublicFiles:
+	"""Production reader. The file must stay inside `<app>/public` after links are resolved."""
+
+	def digest(self, app: str, parts: tuple[str, ...]) -> str:
+		root = os.path.realpath(frappe.get_app_path(app, "public"))
+		path = os.path.realpath(os.path.join(root, *parts))
+		if os.path.commonpath([root, path]) != root:
+			raise ScreenDeclarationError("file_outside_app")
+		if not os.path.isfile(path):
+			raise ScreenDeclarationError("missing_file")
+		if os.path.getsize(path) > MAX_SCREEN_FILE_BYTES:
+			raise ScreenDeclarationError("file_too_large")
+		with open(path, "rb") as stream:
+			return hashlib.sha256(stream.read()).hexdigest()
+
+
+def _screen_file_parts(app: str, file) -> tuple[str, ...]:
+	"""Return the path inside the app's public folder. Any other address is refused."""
+	if not isinstance(file, str) or not file:
+		raise ScreenDeclarationError("invalid_file")
+	if ":" in file or file.startswith("//") or "\\" in file:
+		raise ScreenDeclarationError("external_file")
+	owner = _ASSET_APP.match(file)
+	if owner and owner.group(1) != app:
+		raise ScreenDeclarationError("foreign_app_file")
+	prefix = f"/assets/{app}/"
+	if not file.startswith(prefix):
+		raise ScreenDeclarationError("invalid_file")
+	parts = tuple(file[len(prefix) :].split("/"))
+	if not all(_SCREEN_FILE_PART.fullmatch(part) and ".." not in part for part in parts):
+		raise ScreenDeclarationError("invalid_file")
+	if not parts[-1].endswith(_SCREEN_FILE_SUFFIXES):
+		raise ScreenDeclarationError("invalid_file")
+	return parts
+
+
+class ScreenCatalog:
+	"""Build the screen list of one app for the session user (CC-P404)."""
+
+	def __init__(self, files: ScreenFiles) -> None:
+		self._files = files
+
+	def read(self, app: str) -> tuple[list[dict], list[dict[str, str]]]:
+		"""Return the visible screens and the refused declarations with their reasons."""
+		screens: list[dict] = []
+		rejected: list[dict[str, str]] = []
+		roles: set[str] | None = None
+		for entry_id, declaration in _declarations(app, "app_module_screens"):
+			if not any(key in declaration for key in SCREEN_KEYS):
+				screens.append({"id": entry_id, "title": declaration["title"]})
+				continue
+			try:
+				screen = self._versioned(app, entry_id, declaration)
+			except ScreenDeclarationError as error:
+				logger.warning("Screen %r of app %r is refused: %s", entry_id, app, error.reason)
+				rejected.append({"id": entry_id, "reason": error.reason})
+				continue
+			if screen["permission"] is not None:
+				if roles is None:
+					roles = set(frappe.get_roles(frappe.session.user))
+				if screen["permission"] not in roles:
+					continue
+			screens.append(screen)
+		return screens, rejected
+
+	def _versioned(self, app: str, entry_id: str, declaration: dict) -> dict:
+		route = declaration.get("route")
+		if not isinstance(route, str) or not _SCREEN_ROUTE.fullmatch(route):
+			raise ScreenDeclarationError("invalid_route")
+		file = declaration.get("file")
+		parts = _screen_file_parts(app, file)
+		version = declaration.get("version")
+		if not isinstance(version, str) or not _SCREEN_VERSION.fullmatch(version):
+			raise ScreenDeclarationError("invalid_version")
+		digest = declaration.get("sha256")
+		if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
+			raise ScreenDeclarationError("invalid_digest")
+		permission = None
+		if declaration.get("permission") is not None:
+			permission = qualified_permission(app, declaration["permission"])
+			if permission is None:
+				raise ScreenDeclarationError("invalid_permission")
+		if self._files.digest(app, parts) != digest:
+			raise ScreenDeclarationError("digest_mismatch")
+		return {
+			"id": entry_id,
+			"title": declaration["title"],
+			"route": route,
+			"file": file,
+			"version": version,
+			"sha256": digest,
+			"permission": permission,
+		}
 
 
 class AppManifestService:
 	"""Read the module manifest of the current site. The clock comes through the constructor."""
 
-	def __init__(self, clock: Clock) -> None:
+	def __init__(
+		self,
+		clock: Clock,
+		market_gate: ModuleMarketGate | None = None,
+		screen_files: ScreenFiles | None = None,
+	) -> None:
 		if clock is None or not callable(getattr(clock, "now", None)):
 			raise MissingClockError("AppManifestService needs a clock with a now() method.")
 		self._clock = clock
+		self._market_gate = market_gate
+		self._screens = ScreenCatalog(screen_files or AppPublicFiles())
 
 	def _generated_at(self) -> str:
 		instant = self._clock.now()
@@ -89,20 +229,35 @@ class AppManifestService:
 		"""Return static screen and help metadata plus role-filtered AI tool references."""
 		generated_at = self._generated_at()
 		installed = set(frappe.get_installed_apps(_ensure_on_bench=True))
+		closed = closed_modules() & installed
 
 		return {
 			"version": 1,
 			"generated_at": generated_at,
 			"apps": [
-				{
-					"name": app,
-					"screens": _public_entries(app, "app_module_screens"),
-					"help_topics": _public_entries(app, "app_module_help_topics"),
-					"tools": tools_by_app.get(app, []),
-				}
-				for app in sorted(installed - closed_modules())
+				self._app_entry(app, tools_by_app)
+				for app in sorted(installed - closed)
+				if _workspace_visible(app)
 			],
+			# CC-P271: the opening data tells why each closed module is missing.
+			"closed_apps": [{"name": app, "reason": self._closed_reason(app)} for app in sorted(closed)],
 		}
+
+	def _app_entry(self, app: str, tools_by_app: dict[str, list[dict[str, str]]]) -> dict:
+		screens, rejected = self._screens.read(app)
+		entry = {
+			"name": app,
+			"screens": screens,
+			"help_topics": _public_entries(app, "app_module_help_topics"),
+			"tools": tools_by_app.get(app, []),
+		}
+		if rejected:
+			entry["rejected_screens"] = rejected
+		return entry
+
+	def _closed_reason(self, app: str) -> str:
+		gate = self._market_gate or module_market_gate()
+		return gate.refusal(app) or CLOSED_BY_SITE
 
 
 # CC-53: a site owner closes a module and opens it again. The module keeps its data.
@@ -110,6 +265,8 @@ class AppManifestService:
 CLOSED_KEY = "closed_app_modules"
 # The framework and the core cannot be closed. A site without them cannot run.
 ALWAYS_OPEN = frozenset({"frappe", "platform_core"})
+# CC-P271: the reason of a module a site owner closed while its market rule allows the tenant.
+CLOSED_BY_SITE = "closed_by_site"
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 
 
@@ -126,6 +283,21 @@ def _app_names(configured) -> set[str]:
 def closed_modules() -> set[str]:
 	"""Return the modules the current site has closed."""
 	return _app_names(frappe.conf.get(CLOSED_KEY))
+
+
+def _managed_subscription_apps() -> frozenset[str]:
+	reader = getattr(subscription, "managed_subscription_apps", None)
+	return frozenset() if not callable(reader) else reader()
+
+
+def _workspace_visible(app: str) -> bool:
+	checker = getattr(subscription, "module_workspace_visible", None)
+	return True if not callable(checker) else bool(checker(app))
+
+
+def _endpoints_open(app: str, action: str | None = None) -> bool:
+	checker = getattr(subscription, "module_endpoints_open", None)
+	return True if not callable(checker) else bool(checker(app, action))
 
 
 def _deny() -> None:
@@ -220,7 +392,7 @@ class InstalledModule:
 			_deny()
 		if operation == "configure":
 			return
-		if operation != "call" or app in closed_modules():
+		if operation != "call" or app in closed_modules() or not _endpoints_open(app, action):
 			_deny()
 		if not isinstance(action, str):
 			path = None
@@ -363,9 +535,9 @@ def _closed_now() -> set[str]:
 
 def run_module_job(module: str, action: str, params: dict | None = None):
 	"""Run a queued module command. A job of a closed module is skipped and touches no record."""
-	if not isinstance(module, str) or module in _closed_now():
+	if not isinstance(module, str) or module in _closed_now() or not _endpoints_open(module, action):
 		return {"module": module, "action": action, "status": "skipped"}
-	return LocalModuleDispatcher().dispatch(ModuleCommand(module, action, params or {}))
+	return LocalModuleDispatcher(MonotonicClock()).dispatch(ModuleCommand(module, action, params or {}))
 
 
 def refuse_closed_module_job(method: str | None = None, kwargs: dict | None = None, **_ignored) -> None:
@@ -375,14 +547,19 @@ def refuse_closed_module_job(method: str | None = None, kwargs: dict | None = No
 	with the module name. The worker calls every `before_job` hook before the job function.
 	"""
 	app = str(method or "").partition(".")[0]
-	if app and app in _closed_now():
+	if app and app not in ALWAYS_OPEN and (app in _closed_now() or not _endpoints_open(app)):
 		_deny()
 
 
-def set_state(app: str, enabled: bool) -> dict:
-	"""Close or open a module on the current site. No record of the module is changed or deleted."""
+def set_state(app: str, enabled: bool, market_gate: ModuleMarketGate | None = None) -> dict:
+	"""Close or open a module on the current site. No record of the module is changed or deleted.
+
+	CC-P271: a module opens only when its market rule allows the tenant's billing country and market.
+	"""
 	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed():
 		_deny()
+	if enabled:
+		(market_gate or module_market_gate()).require_allowed(app)
 	# Read the list again under a lock, so two changes at the same time both stay.
 	with filelock(CLOSED_KEY):
 		closed = _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY))
@@ -398,7 +575,8 @@ def set_state(app: str, enabled: bool) -> dict:
 def guard_closed_module_request() -> None:
 	"""Check both the path and the submitted command, including Frappe overrides."""
 	closed = closed_modules()
-	if not closed:
+	managed = _managed_subscription_apps()
+	if not closed and not managed:
 		return
 	request = getattr(frappe.local, "request", None)
 	path = getattr(request, "path", "") or ""
@@ -407,20 +585,22 @@ def guard_closed_module_request() -> None:
 		if not isinstance(method, str) or not method:
 			continue
 		for target in (method, frappe.override_whitelisted_method(method)):
-			if target.partition(".")[0] in closed:
+			app = target.partition(".")[0]
+			if app in closed or (app in managed and not _endpoints_open(app)):
 				_deny()
 
 
 def refuse_closed_module_insert(doc, method=None) -> None:
 	"""Refuse a new record of a closed module, from any entry. Existing records stay."""
 	closed = closed_modules()
-	if not closed or frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+	managed = _managed_subscription_apps()
+	if (not closed and not managed) or frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
 		return
 	try:
 		app = frappe.get_doctype_app(doc.doctype)
 	except (KeyError, frappe.DoesNotExistError):
 		return
-	if app in closed:
+	if app in closed or (app in managed and not _endpoints_open(app)):
 		_deny()
 
 
@@ -525,7 +705,13 @@ def _core_owns_transaction() -> Iterator[None]:
 
 def _run_once(app: str, entries: Callable[[str], list[tuple[str, str]]], ledger: SetupLedger) -> list[tuple[str, str]]:
 	"""Run each entry of an open module once. An entry with a success record is skipped."""
-	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed() or app in closed_modules():
+	if (
+		not isinstance(app, str)
+		or app in ALWAYS_OPEN
+		or app not in _installed()
+		or app in closed_modules()
+		or not _endpoints_open(app)
+	):
 		_deny()
 	functions = []
 	for entry_id, path in entries(app):
@@ -635,6 +821,12 @@ class SiteModuleRecords:
 		return frappe.db.count(doctype)
 
 
+def preview_market_closures(market_gate: ModuleMarketGate) -> dict:
+	"""CC-P271: list the open modules whose market rule now refuses the tenant. Writes nothing."""
+	open_apps = _installed() - ALWAYS_OPEN - closed_modules()
+	return market_gate.closure_preview(open_apps)
+
+
 class ModuleRemovalPreview:
 	"""Count what a module keeps on the current site. The record source comes through the constructor."""
 
@@ -652,7 +844,7 @@ class ModuleRemovalPreview:
 		]
 		return {
 			"module": app,
-			"enabled": app not in closed_modules(),
+			"enabled": app not in closed_modules() and _endpoints_open(app),
 			"read_only": True,
 			"doctype_count": len(doctypes),
 			"record_count": sum(entry["records"] for entry in doctypes),
@@ -714,7 +906,13 @@ def _calling_app(depth: int) -> str:
 
 
 def _readable(app: str) -> bool:
-	return bool(app) and app not in ALWAYS_OPEN and app in _installed() and app not in closed_modules()
+	return (
+		bool(app)
+		and app not in ALWAYS_OPEN
+		and app in _installed()
+		and app not in closed_modules()
+		and _endpoints_open(app)
+	)
 
 
 class ModuleSettingsReader(tuple):
@@ -774,7 +972,7 @@ class ModuleSettings:
 			self._check_write()
 			# The module may have been closed while this call waited for the lock.
 			config = frappe.get_site_config(cached=False)
-			if app in _app_names(config.get(CLOSED_KEY)):
+			if app in _app_names(config.get(CLOSED_KEY)) or not _endpoints_open(app):
 				_deny()
 			if not isinstance(name, str) or name not in _declared_settings(app):
 				frappe.throw(_("This module has no such setting."), frappe.ValidationError)
@@ -863,7 +1061,7 @@ class ModuleEventBus:
 		closed = closed_modules()
 		found = []
 		for app in frappe.get_installed_apps(_ensure_on_bench=True):
-			if app in closed:
+			if app in closed or not _endpoints_open(app):
 				continue
 			for path in _listener_paths(app, event.key):
 				function = frappe.get_attr(path)
@@ -876,13 +1074,15 @@ class ModuleEventBus:
 		try:
 			subscription.record_module_event(event)
 		except Exception:
-			frappe.log_error(title=f"Module event quota failed: {event.key}")
+			frappe.log_error(title=_("Module event quota failed: {0}", context="platform_core.shell").format(event.key))
 		for listener in self.listeners(event):
 			try:
 				listener(event)
 			except Exception:
 				# The record is already committed. The error is logged and the next listener runs.
-				frappe.log_error(title=f"Module event listener failed: {event.key}")
+				frappe.log_error(
+					title=_("Module event listener failed: {0}", context="platform_core.shell").format(event.key)
+				)
 
 
 def publish_module_event(name: str, payload: Mapping[str, object] | None = None) -> ModuleEvent:
@@ -1035,6 +1235,7 @@ class ModuleFields:
 			or app in ALWAYS_OPEN
 			or app not in _installed()
 			or app in closed_modules()
+			or not _endpoints_open(app)
 		):
 			_deny()
 		plan = self.declared()

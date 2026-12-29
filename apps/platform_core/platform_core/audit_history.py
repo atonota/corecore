@@ -14,12 +14,23 @@ types reader) through its constructor:
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
 AUDIT_LOG_DOCTYPE = "Activity Log"
+ACTIVITY_DOCTYPE = "PLT Activity Event"
+# Keep the existing audit subjects for Activity Log consumers.
+ACTIVITY_MESSAGES = {
+	"record.approved": ("Record approved", "Record {0} was approved."),
+	"record.approval_step": ("Approval step completed", "Approval step {1} for record {0} was completed."),
+	"record.link_created": ("Record link created", "Link {0} was created."),
+	"record.link_revoked": ("Record link revoked", "Link {0} was revoked."),
+	"record.access_requested": ("Record access requested", "Access request {0} was submitted."),
+}
 AUDIT_DOCTYPES_HOOK = "audit_history_doctypes"
 TRANSLATION_CONTEXT = "platform_core.audit"
 MAX_IDENTIFIER_LENGTH = 140
@@ -28,6 +39,7 @@ ALLOWED_STATUSES = frozenset({"Success", "Failed"})
 MUTATION_EVENTS = frozenset({"before_rename", "before_cancel", "before_update_after_submit"})
 CORE_AUDIT_DOCTYPES = frozenset(
 	{
+		ACTIVITY_DOCTYPE,
 		"Activity Log",
 		"Access Log",
 		"Permission Log",
@@ -35,6 +47,7 @@ CORE_AUDIT_DOCTYPES = frozenset(
 		"PLT Role Change",
 		"PLT AI Action Log",
 		"PLT Terms Acceptance",
+		"PLT Support Session",
 	}
 )
 
@@ -63,6 +76,12 @@ class AuditEvent:
 	reference_name: str = ""
 	status: str = "Success"
 	content: str = ""
+	event_code: str = ""
+	approval_step: int | None = None
+
+	@classmethod
+	def activity(cls, code: str, doctype: str, name: str, *, approval_step: int | None = None) -> AuditEvent:
+		return cls(ACTIVITY_MESSAGES[code][0], doctype, name, event_code=code, approval_step=approval_step)
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,9 +177,15 @@ def _declared_audit_doctypes(runtime: Any) -> frozenset[str]:
 	installed_fn = getattr(runtime, "get_installed_apps", None)
 	if not callable(hooks_fn) or not callable(installed_fn):
 		return CORE_AUDIT_DOCTYPES
+	installed_apps = installed_fn()
+	if not isinstance(installed_apps, (list, tuple, set, frozenset)):
+		return CORE_AUDIT_DOCTYPES
 	discovered = set(CORE_AUDIT_DOCTYPES)
-	for app_name in installed_fn() or ():
-		for declared in hooks_fn(AUDIT_DOCTYPES_HOOK, app_name=app_name) or ():
+	for app_name in installed_apps:
+		declared_hooks = hooks_fn(AUDIT_DOCTYPES_HOOK, app_name=app_name)
+		if not isinstance(declared_hooks, (list, tuple, set, frozenset)):
+			continue
+		for declared in declared_hooks:
 			if isinstance(declared, str) and declared.strip():
 				discovered.add(declared.strip())
 	return frozenset(discovered)
@@ -284,9 +309,20 @@ class AuditHistory:
 			active_runtime, event.reference_doctype, MAX_IDENTIFIER_LENGTH, required=True
 		)
 		reference_name = _bounded_text(
-			active_runtime, event.reference_name, MAX_IDENTIFIER_LENGTH, required=False
+			active_runtime, event.reference_name, MAX_IDENTIFIER_LENGTH, required=bool(event.event_code)
 		)
 		content = _bounded_text(active_runtime, event.content, MAX_CONTENT_LENGTH, required=False)
+		if event.event_code and (
+			event.event_code not in ACTIVITY_MESSAGES or ACTIVITY_MESSAGES[event.event_code][0] != subject
+		):
+			_raise_validation_error(active_runtime, "Audit event fields must be valid text.")
+		parameters: list[str | int] = [reference_name]
+		if event.event_code == "record.approval_step":
+			if type(event.approval_step) is not int or event.approval_step < 1:
+				_raise_validation_error(active_runtime, "Audit event fields must be valid text.")
+			parameters.append(event.approval_step)
+		elif event.approval_step is not None:
+			_raise_validation_error(active_runtime, "Audit event fields must be valid text.")
 		if event.status not in ALLOWED_STATUSES:
 			_raise_validation_error(active_runtime, "Audit event fields must be valid text.")
 
@@ -314,6 +350,18 @@ class AuditHistory:
 		if content:
 			record["content"] = content
 		self._store.append_record(record)
+		if event.event_code:
+			self._store.append_record(
+				{
+					"doctype": ACTIVITY_DOCTYPE,
+					"name": entry_id,
+					"reference_doctype": reference_doctype,
+					"reference_name": reference_name,
+					"event_code": event.event_code,
+					"parameters": json.dumps(parameters, ensure_ascii=False),
+					"recorded_at": recorded_moment,
+				}
+			)
 		return AuditEntry(
 			entry_id=entry_id,
 			doctype=AUDIT_LOG_DOCTYPE,
@@ -367,9 +415,7 @@ class AuditHistory:
 			)
 
 
-def append_audit_event(
-	event: AuditEvent, *, actor: str | None = None, runtime: Any = None
-) -> AuditEntry:
+def append_audit_event(event: AuditEvent, *, actor: str | None = None, runtime: Any = None) -> AuditEntry:
 	"""Append one verified audit event to the current company site's audit history."""
 	return AuditHistory.for_runtime(runtime).append(event, actor=actor)
 
@@ -379,8 +425,6 @@ def refuse_audit_history_update(doctype: object, *, runtime: Any = None) -> None
 	AuditHistory.for_runtime(runtime).refuse_update_request(doctype)
 
 
-def enforce_append_only_audit(
-	doc: Any, method: str | None = None, *, runtime: Any = None
-) -> None:
+def enforce_append_only_audit(doc: Any, method: str | None = None, *, runtime: Any = None) -> None:
 	"""Block post-hoc updates, renames, cancellations or deletions on audit history records."""
 	AuditHistory.for_runtime(runtime).guard_document_write(doc, method)

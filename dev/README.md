@@ -201,5 +201,68 @@ dev/bin/ai-readiness
 python3.14 -B -m unittest discover -s dev/tests
 ```
 
+`dev/bin/module-boundaries --report` aynı denetimi çalıştırır ve sonucu JSON olarak yazar.
+Raporda her arka uç dosyasının sahibi, katmanı ve eriştiği modüller bulunur.
+Katman dosyanın içeriğine göre seçilir. Klasör adı katmanı belirlemez.
+`entry_point` dosyası `frappe.whitelist` işlevi, uygulama `hooks.py` dosyası ya da `__main__` bloğu taşır.
+`frappe_adapter` dosyası Frappe'yi içe aktarır. Öteki dosyalar `business_logic` olur.
+Sahibi olmayan dosya `owner: null` ile görünür ve `summary.unowned` içinde sayılır.
+Python olmayan, sözdizimi bozuk ve test dosyaları `skipped` listesinde nedeniyle görünür.
+Rapor ihlal kararı vermez. İhlaller yalnız mevcut kurallardan gelir ve `violations` listesindedir.
+
+### İş alanlarının veri sahipliği
+
+`dev/module-boundaries.json` dosyasındaki `domains` bölümü iş alanlarını tanımlar. Örneğin kimlik, kiracı, kişi, CRM, tahsilat ve muhasebe bu bölümdedir.
+Her alan bir iş terimi, tek yazan kaynak, kayıt tipleri, açık komutlar ve olaylar taşır.
+Kiracı, kendi sitesi olan müşteridir. Company ise kiracının sitesindeki tüzel kişidir. Company muhasebe alanına aittir.
+`frappe` ve `erpnext` yazıcıları üst uygulamadır. Bu uygulamaların kurulması zorunlu değildir.
+
+`dev/bin/module-boundaries` şu durumlarda 1 koduyla biter:
+
+- Bir kayıt tipinin iki yazıcısı varsa `OWNER` yazar.
+- Yeni bir DocType hiçbir modüle ait değilse `UNOWNED` yazar.
+- Bir modül başka alanın kaydına alan eklerse `FIELD` yazar. Örneğin tahsilat Customer kaydına alan eklemez. Kendi kaydından Customer kaydına bağlantı verir.
+- Bir modül başka alanın kaydını yazarsa `WRITE` yazar. `erasure_adapters` listesindeki modül yalnız kişi verisini silmek için yazar.
+- Komut sahibin açık işlevi değilse ya da olay alanın kendi kaydına ait değilse `DOMAIN` yazar.
+
+Testler üst uygulamanın kaydını örnek veri olarak açabilir.
+
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.
+
+## Sunucu iletilerini sahte dille sınayın
+
+Sahte dil, çevrilmemiş iletiyi görünür kılan yapay bir dildir. Bu dilin kodu `en-XA` olur.
+Araç her iletinin harflerini aksanlı yapar. Metni yüzde 40 uzatır.
+Araç her iletinin başına `⟦` işaretini, sonuna `⟧` işaretini koyar.
+Yer tutucular ve HTML etiketleri değişmez. Örneğin `{0}` aynen kalır.
+
+Sahte dili şu sırayla deneyin:
+
+1. Kataloğu ürün klasörünün dışına yazın.
+
+   ```sh
+   python3.14 -B dev/pseudo_locale.py build --output /tmp/en-XA.csv
+   ```
+
+2. Kataloğu yalnız deneme sitesine yükleyin. Komutu bench klasöründe çalıştırın.
+
+   ```sh
+   python3.14 -B dev/pseudo_locale.py load --site cc-p309.localhost --catalog /tmp/en-XA.csv
+   ```
+
+3. Deneme sitesinde kullanıcının dilini `en-XA` yapın.
+4. Bir hata yanıtını dosyaya kaydedin. Sonra dosyayı tarayın.
+
+   ```sh
+   python3.14 -B dev/pseudo_locale.py scan yanit.json
+   ```
+
+İşaretsiz ileti katalogdan geçmemiştir. Araç bu iletiyi gömülü metin olarak bildirir.
+Araç, `site_config.json` dosyasında `allow_tests` değeri olmayan siteyi reddeder.
+Araç `apps/` altına katalog yazmaz.
+Ürün çeviri dosyalarında `en-XA` satırı olmamalıdır. Bunu şu komut denetler:
+
+```sh
+python3.14 -B dev/pseudo_locale.py check-product
+```

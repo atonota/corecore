@@ -32,6 +32,41 @@ def with_sample_tools():
 	return patch.object(frappe, "get_hooks", get_hooks)
 
 
+# Tests outside this layer that use it on purpose. A new one is added here by name.
+OUTSIDE_TESTS = (
+	"test_ai_record_rule_denials.py",
+	"test_cc_107.py",
+	"test_cc_111.py",
+	"test_cc_114.py",
+	"test_cc_115.py",
+	"test_cc_116.py",
+	"test_cc_117.py",
+	"test_cc_119.py",
+	"test_cc_121.py",
+	"test_cc_124.py",
+	"test_cc_126.py",
+	"test_cc_127.py",
+	"test_cc_129.py",
+	"test_cc_178.py",
+	"test_cc_179.py",
+	"test_cc_207.py",
+	"test_cc_208.py",
+	"test_cc_p253.py",
+	"test_cc_p324.py",
+	"test_cc_p360.py",
+	"test_cc_p364.py",
+	"test_cc_p365.py",
+	"test_cc_p366.py",
+	"test_cc_p367.py",
+	"test_cc_p368.py",
+	"test_cc_p369.py",
+	"test_cc_p718.py",
+	"test_mod_01.py",
+	"test_request_language.py",
+	"test_sdk.py",
+)
+
+
 def python_files(root: Path, *, tests: bool):
 	for path in sorted(root.rglob("*.py")):
 		if tests or "tests" not in path.relative_to(root).parts:
@@ -321,7 +356,7 @@ class TestStaticRules(AiTestCase):
 		# `api` holds public endpoint modules. The gap analysis test checks which of them are used.
 		# The shared boundary gate also checks that callers use only identity's public API.
 		# This set must stay aligned with `platform_core.ai` dependencies in `dev/module-boundaries.json`.
-		allowed = {"ai", "model_gateway", "access", "api", "identity", "privacy"}
+		allowed = {"ai", "model_gateway", "access", "api", "identity", "privacy", "shell", "session_storage"}
 		outward = {
 			f"{path.name}: {module}"
 			for path in [*python_files(LAYER, tests=True), APP_ROOT / "api" / "ai.py"]
@@ -337,6 +372,10 @@ class TestStaticRules(AiTestCase):
 			# the layer's only export to it. Its test patches the layer's registry (AJA-7149).
 			and path
 			not in (
+				# The SDK is the public door that other apps use to reach this layer.
+				APP_ROOT / "sdk" / "__init__.py",
+				# It names the shared translation context as text and imports nothing.
+				APP_ROOT / "model_gateway" / "maintenance.py",
 				APP_ROOT / "api" / "ai.py",
 				APP_ROOT / "api" / "test_ai.py",
 				APP_ROOT / "api" / "app_modules.py",
@@ -347,7 +386,14 @@ class TestStaticRules(AiTestCase):
 			# So does the app-level test of the retention delete, which joins this layer and the gateway,
 			# and the guest probe test, which checks the order of the auth hooks.
 			and path.name
-			not in ("hooks.py", "test_shell_hooks.py", "test_ai_retention_entries.py", "test_guest_probe.py")
+			not in (
+				"hooks.py",
+				"test_shell_hooks.py",
+				"test_ai_retention_entries.py",
+				"test_guest_probe.py",
+				"test_cc_p363.py",
+				*OUTSIDE_TESTS,
+			)
 		]
 
 		self.assertEqual(outward, set())

@@ -10,6 +10,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import frappe
 
+from platform_core.identity import site_settings
+
 _TIMEOUT_SECONDS = 3
 _MAX_TOKEN_RESPONSE_BYTES = 64 * 1024
 _BEARER = re.compile(r"[A-Za-z0-9._~+/-]+=*", re.ASCII)
@@ -29,6 +31,9 @@ _cache_lock = Lock()
 
 
 def _token_url() -> str:
+	if site_settings.other_issuer():
+		# identity-sync is an idpass service. Another sign-in provider has none (decision 0046).
+		raise ValueError("The configured identity provider has no identity-sync service")
 	base = frappe.conf.get("keycloak_internal_url") or frappe.conf.get("keycloak_public_url")
 	realm = frappe.conf.get("keycloak_realm") or "platform"
 	if (

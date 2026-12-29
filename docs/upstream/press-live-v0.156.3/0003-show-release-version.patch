@@ -1,0 +1,14 @@
+Live Press change 0003: show the release version.
+Purpose: Press keeps "0.7.0" in press/__init__.py for every release. The panel shows 0.156.3.
+Base: Press v0.156.3. License: AGPL-3.0. Not applied by any image in this repository.
+
+diff --git a/press/__init__.py b/press/__init__.py
+index 07ccbc70e..102fe1957 100644
+--- a/press/__init__.py
++++ b/press/__init__.py
+@@ -1,4 +1,4 @@
+ # -*- coding: utf-8 -*-
+ 
+ 
+-__version__ = "0.7.0"
++__version__ = "0.156.3"

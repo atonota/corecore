@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the thirteen backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the fourteen backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -37,6 +37,11 @@ TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/te
 # AJA-5859: the account API tests hold its forbidden-field contract test. They need only the standard library.
 ACCOUNT_API_COMMAND = "python3.14 -B -m unittest discover -s identity/account_api/tests -t identity/account_api -v"
 
+# CC-P235: the identity sync tests run in a network namespace with only the loopback device.
+IDENTITY_SYNC_COMMAND = (
+    '"$5" -B -m unittest discover -s identity/identity_sync/tests -t identity/identity_sync -v'
+)
+
 # G-38: an existing bench must show the new shared value through `bench show-config`.
 # The pinned tenant base image holds the bench. The script runs it with "--pull never".
 BENCH_PULL_COMMAND = "docker pull \"$(awk '$1 == \"FROM\" {print $2; exit}' dev/Dockerfile.tenant)\""
@@ -56,6 +61,8 @@ GATES = {
     "dev-tests": (
         "python3.14 -B -m unittest discover -s dev/tests",
         "python3.14 -B -m unittest discover -s dev/api_ownership",
+        # CC-P248: the Turkish tool choice set runs with a fake model and needs no bench.
+        "python3.14 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p248.py -v",
         BENCH_PULL_COMMAND,
         BENCH_CONFIG_COMMAND,
     ),
@@ -105,6 +112,7 @@ GATES = {
         "npm test",
         LOGIN_SCREENS_COMMAND,
     ),
+    "identity-sync": (IDENTITY_SYNC_COMMAND,),
     "keycloak-theme": (
         "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py",
         THEME_VERSION_UNIT_COMMAND,
@@ -113,7 +121,7 @@ GATES = {
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
-    "keycloak-theme", "e2e-tests", "press-install",
+    "keycloak-theme", "e2e-tests", "press-install", "identity-sync",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
@@ -303,6 +311,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(lock_problems("a==1.0\n"), ["a==1.0"])
         self.assertEqual(lock_problems("a>=1.0 --hash=sha256:" + "0" * 64 + "\n"), ["a>=1.0 --hash=sha256:" + "0" * 64])
 
+    def test_press_install_packs_the_commit_under_test(self):
+        # A pinned commit kept this gate green after an app that the packer still named was removed.
+        self.assertEqual(self.jobs["press-install"]["env"]["CORE_SOURCE"], "${{ github.sha }}")
+
     def test_theme_gate_runs_chromium_and_webkit_at_320_and_1366(self):
         # AJA-4363: overflow, axe and keyboard checks of the login theme. Firefox never runs.
         job = self.jobs["theme-tests"]
@@ -405,6 +417,31 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('name: "webkit"', config)
         self.assertNotIn("firefox", config.lower())
         self.assertTrue((ROOT / "identity/keycloak/keycloakify/package-lock.json").is_file())
+
+    def test_login_screens_gate_keeps_maven_packages_and_retries_rate_limits(self):
+        # Maven Central answers 429 to busy GitHub runners. The theme build then fails with no code error.
+        job = self.jobs["login-screens"]
+        args = job["env"]["MAVEN_ARGS"]
+        self.assertIn("-Daether.connector.http.retryHandler.count=10", args)
+        self.assertIn("-Daether.connector.http.retryHandler.serviceUnavailable=429,503", args)
+        self.assertIn("--settings ${{ github.workspace }}/identity/keycloak/keycloakify/maven-settings.xml -C ", args)
+        settings = (ROOT / "identity/keycloak/keycloakify/maven-settings.xml").read_text(encoding="utf-8")
+        self.assertIn("<mirrorOf>central</mirrorOf>", settings)
+        self.assertIn("<url>https://maven-central.storage-download.googleapis.com/maven2/</url>", settings)
+        cache = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/cache@"))
+        self.assertEqual(cache["with"]["path"], "identity/keycloak/keycloakify/node_modules/.cache/keycloakify/.m2")
+        self.assertEqual(cache["with"]["key"], "${{ steps.m2.outputs.name }}")
+        naming = find_step(job, "Name the Maven cache")
+        self.assertIn("hashFiles('identity/keycloak/keycloakify/package-lock.json')", naming["run"])
+        names = [s.get("name") for s in job["steps"]]
+        self.assertLess(names.index(cache["name"]), names.index("Build the theme archive"))
+
+    def test_theme_image_build_retries_maven_rate_limits(self):
+        dockerfile = (ROOT / "identity/keycloak/Dockerfile").read_text(encoding="utf-8")
+        stage = dockerfile.split("AS theme-build", 1)[1].split("\nFROM ", 1)[0]
+        self.assertIn("ENV MAVEN_ARGS=", stage)
+        self.assertIn("retryHandler.count=10", stage)
+        self.assertIn('ENV MAVEN_ARGS="--settings /theme/maven-settings.xml -C ', stage)
 
     def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
         # AJA-4648: the screenshot run must not overwrite the report of the first run.

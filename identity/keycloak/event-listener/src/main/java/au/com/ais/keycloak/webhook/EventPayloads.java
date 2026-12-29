@@ -25,6 +25,8 @@ final class EventPayloads {
             Set.of(EventType.REGISTER, EventType.VERIFY_EMAIL, EventType.UPDATE_EMAIL, EventType.DELETE_ACCOUNT);
     private static final Set<EventType> AUDIT_USER_TYPES =
             Set.of(EventType.LOGIN, EventType.LOGOUT, EventType.LOGIN_ERROR, EventType.UPDATE_EMAIL);
+    private static final Set<EventType> SIGN_IN_TYPES =
+            Set.of(EventType.LOGIN, EventType.LOGOUT, EventType.LOGIN_ERROR);
     private static final Set<String> AUDIT_USER_ERRORS = Set.of(
             "invalid_user_credentials", "user_not_found", "user_disabled", "user_temporarily_disabled");
     private static final Set<OperationType> USER_OPERATIONS =
@@ -60,6 +62,9 @@ final class EventPayloads {
         body.put("realmId", event.getRealmId());
         body.put("clientId", event.getClientId());
         body.put("userId", event.getUserId());
+        if (SIGN_IN_TYPES.contains(event.getType())) {
+            body.put("ipAddress", event.getIpAddress());
+        }
         String error = event.getError();
         if (error != null) {
             body.put("error", AUDIT_USER_ERRORS.contains(error) ? error : "user_event_failed");

@@ -1,0 +1,1008 @@
+Issuer,Issuer,PTR Identity Link,needs_review
+Issuer URL from the verified Keycloak token.,Issuer URL from the verified Keycloak token.,PTR Identity Link,needs_review
+Subject,Subject,PTR Identity Link,needs_review
+Permanent user identifier assigned by the issuer.,Permanent user identifier assigned by the issuer.,PTR Identity Link,needs_review
+User,User,PTR Identity Link,needs_review
+Press user associated with this Keycloak identity.,Press user associated with this Keycloak identity.,PTR Identity Link,needs_review
+Last Token Issued At,Last Token Issued At,PTR Identity Link,needs_review
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.",PTR Identity Link,needs_review
+Identity Link,Identity Link,PTR Keycloak Session,needs_review
+Verified identity associated with the session.,Verified identity associated with the session.,PTR Keycloak Session,needs_review
+Keycloak Session ID,Keycloak Session ID,PTR Keycloak Session,needs_review
+Keycloak session identifier used to match logout requests.,Keycloak session identifier used to match logout requests.,PTR Keycloak Session,needs_review
+Press Session ID,Press Session ID,PTR Keycloak Session,needs_review
+Secret Press session identifier used only to revoke the session.,Secret Press session identifier used only to revoke the session.,PTR Keycloak Session,needs_review
+Keycloak Organization ID,Keycloak Organisation ID,Team,needs_review
+Unique identifier of the Keycloak organization mapped to this Press team.,Unique identifier of the Keycloak organisation mapped to this Press team.,Team,needs_review
+Send exactly one valid organization selector.,Send exactly one valid organisation selector.,press_tr,needs_review
+Change team ownership before removing the owner.,Change team ownership before removing the owner.,press_tr,needs_review
+Keycloak identity was rejected.,Keycloak identity was rejected.,press_tr,needs_review
+Set the Keycloak client ID for this site.,Set the Keycloak client ID for this site.,press_tr,needs_review
+Set the Keycloak URL and realm for this site.,Set the Keycloak URL and realm for this site.,press_tr,needs_review
+Set the Press site address before enabling Keycloak.,Set the Press site address before enabling Keycloak.,press_tr,needs_review
+Keycloak keys are temporarily unavailable.,Keycloak keys are temporarily unavailable.,press_tr,needs_review
+Concurrent account update. Start sign-in again.,Concurrent account update. Start sign-in again.,press_tr,needs_review
+Guest access is denied.,Guest access is denied.,press_tr,needs_review
+Another request is updating this organization. Try again.,Another request is updating this organisation. Try again.,press_tr,needs_review
+Press team invitations are disabled.,Press team invitations are disabled.,press_tr,needs_review
+Links a verified Keycloak issuer and subject to a Press user account.,Links a verified Keycloak issuer and subject to a Press user account.,PTR Identity Link,needs_review
+Maps a Keycloak session to a Press session so that Press can revoke it on logout.,Maps a Keycloak session to a Press session so that Press can revoke it on logout.,PTR Keycloak Session,needs_review
+Get a single-use Keycloak login URL.,Get a single-use Keycloak login URL.,press_tr.openapi,needs_review
+Starts a rate-limited browser login. A separate random value in an HttpOnly SameSite=Lax cookie binds the state record to the initiating browser for 600 seconds. HTTPS uses a Secure cookie with the __Host- prefix.,Starts a rate-limited browser login. A separate random value in an HttpOnly SameSite=Lax cookie binds the state record to the initiating browser for 600 seconds. HTTPS uses a Secure cookie with the __Host- prefix.,press_tr.openapi,needs_review
+"The URL contains state, nonce and a PKCE S256 challenge.","The URL contains state, nonce and a PKCE S256 challenge.",press_tr.openapi,needs_review
+Login URL request limit reached.,Login URL request limit reached.,press_tr.openapi,needs_review
+The Keycloak client or issuer is not configured.,The Keycloak client or issuer is not configured.,press_tr.openapi,needs_review
+Exchange the authorization code and open a Press session.,Exchange the authorisation code and open a Press session.,press_tr.openapi,needs_review
+Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.,Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.,press_tr.openapi,needs_review
+"Redirected to the Press dashboard after sign-in, to the trial start page `/trial/baslat/` when the address has an open trial request (G-79), or to account deletion after reauthentication.","Redirected to the Press dashboard after sign-in, to the trial start page `/trial/baslat/` when the address has an open trial request (G-79), or to account deletion after reauthentication.",press_tr.openapi,needs_review
+"State, token or identity binding was rejected.","State, token or identity binding was rejected.",press_tr.openapi,needs_review
+A concurrent account update interrupted sign-in. Start a new login.,A concurrent account update interrupted sign-in. Start a new login.,press_tr.openapi,needs_review
+Keycloak configuration or verification keys are unavailable.,Keycloak configuration or verification keys are unavailable.,press_tr.openapi,needs_review
+Close sessions associated with a verified Keycloak logout token.,Close sessions associated with a verified Keycloak logout token.,press_tr.openapi,needs_review
+Revokes matching Press sessions and deletes their session mappings. This is destructive and does not incur charges.,Revokes matching Press sessions and deletes their session mappings. This is destructive and does not incur charges.,press_tr.openapi,needs_review
+"Logout processed, including a repeated logout.","Logout processed, including a repeated logout.",press_tr.openapi,needs_review
+Logout token was rejected.,Logout token was rejected.,press_tr.openapi,needs_review
+Rejected logout token limit reached. Valid logout notifications do not count.,Rejected logout token limit reached. Valid logout notifications do not count.,press_tr.openapi,needs_review
+Ensure a Press team and membership.,Ensure a Press team and membership.,press_tr.openapi,needs_review
+Identity Sync sends an email it verified in Keycloak. Press creates a team for the organization or adds the user to its existing team. This operation does not start billing.,Identity Sync sends an email it verified in Keycloak. Press creates a team for the organisation or adds the user to its existing team. This operation does not start billing.,press_tr.openapi,needs_review
+Required for the first identity binding.,Required for the first identity binding.,press_tr.openapi,needs_review
+Must be true for the first identity binding.,Must be true for the first identity binding.,press_tr.openapi,needs_review
+Keycloak organization identifier.,Keycloak organisation identifier.,press_tr.openapi,needs_review
+Display name used only when Press creates the team. The organization identifier is used if omitted.,Display name used only when Press creates the team. The organisation identifier is used if omitted.,press_tr.openapi,needs_review
+Press team name and whether this request created the team.,Press team name and whether this request created the team.,press_tr.openapi,needs_review
+True when the recorded team owner is disabled.,True when the recorded team owner is disabled.,press_tr.openapi,needs_review
+Service identity or user binding was rejected.,Service identity or user binding was rejected.,press_tr.openapi,needs_review
+Another request is updating this organization.,Another request is updating this organisation.,press_tr.openapi,needs_review
+Revoke memberships in one or all Keycloak organizations.,Revoke memberships in one or all Keycloak organisations.,press_tr.openapi,needs_review
+Removes the member and their team role assignments. Bulk removal affects only mapped teams and disables the linked user and API credentials. This destructive operation preserves the user and teams. Bulk removal preserves the recorded team owner while removing their membership and access. A single-team request requires ownership transfer before removing the owner.,Removes the member and their team role assignments. Bulk removal affects only mapped teams and disables the linked user and API credentials. This destructive operation preserves the user and teams. Bulk removal preserves the recorded team owner while removing their membership and access. A single-team request requires ownership transfer before removing the owner.,press_tr.openapi,needs_review
+Remove memberships in all teams mapped to Keycloak.,Remove memberships in all teams mapped to Keycloak.,press_tr.openapi,needs_review
+"The user has no membership in the mapped team, including on retry. The team is null for bulk removal or when no mapping exists.","The user has no membership in the mapped team, including on retry. The team is null for bulk removal or when no mapping exists.",press_tr.openapi,needs_review
+The request must contain exactly one valid organization selector.,The request must contain exactly one valid organisation selector.,press_tr.openapi,needs_review
+Service identity or owner removal was rejected.,Service identity or owner removal was rejected.,press_tr.openapi,needs_review
+Anonymize a linked Press user and revoke access.,Anonymise a linked Press user and revoke access.,press_tr.openapi,needs_review
+The operation completed.,The operation completed.,press_tr.openapi,needs_review
+Service identity or issuer was rejected.,Service identity or issuer was rejected.,press_tr.openapi,needs_review
+Remove expired Keycloak session mappings.,Remove expired Keycloak session mappings.,press_tr.openapi,needs_review
+A System Manager starts this maintenance operation. It deletes expired or orphaned session mappings and leaves active mappings in place.,A System Manager starts this maintenance operation. It deletes expired or orphaned session mappings and leaves active mappings in place.,press_tr.openapi,needs_review
+Number of removed session mappings in the message object.,Number of removed session mappings in the message object.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance.,The caller cannot run System Manager maintenance.,press_tr.openapi,needs_review
+Suspend the active sites whose trial ended.,Suspend the active sites whose trial ended.,press_tr.openapi,needs_review
+An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.,An operator with the System Manager role starts this maintenance operation by hand (CC-P221). The server suspends each active site on a trial plan whose last trial day has passed. A site on its last trial day stays active. Paid sites and already suspended sites do not change. No schedule runs this operation and the 14-day trial does not change. The request has no body.,press_tr.openapi,needs_review
+Number and names of the suspended sites in the message object.,Number and names of the suspended sites in the message object.,press_tr.openapi,needs_review
+Number of sites the call suspended.,Number of sites the call suspended.,press_tr.openapi,needs_review
+Names of the sites the call suspended.,Names of the sites the call suspended.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance. No site changes.,The caller cannot run System Manager maintenance. No site changes.,press_tr.openapi,needs_review
+An authenticated System Manager session with standard Frappe CSRF protection.,An authenticated System Manager session with standard Frappe CSRF protection.,press_tr.openapi,needs_review
+A Keycloak access token with only press as audience and identity-sync as authorized party.,A Keycloak access token with only press as audience and identity-sync as authorised party.,press_tr.openapi,needs_review
+Stripe signature verified before webhook insertion.,Stripe signature verified before webhook insertion.,press_tr.openapi,needs_review
+GitHub signature verified by the webhook document controller before insertion.,GitHub signature verified by the webhook document controller before insertion.,press_tr.openapi,needs_review
+Configured monitor token required before loading target inventory.,Configured monitor token required before loading target inventory.,press_tr.openapi,needs_review
+Nonempty callback token required and compared to the configured monitor server token.,Nonempty callback token required and compared to the configured monitor server token.,press_tr.openapi,needs_review
+Active mail subscription key required before message delivery.,Active mail subscription key required before message delivery.,press_tr.openapi,needs_review
+Snapshot request key must match the named backup.,Snapshot request key must match the named backup.,press_tr.openapi,needs_review
+Compares the supplied access token against its stored credential and returns a boolean.,Compares the supplied access token against its stored credential and returns a boolean.,press_tr.openapi,needs_review
+Press SaaS wrapper validates a site secret or site access token before dispatch.,Press SaaS wrapper validates a site secret or site access token before dispatch.,press_tr.openapi,needs_review
+Login callback request limit reached.,Login callback request limit reached.,press_tr.openapi,needs_review
+Irreversibly anonymizes a linked account after revoking access. Invoices remain unchanged. An unknown identity returns found false. A repeat of a completed request returns the same result.,Irreversibly anonymises a linked account after revoking access. Invoices remain unchanged. An unknown identity returns found false. A repeat of a completed request returns the same result.,press_tr.openapi,needs_review
+An account update is in progress or a database lock timed out. Retry the request.,An account update is in progress or a database lock timed out. Retry the request.,press_tr.openapi,needs_review
+This account is being updated. Try again.,This account is being updated. Try again.,press_tr,needs_review
+Anonymize account data without changing invoices or unrelated accounts.,Anonymise account data without changing invoices or unrelated accounts.,press_tr.docstring,needs_review
+Configure the account deletion service.,Configure the account deletion service.,press_tr,needs_review
+Verify your identity again before deleting your account.,Verify your identity again before deleting your account.,press_tr,needs_review
+Delete your account,Delete your account,press_tr,needs_review
+Deleting your account cannot be undone. Your access will end. Invoices and other business records will be kept.,Deleting your account cannot be undone. Your access will end. Invoices and other business records will be kept.,press_tr,needs_review
+Your deletion request was submitted.,Your deletion request was submitted.,press_tr,needs_review
+Account deletion is in progress.,Account deletion is in progress.,press_tr,needs_review
+Last status known to Press.,Last status known to Press.,press_tr,needs_review
+Reload this page to check the status.,Reload this page to check the status.,press_tr,needs_review
+The request could not be submitted.,The request could not be submitted.,press_tr,needs_review
+Reload this page to try again.,Reload this page to try again.,press_tr,needs_review
+Confirm account deletion,Confirm account deletion,press_tr,needs_review
+Verify your identity to continue.,Verify your identity to continue.,press_tr,needs_review
+Verify your identity,Verify your identity,press_tr,needs_review
+Request deletion of your own Press account.,Request deletion of your own Press account.,press_tr.openapi,needs_review
+Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.,Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.,press_tr.openapi,needs_review
+Send false to start reauthentication and true to confirm deletion.,Send false to start reauthentication and true to confirm deletion.,press_tr.openapi,needs_review
+Session CSRF token sent with the neutral header.,Session CSRF token sent with the neutral header.,press_tr.openapi,needs_review
+Returns a Keycloak login URL or the latest known deletion request state.,Returns a Keycloak login URL or the latest known deletion request state.,press_tr.openapi,needs_review
+Press timed out reading the Identity Sync response or Identity Sync reported an unknown outcome. The same account can be retried safely.,Press timed out reading the Identity Sync response or Identity Sync reported an unknown outcome. The same account can be retried safely.,press_tr.openapi,needs_review
+Frappe rejected the browser request or its CSRF token.,Frappe rejected the browser request or its CSRF token.,press_tr.openapi,needs_review
+A human Press session and fresh Keycloak reauthentication are required.,A human Press session and fresh Keycloak reauthentication are required.,press_tr.openapi,needs_review
+Keycloak or Identity Sync did not accept the service request.,Keycloak or Identity Sync did not accept the service request.,press_tr.openapi,needs_review
+The account deletion service or Keycloak verification keys are unavailable.,The account deletion service or Keycloak verification keys are unavailable.,press_tr.openapi,needs_review
+A human Press browser session with a Frappe CSRF token.,A human Press browser session with a Frappe CSRF token.,press_tr.openapi,needs_review
+Configure a stable site key for Press anonymization.,Configure a stable site key for Press anonymisation.,press_tr,needs_review
+Message cleared after account anonymization.,Message cleared after account anonymisation.,press_tr,needs_review
+This Press request is not allowed.,This Press request is not allowed.,press_tr,needs_review
+Send a valid identity page start and length.,Send a valid identity page start and length.,press_tr,needs_review
+List Press identities for reconciliation.,List Press identities for reconciliation.,press_tr.openapi,needs_review
+Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organization ids of the user's teams. Anonymous deletion records are omitted.,Lists identities for the configured issuer in subject order. Each row carries the user's e-mail and the Keycloak organisation ids of the user's teams. Anonymous deletion records are omitted.,press_tr.openapi,needs_review
+E-mail of the linked Press user. Empty when the link names no user.,E-mail of the linked Press user. Empty when the link names no user.,press_tr.openapi,needs_review
+"Keycloak organization ids of the user's open teams, sorted. Teams without an organization id and closed teams are left out.","Keycloak organisation ids of the user's open teams, sorted. Teams without an organisation id and closed teams are left out.",press_tr.openapi,needs_review
+Number of matching records to skip.,Number of matching records to skip.,press_tr.openapi,needs_review
+An identity page and a flag that indicates whether another page exists.,An identity page and a flag that indicates whether another page exists.,press_tr.openapi,needs_review
+The page start or length is invalid.,The page start or length is invalid.,press_tr.openapi,needs_review
+The service token or request parameters were rejected.,The service token or request parameters were rejected.,press_tr.openapi,needs_review
+Valid customer consent is required for support access.,Valid customer consent is required for support access.,press_tr,needs_review
+The {0} value is not a valid key. A valid key is 44 characters of URL-safe base64 and ends with one = sign. Copy the key again exactly.,The {0} value is not a valid key. A valid key is 44 characters of URL-safe base64 and ends with one = sign. Copy the key again exactly.,press_tr,needs_review
+Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.,Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.,PTR Recovery Review,needs_review
+Identity Link,Identity Link,PTR Recovery Review,needs_review
+Verified identity whose account recovery was requested.,Verified identity whose account recovery was requested.,PTR Recovery Review,needs_review
+Status,Status,PTR Recovery Review,needs_review
+Requested At,Requested At,PTR Recovery Review,needs_review
+Time the recovery request was received.,Time the recovery request was received.,PTR Recovery Review,needs_review
+Review Note,Review Note,PTR Recovery Review,needs_review
+Required for a decision. Write how the reviewer confirmed or refused the identity.,Required for a decision. Write how the reviewer confirmed or refused the identity.,PTR Recovery Review,needs_review
+Reviewed By,Reviewed By,PTR Recovery Review,needs_review
+Reviewer who made the decision. The account owner cannot review their own request.,Reviewer who made the decision. The account owner cannot review their own request.,PTR Recovery Review,needs_review
+Reviewed At,Reviewed At,PTR Recovery Review,needs_review
+Time of the decision.,Time of the decision.,PTR Recovery Review,needs_review
+A recovery review starts open.,A recovery review starts open.,press_tr,needs_review
+A recovery review decision is final.,A recovery review decision is final.,press_tr,needs_review
+Only the decision step fills the review fields.,Only the decision step fills the review fields.,press_tr,needs_review
+Choose Approved or Rejected.,Choose Approved or Rejected.,press_tr,needs_review
+The account owner cannot review their own recovery request.,The account owner cannot review their own recovery request.,press_tr,needs_review
+Write a review note before you decide.,Write a review note before you decide.,press_tr,needs_review
+A named recovery reviewer must make this decision.,A named recovery reviewer must make this decision.,press_tr,needs_review
+Only a Recovery Reviewer can decide a recovery request.,Only a Recovery Reviewer can decide a recovery request.,press_tr,needs_review
+Only Administrator can give or take the Recovery Reviewer role.,Only Administrator can give or take the Recovery Reviewer role.,press_tr,needs_review
+Ask for account recovery after losing a strong key.,Ask for account recovery after losing a strong key.,press_tr.openapi,needs_review
+"Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.","Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.",press_tr.openapi,needs_review
+Email address of the account to recover.,Email address of the account to recover.,press_tr.openapi,needs_review
+The request was received. The answer does not show whether an account exists.,The request was received. The answer does not show whether an account exists.,press_tr.openapi,needs_review
+The request had extra fields.,The request had extra fields.,press_tr.openapi,needs_review
+Recovery request limit reached.,Recovery request limit reached.,press_tr.openapi,needs_review
+Use a permanent email address. Temporary email addresses are not accepted.,Use a permanent email address. Temporary email addresses are not accepted.,press_tr,needs_review
+Only the team owner or an admin can do this.,Only the team owner or an admin can do this.,press_tr,needs_review
+This trial product is not available.,This trial product is not available.,press_tr,needs_review
+The name is too long.,The name is too long.,press_tr,needs_review
+Enter a valid email address.,Enter a valid email address.,press_tr,needs_review
+Configure the invitation service.,Configure the invitation service.,press_tr,needs_review
+Configure the invitation service: set {0}.,Configure the invitation service: set {0}.,press_tr,needs_review
+Start a trial site request for your own team.,Start a trial site request for your own team.,press_tr.openapi,needs_review
+The name of a published Product Trial.,The name of a published Product Trial.,press_tr.openapi,needs_review
+The trial site request of the team.,The trial site request of the team.,press_tr.openapi,needs_review
+A human Press session of the team owner or a team admin is required.,A human Press session of the team owner or a team admin is required.,press_tr.openapi,needs_review
+The trial product does not exist or is not published.,The trial product does not exist or is not published.,press_tr.openapi,needs_review
+The email address of the session is a disposable address.,The email address of the session is a disposable address.,press_tr.openapi,needs_review
+Preview an invitation to your own team and e-mail the invited address.,Preview an invitation to your own team and e-mail the invited address.,press_tr.openapi,needs_review
+"Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds. After a valid preview, Press queues one e-mail to the invited address only (CC-48). The e-mail carries the company name and a temporary platform_panel_url link with a random token. The token expires after 259200 seconds. Sending the e-mail opens no membership. A refused request queues no e-mail.","Press asks Identity Sync for an invitation preview of the organisation of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds. After a valid preview, Press queues one e-mail to the invited address only (CC-48). The e-mail carries the company name and a temporary platform_panel_url link with a random token. The token expires after 259200 seconds. Sending the e-mail opens no membership. A refused request queues no e-mail.",press_tr.openapi,needs_review
+The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,press_tr.openapi,needs_review
+The email address is invalid or disposable.,The email address is invalid or disposable.,press_tr.openapi,needs_review
+"The invitation service, the https platform_panel_url or the Keycloak organization of the team is not configured. Press sends no e-mail.","The invitation service, the https platform_panel_url or the Keycloak organisation of the team is not configured. Press sends no e-mail.",press_tr.openapi,needs_review
+Operator access is denied.,Operator access is denied.,press_tr,needs_review
+Financial changes require a billing operator.,Financial changes require a billing operator.,press_tr,needs_review
+Send the title of a role of this team.,Send the title of a role of this team.,press_tr,needs_review
+Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.,Title of a Press Role of the organisation's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.,press_tr.openapi,needs_review
+The role is not a role of the organization's team. Press adds no user or member.,The role is not a role of the organisation's team. Press adds no user or member.,press_tr.openapi,needs_review
+"Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.","Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",PTR Recovery Review,needs_review
+Removal Attempted At,Removal Attempted At,PTR Recovery Review,needs_review
+Time of the last attempt to remove the old keys.,Time of the last attempt to remove the old keys.,PTR Recovery Review,needs_review
+Removal Error,Removal Error,PTR Recovery Review,needs_review
+"Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.","Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.",PTR Recovery Review,needs_review
+Completed At,Completed At,PTR Recovery Review,needs_review
+Time when the old keys were removed and the sessions ended.,Time when the old keys were removed and the sessions ended.,PTR Recovery Review,needs_review
+Remove Old Keys,Remove Old Keys,PTR Recovery Review,needs_review
+Remove every passkey and security key that was set up before the approval? The user's sessions end too.,Remove every passkey and security key that was set up before the approval? The user's sessions end too.,PTR Recovery Review,needs_review
+Choose a recovery review.,Choose a recovery review.,press_tr,needs_review
+You cannot remove keys for this recovery review.,You cannot remove keys for this recovery review.,press_tr,needs_review
+The account owner cannot remove keys for their own recovery request.,The account owner cannot remove keys for their own recovery request.,press_tr,needs_review
+Keys are removed only after a recovery review is approved.,Keys are removed only after a recovery review is approved.,press_tr,needs_review
+The approval time is missing.,The approval time is missing.,press_tr,needs_review
+The identity link is missing.,The identity link is missing.,press_tr,needs_review
+Remove the old keys after an approved recovery.,Remove the old keys after an approved recovery.,press_tr.openapi,needs_review
+"A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.","A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.",press_tr.openapi,needs_review
+Name of the approved recovery review record.,Name of the approved recovery review record.,press_tr.openapi,needs_review
+The state after the call. A failed call also returns the short error code.,The state after the call. A failed call also returns the short error code.,press_tr.openapi,needs_review
+"The caller has no write permission, owns the account, uses a token or the review is not approved.","The caller has no write permission, owns the account, uses a token or the review is not approved.",press_tr.openapi,needs_review
+Turkish lira rate could not be updated,Turkish lira rate could not be updated,press_tr,needs_review
+TCMB and ECB did not answer. The last known rate stays in use.,TCMB and ECB did not answer. The last known rate stays in use.,press_tr,needs_review
+Turkish lira rate deviation,Turkish lira rate deviation,press_tr,needs_review
+A source gave a rate that moved more than 15 percent. The rate was not recorded.,A source gave a rate that moved more than 15 percent. The rate was not recorded.,press_tr,needs_review
+The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.,The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.,press_tr,needs_review
+Turkish lira rate recorded without the deviation check,Turkish lira rate recorded without the deviation check,press_tr,needs_review
+The newest rate record is older than {0} days. The new rate moved more than 15 percent. The new rate was recorded.,The newest rate record is older than {0} days. The new rate moved more than 15 percent. The new rate was recorded.,press_tr,needs_review
+No Turkish lira rate is recorded yet.,No Turkish lira rate is recorded yet.,press_tr,needs_review
+The Turkish lira rate is older than 3 days. Rate date: {0}.,The Turkish lira rate is older than 3 days. Rate date: {0}.,press_tr,needs_review
+Daily US dollar to Turkish lira rate.,Daily US dollar to Turkish lira rate.,PTR Exchange Rate,needs_review
+Rate Date,Rate Date,PTR Exchange Rate,needs_review
+Date the source published the rate.,Date the source published the rate.,PTR Exchange Rate,needs_review
+Source,Source,PTR Exchange Rate,needs_review
+TCMB is the main source. ECB is used when TCMB fails.,TCMB is the main source. ECB is used when TCMB fails.,PTR Exchange Rate,needs_review
+Rate,Rate,PTR Exchange Rate,needs_review
+Turkish lira for one US dollar.,Turkish lira for one US dollar.,PTR Exchange Rate,needs_review
+"Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.","Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.",PTR Trial Signup,needs_review
+Email Digest,Email Digest,PTR Trial Signup,needs_review
+Keyed digest of the email address. Only the site key turns an address into this value.,Keyed digest of the email address. Only the site key turns an address into this value.,PTR Trial Signup,needs_review
+Product,Product,PTR Trial Signup,needs_review
+Trial product the person chose on the trial page.,Trial product the person chose on the trial page.,PTR Trial Signup,needs_review
+Status,Status,PTR Trial Signup,needs_review
+Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.,Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.,PTR Trial Signup,needs_review
+Link Status,Link Status,PTR Trial Signup,needs_review
+Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.,Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.,PTR Trial Signup,needs_review
+Expires At,Expires At,PTR Trial Signup,needs_review
+After this time the request no longer leads the person to the trial start page.,After this time the request no longer leads the person to the trial start page.,PTR Trial Signup,needs_review
+Trial sign-up is not open yet.,Trial sign-up is not open yet.,press_tr,needs_review
+Email and product must be text.,Email and product must be text.,press_tr,needs_review
+Configure a stable site key for trial requests.,Configure a stable site key for trial requests.,press_tr,needs_review
+Ask for a trial without a session.,Ask for a trial without a session.,press_tr.openapi,needs_review
+Email address of the new person.,Email address of the new person.,press_tr.openapi,needs_review
+The request carries a field that is not in the schema.,The request carries a field that is not in the schema.,press_tr.openapi,needs_review
+The IP address sent more than 5 requests in one hour.,The IP address sent more than 5 requests in one hour.,press_tr.openapi,needs_review
+Email address,Email address,press_tr,needs_review
+Product,Product,press_tr,needs_review
+Send the link,Send the link,press_tr,needs_review
+Sign in,Sign in,press_tr,needs_review
+Sign in to start your trial,Sign in to start your trial,press_tr,needs_review
+Sign in with your email address and your new password.,Sign in with your email address and your new password.,press_tr,needs_review
+Start a free trial,Start a free trial,press_tr,needs_review
+Start the trial,Start the trial,press_tr,needs_review
+Start your trial,Start your trial,press_tr,needs_review
+The request could not be sent. Try again.,The request could not be sent. Try again.,press_tr,needs_review
+The sign-in could not start. Try again.,The sign-in could not start. Try again.,press_tr,needs_review
+The trial could not start. Try again.,The trial could not start. Try again.,press_tr,needs_review
+Too many requests. Try again in one hour.,Too many requests. Try again in one hour.,press_tr,needs_review
+We sent a link to your email address.,We sent a link to your email address.,press_tr,needs_review
+Write your email address and choose a product. We send you a link to set your password.,Write your email address and choose a product. We send you a link to set your password.,press_tr,needs_review
+You have no open trial request.,You have no open trial request.,press_tr,needs_review
+Your email address is verified.,Your email address is verified.,press_tr,needs_review
+Your trial product:,Your trial product:,press_tr,needs_review
+Your trial is being prepared.,Your trial is being prepared.,press_tr,needs_review
+Ask for a new trial,Ask for a new trial,press_tr,needs_review
+You cannot change the invoice exchange rate.,You cannot change the invoice exchange rate.,press_tr,needs_review
+Invoice has no Turkish lira rate,Invoice has no Turkish lira rate,press_tr,needs_review
+Invoice e-mail was not sent,Invoice e-mail was not sent,press_tr,needs_review
+Turkish Lira Rate,Turkish Lira Rate,press_tr,needs_review
+US dollar selling rate on the invoice day.,US dollar selling rate on the invoice day.,press_tr,needs_review
+Turkish Lira Rate Date,Turkish Lira Rate Date,press_tr,needs_review
+Turkish Lira Rate Source,Turkish Lira Rate Source,press_tr,needs_review
+Total in Turkish Lira,Total in Turkish Lira,press_tr,needs_review
+The {0} plan has missing limits: {1}.,The {0} plan has missing limits: {1}.,press_tr,needs_review
+Contact us to open an Enterprise plan.,Contact us to open an Enterprise plan.,press_tr,needs_review
+Too many requests. Try again later.,Too many requests. Try again later.,press_tr,needs_review
+The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.,The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.,press_tr.openapi,needs_review
+Card payment is not available. Try again.,Card payment is not available. Try again.,press_tr,needs_review
+Card payment is not set up.,Card payment is not set up.,press_tr,needs_review
+The payment form is opening. Try again in a moment.,The payment form is opening. Try again in a moment.,press_tr,needs_review
+Payment received,Payment received,press_tr,needs_review
+Your plan is active,Your plan is active,press_tr,needs_review
+The plan could not be opened. Try again in a moment.,The plan could not be opened. Try again in a moment.,press_tr,needs_review
+Something went wrong. Reload the page.,Something went wrong. Reload the page.,press_tr,needs_review
+The notification does not match a payment.,The notification does not match a payment.,press_tr,needs_review
+The notification is not valid.,The notification is not valid.,press_tr,needs_review
+The payment amount is not valid.,The payment amount is not valid.,press_tr,needs_review
+The payment answer does not match this payment.,The payment answer does not match this payment.,press_tr,needs_review
+This action was sent with different details. Reload the page and try again.,This action was sent with different details. Reload the page and try again.,press_tr,needs_review
+We received your payment of {0} TRY. The credit is in your account.,We received your payment of {0} TRY. The credit is in your account.,press_tr,needs_review
+One card payment through iyzico. The name is the iyzico conversationId.,One card payment through iyzico. The name is the iyzico conversationId.,PTR Iyzico Payment Record,needs_review
+Team,Team,PTR Iyzico Payment Record,needs_review
+Team that pays.,Team that pays.,PTR Iyzico Payment Record,needs_review
+Idempotency Key,Idempotency Key,PTR Iyzico Payment Record,needs_review
+Idempotency-Key of the checkout request. Unique together with the team.,Idempotency-Key of the checkout request. Unique together with the team.,PTR Iyzico Payment Record,needs_review
+Amount,Amount,PTR Iyzico Payment Record,needs_review
+Amount requested at checkout.,Amount requested at checkout.,PTR Iyzico Payment Record,needs_review
+Currency,Currency,PTR Iyzico Payment Record,needs_review
+Currency of the payment. Only TRY is used.,Currency of the payment. Only TRY is used.,PTR Iyzico Payment Record,needs_review
+Status,Status,PTR Iyzico Payment Record,needs_review
+"Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.","Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.",PTR Iyzico Payment Record,needs_review
+Token,Token,PTR Iyzico Payment Record,needs_review
+Checkout form token from iyzico. One payment record has one token.,Checkout form token from iyzico. One payment record has one token.,PTR Iyzico Payment Record,needs_review
+Payment Page URL,Payment Page URL,PTR Iyzico Payment Record,needs_review
+Form Claim,Form Claim,PTR Iyzico Payment Record,needs_review
+Random value of the one request that may ask iyzico for the checkout form now.,Random value of the one request that may ask iyzico for the checkout form now.,PTR Iyzico Payment Record,needs_review
+Form Claim Until,Form Claim Until,PTR Iyzico Payment Record,needs_review
+The form claim ends at this time. A request that died does not block the form longer.,The form claim ends at this time. A request that died does not block the form longer.,PTR Iyzico Payment Record,needs_review
+iyzico payment page of this checkout form.,iyzico payment page of this checkout form.,PTR Iyzico Payment Record,needs_review
+Payment ID,Payment ID,PTR Iyzico Payment Record,needs_review
+iyzico payment identifier after a successful payment.,iyzico payment identifier after a successful payment.,PTR Iyzico Payment Record,needs_review
+Transaction Amount,Transaction Amount,PTR Iyzico Payment Record,needs_review
+"SA-11: amount of the charge, written once.","SA-11: amount of the charge, written once.",PTR Iyzico Payment Record,needs_review
+Transaction Fee,Transaction Fee,PTR Iyzico Payment Record,needs_review
+"SA-11: iyzico commission of the charge, written once.","SA-11: iyzico commission of the charge, written once.",PTR Iyzico Payment Record,needs_review
+Transaction Net,Transaction Net,PTR Iyzico Payment Record,needs_review
+"SA-11: amount after the iyzico commission, written once.","SA-11: amount after the iyzico commission, written once.",PTR Iyzico Payment Record,needs_review
+Exchange Rate,Exchange Rate,PTR Iyzico Payment Record,needs_review
+"SA-11: rate to TRY, written once. It is 1 for TRY.","SA-11: rate to TRY, written once. It is 1 for TRY.",PTR Iyzico Payment Record,needs_review
+Amount Paid,Amount Paid,PTR Iyzico Payment Record,needs_review
+"SA-11: amount iyzico reports as paid, written once.","SA-11: amount iyzico reports as paid, written once.",PTR Iyzico Payment Record,needs_review
+One signed iyzico notification. A repeated notification finds this record.,One signed iyzico notification. A repeated notification finds this record.,PTR Iyzico Webhook Log,needs_review
+iyzi Reference Code,iyzi Reference Code,PTR Iyzico Webhook Log,needs_review
+Identifier of the notification. The same notification comes with the same code.,Identifier of the notification. The same notification comes with the same code.,PTR Iyzico Webhook Log,needs_review
+Event Type,Event Type,PTR Iyzico Webhook Log,needs_review
+iyziEventType of the notification.,iyziEventType of the notification.,PTR Iyzico Webhook Log,needs_review
+Token,Token,PTR Iyzico Webhook Log,needs_review
+Checkout form token in the notification.,Checkout form token in the notification.,PTR Iyzico Webhook Log,needs_review
+Conversation ID,Conversation ID,PTR Iyzico Webhook Log,needs_review
+paymentConversationId in the notification. It is the payment record name.,paymentConversationId in the notification. It is the payment record name.,PTR Iyzico Webhook Log,needs_review
+Status,Status,PTR Iyzico Webhook Log,needs_review
+Status in the notification. The charge never trusts it alone.,Status in the notification. The charge never trusts it alone.,PTR Iyzico Webhook Log,needs_review
+Processed,Processed,PTR Iyzico Webhook Log,needs_review
+Set in the same transaction as the payment transition. A processed notification is not run again.,Set in the same transaction as the payment transition. A processed notification is not run again.,PTR Iyzico Webhook Log,needs_review
+Receive one signed iyzico payment notification.,Receive one signed iyzico payment notification.,press_tr.openapi,needs_review
+iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.,iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.,press_tr.openapi,needs_review
+"Notification processed, including a repeated notification.","Notification processed, including a repeated notification.",press_tr.openapi,needs_review
+The signature or the body is not valid.,The signature or the body is not valid.,press_tr.openapi,needs_review
+The notification does not match a payment.,The notification does not match a payment.,press_tr.openapi,needs_review
+Notification request limit reached.,Notification request limit reached.,press_tr.openapi,needs_review
+"Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.","Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",press_tr.openapi,needs_review
+Your invoice is ready,Your invoice is ready,press_tr.email,needs_review
+We could not take your payment,We could not take your payment,press_tr.email,needs_review
+Your sites have been stopped,Your sites have been stopped,press_tr.email,needs_review
+Your site will be archived,Your site will be archived,press_tr.email,needs_review
+Your trial has ended,Your trial has ended,press_tr.email,needs_review
+Update your card details,Update your card details,press_tr.email,needs_review
+You have been invited to a team,You have been invited to a team,press_tr.email,needs_review
+You get this e-mail because you have a corecore account.,You get this e-mail because you have a corecore account.,press_tr.email,needs_review
+Invoice number,Invoice number,press_tr.email,needs_review
+Amount,Amount,press_tr.email,needs_review
+Open billing,Open billing,press_tr.email,needs_review
+Card ending in,Card ending in,press_tr.email,needs_review
+These sites may be stopped if the payment is not made:,These sites may be stopped if the payment is not made:,press_tr.email,needs_review
+Pay now,Pay now,press_tr.email,needs_review
+Update payment details,Update payment details,press_tr.email,needs_review
+We stopped these sites because a payment is overdue:,We stopped these sites because a payment is overdue:,press_tr.email,needs_review
+Pay the open invoice to start the sites again.,Pay the open invoice to start the sites again.,press_tr.email,needs_review
+Site,Site,press_tr.email,needs_review
+Days left before archiving,Days left before archiving,press_tr.email,needs_review
+Start the site again before this date to keep it.,Start the site again before this date to keep it.,press_tr.email,needs_review
+We could not charge your card.,We could not charge your card.,press_tr.email,needs_review
+Invited by,Invited by,press_tr.email,needs_review
+Accept the invitation,Accept the invitation,press_tr.email,needs_review
+Turkey already has a different localization app.,Turkey already has a different localization app.,press_tr,needs_review
+Apply the managed panel settings.,Apply the managed panel settings.,press_tr.openapi,needs_review
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,press_tr.openapi,needs_review
+Whether any managed settings changed.,Whether any managed settings changed.,press_tr.openapi,needs_review
+The caller does not have permission to apply panel settings.,The caller does not have permission to apply panel settings.,press_tr.openapi,needs_review
+Press MCP is not enabled.,Press MCP is not enabled.,press_tr,needs_review
+Only the MCP service account may use this server.,Only the MCP service account may use this server.,press_tr,needs_review
+The MCP service account is disabled.,The MCP service account is disabled.,press_tr,needs_review
+The MCP service account must be a System User.,The MCP service account must be a System User.,press_tr,needs_review
+The MCP service account needs the System Manager role.,The MCP service account needs the System Manager role.,press_tr,needs_review
+This network may not use the MCP server.,This network may not use the MCP server.,press_tr,needs_review
+The MCP service account may not see this team.,The MCP service account may not see this team.,press_tr,needs_review
+Enter a valid record name.,Enter a valid record name.,press_tr,needs_review
+{0} {1} was not found.,{0} {1} was not found.,press_tr,needs_review
+The plan does not belong to this app.,The plan does not belong to this app.,press_tr,needs_review
+The subscription is not for a Marketplace app.,The subscription is not for a Marketplace app.,press_tr,needs_review
+The plan is disabled.,The plan is disabled.,press_tr,needs_review
+The app is not published.,The app is not published.,press_tr,needs_review
+The subscription is disabled.,The subscription is disabled.,press_tr,needs_review
+MCP call history rows cannot be edited.,MCP call history rows cannot be edited.,press_tr,needs_review
+MCP call history rows cannot be deleted.,MCP call history rows cannot be deleted.,press_tr,needs_review
+History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,PTR MCP Call,needs_review
+Tool,Tool,PTR MCP Call,needs_review
+Name of the MCP tool. A refused request is written as handler.,Name of the MCP tool. A refused request is written as handler.,PTR MCP Call,needs_review
+Status,Status,PTR MCP Call,needs_review
+Preview: nothing changed. Done: the tool ran. Failed: the tool raised an error. Refused: the request was not allowed.,Preview: nothing changed. Done: the tool ran. Failed: the tool raised an error. Refused: the request was not allowed.,PTR MCP Call,needs_review
+User,User,PTR MCP Call,needs_review
+Account that sent the request. Empty when a customer account was refused.,Account that sent the request. Empty when a customer account was refused.,PTR MCP Call,needs_review
+Request IP,Request IP,PTR MCP Call,needs_review
+Address the request came from. Empty when a customer account was refused.,Address the request came from. Empty when a customer account was refused.,PTR MCP Call,needs_review
+Arguments,Arguments,PTR MCP Call,needs_review
+"Tool arguments as JSON, cut at 2000 characters.","Tool arguments as JSON, cut at 2000 characters.",PTR MCP Call,needs_review
+Error,Error,PTR MCP Call,needs_review
+Error or refusal reason. Empty when the call succeeded.,Error or refusal reason. Empty when the call succeeded.,PTR MCP Call,needs_review
+Commercial MCP server of press_tr.,Commercial MCP server of press_tr.,press_tr.openapi,needs_review
+"Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.","Streamable HTTP MCP server with eleven tools for apps, plans, invoices and agent jobs. Only the configured service account may call it, and only from an allowed network. A tool that changes a site or billing returns only a preview unless confirm is true. Every call and every refused request is written to the PTR MCP Call history.",press_tr.openapi,needs_review
+A JSON-RPC 2.0 MCP request.,A JSON-RPC 2.0 MCP request.,press_tr.openapi,needs_review
+The JSON-RPC result of the MCP request.,The JSON-RPC result of the MCP request.,press_tr.openapi,needs_review
+"Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP is off, the caller is not the service account, or the network is not allowed.",press_tr.openapi,needs_review
+Guest access is denied.,Guest access is denied.,press_tr.openapi,needs_review
+"The API key and secret of the separate MCP service account, sent as a Frappe token.","The API key and secret of the separate MCP service account, sent as a Frappe token.",press_tr.openapi,needs_review
+Enter a price with at most two decimal places.,Enter a price with at most two decimal places.,press_tr,needs_review
+Create a new plan to change its price.,Create a new plan to change its price.,press_tr,needs_review
+You cannot change the price start date.,You cannot change the price start date.,press_tr,needs_review
+You can enable the plan when its price starts.,You can enable the plan when its price starts.,press_tr,needs_review
+Set a Turkish lira price for this paid plan.,Set a Turkish lira price for this paid plan.,press_tr,needs_review
+Enter valid plan names.,Enter valid plan names.,press_tr,needs_review
+Enter a valid price start date.,Enter a valid price start date.,press_tr,needs_review
+Choose a start date at least 30 days from today.,Choose a start date at least 30 days from today.,press_tr,needs_review
+Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.,Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.,press_tr,needs_review
+Enter a price that differs from the current price.,Enter a price that differs from the current price.,press_tr,needs_review
+Site plan price change,Site plan price change,press_tr,needs_review
+Site Plan Price Change,Site Plan Price Change,Press Notification,needs_review
+The new plan price is {0} TRY from {1}.,The new plan price is {0} TRY from {1}.,press_tr,needs_review
+Price (TRY),Price (TRY),Site Plan,needs_review
+Price Start Date,Price Start Date,Site Plan,needs_review
+Plan price in Turkish lira.,Plan price in Turkish lira.,Site Plan,needs_review
+First date when the revised price can be enabled.,First date when the revised price can be enabled.,Site Plan,needs_review
+You can assign the plan when its price starts.,You can assign the plan when its price starts.,press_tr,needs_review
+Add an email address for each subscriber team before changing the price.,Add an email address for each subscriber team before changing the price.,press_tr,needs_review
+Previous Plan,Previous Plan,Site Plan,needs_review
+You cannot change the previous plan.,You cannot change the previous plan.,press_tr,needs_review
+Site plans only support Turkish lira. The team has no currency.,Site plans only support Turkish lira. The team has no currency.,press_tr,needs_review
+Site plans only support Turkish lira. The team currency is {0}.,Site plans only support Turkish lira. The team currency is {0}.,press_tr,needs_review
+Copy a Site Plan with a new Turkish lira price.,Copy a Site Plan with a new Turkish lira price.,press_tr.openapi,needs_review
+Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.,Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.,press_tr.openapi,needs_review
+The new Site Plan name.,The new Site Plan name.,press_tr.openapi,needs_review
+The caller cannot create a price revision.,The caller cannot create a price revision.,press_tr.openapi,needs_review
+"Invalid plan name, price, or effective date, or a subscriber team has no email address.","Invalid plan name, price, or effective date, or a subscriber team has no email address.",press_tr.openapi,needs_review
+Same response as the GET operation. Press clients may call the original address by POST.,Same response as the GET operation. Press clients may call the original address by POST.,press_tr.openapi,needs_review
+The caller is not signed in to Press.,The caller is not signed in to Press.,press_tr.openapi,needs_review
+The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,press_tr,needs_review
+You cannot open this page,You cannot open this page,press_tr,needs_review
+You do not have permission to see this page. Sign in with the right account and try again.,You do not have permission to see this page. Sign in with the right account and try again.,press_tr,needs_review
+Page not found,Page not found,press_tr,needs_review
+This address has no page. Check the address and try again.,This address has no page. Check the address and try again.,press_tr,needs_review
+Something went wrong,Something went wrong,press_tr,needs_review
+The page could not be shown. Try again later.,The page could not be shown. Try again later.,press_tr,needs_review
+Message,Message,press_tr,needs_review
+This invitation link cannot be used.,This invitation link cannot be used.,press_tr,needs_review
+"A single-use invitation link to one team for one email address (CC-08). It keeps the SHA-256 digest of the link key, never the key.","A single-use invitation link to one team for one email address (CC-08). It keeps the SHA-256 digest of the link key, never the key.",PTR Team Invitation,needs_review
+Team,Team,PTR Team Invitation,needs_review
+Team that the invited person joins.,Team that the invited person joins.,PTR Team Invitation,needs_review
+Email,Email,PTR Team Invitation,needs_review
+Invited email address in lower case. Only a signed-in user with this verified address can use the link.,Invited email address in lower case. Only a signed-in user with this verified address can use the link.,PTR Team Invitation,needs_review
+Key Digest,Key Digest,PTR Team Invitation,needs_review
+SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.,SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.,PTR Team Invitation,needs_review
+Status,Status,PTR Team Invitation,needs_review
+Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.,Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.,PTR Team Invitation,needs_review
+Cancelled By,Cancelled By,PTR Team Invitation,needs_review
+Team owner or team admin who cancelled this invitation.,Team owner or team admin who cancelled this invitation.,PTR Team Invitation,needs_review
+Cancelled At,Cancelled At,PTR Team Invitation,needs_review
+Time when the invitation was cancelled.,Time when the invitation was cancelled.,PTR Team Invitation,needs_review
+This invitation cannot be cancelled.,This invitation cannot be cancelled.,press_tr,needs_review
+Show the invitations of your own team.,Show the invitations of your own team.,press_tr.openapi,needs_review
+"The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.","The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.",press_tr.openapi,needs_review
+"The invitations of the session team, newest first.","The invitations of the session team, newest first.",press_tr.openapi,needs_review
+The user reached the invitation list limit.,The user reached the invitation list limit.,press_tr.openapi,needs_review
+Cancel a pending invitation of your own team.,Cancel a pending invitation of your own team.,press_tr.openapi,needs_review
+"The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.","The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.",press_tr.openapi,needs_review
+The invitation is cancelled. Its link no longer opens a membership.,The invitation is cancelled. Its link no longer opens a membership.,press_tr.openapi,needs_review
+"The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.","The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.",press_tr.openapi,needs_review
+The user reached the invitation limit. Press cancelled nothing.,The user reached the invitation limit. Press cancelled nothing.,press_tr.openapi,needs_review
+Used By,Used By,PTR Team Invitation,needs_review
+User who joined the team with this invitation.,User who joined the team with this invitation.,PTR Team Invitation,needs_review
+Used At,Used At,PTR Team Invitation,needs_review
+Time when the invited person joined the team.,Time when the invited person joined the team.,PTR Team Invitation,needs_review
+Make a single-use invitation link to your own team.,Make a single-use invitation link to your own team.,press_tr.openapi,needs_review
+"The team owner or a team admin invites one email address (CC-08). Press stores the team, the address and the SHA-256 digest of the link key. The answer shows the key once. Press cannot show it again. A disposable email address is rejected. One user may make 20 invitations in 3600 seconds.","The team owner or a team admin invites one email address (CC-08). Press stores the team, the address and the SHA-256 digest of the link key. The answer shows the key once. Press cannot show it again. A disposable email address is rejected. One user may make 20 invitations in 3600 seconds.",press_tr.openapi,needs_review
+"The key of the invitation link. Only the invited address can use it, and only once.","The key of the invitation link. Only the invited address can use it, and only once.",press_tr.openapi,needs_review
+The user reached the invitation limit. Press made no invitation.,The user reached the invitation limit. Press made no invitation.,press_tr.openapi,needs_review
+Join a team with a single-use invitation link.,Join a team with a single-use invitation link.,press_tr.openapi,needs_review
+"The signed-in person opens the invitation link (CC-08). Press checks that the invitation is unused and that the verified email of the session user is the invited address. Press adds the person to the invited team and marks the invitation as used in the same transaction. A wrong address, an unknown key or a second use adds no member and gets the same 403 answer. One user may try 20 keys in 3600 seconds.","The signed-in person opens the invitation link (CC-08). Press checks that the invitation is unused and that the verified email of the session user is the invited address. Press adds the person to the invited team and marks the invitation as used in the same transaction. A wrong address, an unknown key or a second use adds no member and gets the same 403 answer. One user may try 20 keys in 3600 seconds.",press_tr.openapi,needs_review
+The person is a member of the invited team. The invitation is used.,The person is a member of the invited team. The invitation is used.,press_tr.openapi,needs_review
+"The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.","The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.",press_tr.openapi,needs_review
+The user reached the invitation key limit. Press added no member.,The user reached the invitation key limit. Press added no member.,press_tr.openapi,needs_review
+Open one company site for one setup request of your team.,Open one company site for one setup request of your team.,press_tr.openapi,needs_review
+The site of this request number. replayed is true when an earlier request opened the site.,The site of this request number. replayed is true when an earlier request opened the site.,press_tr.openapi,needs_review
+The Idempotency-Key header is missing or is not a lowercase UUID 4.,The Idempotency-Key header is missing or is not a lowercase UUID 4.,press_tr.openapi,needs_review
+The first request with this number still runs. Ask again with the same number after 2 seconds.,The first request with this number still runs. Ask again with the same number after 2 seconds.,press_tr.openapi,needs_review
+The company name is empty or longer than 140 characters.,The company name is empty or longer than 140 characters.,press_tr.openapi,needs_review
+The same request number came with another company name. Press opened no site.,The same request number came with another company name. Press opened no site.,press_tr.openapi,needs_review
+The company site setup is not configured.,The company site setup is not configured.,press_tr.openapi,needs_review
+Show the setup steps of one setup request of your team.,Show the setup steps of one setup request of your team.,press_tr.openapi,needs_review
+"CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.","CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.",press_tr.openapi,needs_review
+"The steps of this request. step is the number of current_step, from 1 to step_count.","The steps of this request. step is the number of current_step, from 1 to step_count.",press_tr.openapi,needs_review
+Only when status is Done.,Only when status is Done.,press_tr.openapi,needs_review
+A human Press session of the team owner or a team admin is required. Other query fields are refused too.,A human Press session of the team owner or a team admin is required. Other query fields are refused too.,press_tr.openapi,needs_review
+The team has no setup request with this number. A number of another team gets the same answer.,The team has no setup request with this number. A number of another team gets the same answer.,press_tr.openapi,needs_review
+Processing,Processing,press_tr,needs_review
+Company site setup is not configured.,Company site setup is not configured.,press_tr,needs_review
+Enter the company name.,Enter the company name.,press_tr,needs_review
+One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.,One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.,PTR Site Setup Request,needs_review
+Team,Team,PTR Site Setup Request,needs_review
+Team that sent the setup request. The request number is valid only together with this team.,Team that sent the setup request. The request number is valid only together with this team.,PTR Site Setup Request,needs_review
+Request ID,Request ID,PTR Site Setup Request,needs_review
+Request number from the Idempotency-Key header. A lowercase UUID 4.,Request number from the Idempotency-Key header. A lowercase UUID 4.,PTR Site Setup Request,needs_review
+Company Name,Company Name,PTR Site Setup Request,needs_review
+Company name of the first request. The same number with another name is refused.,Company name of the first request. The same number with another name is refused.,PTR Site Setup Request,needs_review
+Status,Status,PTR Site Setup Request,needs_review
+Last Step,Last Step,PTR Site Setup Request,needs_review
+Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,PTR Site Setup Request,needs_review
+Attempt ID,Attempt ID,PTR Site Setup Request,needs_review
+Token of the request that holds the setup now. Only this request may finish it.,Token of the request that holds the setup now. Only this request may finish it.,PTR Site Setup Request,needs_review
+Lock Expires At,Lock Expires At,PTR Site Setup Request,needs_review
+After this time another request may take over a setup that stopped midway.,After this time another request may take over a setup that stopped midway.,PTR Site Setup Request,needs_review
+Site,Site,PTR Site Setup Request,needs_review
+Another request is opening this site. Try again.,Another request is opening this site. Try again.,press_tr,needs_review
+Only the owner of this site's company can become its first admin.,Only the owner of this site's company can become its first admin.,press_tr,needs_review
+You do not have permission to write panel settings.,You do not have permission to write panel settings.,press_tr,needs_review
+Row {0}: Hour must be between 0 and 23,Row {0}: Hour must be between 0 and 23,press_tr,needs_review
+Row {0}: Select at least one day for {1},Row {0}: Select at least one day for {1},press_tr,needs_review
+Row {0}: {1} already has a schedule at hour {2},Row {0}: {1} already has a schedule at hour {2},press_tr,needs_review
+The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.,The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.,press_tr,needs_review
+This backup cannot be opened with the key of this site. Choose the site that made the backup.,This backup cannot be opened with the key of this site. Choose the site that made the backup.,press_tr,needs_review
+Request Saved,Request Saved,press_tr,needs_review
+Site Ordered,Site Ordered,press_tr,needs_review
+Setup Finished,Setup Finished,press_tr,needs_review
+Settings Queued,Settings Queued,press_tr,needs_review
+The site settings could not be written. Contact support.,The site settings could not be written. Contact support.,press_tr,needs_review
+This setup request was not found.,This setup request was not found.,press_tr,needs_review
+We received your payment of {0} TRY. Your plan is active for one month.,We received your payment of {0} TRY. Your plan is active for one month.,press_tr,needs_review
+This plan cannot be paid online.,This plan cannot be paid online.,press_tr,needs_review
+Plan,Plan,PTR Iyzico Payment Record,needs_review
+Plan this payment buys. Empty for a credit payment.,Plan this payment buys. Empty for a credit payment.,PTR Iyzico Payment Record,needs_review
+One paid plan period of a team. One payment gives one period.,One paid plan period of a team. One payment gives one period.,PTR Subscription Period,needs_review
+Team,Team,PTR Subscription Period,needs_review
+Team whose plan is active in this period.,Team whose plan is active in this period.,PTR Subscription Period,needs_review
+Plan,Plan,PTR Subscription Period,needs_review
+Plan that is active in this period.,Plan that is active in this period.,PTR Subscription Period,needs_review
+Payment Record,Payment Record,PTR Subscription Period,needs_review
+Payment that bought this period. One payment gives one period.,Payment that bought this period. One payment gives one period.,PTR Subscription Period,needs_review
+Payment ID,Payment ID,PTR Subscription Period,needs_review
+iyzico transaction identifier of the payment. It is unique.,iyzico transaction identifier of the payment. It is unique.,PTR Subscription Period,needs_review
+Period Start,Period Start,PTR Subscription Period,needs_review
+First day of the period.,First day of the period.,PTR Subscription Period,needs_review
+Period End,Period End,PTR Subscription Period,needs_review
+Last day of the period.,Last day of the period.,PTR Subscription Period,needs_review
+This share link is no longer valid.,This share link is no longer valid.,press_tr,needs_review
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.","The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step. Press only queues the settings job (CC-P189). The answer status stays Processing until the site is Active and the settings job succeeded. Then the status becomes Done. A failed settings job makes the status Failed.",press_tr.openapi,needs_review
+Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).,Processing while the setup runs. Done after the site is Active and its settings job succeeded. Failed when the settings job failed (CC-P189).,PTR Site Setup Request,needs_review
+"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).",PTR Site Setup Request,needs_review
+Last Paid Day,Last Paid Day,Subscription,needs_review
+Stop an app subscription after the last day of the current invoice.,Stop an app subscription after the last day of the current invoice.,press_tr.openapi,needs_review
+The team owner or administrator can stop renewal. Repeated requests keep the same end date.,The team owner or administrator can stop renewal. Repeated requests keep the same end date.,press_tr.openapi,needs_review
+The team keeps paid access through the returned date in Türkiye.,The team keeps paid access through the returned date in Türkiye.,press_tr.openapi,needs_review
+The caller cannot manage this subscription or there is no active billing period.,The caller cannot manage this subscription or there is no active billing period.,press_tr.openapi,needs_review
+Read the app plan over the private tenant connection.,Read the app plan over the private tenant connection.,press_tr.openapi,needs_review
+Press checks the app subscription key before returning the paid access deadline.,Press checks the app subscription key before returning the paid access deadline.,press_tr.openapi,needs_review
+"Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.","Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.",press_tr.openapi,needs_review
+Press did not accept the subscription key.,Press did not accept the subscription key.,press_tr.openapi,needs_review
+Team,Team,PTR Retention Record,needs_review
+Company that owns this record. The cleanup of one company never touches another company's records.,Company that owns this record. The cleanup of one company never touches another company's records.,PTR Retention Record,needs_review
+Deletion Status,Deletion Status,PTR Retention Record,needs_review
+Pending until the company approves the deletion. Approved after the company approved it.,Pending until the company approves the deletion. Approved after the company approved it.,PTR Retention Record,needs_review
+Approved By,Approved By,PTR Retention Record,needs_review
+Person who approved the deletion for the company.,Person who approved the deletion for the company.,PTR Retention Record,needs_review
+Approved At,Approved At,PTR Retention Record,needs_review
+Time of the company approval.,Time of the company approval.,PTR Retention Record,needs_review
+Retain Until,Retain Until,PTR Retention Record,needs_review
+End of the retention period. The cleanup keeps the record until this time.,End of the retention period. The cleanup keeps the record until this time.,PTR Retention Record,needs_review
+Choose the company whose records you want to clean.,Choose the company whose records you want to clean.,press_tr,needs_review
+Remove a company's approved records whose retention period ended.,Remove a company's approved records whose retention period ended.,press_tr.openapi,needs_review
+Name of the company (Press Team) to clean.,Name of the company (Press Team) to clean.,press_tr.openapi,needs_review
+The company and the names of the removed records.,The company and the names of the removed records.,press_tr.openapi,needs_review
+The caller cannot run System Manager maintenance or has no write permission on the company.,The caller cannot run System Manager maintenance or has no write permission on the company.,press_tr.openapi,needs_review
+The company name is missing.,The company name is missing.,press_tr.openapi,needs_review
+This organization is closed.,This organisation is closed.,press_tr,needs_review
+Records the closure and retention of an organization.,Records the closure and retention of an organisation.,PTR Organization Closure,needs_review
+Deletion Date,Deletion Date,PTR Organization Closure,needs_review
+End of the retention period. Closure does not delete data.,End of the retention period. Closure does not delete data.,PTR Organization Closure,needs_review
+Pending Backups,Pending Backups,PTR Organization Closure,needs_review
+Sites awaiting offsite backup verification.,Sites awaiting offsite backup verification.,PTR Organization Closure,needs_review
+Organization Closure Retention (Days),Organisation Closure Retention (Days),Press Settings,needs_review
+Set a positive closure retention period.,Set a positive closure retention period.,press_tr,needs_review
+Team,Team,PTR Organization Closure,needs_review
+Press team of the closed organization.,Press team of the closed organisation.,PTR Organization Closure,needs_review
+Organization ID,Organisation ID,PTR Organization Closure,needs_review
+Keycloak organization identifier sent with the closure event.,Keycloak organisation identifier sent with the closure event.,PTR Organization Closure,needs_review
+Closed At,Closed At,PTR Organization Closure,needs_review
+Time of the latest closure of the team.,Time of the latest closure of the team.,PTR Organization Closure,needs_review
+Revoked Sessions,Revoked Sessions,PTR Organization Closure,needs_review
+Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,PTR Organization Closure,needs_review
+Members With Another Open Organization,Members With Another Open Organisation,PTR Organization Closure,needs_review
+Number of members who kept their sessions because they belong to another open organization.,Number of members who kept their sessions because they belong to another open organisation.,PTR Organization Closure,needs_review
+Stop access for a closed Keycloak organization.,Stop access for a closed Keycloak organisation.,press_tr.openapi,needs_review
+Keycloak organization identifier of the closed organization.,Keycloak organisation identifier of the closed organisation.,press_tr.openapi,needs_review
+"The organization is closed, including on retry. The team is null and closed is false when no team maps to the organization.","The organisation is closed, including on retry. The team is null and closed is false when no team maps to the organisation.",press_tr.openapi,needs_review
+Press team of the closed organization.,Press team of the closed organisation.,press_tr.openapi,needs_review
+Name of the PTR Organization Closure record.,Name of the PTR Organisation Closure record.,press_tr.openapi,needs_review
+Press sessions revoked by this call.,Press sessions revoked by this call.,press_tr.openapi,needs_review
+Members who keep their session for another open team.,Members who keep their session for another open team.,press_tr.openapi,needs_review
+True when an earlier event already recorded this closure.,True when an earlier event already recorded this closure.,press_tr.openapi,needs_review
+Service identity or organization identifier was rejected.,Service identity or organisation identifier was rejected.,press_tr.openapi,needs_review
+Another request is updating this organization. Retry the same request.,Another request is updating this organisation. Retry the same request.,press_tr.openapi,needs_review
+"One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.","One deletion outcome entry in a company's history (CC-47). Only the operation number, the company, the time and the deleted record count are stored.",PTR Deletion History,needs_review
+Team,Team,PTR Deletion History,needs_review
+Company whose deletion history holds this entry. One company's history never shows another company's operations.,Company whose deletion history holds this entry. One company's history never shows another company's operations.,PTR Deletion History,needs_review
+Operation ID,Operation ID,PTR Deletion History,needs_review
+Identifier of the deletion operation. The same operation number is recorded once for one company.,Identifier of the deletion operation. The same operation number is recorded once for one company.,PTR Deletion History,needs_review
+Deleted At,Deleted At,PTR Deletion History,needs_review
+Time when the deletion operation finished.,Time when the deletion operation finished.,PTR Deletion History,needs_review
+Deleted Count,Deleted Count,PTR Deletion History,needs_review
+Number of deleted records in this operation. Record contents are never stored.,Number of deleted records in this operation. Record contents are never stored.,PTR Deletion History,needs_review
+"Send a valid deletion outcome with operation ID, company, time and count.","Send a valid deletion outcome with operation ID, company, time and count.",press_tr,needs_review
+The deletion outcome does not belong to the requested company.,The deletion outcome does not belong to the requested company.,press_tr,needs_review
+Configure a deletion event source before syncing company history.,Configure a deletion event source before syncing company history.,press_tr,needs_review
+This deletion operation number is already recorded with different details.,This deletion operation number is already recorded with different details.,press_tr,needs_review
+Choose the company whose deletion history you want to access.,Choose the company whose deletion history you want to access.,press_tr,needs_review
+You do not have permission to write company deletion history.,You do not have permission to write company deletion history.,press_tr,needs_review
+You do not have permission to read company deletion history.,You do not have permission to read company deletion history.,press_tr,needs_review
+Record one completed deletion outcome in a company's history.,Record one completed deletion outcome in a company's history.,press_tr.openapi,needs_review
+"A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.","A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.",press_tr.openapi,needs_review
+Name of the company (Press Team) whose deletion history receives the entry.,Name of the company (Press Team) whose deletion history receives the entry.,press_tr.openapi,needs_review
+Raw deletion outcome event from the deletion source. Extra fields are ignored.,Raw deletion outcome event from the deletion source. Extra fields are ignored.,press_tr.openapi,needs_review
+"Sanitized history entry, creation flag and company total deleted count.","Sanitized history entry, creation flag and company total deleted count.",press_tr.openapi,needs_review
+"The caller lacks System Manager role, company write permission or history write permission.","The caller lacks System Manager role, company write permission or history write permission.",press_tr.openapi,needs_review
+The company name or the deletion outcome fields are missing or invalid.,The company name or the deletion outcome fields are missing or invalid.,press_tr.openapi,needs_review
+The operation number is already recorded for this company with different details.,The operation number is already recorded for this company with different details.,press_tr.openapi,needs_review
+Sync completed deletion outcomes of one company from the event source.,Sync completed deletion outcomes of one company from the event source.,press_tr.openapi,needs_review
+A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.,A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.,press_tr.openapi,needs_review
+Recorded company deletion history entries and total deleted record count.,Recorded company deletion history entries and total deleted record count.,press_tr.openapi,needs_review
+The company name or an upstream deletion outcome is invalid.,The company name or an upstream deletion outcome is invalid.,press_tr.openapi,needs_review
+Identity Sync or Keycloak rejected the upstream outcome request.,Identity Sync or Keycloak rejected the upstream outcome request.,press_tr.openapi,needs_review
+The deletion service configuration is missing.,The deletion service configuration is missing.,press_tr.openapi,needs_review
+Read the deletion count history of one company.,Read the deletion count history of one company.,press_tr.openapi,needs_review
+A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.,A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.,press_tr.openapi,needs_review
+Name of the company (Press Team) whose deletion history is requested.,Name of the company (Press Team) whose deletion history is requested.,press_tr.openapi,needs_review
+"The caller lacks System Manager role, company read permission or history read permission.","The caller lacks System Manager role, company read permission or history read permission.",press_tr.openapi,needs_review
+The company name is missing or blank.,The company name is missing or blank.,press_tr.openapi,needs_review
+VAT,VAT,Invoice,needs_review
+VAT Rate,VAT Rate,Invoice,needs_review
+VAT percentage used on this invoice. Zero when no VAT applies.,VAT percentage used on this invoice. Zero when no VAT applies.,Invoice,needs_review
+VAT Percentage,VAT Percentage,Press Settings,needs_review
+VAT percentage for Turkish lira invoices of teams in Türkiye.,VAT percentage for Turkish lira invoices of teams in Türkiye.,Press Settings,needs_review
+Set the VAT percentage in Press Settings.,Set the VAT percentage in Press Settings.,press_tr,needs_review
+Settings Job,Settings Job,PTR Site Setup Request,needs_review
+Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,Agent Job that writes the initial site settings. The request ends when this job ends (CC-P189).,PTR Site Setup Request,needs_review
+Done only after the site is Active and its settings job succeeded.,Done only after the site is Active and its settings job succeeded.,press_tr.openapi,needs_review
+Only when status is Failed. A short message for the customer.,Only when status is Failed. A short message for the customer.,press_tr.openapi,needs_review
+Duplicate Of,Duplicate Of,PTR Iyzico Payment Record,needs_review
+"CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.","CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.",PTR Iyzico Payment Record,needs_review
+Enter the age of the payments in whole minutes.,Enter the age of the payments in whole minutes.,press_tr,needs_review
+A second card payment came for payment {0}. Check payment {1} and refund it.,A second card payment came for payment {0}. Check payment {1} and refund it.,press_tr,needs_review
+Compare the waiting card payments with iyzico.,Compare the waiting card payments with iyzico.,press_tr.openapi,needs_review
+"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.",press_tr.openapi,needs_review
+Only payments older than this many minutes are asked.,Only payments older than this many minutes are asked.,press_tr.openapi,needs_review
+"Payment record names of this run, in the settled, failed, pending and review lists.","Payment record names of this run, in the settled, failed, pending and review lists.",press_tr.openapi,needs_review
+The age is not a whole number of minutes.,The age is not a whole number of minutes.,press_tr.openapi,needs_review
+Start the card payment of one paid plan for your team.,Start the card payment of one paid plan for your team.,press_tr.openapi,needs_review
+"The name of an open, paid self service Site Plan, for example press-tr-starter.","The name of an open, paid self service Site Plan, for example press-tr-starter.",press_tr.openapi,needs_review
+"The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.",press_tr.openapi,needs_review
+Ignored. Press always uses the price of the Site Plan record.,Ignored. Press always uses the price of the Site Plan record.,press_tr.openapi,needs_review
+The iyzico payment form of this request number.,The iyzico payment form of this request number.,press_tr.openapi,needs_review
+The name of the payment record. get_checkout_status reads it.,The name of the payment record. get_checkout_status reads it.,press_tr.openapi,needs_review
+The iyzico form token.,The iyzico form token.,press_tr.openapi,needs_review
+The iyzico page that asks for the card.,The iyzico page that asks for the card.,press_tr.openapi,needs_review
+Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,press_tr.openapi,needs_review
+"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.",press_tr.openapi,needs_review
+The user reached the payment start limit. Press opened no payment.,The user reached the payment start limit. Press opened no payment.,press_tr.openapi,needs_review
+Read the last state of one payment of your team.,Read the last state of one payment of your team.,press_tr.openapi,needs_review
+"The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.",press_tr.openapi,needs_review
+The conversation_id that start_plan_checkout returned.,The conversation_id that start_plan_checkout returned.,press_tr.openapi,needs_review
+The stored state of the payment.,The stored state of the payment.,press_tr.openapi,needs_review
+The team has no payment with this conversation_id.,The team has no payment with this conversation_id.,press_tr.openapi,needs_review
+The user reached the status read limit.,The user reached the status read limit.,press_tr.openapi,needs_review
+The payment was not found.,The payment was not found.,press_tr,needs_review
+The payment details are not valid.,The payment details are not valid.,press_tr,needs_review
+The return address must be on the panel.,The return address must be on the panel.,press_tr,needs_review
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).","The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings (`press_marketing_consent_url` and `press_marketing_consent_version`).",press_tr.openapi,needs_review
+The marketing consent must be yes or no.,The marketing consent must be yes or no.,press_tr,needs_review
+The acceptance needs a web request.,The acceptance needs a web request.,press_tr,needs_review
+Send me news and offers by email. This is optional.,Send me news and offers by email. This is optional.,press_tr,needs_review
+Consent,Consent,PTR Trial Signup,needs_review
+Distance Sales Contract Version,Distance Sales Contract Version,Team,needs_review
+Version of the distance sales contract that the team accepted last. The version comes from the site config.,Version of the distance sales contract that the team accepted last. The version comes from the site config.,Team,needs_review
+Distance Sales Contract Accepted At,Distance Sales Contract Accepted At,Team,needs_review
+Moment of the last acceptance of the distance sales contract.,Moment of the last acceptance of the distance sales contract.,Team,needs_review
+Distance Sales Contract Accepted IP,Distance Sales Contract Accepted IP,Team,needs_review
+IP address of the request that accepted the distance sales contract.,IP address of the request that accepted the distance sales contract.,Team,needs_review
+Preliminary Information Version,Preliminary Information Version,Team,needs_review
+Version of the preliminary information form that the team accepted last. The version comes from the site config.,Version of the preliminary information form that the team accepted last. The version comes from the site config.,Team,needs_review
+Preliminary Information Accepted At,Preliminary Information Accepted At,Team,needs_review
+Moment of the last acceptance of the preliminary information form.,Moment of the last acceptance of the preliminary information form.,Team,needs_review
+Preliminary Information Accepted IP,Preliminary Information Accepted IP,Team,needs_review
+IP address of the request that accepted the preliminary information form.,IP address of the request that accepted the preliminary information form.,Team,needs_review
+Marketing Consent,Marketing Consent,Team,needs_review
+Yes when the separate marketing box was ticked at the last payment or trial request. An empty box is kept as No.,Yes when the separate marketing box was ticked at the last payment or trial request. An empty box is kept as No.,Team,needs_review
+Marketing Consent Version,Marketing Consent Version,Team,needs_review
+Marketing Consent At,Marketing Consent At,Team,needs_review
+"Moment of the last marketing consent answer, yes or no.","Moment of the last marketing consent answer, yes or no.",Team,needs_review
+Marketing Consent IP,Marketing Consent IP,Team,needs_review
+IP address of the request that gave the last marketing consent answer.,IP address of the request that gave the last marketing consent answer.,Team,needs_review
+"The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings.","The separate, optional marketing box (CC-P214). True when the person ticked it. False or a missing field is kept as no. True needs the marketing text in the site settings.",press_tr.openapi,needs_review
+Write the signed e-invoice result of one Press invoice.,Write the signed e-invoice result of one Press invoice.,press_tr.openapi,needs_review
+"The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.","The operations site calls this endpoint over the private network after its e-invoice provider answered (CC-P212). The endpoint is not on the customer edge and carries no Press session. Press checks the HMAC-SHA256 signature before it reads the body or any record. The signature is the lowercase hex HMAC of the X-PTR-Timestamp value, a dot and the raw body, keyed with the press_e_invoice_result_secret site setting. A timestamp more than 300 seconds away from the Press clock is refused. A missing or wrong signature gets 401 and changes nothing. An approved result stores the PDF and the UBL XML as private files of the invoice and points the Press invoice_pdf field to the PDF. An approved invoice keeps its ETTN. Only a rejected or cancelled e-invoice may get a new ETTN. The same result sent again changes nothing. Press never connects to GIB.",press_tr.openapi,needs_review
+Unix time of the request in seconds.,Unix time of the request in seconds.,press_tr.openapi,needs_review
+"Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.","Lowercase hex HMAC-SHA256 of the timestamp, a dot and the raw body.",press_tr.openapi,needs_review
+The name of the Press Invoice record.,The name of the Press Invoice record.,press_tr.openapi,needs_review
+The unique e-invoice number (ETTN) of the document.,The unique e-invoice number (ETTN) of the document.,press_tr.openapi,needs_review
+"The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","The approved PDF, base64 encoded. Required when gib_status is Approved. At most 10 MiB.",press_tr.openapi,needs_review
+"The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.","The approved UBL XML, base64 encoded. Required when gib_status is Approved. At most 10 MiB.",press_tr.openapi,needs_review
+"The result is on the invoice, including a repeated result.","The result is on the invoice, including a repeated result.",press_tr.openapi,needs_review
+False when the invoice already had this result.,False when the invoice already had this result.,press_tr.openapi,needs_review
+"The signature or the timestamp is missing, wrong or too old. The invoice does not change.","The signature or the timestamp is missing, wrong or too old. The invoice does not change.",press_tr.openapi,needs_review
+The invoice does not exist.,The invoice does not exist.,press_tr.openapi,needs_review
+"The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.","The invoice is still a draft, or it already has an approved e-invoice with another ETTN or a later status.",press_tr.openapi,needs_review
+"The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.","The body is not valid. For example the ETTN is not a UUID, or an approved result has no PDF.",press_tr.openapi,needs_review
+E-invoice result request limit reached.,E-invoice result request limit reached.,press_tr.openapi,needs_review
+The press_e_invoice_result_secret setting is missing or shorter than 32 characters.,The press_e_invoice_result_secret setting is missing or shorter than 32 characters.,press_tr.openapi,needs_review
+Download the approved e-invoice PDF of an invoice of your team.,Download the approved e-invoice PDF of an invoice of your team.,press_tr.openapi,needs_review
+The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.,The team owner or a team admin asks for the PDF of one invoice (CC-P212). Press sends the PDF that the operations site stored after GIB approved the e-invoice. An invoice of another team and an invoice without an approved e-invoice get the same 404 answer. This operation changes nothing. One user may download 120 PDFs in 3600 seconds.,press_tr.openapi,needs_review
+The approved e-invoice PDF. The file name is the invoice name.,The approved e-invoice PDF. The file name is the invoice name.,press_tr.openapi,needs_review
+The team has no invoice with an approved e-invoice under this name.,The team has no invoice with an approved e-invoice under this name.,press_tr.openapi,needs_review
+The user reached the PDF download limit.,The user reached the PDF download limit.,press_tr.openapi,needs_review
+The e-invoice result is not signed.,The e-invoice result is not signed.,press_tr,needs_review
+The e-invoice result is not valid.,The e-invoice result is not valid.,press_tr,needs_review
+The approved e-invoice PDF was not found.,The approved e-invoice PDF was not found.,press_tr,needs_review
+The e-invoice result is not set up.,The e-invoice result is not set up.,press_tr,needs_review
+The invoice is not issued yet.,The invoice is not issued yet.,press_tr,needs_review
+The invoice already has an approved e-invoice.,The invoice already has an approved e-invoice.,press_tr,needs_review
+E-Invoice Type,E-Invoice Type,press_tr,needs_review
+"E-invoice or e-archive invoice, as the operations site issued it.","E-invoice or e-archive invoice, as the operations site issued it.",press_tr,needs_review
+ETTN,ETTN,press_tr,needs_review
+Unique e-invoice number (ETTN) that GIB knows the document by.,Unique e-invoice number (ETTN) that GIB knows the document by.,press_tr,needs_review
+GIB Status,GIB Status,press_tr,needs_review
+Last e-invoice status that the operations site reported from GIB.,Last e-invoice status that the operations site reported from GIB.,press_tr,needs_review
+Approved E-Invoice PDF,Approved E-Invoice PDF,press_tr,needs_review
+Private PDF of the approved e-invoice. The customer downloads this file.,Private PDF of the approved e-invoice. The customer downloads this file.,press_tr,needs_review
+Approved E-Invoice XML,Approved E-Invoice XML,press_tr,needs_review
+Private UBL XML of the approved e-invoice.,Private UBL XML of the approved e-invoice.,press_tr,needs_review
+E-Invoice,E-Invoice,press_tr,needs_review
+E-Archive,E-Archive,press_tr,needs_review
+Pending,Pending,press_tr,needs_review
+Approved,Approved,press_tr,needs_review
+Rejected,Rejected,press_tr,needs_review
+Cancelled,Cancelled,press_tr,needs_review
+Enter a valid Turkish tax or identity number.,Enter a valid Turkish tax or identity number.,press_tr,needs_review
+Add a billing address before payment.,Add a billing address before payment.,press_tr,needs_review
+The billing address country must match the team country.,The billing address country must match the team country.,press_tr,needs_review
+e-Invoice Taxpayer,e-Invoice Taxpayer,Team,needs_review
+KEP Address,KEP Address,Team,needs_review
+Tax or Identity Number,Tax or Identity Number,Address,needs_review
+Tax Office,Tax Office,Address,needs_review
+One recorded bank transfer that adds credit to a team.,One recorded bank transfer that adds credit to a team.,PTR Bank Transfer,needs_review
+Team,Team,PTR Bank Transfer,needs_review
+Team that receives the transferred credit.,Team that receives the transferred credit.,PTR Bank Transfer,needs_review
+Bank Account,Bank Account,PTR Bank Transfer,needs_review
+Receiving bank account identifier. Unique together with the bank reference.,Receiving bank account identifier. Unique together with the bank reference.,PTR Bank Transfer,needs_review
+Bank Reference,Bank Reference,PTR Bank Transfer,needs_review
+Trimmed uppercase bank transfer reference. Unique together with the bank account.,Trimmed uppercase bank transfer reference. Unique together with the bank account.,PTR Bank Transfer,needs_review
+Amount,Amount,PTR Bank Transfer,needs_review
+Transferred credit amount.,Transferred credit amount.,PTR Bank Transfer,needs_review
+Currency,Currency,PTR Bank Transfer,needs_review
+Currency of the bank transfer.,Currency of the bank transfer.,PTR Bank Transfer,needs_review
+Balance Transaction,Balance Transaction,PTR Bank Transfer,needs_review
+Submitted Balance Transaction created for this bank transfer.,Submitted Balance Transaction created for this bank transfer.,PTR Bank Transfer,needs_review
+Reason,Reason,PTR Bank Transfer,needs_review
+Reason recorded by the billing operator.,Reason recorded by the billing operator.,PTR Bank Transfer,needs_review
+Choose the team that receives the credit.,Choose the team that receives the credit.,press_tr,needs_review
+Enter a valid bank account identifier.,Enter a valid bank account identifier.,press_tr,needs_review
+Enter a valid bank transfer reference.,Enter a valid bank transfer reference.,press_tr,needs_review
+Enter a reason for this financial action.,Enter a reason for this financial action.,press_tr,needs_review
+Choose a valid credit source.,Choose a valid credit source.,press_tr,needs_review
+Enter a valid three-letter currency code.,Enter a valid three-letter currency code.,press_tr,needs_review
+Enter a positive amount with at most two decimal places.,Enter a positive amount with at most two decimal places.,press_tr,needs_review
+This bank reference is already used.,This bank reference is already used.,press_tr,needs_review
+The transfer currency does not match the team currency.,The transfer currency does not match the team currency.,press_tr,needs_review
+Record one bank transfer and add credit to a team once.,Record one bank transfer and add credit to a team once.,press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalized bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.","A registered human billing operator with the Press Ops Billing role records a received bank transfer for one team (CC-P202). The server trims surrounding spaces from the bank reference and converts its letters to uppercase. The receiving bank account and the normalised bank reference are unique together in PTR Bank Transfer. Sending the same bank account and reference again with the same team, amount and currency returns the first record without adding credit again. Sending the same bank account and reference with a different team, amount or currency returns HTTP 422 with BankReferenceConflictError. A reason is required on every call, and the operator and reason are written to the record comment.",press_tr.openapi,needs_review
+Name of the Press team that receives the transferred credit.,Name of the Press team that receives the transferred credit.,press_tr.openapi,needs_review
+Positive transfer amount with at most two decimal places.,Positive transfer amount with at most two decimal places.,press_tr.openapi,needs_review
+Identifier of the receiving bank account.,Identifier of the receiving bank account.,press_tr.openapi,needs_review
+Bank transfer reference from the receipt.,Bank transfer reference from the receipt.,press_tr.openapi,needs_review
+Mandatory operator reason written to the record comment.,Mandatory operator reason written to the record comment.,press_tr.openapi,needs_review
+Three-letter ISO currency code of the bank transfer.,Three-letter ISO currency code of the bank transfer.,press_tr.openapi,needs_review
+"Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.","Recorded bank transfer entry and linked Balance Transaction name, including on idempotent replay.",press_tr.openapi,needs_review
+Name of the PTR Bank Transfer record.,Name of the PTR Bank Transfer record.,press_tr.openapi,needs_review
+Press team that received the credit.,Press team that received the credit.,press_tr.openapi,needs_review
+Receiving bank account identifier.,Receiving bank account identifier.,press_tr.openapi,needs_review
+Trimmed uppercase bank transfer reference.,Trimmed uppercase bank transfer reference.,press_tr.openapi,needs_review
+Recorded transfer amount formatted to two decimal places.,Recorded transfer amount formatted to two decimal places.,press_tr.openapi,needs_review
+Uppercase three-letter currency code of the transfer.,Uppercase three-letter currency code of the transfer.,press_tr.openapi,needs_review
+Name of the submitted Balance Transaction record.,Name of the submitted Balance Transaction record.,press_tr.openapi,needs_review
+The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.,The caller is not a registered billing operator with the Press Ops Billing role or lacks record permissions.,press_tr.openapi,needs_review
+The Press team does not exist.,The Press team does not exist.,press_tr.openapi,needs_review
+"A required field is missing, blank or invalid, or the transfer currency does not match the team currency.","A required field is missing, blank or invalid, or the transfer currency does not match the team currency.",press_tr.openapi,needs_review
+"The bank account and reference are already recorded with a different team, amount or currency.","The bank account and reference are already recorded with a different team, amount or currency.",press_tr.openapi,needs_review
+Allocate credit to a team with an explicit source and reason.,Allocate credit to a team with an explicit source and reason.,press_tr.openapi,needs_review
+A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.,A registered human billing operator with the Press Ops Billing role allocates positive credit to one team (CC-P202). Press creates and submits one Balance Transaction with the requested credit source and writes the operator and mandatory reason to the record comment.,press_tr.openapi,needs_review
+Name of the Press team that receives the allocated credit.,Name of the Press team that receives the allocated credit.,press_tr.openapi,needs_review
+Positive credit amount with at most two decimal places.,Positive credit amount with at most two decimal places.,press_tr.openapi,needs_review
+Credit source recorded on the Balance Transaction.,Credit source recorded on the Balance Transaction.,press_tr.openapi,needs_review
+Submitted Balance Transaction summary and updated ending balance.,Submitted Balance Transaction summary and updated ending balance.,press_tr.openapi,needs_review
+Allocated credit amount formatted to two decimal places.,Allocated credit amount formatted to two decimal places.,press_tr.openapi,needs_review
+Currency of the Balance Transaction.,Currency of the Balance Transaction.,press_tr.openapi,needs_review
+Team ending balance after this transaction formatted to two decimal places.,Team ending balance after this transaction formatted to two decimal places.,press_tr.openapi,needs_review
+"The team, amount, source or reason is missing or invalid.","The team, amount, source or reason is missing or invalid.",press_tr.openapi,needs_review
+An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,An authenticated registered human session with the Press Ops Billing role and standard Frappe CSRF protection.,press_tr.openapi,needs_review
+The card deletion answer does not match this request.,The card deletion answer does not match this request.,press_tr,needs_review
+This stored card cannot be removed.,This stored card cannot be removed.,press_tr,needs_review
+Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.,Card reference stored at iyzico for a Press team. Card numbers and security codes are never stored.,PTR Iyzico Stored Card,needs_review
+Team,Team,PTR Iyzico Stored Card,needs_review
+Team that owns this stored card.,Team that owns this stored card.,PTR Iyzico Stored Card,needs_review
+Card User Key,Card User Key,PTR Iyzico Stored Card,needs_review
+iyzico cardUserKey of the team.,iyzico cardUserKey of the team.,PTR Iyzico Stored Card,needs_review
+Card Token,Card Token,PTR Iyzico Stored Card,needs_review
+iyzico cardToken of the stored card. Unique per stored card.,iyzico cardToken of the stored card. Unique per stored card.,PTR Iyzico Stored Card,needs_review
+Store Card,Store Card,PTR Iyzico Payment Record,needs_review
+Whether the checkout form offers card storage at iyzico.,Whether the checkout form offers card storage at iyzico.,PTR Iyzico Payment Record,needs_review
+Default Payment Provider,Default Payment Provider,Team,needs_review
+Payment provider used for card charges of this Press team.,Payment provider used for card charges of this Press team.,Team,needs_review
+"Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.","Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.",press_tr.openapi,needs_review
+List the stored card identifiers of your team.,List the stored card identifiers of your team.,press_tr.openapi,needs_review
+"The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.","The team owner or a team admin lists the stored card records of the session team (CC-P206). Only the record identifier is returned; cardUserKey, cardToken, card numbers and security codes never leave the server. One user may list stored cards 120 times in 3600 seconds.",press_tr.openapi,needs_review
+Stored card identifiers of the caller's team.,Stored card identifiers of the caller's team.,press_tr.openapi,needs_review
+Name of the PTR Iyzico Stored Card record.,Name of the PTR Iyzico Stored Card record.,press_tr.openapi,needs_review
+The user reached the stored card list limit.,The user reached the stored card list limit.,press_tr.openapi,needs_review
+Delete one stored card of your team.,Delete one stored card of your team.,press_tr.openapi,needs_review
+The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.,The team owner or a team admin removes one stored card of the session team (CC-P206). Press sends a signed DELETE /cardstorage/card request to iyzico first and permanently removes the PTR Iyzico Stored Card record only after iyzico confirms deletion. A card of another team or an unknown card gets 403 and sends nothing to iyzico. One user may delete 30 stored cards in 3600 seconds.,press_tr.openapi,needs_review
+Name of the PTR Iyzico Stored Card record to remove.,Name of the PTR Iyzico Stored Card record to remove.,press_tr.openapi,needs_review
+The stored card was deleted at iyzico and removed from Press.,The stored card was deleted at iyzico and removed from Press.,press_tr.openapi,needs_review
+"A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.","A human Press session of the team owner or a team admin is required, or the card does not belong to the session team.",press_tr.openapi,needs_review
+The user reached the stored card deletion limit.,The user reached the stored card deletion limit.,press_tr.openapi,needs_review
+"Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.","Card payment is not set up, or iyzico could not delete the card. The stored card record was kept so the admin can retry.",press_tr.openapi,needs_review
+Team Spending Limit (TRY),Team Spending Limit (TRY),Press Settings,needs_review
+"Spending limit of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.","Spending limit of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Press Settings,needs_review
+Budget Alert Threshold (TRY),Budget Alert Threshold (TRY),Press Settings,needs_review
+"Monthly budget alert amount of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.","Monthly budget alert amount of a new team in Türkiye, in Turkish lira. The team gets its US dollar value at the rate of the day.",Press Settings,needs_review
+Monthly Alert Limit (TRY),Monthly Alert Limit (TRY),Team,needs_review
+Monthly budget alert amount in Turkish lira. Monthly Alert Limit gets its US dollar value at the rate of the day.,Monthly budget alert amount in Turkish lira. Monthly Alert Limit gets its US dollar value at the rate of the day.,Team,needs_review
+The team spending limit in Turkish lira is not set in Press Settings.,The team spending limit in Turkish lira is not set in Press Settings.,press_tr,needs_review
+Enter a budget alert amount of zero or more.,Enter a budget alert amount of zero or more.,press_tr,needs_review
+New team limit needs a check,New team limit needs a check,press_tr,needs_review
+Team {0} was opened. Its limit may not be the Turkish lira amount. Check the team limit.,Team {0} was opened. Its limit may not be the Turkish lira amount. Check the team limit.,press_tr,needs_review
+Move the due date of one unpaid invoice with a reason.,Move the due date of one unpaid invoice with a reason.,press_tr.openapi,needs_review
+Name of the unpaid Press Invoice.,Name of the unpaid Press Invoice.,press_tr.openapi,needs_review
+New due date in YYYY-MM-DD form.,New due date in YYYY-MM-DD form.,press_tr.openapi,needs_review
+Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.,Mandatory operator reason. A blank reason is rejected and no record changes. The operator and reason are written to the record comment.,press_tr.openapi,needs_review
+Saved due date and the submitted Payment Due Extension.,Saved due date and the submitted Payment Due Extension.,press_tr.openapi,needs_review
+Name of the changed Invoice.,Name of the changed Invoice.,press_tr.openapi,needs_review
+Press team of the invoice.,Press team of the invoice.,press_tr.openapi,needs_review
+Saved due date.,Saved due date.,press_tr.openapi,needs_review
+Name of the submitted Payment Due Extension.,Name of the submitted Payment Due Extension.,press_tr.openapi,needs_review
+The team already has an active Payment Due Extension. No record changes.,The team already has an active Payment Due Extension. No record changes.,press_tr.openapi,needs_review
+"The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.","The reason is blank, the date is invalid, in the past or not later than the current due date, or the invoice is not unpaid. No record changes.",press_tr.openapi,needs_review
+Suspend the paid sites of one team with a reason.,Suspend the paid sites of one team with a reason.,press_tr.openapi,needs_review
+Name of the Press team.,Name of the Press team.,press_tr.openapi,needs_review
+Sites that Press changed and sites that did not reach the Suspended status.,Sites that Press changed and sites that did not reach the Suspended status.,press_tr.openapi,needs_review
+Press team of the action.,Press team of the action.,press_tr.openapi,needs_review
+Requested team state.,Requested team state.,press_tr.openapi,needs_review
+Sites that Press selected for this action.,Sites that Press selected for this action.,press_tr.openapi,needs_review
+Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.,Selected sites whose status is not Suspended after the call. Press logs the failure and continues with the other sites.,press_tr.openapi,needs_review
+The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.,The caller is not a registered billing operator with the Press Ops Billing role or cannot read the team.,press_tr.openapi,needs_review
+"The team or reason is missing, blank or too long.","The team or reason is missing, blank or too long.",press_tr.openapi,needs_review
+Start the suspended sites of one team again with a reason.,Start the suspended sites of one team again with a reason.,press_tr.openapi,needs_review
+Sites that Press changed and sites that did not reach the Active status.,Sites that Press changed and sites that did not reach the Active status.,press_tr.openapi,needs_review
+Mark one unpaid invoice as uncollectible with a reason.,Mark one unpaid invoice as uncollectible with a reason.,press_tr.openapi,needs_review
+A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.,A registered human billing operator with the Press Ops Billing role marks one unpaid invoice as Uncollectible (CC-P203). The server makes the same status change as the Press mark_as_uncollectible patch and saves the Invoice. No payment provider is called and no scheduled job is created. The operator and reason are written to the Invoice comment.,press_tr.openapi,needs_review
+The invoice is now Uncollectible.,The invoice is now Uncollectible.,press_tr.openapi,needs_review
+New invoice status.,New invoice status.,press_tr.openapi,needs_review
+The reason is blank or the invoice is not unpaid. No record changes.,The reason is blank or the invoice is not unpaid. No record changes.,press_tr.openapi,needs_review
+Enter the new due date as YYYY-MM-DD.,Enter the new due date as YYYY-MM-DD.,press_tr,needs_review
+Only an unpaid invoice can be changed.,Only an unpaid invoice can be changed.,press_tr,needs_review
+The new due date must be today or later.,The new due date must be today or later.,press_tr,needs_review
+The new due date must be later than the current due date.,The new due date must be later than the current due date.,press_tr,needs_review
+This team already has an active payment due extension.,This team already has an active payment due extension.,press_tr,needs_review
+Choose the invoice to change.,Choose the invoice to change.,press_tr,needs_review
+"A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.","A registered human billing operator with the Press Ops Billing role moves the due date of one unpaid invoice (CC-P203). The server writes only the due_date field of the Invoice, so Press does not recalculate the invoice. Then it creates and submits a Payment Due Extension for the invoice team with the same date and reason. Press then sets the team flag that stops overdue suspension until that date. The new date must be today or later and later than the current due date. A team can hold only one active Payment Due Extension; a second request returns HTTP 409 and changes no record. The operator and reason are written to the comment of the Invoice and of the Payment Due Extension.",press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.","A registered human billing operator with the Press Ops Billing role suspends one team (CC-P203). After the operator check, the server calls the Press Team.suspend_sites method with the rights of the Press suspension job. Press selects the paid sites of the team that are not archived or already suspended and suspends each one. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.",press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.","A registered human billing operator with the Press Ops Billing role reopens one team (CC-P203). After the operator check, the server calls the Press Team.unsuspend_sites method with the rights of the Press suspension job. Press starts every suspended site of the team again. If one site fails, Press stops and the whole request rolls back. The operator and reason are written to the Team comment, and Press writes the reason to the site activity.",press_tr.openapi,needs_review
+"suspended when every selected site stopped, partial when at least one site is in failed_sites.","suspended when every selected site stopped, partial when at least one site is in failed_sites.",press_tr.openapi,needs_review
+Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.,Selected sites whose status is not Active after the call. This list is empty on success because a failure rolls back the request.,press_tr.openapi,needs_review
+Press could not start one of the sites. No site and no comment changes.,Press could not start one of the sites. No site and no comment changes.,press_tr.openapi,needs_review
+The new due date was not saved.,The new due date was not saved.,press_tr,needs_review
+"Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).","Signed confirmation that a closed tenant's backups, keys and Keycloak clients were erased (CC-P225).",PTR Tenant Erasure,needs_review
+Organization Closure,Organisation Closure,PTR Tenant Erasure,needs_review
+Organization closure whose retention ended.,Organisation closure whose retention ended.,PTR Tenant Erasure,needs_review
+Team,Team,PTR Tenant Erasure,needs_review
+Press team of the erased tenant. Billing records of the team are kept.,Press team of the erased tenant. Billing records of the team are kept.,PTR Tenant Erasure,needs_review
+Organization ID,Organisation ID,PTR Tenant Erasure,needs_review
+Keycloak organization identifier of the erased tenant.,Keycloak organisation identifier of the erased tenant.,PTR Tenant Erasure,needs_review
+Erased At,Erased At,PTR Tenant Erasure,needs_review
+Time when the erasure finished.,Time when the erasure finished.,PTR Tenant Erasure,needs_review
+Erased By,Erased By,PTR Tenant Erasure,needs_review
+Operator who started the erasure.,Operator who started the erasure.,PTR Tenant Erasure,needs_review
+Details,Details,PTR Tenant Erasure,needs_review
+"What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.","What was erased: site names, backup and file counts, cleaned servers, removed secrets and Keycloak clients. No secret value is stored.",PTR Tenant Erasure,needs_review
+Signature,Signature,PTR Tenant Erasure,needs_review
+HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.,HMAC-SHA256 signature of the confirmation. A key derived from the Press site encryption key signs it.,PTR Tenant Erasure,needs_review
+Choose the organization closure to erase.,Choose the organisation closure to erase.,press_tr,needs_review
+The organization closure {0} was not found.,The organisation closure {0} was not found.,press_tr,needs_review
+Keycloak refused the request {0} {1}. HTTP {2}.,Keycloak refused the request {0} {1}. HTTP {2}.,press_tr,needs_review
+Set the Keycloak admin service account for this Press site before erasing a tenant.,Set the Keycloak admin service account for this Press site before erasing a tenant.,press_tr,needs_review
+"Erase a closed tenant's backups, keys and Keycloak clients after retention.","Erase a closed tenant's backups, keys and Keycloak clients after retention.",press_tr.openapi,needs_review
+Name of the PTR Organization Closure record to erase.,Name of the PTR Organisation Closure record to erase.,press_tr.openapi,needs_review
+The erasure result. Erased is false and a reason is given when nothing was deleted.,The erasure result. Erased is false and a reason is given when nothing was deleted.,press_tr.openapi,needs_review
+Name of the signed PTR Tenant Erasure record.,Name of the signed PTR Tenant Erasure record.,press_tr.openapi,needs_review
+Why nothing was deleted.,Why nothing was deleted.,press_tr.openapi,needs_review
+The caller is not a System Manager.,The caller is not a System Manager.,press_tr.openapi,needs_review
+"The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.",press_tr.openapi,needs_review
+Your card payment did not go through,Your card payment did not go through,press_tr,needs_review
+We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,press_tr,needs_review
+Invoice,Invoice,PTR Iyzico Payment Record,needs_review
+Press invoice this charge collects from the stored card. Empty for a checkout payment.,Press invoice this charge collects from the stored card. Empty for a checkout payment.,PTR Iyzico Payment Record,needs_review
+Operator Issuer,Operator Issuer,Support Access,needs_review
+Verified Keycloak issuer URL of the support operator who opened this request.,Verified Keycloak issuer URL of the support operator who opened this request.,Support Access,needs_review
+Operator Subject,Operator Subject,Support Access,needs_review
+Verified permanent Keycloak subject identifier of the support operator who opened this request.,Verified permanent Keycloak subject identifier of the support operator who opened this request.,Support Access,needs_review
+A site-local block on outgoing mail after verified feedback.,A site-local block on outgoing mail after verified feedback.,PTR Email Suppression,needs_review
+Address Key,Address Key,PTR Email Suppression,needs_review
+SHA-256 digest of the normalized recipient address.,SHA-256 digest of the normalised recipient address.,PTR Email Suppression,needs_review
+Reason,Reason,PTR Email Suppression,needs_review
+The permanent bounce or complaint that blocked delivery.,The permanent bounce or complaint that blocked delivery.,PTR Email Suppression,needs_review
+Process signed bounce and complaint reports.,Process signed bounce and complaint reports.,press_tr.openapi,needs_review
+Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.,Sign the exact request bytes with the site outbound_email_feedback_secret using HMAC-SHA256. Send lowercase hex. The signed Unix timestamp must be within 300 seconds.,press_tr.openapi,needs_review
+Restore email delivery for one address.,Restore email delivery for one address.,press_tr.openapi,needs_review
+Requires System Manager and delete permission on the suppression record.,Requires System Manager and delete permission on the suppression record.,press_tr.openapi,needs_review
+A period cannot be negative.,A period cannot be negative.,press_tr,needs_review
+The suspension day must be between 2 and 28.,The suspension day must be between 2 and 28.,press_tr,needs_review
+The archive warning must come before the archive day.,The archive warning must come before the archive day.,press_tr,needs_review
+Suspension and Archival,Suspension and Archival,Press Settings,needs_review
+Suspension Day,Suspension Day,Press Settings,needs_review
+"Day of the month when the sites of a team with an unpaid invoice are suspended. Leave it blank for the Press value, day 16.","Day of the month when the sites of a team with an unpaid invoice are suspended. Leave it blank for the Press value, day 16.",Press Settings,needs_review
+Archive After Suspension (Days),Archive After Suspension (Days),Press Settings,needs_review
+"Days after suspension when a suspended site is archived. Leave it blank for the Press value, 21 days.","Days after suspension when a suspended site is archived. Leave it blank for the Press value, 21 days.",Press Settings,needs_review
+Archive Warning (Days Before),Archive Warning (Days Before),Press Settings,needs_review
+"Days before archival when the site owner gets the warning e-mail. Leave it blank for the Press value, 2 days.","Days before archival when the site owner gets the warning e-mail. Leave it blank for the Press value, 2 days.",Press Settings,needs_review
+Backup Retention After Archival (Days),Backup Retention After Archival (Days),Press Settings,needs_review
+"Days after archival when the backups of an archived site are deleted. Leave it blank for the Press value, 6 months.","Days after archival when the backups of an archived site are deleted. Leave it blank for the Press value, 6 months.",Press Settings,needs_review
+Count the company site setup requests for Prometheus.,Count the company site setup requests for Prometheus.,press_tr.openapi,needs_review
+"CC-P195. Prometheus reads this text with the press-metrics service token. The text counts the setup requests by status and gives the age of the oldest Processing request in seconds. The age is 0 when no request is open. The text names no team, company, site or e-mail address. The endpoint changes no record.","CC-P195. Prometheus reads this text with the press-metrics service token. The text counts the setup requests by status and gives the age of the oldest Processing request in seconds. The age is 0 when no request is open. The text names no team, company, site or e-mail address. The endpoint changes no record.",press_tr.openapi,needs_review
+"Prometheus text format 0.0.4. Example lines are press_tr_site_setup_requests{status=""Failed""} 2 and press_tr_site_setup_oldest_open_age_seconds 0.","Prometheus text format 0.0.4. Example lines are press_tr_site_setup_requests{status=""Failed""} 2 and press_tr_site_setup_oldest_open_age_seconds 0.",press_tr.openapi,needs_review
+"A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.","A press-metrics service token is required. A request without a token, a browser session, a token of another client and any query field are refused.",press_tr.openapi,needs_review
+A Keycloak access token with only press as audience and press-metrics as authorized party (CC-P195).,A Keycloak access token with only press as audience and press-metrics as authorised party (CC-P195).,press_tr.openapi,needs_review
+One operator refund of a paid invoice through iyzico.,One operator refund of a paid invoice through iyzico.,PTR Iyzico Refund,needs_review
+Idempotency Key,Idempotency Key,PTR Iyzico Refund,needs_review
+"Idempotency-Key of the operator request. Unique, so one key sends one refund request.","Idempotency-Key of the operator request. Unique, so one key sends one refund request.",PTR Iyzico Refund,needs_review
+Team,Team,PTR Iyzico Refund,needs_review
+Team of the refunded invoice.,Team of the refunded invoice.,PTR Iyzico Refund,needs_review
+Invoice,Invoice,PTR Iyzico Refund,needs_review
+Paid Press invoice that this refund returns.,Paid Press invoice that this refund returns.,PTR Iyzico Refund,needs_review
+Payment Record,Payment Record,PTR Iyzico Refund,needs_review
+iyzico payment that collected the invoice.,iyzico payment that collected the invoice.,PTR Iyzico Refund,needs_review
+Payment Transaction ID,Payment Transaction ID,PTR Iyzico Refund,needs_review
+iyzico paymentTransactionId of the paid basket item sent with the refund request.,iyzico paymentTransactionId of the paid basket item sent with the refund request.,PTR Iyzico Refund,needs_review
+Amount,Amount,PTR Iyzico Refund,needs_review
+"Refunded amount. Full or partial, never more than the paid amount left.","Refunded amount. Full or partial, never more than the paid amount left.",PTR Iyzico Refund,needs_review
+Currency,Currency,PTR Iyzico Refund,needs_review
+Currency of the refund.,Currency of the refund.,PTR Iyzico Refund,needs_review
+Status,Status,PTR Iyzico Refund,needs_review
+"Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.","Pending before iyzico answers, SUCCESS after iyzico accepts, Failed after iyzico declines.",PTR Iyzico Refund,needs_review
+Refund Payment ID,Refund Payment ID,PTR Iyzico Refund,needs_review
+Payment ID that iyzico returned with the accepted refund.,Payment ID that iyzico returned with the accepted refund.,PTR Iyzico Refund,needs_review
+Balance Transaction,Balance Transaction,PTR Iyzico Refund,needs_review
+Submitted Balance Transaction written for the accepted refund.,Submitted Balance Transaction written for the accepted refund.,PTR Iyzico Refund,needs_review
+Remaining After,Remaining After,PTR Iyzico Refund,needs_review
+Paid amount left to refund after this refund was accepted.,Paid amount left to refund after this refund was accepted.,PTR Iyzico Refund,needs_review
+Error Message,Error Message,PTR Iyzico Refund,needs_review
+iyzico error code and message of a declined refund.,iyzico error code and message of a declined refund.,PTR Iyzico Refund,needs_review
+Reason,Reason,PTR Iyzico Refund,needs_review
+Reason recorded by the billing operator.,Reason recorded by the billing operator.,PTR Iyzico Refund,needs_review
+Choose the invoice to refund.,Choose the invoice to refund.,press_tr,needs_review
+Only a paid invoice can be refunded.,Only a paid invoice can be refunded.,press_tr,needs_review
+This invoice has no card payment to refund.,This invoice has no card payment to refund.,press_tr,needs_review
+The refund cannot be larger than the paid amount that is left.,The refund cannot be larger than the paid amount that is left.,press_tr,needs_review
+iyzico declined the refund.,iyzico declined the refund.,press_tr,needs_review
+Refund all or part of one paid invoice through iyzico.,Refund all or part of one paid invoice through iyzico.,press_tr.openapi,needs_review
+"A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.","A registered human billing operator with the Press Ops Billing role refunds a paid invoice (CC-P204). Press finds the SUCCESS PTR Iyzico Payment Record of the invoice, reads the paymentTransactionId of its paid basket item from iyzico and sends one iyzico refund request with that paymentTransactionId. Press commits one PTR Iyzico Refund record before it calls iyzico (contracts/idempotency.md section 9). The Idempotency-Key header carries the request number, so the same number never sends a second refund request. Without an amount, Press refunds the rest of the paid amount. The accepted and pending refunds together never pass the paid amount. When iyzico accepts, the invoice becomes Refunded, one submitted negative Adjustment Balance Transaction records the refund and the operator and reason are written to the invoice comment. When iyzico declines, the invoice and the balance do not change and the iyzico error is written to the Error Log.",press_tr.openapi,needs_review
+Name of the paid Press invoice to refund.,Name of the paid Press invoice to refund.,press_tr.openapi,needs_review
+Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.,Positive refund amount with at most two decimal places. Leave it out to refund the rest of the paid amount.,press_tr.openapi,needs_review
+Mandatory operator reason written to the invoice comment.,Mandatory operator reason written to the invoice comment.,press_tr.openapi,needs_review
+"The accepted refund, including on a repeated request with the same Idempotency-Key.","The accepted refund, including on a repeated request with the same Idempotency-Key.",press_tr.openapi,needs_review
+Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.,Name of the PTR Iyzico Refund record. iyzico receives it as conversationId.,press_tr.openapi,needs_review
+Name of the refunded invoice.,Name of the refunded invoice.,press_tr.openapi,needs_review
+Refunded amount formatted to two decimal places.,Refunded amount formatted to two decimal places.,press_tr.openapi,needs_review
+Currency of the refund.,Currency of the refund.,press_tr.openapi,needs_review
+SUCCESS means iyzico accepted the refund.,SUCCESS means iyzico accepted the refund.,press_tr.openapi,needs_review
+Name of the submitted negative Adjustment Balance Transaction.,Name of the submitted negative Adjustment Balance Transaction.,press_tr.openapi,needs_review
+Paid amount left to refund after this refund.,Paid amount left to refund after this refund.,press_tr.openapi,needs_review
+The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.,The first request with the same Idempotency-Key has no iyzico answer yet. Press sends no second refund request.,press_tr.openapi,needs_review
+"The invoice, amount or reason is missing or invalid.","The invoice, amount or reason is missing or invalid.",press_tr.openapi,needs_review
+"The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.","The invoice is not paid by iyzico, the amount is larger than the paid amount left, iyzico declined the refund (RefundDeclinedError), or the same Idempotency-Key came with another invoice or amount.",press_tr.openapi,needs_review
+iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.,iyzico could not be reached or its answer was lost. A lost refund answer stays Pending and is written to the Error Log.,press_tr.openapi,needs_review
+Your site is over its disk quota,Your site is over its disk quota,press_tr.email,needs_review
+Disk space used,Disk space used,press_tr.email,needs_review
+Disk space in your plan,Disk space in your plan,press_tr.email,needs_review
+Delete the files you do not need or choose a larger plan.,Delete the files you do not need or choose a larger plan.,press_tr.email,needs_review
+Disk quota warning was not sent,Disk quota warning was not sent,press_tr,needs_review
+"A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.","A site that uses more disk than its plan allows (CC-P252). The disk quota check opens it, warns the team once and removes it when the site is back under its limit.",PTR Disk Quota Overage,needs_review
+Site,Site,PTR Disk Quota Overage,needs_review
+Site that is over its disk quota. One site has at most one open overage.,Site that is over its disk quota. One site has at most one open overage.,PTR Disk Quota Overage,needs_review
+Team,Team,PTR Disk Quota Overage,needs_review
+Team that owns the site and gets the warning e-mail.,Team that owns the site and gets the warning e-mail.,PTR Disk Quota Overage,needs_review
+Started On,Started On,PTR Disk Quota Overage,needs_review
+First day the check found the site over its disk quota.,First day the check found the site over its disk quota.,PTR Disk Quota Overage,needs_review
+Warned At,Warned At,PTR Disk Quota Overage,needs_review
+Time the warning e-mail was queued. Empty when no warning went yet.,Time the warning e-mail was queued. Empty when no warning went yet.,PTR Disk Quota Overage,needs_review
+Storage Used (MiB),Storage Used (MiB),PTR Disk Quota Overage,needs_review
+"Disk space the site used at the last check, in MiB (public and private files).","Disk space the site used at the last check, in MiB (public and private files).",PTR Disk Quota Overage,needs_review
+Storage Limit (MiB),Storage Limit (MiB),PTR Disk Quota Overage,needs_review
+"Disk space the site plan allowed at the last check, in MiB.","Disk space the site plan allowed at the last check, in MiB.",PTR Disk Quota Overage,needs_review
+Find the sites that use more disk than their plan allows and warn their teams.,Find the sites that use more disk than their plan allows and warn their teams.,press_tr.openapi,needs_review
+A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.,A System Manager starts this check by hand (CC-P252). No scheduled job runs it. The check compares the latest Press site usage (public and private files) with the disk limit of the site plan. Archived sites and plans without a disk limit are skipped. The team of a site that is newly over its quota gets one warning e-mail. A second run sends no second warning. The first day of each overage is stored. Overages that started more than 14 days ago are listed separately. A site that is back under its limit is closed in the report. The check never suspends a site and never changes a plan limit.,press_tr.openapi,needs_review
+The disk quota report.,The disk quota report.,press_tr.openapi,needs_review
+Number of sites whose usage was compared with a plan limit.,Number of sites whose usage was compared with a plan limit.,press_tr.openapi,needs_review
+Sites over their disk quota for 14 days or less.,Sites over their disk quota for 14 days or less.,press_tr.openapi,needs_review
+Name of the site that is over its disk quota.,Name of the site that is over its disk quota.,press_tr.openapi,needs_review
+Team that owns the site.,Team that owns the site.,press_tr.openapi,needs_review
+"Disk space the site uses now, in MiB (public and private files).","Disk space the site uses now, in MiB (public and private files).",press_tr.openapi,needs_review
+"Disk space the site plan allows, in MiB.","Disk space the site plan allows, in MiB.",press_tr.openapi,needs_review
+First day the check found the site over its disk quota.,First day the check found the site over its disk quota.,press_tr.openapi,needs_review
+Days since the first day of the overage.,Days since the first day of the overage.,press_tr.openapi,needs_review
+Sites over their disk quota for more than 14 days. An operator decides what happens to them.,Sites over their disk quota for more than 14 days. An operator decides what happens to them.,press_tr.openapi,needs_review
+Sites whose team got the warning e-mail in this run.,Sites whose team got the warning e-mail in this run.,press_tr.openapi,needs_review
+Sites whose warning could not be sent. The next run tries again.,Sites whose warning could not be sent. The next run tries again.,press_tr.openapi,needs_review
+Sites that are back under their disk quota. Their overage is closed.,Sites that are back under their disk quota. Their overage is closed.,press_tr.openapi,needs_review
+You cannot run the disk quota check.,You cannot run the disk quota check.,press_tr,needs_review

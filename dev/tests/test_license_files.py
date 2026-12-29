@@ -20,8 +20,10 @@ APACHE = "Apache-2.0"
 
 # path -> (license file name, license, needs LICENSE-CONTENT, needs NOTICE)
 PARTS = {
+    "apps/erpnext_bridge": ("license.txt", MIT, False, False),
     "apps/platform_core": ("license.txt", MIT, True, False),
     "apps/press_tr": ("license.txt", AGPL, False, False),
+    "apps/press_tr_finance": ("license.txt", MIT, False, False),
     "apps/tr_localization": ("license.txt", MIT, False, False),
     "dev/mobile_test_app": ("license.txt", MIT, False, False),
     "e2e": ("LICENSE", MIT, True, False),

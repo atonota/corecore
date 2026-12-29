@@ -552,6 +552,37 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Throttled' }
         default: { $ref: '#/components/responses/Error' }
+  /platform_core.api.mobile.v1_language_pack:
+    post:
+      summary: Fetch a versioned and gzip-compressed language pack
+      operationId: getMobileLanguagePackV1
+      description: |
+        Returns the translation pack for an open language together with its root language,
+        the offline collation rule version, and the SHA-256 version digest.
+        The 200 response body is gzip-compressed JSON (`Content-Encoding: gzip`).
+        When `If-None-Match` matches the current version digest, the server responds with 304 and an empty body.
+        Requests for a language that is not open in `contracts/locales.json` are rejected with 400 `language_not_open`.
+        The calling phone installation must be active and within its idle limit.
+      parameters:
+        - { $ref: '#/components/parameters/AppVersion' }
+        - { $ref: '#/components/parameters/ContractVersion' }
+        - { $ref: '#/components/parameters/IfNoneMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { installation_id: 20000000-0000-4000-8000-000000000001, language: tr }
+            schema: { $ref: '#/components/schemas/LanguagePackRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/LanguagePackSuccess' }
+        '304': { $ref: '#/components/responses/LanguagePackNotModified' }
+        '400': { $ref: '#/components/responses/Error', description: The language tag is malformed or the language is not open. }
+        '401': { $ref: '#/components/responses/MobileAuthenticationError', description: Authentication is required or the installation timed out with reauthentication_required. }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     identitySyncBearer:
@@ -578,6 +609,12 @@ components:
       in: header
       required: true
       schema: { type: string, const: '1' }
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Quoted ETag or version digest from a previous language pack response.
+      schema: { type: string, maxLength: 512 }
   schemas:
     ServerTime:
       type: integer
@@ -586,6 +623,50 @@ components:
       type: string
       format: uuid
       pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    LanguageTag:
+      type: string
+      minLength: 2
+      maxLength: 16
+      pattern: '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$'
+      description: BCP 47 language tag in canonical subtag case, such as tr or tr-TR.
+    LanguagePackRequest:
+      type: object
+      additionalProperties: false
+      required: [language]
+      properties:
+        installation_id: { $ref: '#/components/schemas/UUID' }
+        language: { $ref: '#/components/schemas/LanguageTag' }
+    LanguagePack:
+      type: object
+      additionalProperties: false
+      required: [language, root_language, version, collation_version, catalogs, messages]
+      properties:
+        language: { $ref: '#/components/schemas/LanguageTag' }
+        root_language:
+          type: string
+          pattern: '^[a-z]{2,3}$'
+          description: Root language code of the requested language tag.
+        version:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 hex digest of the language pack representation.
+        collation_version:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Version identifier of the offline collation rule for sorting localized text.
+        catalogs:
+          type: object
+          description: Translation catalogs keyed by language tag for the root language and the requested language.
+          minProperties: 1
+          maxProperties: 2
+          additionalProperties:
+            type: object
+            additionalProperties: { type: string }
+        messages:
+          type: object
+          description: Effective translations formed by overlaying the requested language onto its root language.
+          additionalProperties: { type: string }
     InstallationListRequest:
       type: object
       additionalProperties: false
@@ -677,6 +758,7 @@ components:
             - invalid_cursor
             - invalid_fields
             - invalid_json
+            - invalid_language
             - invalid_mobile_route
             - invalid_mobile_settings
             - invalid_operation
@@ -685,6 +767,7 @@ components:
             - invalid_retention_setting
             - invalid_uuid
             - json_required
+            - language_not_open
             - mixed_authentication
             - mobile_busy
             - mobile_schema_unavailable
@@ -707,6 +790,43 @@ components:
         exc_type: { type: string, description: Error type returned if Frappe rejects the request before it reaches the endpoint. }
         current: { $ref: '#/components/schemas/Change', description: Current record visible to the user. }
   responses:
+    LanguagePackSuccess:
+      description: Gzip-compressed JSON containing the versioned language pack.
+      headers:
+        Content-Encoding:
+          description: Compression algorithm applied to the JSON response body.
+          schema: { type: string, const: gzip }
+        ETag:
+          description: Quoted SHA-256 version digest of the language pack.
+          schema: { type: string }
+      content:
+        application/json:
+          example:
+            server_time: 1795340000
+            message:
+              language: tr
+              root_language: tr
+              version: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+              collation_version: uca-16.0.0-0123456789ab
+              catalogs:
+                tr:
+                  District: İlçe
+                  Province: İl
+              messages:
+                District: İlçe
+                Province: İl
+          schema:
+            type: object
+            required: [message, server_time]
+            properties:
+              server_time: { $ref: '#/components/schemas/ServerTime' }
+              message: { $ref: '#/components/schemas/LanguagePack' }
+    LanguagePackNotModified:
+      description: The language pack version matches If-None-Match. No response body is returned.
+      headers:
+        ETag:
+          description: Quoted SHA-256 version digest of the language pack.
+          schema: { type: string }
     InstallationListSuccess:
       description: A page of installations for the authenticated account.
       content:

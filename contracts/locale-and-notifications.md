@@ -19,14 +19,39 @@ Kullanıcı iletiyi kendi dilinde okur. Kullanıcı kabul ettiği koşulu sonra 
 
 ## 1. Açık diller
 
-Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Şimdilik iki dil açıktır: `en` ve `tr`.
+Açık dillerin listesi yalnız `contracts/locales.json` dosyasında durur. Açık diller yalnız `en` ve `tr` dilleridir. Ürün sahibi bu kararı 27 Aralık 2026 Pazar günü verdi. Bu karar, 26 Aralık 2026 Cumartesi günkü dil açılışının yerine geçer (CC-P334).
 
 - Başka dosyalar listeyi kopyalamaz. Liste gerekirse bu dosyadan okunur.
 - Yeni bir dili A Takımı PO ilan eder. Sonra bu dosyaya eklenir.
 - Varsayılan dil `en-GB` olur (Karar 44).
 - Açık pazar şimdilik yalnız `TR` pazarıdır.
+- `translated_languages` listesi tam çevrilmiş dilleri yazar. Bugün bu diller `en` ve `tr` dilleridir.
+- Kullanıcı daha önce kapalı bir dil seçmiş olabilir. Bu kullanıcı şirketin dilini görür. Şirketin dili de kapalıysa kullanıcı İngilizce görür. Kullanıcı hata almaz.
+- Kapalı dillerin çeviri taslakları ve bölge biçimleri silinmez. Kullanıcı bu taslakları görmez.
+- Kullanıcının kayıtlı dili kendiliğinden değişmez. Sunucu, kapalı dillerin “Language” kayıtlarını her sitede bir kez devre dışı yapar. Yönetici `retire_language` komutuyla kayıtları şirketin diline taşıyabilir.
 
 Dil kodu iki küçük harftir. Örneğin `tr` bir dil kodudur. Bölge eki isteğe bağlıdır. Örneğin `en-GB` geçerli bir yazımdır.
+
+## Bölge biçimleri
+
+Her pazar dilinin varsayılan biçimleri tek bir tablodadır. Tablo `contracts/locales.json` dosyasındaki `locale_formats` alanıdır (CC-P334).
+
+Tabloda her bölge için yedi değer vardır:
+
+- tarih biçimi,
+- saat biçimi ve saat düzeni,
+- sayı biçimi,
+- para birimi,
+- haftanın ilk günü,
+- kağıt boyutu.
+
+ABD ve Kanada bölgeleri Letter kağıt kullanır. Öteki bölgeler A4 kullanır. Örneğin `en-US` için hafta pazar günü başlar.
+
+Tablonun para birimi yalnız gösterim varsayılanıdır. İşlem para birimini değiştirmez.
+
+Tabloda satırı olmayan bölge dilin varsayılan bölgesini kullanır. Örneğin `de-AT` için `de-DE` satırı kullanılır. Dil de tabloda yoksa `en-GB` satırı kullanılır.
+
+Uygulama tablonun kopyasını `platform_core/config/locale_formats.json` dosyasında tutar. Kopya farklıysa sözleşme testi düşer.
 
 ## 2. Kritik iletiler
 
@@ -50,7 +75,7 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 
 ### Kim denetler
 
-- Bu depodaki sözleşme testi `keycloak` ve `backend` yerlerini denetler. Test her açık dilde her anahtarı arar.
+- Bu depodaki sözleşme testi `keycloak` ve `backend` yerlerini denetler. Test `translated_languages` listesindeki her dilde her anahtarı arar.
 - `ui` yerlerini `atonota-web` deposunun testi denetler. O test aynı listeyi okur. Bu iş B Takımının AJA-1735 işindedir.
 - Bir dilde kritik anahtar eksikse test düşer. Eksik anahtar sürüme giremez.
 
@@ -62,15 +87,25 @@ Frappe İngilizce kaynak metni anahtar olarak kullanır. Bu yüzden `en` dili i�
 
 `auth.account_locked` iletisi `auth.sign_in_failed` iletisiyle aynı metni taşır. Bu bilinçli bir karardır. Böylece ileti hesabın var olup olmadığını söylemez.
 
+### Kesinti, bakım ve düzelme duyuruları
+
+Operasyon ekibi kesinti, planlı bakım ve düzelme duyurusunu üç şablonla gönderir (`status.outage_announcement`, `status.maintenance_announcement`, `status.recovery_announcement`). Şablonlar her açık dilde bulunur. Bir dilde şablon metni eksikse sözleşme testi düşer. Tarih ve saat alıcının dilinde ve saat diliminde yazılır.
+
 ## 3. Bildirim dili
 
 Bildirimin dilini sistem seçer. Sıra `contracts/locales.json` dosyasındaki `notification_locale_order` alanındadır:
 
 1. Önce alıcının kendi dili seçilir. Alanın adı `recipient` olur.
-2. Alıcının dili boşsa kiracının dili seçilir. Alanın adı `tenant` olur.
-3. İkisi de boşsa `en-GB` seçilir.
+2. Alıcının dili boşsa bölümün dili seçilir. Alanın adı `department` olur. Bu dili bir uygulama `locale_layer_resolvers` kancasıyla verir. Çekirdek bu katmanı boş bırakır.
+3. Bölümün dili de boşsa kiracının dili seçilir. Alanın adı `tenant` olur. Kiracının dili `System Settings.language` alanındadır.
+4. Kiracının dili de boşsa sistemin dili seçilir. Alanın adı `system` olur. Sistemin dili site ayarındaki `default_language` anahtarındadır.
+5. Hepsi boşsa `en-GB` seçilir.
 
-Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `de` ise bu adım atlanır. Sonra kiracının dili denenir.
+Bir değer yalnız dili açıksa sayılır. Örneğin alıcının dili `pl` ise bu adım atlanır. Sonra kiracının dili denenir.
+
+Gönderenin oturumundaki dil e-postanın dilini seçmez.
+
+Seçilen dilden bir yedek dil zinciri çıkar. Zincir CLDR üst dil kuralını izler. Örneğin `de-AT` için sıra `de-AT`, `de` ve `en-GB` olur. Ekran etiketleri ve bildirim e-postası aynı işlevi kullanır. İşlevin adı `resolve_locale_chain` olur.
 
 Bu kural e-postaya ve uygulama bildirimine uygulanır. Tarih ve sayı da seçilen dilin biçimiyle yazılır. Örneğin Türkçe kullanıcıya giden e-postada tarih Türkçe yazılır.
 
@@ -108,9 +143,9 @@ Metnin içeriğini hukuk danışmanı yazar. Bu sözleşme yalnız metnin nasıl
 
 ### Metin seçimi
 
-Sunucu metni kullanıcının ülkesine ve diline göre seçer. Sıra şöyledir:
+Ülke, şirket kaydındaki ülkeden okunur. İstemciden gelen ülkeye güvenilmez. Sunucu metni bu ülkeye ve seçilen dile göre seçer. Sıra şöyledir:
 
-1. Sunucu o ülkede kullanıcının dilindeki metni arar.
+1. Sunucu o ülkede seçilen dildeki metni arar.
 2. Metin yoksa aynı ana dildeki metni arar. Örneğin `tr-TR` için `tr` metnine bakar.
 3. Metin yine yoksa o ülkenin `en-GB` metnini seçer.
 4. O ülkenin `en-GB` metni de yoksa sunucu isteği reddeder.
@@ -126,7 +161,7 @@ Kayıt şu alanları taşır:
 | `acceptance_id` | Kaydın tek kimliği |
 | `terms_id` | Koşulun kimliği. Örneğin `terms-of-use` |
 | `terms_version` | Ekranda gösterilen metnin sürümü |
-| `jurisdiction` | Ekranda gösterilen metnin ülkesi |
+| `jurisdiction` | Şirket kaydından okunan ve ekranda gösterilen metnin ülkesi |
 | `shown_locale` | Ekranda gösterilen metnin dili |
 | `text_sha256` | Ekranda gösterilen metnin SHA-256 özeti |
 | `user` | Kabul eden kullanıcının Keycloak kimliği (`sub`) |
@@ -148,8 +183,12 @@ Adres şemasını fatura ülkesi belirler. Alanın adı `billing_country` olur. 
 
 Arayüz dili adres şemasını belirlemez. Örneğin İngilizce ekranı açan kullanıcı Türkiye adresi girebilir.
 
-- Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar.
-- Başka ülkeler şimdilik `default` biçimini kullanır. Bu biçimde il alanı yoktur.
+- Türkiye (`TR`) adresinde `line1`, `district` ve `province` zorunludur. `province` alanı ili tutar. Posta kodu girildiyse 5 rakam (`^[0-9]{5}$`) olur. Sitede `trl_address_catalogue_ready` açıksa il ve ilçe eşlemesi `TRL District` kataloğundan doğrulanır.
+- Öncelikli pazarların (`DE`, `GB`, `US`, `JP` ve `TR`) alan sırası, zorunlu alanları ve posta kodu deseni `google/libaddressinput` (Apache-2.0) verisinden alınır.
+- Posta kodunun zorunlu olduğu ülkeler şemadaki `required` listesindedir. Örneğin `DE`, `GB`, `US` ve `JP` bu ülkelerdendir. Posta kodu ülkenin `postal_code_pattern` desenine uymazsa sunucu adresi HTTP 422 ile reddeder.
+- Tabloda olmayan ülkeler `default` biçimini kullanır ve hata dönmez.
+- Kuzey Kıbrıs kodu `QN` fatura ülkesi olamaz. Bu kod yalnız bu sistemin içindedir. Sunucu bu ülkeyle gelen adresi HTTP 422 ile reddeder (D-20).
+- Adres formu biçimini `platform_core.api.billing.get_address_format` okuma ucu verir. Dış adres doğrulama servisine istek atılmaz.
 
 ### Ad ve unvan
 
@@ -162,16 +201,93 @@ Vergi numarası denetiminin sonucu `result` alanındadır. Üç değer vardır:
 | Değer | Anlamı | Ekran ne yapar |
 | --- | --- | --- |
 | `valid` | Servis numarayı doğruladı. | İşe devam eder. |
-| `invalid` | Servis numarayı reddetti. | "Numara yanlış" der. |
+| `invalid` | Ülke kuralı ya da servis numarayı reddetti. | "Numara yanlış" der. |
 | `unavailable` | Servis yanıt vermedi. Numara hakkında bilgi yok. | "Numara yanlış" demez. Taslağı korur. Sonra yeniden dener. |
 
+### `invalid` sonucunun iki kaynağı
+
+`invalid` sonucunu iki kaynak verir:
+
+1. Ülke kuralı numarayı reddeder. Bu durumda sunucu servisi hiç çağırmaz.
+2. Vergi servisi numarayı reddeder.
+
+Ülke kuralları şemadaki `x-tax-id-rules` bölümündedir. Kuralı olmayan ülkenin numarası doğrudan servise gider.
+
+- Türkiye (`TR`) için numara iki biçimden birine uymalıdır. Birincisi 10 haneli VKN (vergi kimlik numarası) biçimidir. İkincisi 11 haneli TCKN (T.C. kimlik numarası) biçimidir. Son haneler sağlama hanesidir. Sağlama hanesi yanlışsa sonuç `invalid` olur.
+- AB ülkesinin numarası o ülkenin KDV numarası kalıbına uymalıdır. Numaranın başındaki ülke kodu fatura ülkesinin kodu olmalıdır. Yunanistan için bu kod `EL` olur.
+- AB numarasını VIES denetler. VIES, AB'nin KDV numarası denetim servisidir. Denetleyiciyi site ayarındaki `tax_id_vies_checker` anahtarı seçer.
+- Şimdilik yalnız sahte denetleyici vardır. Değeri `fake` olur. Sahte denetleyici dışarıya istek atmaz.
+- Sahte denetleyici `tax_id_fake_vies_rejected` listesindeki numaraları reddeder. `tax_id_fake_vies_silent` listesindeki numaralara yanıt vermez. Numaralar ülke koduyla yazılır. Örneğin `DE999999999` yazılır.
+- Ayar yoksa AB numarasının sonucu `unavailable` olur.
+
 Bu sonuç vergi tutarı değildir. Vergi tutarı `contracts/tax-result.md` sözleşmesindedir. O sözleşmenin kaynak işi AJA-1756'dır.
+
+## 6. SMS bildirimi
+
+Kod `apps/platform_core/platform_core/notification_sms.py` dosyasındadır. Kaynak iş CC-P306'dır.
+
+### Metnin dili
+
+SMS metni alıcının dilinde hazırlanır. Dil sırası 3. bölümdeki e-posta sırasıyla aynıdır.
+
+### Parça hesabı
+
+Sunucu SMS metninin parça sayısını gönderimden önce hesaplar. Parça, tek SMS içinde giden metin bölümüdür.
+
+- Metnin bütün harfleri GSM-7 alfabesindeyse hesap GSM-7 ile yapılır. GSM-7, SMS'in 7 bitlik temel alfabesidir.
+- GSM-7 dışında tek harf varsa hesap UCS-2 ile yapılır. Örneğin `ş`, `ğ` ve `ı` harfleri GSM-7 dışındadır.
+- Tek parça GSM-7'de 160, UCS-2'de 70 birimdir.
+- Metin tek parçaya sığmazsa her parça GSM-7'de 153, UCS-2'de 67 birim taşır. Kalan birimleri parça başlığı kullanır.
+- GSM-7 ek tablosundaki harfler 2 birimdir. Örneğin `€` ve `{` böyledir.
+- UCS-2'de temel düzlem dışındaki harf 2 birimdir. Örneğin bir emoji 2 birimdir.
+
+### Gönderimin durması
+
+Şablon en çok kaç parça olacağını `max_segments` alanında yazar. Parça sayısı bu sınırı aşarsa sunucu gönderimi durdurur.
+
+Sunucu gönderimi durdurursa `status` alanı `blocked` olur. Nedeni `reason_code` alanı yazar:
+
+| Neden kodu | Anlamı |
+| --- | --- |
+| `SMS_PHONE_MISSING` | Alıcının telefon numarası yok. |
+| `SMS_PROVIDER_MISSING` | Site ayarında bilinen bir sağlayıcı yok. |
+| `SMS_COUNTRY_SETTINGS_MISSING` | Alıcının ülkesi için SMS ayarı yok. |
+| `SMS_SENDER_NAME_MISSING` | Ülke ayarında gönderici adı yok. |
+| `SMS_TEMPLATE_REGISTRATION_MISSING` | Ülke ayarında şablonun kayıt numarası yok. |
+| `SMS_SEGMENT_LIMIT_EXCEEDED` | Parça sayısı şablonun sınırını aşıyor. |
+
+Aynı olay aynı alıcıya ikinci kez gönderilirse `status` alanı `duplicate` olur. Sağlayıcı ikinci iletiyi göndermez.
+
+### Ülke ayarı
+
+Gönderici adı ve şablon kayıt numarası ülke başına site ayarından gelir. Anahtar `sms_country_settings` olur. Örnek:
+
+```json
+{
+  "sms_provider": "fake",
+  "sms_country_settings": {
+    "TR": {
+      "sender_name": "SAMPLE",
+      "template_registrations": {"sample_notice": "TR-SAMPLE-0001"}
+    }
+  }
+}
+```
+
+### Sağlayıcı
+
+Sağlayıcıyı site ayarındaki `sms_provider` anahtarı seçer. Şimdilik yalnız sahte sağlayıcı vardır. Değeri `fake` olur.
+
+- Sahte sağlayıcı dışarıya istek atmaz. İletiyi yalnız bellekte tutar.
+- Ayar boşsa ya da ad bilinmiyorsa gönderim durur.
+- Ticari ileti onayı bu sözleşmenin dışındadır.
 
 ## Başarı, hata ve belirsiz sonuç
 
 - Alıcının dili boşsa kiracının dili seçilir.
 - Bir dilde kritik anahtar eksikse sözleşme testi düşer.
 - Vergi servisi yanıt vermezse sonuç `unavailable` olur.
+- SMS parça sayısı şablonun sınırını aşarsa gönderim durur.
 
 ## Testi çalıştırma
 

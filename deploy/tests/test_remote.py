@@ -61,6 +61,16 @@ exit 0
 """
 
 
+FAKE_GPG = r"""#!/usr/bin/env bash
+output=""
+while (($#)); do
+    if [[ "$1" == --output ]]; then output="$2"; shift; fi
+    shift
+done
+{ printf 'fake-gpg\n'; cat; } >"${output:?}"
+"""
+
+
 def gnu_tools():
     probe = subprocess.run(["mv", "--version"], capture_output=True, text=True)
     return probe.returncode == 0 and "GNU" in probe.stdout
@@ -88,6 +98,10 @@ class RemoteScripts(unittest.TestCase):
         fake_bin.mkdir()
         (fake_bin / "docker").write_text(FAKE_DOCKER)
         (fake_bin / "docker").chmod(0o755)
+        # remote/backup encrypts the identity files when offsite.env names a key (CC-P182).
+        # deploy/tests/test_cc_p182.py runs the real gpg; here a stand-in marks the data.
+        (fake_bin / "gpg").write_text(FAKE_GPG)
+        (fake_bin / "gpg").chmod(0o755)
         self.environment = {
             **os.environ,
             "PATH": f"{fake_bin}:{os.environ['PATH']}",
@@ -787,6 +801,28 @@ class RemoteScripts(unittest.TestCase):
         self.assertNotEqual(missing.returncode, 0)
         self.assertIn("keycloak", missing.stderr)
 
+    def test_frontends_trust_only_the_edge_subnet(self):
+        subnet = "172.29.42.0/24"
+        deployment = self.apply("alpha", self.press_backend(1), press_enabled=1,
+                            ATONOTA_FIRST_INSTALL="1", FAKE_SUBNET=subnet)
+        self.assertEqual(deployment.returncode, 0, deployment.stderr)
+        self.assertIn(f"ATONOTA_EDGE_SUBNET={subnet}", self.release_env("alpha", 1).splitlines())
+        stack = (DEPLOY / "compose" / "stack.yaml").read_text()
+        self.assertNotIn("0.0.0.0/0", stack)
+        for service in ("tenant-frontend", "press-frontend"):
+            block = stack.split(f"\n  {service}:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("UPSTREAM_REAL_IP_ADDRESS: ${ATONOTA_EDGE_SUBNET:?}", block)
+            self.assertIn("UPSTREAM_REAL_IP_HEADER: X-Forwarded-For", block)
+
+    def test_invalid_frontend_subnet_stops_before_pull(self):
+        for answer in ("", "0.0.0.0/0", "bad", "172.29.0.0/24 172.30.0.0/24"):
+            with self.subTest(answer=answer):
+                deployment = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
+                                    FAKE_SUBNET=answer)
+                self.assertNotEqual(deployment.returncode, 0)
+                self.assertIn("edge network", deployment.stderr)
+                self.assertFalse(any(" pull " in line for line in self.calls()))
+
     def test_each_environment_has_its_own_edge_network(self):
         # alpha containers could reach beta Keycloak over one shared network (finding K2).
         self.first_install("alpha")
@@ -908,7 +944,8 @@ class RemoteScripts(unittest.TestCase):
         offsite_log = self.folder / "rclone.log"
         result = self.apply("prod", self.backend(2, "prod"), FAKE_RCLONE_LOG=str(offsite_log))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(offsite_log.read_text().splitlines(), ["copy", "check"])
+        # One pair for the backup and one pair for the deletion ledger (CC-P187).
+        self.assertEqual(offsite_log.read_text().splitlines(), ["copy", "check", "copy", "check"])
         backup = self.index("backup --with-files")
         brand = self.index("set-config -- identity_brand_name")
         migrate = self.index(" migrate", start=brand)

@@ -16,21 +16,46 @@ SECRET_KEY = re.compile(
 	r"|apikey|credential|credentials|authorization|otp|signature|salt|cookie|sid|pem)(_|$)",
 	re.IGNORECASE,
 )
+# CC-P251: fields that hold a phone number. E-mail addresses are found in any text value.
+PHONE_KEY = re.compile(r"(^|_)(phone|mobile|mobileno|gsm|fax|tel|telephone)(_|$)", re.IGNORECASE)
+EMAIL = re.compile(r"(?<![\w.+-])([\w.+-])[\w.+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+# A phone number in free text starts with + or 0 and has 10 to 15 digits, split only by spaces.
+# Dates and amounts use other separators, so they stay as they are.
+PHONE = re.compile(r"(?<![\w+])(?:\+|0)\d(?: ?\d){8,13}(?![\w])")
 
 
-def _redact(payload):
+def _mask_phone(text: str) -> str:
+	digits = re.sub(r"\D", "", text)
+	return f"***{digits[-2:]}" if digits else text
+
+
+def _mask_text(text: str) -> str:
+	text = EMAIL.sub(lambda match: f"{match.group(1)}***@{match.group(2)}", text)
+	return PHONE.sub(lambda match: _mask_phone(match.group(0)), text)
+
+
+def mask(payload, key: str = ""):
+	"""Hide secret fields, e-mail addresses and phone numbers.
+
+	The history and the tool results use this same mask. A secret field becomes `[REDACTED]`.
+	An e-mail keeps its first letter and its domain. A phone number keeps its last two digits.
+	"""
 	if isinstance(payload, dict):
 		return {
-			str(key): (REDACTED if SECRET_KEY.search(str(key)) else _redact(child))
-			for key, child in payload.items()
+			str(child_key): (REDACTED if SECRET_KEY.search(str(child_key)) else mask(child, str(child_key)))
+			for child_key, child in payload.items()
 		}
 	if isinstance(payload, (list, tuple)):
-		return [_redact(child) for child in payload]
+		return [mask(child, key) for child in payload]
+	if isinstance(payload, str):
+		if PHONE_KEY.search(key):
+			return _mask_phone(payload)
+		return _mask_text(payload)
 	return payload
 
 
 def _text(payload) -> str:
-	return json.dumps(_redact(payload), default=str, sort_keys=True)[:MAX_TEXT]
+	return json.dumps(mask(payload), default=str, sort_keys=True)[:MAX_TEXT]
 
 
 def _caller() -> tuple[str, str]:

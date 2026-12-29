@@ -229,7 +229,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		),
 		"platform_core.shell.cache": _build_module(
 			"platform_core.shell.cache",
-			BOOTSTRAP_KEY_PREFIX="platform_core:shell:bootstrap:v3:",
+			BOOTSTRAP_KEY_PREFIX="platform_core:shell:bootstrap:v4:",
 			forget_user_bootstrap=lambda user: None,
 			permission_version=lambda: "cc164-perm-v1",
 		),
@@ -262,6 +262,7 @@ def _load_modules():
 		"platform_core.version_check",
 		"platform_core.subscription",
 		"platform_core.api.collection",
+		"platform_core.company_rate_limit",
 	)
 	if REAL_FRAPPE:
 		return [importlib.import_module(name) for name in target_names]
@@ -291,6 +292,7 @@ def _load_modules():
 	version_check_mod,
 	subscription_mod,
 	collection_api,
+	company_limit,
 ) = _load_modules()
 
 
@@ -489,7 +491,7 @@ class CC164Sandbox:
 					return False
 		return True
 
-	def _capture_csv(self, table: list[list], filename: str) -> None:
+	def _capture_csv(self, table: list[list], filename: str, _layout=None) -> None:
 		buffer = io.StringIO()
 		writer = csv.writer(buffer)
 		for row in table:
@@ -513,6 +515,7 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(collection_mod, "frappe", fake_frappe),
 			patch.object(collection_mod, "get_permitted_fields", self._permitted_fields),
 			patch.object(session_locale, "frappe", fake_frappe),
@@ -525,6 +528,7 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(collection_mod, "frappe", fake_frappe),
 			patch.object(collection_mod, "get_permitted_fields", self._permitted_fields),
 			patch.object(session_locale, "frappe", fake_frappe),
@@ -539,15 +543,18 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(subscription_mod, "frappe", fake_frappe),
 			patch.object(list_export_mod, "frappe", fake_frappe),
-			patch.object(list_export_mod, "build_csv_response", self._capture_csv),
+			patch.object(list_export_mod, "send_csv_file", self._capture_csv),
+			# The region of the file layout has its own test (CC-P276).
+			patch.object(list_export_mod, "user_decimal_mark", lambda account: "."),
 			patch.object(metadata_mod, "frappe", fake_frappe),
 			patch.object(metadata_mod, "has_permission", fake_frappe.has_permission),
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
 			patch.object(metadata_mod, "permission_version", lambda: "cc164-perm-v1"),
 			# Label translation has its own test (CC-159). Here labels keep their source text.
-			patch.object(metadata_mod, "label_translator", lambda account: lambda text, **_kwargs: text),
+			patch.object(metadata_mod, "label_translator", lambda account, **_options: lambda text, **_kwargs: text),
 			patch.object(metadata_policy, "frappe", fake_frappe),
 			patch.object(session_locale, "frappe", fake_frappe),
 		):
@@ -563,7 +570,7 @@ class CC164Sandbox:
 			patch.object(metadata_mod, "is_system_user", lambda account: False),
 			patch.object(metadata_mod, "permission_version", lambda: "cc164-perm-v1"),
 			# Label translation has its own test (CC-159). Here labels keep their source text.
-			patch.object(metadata_mod, "label_translator", lambda account: lambda text, **_kwargs: text),
+			patch.object(metadata_mod, "label_translator", lambda account, **_options: lambda text, **_kwargs: text),
 			patch.object(metadata_policy, "frappe", fake_frappe),
 			patch.object(session_locale, "frappe", fake_frappe),
 		):
@@ -602,6 +609,7 @@ class CC164Sandbox:
 		with (
 			patch.object(collection_api, "frappe", fake_frappe),
 			patch.object(collection_api, "require_session", return_value=user),
+			patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None),
 			patch.object(record_edit_mod, "frappe", fake_frappe),
 			patch.object(record_edit_mod, "get_permitted_fields", self._permitted_fields),
 			patch.object(version_check_mod, "frappe", fake_frappe),

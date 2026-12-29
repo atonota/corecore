@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "source": "Base URL",
+      "context": "PLT AI API",
+      "note": "Field label on the AI API form. The value is the web address of the model service.",
+      "max_length": 30
+    },
+    {
+      "source": "Enabled",
+      "context": "PLT AI API",
+      "note": "Checkbox label. Use the same word as the other AI forms.",
+      "max_length": 20
+    }
+  ]
+}

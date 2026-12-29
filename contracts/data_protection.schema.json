@@ -1,0 +1,141 @@
+{
+  "info": {"title": "Data protection rules and sub-processor list", "version": "0.2.0"},
+  "paths": {},
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "data_protection.schema.json",
+  "title": "Data protection rules and sub-processor list",
+  "description": "CC-P338. One record for each data protection law that a market applies. Each record carries the retention period, the consent age and the data portability rule. CC-P293 reads the retention period from these records. The sub-processor list is versioned: a change opens a new version and an old version is never changed. The legal text pages read the list from this record. This contract carries no legal text and makes no legal decision. Every value has the review state of the product owner.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry_version", "laws"],
+  "properties": {
+    "registry_version": {"type": "string", "minLength": 1, "description": "Version of the law registry. A changed value gets a new version."},
+    "laws": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/law"}}
+  },
+  "$defs": {
+    "country": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2 country code, or a private code listed in contracts/locales.json."},
+    "review": {
+      "type": "string",
+      "enum": ["pending_legal_review", "approved"],
+      "description": "pending_legal_review: a product default that a lawyer has not approved yet. approved: the product owner approved the value after legal review."
+    },
+    "law": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["law_id", "name", "countries", "retention", "consent", "portability", "data_location", "review"],
+      "properties": {
+        "law_id": {"type": "string", "enum": ["KVKK", "GDPR", "UK_GDPR", "CH_NFADP", "US_CCPA_CPRA", "CA_PIPEDA", "AU_PRIVACY_ACT", "RU_152_FZ", "AR_LAW_25326", "BR_LGPD", "CN_PIPL", "IN_DPDPA", "ID_PDP_LAW", "JP_APPI", "MX_LFPDPPP", "SA_PDPL", "ZA_POPIA", "KR_PIPA", "TRNC_89_2007"]},
+        "name": {"type": "string", "minLength": 1, "description": "Short official name of the law."},
+        "countries": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/country"}, "description": "Countries of the users that this law covers. A country is listed under one law only."},
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["days_after_account_closure"],
+          "properties": {
+            "days_after_account_closure": {"type": "integer", "minimum": 1, "description": "Days that personal data stays after the account is closed. Then the data is deleted or anonymised."}
+          }
+        },
+        "consent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minimum_age"],
+          "properties": {
+            "minimum_age": {"type": ["integer", "null"], "minimum": 1, "maximum": 21, "description": "Below this age a guardian must give the consent. null when the law sets no age. The age that the product enforces is in config/digital_consent_ages.json. It is never below this value."},
+            "applies_from": {"type": "string", "format": "date", "description": "Day from which the age rule of the law applies, when it is later than the law itself."},
+            "by_country": {"type": "object", "propertyNames": {"pattern": "^[A-Z]{2}$"}, "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 21}, "description": "Country values that replace minimum_age. GDPR lets each member state choose an age from 13 to 16."}
+          }
+        },
+        "portability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["right", "response_days"],
+          "properties": {
+            "right": {"type": "boolean", "description": "true: the user may take a copy of the data in a machine readable format."},
+            "response_days": {"type": ["integer", "null"], "minimum": 1, "description": "Days to answer a portability request. null when the law has no portability right or sets no number of days for it."}
+          }
+        },
+        "data_location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["in_country_storage"],
+          "properties": {
+            "in_country_storage": {"type": "boolean", "description": "true: the law asks that the first copy of the personal data is kept in the country."},
+            "warning_code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]+$", "description": "Machine readable code of the data location warning. Present when in_country_storage is true."},
+            "condition": {"type": "string", "minLength": 1, "description": "The case in which the law asks for storage in the country, when it does not ask it from everyone."}
+          }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Text of each value. It is official unless secondary is true. The retention period is a product default and has no source.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "url", "article"],
+            "properties": {
+              "field": {"type": "string", "enum": ["name", "consent", "portability", "data_location"]},
+              "url": {"type": "string", "pattern": "^https://"},
+              "article": {"type": "string"},
+              "secondary": {"type": "boolean", "description": "true: the official text was not read for this value. A lawyer checks it first."}
+            }
+          }
+        },
+        "review": {"$ref": "#/$defs/review"}
+      }
+    },
+    "country_rule": {
+      "type": "object",
+      "description": "The answer for one country. The sign-up screen shows the warnings before the user signs up.",
+      "additionalProperties": false,
+      "required": ["country", "law_id", "name", "retention_days", "consent_age", "portability", "data_location", "review", "warnings"],
+      "properties": {
+        "country": {"$ref": "#/$defs/country"},
+        "law_id": {"type": "string"},
+        "name": {"type": "string"},
+        "retention_days": {"type": "integer", "minimum": 1},
+        "consent_age": {"type": ["integer", "null"], "minimum": 1, "description": "null when the law of the country sets no age."},
+        "portability": {"type": "object"},
+        "data_location": {"type": "object"},
+        "review": {"$ref": "#/$defs/review"},
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message"],
+            "properties": {
+              "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]+$"},
+              "message": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "subprocessor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 140, "description": "Company name of the sub-processor."},
+        "purpose": {"type": "string", "maxLength": 280, "description": "Short purpose. The legal text owner fills it."},
+        "location": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "Country where the sub-processor keeps the data."}
+      }
+    },
+    "subprocessor_list": {
+      "type": "object",
+      "description": "One version of the sub-processor list. A published version is never changed or deleted.",
+      "x-append-only": true,
+      "additionalProperties": false,
+      "required": ["list_version", "published_at", "subprocessors"],
+      "properties": {
+        "list_version": {"type": "integer", "minimum": 1, "description": "1 for the first list. Each change adds 1."},
+        "published_at": {"type": "string", "format": "date-time", "description": "Moment of publishing in UTC, ISO 8601."},
+        "subprocessors": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/subprocessor"}}
+      }
+    }
+  },
+  "x-first-subprocessor-list": {
+    "source": "Project owner decision, 26 December 2026.",
+    "subprocessors": [{"name": "Hetzner"}, {"name": "Amazon AWS"}]
+  }
+}

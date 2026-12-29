@@ -70,8 +70,13 @@ RESELLER_ROLES = frozenset({"Reseller Admin", "Reseller Assistant"})
 # press_tr opens this role on the Press site. Only Administrator gives it (AJA-421).
 # The name is written here: platform_core does not import press_tr.
 RECOVERY_REVIEWER_ROLE = "Recovery Reviewer"
+SUPPORT_SESSION_ROLE = "PLT Support Session"
 # The holder cannot change these roles, give them to anyone or give them permission rows.
-CLOSED_ROLES = frozenset(STANDARD_ROLES) | {ROLE, RECOVERY_REVIEWER_ROLE} | RESELLER_ROLES
+CLOSED_ROLES = (
+	frozenset(STANDARD_ROLES)
+	| {ROLE, RECOVERY_REVIEWER_ROLE, SUPPORT_SESSION_ROLE}
+	| RESELLER_ROLES
+)
 
 
 def ensure_permissions() -> None:
@@ -218,6 +223,8 @@ def guard_role_profile(doc, method=None, *args, **kwargs) -> None:
 
 def guard_custom_docperm(doc, method=None, *args, **kwargs) -> None:
 	"""Only rows of a business type for a role outside the standard roles change."""
+	if getattr(frappe.flags, "in_fixtures", False) and method == "before_insert" and doc.parent:
+		copy_standard_rows(doc.parent)
 	if _trusted():
 		return
 	before = _before(doc)

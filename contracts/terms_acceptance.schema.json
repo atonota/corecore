@@ -4,7 +4,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "terms_acceptance.schema.json",
   "title": "Terms acceptance record",
-  "description": "One record for each acceptance of a binding text (AJA-1776, CC-P294). A new acceptance writes a new record. An old record is never changed or deleted by the product. The record keeps the language of the text that the user saw and the SHA-256 digest of that text. The published text versions are described in $defs.terms_version.",
+  "description": "One record for each acceptance of a binding text (AJA-1776, CC-P294). A new acceptance writes a new record. An old record is never changed or deleted by the product. The server reads the country from the company record and never trusts a country from the client. The record keeps the country, the language of the text that the user saw and the SHA-256 digest of that text. The published text versions are described in $defs.terms_version.",
   "type": "object",
   "x-append-only": true,
   "additionalProperties": false,
@@ -13,8 +13,8 @@
     "acceptance_id": {"type": "string", "minLength": 1, "description": "Unique id of this record."},
     "terms_id": {"type": "string", "minLength": 1, "description": "Id of the binding text. Example: terms-of-use."},
     "terms_version": {"type": "string", "minLength": 1, "description": "Version of the text that was shown. A new text gets a new version."},
-    "jurisdiction": {"$ref": "#/$defs/jurisdiction", "description": "Country of the text that was shown. It is the jurisdiction of the published terms version."},
-    "shown_locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "description": "Language of the text on the screen at the moment of acceptance. If the user changed the language during sign-up, this is the last shown language. If the chosen language has no text in the country, this is en-GB, the language of the fallback text."},
+    "jurisdiction": {"$ref": "#/$defs/jurisdiction", "description": "Country of the text that was shown. The server reads it from the country on the company record and ignores any country sent by the client."},
+    "shown_locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "description": "Language of the text on the screen at the moment of acceptance. If the user changed the language during sign-up, this is the last shown language. If the chosen language has no text in the company's country, this is en-GB, the language of the fallback text."},
     "text_sha256": {"$ref": "#/$defs/text_sha256", "description": "SHA-256 digest of the text that was shown. The server copies it from the published terms version after it checks the stored text against it."},
     "user": {"type": "string", "minLength": 1, "description": "Keycloak subject (sub) of the user who accepted."},
     "accepted_at": {"type": "string", "format": "date-time", "description": "Moment of acceptance in UTC, ISO 8601."}
@@ -25,7 +25,7 @@
     "terms_version": {
       "type": "object",
       "title": "Published terms version",
-      "description": "One published text of a binding document for one country and one language (CC-P294). The server picks the text by country and language. If the language has no text in the country, the server picks the en-GB text. A published version is never changed or deleted. A new text gets a new version.",
+      "description": "One published text of a binding document for one country and one language (CC-P294). The server reads the country from the company record and picks the text by country and language. If the language has no text in the country, the server picks the en-GB text. A published version is never changed or deleted. A new text gets a new version.",
       "x-immutable": true,
       "x-fallback-locale": "en-GB",
       "additionalProperties": false,

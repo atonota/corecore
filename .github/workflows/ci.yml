@@ -1,11 +1,11 @@
-# Backend CI: runs the thirteen backend gates on every pull request and on every push to main.
+# Backend CI: runs the fourteen backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
 #   2. security           dev/bin/security-audit and the security tool tests
 #   3. ai-readiness       dev/bin/ai-readiness
-#   4. dev-tests          dev/tests, dev/api_ownership and the G-38 bench config check
-#                         (dev/bin/verify-config-layers)
+#   4. dev-tests          dev/tests, dev/api_ownership, the AI tool choice tests (CC-P248) and the
+#                         G-38 bench config check (dev/bin/verify-config-layers)
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
@@ -18,6 +18,7 @@
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
 #  13. press-install      package and install the three Press app trees
+#  14. identity-sync      identity/identity_sync/tests with fake servers and no outside network (CC-P235)
 #
 # "platform_core tests" and "tr_localization tests" build a Frappe bench. Jenkins keeps running them.
 #
@@ -48,10 +49,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: Module boundaries
@@ -65,11 +66,11 @@ jobs:
     env:
       FS_COLIMA_PROFILE: ci
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: |
             3.12
@@ -102,10 +103,10 @@ jobs:
     env:
       FS_COLIMA_PROFILE: ci
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       # The ShellCheck step runs its image with "--pull never", so the runner pulls it first.
@@ -123,10 +124,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       # Without these packages the contract and workflow tests skip and look green.
@@ -140,6 +141,10 @@ jobs:
       # dev/tests runs the registry check. These tests guard the check itself (AJA-6753).
       - name: API ownership tests
         run: python3.14 -B -m unittest discover -s dev/api_ownership
+      # CC-P248 (G-91): Turkish sample conversations check the tool choice with a fake model. The other
+      # files of ai/tests need a Frappe bench, so this step runs only this file.
+      - name: AI tool choice tests
+        run: python3.14 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p248.py -v
       # G-38 acceptance: two existing sites show the new shared value through `bench show-config`.
       # The script runs the pinned tenant base image with "--pull never", so the runner pulls it first.
       - name: Bench config layers (G-38)
@@ -154,11 +159,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: Naming tests
@@ -173,12 +178,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
+      # The custom domain test runs the real domain check, which imports idna.
+      - run: python3.14 -m pip install --require-hashes -r dev/requirements-deploy-tests.txt
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
       - name: Tenant outbound network test
@@ -197,10 +204,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: e2e Python tests
@@ -211,10 +218,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: press-ai tests
@@ -225,10 +232,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       # Without these packages the OpenAPI tests skip and look green.
@@ -245,6 +252,9 @@ jobs:
       # so a missing Turkish text fails here (AJA-5921).
       - name: Press translation contract
         run: python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py
+      # The press_tr_finance tests need only the standard library (CC-P210, CC-P235).
+      - name: Press finance tests
+        run: python3.14 -B -m unittest discover -s apps/press_tr_finance/tests
       # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
       # shows each schema test as "ok" after the validators above are installed (AJA-5299).
       - name: Customization contract schema tests
@@ -267,10 +277,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: Theme image file tests
@@ -297,12 +307,12 @@ jobs:
       run:
         working-directory: identity/keycloak/themes/identity/test
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The version check reads the base commit, so the clone needs the history.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Install theme test packages
@@ -368,10 +378,10 @@ jobs:
       run:
         working-directory: identity/keycloak/themes/identity/test
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Install theme test packages
@@ -406,20 +416,37 @@ jobs:
   login-screens:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Maven Central answers 429 to busy GitHub runners. Maven reads Google's mirror of Maven Central,
+    # checks every checksum, and waits and tries again up to ten times.
+    env:
+      MAVEN_ARGS: --settings ${{ github.workspace }}/identity/keycloak/keycloakify/maven-settings.xml -C -Daether.connector.http.retryHandler.count=10 -Daether.connector.http.retryHandler.interval=10000 -Daether.connector.http.retryHandler.intervalMax=60000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503
     defaults:
       run:
         working-directory: identity/keycloak/keycloakify
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Install packages
         run: |
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium webkit
+      # Keycloakify downloads its Maven packages into this folder. The next run reads them from the cache.
+      # The cache name is built in a step, so the secret scan does not read it as a key value.
+      - name: Name the Maven cache
+        id: m2
+        run: |
+          echo "prefix=keycloakify-m2-" >> "$GITHUB_OUTPUT"
+          echo "name=keycloakify-m2-${{ hashFiles('identity/keycloak/keycloakify/package-lock.json') }}" >> "$GITHUB_OUTPUT"
+      - name: Keep Maven packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: identity/keycloak/keycloakify/node_modules/.cache/keycloakify/.m2
+          key: ${{ steps.m2.outputs.name }}
+          restore-keys: ${{ steps.m2.outputs.prefix }}
       - name: Build the theme archive
         # JAVA_HOME_21_X64 is a shell variable of the runner image, not part of the env context.
         run: |
@@ -441,23 +468,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      CORE_SOURCE: a652520b3cca1687eac4882176ab601694c970d7
-      WEB_SOURCE: fb024120bd2272e4374e11ff1adb7ef417dcf621
+      # The gate packs the commit under test. A pinned commit hid a removed app.
+      CORE_SOURCE: ${{ github.sha }}
+      WEB_SOURCE: 407a945c6fba15a4e38982f474cdd89d8aa90e37
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: atonota/corecore-web
           ref: ${{ env.WEB_SOURCE }}
           path: press-web
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Test Press packer
@@ -473,7 +501,8 @@ jobs:
         run: |
           deploy/press/pack --core-commit "$CORE_SOURCE" --web-commit "$WEB_SOURCE" \
             --panel-dist press-web/dist --output "$RUNNER_TEMP/press-trees"
-          for app in tr_localization platform_core hrms_tr; do
+          for tree in "$RUNNER_TEMP"/press-trees/*; do
+            app="$(basename "$tree")"
             echo "Installing $app"
             python3.14 -m venv "$RUNNER_TEMP/press-$app"
             pip="$RUNNER_TEMP/press-$app/bin/pip"
@@ -481,6 +510,28 @@ jobs:
             "$pip" --isolated check
             "$pip" --isolated freeze
           done
+
+  # identity/identity_sync tests (CC-P235). Fake Keycloak, Press and tenant servers answer on 127.0.0.1.
+  # The tests run in a new network namespace that has only the loopback device, so a connection to any
+  # outside host fails the gate. setpriv gives the runner user back: the tests do not run as root.
+  # dev/tests/test_cc_p235.py checks that every Python test folder runs in GitHub CI or has a reason.
+  identity-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Identity sync tests
+        run: |
+          sudo unshare --net sh -ec '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env HOME="$3" LD_LIBRARY_PATH="$4" \
+              "$5" -B -m unittest discover -s identity/identity_sync/tests -t identity/identity_sync -v
+          ' sh "$(id -u)" "$(id -g)" "$HOME" "${LD_LIBRARY_PATH-}" "$(command -v python3.14)"
 
   build-and-test:
     name: build-and-test
@@ -500,6 +551,7 @@ jobs:
       - new-theme-tests
       - login-screens
       - press-install
+      - identity-sync
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import frappe
 
-from platform_core.ai.tests.base import DOCTYPE, USER_A, USER_B, AiTestCase
+from platform_core.ai.tests.base import DESK_USER, DOCTYPE, MANAGER, USER_A, USER_B, AiTestCase
 
 MCP_METADATA_METHOD = "mcp_resource_metadata"
 MCP_RESOURCE = "https://tenant.example.test/api/method/platform_core.api.ai.mcp"
@@ -194,6 +194,22 @@ class TestAiEndpoints(AiTestCase):
 		self.assertEqual(response.status_code, 403)
 		self.assertEqual(self.status_of(proposal_id)[0], "pending")
 
+	# --- ask_conductor ---
+
+	def test_ask_conductor_guest_denied(self):
+		self.assertEqual(self.guest("POST", "ask_conductor", body={"message": "List my records."}), 403)
+
+	def test_ask_conductor_foreign_data_denied(self):
+		"""The conductor answers as the session user. It never returns another user's record."""
+		name = self.make_record(USER_A, title="Private to A")
+
+		response = self.human(
+			self.login(USER_B), "POST", "ask_conductor", body={"message": f"Show record {name}."}
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertNotIn("Private to A", response.get_data(as_text=True))
+
 	# --- resolve_proposal ---
 
 	def unknown_proposal_of_a(self) -> str:
@@ -269,3 +285,42 @@ class TestAiEndpoints(AiTestCase):
 		self.assertEqual(response.status_code, 403)
 		self.assertNotIn("logs", response.get_data(as_text=True))
 		self.assertGreaterEqual(frappe.db.count("PLT AI Action Log"), before)
+
+	# --- set_specialist_enabled ---
+
+	def test_set_specialist_enabled_guest_denied(self):
+		status = self.guest("POST", "set_specialist_enabled", body={"specialist": "any", "enabled": True})
+
+		self.assertEqual(status, 403)
+
+	def test_set_specialist_enabled_foreign_data_denied(self):
+		"""The switch holds for the whole site. A user without the admin role cannot change it."""
+		before = frappe.get_site_config(cached=False).get("ai_specialist_switches")
+
+		for user in (USER_A, DESK_USER):
+			with self.subTest(user=user):
+				response = self.human(
+					self.login(user), "POST", "set_specialist_enabled", body={"specialist": "any", "enabled": True}
+				)
+				self.assertEqual(response.status_code, 403)
+
+		self.assertEqual(frappe.get_site_config(cached=False).get("ai_specialist_switches"), before)
+		# A website user is refused before the endpoint runs. The desk user's refusal is logged.
+		self.assertEqual(
+			self.last_log(tool="set_specialist_enabled", user=DESK_USER).deny_reason, "role_required"
+		)
+
+	def test_set_specialist_enabled_unknown_name_is_not_found(self):
+		response = self.human(
+			self.login(MANAGER), "POST", "set_specialist_enabled", body={"specialist": "no_such_one", "enabled": True}
+		)
+
+		self.assertEqual(response.status_code, 404)
+
+	def test_set_specialist_enabled_refuses_a_number(self):
+		response = self.human(
+			self.login(MANAGER), "POST", "set_specialist_enabled", body={"specialist": "any", "enabled": 1}
+		)
+
+		self.assertEqual(response.status_code, 417)
+		self.assertEqual(self.last_log(tool="set_specialist_enabled").deny_reason, "invalid_arguments")

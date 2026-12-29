@@ -38,7 +38,7 @@
    "length": 140
   },
   {
-   "description": "Country of the text that was shown. It is the jurisdiction of the published terms version.",
+   "description": "Country of the text that was shown. The server reads it from the country on the company record and ignores any country sent by the client.",
    "fieldname": "jurisdiction",
    "fieldtype": "Data",
    "label": "Jurisdiction",

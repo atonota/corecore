@@ -103,6 +103,25 @@ Her satır şu alanları taşır:
 
 Metin anahtarı dilden bağımsızdır. Metni istemci kendi çeviri dosyasından alır.
 
+## Stopaj ve KDV tevkifatı
+
+Kural, `calculated` satırında isteğe bağlı bir `withholding` nesnesi taşıyabilir.
+Örnek kural parçası `{"withholding": {"kind": "vat", "rate": "0.5"}}` biçimindedir.
+`rate` sıfırdan büyük ve en fazla bir olan ondalık metindir.
+Alıcının vergi numarası boşsa sunucu `not_calculated` ve `TAX_MISSING_TAX_ID` döndürür.
+
+- `vat` için sunucu oranı yuvarlanmış KDV tutarına uygular.
+- `income` için sunucu stopaj oranını indirim sonrası net tutara uygular.
+- Sunucu alıcının beyan edeceği tutarı her satırda yarı çift yöntemiyle yuvarlar.
+  Sonucu `buyer_tax` alanına yazar.
+- `seller_tax` satıcının tahsil edeceği KDV tutarıdır.
+  Sunucu KDV tevkifatını vergiden düşer. Stopaj KDV tutarını değiştirmez.
+- `tax` ve `gross` kesintiden önceki tutarları korur.
+  Alıcı satıcıya `gross` tutarından `buyer_tax` düşüldükten sonra kalan `payable` tutarını öder.
+
+Fatura kopyası türü, oranı ve üç tutarı satırdaki `withholding` içinde saklar.
+Kesinti yoksa sunucu bu alanı eklemez. Eski faturalar değişmez.
+
 ## Vergi durumları
 
 Her durum ayrı bir değerdir. Her durumun kendi neden kodları vardır. Bir neden kodu yalnız bir durumda kullanılır.
@@ -139,6 +158,12 @@ Aynı kural `not_calculated` durumu için de geçerlidir.
 Satın alma ve iade bir fatura üretir. Sunucu fatura kesilince sonucun kopyasını `invoice` alanına yazar.
 
 Kopya şu alanları taşır: fatura numarası, faturanın özgün tarihi, para birimi, satırlar ve toplamlar. Her satır kendi oranını taşır.
+
+Satın alma faturası ayrıca raporlama para birimi bilgisini taşır:
+
+- `reporting_currency` kiracının raporlama para birimidir. Bu ayar boşsa değer işlem para birimine düşer.
+- `reporting_amount` brüt fatura tutarının raporlama para birimindeki karşılığıdır. Bu tutar yalnız fatura günündeki (`issued_on`) kurdan hesaplanır. Nesne işlem tutarını (`amount`), işlem para birimini (`currency`), raporlama para birimini (`base_currency`), kuru (`rate`), kur tarihini (`rate_date`), kur kaynağını (`source`) ve raporlama tutarını (`base_amount`) birlikte saklar.
+- `reporting_reason_code` kur bulunduğunda `null` olur. Sağlayıcının fatura günü için kuru yoksa `reporting_amount` yazılmaz (`null` kalır), bugünün kuru kullanılmaz ve yanıt `MISSING_EXCHANGE_RATE` nedenini taşır.
 
 Kopya salt okunurdur. Oran sonra değişebilir. Sunucu yine de kopyayı değiştirmez. Belge ve muhasebe kaydı her zaman bu kopyayı okur.
 

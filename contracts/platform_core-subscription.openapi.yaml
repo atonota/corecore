@@ -10,7 +10,7 @@
       "post": {
         "operationId": "renewSubscription",
         "summary": "Verify a renewal period with Press for an installed application",
-        "description": "Only a System Manager with write permission on the app's configured record type can report a period. The site's period_ends_at setting supplies the initial expiry in Unix seconds. Press must return the same period_id, a period_start matching the current expiry and a later period_end in Unix seconds. The server ignores unverified or repeated events.",
+        "description": "Only a System Manager with write permission on the app's configured record type can report a period. The site's period_ends_at setting supplies the initial expiry in Unix seconds. Press must return the same period_id, a period_start matching the current expiry and a later period_end in Unix seconds. Verified renewals refresh the site's workspace visibility for the application from its active plan capabilities. The server ignores unverified or repeated events.",
         "requestBody": {
           "required": true,
           "content": {
@@ -155,7 +155,7 @@
       "post": {
         "operationId": "paymentNotice",
         "summary": "Receive one payment notice from Press for an app of this site",
-        "description": "Press calls this address without a session. The notice body proves nothing by itself. The site asks Press through `press.api.developer.marketplace.get_subscription_info` with the app key in the site configuration. The notice is accepted only when Press reports the same plan and enabled state. Then the site drops its cached plan snapshot, so the next feature decision uses the confirmed plan. Any other notice changes nothing. The limit is 300 requests per 60 seconds for each address.",
+        "description": "Press calls this address without a session. The notice body proves nothing by itself. The site asks Press through `press.api.developer.marketplace.get_subscription_info` with the app key in the site configuration. The notice is accepted only when Press reports the same plan and enabled state. Then the site drops its cached plan snapshot and updates the module's workspace visibility on the server from the confirmed plan capabilities (CC-P253): an active plan with capabilities makes the workspace visible, and an ended subscription hides it while module endpoints refuse independently on the server. Any other notice changes nothing. The limit is 300 requests per 60 seconds for each address.",
         "security": [],
         "requestBody": {
           "required": true,

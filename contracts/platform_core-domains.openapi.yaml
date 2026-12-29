@@ -19,6 +19,12 @@ info:
     in the `domain_verification_resolver` site setting. The default is Cloudflare's JSON service.
     Only a "System Manager" or a "Tenant Admin" calls these endpoints. The role check comes first.
     Each endpoint allows 10 calls per user in 600 seconds.
+
+    Before obtaining an on-demand TLS certificate for an unknown host name (CC-P353), the edge
+    proxy asks the internal endpoint `/_internal/tls-domain?domain=<domain>` over its loopback
+    listener. Only a public domain bound in `domains` of exactly one tenant site gets 200. Every
+    unverified, invalid, conflicting or non-internal request gets 404, so no certificate is
+    requested for an unverified domain.
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -57,6 +63,7 @@ paths:
               example:
                 message:
                   domain: www.sirket.example.test
+                  display_domain: www.sirket.example.test
                   bound: false
                   record_type: TXT
                   record_name: _corecore-challenge.www.sirket.example.test
@@ -105,6 +112,7 @@ paths:
               example:
                 message:
                   domain: www.sirket.example.test
+                  display_domain: www.sirket.example.test
                   bound: true
         '400':
           $ref: '#/components/responses/DomainNotAllowed'
@@ -127,6 +135,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /_internal/tls-domain:
+    servers:
+      - url: /
+        description: Internal tenant site root reached only by the loopback edge listener
+    get:
+      operationId: checkVerifiedTlsDomain
+      summary: Approve on-demand TLS certificate issuance only for a verified custom domain
+      description: |
+        Internal permission endpoint queried by the edge proxy (`on_demand_tls` `ask`) before
+        requesting a TLS certificate (CC-P353). Accepts only GET requests originating from the
+        edge container's loopback listener with a single `domain` query parameter. Returns 200
+        only when `domain` is a public DNS name registered in `domains` of exactly one tenant
+        site on the bench. Returns an empty 404 for every unverified, pending, conflicting,
+        invalid or external request so no certificate is requested.
+      security: []
+      parameters:
+        - name: domain
+          in: query
+          required: true
+          description: Candidate SNI host name requested during the TLS handshake.
+          schema:
+            type: string
+            maxLength: 254
+          example: www.sirket.example.test
+      responses:
+        '200':
+          description: The custom domain is verified and bound to a single tenant site.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TlsDomainApproval'
+              example:
+                domain: www.sirket.example.test
+                verified: true
+        '404':
+          description: The domain is not verified, conflicts across sites, is invalid, or the caller is not the internal edge listener.
 components:
   securitySchemes:
     session:
@@ -161,15 +205,21 @@ components:
         domain:
           type: string
           maxLength: 254
-          description: Public DNS name with at least two labels. Case and one trailing dot are ignored.
+          description: |
+            Public DNS name with at least two labels. Case and one trailing dot are ignored.
+            A name with letters outside ASCII is converted with IDNA2008 (CC-P278).
+            For example `şirket.com.tr` becomes `xn--irket-idb.com.tr`.
     Challenge:
       type: object
-      required: [domain, bound, record_type, record_name, record_value, expires_at]
+      required: [domain, display_domain, bound, record_type, record_name, record_value, expires_at]
       additionalProperties: false
       properties:
         domain:
           type: string
-          description: The domain in lower case.
+          description: The stored domain in lower case. A name outside ASCII is in Punycode (IDNA2008).
+        display_domain:
+          type: string
+          description: The same domain in Unicode, for people to read. For example `şirket.com.tr`.
         bound:
           type: boolean
           const: false
@@ -188,12 +238,27 @@ components:
           description: The value is stale from this moment, 24 hours after the request.
     Binding:
       type: object
-      required: [domain, bound]
+      required: [domain, display_domain, bound]
       additionalProperties: false
       properties:
         domain:
           type: string
+          description: The stored domain in lower case. A name outside ASCII is in Punycode (IDNA2008).
+        display_domain:
+          type: string
+          description: The same domain in Unicode, for people to read.
         bound:
+          type: boolean
+          const: true
+    TlsDomainApproval:
+      type: object
+      required: [domain, verified]
+      additionalProperties: false
+      properties:
+        domain:
+          type: string
+          description: The normalized lower-case custom domain name.
+        verified:
           type: boolean
           const: true
     Error:

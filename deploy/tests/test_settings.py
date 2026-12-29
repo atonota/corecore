@@ -39,7 +39,7 @@ EDGE = DEPLOY / "compose" / "edge.yaml"
 
 # Compose variables that are not settings of the server: remote/apply writes them (release.env)
 # or they keep their default on purpose.
-RELEASE_ENV = {"ATONOTA_HEALTH_SITE", "COMPOSE_PROFILES"}
+RELEASE_ENV = {"ATONOTA_HEALTH_SITE", "ATONOTA_EDGE_SUBNET", "COMPOSE_PROFILES"}
 # Measured later (blocker E-8); the stack keeps its default until then.
 COMPOSE_DEFAULT_ONLY = {"ATONOTA_GUNICORN_WORKERS", "ATONOTA_PRESS_GUNICORN_WORKERS"}
 # Variables of the remote scripts that are not settings: test paths and the first install switch.
@@ -491,7 +491,11 @@ def write_env(path, values, mode=0o600):
 
 
 # Keys whose value has a form the check reads. Every other key gets a plain fake value.
-FAKE_FORMS = {"ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test"}
+FAKE_FORMS = {
+    "ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test",
+    # remote/backup reads a full GPG fingerprint here (CC-P182).
+    "ATONOTA_IDENTITY_BACKUP_RECIPIENT": "0123456789ABCDEF0123456789ABCDEF01234567",
+}
 
 
 def filled(name):

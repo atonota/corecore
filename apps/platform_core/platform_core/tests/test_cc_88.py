@@ -277,6 +277,7 @@ def _load_product_modules():
 		"platform_core.shell.request_policy",
 		"platform_core.shell.collection",
 		"platform_core.shell.list_export",
+		"platform_core.company_rate_limit",
 	)
 	if REAL_FRAPPE:
 		return [importlib.import_module(name) for name in target_names]
@@ -295,6 +296,7 @@ def _load_product_modules():
 	request_policy_mod,
 	collection_mod,
 	list_export_mod,
+	company_limit,
 ) = _load_product_modules()
 
 
@@ -608,6 +610,8 @@ class _CC88SiteSandbox:
 			patch.object(meta_api, "conditional_response", lambda payload, _user, _compact: payload)
 		)
 		stack.enter_context(patch.object(collection_api, "require_session", session_fn))
+		# CC-P199 has its own company limit test. Here the company counter is left out.
+		stack.enter_context(patch.object(company_limit, "enforce", lambda *_args, **_kwargs: None))
 		stack.enter_context(
 			patch.object(
 				metadata_mod,
@@ -635,10 +639,12 @@ class _CC88SiteSandbox:
 		stack.enter_context(
 			patch.object(
 				list_export_mod,
-				"build_csv_response",
-				lambda rows, filename: self.exported_tables.append((rows, filename)),
+				"send_csv_file",
+				lambda rows, filename, _layout: self.exported_tables.append((rows, filename)),
 			)
 		)
+		# The region of the file layout has its own test (CC-P276).
+		stack.enter_context(patch.object(list_export_mod, "user_decimal_mark", lambda account: "."))
 		return stack
 
 

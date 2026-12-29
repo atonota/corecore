@@ -22,6 +22,7 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. Prometheus, Alertmanager, node_exporter, cAdvisor ve blackbox_exporter kuruludur. Kurulum devir notundadır: `docs/handoff/g113-g114-monitoring-backup.md`.
 2. DevOps sorumlusu sunucuya bağlanabilir.
 3. Uyarının ortamı ve sunucusu bilinir. Uyarı bu bilgiyi etiketlerinde taşır.
+4. Uygulama uyarıları için Prometheus her şirket sitesini ayrı hedef olarak okur. Bu okuma işinin adı `platform` olur. Uç `platform_core.api.observability.get_metrics` adresidir. Prometheus ucu `platform-metrics` servis belirteciyle çağırır. Ayrıntı `contracts/platform_core-observability.openapi.yaml` dosyasındadır.
 
 ## Adımlar
 
@@ -83,6 +84,32 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 1. Yedek betiğinin `rclone` çıktısını okuyun.
 2. Object Storage erişimini denetleyin. Erişim bilgisini hiçbir yere yazmayın.
 
+### `BackupMetricAbsent`
+
+İzleme sistemi yerel yedeğin başarı zamanını alamıyor.
+
+1. Uyarıdaki ortamın son yedek kaydını inceleyin.
+2. `ATONOTA_TEXTFILE_COLLECTOR_DIR` ayarının gösterdiği klasörü açın.
+3. Ortama ait `backup_<env>.prom` dosyasını bulun.
+4. Ölçümleri toplayan `node_exporter` hizmetinin dosyayı okuyabildiğini doğrulayın.
+
+### `OffsiteBackupMetricAbsent`
+
+İzleme sistemi dış kopyanın doğrulama zamanını alamıyor.
+
+1. Uyarıdaki ortamın `rclone copy` çıktısını inceleyin.
+2. `rclone check` komutunun başarılı olduğunu doğrulayın.
+3. Ölçüm klasöründe `offsite_backup_<env>.prom` dosyasını arayın.
+4. Dosya yoksa `ATONOTA_TEXTFILE_COLLECTOR_DIR` ayarını kontrol edin.
+
+### `IdentityBackupMissing`
+
+Kimlik yedeğinin başarı zamanı yok veya 26 saatten eski.
+
+1. `identity-backup` betiğinin son çalışma kaydını inceleyin.
+2. Şifreleme ve dış kopya doğrulama sonuçlarını kontrol edin.
+3. Ölçüm klasöründe `identity_backup_<env>.prom` dosyasının içeriğini kontrol edin.
+
 ### `BinlogBackupStalled`
 
 1. `deploy/remote/binlog-backup` çıktısını okuyun.
@@ -99,6 +126,82 @@ DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve 
 
 1. En çok işlemci kullanan container'ı bulun.
 2. Çekirdek payları doğrulanmadı. Ölçümü `docs/dagitim/ortamlar.md` belgesine yazın.
+
+### `CompanyLatencyHigh`
+
+Bu uyarı bir şirket sitesinin yavaş yanıt verdiğini söyler. p95, isteklerin yüzde 95'inin bittiği süredir.
+
+1. Uyarının `instance` etiketinden şirket sitesini bulun.
+2. Aynı sitede `CompanyErrorRateHigh` uyarısı da var mı, bakın.
+3. Veritabanı ve Redis container'larının işlemci ve bellek kullanımını okuyun.
+4. Son sürümden sonra başladıysa sürüm notunu okuyun.
+
+### `CompanyErrorRateHigh`
+
+1. Uyarının `instance` etiketinden şirket sitesini bulun.
+2. Sitenin hata günlüğünü okuyun. Hata kaydında kişisel veri varsa bu veriyi hiçbir yere kopyalamayın.
+3. Hatalar son sürümle başladıysa `deploy/runbooks/rollback.md` belgesini uygulayın.
+
+### `QueueJobWaitingTooLong`
+
+1. Uyarının `queue` etiketinden kuyruğu bulun.
+2. O kuyruğun worker container'ı çalışıyor mu, bakın.
+3. Worker çalışıyorsa günlüğünde takılan işi arayın.
+
+### `QueueBacklogLarge`
+
+1. Uyarının `queue` etiketinden kuyruğu bulun.
+2. Bekleyen işlerin sayısı artıyor mu, grafikte okuyun.
+3. Worker sayısı yetmiyorsa ölçümü `docs/dagitim/ortamlar.md` belgesine yazın.
+
+### `SiteSetupFailed`
+
+1. Ölçüm hiçbir takım adı taşımaz. Bu yüzden önce Press masaüstünü açın.
+2. "PTR Site Setup Request" listesini açın.
+3. Durumu "Failed" olan son kayıtları bulun.
+4. Hatanın nedenini "Error Log" kaydında okuyun.
+5. Sorun Press'in kendi işindeyse "Agent Job" kaydını okuyun.
+
+### `SiteSetupStalled`
+
+1. "PTR Site Setup Request" listesini açın.
+2. Durumu "Processing" olan en eski kaydı bulun.
+3. Kaydın son adımını "Last Step" alanında okuyun.
+4. Adım "Site Ordered" ise Press'te sitenin "Agent Job" kaydını okuyun.
+5. Kurulum durduysa aynı istek numarasıyla yeniden deneyin. Yeniden deneme yeni site açmaz.
+
+### `SiteSetupMetricsMissing`
+
+1. Prometheus hedef sayfasında Press ölçüm hedefinin hatasını okuyun.
+2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
+3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
+
+### `IdentitySyncDeadLetterBacklog`
+
+1. Operatör istemcisiyle `GET /v1/dead-letters` ucundan bekleyen olayların durumunu (`failed` ya da `unknown`) ve hata adımlarını okuyun.
+2. Hata veren Press ya da kiracı hedefinin ayakta olduğunu denetleyin.
+3. Hedef düzeldikten sonra `replay-dead-letters` önizlemesini alın ve onaylı yeniden işletmeyi çalıştırın.
+
+### `IdentitySyncDeadLetterStale`
+
+1. `IdentitySyncDeadLetterBacklog` adımlarıyla en eski açık olayı ve durumunu inceleyin.
+2. Kayıt `unknown` durumundaysa önce hedef sitede yazmanın tamamlanıp tamamlanmadığını doğrulayın.
+3. Hedefi doğruladıktan sonra onaylı `replay-dead-letters --include-unknown` ya da `reconcile` akışıyla kuyruğu temizleyin.
+
+### `PendingPaymentsTooMany`
+
+1. Ölçüm hiçbir takım ya da ödeme adı taşımaz. Bu yüzden önce Press masaüstünü açın.
+2. "PTR Iyzico Payment Record" listesini açın.
+3. Durumu "Pending" olan en eski kayıtları bulun.
+4. Sistem yöneticisi `press_tr.api.billing.reconcile_payments` ucunu çalıştırsın. Uç bekleyen ödemeleri iyzico ile karşılaştırır (CC-P205).
+5. Ödeme sonra da "Pending" kalırsa müşteri formu bırakmış olabilir. Bu ödeme yeni bir istekle yeniden başlar.
+6. Uyarı sık ve yanlış geliyorsa Press site ayarını değiştirin. `press_pending_payment_alert_minutes` bekleme süresidir. Varsayılan değer 60 dakikadır. `press_pending_payment_alert_count` eşiktir. Varsayılan değer 0 ödemedir.
+
+### `PendingPaymentMetricsMissing`
+
+1. Prometheus hedef sayfasında Press ödeme ölçümü hedefinin hatasını okuyun.
+2. Hata 403 ise ölçüm belirtecini denetleyin. Belirteç "press-metrics" istemcisinden gelmelidir.
+3. Press site ayarında `press_metrics_user` değerini denetleyin. Kullanıcı etkin bir "Website User" olmalıdır.
 
 ## Doğrulama
 

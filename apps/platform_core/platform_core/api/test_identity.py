@@ -297,18 +297,21 @@ class TestCompanySwitchEndpoint(ua.TenantUsersCase):
 
 	def setUp(self):
 		super().setUp()
-		self.membership = (
-			frappe.get_doc(
-				{
-					"doctype": self.MEMBERSHIP,
-					"organization": ua.ORGANIZATION,
-					"user": ua.MEMBER,
-					"status": "active",
-				}
+		from platform_core.identity import enterprise_membership
+
+		with enterprise_membership.identity_sync_write():
+			self.membership = (
+				frappe.get_doc(
+					{
+						"doctype": self.MEMBERSHIP,
+						"organization": ua.ORGANIZATION,
+						"user": ua.MEMBER,
+						"status": "active",
+					}
+				)
+				.insert()
+				.name
 			)
-			.insert()
-			.name
-		)
 		frappe.db.commit()  # nosemgrep: frappe-test-commit
 		self.addCleanup(self._remove_memberships)
 		bootstrap = patch("platform_core.shell.api.get_bootstrap", return_value={"sidebar": []})

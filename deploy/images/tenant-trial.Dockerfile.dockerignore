@@ -1,0 +1,4 @@
+**
+!deploy/
+!deploy/images/
+!deploy/images/tenant-trial-requirements.lock.txt

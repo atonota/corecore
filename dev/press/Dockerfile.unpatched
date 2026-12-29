@@ -1,5 +1,5 @@
 # Diagnostic image only. A successful build does not establish Press compatibility.
-FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84 AS unpatched-probe
+FROM frappe/erpnext:v16.64.1@sha256:c5b0fa5039cda463406452d1298b723079fb915ab88806e16db66dcfe5c33e8d AS unpatched-probe
 USER root
 RUN mkdir -p /opt/press-probe && chown frappe /opt/press-probe
 USER frappe

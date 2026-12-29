@@ -19,6 +19,7 @@ from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import keycloak_session, provider_setup, session_policy
 from platform_core.identity.tests import helpers as h
+from platform_core.session_storage import stored_sid
 
 REFRESH_TOKEN = "plain-refresh-token-0123456789abcdef"
 INTROSPECT_URL = "http://identity.localhost:8660/realms/platform/protocol/openid-connect/token/introspect"
@@ -89,7 +90,7 @@ class IntrospectionCase(FrappeAPITestCase):
 			)
 		self.assertEqual(response.status_code, 302, response.data[:300])
 		self.assertEqual(h.logged_user(self.client), h.AYSE)
-		return self.client.get_cookie("sid").value
+		return self.client.get_cookie("sid", frappe.local.site).value
 
 	def _age_check(self, sid: str, checked_ago: int, ok_ago: int) -> None:
 		now = int(time.time())
@@ -193,15 +194,20 @@ class TestSessionIntrospection(IntrospectionCase):
 	def test_keycloak_session_without_stored_refresh_token_is_closed(self):
 		self._sign_in()
 		h.refresh()
-		sid = self.client.get_cookie("sid").value
+		sid = self.client.get_cookie("sid", frappe.local.site).value
 		sessions = frappe.qb.DocType("Sessions")
-		raw = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()[0][0]
+		raw = (
+			frappe.qb.from_(sessions)
+			.select(sessions.sessiondata)
+			.where(sessions.sid == stored_sid(sid))
+			.run()[0][0]
+		)
 		session_data = frappe.parse_json(raw)
 		session_data.pop("keycloak_refresh_token", None)
 		frappe.qb.update(sessions).set(sessions.sessiondata, frappe.as_json(session_data, indent=None)).where(
-			sessions.sid == sid
+			sessions.sid == stored_sid(sid)
 		).run()
-		frappe.cache.hdel("session", sid)
+		frappe.cache.hdel("session", stored_sid(sid))
 		keycloak_session.forget(sid)
 		h.refresh()
 		self._age_check(sid, checked_ago=61, ok_ago=61)
@@ -254,7 +260,12 @@ class TestSessionIntrospectionReview(IntrospectionCase):
 	def _stored_session_token(self, sid: str) -> str | None:
 		h.refresh()
 		sessions = frappe.qb.DocType("Sessions")
-		raw = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()[0][0]
+		raw = (
+			frappe.qb.from_(sessions)
+			.select(sessions.sessiondata)
+			.where(sessions.sid == stored_sid(sid))
+			.run()[0][0]
+		)
 		return keycloak_session.decrypt_token(frappe.parse_json(raw).get("keycloak_refresh_token"))
 
 	def test_session_id_in_the_form_is_checked_too(self):

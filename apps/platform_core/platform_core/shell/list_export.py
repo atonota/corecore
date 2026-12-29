@@ -7,26 +7,35 @@ restricted fields are never exported, and a filter or sort on them is refused to
 cannot learn their values from the row order or the row count.
 Text that starts like a formula gets a leading apostrophe, so a spreadsheet shows the text and
 does not run it (CC-194). Numbers stay numbers, and text stays text.
+The file is written by the CSV writer of the invoice export. The delimiter and the decimal mark
+follow the `locale.formats` of the user unless the request names them. With `bom` the file
+starts with the UTF-8 byte order mark, so a spreadsheet reads Turkish letters (CC-P276).
+Frappe's `build_csv_response` takes neither a delimiter nor a byte order mark, so the file is sent
+as a download response instead.
 Contract: `contracts/platform_core-collection.openapi.yaml`.
 """
 
 import json
 import re
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Annotated, Literal
 
 import frappe
 from frappe.model import NO_VALUE_FIELDS
 from frappe.utils import cstr
-from frappe.utils.csvutils import build_csv_response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic import ValidationError as QueryValidationError
 
+from platform_core.invoice_export import CsvLayout, CsvTableWriter
 from platform_core.shell.collection import FIELD_PATTERN, InvalidSummaryQuery, filter_rows
 from platform_core.shell.field_purpose import EXPORT_PURPOSE, FieldPurposeGuard
 from platform_core.shell.metadata import TABLE_FIELD_TYPES, get_doctype
 from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
-from platform_core.shell.session_locale import IdentityViewMasker
+from platform_core.shell.session_locale import (
+	IdentityViewMasker,
+	user_decimal_mark,
+)
 
 MAX_ROWS = 5000
 MAX_FIELDS = 50
@@ -48,6 +57,9 @@ class ExportQuery(BaseModel):
 	sort: Annotated[str, StringConstraints(pattern=FIELD_PATTERN, max_length=140)] = "modified"
 	direction: Literal["asc", "desc"] = "desc"
 	limit: int = Field(default=MAX_ROWS, ge=1, le=MAX_ROWS)
+	delimiter: Literal[",", ";", "\t"] | None = None
+	decimal_separator: Literal[".", ","] | None = None
+	bom: bool = False
 
 
 def invalid_query() -> None:
@@ -88,6 +100,18 @@ def list_rules_cover_record_rules(doctype: str, checks: dict, conditions: dict) 
 	`checks` and `conditions` are the has_permission and permission_query_conditions hooks.
 	"""
 	return all(not checks.get(key) or conditions.get(key) for key in (doctype, "*"))
+
+
+def require_list_rules(doctype: str, get_hooks: Callable) -> None:
+	"""Refuse a list, count or export read of a DocType whose record check has no list condition.
+
+	The list, the summary total and the export share this check, so none of them shows a record or a
+	count that the record check hides, such as the records of another company (TEN-07).
+	`get_hooks` is the caller's `frappe.get_hooks`.
+	"""
+	hooks = get_hooks("has_permission") or {}, get_hooks("permission_query_conditions") or {}
+	if not list_rules_cover_record_rules(doctype, *hooks):
+		raise frappe.PermissionError
 
 
 def name_is_exportable(autoname: str | None, fields: dict[str, dict]) -> bool:
@@ -158,6 +182,31 @@ def cell(stored):
 	return safe_text(cstr(stored))
 
 
+def csv_layout(query: ExportQuery, decimal_mark: str) -> CsvLayout:
+	"""Delimiter, decimal mark and byte order mark of the file (CC-P276).
+
+	The request wins. Otherwise the decimal mark is the one of the user's screen, and a comma decimal mark gets a
+	semicolon delimiter, so a spreadsheet of that region splits the columns.
+	"""
+	decimal_separator = query.decimal_separator or decimal_mark
+	delimiter = query.delimiter or (";" if decimal_separator == "," else ",")
+	try:
+		return CsvLayout(
+			delimiter=delimiter, decimal_separator=decimal_separator, bom=query.bom, quote_text=True
+		)
+	except ValueError:
+		invalid_query()
+
+
+def send_csv_file(table: list[list], filename: str, layout: CsvLayout) -> None:
+	"""Put the CSV bytes into the Frappe response as an attachment."""
+	frappe.local.response["type"] = "download"
+	frappe.local.response["filename"] = f"{filename}.csv"
+	frappe.local.response["filecontent"] = CsvTableWriter(layout).encode(table)
+	frappe.local.response["content_type"] = "text/csv; charset=utf-8"
+	frappe.local.response["display_content_as"] = "attachment"
+
+
 def export_list(
 	query: ExportQuery,
 	user: str,
@@ -166,6 +215,7 @@ def export_list(
 	purpose_guard: FieldPurposeGuard | None = None,
 ) -> None:
 	"""Put the CSV file of the readable rows into the Frappe response."""
+	layout = csv_layout(query, user_decimal_mark(user))
 	schema = get_doctype(
 		query.doctype,
 		user,
@@ -176,12 +226,7 @@ def export_list(
 	meta = frappe.get_meta(doctype)
 	if meta.issingle or meta.is_virtual:
 		invalid_query()
-	if not list_rules_cover_record_rules(
-		doctype,
-		frappe.get_hooks("has_permission") or {},
-		frappe.get_hooks("permission_query_conditions") or {},
-	):
-		raise frappe.PermissionError
+	require_list_rules(doctype, frappe.get_hooks)
 	masker = IdentityViewMasker() if view_masker is None else view_masker
 	fields = exportable_fields(schema)
 	docfield_names = {field.fieldname for field in meta.fields}
@@ -246,7 +291,7 @@ def export_list(
 	]
 	table = [labels, *([cell(stored) for stored in row] for row in rows)]
 	filename = re.sub(r"[^A-Za-z0-9_-]+", "-", doctype).strip("-") or "export"
-	build_csv_response(table, filename)
+	send_csv_file(table, filename, layout)
 	frappe.local.response_headers.update(
 		{
 			"X-Export-Truncated": "1" if truncated else "0",
