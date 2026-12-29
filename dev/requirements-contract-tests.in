@@ -1,3 +1,4 @@
 # Direct test dependencies. dev/requirements-contract-tests.txt is the hashed lock of this file.
 jsonschema==4.26.0
+nh3==0.3.7
 PyYAML==6.0.3

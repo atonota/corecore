@@ -4,6 +4,8 @@
 import re
 import unicodedata
 
+from platform_core.ai.injection import walk_strings
+
 _INSTRUCTION = re.compile(
 	r"\b(?:"
 	r"(?:ignore|disregard) (?:all |the )?(?:previous|prior) instructions"
@@ -21,16 +23,9 @@ _INSTRUCTION = re.compile(
 def blocks_call(arguments: dict, *, destructive: bool = False, billable: bool = False) -> bool:
 	if not (destructive or billable):
 		return False
-	pending = [arguments]
-	while pending:
-		candidate = pending.pop()
-		if isinstance(candidate, dict):
-			pending.extend(candidate.values())
-		elif isinstance(candidate, (list, tuple)):
-			pending.extend(candidate)
-		elif isinstance(candidate, str):
-			folded = unicodedata.normalize("NFKD", candidate.casefold().replace("ı", "i"))
-			text = "".join(char for char in folded if not unicodedata.combining(char))
-			if _INSTRUCTION.search(" ".join(text.split())):
-				return True
+	for candidate, _is_key in walk_strings(arguments):
+		folded = unicodedata.normalize("NFKD", candidate.casefold().replace("ı", "i"))
+		text = "".join(char for char in folded if not unicodedata.combining(char))
+		if _INSTRUCTION.search(" ".join(text.split())):
+			return True
 	return False
