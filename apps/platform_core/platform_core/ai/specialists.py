@@ -22,7 +22,7 @@ from pydantic import BaseModel, ValidationError
 
 from platform_core.model_gateway.api import require_enabled
 
-from . import injection, instruction_guard, policy, risk, schema_check
+from . import injection, instruction_guard, policy, risk, schema_check, specialist_writes
 from .errors import CONTEXT, ToolDenied
 from .specialist_access import SpecialistAccessGuard, is_shared_account
 from .tools import results
@@ -572,7 +572,21 @@ class SpecialistOrchestrator:
 		`use_fallback=False` lets a caller such as the conductor (CC-P364) own the retry and
 		fallback order itself. `cost_sink` receives every cost a read specialist reports, so the
 		conductor can hold one cost limit for the whole request (CC-P365).
+		While the specialist runs, no approval is accepted (CC-P369).
 		"""
+		with specialist_writes.running(specialist_name):
+			return self._delegate(
+				specialist_name, raw_arguments, use_fallback=use_fallback, cost_sink=cost_sink
+			)
+
+	def _delegate(
+		self,
+		specialist_name: str,
+		raw_arguments: Mapping[str, Any] | None,
+		*,
+		use_fallback: bool,
+		cost_sink: Callable[[Decimal], None] | None,
+	) -> dict[str, Any]:
 		tool = self._registry.find_specialist_tool(specialist_name)
 		if tool is None:
 			raise ToolDenied(
@@ -634,6 +648,19 @@ class SpecialistOrchestrator:
 		cost_sink: Callable[[Decimal], None] | None = None,
 	) -> Any:
 		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
+		with specialist_writes.running(tool.name):
+			return self._execute_read_tool(
+				tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
+			)
+
+	def _execute_read_tool(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		*,
+		use_fallback: bool,
+		cost_sink: Callable[[Decimal], None] | None,
+	) -> Any:
 		inactive = self._registry.inactive_status(tool)
 		if inactive is not None:
 			raise ToolDenied(inactive[0], inactive[1])
