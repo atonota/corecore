@@ -158,6 +158,12 @@ class TestPurchasingEndpointAccess(PurchasingTrialCase):
 			with self.assertRaises(FakePermissionError):
 				service.require_human_session()
 
+	def test_guest_is_refused_before_doctype_permission_lookup(self):
+		"""Even if Guest received a role grant, the endpoint refuses Guest before consulting DocPerm."""
+		site = PurchasingTrialSite()
+		site.grants["Guest"] = {("Request for Quotation", "create"), ("Company", "read"), ("Supplier", "read")}
+		self.assert_refused(site, "Guest", "create_request_for_quotation", **self.new_request())
+
 	def test_create_request_for_quotation_guest_denied(self):
 		self.refuse_new_request("Guest")
 

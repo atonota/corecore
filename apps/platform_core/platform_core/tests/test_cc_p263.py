@@ -5,6 +5,7 @@ The tests call the SDK's public API. Each case builds its own data. The user's m
 and country come from test readers, so no Frappe site is needed.
 """
 
+import dataclasses
 import json
 import unittest
 from decimal import Decimal
@@ -72,6 +73,56 @@ class QuantityTest(unittest.TestCase):
 		self.assertEqual(quantity.value_in("mile"), Decimal("0.621371"))
 		self.assertEqual(quantity.entered_value, Decimal("1000"))
 		self.assertEqual(quantity.base_value, Decimal("1000"))
+
+
+	# CC-P697: the value object row of the DDD check names the tests below. No Frappe site is needed.
+	def test_cc_p697_same_value_and_unit_are_equal_and_other_units_differ(self):
+		first = Quantity(Decimal("2.5"), "mile")
+		second = Quantity("2.5", "mile")
+
+		self.assertEqual(first, second)
+		self.assertEqual(hash(first), hash(second))
+		self.assertEqual(len({first, second}), 1)
+		self.assertNotEqual(first, Quantity(Decimal("2.6"), "mile"))
+		# The same length entered in another unit is another value. Only the base value is the same.
+		in_metres = Quantity(Decimal("4023.36"), "metre")
+		self.assertNotEqual(first, in_metres)
+		self.assertEqual(first.base_value, in_metres.base_value)
+		self.assertEqual(in_metres.value_in("mile"), Decimal("2.5"))
+
+	def test_cc_p697_entered_precision_is_kept_and_the_value_is_immutable(self):
+		quantity = Quantity("1.50", "mile")
+
+		self.assertEqual(quantity.to_dict()["entered_value"], "1.50")
+		self.assertEqual(quantity.value_in("mile"), Decimal("1.50"))
+		self.assertEqual(quantity.base_value, Decimal("2414.01600"))
+		self.assertEqual(Quantity("1", "metre").value_in("mile", places=3), Decimal("0.001"))
+		for name, replacement in (("entered_value", Decimal("9")), ("entered_unit", "metre"), ("base_value", Decimal("1"))):
+			with self.subTest(name=name), self.assertRaises(dataclasses.FrozenInstanceError):
+				setattr(quantity, name, replacement)
+		with self.assertRaises((AttributeError, TypeError)):
+			quantity.note = "changed"
+		self.assertEqual(quantity, Quantity("1.50", "mile"))
+
+	def test_cc_p697_invalid_input_and_incompatible_addition_are_refused(self):
+		for entered, unit in (("", "mile"), ("abc", "mile"), (None, "mile"), ("Infinity", "mile"), ("1", None), ("1", 5)):
+			with self.subTest(entered=entered, unit=unit), self.assertRaises(ValueError):
+				Quantity(entered, unit)
+		distance, weight = Quantity("1", "mile"), Quantity("1", "kilogram")
+		for left, right in ((distance, weight), (weight, distance), (distance, Decimal("1")), (Decimal("1"), distance)):
+			with self.subTest(left=left, right=right), self.assertRaises(TypeError):
+				left + right
+		self.assertEqual(distance, Quantity("1", "mile"))
+
+	def test_cc_p697_serialized_form_returns_the_same_value(self):
+		for quantity in (Quantity("1.50", "mile"), Quantity("0.001", "kilogram"), Quantity("-3", "metre")):
+			with self.subTest(quantity=quantity):
+				stored = json.loads(json.dumps(quantity.to_dict()))
+				restored = Quantity.from_dict(stored)
+				self.assertEqual(restored, quantity)
+				self.assertEqual(restored.to_dict(), quantity.to_dict())
+		with self.assertRaises(ValueError):
+			Quantity.from_dict({"entered_value": "1", "entered_unit": "mile", "base_unit": "kilogram", "base_value": "1609.344"})
 
 
 class QuantityDisplayTest(unittest.TestCase):

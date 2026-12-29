@@ -206,6 +206,18 @@ class DocumentEventSignatureTests(unittest.TestCase):
         self.assertTrue(accepts_positional(full, 5))
 
 
+class SupportSessionJobTests(unittest.TestCase):
+    """CC-P231: a background job that a support session starts keeps that session."""
+
+    def test_requests_mark_jobs_and_the_worker_restores_the_session_first(self):
+        values = hooks()
+        self.assertIn("platform_core.identity.support_jobs.install", values["before_request"])
+        # A hook that runs earlier would still see a normal session of the customer.
+        self.assertEqual(
+            values["before_job"][0], "platform_core.identity.support_jobs.restore_support_session"
+        )
+
+
 class FixtureSecretTests(unittest.TestCase):
     def test_fixture_hook_names_no_credential_doctype(self):
         local = doctype_fields()

@@ -19,11 +19,18 @@ in `page`, so the rows of that report would leave with it.
 The service takes its record store and its caller through the constructor. The Frappe adapters
 are in `platform_core.api.access`. This module imports no framework code.
 
+CC-P361: the support operator reads the same report through `OperatorAuditReportService`. The
+operator needs an active support approval of this site that names `OPERATOR_REPORT_SCOPE`. The
+report holds no personal data as plain text: user names become stable pseudonyms, IP addresses are
+left out and personal values in free text are masked. Every read is written to the audit records.
+
 Contract: `contracts/platform_core-access.openapi.yaml`.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -32,6 +39,7 @@ from datetime import date
 from typing import Any, Protocol
 
 from platform_core.invoice_export import CSV_CONTENT_TYPE, CSV_FORMATS, rows_to_csv
+from platform_core.privacy.masking import mask_text
 
 MANAGER_ROLES = frozenset({"System Manager", "Tenant Admin"})
 MAX_PAGE_LENGTH = 100
@@ -321,3 +329,93 @@ class AuditRecordService:
 			content_type=CSV_CONTENT_TYPE,
 			content=rows_to_csv(table, COLUMNS, file_format=file_format).encode("utf-8"),
 		)
+
+
+# CC-P361: the record scope that a support approval names to open this report to the operator.
+OPERATOR_REPORT_SCOPE = ("Access Audit Report", "kvkk")
+OPERATOR_REPORT_NAME = "KVKK Access Audit Report"
+PSEUDONYM_PREFIX = "user-"
+PSEUDONYM_LENGTH = 16
+
+
+class OperatorApproval(Protocol):
+	"""The support approval check of the signed-in operator."""
+
+	def require_report_approval(self) -> str:
+		"""The approval ID, or `AuditAccessDeniedError` when no active approval names the report."""
+		...
+
+
+class AuditReadLog(Protocol):
+	"""Writes one audit record for one read of the report."""
+
+	def record_read(self, *, record_type: str, approval_id: str, filters: Mapping[str, Any]) -> None: ...
+
+
+def pseudonym(user: str | None, secret: bytes) -> str | None:
+	"""A stable name for `user` on this site. The site secret keeps it from being reversed."""
+	if user is None:
+		return None
+	digest = hmac.new(secret, user.encode("utf-8"), hashlib.sha256).hexdigest()
+	return PSEUDONYM_PREFIX + digest[:PSEUDONYM_LENGTH]
+
+
+class OperatorAuditReportService:
+	"""The access audit report of the current site for the support operator (CC-P361)."""
+
+	def __init__(
+		self, *, store: AuditRecordStore, approval: OperatorApproval, read_log: AuditReadLog, secret: bytes
+	) -> None:
+		if not secret:
+			raise AuditAccessDeniedError("The site has no secret for pseudonyms.")
+		self._store = store
+		self._approval = approval
+		self._read_log = read_log
+		self._secret = secret
+
+	def _masked(self, row: dict[str, str | None]) -> dict[str, str | None]:
+		masked = dict(row)
+		masked["user"] = pseudonym(row["user"], self._secret)
+		masked["ip_address"] = None
+		if row["reference_doctype"] == "User":
+			masked["reference_name"] = pseudonym(row["reference_name"], self._secret)
+		for column in ("reference_name", "details"):
+			if masked[column] is not None:
+				masked[column] = mask_text(masked[column])
+		return masked
+
+	def check_permission(self) -> str:
+		"""The ID of the operator's active approval for the report, or `AuditAccessDeniedError`."""
+		return self._approval.require_report_approval()
+
+	def list_page(self, query: AuditQuery, start: object = 0, page_length: object = None) -> dict:
+		"""A page of masked rows, the newest first. The read is logged before the rows leave."""
+		approval_id = self.check_permission()
+		if query.user is not None:
+			raise InvalidAuditQueryError("user is not a filter of the operator report")
+		first = _whole(0 if start in (None, "") else start, "start", 0, None)
+		length = _whole(
+			DEFAULT_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
+		)
+		rows = self._store.fetch(query.source, query.filters(), first, length + 1)
+		self._read_log.record_read(
+			record_type=query.record_type,
+			approval_id=approval_id,
+			filters={
+				"approval_id": approval_id,
+				"record_type": query.record_type,
+				"from_date": query.from_date.isoformat() if query.from_date else None,
+				"to_date": query.to_date.isoformat() if query.to_date else None,
+				"reference_doctype": query.reference_doctype,
+				"start": first,
+				"page_length": length,
+			},
+		)
+		return {
+			"record_type": query.record_type,
+			"approval_id": approval_id,
+			"records": [self._masked(_row(query.source, row)) for row in rows[:length]],
+			"start": first,
+			"page_length": length,
+			"has_more": len(rows) > length,
+		}

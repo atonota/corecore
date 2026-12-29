@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: MIT
+"""Keep the support session of a request in the background jobs that the request starts (CC-P231).
+
+Frappe starts a job with the user name only (`_execute_job` in `frappe/utils/background_jobs.py`).
+The worker then sees a normal session of the customer, so the write rules and the audit rows of an
+impersonation session did not run. Frappe itself moves a write to a job, for example a rename with
+`enqueue`, or a list action that deletes more than 10 records.
+
+- `install` wraps `get_queue`, the only place where `frappe.enqueue` opens a queue. A job that an
+  impersonation session starts gets the name of its support record in the RQ job metadata. The
+  session id is a login secret, so it never goes into the queue.
+- `restore_support_session` is the first `before_job` hook. It puts the session id back, so
+  `guard_write` and `record_write` work in the job as they do in the request.
+
+The job starts with the session only while the session is open: its row, the consent of the user and
+the consent on Press must all be valid. After the session ended, the job still runs, but every
+document write is refused. Frappe repeats a job after a database deadlock as `Administrator`, not as
+the customer. That second run is refused too, because the support session has no right to that user.
+"""
+
+from typing import Any
+
+import frappe
+
+from platform_core.identity import impersonation, support_session
+
+META_KEY = "plt_support_session_record"
+# No record and no cache key has this name, so an ended session never finds a binding.
+ENDED_SID = "support-session-ended"
+
+
+def _support_record(gateway: impersonation.FrappeImpersonationSessionGateway) -> str | None:
+	"""Return the support record of the current session, or None in a normal session."""
+	binding = gateway.get_impersonation_binding(gateway.current_sid())
+	if binding is not None:
+		return binding.support_session
+	return None if gateway.current_impersonator() is None else ENDED_SID
+
+
+def _mark_jobs(queue: Any) -> Any:
+	"""Add the support record to every job of this queue object, when a support session opened it."""
+	if getattr(frappe.local, "session", None) is None:
+		return queue
+	record_name = _support_record(impersonation.FrappeImpersonationSessionGateway())
+	if record_name is None:
+		return queue
+	enqueue_call = queue.enqueue_call
+
+	def enqueue_marked_call(*args: Any, **kwargs: Any) -> Any:
+		kwargs["meta"] = {**(kwargs.get("meta") or {}), META_KEY: record_name}
+		return enqueue_call(*args, **kwargs)
+
+	queue.enqueue_call = enqueue_marked_call
+	return queue
+
+
+def install(*_args: Any, **_kwargs: Any) -> None:
+	"""Wrap Frappe's `get_queue`. Safe to call many times (before_request, before_job)."""
+	from frappe.utils import background_jobs
+
+	# A Frappe upgrade may rename the function. Then jobs would lose the session, so stop here.
+	original = getattr(background_jobs, "get_queue", None)
+	if original is None:
+		raise RuntimeError("CC-P231 guard cannot find frappe.utils.background_jobs.get_queue")
+	if getattr(original, "marks_support_jobs", False):
+		return
+
+	def get_queue(*args: Any, **kwargs: Any) -> Any:
+		return _mark_jobs(original(*args, **kwargs))
+
+	get_queue.marks_support_jobs = True
+	background_jobs.get_queue = get_queue
+
+
+def _press_confirms(binding: impersonation.ActiveImpersonationBinding) -> bool:
+	"""Ask Press once per job, as every request of the session does. No answer is a refusal."""
+	try:
+		reply = impersonation._press_check_session(binding.session_key, binding.site)
+	except Exception:
+		return False
+	expires_in = reply.get("expires_in")
+	return reply.get("consent") == binding.press_consent and type(expires_in) is int and expires_in > 0
+
+
+def _open_binding(record_name: str) -> impersonation.ActiveImpersonationBinding | None:
+	"""Return the binding of the support record while its session may still write as this user."""
+	# This checks the session row, the site, the end time and the consent of the user.
+	if support_session.open_session_key(record_name) is None:
+		return None
+	gateway = impersonation.FrappeImpersonationSessionGateway()
+	sid = frappe.cache.get_value(support_session.OPEN_PREFIX + record_name)
+	binding = gateway.get_impersonation_binding(sid)
+	if binding is None or binding.target_user != frappe.session.user or gateway.is_revoked_sid(sid):
+		return None
+	record = gateway.get_support_session(record_name)
+	if (record is not None and record.ended) or not _press_confirms(binding):
+		return None
+	return binding
+
+
+def restore_support_session(*_args: Any, **_kwargs: Any) -> None:
+	"""`before_job` hook: give the job the support session of the request that started it."""
+	import rq
+
+	install()
+	job = rq.get_current_job()
+	record_name = job.meta.get(META_KEY) if job is not None else None
+	if not record_name:
+		return
+	binding = _open_binding(record_name)
+	# From here on the write rules also look whether the session was closed while the job runs.
+	frappe.local.plt_support_job = True
+	frappe.session.sid = ENDED_SID if binding is None else binding.sid
+	frappe.session.data["impersonated_by"] = ENDED_SID if binding is None else binding.impersonated_by
