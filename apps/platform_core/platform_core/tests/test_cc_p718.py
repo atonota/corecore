@@ -140,6 +140,7 @@ class Meta01Site:
 		stack.enter_context(patch.object(frappe, "conf", self.conf, create=True))
 		stack.enter_context(patch.object(frappe, "db", frappe._dict(exists=self.exists), create=True))
 		stack.enter_context(patch.object(frappe, "get_meta", self.metas.__getitem__))
+		stack.enter_context(patch.object(frappe, "get_all", self.table_parents, create=True))
 		stack.enter_context(patch.object(frappe, "get_roles", lambda user=None: ["Meta01 Role"]))
 		stack.enter_context(patch.object(frappe, "has_permission", lambda *args, **kwargs: True))
 		stack.enter_context(patch.object(metadata, "has_permission", lambda *args, **kwargs: True))
@@ -158,6 +159,16 @@ class Meta01Site:
 		masker.return_value.masked_fields_for_view.return_value = set()
 		stack.callback(patch.stopall)
 		return stack
+
+	def table_parents(self, doctype: str, *, filters: dict, pluck: str) -> list[str]:
+		"""The DocTypes with a table field of the wanted child. The site has no Custom Field."""
+		if doctype != "DocField":
+			return []
+		return [
+			meta.name
+			for meta in self.metas.values()
+			if any(field.options == filters["options"] for field in meta.get_table_fields())
+		]
 
 	def exists(self, doctype: str, name: str, cache: bool = False):
 		return name if doctype == "DocType" and name in self.metas else None
@@ -255,7 +266,17 @@ class TestRoleFieldVisibility(unittest.TestCase):
 		with site.enter(CLERK):
 			schema = definition.get_doctype_schema(CHILD_DOCTYPE)
 
-		self.assertNotIn("lead_item", Counter(field["fieldname"] for field in schema["fields"]))
+		self.assertEqual([field["fieldname"] for field in schema["fields"]], ["item"])
+
+		with site.enter(LEAD):
+			lead_schema = definition.get_doctype_schema(CHILD_DOCTYPE)
+		self.assertEqual({field["fieldname"] for field in lead_schema["fields"]}, {"item", "lead_item"})
+
+	def test_ai_schema_of_a_child_table_is_empty_without_a_readable_parent(self):
+		site = plain_site()
+		with site.enter(LEAD), patch.object(frappe, "has_permission", lambda *args, **kwargs: False):
+			schema = definition.get_doctype_schema(CHILD_DOCTYPE)
+		self.assertEqual(schema["fields"], [])
 
 
 if __name__ == "__main__":

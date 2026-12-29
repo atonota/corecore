@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISION = ROOT / "docs/decisions/0048-helpdesk-telephony-trial.md"
-LOCK = ROOT / "deploy/images/tenant-requirements.lock.txt"
+LOCK = ROOT / "deploy/images/tenant-trial-requirements.lock.txt"
 
 
 def load_parity():
@@ -28,11 +28,20 @@ class HelpdeskTrialTest(unittest.TestCase):
             if line and not line.startswith("#")
         )
 
+    def test_release_image_does_not_carry_the_trial_apps(self):
+        """The owner allowed the two apps in the trial environment only."""
+        for filename in ("tenant.Dockerfile", "tenant-requirements.lock.txt"):
+            text = (ROOT / "deploy/images" / filename).read_text().lower()
+            for name in ("helpdesk", "telephony", "twilio", "textblob"):
+                with self.subTest(filename=filename, name=name):
+                    self.assertNotIn(name, text)
+        self.assertNotIn("tenant-trial", (ROOT / "deploy/bin/build-release").read_text())
+
     def test_both_images_pin_the_release_versions(self):
         self.assertEqual(self.pins["PARITY_HELPDESK_TAG"], "v16.4.0")
         for key in ("PARITY_HELPDESK_COMMIT", "PARITY_TELEPHONY_COMMIT"):
             self.assertRegex(self.pins[key], r"^[0-9a-f]{40}$")
-        for filename in ("deploy/images/tenant.Dockerfile", "dev/Dockerfile.tenant"):
+        for filename in ("deploy/images/tenant-trial.Dockerfile", "dev/Dockerfile.tenant"):
             with self.subTest(filename=filename):
                 text = (ROOT / filename).read_text()
                 for name in ("HELPDESK_TAG", "HELPDESK_COMMIT", "TELEPHONY_COMMIT"):

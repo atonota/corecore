@@ -250,7 +250,8 @@ paths:
       summary: Submits a draft Supplier Quotation, Purchase Order or Purchase Invoice with ERPNext validation.
       description: >-
         Allows submitting only Supplier Quotation, Purchase Order and Purchase Invoice after checking
-        read and submit permissions on the document and read permission on its Company. Request for
+        read and submit permissions on the document and read permission on its Company. Only a
+        signed-in human may submit; a token, an AI agent or a missing CSRF token gets 403. Request for
         Quotation is refused here so supplier communication always passes through human approval in
         decide_request_for_quotation. Purchase Invoice submission verifies update_stock is 0 so
         stock quantities never change.

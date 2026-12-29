@@ -217,8 +217,8 @@ class SiteSettingsTest(unittest.TestCase):
             ["git", "-C", str(BACKEND), "check-ignore", "-q", "deploy/parity/.state/tenant.env"])
         self.assertEqual(ignored.returncode, 0)
 
-    def test_app_list_is_the_list_of_the_production_image(self):
-        tenant = read(DEPLOY / "images/tenant.Dockerfile")
+    def test_app_list_is_the_production_list_and_the_trial_apps(self):
+        tenant = read(DEPLOY / "images/tenant.Dockerfile") + read(DEPLOY / "images/tenant-trial.Dockerfile")
         added = [app for group in re.findall(r"printf '((?:\\n\w+)+)\\n' >> sites/apps.txt", tenant)
                  for app in group.split("\\n") if app]
         self.assertEqual(self.parity.APPS, ["frappe", "erpnext", *added])

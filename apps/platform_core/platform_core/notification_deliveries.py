@@ -17,7 +17,8 @@ Frappe's own Log Settings clean-up removes it. This app adds no scheduled job.
 
 Only Administrator, a "System Manager" or a "Tenant Admin" reads the list. A company record shows
 only to an administrator of that company: their "Company" user permissions and default company.
-A record without a company belongs to the whole site.
+A record without a company names a person of an unknown company. On a site with more than one
+company only Administrator reads it. The DocType grants no role, so Desk lists stay closed too.
 """
 
 from __future__ import annotations
@@ -128,6 +129,34 @@ class NotificationDeliveryLog:
 		return True
 
 
+class SafeDeliveryLog:
+	"""A delivery log that never breaks a notification which already left (CC-P433).
+
+	The channel accepted the message before the record is written. If the record cannot be saved,
+	the write is rolled back to its own savepoint and the error goes to the Error Log. The other
+	channels go on, and no retry sends the message again.
+	"""
+
+	SAVEPOINT = "notification_delivery_log"
+
+	def __init__(self, log: NotificationDeliveryLog, runtime: Any = None) -> None:
+		self._log = log
+		self._runtime = runtime
+
+	def record(self, **delivery: Any) -> str | None:
+		frappe = _frappe(self._runtime)
+		frappe.db.savepoint(self.SAVEPOINT)
+		try:
+			return self._log.record(**delivery)
+		except Exception:
+			frappe.db.rollback(save_point=self.SAVEPOINT)
+			frappe.log_error(title="Notification delivery record could not be saved")
+			return None
+
+	def record_receipt(self, **receipt: Any) -> bool:
+		return self._log.record_receipt(**receipt)
+
+
 class NotificationDeliveryReader:
 	"""A page of delivery records for a company administrator of the open site."""
 
@@ -198,14 +227,21 @@ class FrappeDeliveryStore:
 	def update(self, name: str, values: Mapping[str, Any]) -> None:
 		_frappe(self._runtime).db.set_value(DOCTYPE, name, dict(values))
 
+	def _has_one_company(self) -> bool:
+		"""With a single company a record without a company cannot belong to another company."""
+		database = _frappe(self._runtime).db
+		return not database.exists("DocType", "Company") or database.count("Company") <= 1
+
 	def fetch(self, filters, companies, today, start, limit):
 		conditions: list[list[Any]] = [[field, "=", wanted] for field, wanted in filters.items()]
 		conditions.append(["expires_on", ">=", today])
 		or_conditions = None
 		if companies is not None:
-			or_conditions = [["company", "is", "not set"]]
-			if companies:
-				or_conditions.append(["company", "in", list(companies)])
+			or_conditions = [["company", "in", list(companies)]] if companies else []
+			if self._has_one_company():
+				or_conditions.append(["company", "is", "not set"])
+			if not or_conditions:
+				return []
 		# get_all skips the DocType permission: the reader checked the role and narrows the companies.
 		return _frappe(self._runtime).get_all(
 			DOCTYPE,
@@ -232,13 +268,14 @@ def _site_now() -> datetime.datetime:
 	return now_datetime()
 
 
-def site_delivery_log(runtime: Any = None) -> NotificationDeliveryLog:
+def site_delivery_log(runtime: Any = None) -> SafeDeliveryLog:
 	"""The delivery log of the open site, with the tenant's retention rules."""
 	from platform_core.privacy.retention_rules import TenantRetentionPolicy
 
-	return NotificationDeliveryLog(
+	log = NotificationDeliveryLog(
 		store=FrappeDeliveryStore(runtime), retention=TenantRetentionPolicy(), clock=_site_now
 	)
+	return SafeDeliveryLog(log, runtime)
 
 
 def record_company(record: tuple[str, str] | None, runtime: Any = None) -> str | None:

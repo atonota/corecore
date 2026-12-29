@@ -51,7 +51,7 @@
    "read_only": 1
   },
   {
-   "description": "Company of the notification. Only an administrator of this company reads the record. Empty means the whole site.",
+   "description": "Company of the notification. Only an administrator of this company reads the record. Empty means the company is not known.",
    "fieldname": "company",
    "fieldtype": "Data",
    "label": "Company",
@@ -108,16 +108,7 @@
  "module": "SDK",
  "name": "PLT Notification Delivery",
  "owner": "Administrator",
- "permissions": [
-  {
-   "create": 0,
-   "delete": 0,
-   "read": 1,
-   "report": 1,
-   "role": "System Manager",
-   "write": 0
-  }
- ],
+ "permissions": [],
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": []

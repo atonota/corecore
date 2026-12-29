@@ -53,6 +53,16 @@ class TestPurchasingEndpointAccess(PurchasingTrialCase):
 			)
 		return request_name
 
+	def seed_draft_quotation(self, site: PurchasingTrialSite) -> str:
+		return self.call_bridge(
+			site,
+			"create_supplier_quotation_from_rfq",
+			request_for_quotation=self.seed_request(site, approved=True),
+			supplier=SUPPLIER_NAME,
+			rates=QUOTED_RATES,
+			operation_key=fresh_key(),
+		)["name"]
+
 	def seed_order(self, site: PurchasingTrialSite) -> str:
 		order_name = self.call_bridge(
 			site,
@@ -116,18 +126,23 @@ class TestPurchasingEndpointAccess(PurchasingTrialCase):
 
 	def refuse_submission(self, user: str) -> None:
 		site = PurchasingTrialSite()
-		request_name = self.seed_request(site, approved=True)
-		quotation_name = self.call_bridge(
-			site,
-			"create_supplier_quotation_from_rfq",
-			request_for_quotation=request_name,
-			supplier=SUPPLIER_NAME,
-			rates=QUOTED_RATES,
-			operation_key=fresh_key(),
-		)["name"]
+		quotation_name = self.seed_draft_quotation(site)
 		self.assert_refused(
 			site, user, "submit_purchasing_document", doctype="Supplier Quotation", name=quotation_name
 		)
+
+	def test_only_a_human_session_submits(self):
+		"""A token, an AI session and a session without a CSRF token cannot submit a draft."""
+		site = PurchasingTrialSite()
+		quotation_name = self.seed_draft_quotation(site)
+		draft = {"doctype": "Supplier Quotation", "name": quotation_name}
+		site.request_headers["Authorization"] = "token trial"
+		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
+		del site.request_headers["Authorization"]
+		site.yz_agent = True
+		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
+		site.yz_agent, site.csrf_token = False, None
+		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
 
 	def test_create_request_for_quotation_guest_denied(self):
 		self.refuse_new_request("Guest")

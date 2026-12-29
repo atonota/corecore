@@ -53,7 +53,7 @@ STACK_SERVICES = [
     "tenant-web", "tenant-socket", "tenant-worker", "tenant-worker-long", "tenant-frontend",
 ]
 EXTRA_SERVICES = ["caddy", "mailpit"]
-# sites/apps.txt of the tenant image, in install order (images/tenant.Dockerfile).
+# sites/apps.txt of the trial image, in install order (images/tenant.Dockerfile, then images/tenant-trial.Dockerfile).
 APPS = ["frappe", "erpnext", "tr_localization", "platform_core", "telephony", "helpdesk"]
 # Apps of the image that cannot be installed yet, each with the issue that tracks the reason,
 # for example {"some_app": "AJA-1"}. tests/test_live.py expects the list without these apps.
@@ -275,8 +275,14 @@ def image_id(reference):
 
 
 def build(pin):
-    docker("build", "--file", str(DEPLOY / "images/tenant.Dockerfile"), "--tag", LOCAL_TAG,
-           str(BACKEND), capture=False, environment={**os.environ, "DOCKER_BUILDKIT": "1"})
+    environment = {**os.environ, "DOCKER_BUILDKIT": "1"}
+    release_tag = f"{LOCAL_TAG}-release"
+    docker("build", "--file", str(DEPLOY / "images/tenant.Dockerfile"), "--tag", release_tag,
+           str(BACKEND), capture=False, environment=environment)
+    # The trial apps go on top of the release image; the release image itself never holds them (CC-P385).
+    docker("build", "--file", str(DEPLOY / "images/tenant-trial.Dockerfile"), "--build-arg",
+           f"TENANT_IMAGE={release_tag}", "--tag", LOCAL_TAG, str(BACKEND), capture=False,
+           environment=environment)
     built = image_id(LOCAL_TAG)
     if not pin:
         if built != pins()["ATONOTA_IMAGE_TENANT"]:

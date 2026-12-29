@@ -296,11 +296,12 @@ def shown_fieldnames(
 	return guard.permitted_fieldnames(meta, readable, purpose), restricted
 
 
-def user_shown_fieldnames(meta, user: str) -> set[str]:
+def user_shown_fieldnames(meta, user: str, *, parenttype: str | None = None) -> set[str]:
 	"""Return the field names that the web metadata shows the user for this DocType (CC-P718).
 
 	Other schemas, such as the AI schema, use this set, so a field hidden from a role stays
 	hidden everywhere. An invalid site policy shows no field, as the metadata endpoint does.
+	A child table has no permission of its own, so its fields need the parent DocType.
 	"""
 	if not user or user == "Guest":
 		return set()
@@ -308,7 +309,7 @@ def user_shown_fieldnames(meta, user: str) -> set[str]:
 	limited = not is_system_user(user)
 	if policy.purpose_errors or (limited and policy.errors):
 		return set()
-	readable, _restricted = shown_fieldnames(meta, user, policy, limited=limited)
+	readable, _restricted = shown_fieldnames(meta, user, policy, parenttype=parenttype, limited=limited)
 	return readable
 
 

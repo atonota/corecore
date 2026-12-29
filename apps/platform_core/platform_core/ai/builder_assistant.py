@@ -29,6 +29,8 @@ DRAFT = "draft"
 ALLOWED_ELEMENTS = ("div", "section", "h1", "h2", "p")
 LANGUAGE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+# Builder renders a page as a template, so these markers in a model answer would run as code.
+TEMPLATE_MARKER = re.compile(r"\{[{%#]")
 MAX_DESCRIPTION = 2000
 MAX_SECTIONS = 12
 MAX_TEXT = 2000
@@ -100,6 +102,14 @@ def _text(candidate, limit):
 	return candidate.strip()
 
 
+def _page_text(candidate, limit):
+	"""Text of the model answer for the page. Template code is refused, because HTML escaping keeps it."""
+	text = _text(candidate, limit)
+	if TEMPLATE_MARKER.search(text):
+		raise InvalidDraftError("template code")
+	return text
+
+
 def draft_blocks(answer):
 	"""Turn a model answer into Builder blocks. Raise InvalidDraftError if it is outside the schema."""
 	if not isinstance(answer, dict) or set(answer) != {"title", "sections"}:
@@ -107,7 +117,7 @@ def draft_blocks(answer):
 	sections = answer["sections"]
 	if not isinstance(sections, list) or not 0 < len(sections) <= MAX_SECTIONS:
 		raise InvalidDraftError("sections")
-	title = _text(answer["title"], 200)
+	title = _page_text(answer["title"], 200)
 	children = [_block("h1", title)]
 	for section in sections:
 		if not isinstance(section, dict) or set(section) != {"heading", "text"}:
@@ -116,8 +126,8 @@ def draft_blocks(answer):
 			_block(
 				"section",
 				children=[
-					_block("h2", _text(section["heading"], 200)),
-					_block("p", _text(section["text"], MAX_TEXT)),
+					_block("h2", _page_text(section["heading"], 200)),
+					_block("p", _page_text(section["text"], MAX_TEXT)),
 				],
 			)
 		)

@@ -27,7 +27,8 @@ paths:
         Only Administrator, a “System Manager” or a “Tenant Admin” of the site may call the endpoint.
         The role check comes before the filter check. A record of a company shows only to an
         administrator of that company. The companies of a caller are their “Company” user
-        permissions and their default company. A record without a company belongs to the whole site.
+        permissions and their default company. On a site with more than one
+        company, only Administrator reads a record without a company.
         Administrator reads every record.
       security:
         - frappeSession: []
@@ -78,7 +79,7 @@ components:
         delivery_id: {type: string, description: Fixed id of the notification for one recipient.}
         channel: {type: string, enum: [in_app, email, web_push, sms], description: Channel that carried the notification.}
         recipient: {type: [string, "null"], description: User who should receive the notification.}
-        company: {type: [string, "null"], description: Company of the notification. Null means the whole site.}
+        company: {type: [string, "null"], description: Company of the notification. Null means the company is not known.}
         status: {type: string, enum: [Delivered, Sent, Failed, Unknown], description: Delivery status.}
         reason_code: {type: [string, "null"], description: Code of the failure or of the missing answer.}
         sent_at: {type: string, description: "Time of the delivery try, such as 2026-12-28 09:30:00."}

@@ -28,14 +28,15 @@ Helpdesk, Telephony uygulamasını zorunlu ister.
 - Helpdesk v16.4.0, Frappe için `>=16.68.0,<17.0.0` ister. İmajdaki Frappe 16.68.0 sürümüdür.
 - Helpdesk'in `develop` dalı Frappe 17 ister. Bu yüzden o dal kullanılmaz.
 - Telephony'nin etiketli sürümü yoktur. Bu yüzden Git kaydı sabitlenir.
-- Sürümler `deploy/images/tenant.Dockerfile`, `dev/Dockerfile.tenant` ve `deploy/parity/release.env` dosyalarında aynıdır.
-- Python bağımlılıkları (`textblob`, `twilio`, `bleach` ve alt paketleri) özetleriyle `deploy/images/tenant-requirements.lock.txt` dosyasındadır.
+- Sürümler `deploy/images/tenant-trial.Dockerfile`, `dev/Dockerfile.tenant` ve `deploy/parity/release.env` dosyalarında aynıdır.
+- Python bağımlılıkları (`textblob`, `twilio`, `bleach` ve alt paketleri) özetleriyle `deploy/images/tenant-trial-requirements.lock.txt` dosyasındadır.
 - WhatsApp uygulaması isteğe bağlıdır. Kurulmaz.
 
 ## Sınır
 
 - İki uygulamanın kodu değiştirilmez ve kendi uygulamalarımıza kopyalanmaz.
-- İmaj kodu taşır. Uygulamaları yalnız deneme ortamı (`deploy/parity`) siteye kurar.
+- Canlı kiracı imajı bu iki uygulamayı taşımaz. Kodu yalnız geliştirme ve deneme imajları taşır.
+- Uygulamaları yalnız deneme ortamı (`deploy/parity`) siteye kurar.
 - Müşteri sitesine kurulmadan önce bir avukat AGPL-3.0 lisansını incelemelidir.
 - `platform_core` Helpdesk'i zorunlu istemez. Helpdesk kurulu değilse site açılır.
   Destek uçları o zaman HTTP 503 ve `SupportUnavailableError` döndürür.

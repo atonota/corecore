@@ -145,6 +145,15 @@ class DescribedPageIsDraft(unittest.TestCase):
 			service.draft_page("Bir sayfa", language="tr", slug="bos")
 		self.assertEqual(pages.pages, {})
 
+	def test_template_code_in_the_answer_creates_no_page(self):
+		for marker in ("{{ frappe.session.user }}", "{% include 'x' %}", "{# note #}"):
+			for place in ("title", "heading", "text"):
+				answer = {"title": "Baslik", "sections": [{"heading": "Bolum", "text": "Metin"}]}
+				target = answer if place == "title" else answer["sections"][0]
+				target[place] = f"Merhaba {marker}"
+				with self.subTest(marker=marker, place=place), self.assertRaises(assistant.InvalidDraftError):
+					assistant.draft_blocks(answer)
+
 	def test_bob_off_waits_ai_work_and_sends_nothing(self):
 		service, pages, model, _ledger, _switch = make_service(enabled=False)
 		with self.assertRaises(assistant.AssistantDisabledError):

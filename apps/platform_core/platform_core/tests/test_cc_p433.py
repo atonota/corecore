@@ -15,6 +15,7 @@ import datetime
 import html
 import importlib
 import importlib.util
+import json
 import sys
 import types
 import unittest
@@ -289,6 +290,65 @@ class TestCCP433Retention(unittest.TestCase):
 	def test_rule_file_names_the_record_type(self):
 		rule = retention_rules.retention_rule(retention_rules.read_rules_file(), "TR", "notification_delivery")
 		self.assertGreaterEqual(rule["days"], 1)
+
+
+class SiteDatabase:
+	"""The database calls of the site store. It keeps the last list query."""
+
+	def __init__(self, company_count):
+		self.company_count = company_count
+		self.events = []
+		self.query = None
+		self.db = self
+
+	def exists(self, *_args):
+		return True
+
+	def count(self, _doctype):
+		return self.company_count
+
+	def get_all(self, _doctype, **query):
+		self.query = query
+		return []
+
+	def savepoint(self, name):
+		self.events.append(("savepoint", name))
+
+	def rollback(self, *, save_point):
+		self.events.append(("rollback", save_point))
+
+	def log_error(self, **_details):
+		self.events.append(("error", None))
+
+
+class TestCCP433Isolation(unittest.TestCase):
+	def companies_query(self, company_count):
+		site = SiteDatabase(company_count)
+		deliveries.FrappeDeliveryStore(site).fetch({}, ["Trial Company A"], TODAY.date(), 0, 20)
+		return site.query["or_filters"]
+
+	def test_record_without_a_company_is_hidden_when_the_site_has_two_companies(self):
+		own_only = ["company", "in", ["Trial Company A"]]
+		self.assertEqual(self.companies_query(2), [own_only])
+		self.assertEqual(self.companies_query(1), [own_only, ["company", "is", "not set"]])
+
+	def test_administrator_without_a_company_runs_no_query_on_a_shared_site(self):
+		site = SiteDatabase(2)
+		self.assertEqual(deliveries.FrappeDeliveryStore(site).fetch({}, [], TODAY.date(), 0, 20), [])
+		self.assertIsNone(site.query)
+
+	def test_no_role_reads_the_records_in_desk(self):
+		folder = Path(deliveries.__file__).parent / "sdk" / "doctype" / "plt_notification_delivery"
+		doctype = json.loads((folder / "plt_notification_delivery.json").read_text(encoding="utf-8"))
+		self.assertEqual(doctype["permissions"], [])
+
+	def test_failed_record_does_not_break_the_sent_notification(self):
+		site = SiteDatabase(1)
+		broken = Mock()
+		broken.record.side_effect = RuntimeError("the event key is too long")
+		self.assertIsNone(deliveries.SafeDeliveryLog(broken, site).record(event_key="x" * 200))
+		name = deliveries.SafeDeliveryLog.SAVEPOINT
+		self.assertEqual(site.events, [("savepoint", name), ("rollback", name), ("error", None)])
 
 
 class TestCCP433Paging(unittest.TestCase):

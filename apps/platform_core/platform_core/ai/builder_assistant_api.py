@@ -54,11 +54,14 @@ class SitePages:
 
 
 class SiteLedger:
-	"""Row count of the gateway usage log. Every gateway attempt writes and commits one row."""
+	"""The signed-in user's row count in the gateway usage log. Every gateway attempt commits one row.
+
+	Another user's call during the probe must not look like Bob's call, so only own rows count.
+	"""
 
 	def count(self):
 		frappe.db.commit()  # nosemgrep: read rows that the gateway committed in this request
-		return frappe.db.count(USAGE_LOG)
+		return frappe.db.count(USAGE_LOG, {"user": frappe.session.user})
 
 
 class SiteBobSwitch:

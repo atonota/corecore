@@ -15,6 +15,7 @@ SHA-256 of the checked request. The same key with other values is refused.,Denet
 ERPNext document type opened for the key.,Anahtar için açılan ERPNext belge türü.,ERB Operation
 ERPNext document opened for the key.,Anahtar için açılan ERPNext belgesi.,ERB Operation
 Only a signed-in human may approve sending a request for quotation.,Teklif isteğinin gönderilmesini yalnız oturum açmış bir insan onaylayabilir.,
+Only a signed-in human may submit a purchasing document.,Satınalma belgesini yalnız oturum açmış bir insan onaylayabilir.,
 A submitted request for quotation cannot be marked unapproved.,Onaylanmış bir teklif isteği onaysız duruma alınamaz.,
 Cancelled requests for quotation cannot be sent.,İptal edilmiş teklif istekleri gönderilemez.,
 The request for quotation must be approved before opening a supplier quotation.,Tedarikçi teklifi açılmadan önce teklif isteği onaylanmalıdır.,
