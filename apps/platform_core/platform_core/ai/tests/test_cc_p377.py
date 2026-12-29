@@ -137,11 +137,16 @@ class TrialSite:
 
 	def trial(self):
 		module = self.modules["platform_core.ai.ask_alyf_trial"]
+		# Stands in for `model_gateway.api.complete_responses`: the real translator in front of
+		# the fake gateway, always in read-only mode.
+		translator = self.modules["platform_core.model_gateway.responses_bridge"].ResponsesTranslator(
+			self.gateway, read_only=True
+		)
 		return module.AskAlyfTrial(
 			settings_reader=lambda: self.settings,
 			site_reader=lambda: self.site,
 			app_version_reader=self.installed.get,
-			completer=self.gateway,
+			responses_client=translator.complete,
 			usage_reader=self.log.names_since,
 			clock=self.log.now,
 			switch_store=self.switches,

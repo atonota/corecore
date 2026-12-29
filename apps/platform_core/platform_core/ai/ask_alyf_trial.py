@@ -3,7 +3,7 @@
 
 Ask ALYF is a separate app (AGPL-3.0). It is installed with a pinned version on a trial site
 only. None of its code is copied into this app. It speaks only the Responses format, so its
-model calls go through `platform_core.model_gateway.responses_bridge`.
+model calls go through `platform_core.model_gateway.api.complete_responses`.
 
 The trial opens only when the `ask_alyf_trial` site setting names the current site, a pinned
 version, the source address, the AGPL-3.0 license and the read-only mode. The write mode never
@@ -19,8 +19,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
-
-from platform_core.model_gateway.responses_bridge import Completer, ResponsesTranslator
 
 from .errors import CONTEXT, ToolDenied
 
@@ -134,10 +132,10 @@ def _now() -> datetime:
 	return now_datetime()
 
 
-def _gateway_complete(route, messages, tools=None, schema=None, limit=1024):
+def _gateway_responses(route: str, body: Mapping[str, Any]) -> dict[str, Any]:
 	from platform_core.model_gateway import api
 
-	return api.complete(route, messages, tools=tools, schema=schema, limit=limit)
+	return api.complete_responses(route, body, read_only=True)
 
 
 def _site_switch_store() -> SwitchStore:
@@ -155,7 +153,7 @@ class AskAlyfTrial:
 		settings_reader: Callable[[], Any] = _site_settings,
 		site_reader: Callable[[], str | None] = _current_site,
 		app_version_reader: Callable[[str], str | None] = _installed_app_version,
-		completer: Completer = _gateway_complete,
+		responses_client: Callable[[str, Mapping[str, Any]], dict[str, Any]] = _gateway_responses,
 		usage_reader: Callable[[datetime], list[str]] = _usage_names_since,
 		clock: Callable[[], datetime] = _now,
 		switch_store: SwitchStore | None = None,
@@ -166,7 +164,7 @@ class AskAlyfTrial:
 		self._usage_reader = usage_reader
 		self._clock = clock
 		self._switch_store = switch_store or _site_switch_store()
-		self._translator = ResponsesTranslator(completer, read_only=True)
+		self._responses_client = responses_client
 
 	def status(self) -> dict[str, Any]:
 		"""Return whether the trial is open, the reason when closed, and the trial record."""
@@ -189,7 +187,7 @@ class AskAlyfTrial:
 		"""Run one Responses request of Ask ALYF through the gateway in read-only mode."""
 		settings = self._open_settings()
 		started_at = self._clock()
-		answer = self._translator.complete(settings.route, body)
+		answer = self._responses_client(settings.route, body)
 		recorded = self._usage_reader(started_at)
 		if not recorded:
 			self._close()
