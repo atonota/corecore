@@ -75,6 +75,9 @@ Komutları uygulama klasöründen çalıştırın:
 - `promote` onaylı satırları `translations/<dil>.csv` dosyasına taşır. Çatı yalnız bu dosyayı okur.
 - `promote --source` onaysız bir satırı isterse komut durur. Satırı yazar ve hiçbir dosyayı değiştirmez.
 - Kaynak metin değişirse onay düşer. Satır yeniden onay bekler. `promote` düşen onayın yayımladığı metni kaldırır.
+- `check` yayındaki her satır için onay arar. Onayın çevirisi yayındaki metinle aynı olmalıdır. Onaysız satır varsa komut hata verir. `test_cc_p429.py` bu denetimi GitHub CI'da çalıştırır.
+- Kuraldan önce yayımlanan bir Almanca satır vardır. Bu satır kodda adıyla yazılıdır.
+- Yasal metin bu yolla onaylanmaz. Bu yüzden taslak dillerinde yayımlanamaz.
 - `report` her dilde bekleyen kritik satır sayısını gösterir.
 
 Kritik metinler önce incelenir. Bunlar giriş, ödeme, silme, güvenlik ve yasal iletilerdir. `contracts/critical_messages.json` içindeki sunucu iletileri de kritiktir.

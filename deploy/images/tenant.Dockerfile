@@ -34,7 +34,8 @@ COPY --chown=1000:0 identity/atonota_login /tmp/atonota_login
 COPY --chown=1000:0 apps/platform_core /home/frappe/frappe-bench/apps/platform_core
 COPY --chown=1000:0 apps/tr_localization /home/frappe/frappe-bench/apps/tr_localization
 COPY --chown=1000:0 contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml /home/frappe/frappe-bench/contracts/
-COPY --chown=1000:0 contracts/platform_core-model-gateway.openapi.yaml /home/frappe/frappe-bench/apps/platform_core/contracts/
+# The critical message list (CC-P429): term overrides and the translation review report read it.
+COPY --chown=1000:0 contracts/platform_core-model-gateway.openapi.yaml contracts/critical_messages.json /home/frappe/frappe-bench/apps/platform_core/contracts/
 COPY deploy/images/tenant-requirements.lock.txt /tmp/tenant-requirements.lock.txt
 RUN uv pip install --python env/bin/python --require-hashes -r /tmp/tenant-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \

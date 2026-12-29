@@ -37,6 +37,18 @@ REVIEW_FOLDER = Path("translations") / "reviews"
 REVIEWER_ROLES = ("Local Reviewer", "Language Reviewer")
 APPROVED, WAITING = "approved", "waiting"
 CRITICAL_CONTRACT = "critical_messages.json"
+# (app, language, source, context, translation) of the row published before the review rule.
+PUBLISHED_BEFORE_REVIEW = frozenset(
+	{
+		(
+			"platform_core",
+			"de",
+			"Record {0} was approved.",
+			"platform_core.activity",
+			"Datensatz {0} wurde genehmigt.",
+		)
+	}
+)
 # Contract keys name their area before the dot.
 CONTRACT_CATEGORIES = {"auth": "sign_in", "account": "sign_in", "billing": "payment"}
 CRITICAL_PATTERNS = (
@@ -244,10 +256,10 @@ def promote(app, language, selection=None):
 		chosen = [by_key[pair] for pair in selection]
 	else:
 		chosen = [state for state in states if state.status == APPROVED]
-	stale = {(entry["source"], entry["context"], entry["translation"]) for entry in dropped_approvals(app, language)}
+	stale = {(entry["source"], entry["context"]) for entry in dropped_approvals(app, language)}
 	path = published_path(app, language)
 	rows = _read_published(path)
-	kept = [row for row in rows if _published_key(row) not in stale]
+	kept = [row for row in rows if _published_key(row)[:2] not in stale]
 	removed = len(rows) - len(kept)
 	index = {(row[0], row[2] if len(row) > 2 else ""): number for number, row in enumerate(kept)}
 	for state in chosen:
@@ -263,6 +275,31 @@ def promote(app, language, selection=None):
 		with path.open("w", encoding="utf-8", newline="") as handle:
 			csv.writer(handle, lineterminator="\n").writerows(kept)
 	return len(chosen), removed
+
+
+def unreviewed_rows(apps):
+	"""Return a line for each published row of a draft language without a matching valid approval.
+
+	The approval must carry the same source, context and translation. The rule covers ordinary rows
+	too, so a critical text that no pattern recognises cannot pass. Legal text cannot be approved
+	here, so it cannot be published in a draft language.
+	"""
+	problems = []
+	for app in apps:
+		known = set(drafts.source_rows(app))
+		for language in drafts.DRAFT_LANGUAGES:
+			approved = {
+				(entry["source"], entry["context"], entry["translation"])
+				for entry in read_approvals(app, language)
+				if _valid(entry, known) and not drafts.is_legal_text(entry["source"], entry["context"])
+			}
+			for row in _read_published(published_path(app, language)):
+				key = _published_key(row)
+				if key in approved or (Path(app).resolve().name, language, *key) in PUBLISHED_BEFORE_REVIEW:
+					continue
+				category = critical_category(key[0], key[1]) or "ordinary"
+				problems.append(f"{app}: {language},{key[0]},{key[1]} has no approval for this text ({category})")
+	return problems
 
 
 def review_report(apps):
@@ -305,6 +342,8 @@ def main(argv=None):
 	report_command = commands.add_parser("report", help="Count waiting critical rows per language.")
 	report_command.add_argument("apps", nargs="+")
 	report_command.add_argument("--json", action="store_true")
+	check_command = commands.add_parser("check", help="Fail when a published row has no matching approval.")
+	check_command.add_argument("apps", nargs="+")
 	try:
 		options = parser.parse_args(argv)
 	except SystemExit as exit_:
@@ -321,6 +360,10 @@ def main(argv=None):
 			selection = [(options.source, options.context)] if options.source is not None else None
 			published, removed = promote(options.app, options.language, selection)
 			print(f"{options.language}: {published} rows published, {removed} rows removed after a dropped approval")
+		elif options.command == "check":
+			problems = unreviewed_rows(options.apps)
+			print("\n".join(problems) or "Every published row of the draft languages is approved.")
+			return 1 if problems else 0
 		else:
 			report = review_report(options.apps)
 			if options.json:
