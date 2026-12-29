@@ -59,6 +59,7 @@ Orkestratör, D-10, 22 Kasım 2026 Pazar
 | HTTP | `platform_core.api.model.usage_summary` | Yöneticinin okuyabildiği kayıtların aylık tüketimini gösterir. |
 | HTTP | `platform_core.api.model.plan_quota_status` | Yöneticiye planın aylık yapay zekâ kotasını, bu ayın kullanımını ve kalan kotayı gösterir (G-92). |
 | HTTP | `platform_core.api.model.complete` | Oturum veya kullanıcı anahtarıyla model çağrısı yapar. |
+| HTTP | `platform_core.api.model.responses` | Responses biçimindeki isteği geçidin yoluna çevirir (CC-P372). |
 | HTTP | `platform_core.api.model.test_api` | Yöneticiye bağlantı denemesi sunar. |
 | HTTP | `platform_core.api.model.resolve_usage` | Yöneticinin doğruladığı tutarı kullanım kaydına işler. |
 | HTTP | `platform_core.api.model.reconcile_stale_pending` | Yönetici oturumuyla takılı kayıt grubunu kapatır. |
@@ -89,6 +90,32 @@ Yanıt metni, araç çağrılarını, token sayılarını, model adını ve API 
 Sağlayıcı token sayısını vermezse geçit boş değer döner.
 Geçit araç çağrısını yalnız çevirir. Uygulama aracı kendi yetki denetiminden geçirir.
 Bu turda sağlayıcı yanıtı bütünüyle gelir. Parça parça yanıt sonraki tura kalır.
+
+## Responses çevirici ucu (CC-P372)
+
+Flow, Frappe'nin içinden gelen ajan aracıdır.
+Flow'da modelin adresi değiştirilebilir. Flow dört istek biçimi bilir.
+Geçit bu biçimlerden yalnız Responses biçimini karşılar.
+Diğer üç biçim bu işin kapsamı dışındadır.
+
+Flow'da temel adres `https://SITE/api/method/platform_core.api.model.responses` olur.
+Flow bu adresin sonuna `/responses` ekler. Frappe bölü işaretinden önceki işlevi çağırır.
+Flow'daki `model` alanı geçidin yol adıdır.
+Flow'a sağlayıcı anahtarı verilmez.
+Flow, Frappe kullanıcı anahtarını `Bearer api_key:api_secret` biçiminde gönderir.
+Kanca bu biçimi yalnız bu uçta kabul eder. Frappe anahtarı kendi kuralıyla denetler.
+Oturum çerezi ve `token api_key:api_secret` biçimi de geçerlidir.
+Çerez ve taşıyıcı anahtar birlikte gelirse istek reddedilir.
+
+Uç, isteği `platform_core.model_gateway.api.complete` işlevine verir.
+Bu yüzden yol rolü, plan kotası, hız sınırı, şirket harcama sınırı, maske ve kullanım kaydı aynı kalır.
+Yalnız işlev araçları çevrilir. Araç çağrıları `function_call` öğesi olarak döner.
+Konuşmadaki araç çağrısı ve araç sonucu düz metin olarak gönderilir.
+Geçit yanıt saklamaz. Bu yüzden `previous_response_id` alanı reddedilir.
+`stream` açıksa biten yanıt olay akışı olarak gönderilir. Metin tek parça gelir.
+Hata yanıtı Responses hata nesnesidir. `code` alanı geçidin sabit kodunu taşır.
+Kota dolarsa uç 429 durumunu ve `insufficient_quota` türünü döndürür.
+Flow ve Studio canlı ortamda kapalı kalır. Bu uç yalnız deneme sitesinde sınanmıştır.
 
 ## Sağlayıcı biçimleri
 

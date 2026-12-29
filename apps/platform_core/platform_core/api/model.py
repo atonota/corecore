@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import json
 from typing import Literal, NotRequired, TypedDict
 
 import frappe
+from werkzeug.wrappers import Response
 
 from platform_core.identity import step_up
-from platform_core.model_gateway import api, connections, gateway, maintenance, plan_quota, policy, usage
+from platform_core.model_gateway import (
+	api,
+	connections,
+	gateway,
+	maintenance,
+	plan_quota,
+	policy,
+	responses_format,
+	usage,
+)
 
 
 class CompletionMessage(TypedDict):
@@ -357,3 +368,79 @@ def retry_file_chunk(file_job: str, chunk_index: int) -> FileChunkQueued | Error
 		return {"name": file_job, "chunk_index": chunk_index, "status": "queued"}
 
 	return _respond(retry)
+
+
+# CC-P372: messages a Responses client such as Flow shows to its user. The code stays fixed.
+RESPONSES_MESSAGES = {
+	"authentication_required": "Sign in or send a valid Frappe user key.",
+	"permission_denied": "You may not use this model route.",
+	"quota_exceeded": "The AI quota of this site is used up. Ask your administrator for more quota.",
+	"spending_limit_exceeded": "The AI spending limit of this company is reached.",
+	"invalid_request": "The request is not a valid Responses request for this gateway.",
+	"unsupported_tool": "Only function tools are supported.",
+	"previous_response_not_supported": "Send the whole conversation. The gateway does not store responses.",
+	"unsupported_capability": "No model of this route supports the request.",
+	"data_policy_denied": "The route data policy does not allow this content.",
+	"ai_disabled": "AI is disabled on this site.",
+}
+
+
+def _responses_reply(status, payload, *, media_type="application/json", retry_after=None):
+	text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+	reply = Response(text, status=status, content_type=f"{media_type}; charset=utf-8")
+	if retry_after:
+		reply.headers["Retry-After"] = str(retry_after)
+	return reply
+
+
+def _responses_error(status, code, retry_after=None):
+	# Frappe commits a POST whose handler returns normally, even on an error status.
+	if getattr(frappe.local, "request", None) is not None:
+		frappe.db.rollback(chain=True)
+	message = frappe._(RESPONSES_MESSAGES.get(code, "The model gateway refused the request."))
+	body = responses_format.error_body(status, code, message)
+	return _responses_reply(status, body, retry_after=retry_after)
+
+
+def _responses_body():
+	request = getattr(frappe.local, "request", None)
+	try:
+		return json.loads(request.get_data(as_text=True)) if request is not None else None
+	except ValueError:
+		raise policy.Denied(400, "invalid_request") from None
+
+
+# The body is read raw, because Responses fields are not Frappe arguments.
+# Access to a route is checked by gateway.complete and policy.require_route.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
+def responses(**_form) -> Response:
+	"""Answer one Responses request through the gateway route named in `model` (CC-P372).
+
+	Clients such as Flow set the base address to this method and append `/responses`.
+	The call takes the same route access, plan quota, spending limit, masking and usage log
+	as `complete`. The client sends a Frappe user key, never a provider key.
+	"""
+	try:
+		policy.require_session(allow_api_key=True, allow_bearer_key=True)
+		call = responses_format.read_request(_responses_body())
+		gateway_answer = api.complete(call.route, call.messages, call.tools, call.schema, call.limit)
+	except policy.Denied as failure:
+		return _responses_error(failure.status, failure.code, getattr(failure, "retry_after", None))
+	except frappe.PermissionError:
+		code = "ai_disabled" if not _ai_enabled() else "permission_denied"
+		return _responses_error(403, code)
+	answer = responses_format.write_response(call, gateway_answer)
+	if call.stream:
+		events = responses_format.stream_events(answer)
+		return _responses_reply(
+			200, responses_format.encode_stream(events), media_type=responses_format.STREAM_MEDIA_TYPE
+		)
+	return _responses_reply(200, answer)
+
+
+def _ai_enabled():
+	try:
+		api.require_enabled()
+	except frappe.PermissionError:
+		return False
+	return True

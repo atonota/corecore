@@ -1,0 +1,440 @@
+# SPDX-License-Identifier: MIT
+"""CC-P372: Flow calls the gateway through one Responses endpoint.
+
+Flow is the agent tool that comes from inside Frappe. Its model can point to a custom address.
+The tests call the product's HTTP function `platform_core.api.model.responses`, as Frappe does.
+The request then runs the real route check, quota, masking and usage log steps of the gateway.
+The test site is "cc-p372.test". Only storage, locks and the model provider are fakes here.
+No request leaves the process. Fake key values are not real secrets.
+"""
+
+import json
+import tempfile
+import unittest
+from contextlib import ExitStack, suppress
+from importlib.util import find_spec
+from types import SimpleNamespace
+from typing import ClassVar
+from unittest.mock import Mock, patch
+
+import frappe
+from platform_core.api import model as model_http
+from platform_core.model_gateway import (
+	gateway,
+	ledger,
+	plan_quota,
+	providers,
+	responses_auth,
+	responses_format,
+	spending_limit,
+)
+from platform_core.model_gateway.policy import Denied
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
+
+SITE = "cc-p372.test"
+FLOW_USER = "flow.agent@cc-p372.test"
+ROUTE = "flow-assistant"
+ROLE = "Flow Assistant User"
+BASE_URL = "https://model.cc-p372.test/v1"
+FAKE_ADAPTER = "cc_p372_fake"
+# A Frappe user key pair of the test site. The provider key is never part of a Flow request.
+USER_KEYS = {"fixture-flow-key": ("fixture-flow-secret", FLOW_USER)}
+PATH = responses_auth.ENDPOINT + "/responses"
+# The contract names the dotted method. The client appends /responses to it.
+CONTRACT_PATH = responses_auth.ENDPOINT
+
+
+class FakeProvider(providers.ModelProvider):
+	"""Fake model provider of the test site. It answers without any network call."""
+
+	capabilities = frozenset({providers.TEXT, providers.TOOLS, providers.JSON_SCHEMA})
+	sent: ClassVar[list] = []
+
+	def send(self, model, request, **options):
+		type(self).sent.append(request)
+		return {"text": "Fixture moons: three.", "input": 21, "output": 6}
+
+	def to_result(self, model, raw):
+		return providers.ModelResult(
+			api=self.endpoint.api,
+			model=model,
+			text=raw["text"],
+			input_tokens=raw["input"],
+			output_tokens=raw["output"],
+		)
+
+
+class FakeLedger:
+	"""Usage log of the test site. Each attempt opens a pending row and closes it."""
+
+	def __init__(self):
+		self.rows = {}
+
+	def begin(self, route, api, account, provider, model, **fields):
+		name = f"usage-{len(self.rows) + 1}"
+		self.rows[name] = {
+			"route": route,
+			"api": api.name,
+			"user": frappe.session.user,
+			"result": "pending",
+			"tokens": fields["tokens"],
+		}
+		return name
+
+	def is_pending(self, name):
+		return self.rows[name]["result"] == "pending"
+
+	def finish(self, name, model, outcome, duration, usage, **fields):
+		self.rows[name].update(result=outcome, usage=usage)
+
+
+class FakePlanQuota:
+	"""Monthly plan quota of the test site, counted in tokens."""
+
+	def __init__(self, monthly_tokens):
+		self.remaining = monthly_tokens
+
+	def reserve(self, tokens):
+		if tokens > self.remaining:
+			raise Denied(429, "quota_exceeded")
+		self.remaining -= tokens
+
+
+class FakeDatabase:
+	def __init__(self, users):
+		self.users = users
+		self.transaction_writes = 0
+		self.rollbacks = 0
+
+	def get_value(self, doctype, name, field=None, *args, **kwargs):
+		if doctype == "User" and field == "enabled":
+			return 1 if name in self.users else None
+		return None
+
+	def get_singles_dict(self, doctype, *args, **kwargs):
+		return {}
+
+	def get_default(self, key, *args, **kwargs):
+		return None
+
+	def commit(self, *args, **kwargs):
+		pass
+
+	def rollback(self, *args, **kwargs):
+		self.rollbacks += 1
+
+
+def fake_validate_api_key_secret(api_key, api_secret, frappe_authorization_source=None):
+	"""Mirror of `frappe.auth.validate_api_key_secret` on the fake user store."""
+	secret, user = USER_KEYS.get(api_key, (None, None))
+	if not api_secret or secret != api_secret:
+		raise frappe.AuthenticationError
+	frappe.local.session = frappe._dict(user=user, sid=user)
+
+
+class FlowResponsesSite:
+	"""One isolated test site with a Flow route, a plan quota and a fake provider."""
+
+	def __init__(self, monthly_tokens=100_000):
+		self.ledger = FakeLedger()
+		self.quota = FakePlanQuota(monthly_tokens)
+		self.db = FakeDatabase({FLOW_USER})
+		self.route = SimpleNamespace(
+			name=ROUTE,
+			enabled=1,
+			required_role=ROLE,
+			data_policy="masked",
+			selection_mode="priority",
+			required_capabilities=None,
+			targets=[SimpleNamespace(api="fixture-api", model="fixture-model")],
+			task="completion",
+		)
+		account = SimpleNamespace(name="fixture-account", enabled=1, has_monthly_budget=0, currency="USD")
+		api = SimpleNamespace(
+			name="fixture-api",
+			account=account.name,
+			modified="fixture-version",
+			enabled=1,
+			base_url=BASE_URL,
+			auth_type="none",
+			oauth_client_id="",
+			priority=1,
+			weight=1,
+			health_status="healthy",
+			requests_per_minute=0,
+			tokens_per_minute=0,
+		)
+		provider = SimpleNamespace(name="fixture-provider", enabled=1, adapter=FAKE_ADAPTER, default_url="")
+		model = SimpleNamespace(
+			name="fixture-model",
+			model_id="fixture-model-id",
+			enabled=1,
+			context_size=256,
+			prices_known=0,
+			capabilities=json.dumps(sorted(FakeProvider.capabilities)),
+			speech_locales=None,
+			output_tokens_per_second=30,
+			cost_currency="USD",
+		)
+		self.target = gateway.Target(api, account, provider, model)
+		self.rows = {"PLT AI Account": account, "PLT AI API": api, "User": SimpleNamespace(enabled=1)}
+
+	def get_doc(self, doctype, name=None, *args, **kwargs):
+		if doctype == "PLT AI Route" and name == ROUTE:
+			return self.route
+		raise frappe.DoesNotExistError
+
+	def __enter__(self):
+		FakeProvider.sent = []
+		cache = Mock()
+		cache.get.return_value = None
+		cache.make_key.side_effect = lambda key: key
+		cache.lock.return_value.acquire.return_value = True
+		self.stack = ExitStack()
+		for owner, attribute, replacement in (
+			(frappe, "get_doc", self.get_doc),
+			(frappe, "get_roles", lambda *args: [ROLE] if frappe.session.user == FLOW_USER else []),
+			(frappe, "get_hooks", lambda *args, **kwargs: []),
+			(frappe, "_", lambda text, *args, **kwargs: text),
+			(frappe, "cache", cache),
+			(gateway, "_route_targets", lambda items: [self.target]),
+			(gateway, "_target", lambda api, model: self.target),
+			(gateway, "lock_row", lambda doctype, name, fields: self.rows[doctype]),
+			(ledger, "price", lambda *args: None),
+			(ledger, "remaining", lambda account: None),
+			(ledger, "api_quota", lambda api, tokens: True),
+			(ledger, "site_quota", lambda user: True),
+			(ledger, "begin", self.ledger.begin),
+			(ledger, "is_pending", self.ledger.is_pending),
+			(ledger, "finish", self.ledger.finish),
+			(plan_quota, "applies", lambda: True),
+			(plan_quota, "reserve", self.quota.reserve),
+			(spending_limit, "for_current_site", lambda: Mock(applies=Mock(return_value=False))),
+			(responses_auth, "validate_api_key_secret", fake_validate_api_key_secret),
+		):
+			self.stack.enter_context(patch.object(owner, attribute, replacement))
+		self.stack.enter_context(patch.dict(providers.BUILT_IN, {FAKE_ADAPTER: FakeProvider}))
+		site_path = self.stack.enter_context(tempfile.TemporaryDirectory(prefix="cc-p372-"))
+		with open(f"{site_path}/site_config.json", "w", encoding="utf-8") as config:
+			config.write("{}")
+		frappe.local.site = SITE
+		frappe.local.site_path = site_path
+		frappe.local.conf = frappe._dict(model_gateway_endpoints={BASE_URL: "external"})
+		frappe.local.db = self.db
+		frappe.local.lang = "en"
+		return self
+
+	def __exit__(self, *exc):
+		self.stack.close()
+		for name in ("site", "site_path", "conf", "db", "lang", "request", "session", "flags", "response"):
+			with suppress(AttributeError):
+				delattr(frappe.local, name)
+
+	def post(self, body, authorization=None, cookie_sid=None):
+		"""Send one request as Frappe does: auth hooks first, then the whitelisted function."""
+		headers = {"Content-Type": "application/json"}
+		if authorization is not None:
+			headers["Authorization"] = authorization
+		builder = EnvironBuilder(method="POST", path=PATH, headers=headers, data=json.dumps(body))
+		if cookie_sid:
+			builder.headers["Cookie"] = f"sid={cookie_sid}"
+		frappe.local.request = Request(builder.get_environ())
+		frappe.local.flags = frappe._dict()
+		frappe.local.response = frappe._dict()
+		frappe.local.session = frappe._dict(user="Guest", sid="Guest")
+		try:
+			responses_auth.authenticate_request()
+		except frappe.AuthenticationError:
+			# Frappe answers 401 before the endpoint runs.
+			return SimpleNamespace(
+				status_code=401, json={"exc_type": "AuthenticationError"}, endpoint_ran=False
+			)
+		reply = model_http.responses(**body)
+		text = reply.get_data(as_text=True)
+		parsed = json.loads(text) if reply.mimetype == "application/json" else text
+		return SimpleNamespace(
+			status_code=reply.status_code, json=parsed, mimetype=reply.mimetype, endpoint_ran=True
+		)
+
+
+def question(**extra):
+	return {
+		"model": ROUTE,
+		"instructions": "Answer briefly.",
+		"input": [
+			{
+				"role": "user",
+				"content": [{"type": "input_text", "text": "How many fixture moons? Mail ayse@example.com."}],
+			}
+		],
+		"max_output_tokens": 64,
+		**extra,
+	}
+
+
+FLOW_KEY = "Bearer fixture-flow-key:fixture-flow-secret"
+
+
+class FlowResponsesTests(unittest.TestCase):
+	def test_cc_p372_a_flow_answer_is_logged_and_counted_against_the_quota(self):
+		with FlowResponsesSite(monthly_tokens=100_000) as site:
+			response = site.post(question(), FLOW_KEY)
+		self.assertEqual(response.status_code, 200, response.json)
+		body = response.json
+		self.assertEqual(body["object"], "response")
+		self.assertEqual(body["status"], "completed")
+		self.assertEqual(body["model"], ROUTE)
+		self.assertEqual(body["output"][0]["content"][0]["text"], "Fixture moons: three.")
+		self.assertEqual(body["usage"]["total_tokens"], 27)
+		# The model call is in the gateway's usage log, for the Flow user and the route.
+		[row] = site.ledger.rows.values()
+		self.assertEqual((row["route"], row["user"], row["result"]), (ROUTE, FLOW_USER, "success"))
+		self.assertEqual(row["usage"], {"input": 21, "output": 6})
+		# The reserved tokens were taken from the plan quota.
+		self.assertEqual(site.quota.remaining, 100_000 - row["tokens"])
+		self.assertGreater(row["tokens"], 0)
+		# The external provider received the masked text only.
+		[sent] = FakeProvider.sent
+		self.assertNotIn("ayse@example.com", json.dumps(sent.messages))
+		self.assertEqual(sent.messages[0], {"role": "system", "content": "Answer briefly."})
+
+	def test_cc_p372_a_streaming_flow_answer_ends_with_the_completed_response(self):
+		with FlowResponsesSite() as site:
+			response = site.post(question(stream=True), FLOW_KEY)
+		self.assertEqual((response.status_code, response.mimetype), (200, "text/event-stream"))
+		events = [json.loads(line[6:]) for line in response.json.splitlines() if line.startswith("data: ")]
+		self.assertEqual(events[0]["type"], "response.created")
+		self.assertIn("response.output_text.delta", [event["type"] for event in events])
+		self.assertEqual(events[-1]["type"], "response.completed")
+		self.assertEqual(events[-1]["response"]["output_text"], "Fixture moons: three.")
+		self.assertEqual(len(site.ledger.rows), 1)
+
+	def test_cc_p372_b_spent_quota_refuses_the_call_with_a_clear_error(self):
+		with FlowResponsesSite(monthly_tokens=10) as site:
+			response = site.post(question(), FLOW_KEY)
+		self.assertEqual(response.status_code, 429)
+		error = response.json["error"]
+		self.assertEqual((error["code"], error["type"]), ("quota_exceeded", "insufficient_quota"))
+		self.assertIn("quota", error["message"])
+		# The call never reached the provider, and no usage row was opened.
+		self.assertEqual(FakeProvider.sent, [])
+		self.assertEqual(site.ledger.rows, {})
+		self.assertEqual(site.quota.remaining, 10)
+		self.assertGreaterEqual(site.db.rollbacks, 1)
+
+	def test_cc_p372_c_request_without_a_valid_identity_is_refused(self):
+		cases = {
+			"no credential": None,
+			"wrong secret": "Bearer fixture-flow-key:wrong-secret",
+			"unknown key": "Bearer unknown-key:fixture-flow-secret",
+			"provider style key": "Bearer fixture-provider-key",
+		}
+		for label, authorization in cases.items():
+			with self.subTest(label), FlowResponsesSite() as site:
+				response = site.post(question(), authorization)
+				self.assertEqual(response.status_code, 401)
+				if response.endpoint_ran:
+					self.assertEqual(response.json["error"]["code"], "authentication_required")
+				self.assertEqual(FakeProvider.sent, [])
+				self.assertEqual(site.ledger.rows, {})
+
+	def test_cc_p372_c_cookie_and_bearer_key_together_are_refused(self):
+		with FlowResponsesSite() as site:
+			response = site.post(question(), FLOW_KEY, cookie_sid="fixture-session")
+		self.assertEqual(response.status_code, 401)
+		self.assertEqual(FakeProvider.sent, [])
+
+	def test_user_without_the_route_role_is_refused(self):
+		with FlowResponsesSite() as site:
+			site.route.required_role = "Another Role"
+			response = site.post(question(), FLOW_KEY)
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(response.json["error"]["code"], "permission_denied")
+		self.assertEqual(site.ledger.rows, {})
+
+	def test_bearer_key_hook_ignores_other_paths(self):
+		with FlowResponsesSite():
+			builder = EnvironBuilder(
+				method="POST",
+				path="/api/method/platform_core.api.model.complete",
+				headers={"Authorization": FLOW_KEY},
+			)
+			frappe.local.request = Request(builder.get_environ())
+			frappe.local.flags = frappe._dict()
+			frappe.local.session = frappe._dict(user="Guest", sid="Guest")
+			responses_auth.authenticate_request()
+			self.assertEqual(frappe.session.user, "Guest")
+			self.assertFalse(responses_auth.bearer_key_used())
+
+
+@unittest.skipIf(
+	any(find_spec(module) is None for module in ("jsonschema", "referencing", "yaml")),
+	"Install dev/requirements-contract-tests.txt for contract tests",
+)
+class FlowResponsesContractTests(unittest.TestCase):
+	def test_answer_and_quota_error_match_the_published_contract(self):
+		from platform_core.model_gateway.tests.contract_validation import GatewayContract
+
+		contract = GatewayContract()
+		with FlowResponsesSite() as site:
+			answer = site.post(question(), FLOW_KEY)
+		with FlowResponsesSite(monthly_tokens=10) as site:
+			refused = site.post(question(), FLOW_KEY)
+		contract.validate_request(CONTRACT_PATH, "post", question())
+		contract.validate_response(CONTRACT_PATH, "post", 200, answer.json)
+		contract.validate_response(CONTRACT_PATH, "post", 429, refused.json)
+
+
+class ResponsesFormatTests(unittest.TestCase):
+	def test_tool_conversation_is_translated_and_tool_calls_return_as_function_calls(self):
+		call = responses_format.read_request(
+			{
+				"model": ROUTE,
+				"input": [
+					{"role": "user", "content": "Count records."},
+					{"type": "function_call", "call_id": "call-1", "name": "count", "arguments": "{}"},
+					{"type": "function_call_output", "call_id": "call-1", "output": "3"},
+				],
+				"tools": [{"type": "function", "name": "count", "parameters": {"type": "object"}}],
+				"text": {"format": {"type": "json_schema", "name": "answer", "schema": {"type": "object"}}},
+			}
+		)
+		self.assertEqual([message["role"] for message in call.messages], ["user", "assistant", "user"])
+		self.assertEqual(call.tools, [{"name": "count", "parameters": {"type": "object"}}])
+		self.assertEqual((call.schema, call.limit, call.stream), ({"type": "object"}, 1024, False))
+		answer = responses_format.write_response(
+			call,
+			{
+				"text": "",
+				"tool_calls": [{"id": "call-2", "name": "count", "arguments": {"a": 1}}],
+				"usage": {},
+			},
+		)
+		[function_call] = answer["output"]
+		self.assertEqual(
+			(function_call["type"], function_call["call_id"], function_call["arguments"]),
+			("function_call", "call-2", '{"a": 1}'),
+		)
+		self.assertIsNone(answer["usage"])
+
+	def test_requests_the_gateway_cannot_serve_are_refused(self):
+		for body, code in (
+			(
+				{"model": ROUTE, "input": "hi", "previous_response_id": "resp_1"},
+				"previous_response_not_supported",
+			),
+			({"model": ROUTE, "input": "hi", "tools": [{"type": "web_search"}]}, "unsupported_tool"),
+			(
+				{"model": ROUTE, "input": [{"type": "input_image", "image_url": "https://x.test/a.png"}]},
+				"invalid_request",
+			),
+			({"input": "hi"}, "invalid_request"),
+		):
+			with self.subTest(code=code), self.assertRaises(Denied) as failure:
+				responses_format.read_request(body)
+			self.assertEqual(failure.exception.code, code)
+
+
+if __name__ == "__main__":
+	unittest.main()

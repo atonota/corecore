@@ -1238,6 +1238,15 @@
       "evidence": "Large file jobs (G-156); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.model.responses",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "integration",
+      "evidence": "CC-P372: Flow and other Responses clients call this base address with /responses appended."
+    },
+    {
       "route": "/api/method/platform_core.api.model.test_api",
       "methods": [
         "POST"

@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 import frappe
 
+from platform_core.model_gateway import responses_auth
 from platform_core.privacy.masking import mask_text
 
 MAX_BYTES = 256 * 1024
@@ -216,18 +217,24 @@ def require_user(*, managers_only=False):
 		raise frappe.PermissionError
 
 
-def require_session(*, allow_api_key=False):
-	"""Require a real cookie session at the HTTP boundary."""
+def require_session(*, allow_api_key=False, allow_bearer_key=False):
+	"""Require a real cookie session at the HTTP boundary.
+
+	allow_bearer_key also accepts a Frappe user key that the Responses hook checked (CC-P372).
+	"""
 	require_user()
 	request = getattr(frappe.local, "request", None)
 	sid = request.cookies.get("sid") if request is not None else None
 	auth = frappe.get_request_header("Authorization") or ""
 	if sid and sid != "Guest" and sid == frappe.session.sid and not auth:
 		return
+	schemes = {"token", "basic"}
+	if allow_bearer_key and responses_auth.bearer_key_used():
+		schemes = schemes | {"bearer"}
 	if (
-		allow_api_key
+		(allow_api_key or allow_bearer_key)
 		and sid in (None, "", "Guest")
-		and auth.partition(" ")[0].lower() in {"token", "basic"}
+		and auth.partition(" ")[0].lower() in schemes
 		and frappe.session.sid == frappe.session.user
 		and not frappe.get_request_header("Frappe-Authorization-Source")
 	):

@@ -935,6 +935,85 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/method/platform_core.api.model.responses:
+    post:
+      summary: Answer a Responses request through a gateway route
+      description: >
+        CC-P372. One translating endpoint for agent tools such as Flow that speak the Responses
+        format and let the site set a base address. Set the client's base address to
+        /api/method/platform_core.api.model.responses. The client appends /responses, and Frappe calls the method before the slash.
+        The model field names the gateway route. The call takes the same route role, plan quota,
+        per-user and connection rate limits, company spending limit, data policy masking and usage log
+        as platform_core.api.model.complete, and attempts may incur provider charges.
+        The client sends a Frappe user key, as Bearer api_key:api_secret or as token api_key:api_secret, or a session cookie.
+        A provider key is never sent to or accepted from the client.
+        Only function tools are translated. Tool calls are returned as function_call items for the caller to authorize and execute.
+        The gateway stores no responses, so previous_response_id is refused. With stream true the finished answer is sent as server-sent events in one text delta.
+        Errors use the Responses error object with the gateway's fixed code. A spent quota answers 429 with type insufficient_quota.
+      operationId: answerResponsesRequest
+      security:
+        - session: []
+        - apiKey: []
+        - bearerUserKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResponsesRequest'
+            example:
+              model: fixture-route
+              instructions: Answer briefly.
+              input:
+                - role: user
+                  content: [{type: input_text, text: Count the three imaginary moons.}]
+              max_output_tokens: 64
+      responses:
+        '200':
+          description: The finished answer as a Responses object, or as server-sent events when stream is true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesObject'
+              example:
+                id: resp_0f1e2d3c4b5a69788796a5b4c3d2e1f0
+                object: response
+                created_at: 1798502400
+                status: completed
+                model: fixture-route
+                output:
+                  - type: message
+                    id: msg_0f1e2d3c4b5a69788796a5b4c3d2e1f0
+                    status: completed
+                    role: assistant
+                    content: [{type: output_text, text: Three imaginary moons., annotations: []}]
+                output_text: Three imaginary moons.
+                usage:
+                  input_tokens: 12
+                  input_tokens_details: {cached_tokens: 0}
+                  output_tokens: 4
+                  output_tokens_details: {reasoning_tokens: 0}
+                  total_tokens: 16
+                error: null
+                incomplete_details: null
+                max_output_tokens: 64
+                metadata: {ai_generated: 'true', disclosure_key: ai_generated}
+            text/event-stream:
+              schema:
+                type: string
+                description: Events response.created, response.output_item.added, response.output_text.delta and the matching done events, then response.completed with the whole Responses object.
+        '400':
+          $ref: '#/components/responses/ResponsesBadRequest'
+        '401':
+          $ref: '#/components/responses/ResponsesAuthenticationError'
+        '403':
+          $ref: '#/components/responses/ResponsesPermissionError'
+        '409':
+          $ref: '#/components/responses/ResponsesConflict'
+        '429':
+          $ref: '#/components/responses/ResponsesQuotaError'
+        '503':
+          $ref: '#/components/responses/ResponsesUnavailable'
 components:
   securitySchemes:
     session:
@@ -947,6 +1026,10 @@ components:
       in: header
       name: Authorization
       description: Native Frappe User API credentials in token or Basic form.
+    bearerUserKey:
+      type: http
+      scheme: bearer
+      description: A Frappe user key pair as Bearer api_key:api_secret. Accepted only by the Responses endpoint (CC-P372).
   responses:
     BadRequest:
       description: Invalid gateway request
@@ -1061,6 +1144,63 @@ components:
               usage: {input: 4, output: 3}
               api: fixture-api
               model: fixture-model
+    ResponsesBadRequest:
+      description: Responses request the gateway cannot serve
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ResponsesError'
+          example:
+            error: {message: Fixture message., type: invalid_request_error, code: invalid_request, param: null}
+    ResponsesAuthenticationError:
+      description: No valid session or Frappe user key
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/ResponsesError'
+              - $ref: '#/components/schemas/Error'
+          examples:
+            gateway:
+              value: {error: {message: Fixture message., type: authentication_error, code: authentication_required, param: null}}
+            framework:
+              value: {exc_type: AuthenticationError}
+    ResponsesPermissionError:
+      description: Route role, disabled AI or data policy denial
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ResponsesError'
+          example:
+            error: {message: Fixture message., type: permission_error, code: permission_denied, param: null}
+    ResponsesConflict:
+      description: The caller has an open database transaction
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ResponsesError'
+          example:
+            error: {message: Fixture message., type: conflict_error, code: transaction_active, param: null}
+    ResponsesQuotaError:
+      description: A plan quota, rate limit or spending limit is spent
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ResponsesError'
+          example:
+            error: {message: Fixture message., type: insufficient_quota, code: quota_exceeded, param: null}
+    ResponsesUnavailable:
+      description: Gateway or provider unavailable
+      headers:
+        Retry-After:
+          description: Seconds until a provider may answer again, when known.
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ResponsesError'
+          example:
+            error: {message: Fixture message., type: server_error, code: provider_unavailable, param: null}
   schemas:
     FileJobReference:
       type: object
@@ -1526,3 +1666,103 @@ components:
           type: [integer, 'null']
           minimum: 0
           description: Count of models the credential can see on the first page. Names are not returned.
+    ResponsesRequest:
+      type: object
+      description: The supported part of a Responses request (CC-P372). Other sampling fields are accepted and ignored.
+      required: [model, input]
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 140
+          description: Name of the gateway route. Model names stay in the route records.
+        instructions:
+          type: string
+          description: Sent as the first system message.
+        input:
+          description: User text, or a list of message, function_call and function_call_output items. Developer messages become system messages. Images are inline data addresses only.
+          oneOf:
+            - type: string
+            - type: array
+              minItems: 1
+              items: {type: object}
+        tools:
+          type: array
+          maxItems: 12
+          description: Function tools only. Other tool types answer 400 unsupported_tool.
+          items:
+            type: object
+            required: [type, name]
+            properties:
+              type: {const: function, description: Only the function tool type is supported.}
+              name: {type: string, description: Tool name the caller runs itself.}
+              description: {type: string, description: Tool description for the model.}
+              parameters: {type: object, description: JSON Schema of the tool arguments.}
+        tool_choice:
+          description: none removes the tools. Other values let the model choose.
+        text:
+          type: object
+          description: text.format json_schema or json_object becomes the gateway output schema.
+        max_output_tokens:
+          type: integer
+          minimum: 1
+          maximum: 16384
+          description: Output token limit. The default is 1024.
+        stream:
+          type: boolean
+          description: Send the finished answer as server-sent events.
+        previous_response_id:
+          type: 'null'
+          description: Not supported. The gateway stores no responses.
+    ResponsesObject:
+      type: object
+      description: Responses object of one gateway answer.
+      required: [id, object, created_at, status, model, output, output_text, usage, error, metadata]
+      properties:
+        id: {type: string, description: Random response id. It is not stored.}
+        object: {const: response, description: Object type.}
+        created_at: {type: integer, description: Unix time of the answer.}
+        status: {const: completed, description: The gateway returns only finished answers.}
+        model: {type: string, description: The route name of the request.}
+        output:
+          type: array
+          description: A message item for text and one function_call item for each tool call.
+          items: {type: object}
+        output_text: {type: string, description: The answer text.}
+        usage:
+          description: Token counts. Null when the provider did not count.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [input_tokens, output_tokens, total_tokens]
+              properties:
+                input_tokens: {type: integer, minimum: 0}
+                input_tokens_details: {type: object}
+                output_tokens: {type: integer, minimum: 0}
+                output_tokens_details: {type: object}
+                total_tokens: {type: integer, minimum: 0}
+        error: {type: 'null', description: Always null in a 200 answer.}
+        incomplete_details: {type: 'null', description: Always null.}
+        max_output_tokens: {type: integer, description: Output token limit of the request.}
+        metadata:
+          type: object
+          description: AI disclosure marks. disclosure_text is present in markets that require it.
+          required: [ai_generated, disclosure_key]
+          properties:
+            ai_generated: {const: 'true'}
+            disclosure_key: {const: ai_generated}
+            disclosure_text: {type: string}
+    ResponsesError:
+      type: object
+      description: Responses error object. code is the gateway's fixed error code.
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [message, type, code, param]
+          properties:
+            message: {type: string, description: Short message in the user's language.}
+            type: {type: string, description: Error class such as invalid_request_error, authentication_error, permission_error, insufficient_quota, rate_limit_error or server_error.}
+            code: {type: string, description: Fixed gateway code such as quota_exceeded or authentication_required.}
+            param: {type: 'null'}
