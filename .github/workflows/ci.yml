@@ -46,7 +46,7 @@ concurrency:
 jobs:
   # check_boundaries.py reads Python 3.14 syntax. An older python3 reports wrong violations.
   module-boundaries:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,7 +156,7 @@ jobs:
   # reviewed old findings. The gate fails for a finding that is not in that list. It also fails if
   # the list grew against the target commit or still holds a fixed finding (AJA-1721).
   naming:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,7 +175,7 @@ jobs:
 
   # Release manifest and remote script tests of the Jenkins deploy line. Stdlib and GNU tools only.
   deploy-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,7 +201,7 @@ jobs:
   # test_login_providers_http needs FS_TENANT_URL of a running tenant site, and
   # test_request_isolation runs only in the pinned tenant image.
   e2e-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -215,7 +215,7 @@ jobs:
 
   # tools/press-ai uses the standard library only.
   press-ai:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -229,7 +229,7 @@ jobs:
 
   # The pressguide data is not in this repository, so check-contract skips the guide order check.
   contract:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -465,7 +465,7 @@ jobs:
           retention-days: 14
 
   press-install:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       # The gate packs the commit under test. A pinned commit hid a removed app.
@@ -516,7 +516,7 @@ jobs:
   # outside host fails the gate. setpriv gives the runner user back: the tests do not run as root.
   # dev/tests/test_cc_p235.py checks that every Python test folder runs in GitHub CI or has a reason.
   identity-sync:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -552,7 +552,7 @@ jobs:
       - login-screens
       - press-install
       - identity-sync
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Every gate passed
